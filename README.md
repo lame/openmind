@@ -13,6 +13,7 @@ Android apps; it is not started yet.
 |---|---|
 | `crates/core` | The rules: money, days and time zones, signed links, busy feeds. No network, storage or clock |
 | `crates/api` | The Cloudflare Worker. Today it answers only `/api/health` |
+| `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
 | `docs/design` | The design and build plan. Start with its README |
 | `docs/reuse-map.md` | What comes over from the Mat & Maternity code, in what order, and what stays behind |
 
@@ -22,7 +23,8 @@ You need [rustup](https://rustup.rs) and Node. The Rust version is pinned in `ru
 
 ```bash
 cargo test                                       # the rules
-cargo clippy --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
+cargo run -q -p openmind-complexity -- 10 crates tools   # no function over the cap
 cd crates/api && npx wrangler@4 dev              # the Worker, on your machine
 ```
 

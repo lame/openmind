@@ -29,8 +29,6 @@ Rules for types, all enforced by the hooks in section 11:
 - No `bool` parameters in public functions, no `String` where a type exists, no `serde_json::Value` outside `adapters` and `import`.
 - An enum match has no wildcard arm, so adding a state makes the compiler list every place to decide.
 
-PR 1's `Cents(pub i64)` has a public field. Milestone 0 makes it private.
-
 ## How every rule looks
 
 ```rust

@@ -1,0 +1,18 @@
+# Why each number: docs/design/11-quality-gates.md
+cognitive-complexity-threshold = 10
+too-many-lines-threshold = 60
+too-many-arguments-threshold = 5
+excessive-nesting-threshold = 4
+type-complexity-threshold = 200
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+disallowed-methods = [
+  { path = "jiff::Timestamp::now", reason = "the caller passes the time in" },
+  { path = "jiff::Zoned::now", reason = "the caller passes the time in", allow-invalid = true },
+]
+disallowed-types = [
+  { path = "std::time::SystemTime", reason = "the caller passes the time in" },
+  { path = "std::collections::HashMap", reason = "use BTreeMap, so order is the same each time" },
+]

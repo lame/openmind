@@ -12,7 +12,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 2 | Rust types, lints, complexity | `cargo clippy --workspace --all-targets --locked -- -D warnings`, and once more for wasm | Rust changed |
 | 3 | TypeScript types | `tsc -b` | TypeScript or contract changed |
 | 4 | TypeScript lints, complexity | `eslint --max-warnings 0` | TypeScript changed |
-| 5 | Borders between modules | `check-layers` (Rust), `dependency-cruiser` (web) | code changed |
+| 5 | Borders between modules, Rust complexity | `check-layers` and `complexity` (Rust), `dependency-cruiser` (web) | code changed |
 | 6 | Generated files are current | `gen --check`: OpenAPI, TypeScript types, schema | contract or migrations changed |
 | 7 | Unit tests | `cargo nextest run`, `vitest run` | always |
 | 8 | Integration tests, native | `cargo nextest run --profile integration` | always |
@@ -37,6 +37,8 @@ unused_must_use = "deny"
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
+must_use_candidate = "allow"        # these two ask for text, not for safer code
+missing_errors_doc = "allow"
 cognitive_complexity = "deny"
 too_many_lines = "deny"
 too_many_arguments = "deny"
@@ -71,7 +73,7 @@ allow-indexing-slicing-in-tests = true
 disallowed-methods = [
   { path = "jiff::Timestamp::now", reason = "take the time from Ask or Clock" },
   { path = "jiff::Zoned::now", reason = "take the time from Ask or Clock" },
-  { path = "ports::Http::send", reason = "use ServiceClient" },
+  { path = "ports::Http::send", reason = "use ServiceClient" }, # with the ports
 ]
 disallowed-types = [
   { path = "std::time::SystemTime", reason = "use Clock" },
@@ -79,7 +81,7 @@ disallowed-types = [
 ]
 ```
 
-**The cap is 10.** Mat & Maternity uses 15 for JavaScript. New code can start lower, and 10 is the level where a function still fits in one reading. I checked that clippy 1.100 stops a commit on this lint. It is in clippy's experimental group, and it lets a long `match` or a chain of `?` pass. So gate 5 also counts on its own, for Rust, the way ESLint does for TypeScript: 1, plus 1 for each `if`, `else if`, loop, `&&`, `||` and match arm with logic in it. An arm that is only a value or one call does not count, so a full state table stays allowed. More than 10 stops the commit.
+**The cap is 10.** Mat & Maternity uses 15 for JavaScript. New code can start lower, and 10 is the level where a function still fits in one reading. I checked that clippy 1.100 stops a commit on this lint. It is in clippy's experimental group, and it lets a long `match` or a chain of `?` pass. So `tools/complexity` also counts on its own, for Rust, the way ESLint does for TypeScript: 1, plus 1 for each `if`, `else if`, `let ... else`, loop, `&&`, `||`, match guard and match arm with logic in it. An arm that is only a value or one call does not count, so a full state table stays allowed. More than 10 stops the commit.
 
 An exception needs `#[expect(..., reason = "...")]` on one item, never a file or crate. A script lists all of them, and a test fails if the list grows without an entry in `docs/lint-exceptions.md`. The composition root and wasm glue are the expected places.
 
