@@ -30,7 +30,7 @@ Nothing deploys yet: `crates/api/wrangler.jsonc` has no public address on purpos
 
 ## License
 
-[Elastic License 2.0](LICENSE). Copyright 2026 Ryan ([lame](https://github.com/lame)).
+[Elastic License 2.0](LICENSE). Copyright 2026 Ryan Kuhl ([lame](https://github.com/lame)).
 
 In plain words, and without changing the license text:
 
