@@ -1,0 +1,122 @@
+# 11. Quality gates
+
+Requested: strict types, a cap on function complexity, linting, and unit and integration tests, all as pre-commit hooks. Every gate below runs before a commit, and again in CI with the same commands, because a hook can be skipped on one computer.
+
+## Hooks
+
+`lefthook` (one binary from npm, runs steps in parallel). `npm install` sets it up. `npm run gate` runs all of it by hand.
+
+| # | Gate | Command | Runs when |
+|---|---|---|---|
+| 1 | Format | `cargo fmt --check`, `biome format` | always |
+| 2 | Rust types, lints, complexity | `cargo clippy --workspace --all-targets --locked -- -D warnings`, and once more for wasm | Rust changed |
+| 3 | TypeScript types | `tsc -b` | TypeScript or contract changed |
+| 4 | TypeScript lints, complexity | `eslint --max-warnings 0` | TypeScript changed |
+| 5 | Borders between modules | `check-layers` (Rust), `dependency-cruiser` (web) | code changed |
+| 6 | Generated files are current | `gen --check`: OpenAPI, TypeScript types, schema | contract or migrations changed |
+| 7 | Unit tests | `cargo nextest run`, `vitest run` | always |
+| 8 | Integration tests, native | `cargo nextest run --profile integration` | always |
+| 9 | Integration tests, in the Workers runtime | `vitest run --project worker` | api, store, adapters, web/api or config changed |
+| 10 | No secrets, no private data, no large files | `gitleaks`, `check-private` | always |
+
+**Time budget:** 90 seconds for a usual commit on a laptop with a warm cache, 5 seconds for text only. CI reports the times. M0 measures it with real code, on a cold and a warm cache. If the budget is passed, the hook first runs only the tests of changed crates and those that depend on them (`cargo nextest -E 'rdeps(...)'`, `vitest --changed`), and CI runs all. Unit and integration tests both stay in the commit hook. Moving any gate out of it is Ryan's decision.
+
+**In CI only,** because they take minutes: browser tests on three engines, accessibility, speed budgets, dependency checks, coverage, mutation tests on `core` (weekly), release build, and the self-hosted and managed install tests.
+
+`--no-verify` is not used. CI is required to merge, and it checks everything again.
+
+## Rust settings
+
+```toml
+# Cargo.toml
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+cognitive_complexity = "deny"
+too_many_lines = "deny"
+too_many_arguments = "deny"
+excessive_nesting = "deny"
+type_complexity = "deny"
+fn_params_excessive_bools = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+indexing_slicing = "deny"
+as_conversions = "deny"
+float_arithmetic = "deny"
+arithmetic_side_effects = "deny"
+wildcard_enum_match_arm = "deny"
+let_underscore_must_use = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+allow_attributes_without_reason = "deny"
+```
+```toml
+# clippy.toml
+cognitive-complexity-threshold = 10
+too-many-lines-threshold = 60
+too-many-arguments-threshold = 5
+excessive-nesting-threshold = 4
+type-complexity-threshold = 200
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+disallowed-methods = [
+  { path = "jiff::Timestamp::now", reason = "take the time from Ask or Clock" },
+  { path = "jiff::Zoned::now", reason = "take the time from Ask or Clock" },
+  { path = "ports::Http::send", reason = "use ServiceClient" },
+]
+disallowed-types = [
+  { path = "std::time::SystemTime", reason = "use Clock" },
+  { path = "std::collections::HashMap", reason = "use BTreeMap, so order is the same each time" },
+]
+```
+
+**The cap is 10.** Mat & Maternity uses 15 for JavaScript. New code can start lower, and 10 is the level where a function still fits in one reading. I checked that clippy 1.100 stops a commit on this lint. It is in clippy's experimental group, and it lets a long `match` or a chain of `?` pass. So gate 5 also counts on its own, for Rust, the way ESLint does for TypeScript: 1, plus 1 for each `if`, `else if`, loop, `&&`, `||` and match arm with logic in it. An arm that is only a value or one call does not count, so a full state table stays allowed. More than 10 stops the commit.
+
+An exception needs `#[expect(..., reason = "...")]` on one item, never a file or crate. A script lists all of them, and a test fails if the list grows without an entry in `docs/lint-exceptions.md`. The composition root and wasm glue are the expected places.
+
+## TypeScript settings
+
+`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noPropertyAccessFromIndexSignature`, `noFallthroughCasesInSwitch`, `noImplicitReturns`, `useUnknownInCatchVariables`, `verbatimModuleSyntax`, `isolatedModules`, `erasableSyntaxOnly`.
+
+ESLint with `typescript-eslint` `strictTypeChecked` and `stylisticTypeChecked`, plus:
+
+```js
+complexity: ['error', 10], 'max-depth': ['error', 3], 'max-params': ['error', 4],
+'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }], // 120 for .tsx
+'@typescript-eslint/no-explicit-any': 'error',
+'@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
+'@typescript-eslint/switch-exhaustiveness-check': 'error',
+'@typescript-eslint/ban-ts-comment': 'error',
+'no-restricted-globals': ['error', 'fetch', 'localStorage'],     // api/ and platform/ only
+'no-restricted-syntax': [/* new Date() without an argument, Date.now, Math.random */],
+```
+
+Type assertions are banned, with one exempt file for brands. `eslint-disable` needs a reason and is counted like the Rust exceptions. TypeScript 7 is new, so milestone 0 checks that `typescript-eslint` works with it, and stays on the last 6.x if not.
+
+## Tests
+
+| Level | What | How |
+|---|---|---|
+| **Rules** | `core` | Example tables from the studio's point of view. Property tests (`proptest`) for money, splitting, passes, recurrence, segments, billing periods. Every state and event pair |
+| **Contracts** | Each port | One suite, run on the fake and on the adapter against recorded, made-up answers: success, sign-in refused, rate limit, lost answer, changed format, short list. Asserts that `Never` writes are sent once |
+| **Store and app** | Commands, jobs, effects | Real SQLite through `rusqlite`, the same SQL as in production, fake outside. A small scheduler stops at each await point and "crashes" there, then checks nothing is lost or doubled |
+| **Worker** | `api` | The compiled wasm in `workerd` through Miniflare: sign-in, booking, checkout with a fake Stripe, alarm, WebSocket, migration, backup and restore |
+| **Web** | `web` | Vitest and Testing Library for features with a fake `Api`. Playwright for the journeys of section 17 against the real Worker |
+| **Embeds** | `packages` | Each element on a plain HTML page, a Hugo site and a React page; from a same-site and a cross-site address; with scripts off |
+| **Agents** | `/mcp` | The official MCP conformance tests; each tool's example; a scripted agent that tries what it may not do, and reads a client message with orders in it |
+| **Compile-fail** | Types | `trybuild`: mixing ids, waiting inside a transaction, or building an unbalanced entry must not compile |
+
+**Must-have scenarios,** each a named test: 50 people want the last seat; the same key is sent twice at once; payment succeeds after the hold ran out; a crash after Stripe took the money; a class on the night the clocks change; a membership on the 31st; an import run twice; a restore with old effects waiting; a refund of a partly used pack; a pass used at another franchise studio; the client pays in the same second as the hold ends; two tries to charge one membership; a week of every job over a `shadow` merchant; a change set that fails at its last command; an A/B test when the instance is down; an agent whose person loses a role.
+
+Coverage is reported, and `core` must stay above 95% of branches. It is a warning light, not a goal.
+
+Test data is made up by builders in `testkit`. `check-private` refuses addresses, phone numbers and known names from outside the made-up lists.

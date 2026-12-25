@@ -1,0 +1,239 @@
+# 2. Domain: types, states and rules
+
+All of this is in `crates/core`, except where a line says otherwise. Every rule takes the present time and the time zone as inputs.
+
+## Basic types
+
+```rust
+/// Made only by `Id::parse` and by the IdSource port. `Id<Person>` and `Id<Session>` cannot be mixed up.
+pub struct Id<K: Kind>(CompactString, PhantomData<K>);
+pub trait Kind { const PREFIX: &'static str; }      // "per", "ses", "bkg", ...
+
+pub struct Cents(i64);            // private field; checked add, subtract, negate; bounded to ±2^53 - 1
+pub struct Currency([u8; 3]);
+pub struct Money { pub amount: Cents, pub currency: Currency }
+pub struct Bps(u16);              // 0..=10_000; Cents::share(Bps, Rounding::HalfUp)
+pub struct Zone(TimeZone);        // parsed IANA name
+pub struct LocalSlot { pub day: Date, pub time: Time, pub zone: Zone } // -> Result<Timestamp, ClockChange>
+pub struct Email(String);         // normalised; Debug prints "Email(..)"
+pub struct Phone(String);         // E.164; same Debug rule
+pub struct Secret(Zeroizing<String>); // no Serialize, no Display
+pub struct NonEmpty<T>(Vec<T>);
+pub struct Locale(LanguageTag);
+pub struct LocalizedText(BTreeMap<Locale, String>);  // always has the company's default locale
+```
+
+Rules for types, all enforced by the hooks in section 11:
+
+- A value that can be wrong is parsed once at the edge into a type that cannot be.
+- No `bool` parameters in public functions, no `String` where a type exists, no `serde_json::Value` outside `adapters` and `import`.
+- An enum match has no wildcard arm, so adding a state makes the compiler list every place to decide.
+
+PR 1's `Cents(pub i64)` has a public field. Milestone 0 makes it private.
+
+## How every rule looks
+
+```rust
+/// A rule reads a picture of the facts and says what should happen. It changes nothing itself.
+pub fn decide_booking(facts: &BookingFacts, ask: &BookingAsk, now: Timestamp)
+    -> Result<BookingPlan, BookingRefusal>;
+
+pub struct BookingFacts {
+    pub session: SessionFacts,            // state, start, end, capacity by attendance mode
+    pub taken: SeatCount,                 // booked, attended, live holds and offers, by mode
+    pub person: PersonFacts,              // state, age on the day, has a clashing booking
+    pub policy: BookingPolicy,            // opens and closes how long before the start
+    pub passes: Vec<PassFacts>,           // usable-looking passes, with coverage and uses left
+    pub forms_missing: Vec<Id<Form>>,
+    pub current: Option<BookingState>,    // an existing booking for the same person and session
+}
+pub enum BookingPlan {
+    Confirm { pay_with: PayWith, seat: SeatMode },
+    HoldForPayment { until: Timestamp, seat: SeatMode },
+    JoinWaitlist { order: u32 },
+    AlreadyBooked,
+}
+pub enum PayWith { Pass { id: Id<Entitlement>, uses: NonZeroU16, value: Cents }, Free, Desk }
+pub enum BookingRefusal {
+    NotOpenYet { opens_at: Timestamp }, Closed, SessionCancelled, Full { waitlist: Waitlist },
+    NeedsForms(NonEmpty<Id<Form>>), NoUsablePass(Vec<PassProblem>), Clash { with: Id<Session> },
+    AgeLimit, PersonNotActive, NotAllowedForThisPerson,
+}
+```
+
+`app` loads the facts, calls the rule, and saves the plan, all in one transaction. The same rule answers the read-only question "can I book this, and with what?", so a screen and the write can never disagree.
+
+## State machines
+
+Each is an enum with one function, `next(state, event) -> Result<State, NotAllowed>`. A table test covers every state and event pair.
+
+**Booking**
+
+| From | Event | To |
+|---|---|---|
+| none | confirm / hold / join waitlist | booked / held / waitlisted |
+| held | payment succeeded | booked |
+| held | hold ran out, or payment given up | cancelled |
+| waitlisted | a seat opens, policy is "book them" | booked |
+| waitlisted | a seat opens, policy is "ask them" | offered |
+| offered | accepted | booked |
+| offered | offer ran out or was declined | cancelled |
+| booked | cancelled in time | cancelled |
+| booked | cancelled late | late_cancelled |
+| booked, no_show | checked in | attended |
+| booked | class ended, not checked in, policy marks it | no_show |
+| attended | check-in undone within 24 h | booked |
+| any live state | the studio cancels the class | cancelled, and the use is returned |
+
+**Order**: open → awaiting_payment → paid → part_refunded → refunded; open or awaiting_payment → void.
+**Payment**: starting → needs_client → processing → succeeded or failed; starting → uncertain → any state the provider shows; starting, needs_client → cancelling → cancelled or failed, or succeeded or processing if the person paid first.
+**Membership**: pending → active ⇄ frozen; active ⇄ past_due; active → ending → ended; past_due → ended.
+**Pay statement**: draft ⇄ held; draft → released → sent → paid; draft → dismissed.
+**Session**: draft → open → finished; draft or open → cancelled.
+**Merchant**: setup → shadow → live ⇄ paused; setup → live; shadow → setup (undo of an import).
+**Effect**: section 4.
+
+## Rules
+
+### Live or not live
+
+A merchant in `setup` or `shadow` is quiet: the old system still runs the studio. This is one rule with one proof:
+
+```rust
+/// Made only from a merchant row whose state is `live`. Functions that reach people or money ask for it.
+pub struct LiveMerchant { id: Id<Merchant>, zone: Zone }
+```
+
+Needing a `&LiveMerchant`: booking by a client, holds, waitlist moves, no-shows and late-cancel results, pass expiry, billing, every journal entry, every message to a client, every calendar or social write. Sign-in codes and messages to staff are the only mail before that. So a job cannot forget the check: it would not compile. The effect runner checks again when it runs, by `effects.merchant_id`.
+
+In `shadow`, staff can sign in, look around, correct set-up and practise in the preview. Sessions move to `finished` by time, but bookings stay `booked` until the next catch-up brings the real outcome from the old system. Clients see "opens on ...".
+
+`paused` is set by an owner, or by a restore: clients can read but not book or buy, and nothing is charged or sent until a person turns it on again. What became due in the pause is listed first, and the person chooses.
+
+A franchise can go live one merchant at a time.
+
+### Whose day is it
+
+| Question | Clock |
+|---|---|
+| Session times, attendance, reports by studio | The studio's |
+| Billing day, month close, tax rates, pay periods, payouts | The merchant's |
+| Is a pass good for this session? | `session.local_on <= expires_on`: compares calendar days, so no clock is needed |
+| When does the job mark a pass as expired? | After the day has ended in every studio zone of the company |
+
+### Schedule
+
+- A series makes sessions 120 days ahead (`made_until_on`), by the studio's own clock. A 09:30 class stays at 09:30 across a clock change. A time that the clock skips or repeats is refused when the series is saved.
+- A person can move, re-staff or re-size one session. Those fields are marked in `changed_fields`, and later changes to the series leave them alone.
+- Changing a series is always "from this day on": the old series ends and a new one starts, so the past keeps its shape. Sessions with bookings keep their bookings, and clients are told when the time or the day changed.
+- Rooms and people are taken by rows in `allocations`. Two rows for one resource may not overlap: checked in the same transaction that writes them, using half-open intervals. A person marked as taken by their outside calendar gives a warning, not a refusal.
+- Free times for private sessions are worked out from availability minus allocations, by a pure function. They are not stored (section 18).
+
+### Bookings and the waitlist
+
+- Seats taken = booked + attended + holds and offers that have not run out. An expired hold counts as free at once, before the clean-up job runs.
+- A hold lasts 10 minutes. It is made only when the person must pay.
+- When a seat opens, the first in line is booked or offered it, by studio policy. An offer lasts `offer_minutes`, cut short at the cancellation deadline. Inside the last `quiet_before_start` minutes, nobody is booked automatically, so no one is charged for a class they did not know they had.
+- A waitlisted person's pass is checked again at that moment. If it no longer works, they are skipped and told why.
+- Late cancel and no-show: policy says keep the use, charge a fee, or neither. A fee is an ordinary order, so it appears in the books and can be refunded.
+- When the studio cancels a class, every use is returned, and a pass that would run out within 7 days is extended by the policy's days.
+
+### Passes: which one is used
+
+Among passes that cover the service, the studio and the day, pick by: already paid for this session's course; then a membership's; then the one that runs out soonest; then the fewest uses left; then the oldest. The client can choose another one that is valid. The choice function is pure and has a property test: it never picks a pass that does not cover the session, and never leaves a negative number of uses.
+
+### Products
+
+```rust
+pub enum ProductTerms {
+    DropIn     { uses: One },
+    Pack       { uses: NonZeroU16, valid: Validity },
+    Membership { every: BillingInterval, uses: UsesPerPeriod, commitment: Option<Months>,
+                 freeze: FreezePolicy, sign_up_fee: Cents, rollover: Option<NonZeroU16> },
+    Course     { run: Id<CourseRun> },
+    GiftCard   { choices: NonEmpty<Cents>, custom: Option<RangeInclusive<Cents>>, valid: Option<Days> },
+    Retail     { stock_tracked: Stock },
+    Fee        { reason: FeeReason },
+    Rental     { per: NonZeroMinutes },
+}
+pub struct Validity { pub starts: StartsOn /* Purchase | FirstUse */, pub lasts: Lasts /* Days(n) | Months(n) | Forever */ }
+pub enum UsesPerPeriod { Unlimited, Count(NonZeroU16) }
+pub enum BillingInterval { Weeks(NonZeroU8), Months(NonZeroU8), Years(NonZeroU8) }
+```
+
+### Membership billing
+
+We run the billing calendar ourselves and use the payment provider only to charge. That keeps imported billing dates, freezes and franchise rules exact, and lets another provider be added.
+
+- Periods come from `anchor_day`. The 31st bills on the last day of a short month, and goes back to the 31st after.
+- A period is billed at most once, by three locks. The key `(membership_id, period_from_on)` is unique, and the database refuses two periods that overlap. Each period has one order. And one order can have only one payment that might still take money.
+- **A new try is a new payment with a new idempotency key, and may start only when the try before is final,** settled by reading from the provider. An `uncertain` try blocks the next one. A declined payment can stay open at Stripe, so a try is `failed` only after it was cancelled there and that was read back.
+- A failed charge is tried again after 1, 3, 5 and 7 days (`RetryPolicy`, data). "Card stolen" and similar final answers stop at once. The person is told each time and gets a link to change the card. After the last try the membership is `past_due`, and policy says whether it still opens doors.
+- The days of a period never change. A freeze in the middle ends billing at the next period, and the days left over become a period of $0 after the freeze. The billing job looks for a period before it adds one.
+- An imported membership is never billed for a period that starts before `not_before_on` (section 8).
+
+### Money and the books
+
+Amounts are integers in the currency's minor unit. One order is in one currency, the merchant's.
+
+Every money event writes a balanced entry through one function per event, in `core::books`:
+
+| Event | Debit | Credit |
+|---|---|---|
+| Card sale of a pack, $120 with $0 tax | provider_clearing 120 | deferred_revenue 120 |
+| A use of that 10-pack | deferred_revenue 12 | revenue_classes 12 |
+| The pack runs out with 2 uses left | deferred_revenue 24 | breakage_income 24 |
+| Processing fee | processing_fees | provider_clearing |
+| Openmind Cloud's share of a card sale (a second line pair in the same fee entry) | platform_fees | provider_clearing |
+| That share returned (source: the refund or dispute) | provider_clearing | platform_fees |
+| Payout arrives | bank | provider_clearing |
+| Gift card sold | provider_clearing | gift_card_liability |
+| Gift card spent on a pack | gift_card_liability | deferred_revenue |
+| Membership month | provider_clearing | deferred_revenue, then revenue_memberships for each day passed |
+| Refund | deferred_revenue and revenue, in proportion | provider_clearing |
+| Instructor statement released | instructor_cost | instructor_payable |
+
+- **Splitting without losing a cent:** `allocate(total, weights)` gives each part its floor and hands the remainder out from the largest fraction down. Property test: the parts always sum to the total.
+- Breakage is recognised on expiry by default. Whether that is right for a company is an accountant's question, so it is a setting per merchant.
+- A wrong entry is reversed, then posted again with the next `revision`.
+- A closed month (`book_closings`) takes no new entries. A late correction is dated today and points to the original.
+- A nightly job checks that each entry sums to zero, that `deferred_revenue` equals the value left on passes plus deposits and prepaid sessions not yet held, and that `provider_clearing` matches the provider for every balance line that carries our metadata (the account may have other sales, from the old website for example). A mismatch opens a task; it is never "fixed" automatically.
+- **Franchise passes:** when a pass sold by one merchant is used at another's studio, the use posts to `due_between_studios` on both sides. The report shows who owes whom. Openmind does not move that money.
+
+These are management accounts, not a tax filing. An export for the company's accountant is part of milestone 7.
+
+### Instructor pay
+
+```rust
+pub enum PayTerms {
+    PerSession   { base: Cents, bonus: Option<HeadcountBonus> },
+    PerHead      { each: Cents, floor: Cents, cap: Option<Cents>, counts: HeadcountRule },
+    RevenueShare { share: Bps, of: ShareBase, minus: Vec<Deduction>, floor: Cents },
+    Hourly       { rate: Cents, rounding_minutes: NonZeroU8 },
+    PassThrough,
+}
+pub enum PayResult { Computed(PayCalculation), CannotCompute(PayGap) }
+```
+
+This follows Mat & Maternity's statements: terms as data, a result that is either a full calculation or a named gap (never a guess), a negative result carried to the next statement, and a person who releases each statement. A released statement is frozen: later changes make a correction line on the next one.
+
+### Segments and tags
+
+```rust
+pub enum SegmentRule {
+    All(NonEmpty<SegmentRule>), Any(NonEmpty<SegmentRule>), Not(Box<SegmentRule>),
+    HasTag(Id<Tag>), HomeStudio(Id<Studio>), Visits { count: Compare<u32>, within: Days },
+    LastVisit(Compare<Days>), HasPass(PassQuestion), PassEndsWithin(Days), Booked(ServiceQuestion),
+    Spent { total: Compare<Cents>, within: Days }, Joined(Compare<Days>),
+}
+```
+
+One rule type serves tags kept by a rule, campaign audiences and report filters. It is turned into SQL by one function, and a test runs the SQL and a plain Rust version on the same random data and compares.
+
+### Automatic messages
+
+`due_messages(facts, policy, now) -> Vec<MessagePlan>` decides booking confirmations, reminders, waitlist offers, welcome, pack running out, "we miss you", failed payment and class changes. Each plan has a `dedupe_key` such as `pack_ending:<entitlement>:7d`. Right before sending, the runner asks the same rule again, so a reminder for a class that was cancelled a minute ago is skipped with the reason `no_longer_true`.
+
+### Digital sales on phones
+
+`sale_route(digital, platform, storefront) -> SaleRoute`, where the route is `CardInApp`, `ExternalLink` or `NotOffered`. In-person classes use the card form. Anything digital is `NotOffered` in the iPhone app until the store rules in section 13 are confirmed on Apple's own page. The answer comes from the server as data, so a rule change needs no app release.

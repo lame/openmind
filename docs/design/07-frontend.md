@@ -1,0 +1,110 @@
+# 7. Front end
+
+One TypeScript app for browser, iPhone and Android. React 19, Vite, TanStack Router and Query, and Capacitor 9 for the phone shells. Capacitor was chosen over Tauri 2 because it has an official push plugin and a longer record on phones. Nothing outside `platform/` knows which one it is.
+
+## Layout
+
+```
+web/
+  src/
+    api/        Generated types, one typed client, query keys. No other file calls fetch.
+    platform/   What differs by device, as interfaces. browser.ts, capacitor.ts, fake.ts
+    domain/     Small pure helpers: money, days, sorting. No React.
+    ui/         Our components and design tokens. No data fetching.
+    features/   booking, shop, me, desk, schedule, clients, money, pay, inbox, video, marketing, site, team, agents, imports, settings
+    app/        Routes, shells, providers, start-up
+    i18n/       Messages by language, typed keys
+```
+```
+packages/
+  elements/     Web components for a studio's own site. Lit. No React (section 16)
+  sdk/          The typed client. web/src/api is built on it
+  edge/         A/B choice for sites with a server
+```
+
+Booking is not built twice. Its steps, states and texts are a small package without a screen (`packages/booking-flow`), used by the React app and by the Lit elements. Payment is always the instance's own page.
+
+`features` may use everything above it, but never another feature. `ui` and `domain` use nothing. `dependency-cruiser` checks this in the hooks.
+
+## Seams
+
+```ts
+/** Everything that differs between a browser and a phone. */
+export interface Platform {
+  readonly kind: 'browser' | 'ios' | 'android';
+  readonly session: SessionStore;
+  readonly push: PushDevice;
+  readonly links: DeepLinks;
+  readonly files: FilePicker;
+  readonly share: (item: ShareItem) => Promise<ShareResult>;
+  readonly openOutside: (url: HttpsUrl) => Promise<void>;
+}
+
+export interface SessionStore {
+  /** The browser returns 'cookie': the token is never visible to scripts. */
+  auth(): Promise<{ type: 'cookie' } | { type: 'bearer'; token: SessionToken }>;
+  save(token: SessionToken): Promise<void>;
+  clear(): Promise<void>;
+}
+
+export interface PushDevice {
+  state(): Promise<'on' | 'off' | 'refused' | 'unsupported'>;
+  turnOn(): Promise<{ type: 'on'; handle: PushHandle } | { type: 'refused' } | { type: 'unsupported' }>;
+}
+
+/** The answer to every call. Nothing throws for an expected failure. */
+export type Outcome<T> =
+  | { type: 'ok'; value: T; version: VersionTag | null }
+  | { type: 'problem'; problem: Problem }
+  | { type: 'offline' };
+
+export interface Api {
+  read<P extends ReadPath>(path: P, input: ReadInput<P>): Promise<Outcome<ReadAnswer<P>>>;
+  act<P extends ActPath>(path: P, input: ActInput<P>, key: IdempotencyKey): Promise<Outcome<ActAnswer<P>>>;
+}
+```
+
+- `ReadPath`, `ReadInput` and the rest are worked out from the generated OpenAPI types, so a wrong path or field does not compile.
+- Ids are branded types (`Brand<string, 'SessionId'>`), as on the server.
+- `useAct` makes the idempotency key once for each time a person presses a button and keeps it across retries, so a double tap is one booking.
+- Answers are trusted for shape: they come from the same contract. An unknown union variant goes to a fallback that says "update the app", never to a crash.
+
+## State
+
+Server data lives in TanStack Query only. Filters and open tabs live in the address. Form state is local. There is no global store. A live-update message only marks queries as old. Booking shows its result after the server answers, never before: a seat is not ours to promise.
+
+## Three areas, one app
+
+| Area | For | Notes |
+|---|---|---|
+| Public and client | Schedule, shop, my bookings, videos, messages | Loads first; staff code is a separate chunk |
+| Desk | Today's classes, check-in, walk-ins, quick sale | Large targets for a tablet, works with a keyboard, reads stay visible offline with their time |
+| Office | Schedule, clients, marketing, site, money, team, settings | The menu and home for each role are in section 17 |
+
+**Offline:** the last schedule, tickets and roster can be read. Check-ins made offline are kept, sent later with their time, and shown as "not sent yet". Sales and bookings need a connection.
+
+## On the phones
+
+- **One Openmind app in each store.** The first screen asks for the studio: scan a code, tap a link, or type the studio code. The app then takes that studio's name, colour and logo. A person can add several studios.
+- **The app's screens are inside the app,** not loaded from the instance. This is safer in review, starts fast, and is why the version rules in section 6 exist.
+- **Studio codes** are looked up at our directory. A self-hosted instance can register there for free, after proving its domain with a DNS record, or be reached by its address without us. The app shows the studio's domain before it is added, and we can remove a false one at once.
+- **Links** in emails go to the instance's website. "Open in the app" uses `go.<our domain>/<studio code>/...`, because a store app can only claim links of domains named inside it, and it cannot name every self-hosted domain.
+- **Sign-in on phones is an emailed code.** Passkeys need the same domain claim, so on phones they work only for studios on our domain. In browsers they work everywhere.
+- **Digital sales** follow `sale_route` (section 2). An in-app purchase in a shared app would pay the app's owner, us, not the studio. That is a second reason to sell digital items on the web.
+- **Branded apps** later: the same project built with a company's name and keys, and published from the company's own developer account, as Apple asks for template apps.
+
+## A studio's own website, and search engines
+
+Embeds, data for static and dynamic sites, and hosted sites are in [section 16](16-sites-and-embeds.md).
+
+Public pages (schedule, class, course, instructor, video) get their title, description and schema.org data from the Rust edge, placed in the HTML before it is sent, so search engines and link previews see them.
+
+## Look, language, access
+
+- Tokens for colour, space and type, light and dark. A company sets a brand colour and logo; the app works out readable pairs and refuses a combination under a contrast of 4.5 to 1.
+- English and Spanish from the start. A missing text fails the type check. Dates and money use `Intl` with the studio's zone, and say the zone when it differs from the device's.
+- WCAG 2.2 AA is the target. Automatic checks run on every page test, and each milestone has a pass by keyboard and by screen reader.
+
+## Speed targets
+
+Measured in CI on a slowed-down phone profile: first schedule view 1.8 s or less, JavaScript for a client page 170 KB or less compressed, and a press answered on screen within 100 ms. The API target is a 95th percentile of 150 ms for reads and 250 ms for a booking, measured at the edge near the instance.
