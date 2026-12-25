@@ -556,7 +556,8 @@ CREATE TRIGGER billing_no_overlap BEFORE INSERT ON billing_periods
 WHEN EXISTS (SELECT 1 FROM billing_periods b WHERE b.membership_id = NEW.membership_id
              AND b.period_from_on < NEW.period_until_on AND NEW.period_from_on < b.period_until_on)
 BEGIN SELECT raise(ABORT, 'billing periods overlap'); END;
-CREATE TRIGGER billing_days_fixed BEFORE UPDATE OF membership_id, period_from_on, period_until_on ON billing_periods
+CREATE TRIGGER billing_days_fixed BEFORE UPDATE ON billing_periods
+WHEN OLD.membership_id IS NOT NEW.membership_id OR OLD.period_from_on IS NOT NEW.period_from_on OR OLD.period_until_on IS NOT NEW.period_until_on
 BEGIN SELECT raise(ABORT, 'the days of a billing period never change'); END;
 
 -- The right to attend. A pack gives one; a membership gives one for each period.
@@ -671,7 +672,7 @@ CREATE TABLE payments (
   tender TEXT NOT NULL CHECK (tender IN ('card','bank','cash','check','gift_card','credit','external')),
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
   fee_cents INTEGER,                        -- the provider's; NULL until it tells us
-  platform_fee_base_cents INTEGER NOT NULL DEFAULT 0 CHECK (platform_fee_base_cents BETWEEN 0 AND amount_cents), -- without tax and tips
+  platform_fee_base_cents INTEGER NOT NULL CHECK (platform_fee_base_cents BETWEEN 0 AND amount_cents), -- without tax and tips
   platform_fee_cents INTEGER,               -- Openmind Cloud's share, as read from the provider; 0 when self-hosted
   state TEXT NOT NULL CHECK (state IN ('starting','needs_client','processing','cancelling','succeeded','failed','cancelled','uncertain')),
   provider_ref TEXT,
@@ -696,6 +697,8 @@ CREATE TABLE refunds (
   payment_id TEXT NOT NULL REFERENCES payments,
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
   destination TEXT NOT NULL CHECK (destination IN ('original','credit','cash')),
+  platform_fee_returned_cents INTEGER,      -- as read from the provider
+  made_at_provider INTEGER NOT NULL DEFAULT 0 CHECK (made_at_provider IN (0,1)), -- started in the studio's Stripe dashboard
   state TEXT NOT NULL CHECK (state IN ('starting','processing','succeeded','failed','uncertain')),
   reason TEXT NOT NULL,
   provider_ref TEXT,
@@ -708,6 +711,15 @@ CREATE TRIGGER refund_not_more BEFORE INSERT ON refunds
 WHEN NEW.amount_cents + (SELECT coalesce(sum(amount_cents), 0) FROM refunds WHERE payment_id = NEW.payment_id AND state <> 'failed')
      > (SELECT amount_cents FROM payments WHERE payment_id = NEW.payment_id)
 BEGIN SELECT raise(ABORT, 'refund is more than the payment'); END;
+CREATE TRIGGER refund_not_more_later BEFORE UPDATE ON refunds
+WHEN NEW.state <> 'failed'
+ AND NEW.amount_cents + (SELECT coalesce(sum(amount_cents), 0) FROM refunds
+                         WHERE payment_id = NEW.payment_id AND state <> 'failed' AND refund_id <> OLD.refund_id)
+     > (SELECT amount_cents FROM payments WHERE payment_id = NEW.payment_id)
+BEGIN SELECT raise(ABORT, 'refund is more than the payment'); END;
+CREATE TRIGGER refund_of_paid BEFORE INSERT ON refunds
+WHEN (SELECT state FROM payments WHERE payment_id = NEW.payment_id) <> 'succeeded'
+BEGIN SELECT raise(ABORT, 'only a paid payment can be refunded'); END;
 
 CREATE TABLE disputes (
   dispute_id TEXT PRIMARY KEY,
@@ -1027,7 +1039,7 @@ CREATE TABLE connections (
   person_id TEXT REFERENCES people,         -- an instructor's own calendar
   outside_account TEXT,
   credentials_sealed TEXT,                  -- Sealed; never leaves the store except to an adapter
-  via TEXT NOT NULL CHECK (via IN ('own_app','broker','key')),
+  via TEXT NOT NULL CHECK (via IN ('own_app','broker','key','platform')),
   state TEXT NOT NULL CHECK (state IN ('connecting','working','needs_sign_in','paused','removed')),
   switches_json TEXT NOT NULL,              -- ConnectionSwitches: each write that has been turned on
   last_ok_at INTEGER,

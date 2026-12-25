@@ -76,7 +76,7 @@ An operation (create, upgrade, roll back, suspend, export, delete) is a list of 
 
 1. Create the new instance.
 2. Rehearse: export, load, compare counts and money totals.
-3. Set the old one to read only, copy the rest, check again.
+3. Set the old one to read only. Wait until no payment work is running or uncertain; the move does not go on before that. Copy the rest, check again.
 4. Change the address. The old one forwards for 90 days.
 
 Cards do not move, because they are in the company's own Stripe account. Leaving Openmind Cloud means pasting a restricted key of that account and disconnecting our platform; the customers and saved cards stay **[check]**. From then on there is no 1%. Videos are ingested again from the masters. Connections are signed in again, because their secrets are sealed with each instance's own key. Phones that added the studio by code follow the directory by themselves; the others get a notice from the old address.

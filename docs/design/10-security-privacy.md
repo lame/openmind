@@ -15,6 +15,7 @@
 | A leaked database copy | Credentials and push tokens are sealed; backups are encrypted |
 | A bad employee | Roles by studio, sensitive notes apart, an audit page the owner sees, exports logged and announced to owners |
 | A bad package | Lock files, few dependencies, `cargo deny` and `npm audit` in CI, install scripts off, signed releases |
+| Our Stripe platform key is stolen or misused | Only the payment relay has it. It has no public address except signed events, does a closed list of calls, picks the account itself, writes each call down, and alerts on unusual sums. The key can be replaced in minutes |
 | Someone else's page uses the widget | Only origins listed in `sites` may call with a session, and staff routes refuse every outside origin (section 16) |
 | An agent does too much | It has less power than its person, daily limits, previews, and approval by a person for serious steps (section 15) |
 | Text written by a stranger steers an agent | Client text is marked as untrusted in tool answers, and serious steps still need a person (section 15) |

@@ -50,7 +50,7 @@ Any script on the studio's site can act as the signed-in visitor there, so it ge
 
 | Page of the instance | May be framed by |
 |---|---|
-| Sign-in and checkout | The listed origins |
+| Sign-in and checkout | The listed origins. A saved card in a frame needs a fresh code or the card's own check, so a hidden frame cannot buy with one click |
 | Everything else: account, office, agent consent | Nobody |
 
 ## B. Data

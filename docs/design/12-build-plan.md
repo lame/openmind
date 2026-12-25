@@ -30,7 +30,7 @@ Products and passes given by staff (no payment yet), pass choice, booking, cance
 
 ## M3. Money (large)
 
-Stripe with an own key and through the payment relay with our share, checkout, saved methods, refunds, cash, discounts, tax, gift cards, credit. Memberships, billing and retries. The journal and its nightly checks. Receipts.
+Stripe with an own key, and the payment relay with its three tables as the first Worker of `crates/cloud`, checkout, saved methods, refunds, cash, discounts, tax, gift cards, credit. Memberships, billing and retries. The journal and its nightly checks. Receipts.
 
 **Done when:** all "when things go wrong" cases of section 5 pass against a fake that misbehaves and against Stripe's test mode; a simulated year of 300 memberships has no gap, no double and balanced books; the clearing account equals Stripe's test balance; our share is right to the cent on sales, repeated requests, part refunds and tax; an instance that asks for another's account is refused.
 

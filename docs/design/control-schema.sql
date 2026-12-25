@@ -36,7 +36,8 @@ CREATE TABLE fee_rates (
   from_at INTEGER NOT NULL,
   fee_bps INTEGER NOT NULL CHECK (fee_bps BETWEEN 0 AND 500),
   told_at INTEGER NOT NULL,
-  PRIMARY KEY (account_id, from_at)
+  PRIMARY KEY (account_id, from_at),
+  CHECK (from_at >= told_at)                -- never changes the rate of a payment already made
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE releases (
@@ -68,13 +69,26 @@ CREATE TABLE instances (
 
 -- The studio's own Stripe account, connected to our platform. The payment relay uses no other.
 CREATE TABLE connected_accounts (
-  provider_account TEXT PRIMARY KEY,
+  connected_account_id TEXT PRIMARY KEY,
+  provider_account TEXT NOT NULL,
   instance_id TEXT NOT NULL REFERENCES instances,
   merchant_id TEXT NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('connecting','working','limited','disconnected')),
   created_at INTEGER NOT NULL
 ) STRICT;
+CREATE UNIQUE INDEX one_instance ON connected_accounts (provider_account) WHERE state <> 'disconnected';
 CREATE UNIQUE INDEX one_account ON connected_accounts (instance_id, merchant_id) WHERE state <> 'disconnected';
+
+-- What the payment relay did. No person, no card, no text.
+CREATE TABLE payment_relay_calls (
+  call_id TEXT PRIMARY KEY,
+  instance_id TEXT NOT NULL REFERENCES instances,
+  ask TEXT NOT NULL,                        -- StripeAsk variant name
+  provider_ref TEXT,
+  fee_cents INTEGER,
+  status INTEGER,
+  at INTEGER NOT NULL
+) STRICT;
 
 CREATE TABLE domains (
   hostname TEXT PRIMARY KEY,

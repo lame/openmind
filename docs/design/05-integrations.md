@@ -22,7 +22,7 @@ pub trait PaymentRelay { async fn call(&self, merchant: Id<Merchant>, ask: Strip
 pub enum StripeAsk {
     CreatePayment { form: PaymentForm, fee_base: Cents, made_at: Timestamp, key: IdempotencyKey },
     LookPayment(ProviderPayment), FindPayment(Id<Payment>), CancelPayment(ProviderPayment),
-    Refund { form: RefundForm, key: IdempotencyKey }, PutCustomer { form: CustomerForm, key: IdempotencyKey },
+    Refund { form: RefundForm, key: IdempotencyKey }, ReturnShare { payment: ProviderPayment, amount: Cents, key: IdempotencyKey }, PutCustomer { form: CustomerForm, key: IdempotencyKey },
     BeginSaveMethod { form: SaveMethodForm, key: IdempotencyKey }, LookSaveMethod(ProviderSetup),
     Methods(ProviderCustomer), RemoveMethod(ProviderMethod), MoneyMoves(MoveCursor),
 }
@@ -32,11 +32,23 @@ pub enum StripeAsk {
 
 - The relay knows which instance is calling from its binding, looks up that instance's Stripe account in `connected_accounts`, and adds the fee. An instance cannot name another account or change its rate.
 - `fee = fee_base × rate`, rounded half up. `fee_base` is the sale **without tax and tips**. The rate is the one in force when the payment was made, so a repeated request is the same to the cent.
-- **On a refund, our share goes back too,** in proportion. Stripe does not do that by itself, so every refund asks for it.
+- With several tenders, tax or a tip, `fee_base` is the card's part of the goods, split by `allocate` (section 2). It is one pure function with a property test.
+- **When the client gets the money back, our share goes back too,** in proportion. Stripe does not do that by itself, so every refund asks for it.
+
+| Refund or dispute | Our share |
+|---|---|
+| Refund to the card from Openmind | Returned in the same call |
+| Refund made in the studio's own Stripe dashboard, or in cash, or a lost dispute | Returned by `ReturnShare`. `SettlePayments` finds those made at Stripe through the balance list and events, and writes the `refunds` or `disputes` row |
+| Refund as credit | Stays: the money is still with the studio, and spending the credit has no share |
+| After the studio left Openmind Cloud | Returned on request, as we can still do so from our side |
+
+- No rate for an account means the relay refuses the payment and alerts us. It never guesses. A managed instance offers no field for a pasted Stripe key.
 - No share of cash, checks, "paid elsewhere", or spending a gift card or credit (it was taken when that was bought). None in `shadow`, because nothing is sold there.
 - The studio sees the share on each payment, in the books (`platform_fees`) and in the month's report.
 - The platform key opens every connected account. So it is only in the payment relay, a Worker of its own with no public address, and each call is written down with its instance. The relay stores no person and no card.
-- Stripe sends events for all accounts to one address of the relay, which passes each to its instance. As always, the instance then reads the truth.
+- Stripe sends events for all accounts to one address of the relay, which passes each to its instance. The relay checks Stripe's signature and signs the forwarded event with the control plane's key, which the instance knows from its release settings. As always, the instance then reads the truth.
+- The checkout page gets our public key and the studio's account id from `GET /payments/{id}/client-secret`, together with the secret.
+- If a studio disconnects us in its Stripe dashboard, the connection becomes `needs_sign_in`, card sales pause with a clear message, billing waits, and the owner is told at once.
 
 By its price page, Stripe charges the platform nothing extra when Stripe sets the processing price with the studio ("Stripe handles pricing"), and otherwise $2 a month for each account and 0.25% + 25 cents a payout. We use the first. That it can be combined with an application fee on direct charges is a **[check]** in M0 (section 13).
 
@@ -64,7 +76,7 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 | Cancelled while the bank is still working on it | It cannot be cancelled now. The order waits for the final answer, and is refunded if it was paid |
 | The card is declined | Stripe keeps that payment open for another card. In the same checkout the person simply tries again on the same payment. For a membership, the try is cancelled at Stripe, read back, and only then `failed` |
 | Another try while one is open | Refused by the rule, and by the `one_open_payment` index |
-| Stripe shows money for a payment we had closed, or that we do not know | `late_money`: a task for staff the same hour, with "accept" or "refund". Never ignored. The contract tests include it |
+| Stripe shows money for a payment with our metadata that we had closed | `late_money`: a task for staff the same hour. "Refund" sends it back. "Accept" makes a new order for the same goods, with this payment as its paid one, so the old order stays as it was. Sales without our metadata are not ours and make no task |
 
 Memberships charge a saved method off-session. "Needs the customer" is treated as a failed try with its own message and a link. Fees, our share and payouts are read from Stripe's balance list by cursor, never worked out by us.
 

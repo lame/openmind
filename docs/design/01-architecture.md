@@ -60,7 +60,7 @@ crates/
   import/     Mindbody, Arketa and CSV readers, and the import engine.
   sites/      Turns page blocks into HTML. Pure.
   api/        The instance Worker: routes, MCP, the Durable Object, the one composition root.
-  cloud/      The managed service's Workers: front door, control plane, relay.
+  cloud/      The managed service's Workers: front door, control plane, relay, payment relay.
   testkit/    Fakes for every port, builders with made-up data, the contract test suites.
 web/          TypeScript app, shared by browser and phones (section 7).
 packages/     Published to npm: sdk (typed client), elements (web components), edge (for sites with a server).

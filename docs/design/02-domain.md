@@ -169,6 +169,7 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - A period is billed at most once, by three locks. The key `(membership_id, period_from_on)` is unique, and the database refuses two periods that overlap. Each period has one order. And one order can have only one payment that might still take money.
 - **A new try is a new payment with a new idempotency key, and may start only when the try before is final,** settled by reading from the provider. An `uncertain` try blocks the next one. A declined payment can stay open at Stripe, so a try is `failed` only after it was cancelled there and that was read back.
 - A failed charge is tried again after 1, 3, 5 and 7 days (`RetryPolicy`, data). "Card stolen" and similar final answers stop at once. The person is told each time and gets a link to change the card. After the last try the membership is `past_due`, and policy says whether it still opens doors.
+- The days of a period never change. A freeze in the middle ends billing at the next period, and the days left over become a period of $0 after the freeze. The billing job looks for a period before it adds one.
 - An imported membership is never billed for a period that starts before `not_before_on` (section 8).
 
 ### Money and the books
@@ -183,7 +184,8 @@ Every money event writes a balanced entry through one function per event, in `co
 | A use of that 10-pack | deferred_revenue 12 | revenue_classes 12 |
 | The pack runs out with 2 uses left | deferred_revenue 24 | breakage_income 24 |
 | Processing fee | processing_fees | provider_clearing |
-| Openmind Cloud's share of a card sale | platform_fees | provider_clearing |
+| Openmind Cloud's share of a card sale (a second line pair in the same fee entry) | platform_fees | provider_clearing |
+| That share returned (source: the refund or dispute) | provider_clearing | platform_fees |
 | Payout arrives | bank | provider_clearing |
 | Gift card sold | provider_clearing | gift_card_liability |
 | Gift card spent on a pack | gift_card_liability | deferred_revenue |
