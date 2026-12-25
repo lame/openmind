@@ -32,6 +32,7 @@ A yoga or prenatal studio's notes can say a lot about a person's health. So:
 
 - Notes and answers can be marked sensitive. Then they are left out of search, exports by default, the event log and everything a front-desk role sees.
 - Logs hold ids, codes and times. `Email`, `Phone` and `Secret` print as their type name, and a test sends marked values through every route and searches the logs for them.
+- A private session and a client's home address never appear on a public route, in a message or in a calendar (section 18).
 - Children have no sign-in, no marketing and no public name.
 - A person can download and erase their data without asking anyone.
 - The managed service's list of processors, a data agreement and a breach plan are needed before the first outside customer. A lawyer must check them. Openmind makes no claim to be a HIPAA product.

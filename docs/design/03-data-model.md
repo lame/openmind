@@ -10,7 +10,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | People and access | people, contact_points, guardianships, role_grants, auth_challenges, passkeys, authenticators, auth_sessions, devices |
 | Client record | tags, person_tags, notes, forms, form_answers, files |
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests |
-| Private sessions | appointment_options, appointment_staff, booking_rules, standing_appointments, appointment_requests, client_places |
+| Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, booking_rules, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses |
 | Money | orders, order_lines, payments, refunds, disputes, payouts, payment_customers, payment_methods, gift_cards, stored_value_moves |

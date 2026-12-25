@@ -220,6 +220,8 @@ CREATE TABLE notes (
   body TEXT NOT NULL,
   author_id TEXT REFERENCES people,
   created_at INTEGER NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'note' CHECK (kind IN ('note','goal')),
+  file_id TEXT REFERENCES files,
   pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0,1))
 ) STRICT;
 CREATE INDEX notes_person ON notes (person_id, created_at);
@@ -330,6 +332,7 @@ CREATE TABLE sessions (
   standing_on TEXT,                         -- the day the standing rule gave; survives a move
   place TEXT NOT NULL CHECK (place IN ('studio','client','online','other')),
   client_place_id TEXT REFERENCES client_places,
+  place_note_sealed TEXT,                   -- where, when place is 'other'
   version INTEGER NOT NULL,
   CHECK (ends_at > starts_at),
   CHECK (place <> 'client' OR client_place_id IS NOT NULL),
@@ -414,10 +417,19 @@ CREATE TABLE appointment_options (
   way TEXT NOT NULL CHECK (way IN ('at_once','ask_first','staff_only')),
   pay TEXT NOT NULL CHECK (pay IN ('at_booking','deposit','after','invoice')),
   deposit_cents INTEGER CHECK (deposit_cents > 0),
+  deposit_kept TEXT NOT NULL CHECK (deposit_kept IN ('never','late_or_no_show')),
+  uses INTEGER NOT NULL CHECK (uses > 0),   -- pass uses for the whole session, however many people come
   position INTEGER NOT NULL,
   archived_at INTEGER,
   CHECK ((pay = 'deposit') = (deposit_cents IS NOT NULL))
 ) STRICT;
+
+-- Rooms it may use. No row: no room is needed.
+CREATE TABLE appointment_rooms (
+  appointment_option_id TEXT NOT NULL REFERENCES appointment_options,
+  room_id TEXT NOT NULL REFERENCES rooms,
+  PRIMARY KEY (appointment_option_id, room_id)
+) STRICT, WITHOUT ROWID;
 
 -- Who gives it. A person can have their own price.
 CREATE TABLE appointment_staff (
@@ -461,7 +473,9 @@ CREATE TABLE appointment_requests (
   request_id TEXT PRIMARY KEY,
   appointment_option_id TEXT NOT NULL REFERENCES appointment_options,
   person_id TEXT NOT NULL REFERENCES people,
-  instructor_id TEXT REFERENCES people,     -- NULL: anyone
+  instructor_id TEXT REFERENCES people,     -- NULL: anyone; the answer names one
+  client_place_id TEXT REFERENCES client_places,
+  offered_room_id TEXT REFERENCES rooms,
   times_json TEXT NOT NULL,                 -- list of wished times, or a sentence
   message TEXT,
   state TEXT NOT NULL CHECK (state IN ('new','answered','agreed','declined','expired')),
@@ -573,6 +587,7 @@ CREATE TABLE product_coverage (
   line INTEGER NOT NULL,
   service_id TEXT REFERENCES services,
   service_tag_id TEXT REFERENCES tags,
+  appointment_option_id TEXT REFERENCES appointment_options, -- only this option of the service
   studio_id TEXT REFERENCES studios,
   includes_video INTEGER NOT NULL DEFAULT 0 CHECK (includes_video IN (0,1)),
   PRIMARY KEY (product_id, line)
@@ -725,6 +740,15 @@ CREATE TABLE order_lines (
   fulfilled_at INTEGER
 ) STRICT;
 CREATE INDEX order_lines_order ON order_lines (order_id);
+
+-- Every order that belongs to a booking: the deposit, the rest, a late fee.
+CREATE TABLE booking_orders (
+  booking_id TEXT NOT NULL REFERENCES bookings,
+  order_id TEXT NOT NULL REFERENCES orders,
+  part TEXT NOT NULL CHECK (part IN ('whole','deposit','rest','fee')),
+  PRIMARY KEY (booking_id, order_id)
+) STRICT, WITHOUT ROWID;
+CREATE UNIQUE INDEX booking_order_once ON booking_orders (booking_id, part) WHERE part <> 'fee';
 
 CREATE TABLE discount_uses (
   discount_id TEXT NOT NULL REFERENCES discounts,

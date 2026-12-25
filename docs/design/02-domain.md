@@ -197,7 +197,7 @@ Every money event writes a balanced entry through one function per event, in `co
 - Breakage is recognised on expiry by default. Whether that is right for a company is an accountant's question, so it is a setting per merchant.
 - A wrong entry is reversed, then posted again with the next `revision`.
 - A closed month (`book_closings`) takes no new entries. A late correction is dated today and points to the original.
-- A nightly job checks that each entry sums to zero, that `deferred_revenue` equals the value left on passes, and that `provider_clearing` matches the provider for every balance line that carries our metadata (the account may have other sales, from the old website for example). A mismatch opens a task; it is never "fixed" automatically.
+- A nightly job checks that each entry sums to zero, that `deferred_revenue` equals the value left on passes plus deposits and prepaid sessions not yet held, and that `provider_clearing` matches the provider for every balance line that carries our metadata (the account may have other sales, from the old website for example). A mismatch opens a task; it is never "fixed" automatically.
 - **Franchise passes:** when a pass sold by one merchant is used at another's studio, the use posts to `due_between_studios` on both sides. The report shows who owes whom. Openmind does not move that money.
 
 These are management accounts, not a tax filing. An export for the company's accountant is part of milestone 7.

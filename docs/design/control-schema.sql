@@ -147,7 +147,7 @@ CREATE TABLE invoices (
 CREATE TABLE usage_days (
   instance_id TEXT NOT NULL REFERENCES instances,
   on_day TEXT NOT NULL,
-  meter TEXT NOT NULL CHECK (meter IN ('requests','emails','video_minutes_stored','video_minutes_watched','live_minutes','push','file_mb','database_mb','rows_written','object_seconds','sms')),
+  meter TEXT NOT NULL CHECK (meter IN ('requests','emails','video_minutes_stored','video_minutes_watched','live_minutes','push','file_mb','database_mb','rows_read','rows_written','object_seconds','cpu_ms','hostnames','sms')),
   amount INTEGER NOT NULL,
   PRIMARY KEY (instance_id, on_day, meter)
 ) STRICT, WITHOUT ROWID;

@@ -26,7 +26,7 @@ Sign-in with passkeys and authenticator, roles, `Need`. `app::preview`. Agent si
 
 Products and passes given by staff (no payment yet), pass choice, booking, cancel, waitlist, holds, courses, private sessions (section 18: options, free times, requests, standing times, home visits), check-in, desk, forms and waivers. Service email with the first sender. Reminders.
 
-**Done when:** the 50-for-one-seat test passes in the real runtime; crash tests lose and double nothing; a front desk can run a full made-up day; a guardian books for a child; a made-up business with no classes runs a full week of private sessions, and two clients who tap the same time get one booking.
+**Done when:** the 50-for-one-seat test passes in the real runtime; crash tests lose and double nothing; a front desk can run a full made-up day; a guardian books for a child; a made-up business with no classes runs a full week of private sessions, and two clients who tap the same time get one booking; no public route shows a private session.
 
 ## M3. Money (large)
 

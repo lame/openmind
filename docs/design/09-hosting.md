@@ -111,7 +111,7 @@ month = the larger of   minimum
 | A domain | about $1 | about $1 |
 | Fixed, a month | **about $14** | **about $34** |
 
-Each company still has its own Worker, database and bucket in both, so nothing changes for a studio. Only the `Host` adapter differs. The move to the bigger plan is made when it is needed, and only if the studios of that month already pay for it.
+Each company still has its own Worker, database and bucket in both, so nothing changes for a studio. Only the `Host` adapter differs. The move to the bigger plan is made when it is needed, and only if the studios of that month already pay for it, which a test checks. Whether the $25 comes on top of the $5 plan is a **[check]**; at 10 studios it holds either way.
 
 With one studio, the worst case is a studio that uses about $7.70 a month: it pays $25, and about $1.80 is left after its use, all fixed costs and card fees (3.6% + 30 cents assumed). With less or more use, more is left. A test runs this sum for every use from $0 to $2,000 and fails if the result is ever below zero.
 
@@ -119,6 +119,8 @@ With one studio, the worst case is a studio that uses about $7.70 a month: it pa
 
 - **Everything that costs us money has a meter** (`usage_days`), counted per studio. A type of use without a meter and a unit cost cannot be turned on in the managed service.
 - **Unit costs are dated data** (`unit_costs`). Each month a job compares the sum of all meters with the providers' real bills. A difference above 5% opens a task before invoices go out. Invoices use the higher of the two for each meter.
+- **The minimum is paid in advance,** at the start of each month. There is no free trial that costs us money: a try-out studio (section 15) has no video, no mail and no payments, and ends after 14 days.
+- **Amounts round up** to the next cent.
 - **Large use is paid as it happens.** When a studio's open use passes $25, or the limit its owner set, it is charged then, not at the end of the month. If that charge fails, new video, live and bulk mail pause. Booking never does.
 - A price rise by a provider is passed on from the next month, as the terms say. A higher margin or minimum needs 60 days' notice.
 
