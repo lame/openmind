@@ -79,7 +79,7 @@ An operation (create, upgrade, roll back, suspend, export, delete) is a list of 
 3. Set the old one to read only. Wait until no payment work is running or uncertain; the move does not go on before that. Copy the rest, check again.
 4. Change the address. The old one forwards for 90 days.
 
-Cards do not move, because they are in the company's own Stripe account. Leaving Openmind Cloud means pasting a restricted key of that account and disconnecting our platform; the customers and saved cards stay **[check]**. From then on there is no 1%. Videos are ingested again from the masters. Connections are signed in again, because their secrets are sealed with each instance's own key. Phones that added the studio by code follow the directory by themselves; the others get a notice from the old address.
+Cards do not move, because they are in the company's own Stripe account. Leaving Openmind Cloud means pasting a restricted key of that account and disconnecting our platform; the customers and saved cards stay **[check]**. Videos are ingested again from the masters. Connections are signed in again, because their secrets are sealed with each instance's own key. Phones that added the studio by code follow the directory by themselves; the others get a notice from the old address.
 
 ## What it costs to run
 
@@ -87,20 +87,34 @@ For one studio with 1,000 clients and 200 classes a month, requests and storage 
 
 ## What we charge
 
-Ryan's model: **a very low monthly price that covers hosting, and about 1% of card sales.** Self-hosting is free of both.
+**Cost plus: each studio pays what it costs us, plus a small margin, and never less than a minimum.** The aim, set by Ryan, is to never run at a loss, not to earn much. Self-hosting is free.
+
+```
+month = the larger of   minimum
+                        share of fixed costs + sum of (what was used × its unit cost × (1 + margin))
+```
 
 | Part | Default in the plan | Why |
 |---|---|---|
-| Monthly | $10, to be decided | Covers a quiet studio and support tools. Bare hosting costs well under this |
-| Share of card and bank sales | 1.00% (`fee_bps = 100`), without tax and tips | We earn when the studio does |
-| Included | Everything except heavy video, live, bulk email and SMS | One plan, no locked features |
-| Above the included amount | At our cost plus a small margin, with a limit the owner sets | Only these can cost more than they bring in |
+| Minimum | $10 a month | Pays the fixed costs once there are a few studios |
+| Margin on use | 20% | Covers card fees on our invoice, rounding and a price rise that we notice late |
+| Share of card sales | **None** (`fee_bps = 0`) | Not needed to cover costs. It can be turned on later, for new accounts or with notice (section 5) |
+| Features | All of them | One plan |
 
-*An example:* a studio with $20,000 of card sales a month, before tax, pays $10 + $200. Stripe's own processing fee is separate and goes to Stripe.
+**Fixed costs** are what we pay even with no studios: Cloudflare's $25 for Workers for Platforms, and Apple's developer account ($99 a year **[check]**), together about $33 a month. After card fees, four studios at the minimum cover that. Before the fourth, we are slightly below, by at most that amount.
 
-*Why video needs its own limit:* Cloudflare Stream costs $5 a month for each 1,000 minutes kept and $1 for each 1,000 minutes watched (its price page, 2026-12-25). A library of 6,000 minutes watched for 60,000 minutes a month costs $90. A studio that sells little and streams a lot would cost more than it pays.
+**What keeps it from going below:**
 
-*In code:* `plans` holds price, rate and limits as data. `fee_rates` holds what each account agreed to, by date. The monthly price is an ordinary Stripe subscription of ours. A rise needs 60 days' notice, and the studio can leave with everything in that time.
+- **Everything that costs us money has a meter** (`usage_days`), counted per studio. A type of use without a meter and a unit cost cannot be turned on in the managed service.
+- **Unit costs are dated data** (`unit_costs`). Each month a job compares the sum of all meters with the providers' real bills. A difference above 5% opens a task before invoices go out. Invoices use the higher of the two for each meter.
+- **Large use is paid as it happens.** When a studio's open use passes $25, or the limit its owner set, it is charged then, not at the end of the month. If that charge fails, new video, live and bulk mail pause. Booking never does.
+- A price rise by a provider is passed on from the next month, as the terms say. A higher margin or minimum needs 60 days' notice.
+
+*Examples:* a studio without video costs well under $10, so it pays $10. One with 6,000 minutes of video, watched for 60,000 minutes a month, costs $30 + $60 = $90 at Cloudflare Stream's prices (its page, 2026-12-25), so it pays about $108 and the rest of its small use.
+
+The owner sees the use, the cost and the expected invoice on one page, every day.
+
+*What this does not cover:* Ryan's own time for support. If that grows, the minimum is the number to raise.
 
 ## Backups
 

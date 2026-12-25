@@ -32,7 +32,7 @@ Products and passes given by staff (no payment yet), pass choice, booking, cance
 
 Stripe with an own key, and the payment relay with its three tables as the first Worker of `crates/cloud`, checkout, saved methods, refunds, cash, discounts, tax, gift cards, credit. Memberships, billing and retries. The journal and its nightly checks. Receipts.
 
-**Done when:** all "when things go wrong" cases of section 5 pass against a fake that misbehaves and against Stripe's test mode; a simulated year of 300 memberships has no gap, no double and balanced books; the clearing account equals Stripe's test balance; our share is right to the cent on sales, repeated requests, part refunds and tax; an instance that asks for another's account is refused.
+**Done when:** all "when things go wrong" cases of section 5 pass against a fake that misbehaves and against Stripe's test mode; a simulated year of 300 memberships has no gap, no double and balanced books; the clearing account equals Stripe's test balance; an instance that asks for another's account is refused.
 
 ## M4. Import (large; may start beside M3)
 
@@ -44,7 +44,7 @@ The engine, mapping screens and report; the CSV, Mindbody and Arketa readers; ca
 
 The installer, signed releases, upgrade and roll back, doctor. The button. The managed service: control plane, front door, relay, rings. Moving between the two. Own domain names.
 
-**Done when:** a person who does not code has a working self-hosted studio using only the written guide; upgrading from two releases back works; a managed company can be created, upgraded, exported, moved out and deleted without manual steps.
+**Done when:** a person who does not code has a working self-hosted studio using only the written guide; upgrading from two releases back works; a managed company can be created, upgraded, exported, moved out and deleted without manual steps; a made-up month of 20 studios, one of them heavy on video, is invoiced at no less than its cost, also when a provider's bill is higher than our meters.
 
 ## M6. Embeds and outside sites (medium; may start beside M4)
 

@@ -13,8 +13,10 @@ CREATE TABLE accounts (
 CREATE TABLE plans (
   plan_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  monthly_cents INTEGER NOT NULL,
-  fee_bps INTEGER NOT NULL CHECK (fee_bps BETWEEN 0 AND 500), -- share of card and bank sales; 100 is 1%
+  minimum_cents INTEGER NOT NULL CHECK (minimum_cents >= 0),
+  fixed_share_cents INTEGER NOT NULL CHECK (fixed_share_cents >= 0),
+  margin_bps INTEGER NOT NULL CHECK (margin_bps BETWEEN 0 AND 10000), -- on top of cost; 2000 is 20%
+  fee_bps INTEGER NOT NULL CHECK (fee_bps BETWEEN 0 AND 500), -- share of card and bank sales; 0 by default
   limits_json TEXT NOT NULL,                -- PlanLimits
   on_sale INTEGER NOT NULL CHECK (on_sale IN (0,1))
 ) STRICT;
@@ -110,10 +112,42 @@ CREATE TABLE operations (
 ) STRICT;
 CREATE UNIQUE INDEX one_operation ON operations (instance_id) WHERE state IN ('waiting','running');
 
+-- What one unit costs us, from a day on. Millionths of a dollar for each 1,000 units.
+CREATE TABLE unit_costs (
+  meter TEXT NOT NULL,
+  from_on TEXT NOT NULL,
+  micros_per_thousand INTEGER NOT NULL CHECK (micros_per_thousand >= 0),
+  source TEXT NOT NULL,                     -- the provider's price page
+  PRIMARY KEY (meter, from_on)
+) STRICT, WITHOUT ROWID;
+
+-- The providers' real bills, to compare with the meters each month.
+CREATE TABLE provider_bills (
+  provider TEXT NOT NULL,
+  month TEXT NOT NULL,
+  line TEXT NOT NULL,
+  meter TEXT,                               -- NULL: a fixed cost
+  amount_cents INTEGER NOT NULL,
+  PRIMARY KEY (provider, month, line)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE invoices (
+  invoice_id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts,
+  month TEXT NOT NULL,
+  part INTEGER NOT NULL CHECK (part > 0),   -- 2 and up: large use paid before the month ended
+  cost_cents INTEGER NOT NULL CHECK (cost_cents >= 0),
+  amount_cents INTEGER NOT NULL CHECK (amount_cents >= cost_cents), -- never below cost
+  lines_json TEXT NOT NULL,                 -- list of InvoiceLine: meter, amount, unit cost, margin
+  provider_ref TEXT UNIQUE,
+  state TEXT NOT NULL CHECK (state IN ('draft','held','sent','paid','failed','void')),
+  UNIQUE (account_id, month, part)
+) STRICT;
+
 CREATE TABLE usage_days (
   instance_id TEXT NOT NULL REFERENCES instances,
   on_day TEXT NOT NULL,
-  meter TEXT NOT NULL CHECK (meter IN ('requests','emails','video_minutes_stored','video_minutes_watched','live_minutes','push','storage_mb','sms')),
+  meter TEXT NOT NULL CHECK (meter IN ('requests','emails','video_minutes_stored','video_minutes_watched','live_minutes','push','file_mb','database_mb','rows_written','object_seconds','sms')),
   amount INTEGER NOT NULL,
   PRIMARY KEY (instance_id, on_day, meter)
 ) STRICT, WITHOUT ROWID;

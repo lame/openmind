@@ -9,7 +9,7 @@ None of these stops milestone 0. Each has a default that the plan uses until he 
 | License for the self-hosted version: open source (AGPL), source-available with a "no competing hosted service" rule, or closed | Source-available. It lets studios host it and read it, and keeps the paid service ours. A lawyer should confirm the text | M5 |
 | Who is the first pilot | Mat & Maternity | M4, for real sample exports |
 | Name, domain and store accounts for the shared app | "Openmind", if the name is free. Not checked | M5 |
-| The exact price of the managed version | Ryan's model: a low monthly price plus about 1%. Plan default: $10 and 1.00%, tax and tips left out, our share returned on refunds | M5 for the pilot, M12 for all |
+| The exact price of the managed version | Cost plus: at least $10 a month, use at cost plus 20%, no share of sales | M5 for the pilot, M12 for all |
 | Which networks after Instagram, Facebook and Google Business | TikTok, YouTube, Threads, then Pinterest and LinkedIn. X and Bluesky if a studio asks | M8 |
 | May an owner let an agent send or charge small amounts without asking each time | Yes, off by default, with daily limits the owner sets | M7 |
 | Sell video and online group classes inside the iPhone app | No. On the web only | M10 |
@@ -31,8 +31,8 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 |---|---|---|
 | Alarms and Rust Durable Objects work inside a Workers for Platforms namespace | Managed instances become ordinary Workers across several accounts | M0 spike |
 | Alarms reach the promised pace while requests are busy | Move the effect runner into a second object | M1 |
-| Stripe Connect: an application fee on direct charges, with Stripe setting the processing price and no platform cost; existing accounts can be connected; saved cards stay usable when a studio leaves | We bill the 1% each month from the payments we can see, or take the platform costs into the monthly price. The port stays the same | M0, with Stripe |
-| A platform that takes a share needs terms, tax on our fee, and Stripe's approval of the platform | We start with the monthly price only | M5 |
+| Stripe Connect: direct charges with Stripe setting the processing price and no platform cost; existing accounts can be connected; saved cards stay usable when a studio leaves | Platform costs become a metered cost like any other. The port stays the same | M0, with Stripe |
+| Stripe's approval of the platform; terms and sales tax on our invoice | Managed studios paste a restricted key, as self-hosted ones do | M5 |
 | Stripe: creating webhook endpoints with a restricted key; how long keys are remembered (at least 24 h in the docs) | The person pastes the webhook secret; the look-up rule changes its hour | M3 |
 | Mindbody: price and daily limit of calls, app approval by the studio, which lists exist, contents and price of the full export | More comes from files; the estimate screen changes | M4 |
 | Arketa: fields and paging of the Partner API; credit and gift cards only in reports; who controls the Stripe account | More comes from files; clients re-enter cards | M4 |
