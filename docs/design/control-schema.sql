@@ -15,7 +15,7 @@ CREATE TABLE plans (
   name TEXT NOT NULL,
   minimum_cents INTEGER NOT NULL CHECK (minimum_cents >= 0),
   fixed_share_cents INTEGER NOT NULL CHECK (fixed_share_cents >= 0),
-  margin_bps INTEGER NOT NULL CHECK (margin_bps BETWEEN 0 AND 10000), -- on top of cost; 2000 is 20%
+  margin_bps INTEGER NOT NULL CHECK (margin_bps BETWEEN 0 AND 10000), -- on top of cost; 3000 is 30%
   fee_bps INTEGER NOT NULL CHECK (fee_bps BETWEEN 0 AND 500), -- share of card and bank sales; 0 by default
   limits_json TEXT NOT NULL,                -- PlanLimits
   on_sale INTEGER NOT NULL CHECK (on_sale IN (0,1))
