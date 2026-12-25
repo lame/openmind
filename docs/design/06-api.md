@@ -1,6 +1,6 @@
 # 6. The API
 
-One HTTPS API under `/api/v1` serves the website, the phone apps, the widget and other software. The types are Rust structs in `crates/contract`. From them the build writes `openapi.json`, and from that the TypeScript types. Both generated files are checked in, and a hook fails if they are out of date.
+One HTTPS API under `/api/v1` serves the website, the phone apps, the embeds, agents and other software. The types are Rust structs in `crates/contract`. From them the build writes `openapi.json`, and from that the TypeScript types. Both generated files are checked in, and a hook fails if they are out of date.
 
 ## Conventions
 
@@ -38,16 +38,16 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 
 ## Routes
 
-`P` public, `C` a signed-in client (or guardian), `S` staff with the named permission, `!` needs a recent strong sign-in.
+`P` public, `C` a signed-in client (or guardian), `S` staff with the named permission, `!` needs a recent strong sign-in and can never be done by an agent alone. The same registry makes these routes and the agent tools (section 15). `P` and `C` routes may also be called from the origins listed for a studio's site; `S` routes never (section 16).
 
 | Area | Routes |
 |---|---|
 | Instance | `GET /instance` P · `GET /health` P |
-| Sign-in | `POST /auth/email/start` P · `POST /auth/email/finish` P · `POST /auth/passkey/start`, `/finish` P · `POST /auth/passkeys/add` C! · `POST /auth/sign-out` C · `GET /auth/sessions` C · `POST /auth/sessions/{id}/end` C |
+| Sign-in | `POST /auth/email/start` P · `POST /auth/email/finish` P · `POST /auth/passkey/start`, `/finish` P · `POST /auth/passkeys/add` C! · `POST /auth/sign-out` C · `POST /auth/authenticator/add` C! · `GET /auth/sessions` C · `POST /auth/sessions/{id}/end` C |
 | Me | `GET /me` C · `POST /me/update` C · `GET /me/schedule`, `/me/passes`, `/me/orders`, `/me/messages` C · `POST /me/consents` C · `POST /me/devices` C · `POST /me/export` C! · `POST /me/erase` C! |
 | Schedule | `GET /schedule?studio&from&to&service&instructor` P · `GET /sessions/{id}` P · `GET /sessions/{id}/options` C (can I book, and with what) |
 | Booking | `POST /bookings` C · `POST /bookings/{id}/cancel`, `/accept-offer`, `/decline-offer` C · `POST /course-runs/{id}/enrol` C · `GET /appointments/times` P · `POST /appointments` C · `POST /rentals/request` C |
-| Shop | `GET /products` P · `POST /checkout` C · `GET /orders/{id}` C · `POST /orders/{id}/check` C · `POST /payment-methods/session` C · `POST /payment-methods/{id}/remove` C · `POST /gift-cards/look-up` C |
+| Shop | `GET /products` P · `POST /checkout` C · `GET /orders/{id}` C · `POST /orders/{id}/check`, `/leave` C · `GET /payments/{id}/client-secret` C · `POST /payment-methods/session` C · `POST /payment-methods/{id}/remove` C · `POST /gift-cards/look-up` C |
 | Membership | `POST /memberships/{id}/freeze`, `/unfreeze`, `/end`, `/change-method` C |
 | Desk | `GET /desk/today` S schedule.view · `POST /sessions/{id}/check-in`, `/undo-check-in` S attendance.edit · `POST /desk/sale` S sales.create · `POST /desk/walk-in` S sales.create |
 | Schedule edit | `POST /series`, `/series/{id}/change-from`, `/series/{id}/end` S schedule.edit · `POST /sessions`, `/sessions/{id}/change`, `/cancel` S schedule.edit · `POST /sessions/{id}/ask-substitute` S schedule.own · `POST /substitutions/{id}/take`, `/approve` S |
@@ -57,14 +57,21 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | Pay | `GET /pay/statements` S pay.view or own · `POST /pay/agreements` S pay.edit! · `POST /pay/statements/{id}/hold`, `/release`, `/mark-paid` S pay.release! |
 | Messages | threads and posts C, S messages.reply · templates, campaigns S messages.campaign · `POST /campaigns/{id}/approve` S messages.approve |
 | Video | `GET /videos` P · `POST /videos/{id}/play` P or C · `POST /videos/{id}/progress` C · upload: `POST /uploads`, `PUT /uploads/{id}/parts/{n}`, `POST /uploads/{id}/finish` S video.edit · `POST /live/{id}/join` C |
-| Social | posts: list, create, approve, cancel S social.edit, social.approve |
+| Marketing | plans, ideas, posts, posting times, media, recipes, short links: list, create, change S marketing.edit · `POST /posts/import` (CSV) S marketing.edit · `POST /posts/{id}/approve` S marketing.approve · `GET /inbox`, `POST /comments/{id}/reply` S messages.reply |
+| Tests | `GET`, `POST /experiments`, `/{id}/start`, `/pause`, `/decide` S marketing.edit · `POST /public/experiments/choose`, `/seen` P |
+| Site | pages, menu, theme, redirects: list, change S site.edit · `POST /site/preview` S site.edit · `POST /site/publish`, `/site/go-back` S site.publish · `GET /public/snapshot.json`, `/public/feeds/{id}` P |
+| Enquiries | `POST /inquiries` P · list, assign, answer, close S messages.reply |
+| Team | shifts, swaps, time entries, availability S team.edit or own · playbooks S tasks.edit |
+| Agents | `GET /grants`, `POST /grants/{id}/end`, `/grants/stop-all` S own, or all with company.edit · `POST /api-keys` S company.edit! · `POST /change-sets`, `/{id}/apply` S, each command by its own permission · `POST /change-sets/{id}/approve` S! when it moves money · `GET /events?after=` S · webhook targets S company.edit! |
+| Agent sign-in | `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/authorize`, `/oauth/token`, `/oauth/revoke` |
+| MCP | `POST /mcp`, outside `/api/v1` |
 | Reports | `GET /reports/{name}?from&to&studio` S reports.view |
 | Tasks | list, create, done S |
 | Settings | company, studios, roles S company.edit! · connections: start, finish, test, switch on, remove S connections.edit! |
 | Import | runs, mappings, rows, apply, cut over, undo S import.run! |
 | Upkeep | `GET /upkeep/health`, `/upkeep/effects`, `/upkeep/jobs` S upkeep.view · `POST /upkeep/effects/{id}/settle` S upkeep.act! · backups S upkeep.act! |
-| Live updates | `GET /live-updates` (WebSocket) C, S |
-| Webhooks | `POST /hooks/{service}/{connection}` checked by signature |
+| Live updates | `POST /live-updates/ticket` C · `GET /live-updates` (WebSocket) C, S |
+| Webhooks in | `POST /hooks/{connection_id}` checked by signature, outside `/api/v1` |
 
 ## Roles
 
@@ -77,10 +84,13 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | Refunds, pass changes | all | all | studio | up to a set amount | | refunds | |
 | Money and reports | all | all | studio | | | all in scope | measures only |
 | Pay | all | all | studio, view | | own statements | all in scope | |
-| Messages, video, social | all | all | studio | reply | reply to own | | all in scope |
+| Messages and video | all | all | studio | reply | reply to own | | all in scope |
+| Marketing, tests, site drafts | all | all | studio | | suggest a post | | all in scope |
+| Approve posts, publish the site | all | all | studio | | | | if given |
+| Shifts and time | all | all | studio | own | own | view | |
 
 The table lives in `core::access` as data. A change to it is a reviewed diff.
 
-## For other software
+## For other software and agents
 
-After launch: API keys with chosen permissions, and outgoing webhooks built on the same `effects` table. The API above is the product's own, so nothing new needs to be designed.
+The API above is the product's own, and it is public from the first release. Keys, agent sign-in, scopes, webhooks, the SDK, the CLI and the MCP server are in [section 15](15-agents-api-mcp.md).

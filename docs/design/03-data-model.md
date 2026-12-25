@@ -7,19 +7,24 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Area | Tables |
 |---|---|
 | Company and places | company, merchants, studios, locations, rooms, tax_rates |
-| People and access | people, contact_points, guardianships, role_grants, auth_challenges, passkeys, auth_sessions, devices |
+| People and access | people, contact_points, guardianships, role_grants, auth_challenges, passkeys, authenticators, auth_sessions, devices |
 | Client record | tags, person_tags, notes, forms, form_answers, files |
-| Offer | services, service_tags, service_forms, series, course_runs, sessions, session_staff, allocations, availability, substitution_requests |
+| Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests |
 | Bookings | bookings, course_enrolments, room_rentals |
-| Products and passes | products, prices, product_coverage, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses |
+| Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses |
 | Money | orders, order_lines, payments, refunds, disputes, payouts, payment_customers, payment_methods, gift_cards, stored_value_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, expenses, pay_agreements, pay_statements, pay_lines |
 | Messages | consents, suppressions, templates, campaigns, messages, threads, thread_posts |
 | Video and live | videos, collections, collection_videos, video_progress, live_rooms, live_visits |
-| Connections | connections, calendar_links, social_posts, webhook_receipts |
+| Connections | connections, calendar_links, webhook_receipts |
+| Marketing hub | marketing_plans, content_items, social_posts, posting_slots, social_measures, social_comments, social_replies, media_items, media_tags, social_feeds, social_feed_items, short_links, recipes, recipe_runs |
+| Experiments | experiments, experiment_versions, experiment_units, experiment_days |
+| Sites | sites, site_pages, site_releases, site_redirects, inquiries |
+| Agents and software | api_clients, api_grants, api_tokens, auth_codes, change_sets, webhook_targets |
+| Staff administration | shifts, time_entries, playbooks |
 | Growth and tracking | visits_web, attributions, referrals, tasks, daily_measures |
 | Import | import_runs, import_rows, import_mappings, outside_refs, past_visits, past_sales |
-| Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, backup_changes, schema_steps |
+| Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps |
 
 ## Choices worth knowing
 
@@ -53,7 +58,7 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 2. A backup bookmark is taken before the first migration of a release.
 3. A change that must rewrite many rows is a job with a cursor, not a migration.
 4. Every migration is tested from every older version, with a filled database, and compared with `schema.sql`.
-5. If a migration fails, the instance stays on the old schema and answers with "read only", and the release is marked as failed.
+5. All steps of a release run in one transaction. If one fails, the database is exactly as before. Because of rule 1, the new code can read the old shape, so the instance answers reads, refuses changes with `upgrade_failed`, and tells its owner. The managed service goes back to the old release by itself; `upgrade` does the same for self-hosters.
 
 ## How long things are kept
 
@@ -67,6 +72,8 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 | Events | 400 days in the database, then R2 archive for 7 years | Company |
 | Command receipts | 7 days | Fixed |
 | Import rows (raw outside records) | 60 days after cut-over | Company, shorter |
+| Visitors in a test | 30 days after the test ends, then only daily counts | Fixed |
+| Social comments | 400 days | Company |
 | Backups | 30 daily, 12 monthly | Company |
 
 ## Forgetting a person
@@ -74,7 +81,7 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 `EraseSubject` runs as a job with steps, each safe to repeat:
 
 1. Refuse if there is an open membership, unpaid order or future booking. The screen shows what to settle.
-2. Remove contact points, notes, forms, answers, messages, threads, devices, passkeys, sessions, video progress, files about them, consents and import rows.
+2. Remove contact points, notes, forms, answers, messages, threads, devices, passkeys, authenticators, sessions, grants, video progress, files about them, consents, inquiries, and import rows with the raw import files. Clear their name from gift card recipients, and cut the link to them in web visits and referrals.
 3. Overwrite the name with "Erased client", clear birth date and pronouns, and set the state to `erased`. Orders and journal entries stay, pointing to a person with no details, because the law asks a business to keep its books.
 4. Queue effects to remove them at each connected service that holds a copy.
 5. Store a keyed hash in `erasures` and `suppressions`. After any restore, the job runs again for every hash, so an old backup cannot bring the person back.

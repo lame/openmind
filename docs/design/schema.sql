@@ -5,7 +5,9 @@
 -- Conventions
 --   *_id      TEXT, prefixed sortable id made by the IdSource port (per_..., ses_...)
 --   *_at      INTEGER, UTC instant in epoch milliseconds
---   *_on      TEXT, calendar day YYYY-MM-DD in the owning studio's time zone
+--   *_on      TEXT, calendar day YYYY-MM-DD. Whose clock: a row with a studio_id uses the studio's zone;
+--             every other row that has a merchant uses merchants.time_zone (billing, passes, books, tax,
+--             pay, payouts). A person's birth date has no zone.
 --   *_cents   INTEGER, minor units of the owning merchant's currency; *_bps is basis points
 --   *_json    TEXT, one versioned Rust type, named in the comment; never queried by its contents
 --   Every enum is a closed CHECK list, mirrored by a Rust enum. A test compares the two.
@@ -28,11 +30,14 @@ CREATE TABLE merchants (
   merchant_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   currency TEXT NOT NULL CHECK (length(currency) = 3),
-  provider TEXT NOT NULL CHECK (provider IN ('none','stripe')),
-  provider_account TEXT,
+  time_zone TEXT NOT NULL,                  -- the clock for billing days, pass expiry, months and tax
   tax_mode TEXT NOT NULL CHECK (tax_mode IN ('none','exclusive','inclusive')),
-  state TEXT NOT NULL CHECK (state IN ('setup','live','paused')),
-  created_at INTEGER NOT NULL
+  -- setup: being filled in. shadow: imported and followed, the old system still runs the studio.
+  -- Only a live merchant may message, charge, expire, promote, mark no-shows or post to the journal.
+  state TEXT NOT NULL CHECK (state IN ('setup','shadow','live','paused')),
+  live_from_at INTEGER,
+  created_at INTEGER NOT NULL,
+  CHECK ((state IN ('live','paused')) = (live_from_at IS NOT NULL))
 ) STRICT;
 
 CREATE TABLE studios (
@@ -150,12 +155,19 @@ CREATE TABLE passkeys (
   last_used_at INTEGER
 ) STRICT;
 
+CREATE TABLE authenticators (              -- time-based codes, for staff who cannot use a passkey
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  secret_sealed TEXT NOT NULL,
+  last_step INTEGER NOT NULL,               -- a code works once
+  confirmed_at INTEGER
+) STRICT;
+
 CREATE TABLE auth_sessions (
   auth_session_id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL REFERENCES people,
   token_hash TEXT NOT NULL UNIQUE,
   client TEXT NOT NULL CHECK (client IN ('web','ios','android','api')),
-  strength TEXT NOT NULL CHECK (strength IN ('email_code','passkey')),
+  strength TEXT NOT NULL CHECK (strength IN ('email_code','passkey','authenticator')),
   created_at INTEGER NOT NULL,
   strong_until INTEGER,
   last_seen_at INTEGER NOT NULL,
@@ -168,8 +180,8 @@ CREATE TABLE devices (
   device_id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL REFERENCES people,
   platform TEXT NOT NULL CHECK (platform IN ('ios','android','web')),
-  push_token_sealed TEXT NOT NULL,          -- Sealed
-  push_token_hash TEXT NOT NULL UNIQUE,
+  push_address_sealed TEXT NOT NULL,        -- Sealed: the relay's handle, or a push token in a branded app
+  push_address_hash TEXT NOT NULL UNIQUE,
   locale TEXT NOT NULL,
   seen_at INTEGER NOT NULL,
   dead_at INTEGER
@@ -329,6 +341,16 @@ CREATE TABLE course_runs (
   state TEXT NOT NULL CHECK (state IN ('draft','open','cancelled','finished'))
 ) STRICT;
 
+-- What the public sees about an instructor. Separate from the person, who may not want to be public.
+CREATE TABLE staff_profiles (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  slug TEXT NOT NULL UNIQUE,
+  copy_json TEXT NOT NULL,                  -- LocalizedCopy: public name, short and long text
+  photo_file_id TEXT REFERENCES files,
+  position INTEGER NOT NULL,
+  published INTEGER NOT NULL CHECK (published IN (0,1))
+) STRICT;
+
 CREATE TABLE session_staff (
   session_id TEXT NOT NULL REFERENCES sessions,
   person_id TEXT NOT NULL REFERENCES people,
@@ -464,6 +486,19 @@ CREATE TABLE product_coverage (
   PRIMARY KEY (product_id, line)
 ) STRICT, WITHOUT ROWID;
 
+-- Append-only. In stock = the sum.
+CREATE TABLE stock_moves (
+  move_id TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL REFERENCES products,
+  location_id TEXT NOT NULL REFERENCES locations,
+  quantity INTEGER NOT NULL CHECK (quantity <> 0),
+  reason TEXT NOT NULL CHECK (reason IN ('received','sold','returned','counted','lost','moved')),
+  order_line_id TEXT REFERENCES order_lines,
+  actor_id TEXT REFERENCES people,
+  at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX stock_product ON stock_moves (product_id, location_id);
+
 CREATE TABLE discounts (
   discount_id TEXT PRIMARY KEY,
   merchant_id TEXT NOT NULL REFERENCES merchants,
@@ -490,10 +525,11 @@ CREATE TABLE memberships (
   started_on TEXT NOT NULL,
   next_bill_on TEXT,
   committed_until_on TEXT,
+  not_before_on TEXT,                       -- imported: never billed for a period that starts before this day
   frozen_from_on TEXT,
   frozen_until_on TEXT,
   end_on TEXT,
-  billing_hold TEXT CHECK (billing_hold IN ('import_not_cut_over','no_payment_method','staff')),
+  billing_hold TEXT CHECK (billing_hold IN ('no_payment_method','staff')),
   created_at INTEGER NOT NULL,
   version INTEGER NOT NULL
 ) STRICT;
@@ -514,6 +550,11 @@ CREATE TABLE billing_periods (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX billing_retry ON billing_periods (next_try_at) WHERE state = 'retrying';
 
+CREATE TRIGGER billing_no_overlap BEFORE INSERT ON billing_periods
+WHEN EXISTS (SELECT 1 FROM billing_periods b WHERE b.membership_id = NEW.membership_id
+             AND b.period_from_on < NEW.period_until_on AND NEW.period_from_on < b.period_until_on)
+BEGIN SELECT raise(ABORT, 'billing periods overlap'); END;
+
 -- The right to attend. A pack gives one; a membership gives one for each period.
 CREATE TABLE entitlements (
   entitlement_id TEXT PRIMARY KEY,
@@ -521,7 +562,7 @@ CREATE TABLE entitlements (
   product_id TEXT NOT NULL REFERENCES products,
   merchant_id TEXT NOT NULL REFERENCES merchants,
   source TEXT NOT NULL CHECK (source IN ('order','membership','gift','import','courtesy')),
-  source_id TEXT,
+  source_id TEXT,                           -- order line and unit, membership and period, or outside id
   uses_granted INTEGER CHECK (uses_granted >= 0), -- NULL: unlimited
   value_cents INTEGER NOT NULL,             -- net of tax; spread over its uses as revenue is earned
   starts_on TEXT,                           -- NULL until first use, when the product starts on first use
@@ -529,6 +570,7 @@ CREATE TABLE entitlements (
   state TEXT NOT NULL CHECK (state IN ('active','paused','expired','void')),
   created_at INTEGER NOT NULL
 ) STRICT;
+CREATE UNIQUE INDEX entitlement_once ON entitlements (source, source_id) WHERE source_id IS NOT NULL;
 CREATE INDEX entitlements_person ON entitlements (person_id, state);
 CREATE INDEX entitlements_expiry ON entitlements (expires_on) WHERE state = 'active';
 
@@ -624,9 +666,10 @@ CREATE TABLE payments (
   tender TEXT NOT NULL CHECK (tender IN ('card','bank','cash','check','gift_card','credit','external')),
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
   fee_cents INTEGER,                        -- NULL until the provider tells us
-  state TEXT NOT NULL CHECK (state IN ('starting','needs_client','processing','succeeded','failed','cancelled','uncertain')),
+  state TEXT NOT NULL CHECK (state IN ('starting','needs_client','processing','cancelling','succeeded','failed','cancelled','uncertain')),
   provider_ref TEXT,
-  idempotency_key TEXT NOT NULL UNIQUE,
+  attempt INTEGER NOT NULL CHECK (attempt > 0),
+  idempotency_key TEXT NOT NULL UNIQUE,     -- always made from payment_id: one try, one key
   failure TEXT,                             -- PaymentFailure code, closed set
   payout_id TEXT REFERENCES payouts,
   created_at INTEGER NOT NULL,
@@ -634,6 +677,9 @@ CREATE TABLE payments (
 ) STRICT;
 CREATE UNIQUE INDEX payments_provider ON payments (merchant_id, provider_ref) WHERE provider_ref IS NOT NULL;
 CREATE INDEX payments_order ON payments (order_id);
+-- A new try cannot start while an earlier one could still take money.
+CREATE UNIQUE INDEX one_open_payment ON payments (order_id)
+  WHERE state IN ('starting','needs_client','processing','cancelling','uncertain');
 
 CREATE TABLE refunds (
   refund_id TEXT PRIMARY KEY,
@@ -705,9 +751,10 @@ CREATE TABLE journal_entries (
   kind TEXT NOT NULL CHECK (kind IN ('sale','payment','fee','refund','dispute','payout','revenue_earned','breakage','gift_issued','credit_change','instructor_pay','expense','opening_balance','reversal','adjustment')),
   source_kind TEXT NOT NULL,
   source_id TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1,      -- 2 and up: posted again after a reversal
   reverses TEXT UNIQUE REFERENCES journal_entries,
   created_at INTEGER NOT NULL,
-  UNIQUE (kind, source_kind, source_id)
+  UNIQUE (kind, source_kind, source_id, revision)
 ) STRICT;
 CREATE INDEX journal_day ON journal_entries (merchant_id, on_day);
 
@@ -716,7 +763,9 @@ CREATE TABLE journal_lines (
   line INTEGER NOT NULL,
   account TEXT NOT NULL CHECK (account IN ('cash_on_hand','provider_clearing','bank','receivable','deferred_revenue','gift_card_liability','client_credit','tax_payable','tips_payable','instructor_payable','due_between_studios','revenue_classes','revenue_courses','revenue_memberships','revenue_retail','revenue_rental','revenue_video','revenue_fees','breakage_income','processing_fees','instructor_cost','other_expense','dispute_loss','opening_equity')),
   amount_cents INTEGER NOT NULL CHECK (amount_cents <> 0), -- debit positive, credit negative; an entry sums to 0
-  PRIMARY KEY (entry_id, line)
+  other_merchant_id TEXT REFERENCES merchants, -- who the other side is, for due_between_studios
+  PRIMARY KEY (entry_id, line),
+  CHECK ((account = 'due_between_studios') = (other_merchant_id IS NOT NULL))
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX journal_account ON journal_lines (account, entry_id);
 
@@ -814,6 +863,7 @@ CREATE TABLE templates (
 
 CREATE TABLE campaigns (
   campaign_id TEXT PRIMARY KEY,
+  plan_id TEXT REFERENCES marketing_plans,
   name TEXT NOT NULL,
   segment_json TEXT NOT NULL,               -- SegmentRule
   template_id TEXT NOT NULL,
@@ -925,7 +975,7 @@ CREATE TABLE live_visits (
 ---------------------------------------------------------------- social and outside connections
 CREATE TABLE connections (
   connection_id TEXT PRIMARY KEY,
-  service TEXT NOT NULL CHECK (service IN ('stripe','google_calendar','meta','mailchimp','resend','twilio','mindbody','arketa')),
+  service TEXT NOT NULL CHECK (service IN ('stripe','google_calendar','google_business','meta','threads','tiktok','youtube','pinterest','linkedin','mailchimp','cloudflare_email','resend','twilio','realtimekit','cloudflare_stream','mindbody','arketa')),
   studio_id TEXT REFERENCES studios,
   merchant_id TEXT REFERENCES merchants,
   person_id TEXT REFERENCES people,         -- an instructor's own calendar
@@ -939,6 +989,8 @@ CREATE TABLE connections (
   created_at INTEGER NOT NULL
 ) STRICT;
 
+CREATE UNIQUE INDEX one_stripe ON connections (merchant_id) WHERE service = 'stripe' AND state <> 'removed';
+
 CREATE TABLE calendar_links (
   connection_id TEXT NOT NULL REFERENCES connections,
   session_id TEXT NOT NULL REFERENCES sessions,
@@ -947,21 +999,387 @@ CREATE TABLE calendar_links (
   PRIMARY KEY (connection_id, session_id)
 ) STRICT, WITHOUT ROWID;
 
-CREATE TABLE social_posts (
-  social_post_id TEXT PRIMARY KEY,
-  connection_id TEXT NOT NULL REFERENCES connections,
-  kind TEXT NOT NULL CHECK (kind IN ('image','carousel','reel','story')),
-  caption TEXT NOT NULL,
-  media_json TEXT NOT NULL,                 -- list of FileId
-  about_session_id TEXT REFERENCES sessions,
-  state TEXT NOT NULL CHECK (state IN ('draft','approved','publishing','published','failed','uncertain','cancelled')),
-  publish_at INTEGER,
-  approved_by TEXT REFERENCES people,
-  provider_ref TEXT,
-  link TEXT,
-  counts_json TEXT                          -- SocialCounts
+---------------------------------------------------------------- marketing hub (section 14)
+-- An idea or a planned piece of content. It becomes one post for each channel it goes to.
+CREATE TABLE content_items (
+  content_item_id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  stage TEXT NOT NULL CHECK (stage IN ('idea','drafting','ready','scheduled','done','dropped')),
+  base_json TEXT NOT NULL,                  -- ContentBase: text by locale, media, link
+  about_kind TEXT CHECK (about_kind IN ('session','course_run','product','video','page','studio')),
+  about_id TEXT,
+  plan_id TEXT REFERENCES marketing_plans,
+  owner_id TEXT REFERENCES people,
+  made_by TEXT NOT NULL CHECK (made_by IN ('person','agent','recipe')),
+  created_at INTEGER NOT NULL,
+  version INTEGER NOT NULL
 ) STRICT;
 
+-- "January launch": posts, emails, pages and offers with one goal, one budget of dates and one result.
+CREATE TABLE marketing_plans (
+  plan_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  goal_json TEXT NOT NULL,                  -- PlanGoal: a measure and a target
+  tag TEXT NOT NULL UNIQUE,                 -- the campaign name in every link
+  from_on TEXT NOT NULL,
+  until_on TEXT NOT NULL,
+  studio_id TEXT REFERENCES studios,
+  archived_at INTEGER
+) STRICT;
+
+CREATE TABLE social_posts (
+  social_post_id TEXT PRIMARY KEY,
+  content_item_id TEXT NOT NULL REFERENCES content_items,
+  connection_id TEXT NOT NULL REFERENCES connections,
+  kind TEXT NOT NULL CHECK (kind IN ('text','image','carousel','reel','story','video','offer','event')),
+  body_json TEXT NOT NULL,                  -- PostBody for this channel: text, media with alt text, link, first comment
+  state TEXT NOT NULL CHECK (state IN ('draft','waiting_approval','queued','scheduled','publishing','published','failed','uncertain','cancelled')),
+  publish_at INTEGER,
+  slot_id TEXT REFERENCES posting_slots,
+  approved_by TEXT REFERENCES people,
+  approved_hash TEXT,                       -- hash of what was approved; an edit asks again
+  provider_ref TEXT,
+  link TEXT,
+  short_code TEXT UNIQUE,
+  version INTEGER NOT NULL,
+  CHECK (state NOT IN ('queued','scheduled') OR publish_at IS NOT NULL)
+) STRICT;
+CREATE INDEX social_posts_time ON social_posts (publish_at);
+CREATE INDEX social_posts_item ON social_posts (content_item_id);
+
+-- The weekly posting times of a channel. The queue fills the next free one.
+CREATE TABLE posting_slots (
+  slot_id TEXT PRIMARY KEY,
+  connection_id TEXT NOT NULL REFERENCES connections,
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  local_time TEXT NOT NULL,
+  time_zone TEXT NOT NULL,
+  paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0,1)),
+  UNIQUE (connection_id, weekday, local_time)
+) STRICT;
+
+CREATE TABLE social_measures (
+  social_post_id TEXT NOT NULL REFERENCES social_posts,
+  on_day TEXT NOT NULL,
+  measure TEXT NOT NULL CHECK (measure IN ('views','reach','likes','comments','shares','saves','clicks')),
+  value INTEGER NOT NULL,
+  PRIMARY KEY (social_post_id, on_day, measure)
+) STRICT, WITHOUT ROWID;
+
+-- Comments and mentions from channels, in the same inbox as client messages.
+CREATE TABLE social_comments (
+  comment_id TEXT PRIMARY KEY,
+  connection_id TEXT NOT NULL REFERENCES connections,
+  social_post_id TEXT REFERENCES social_posts,
+  outside_id TEXT NOT NULL,
+  author_name TEXT NOT NULL,
+  body TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('new','answered','hidden','ignored')),
+  assigned_to TEXT REFERENCES people,
+  UNIQUE (connection_id, outside_id)
+) STRICT;
+
+CREATE TABLE social_replies (
+  reply_id TEXT PRIMARY KEY,
+  comment_id TEXT NOT NULL REFERENCES social_comments,
+  author_id TEXT NOT NULL REFERENCES people,
+  body TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('sending','sent','failed','uncertain')),
+  provider_ref TEXT,
+  at INTEGER NOT NULL
+) STRICT;
+
+-- Pictures, clips and texts to use again.
+CREATE TABLE media_items (
+  media_item_id TEXT PRIMARY KEY,
+  file_id TEXT NOT NULL UNIQUE REFERENCES files,
+  title TEXT NOT NULL,
+  alt_json TEXT NOT NULL,                   -- LocalizedText
+  people_agreed TEXT NOT NULL CHECK (people_agreed IN ('nobody_shown','yes','unknown')),
+  credit TEXT,
+  created_at INTEGER NOT NULL,
+  archived_at INTEGER
+) STRICT;
+CREATE TABLE media_tags (
+  media_item_id TEXT NOT NULL REFERENCES media_items,
+  tag_id TEXT NOT NULL REFERENCES tags,
+  PRIMARY KEY (media_item_id, tag_id)
+) STRICT, WITHOUT ROWID;
+
+-- The feed a studio shows on its site.
+CREATE TABLE social_feeds (
+  feed_id TEXT PRIMARY KEY,
+  connection_id TEXT NOT NULL REFERENCES connections,
+  name TEXT NOT NULL,
+  settings_json TEXT NOT NULL,              -- FeedSettings: how many, layout, only with this hashtag
+  refreshed_at INTEGER
+) STRICT;
+CREATE TABLE social_feed_items (
+  feed_id TEXT NOT NULL REFERENCES social_feeds,
+  outside_id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('image','video','carousel')),
+  caption TEXT NOT NULL,
+  link TEXT NOT NULL,
+  picture_file_id TEXT NOT NULL REFERENCES files, -- our own copy: the provider's addresses expire
+  posted_at INTEGER NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0,1)),
+  PRIMARY KEY (feed_id, outside_id)
+) STRICT, WITHOUT ROWID;
+
+-- "When this happens, draft that." Makes drafts only, unless a channel is listed in publishes_itself.
+CREATE TABLE recipes (
+  recipe_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  trigger_json TEXT NOT NULL,               -- RecipeTrigger: an event kind, or a time before a session
+  filter_json TEXT NOT NULL,                -- RecipeFilter
+  drafts_json TEXT NOT NULL,                -- list of DraftSpec
+  publishes_itself_json TEXT NOT NULL,      -- list of connection ids; empty by default
+  active INTEGER NOT NULL CHECK (active IN (0,1)),
+  version INTEGER NOT NULL
+) STRICT;
+-- One run for each thing that set it off, so a repeated event drafts once.
+CREATE TABLE recipe_runs (
+  recipe_id TEXT NOT NULL REFERENCES recipes,
+  about TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (recipe_id, about)
+) STRICT, WITHOUT ROWID;
+
+-- Short links: /l/<code>. Counts clicks and carries the campaign tags.
+CREATE TABLE short_links (
+  code TEXT PRIMARY KEY,
+  target TEXT NOT NULL,
+  plan_id TEXT REFERENCES marketing_plans,
+  source TEXT NOT NULL,
+  medium TEXT NOT NULL,
+  clicks INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
+---------------------------------------------------------------- experiments
+CREATE TABLE experiments (
+  experiment_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  place TEXT NOT NULL CHECK (place IN ('page','block','site_slot','message','offer_copy')),
+  place_ref TEXT NOT NULL,                  -- a page, a block, a slot name on an outside site, a campaign
+  audience_json TEXT NOT NULL,              -- ExperimentAudience
+  goal TEXT NOT NULL CHECK (goal IN ('schedule_seen','signed_up','booked','bought','message_opened','message_clicked')),
+  goal_days INTEGER NOT NULL CHECK (goal_days BETWEEN 0 AND 60),
+  sharing TEXT NOT NULL CHECK (sharing IN ('fixed','moves_to_better')),
+  rules_json TEXT NOT NULL,                 -- ExperimentRules: smallest sample, smallest share, when to stop
+  state TEXT NOT NULL CHECK (state IN ('draft','running','paused','decided','cancelled')),
+  winner_id TEXT REFERENCES experiment_versions,
+  started_at INTEGER,
+  ended_at INTEGER,
+  version INTEGER NOT NULL
+) STRICT;
+CREATE UNIQUE INDEX one_experiment_per_place ON experiments (place, place_ref) WHERE state IN ('running','paused');
+
+CREATE TABLE experiment_versions (
+  experiment_version_id TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiments,
+  name TEXT NOT NULL,
+  is_present INTEGER NOT NULL CHECK (is_present IN (0,1)), -- what is there today, and the answer to every problem
+  content_json TEXT NOT NULL,               -- VersionContent
+  share_bps INTEGER NOT NULL CHECK (share_bps BETWEEN 0 AND 10000)
+) STRICT;
+CREATE UNIQUE INDEX one_present ON experiment_versions (experiment_id) WHERE is_present = 1;
+
+-- One row per visitor per test. The unit is a keyed hash, not a person.
+CREATE TABLE experiment_units (
+  experiment_id TEXT NOT NULL REFERENCES experiments,
+  unit_hash TEXT NOT NULL,
+  experiment_version_id TEXT NOT NULL REFERENCES experiment_versions,
+  seen_at INTEGER,
+  goal_at INTEGER,
+  goal_cents INTEGER,
+  PRIMARY KEY (experiment_id, unit_hash)
+) STRICT, WITHOUT ROWID;
+
+-- Kept after the units are deleted.
+CREATE TABLE experiment_days (
+  experiment_version_id TEXT NOT NULL REFERENCES experiment_versions,
+  on_day TEXT NOT NULL,
+  seen INTEGER NOT NULL,
+  goals INTEGER NOT NULL,
+  goal_cents INTEGER NOT NULL,
+  PRIMARY KEY (experiment_version_id, on_day)
+) STRICT, WITHOUT ROWID;
+
+---------------------------------------------------------------- sites (section 16)
+CREATE TABLE sites (
+  site_id TEXT PRIMARY KEY,
+  studio_id TEXT REFERENCES studios,        -- NULL: the whole company
+  kind TEXT NOT NULL CHECK (kind IN ('hosted','outside')),
+  name TEXT NOT NULL,
+  origins_json TEXT NOT NULL,               -- list of origins that may embed and call the public API
+  theme_json TEXT NOT NULL,                 -- Theme tokens
+  live_release_id TEXT REFERENCES site_releases,
+  rebuild_hook_sealed TEXT,                 -- outside sites: the address that starts their build
+  created_at INTEGER NOT NULL,
+  version INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE site_pages (
+  page_id TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL REFERENCES sites,
+  locale TEXT NOT NULL,
+  path TEXT NOT NULL,
+  translation_of TEXT REFERENCES site_pages,
+  draft_json TEXT NOT NULL,                 -- PageBody: a tree of typed blocks, with title and description
+  in_menu INTEGER CHECK (in_menu >= 0),
+  hide_from_search INTEGER NOT NULL DEFAULT 0 CHECK (hide_from_search IN (0,1)),
+  archived_at INTEGER,
+  updated_by_kind TEXT NOT NULL CHECK (updated_by_kind IN ('person','agent','import')),
+  updated_at INTEGER NOT NULL,
+  version INTEGER NOT NULL,
+  UNIQUE (site_id, locale, path)
+) STRICT;
+
+-- A published site never changes. Publishing makes a new release; going back points to an old one.
+CREATE TABLE site_releases (
+  site_release_id TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL REFERENCES sites,
+  number INTEGER NOT NULL,
+  snapshot_file_id TEXT NOT NULL REFERENCES files,
+  note TEXT NOT NULL,
+  published_by TEXT NOT NULL REFERENCES people,
+  published_at INTEGER NOT NULL,
+  UNIQUE (site_id, number)
+) STRICT;
+
+CREATE TABLE site_redirects (
+  site_id TEXT NOT NULL REFERENCES sites,
+  from_path TEXT NOT NULL,
+  to_path TEXT NOT NULL,
+  kind INTEGER NOT NULL CHECK (kind IN (301,302)),
+  PRIMARY KEY (site_id, from_path)
+) STRICT, WITHOUT ROWID;
+
+-- Contact, partner, rental and other enquiries, from any site.
+CREATE TABLE inquiries (
+  inquiry_id TEXT PRIMARY KEY,
+  site_id TEXT REFERENCES sites,
+  studio_id TEXT REFERENCES studios,
+  form_id TEXT NOT NULL,
+  form_version INTEGER NOT NULL,
+  person_id TEXT REFERENCES people,
+  answers_json TEXT NOT NULL,               -- FormAnswers
+  stage TEXT NOT NULL CHECK (stage IN ('new','talking','won','lost','spam')),
+  assigned_to TEXT REFERENCES people,
+  visit_id TEXT REFERENCES visits_web,
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (form_id, form_version) REFERENCES forms (form_id, version)
+) STRICT;
+
+---------------------------------------------------------------- agents and other software (section 15)
+CREATE TABLE api_clients (
+  api_client_id TEXT PRIMARY KEY,           -- for a published client: the address of its metadata
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('metadata_document','registered','key')),
+  redirects_json TEXT NOT NULL,
+  key_hash TEXT UNIQUE,
+  created_by TEXT REFERENCES people,
+  created_at INTEGER NOT NULL,
+  blocked_at INTEGER
+) STRICT;
+
+-- What one person let one program do. Never more than the person may do themselves.
+CREATE TABLE api_grants (
+  api_grant_id TEXT PRIMARY KEY,
+  api_client_id TEXT NOT NULL REFERENCES api_clients,
+  person_id TEXT NOT NULL REFERENCES people,
+  scopes_json TEXT NOT NULL,                -- list of ApiScope
+  limits_json TEXT NOT NULL,                -- GrantLimits: people reached and money moved in a day
+  refresh_hash TEXT UNIQUE,
+  granted_at INTEGER NOT NULL,
+  last_used_at INTEGER,
+  expires_at INTEGER NOT NULL,
+  revoked_at INTEGER
+) STRICT;
+CREATE INDEX api_grants_person ON api_grants (person_id);
+
+CREATE TABLE api_tokens (
+  token_hash TEXT PRIMARY KEY,
+  api_grant_id TEXT NOT NULL REFERENCES api_grants,
+  resource TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE auth_codes (
+  code_hash TEXT PRIMARY KEY,
+  api_grant_id TEXT NOT NULL REFERENCES api_grants,
+  challenge TEXT NOT NULL,                  -- PKCE S256
+  redirect TEXT NOT NULL,
+  resource TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER
+) STRICT, WITHOUT ROWID;
+
+-- A set of changes proposed together. It is previewed, then applied whole or not at all.
+CREATE TABLE change_sets (
+  change_set_id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  api_grant_id TEXT REFERENCES api_grants,
+  person_id TEXT NOT NULL REFERENCES people,
+  commands_json TEXT NOT NULL,              -- list of AnyCommand, at most 50
+  preview_json TEXT NOT NULL,               -- list of ChangeLine: what would change, in words and numbers
+  preview_hash TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('open','waiting_approval','applied','refused','stale','expired')),
+  decided_by TEXT REFERENCES people,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE webhook_targets (
+  webhook_target_id TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  secret_sealed TEXT NOT NULL,
+  kinds_json TEXT NOT NULL,                 -- list of public event kinds
+  created_by TEXT NOT NULL REFERENCES people,
+  paused_at INTEGER,
+  faults_in_a_row INTEGER NOT NULL DEFAULT 0
+) STRICT;
+
+---------------------------------------------------------------- staff administration
+CREATE TABLE shifts (
+  shift_id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL REFERENCES studios,
+  person_id TEXT REFERENCES people,         -- NULL: open, to be taken
+  duty TEXT NOT NULL,
+  starts_at INTEGER NOT NULL,
+  ends_at INTEGER NOT NULL,
+  published INTEGER NOT NULL CHECK (published IN (0,1)),
+  CHECK (ends_at > starts_at)
+) STRICT;
+CREATE INDEX shifts_time ON shifts (studio_id, starts_at);
+
+CREATE TABLE time_entries (
+  time_entry_id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL REFERENCES people,
+  studio_id TEXT NOT NULL REFERENCES studios,
+  shift_id TEXT REFERENCES shifts,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER,
+  note TEXT,
+  approved_by TEXT REFERENCES people,
+  statement_id TEXT REFERENCES pay_statements
+) STRICT;
+CREATE UNIQUE INDEX one_open_entry ON time_entries (person_id) WHERE ended_at IS NULL;
+
+-- A list of tasks that starts by a rule: a new instructor, a new workshop, each month's end.
+CREATE TABLE playbooks (
+  playbook_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  starts_on TEXT NOT NULL CHECK (starts_on IN ('new_staff','new_course_run','month_end','new_rental','by_hand')),
+  steps_json TEXT NOT NULL,                 -- list of PlaybookStep: title, role, days before or after
+  active INTEGER NOT NULL CHECK (active IN (0,1)),
+  version INTEGER NOT NULL
+) STRICT;
+
+---------------------------------------------------------------- receipts from outside
 CREATE TABLE webhook_receipts (
   service TEXT NOT NULL,
   outside_id TEXT NOT NULL,
@@ -973,6 +1391,8 @@ CREATE TABLE webhook_receipts (
 ---------------------------------------------------------------- tracking and growth
 CREATE TABLE visits_web (
   visit_id TEXT PRIMARY KEY,
+  site_id TEXT REFERENCES sites,
+  visitor_hash TEXT NOT NULL,
   person_id TEXT REFERENCES people,
   campaign_source TEXT,
   campaign_medium TEXT,
@@ -985,6 +1405,8 @@ CREATE TABLE attributions (
   order_id TEXT PRIMARY KEY REFERENCES orders,
   visit_id TEXT REFERENCES visits_web,
   campaign_id TEXT REFERENCES campaigns,
+  plan_id TEXT REFERENCES marketing_plans,
+  social_post_id TEXT REFERENCES social_posts,
   model TEXT NOT NULL CHECK (model IN ('last_known_touch'))
 ) STRICT;
 
@@ -1006,7 +1428,8 @@ CREATE TABLE tasks (
   about_id TEXT,
   assigned_to TEXT REFERENCES people,
   due_on TEXT,
-  made_by TEXT NOT NULL CHECK (made_by IN ('person','rule')),
+  made_by TEXT NOT NULL CHECK (made_by IN ('person','rule','playbook','agent')),
+  playbook_id TEXT REFERENCES playbooks,
   once_key TEXT UNIQUE,
   done_at INTEGER
 ) STRICT;
@@ -1032,6 +1455,7 @@ CREATE TABLE import_runs (
   calls_used INTEGER NOT NULL,
   calls_cap INTEGER NOT NULL,
   report_file_id TEXT REFERENCES files,
+  merchant_id TEXT NOT NULL REFERENCES merchants,
   started_by TEXT NOT NULL REFERENCES people,
   started_at INTEGER NOT NULL,
   finished_at INTEGER
@@ -1108,9 +1532,11 @@ CREATE TABLE effects (
   effect_id TEXT PRIMARY KEY,
   kind TEXT NOT NULL,                       -- Effect variant name
   effect_json TEXT NOT NULL,                -- Effect
+  merchant_id TEXT REFERENCES merchants,    -- held back unless this merchant is live; NULL: company-wide set-up work
+  class TEXT NOT NULL CHECK (class IN ('background','waited_for')),
   once_key TEXT NOT NULL UNIQUE,
   repeat TEXT NOT NULL CHECK (repeat IN ('safe','never')),
-  lane TEXT NOT NULL,                       -- one at a time within a lane, such as a merchant or a mailbox
+  lane TEXT NOT NULL,                       -- the one thing it changes, such as a calendar event; never a whole merchant
   state TEXT NOT NULL CHECK (state IN ('waiting','running','done','uncertain','needs_person','failed','dropped')),
   attempt INTEGER NOT NULL DEFAULT 0,
   run_after INTEGER NOT NULL,
@@ -1120,6 +1546,7 @@ CREATE TABLE effects (
   created_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX effects_due ON effects (state, run_after);
+CREATE INDEX effects_lane ON effects (lane, state);
 
 -- Timed work inside the instance. The object's one alarm is set to the earliest due time.
 CREATE TABLE jobs (
@@ -1149,7 +1576,7 @@ CREATE TABLE events (
   studio_id TEXT,
   subject_kind TEXT NOT NULL,
   subject_id TEXT NOT NULL,
-  actor_kind TEXT NOT NULL CHECK (actor_kind IN ('person','job','webhook','import','operator')),
+  actor_kind TEXT NOT NULL CHECK (actor_kind IN ('person','agent','job','webhook','import','operator')),
   actor_id TEXT,
   event_json TEXT NOT NULL,                 -- DomainEvent: ids and codes only, no contact details
   at INTEGER NOT NULL
@@ -1179,12 +1606,15 @@ CREATE TABLE backups (
   finished_at INTEGER
 ) STRICT;
 
--- Rows changed while a backup is being copied, so its last step can bring the copy to one moment.
-CREATE TABLE backup_changes (
-  table_name TEXT NOT NULL,
-  row_key TEXT NOT NULL,
-  PRIMARY KEY (table_name, row_key)
-) STRICT, WITHOUT ROWID;
+-- The owner lets our support staff look, for a time. The managed service cannot create one.
+CREATE TABLE support_access (
+  support_access_id TEXT PRIMARY KEY,
+  granted_by TEXT NOT NULL REFERENCES people,
+  may TEXT NOT NULL CHECK (may IN ('look','look_and_fix')),
+  reason TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  revoked_at INTEGER
+) STRICT;
 
 CREATE TABLE schema_steps (
   version INTEGER PRIMARY KEY,

@@ -11,10 +11,15 @@ web/
     platform/   What differs by device, as interfaces. browser.ts, capacitor.ts, fake.ts
     domain/     Small pure helpers: money, days, sorting. No React.
     ui/         Our components and design tokens. No data fetching.
-    features/   booking, shop, me, desk, schedule, clients, money, pay, messages, video, social, imports, settings
+    features/   booking, shop, me, desk, schedule, clients, money, pay, inbox, video, marketing, site, team, agents, imports, settings
     app/        Routes, shells, providers, start-up
     i18n/       Messages by language, typed keys
-  embed/        The widget for a studio's own website
+```
+```
+packages/
+  elements/     Web components for a studio's own site. Lit. No React (section 16)
+  sdk/          The typed client. web/src/api is built on it
+  edge/         A/B choice for sites with a server
 ```
 
 `features` may use everything above it, but never another feature. `ui` and `domain` use nothing. `dependency-cruiser` checks this in the hooks.
@@ -72,7 +77,7 @@ Server data lives in TanStack Query only. Filters and open tabs live in the addr
 |---|---|---|
 | Public and client | Schedule, shop, my bookings, videos, messages | Loads first; staff code is a separate chunk |
 | Desk | Today's classes, check-in, walk-ins, quick sale | Large targets for a tablet, works with a keyboard, reads stay visible offline with their time |
-| Office | Schedule, clients, money, pay, campaigns, settings | |
+| Office | Schedule, clients, marketing, site, money, team, settings | The menu and home for each role are in section 17 |
 
 **Offline:** the last schedule, tickets and roster can be read. Check-ins made offline are kept, sent later with their time, and shown as "not sent yet". Sales and bookings need a connection.
 
@@ -86,9 +91,9 @@ Server data lives in TanStack Query only. Filters and open tabs live in the addr
 - **Digital sales** follow `sale_route` (section 2). An in-app purchase in a shared app would pay the app's owner, us, not the studio. That is a second reason to sell digital items on the web.
 - **Branded apps** later: the same project built with a company's name and keys, and published from the company's own developer account, as Apple asks for template apps.
 
-## The widget and search engines
+## A studio's own website, and search engines
 
-A studio keeps its own website. `<script src="https://<instance>/embed.js">` adds `<openmind-schedule>`, `<openmind-products>` and `<openmind-course>`. They are web components with their own styles and use only public routes. Booking opens the instance's page.
+Embeds, data for static and dynamic sites, and hosted sites are in [section 16](16-sites-and-embeds.md).
 
 Public pages (schedule, class, course, instructor, video) get their title, description and schema.org data from the Rust edge, placed in the HTML before it is sent, so search engines and link previews see them.
 

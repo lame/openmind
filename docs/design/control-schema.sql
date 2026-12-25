@@ -39,9 +39,10 @@ CREATE TABLE releases (
 
 CREATE TABLE instances (
   instance_id TEXT PRIMARY KEY,
-  account_id TEXT NOT NULL REFERENCES accounts,
+  account_id TEXT REFERENCES accounts,      -- NULL: a self-hosted instance that only uses the relay
   hosting TEXT NOT NULL CHECK (hosting IN ('managed','self_hosted')),
   studio_code TEXT NOT NULL UNIQUE COLLATE NOCASE, -- what a client types in the app
+  display_name TEXT NOT NULL,
   origin TEXT NOT NULL UNIQUE,
   script_name TEXT UNIQUE,
   bucket_name TEXT UNIQUE,
@@ -49,8 +50,9 @@ CREATE TABLE instances (
   release TEXT REFERENCES releases,
   ring INTEGER NOT NULL CHECK (ring BETWEEN 0 AND 3),
   state TEXT NOT NULL CHECK (state IN ('creating','running','read_only','suspended','leaving','deleted')),
-  identity_public_key TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  identity_public_key TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL,
+  CHECK (hosting = 'self_hosted' OR (account_id IS NOT NULL AND script_name IS NOT NULL AND bucket_name IS NOT NULL))
 ) STRICT;
 
 CREATE TABLE domains (
@@ -81,14 +83,33 @@ CREATE TABLE usage_days (
   PRIMARY KEY (instance_id, on_day, meter)
 ) STRICT, WITHOUT ROWID;
 
-CREATE TABLE support_grants (
-  support_grant_id TEXT PRIMARY KEY,
+-- The relay's own data.
+CREATE TABLE relay_devices (
+  handle_hash TEXT PRIMARY KEY,
   instance_id TEXT NOT NULL REFERENCES instances,
-  operator TEXT NOT NULL,
-  reason TEXT NOT NULL,
-  granted_by_owner_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL
+  platform TEXT NOT NULL CHECK (platform IN ('ios','android','web')),
+  push_token_sealed TEXT NOT NULL,
+  seen_at INTEGER NOT NULL,
+  dead_at INTEGER
 ) STRICT;
+CREATE INDEX relay_devices_instance ON relay_devices (instance_id);
+
+-- Which video, room or sending domain in our account belongs to which instance.
+CREATE TABLE relay_resources (
+  kind TEXT NOT NULL CHECK (kind IN ('video','live_input','room','sending_domain')),
+  outside_id TEXT NOT NULL,
+  instance_id TEXT NOT NULL REFERENCES instances,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (kind, outside_id)
+) STRICT, WITHOUT ROWID;
+
+-- A sign-in with Google or Meta that is under way. No token is kept here.
+CREATE TABLE broker_sign_ins (
+  state_hash TEXT PRIMARY KEY,
+  instance_id TEXT NOT NULL REFERENCES instances,
+  service TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE operator_audit (
   audit_id INTEGER PRIMARY KEY AUTOINCREMENT,

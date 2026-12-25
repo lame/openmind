@@ -73,17 +73,21 @@ First-visit, last-visit and visit counts look at both, so "new client" offers ar
 | Run | What it does | What it must never do |
 |---|---|---|
 | **1. Rehearsal** | Reads everything, translates, matches, and gives the report. Writes only import tables | Touch real rows |
-| **2. Apply** | Writes real rows in small steps. Memberships are held (`import_not_cut_over`) | Charge, message or invite anyone |
-| **3. Catch up** | Reads what changed since. As often as wanted, daily if they like | Overwrite what staff changed in Openmind; such rows become questions |
-| **4. Cut over** | A last catch-up, then the checklist, then the switch | Start while a check is red |
+| **2. Apply** | Writes real rows in small steps. The merchant becomes `shadow` | Charge, message, expire, mark no-shows or post to the books. `shadow` makes each of these impossible (section 2, *Live or not live*) |
+| **3. Catch up** | Reads what changed since. As often as wanted, daily if they like. In `shadow` the old system is right: outcomes, balances and new bookings replace ours | Overwrite set-up that staff changed in Openmind; such rows become questions |
+| **4. Cut over** | A last catch-up, then the checklist. Then, in one transaction: the merchant becomes `live`, and the opening entries are posted | Start while a check is red |
 
-**Nobody gets a message by accident.** All writes carry the actor `Import`, and `due_messages` skips it (`import_run`). The studio sends the "we have moved" message itself, as a campaign, after cut-over.
+**Nobody gets a message by accident.** Before the switch, `shadow` blocks it. After the switch, `due_messages` looks only at things that happened after `live_from_at`: an imported booking gets its reminder, but no confirmation, welcome or "we miss you" is sent for the past. The studio sends the "we have moved" message itself.
 
-**Nobody is charged twice.** A held membership has no billing. At cut-over:
+**Imported bookings know what paid for them.** For each pass, the new entitlement gets `uses_granted` = uses left plus the future bookings it already paid for, and one use row for each of those bookings. So a later cancel gives the use back to the right pass. Whether the old system had already taken those uses off is a fact of each source, `FutureUses::AlreadyTaken` or `NotYet`, set by the reader and proven on real samples **[check]**. If the source does not say which pass paid, our own choice rule picks one, the row is marked `assumed`, and the report lists it.
+
+**The books open at the switch,** not at Apply. So catch-up can change balances freely without correcting entries. Before the switch there are none.
+
+**Nobody is charged twice.** At cut-over:
 
 1. The studio turns off autopay in the old system and confirms it here, with the date. We cannot see or do this for them, so the screen says exactly where to click.
 2. We read memberships once more. Any whose next billing day has already passed, or changed since the last run, is listed for a person to decide.
-3. The first Openmind period starts at the old `next_bill_on`, and never before the cut-over day. The unique key on `billing_periods` does the rest.
+3. The first Openmind period starts at the old `next_bill_on`. `not_before_on` is set to that day or the cut-over day, whichever is later.
 4. On the first billing morning, the owner gets the list with totals and must approve it. After that it runs by itself.
 
 **Cards**
@@ -115,7 +119,7 @@ A difference must be zero or signed off by name with a note. The report is kept.
 
 ## Going back
 
-Until cut-over, `Undo` removes what a run made, unless it was used since; those are listed. After cut-over there is no automatic undo: real bookings and payments exist. The old system should stay open for 30 days, read only, and the full Mindbody export should be asked for before its access ends. The checklist has both.
+Until cut-over, `Undo` removes what a run made and puts the merchant back to `setup`. Nothing in the books or outside has to be undone, because nothing happened there. After cut-over there is no automatic undo: real bookings and payments exist. The old system should stay open for 30 days, read only, and the full Mindbody export should be asked for before its access ends. The checklist has both.
 
 ## Size and pace
 

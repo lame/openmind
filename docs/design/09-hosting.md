@@ -10,7 +10,7 @@ The same signed release runs in both. A test suite runs against both set-ups bef
 
 **Needs:** a Cloudflare account on the Workers Paid plan (from $5 a month) with R2 turned on, and a Stripe account to take cards. A domain in Cloudflare is needed only for Cloudflare Email or an own address.
 
-**Way 1, in the browser:** a "Deploy to Cloudflare" button on a small public repository that holds the current release and its settings. Cloudflare copies it to the person's GitHub or GitLab account, creates the bucket and object, asks for the settings and deploys. This way needs a public repository. The product's source can be separate from it.
+**Way 1, in the browser:** a "Deploy to Cloudflare" button on a small public repository that holds the current release and its settings. Cloudflare copies it to the person's GitHub or GitLab account, creates the bucket and object, asks for the settings and deploys. This way needs a public repository. The product's source can be separate from it. Two of the settings are secrets: `ROOT_SECRET` and `SETUP_CODE`. The guide page makes both in the person's browser, with a button to copy them and a recovery sheet to save. An instance without a strong enough value for each answers only with "finish the set-up".
 
 **Way 2, in a terminal:**
 
@@ -23,7 +23,7 @@ npx openmind-host backup | restore | export
 
 The installer is TypeScript in `deploy/`, and strict like the rest. It keeps no secrets on disk and is safe to run again: each step first looks at what exists.
 
-**First visit:** `/set-up` asks for the one-time code printed by the installer, then for the owner's email, company, studio, time zone and currency. The page closes for good after that.
+**First visit:** `/set-up` asks for the `SETUP_CODE` (the installer makes and prints one), then for the owner's email, company, studio, time zone and currency. Five wrong codes lock the page until a new code is set. It closes for good after use.
 
 **Upgrades:** the settings page says when a release is out, and what is new. With way 1, a small workflow in their repository opens a pull request for each release. The company decides when. Security releases are marked. A release supports direct upgrades from the 12 months before it.
 
@@ -43,7 +43,7 @@ Each company is one Worker in a **Workers for Platforms** namespace, with its ow
 
 What this gives: a company's Worker can reach only what is bound to it. A bug in one query cannot show another company's clients, because they are not in that database.
 
-Two things we accept: gradual rollout by share of traffic is not offered inside a namespace, so we roll out by rings of companies instead. And `caches.default` is off there, so the public page cache is in the front door.
+Two things we accept: gradual rollout by share of traffic is not offered inside a namespace, so we roll out by rings of companies instead. And `caches.default` is off there. A new instance's object is created with a location hint near the studio.
 
 ```rust
 /// What the control plane asks of the hosting platform. Every call can be repeated safely.
@@ -69,7 +69,7 @@ An operation (create, upgrade, roll back, suspend, export, delete) is a list of 
 
 **Not paying:** reminders, then read-only after 21 days, then suspended after 60, with export open the whole time. Deletion only after 90 more days and three notices. Clients' bookings are never held hostage.
 
-**Our access:** operators see health and counts, not client data. To look inside, the owner gives a grant with an end time. Everything done under it is logged on the company's own audit page.
+**Our access:** operators see health and counts, not client data. To look inside, the owner makes a `support_access` row in their own instance, with an end time. The operator's request is signed by the control plane and names that row. The instance checks the signature, the row and the end time. The control plane cannot make the row. Everything done under it is logged on the company's own audit page.
 
 ## Moving between them
 
@@ -87,9 +87,11 @@ For one studio with 1,000 clients and 200 classes a month, requests and storage 
 ## Backups
 
 - **Point-in-time recovery** from Cloudflare covers the last 30 days, for mistakes noticed quickly.
-- **Our own backup** goes to R2 daily, encrypted, and can be opened without Cloudflare's help.
+- **Our own backup** goes to R2 nightly, encrypted, and can be opened without Cloudflare's help.
 
-*How a copy is made while the studio is working:* mark the start; turn on change-noting (triggers write the keys of changed rows to `backup_changes`); copy each table in pages; then, in one transaction, copy the changed rows again and close. The result is the database at that one moment. If many rows changed, a catch-up round is run first, so the last step stays short.
+*How it is made:* the object reads all tables in one go, without a pause, so nothing can change in between, and packs them in memory. Then it writes the packed parts to R2. For a database of 100 MB the studio waits a second or two, at its quietest hour. M1 measures this. Because rows are packed as they are read, databases up to about 300 MB should fit in the memory limit; that is an estimate until M1 measures it. Before a company comes near that, a larger method is built: the same read in pages, with changed rows read again at the end. The settings page shows the size.
+
+Cloudflare also has an export of an object's database, new this month. Its page says it is meant for debugging and not for backups, can miss the latest writes, and cannot be loaded back. So we do not use it for this.
 
 Then the copy is checked: hashes, row counts, foreign keys, journal sums. Only then is it called a backup. Each week, one is restored into an empty test object and compared.
 

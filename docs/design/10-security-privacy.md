@@ -6,7 +6,7 @@
 |---|---|
 | One company sees another's data | Separate Worker, database, bucket and keys. No shared table |
 | A client sees another client | `Need` on every command and query, checked in one place. A test calls every route as every role, for someone else's record |
-| A stolen session | Random 256-bit token, stored as a hash. Ends after 30 days without use. Listed and closable by the person. Refunds, exports, roles, connections and pay ask for a new code or passkey from the last 10 minutes |
+| A stolen session | Random 256-bit token, stored as a hash. Ends after 30 days without use. Listed and closable by the person. Clients confirm serious steps with a new emailed code. Staff who can refund, export, pay, connect or give roles must have a passkey or an authenticator app, and have used it in the last 10 minutes |
 | Guessing codes | 8 digits, 10 minutes, 5 tries, one use. Limits by address and by network. The answer is the same whether the account exists or not |
 | Forged webhook | Signature over the raw body, time window, receipt kept. And we read the truth back before acting |
 | Cross-site requests | `__Host-` cookie, `SameSite=Lax`, origin check on each change. Phones use a bearer token, never the cookie |
@@ -15,6 +15,10 @@
 | A leaked database copy | Credentials and push tokens are sealed; backups are encrypted |
 | A bad employee | Roles by studio, sensitive notes apart, an audit page the owner sees, exports logged and announced to owners |
 | A bad package | Lock files, few dependencies, `cargo deny` and `npm audit` in CI, install scripts off, signed releases |
+| Someone else's page uses the widget | Only origins listed in `sites` may call with a session, and staff routes refuse every outside origin (section 16) |
+| An agent does too much | It has less power than its person, daily limits, previews, and approval by a person for serious steps (section 15) |
+| Text written by a stranger steers an agent | Client text is marked as untrusted in tool answers, and serious steps still need a person (section 15) |
+| Someone listens to live updates | A browser uses its cookie and the origin check. A phone asks for a one-use ticket, good for 30 seconds, and connects with it |
 | A public sign-up flood | Rate limits, and Turnstile only when limits are hit |
 
 ## Keys

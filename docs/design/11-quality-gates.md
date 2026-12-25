@@ -19,7 +19,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 9 | Integration tests, in the Workers runtime | `vitest run --project worker` | api, store, adapters, web/api or config changed |
 | 10 | No secrets, no private data, no large files | `gitleaks`, `check-private` | always |
 
-**Time budget:** 90 seconds for a usual commit on a laptop with a warm cache, 5 seconds for text only. CI reports the times. If the budget is passed, tests are made faster or split by crate; they are not moved out of the hook without Ryan's word.
+**Time budget:** 90 seconds for a usual commit on a laptop with a warm cache, 5 seconds for text only. CI reports the times. M0 measures it with real code, on a cold and a warm cache. If the budget is passed, the hook first runs only the tests of changed crates and those that depend on them (`cargo nextest -E 'rdeps(...)'`, `vitest --changed`), and CI runs all. Unit and integration tests both stay in the commit hook. Moving any gate out of it is Ryan's decision.
 
 **In CI only,** because they take minutes: browser tests on three engines, accessibility, speed budgets, dependency checks, coverage, mutation tests on `core` (weekly), release build, and the self-hosted and managed install tests.
 
@@ -110,10 +110,12 @@ Type assertions are banned, with one exempt file for brands. `eslint-disable` ne
 | **Contracts** | Each port | One suite, run on the fake and on the adapter against recorded, made-up answers: success, sign-in refused, rate limit, lost answer, changed format, short list. Asserts that `Never` writes are sent once |
 | **Store and app** | Commands, jobs, effects | Real SQLite through `rusqlite`, the same SQL as in production, fake outside. A small scheduler stops at each await point and "crashes" there, then checks nothing is lost or doubled |
 | **Worker** | `api` | The compiled wasm in `workerd` through Miniflare: sign-in, booking, checkout with a fake Stripe, alarm, WebSocket, migration, backup and restore |
-| **Web** | `web` | Vitest and Testing Library for features with a fake `Api`. Playwright for eight main journeys against the real Worker |
+| **Web** | `web` | Vitest and Testing Library for features with a fake `Api`. Playwright for the journeys of section 17 against the real Worker |
+| **Embeds** | `packages` | Each element on a plain HTML page, a Hugo site and a React page; from a same-site and a cross-site address; with scripts off |
+| **Agents** | `/mcp` | The official MCP conformance tests; each tool's example; a scripted agent that tries what it may not do, and reads a client message with orders in it |
 | **Compile-fail** | Types | `trybuild`: mixing ids, waiting inside a transaction, or building an unbalanced entry must not compile |
 
-**Must-have scenarios,** each a named test: 50 people want the last seat; the same key is sent twice at once; payment succeeds after the hold ran out; a crash after Stripe took the money; a class on the night the clocks change; a membership on the 31st; an import run twice; a restore with old effects waiting; a refund of a partly used pack; a pass used at another franchise studio.
+**Must-have scenarios,** each a named test: 50 people want the last seat; the same key is sent twice at once; payment succeeds after the hold ran out; a crash after Stripe took the money; a class on the night the clocks change; a membership on the 31st; an import run twice; a restore with old effects waiting; a refund of a partly used pack; a pass used at another franchise studio; the client pays in the same second as the hold ends; two tries to charge one membership; a week of every job over a `shadow` merchant; a change set that fails at its last command; an A/B test when the instance is down; an agent whose person loses a role.
 
 Coverage is reported, and `core` must stay above 95% of branches. It is a warning light, not a goal.
 

@@ -86,13 +86,40 @@ Each is an enum with one function, `next(state, event) -> Result<State, NotAllow
 | any live state | the studio cancels the class | cancelled, and the use is returned |
 
 **Order**: open → awaiting_payment → paid → part_refunded → refunded; open or awaiting_payment → void.
-**Payment**: starting → needs_client → processing → succeeded or failed; starting → uncertain → succeeded or failed.
+**Payment**: starting → needs_client → processing → succeeded or failed; starting → uncertain → any state the provider shows; starting, needs_client → cancelling → cancelled, or succeeded or processing if the person paid first.
 **Membership**: pending → active ⇄ frozen; active ⇄ past_due; active → ending → ended; past_due → ended.
 **Pay statement**: draft ⇄ held; draft → released → sent → paid; draft → dismissed.
 **Session**: draft → open → finished; draft or open → cancelled.
+**Merchant**: setup → shadow → live ⇄ paused; setup → live.
 **Effect**: section 4.
 
 ## Rules
+
+### Live or not live
+
+A merchant in `setup` or `shadow` is quiet: the old system still runs the studio. This is one rule with one proof:
+
+```rust
+/// Made only from a merchant row whose state is `live`. Functions that reach people or money ask for it.
+pub struct LiveMerchant { id: Id<Merchant>, zone: Zone }
+```
+
+Needing a `&LiveMerchant`: booking by a client, holds, waitlist moves, no-shows and late-cancel results, pass expiry, billing, every journal entry, every message to a client, every calendar or social write. Sign-in codes and messages to staff are the only mail before that. So a job cannot forget the check: it would not compile. The effect runner checks again when it runs, by `effects.merchant_id`.
+
+In `shadow`, staff can sign in, look around, correct set-up and practise in the preview. Sessions move to `finished` by time, but bookings stay `booked` until the next catch-up brings the real outcome from the old system. Clients see "opens on ...".
+
+`paused` is set by an owner, or by a restore: clients can read but not book or buy, and nothing is charged or sent until a person turns it on again. What became due in the pause is listed first, and the person chooses.
+
+A franchise can go live one merchant at a time.
+
+### Whose day is it
+
+| Question | Clock |
+|---|---|
+| Session times, attendance, reports by studio | The studio's |
+| Billing day, month close, tax rates, pay periods, payouts | The merchant's |
+| Is a pass good for this session? | `session.local_on <= expires_on`: compares calendar days, so no clock is needed |
+| When does the job mark a pass as expired? | After the day has ended in every studio zone of the company |
 
 ### Schedule
 
@@ -139,9 +166,10 @@ pub enum BillingInterval { Weeks(NonZeroU8), Months(NonZeroU8), Years(NonZeroU8)
 We run the billing calendar ourselves and use the payment provider only to charge. That keeps imported billing dates, freezes and franchise rules exact, and lets another provider be added.
 
 - Periods come from `anchor_day`. The 31st bills on the last day of a short month, and goes back to the 31st after.
-- The key `(membership_id, period_from_on)` is unique, and the charge's idempotency key is made from it. A period can never be billed twice, whatever is retried.
+- A period is billed at most once, by three locks. The key `(membership_id, period_from_on)` is unique, and the database refuses two periods that overlap. Each period has one order. And one order can have only one payment that might still take money.
+- **A new try is a new payment with a new idempotency key, and may start only when the try before is final,** settled by reading from the provider. An `uncertain` try blocks the next one.
 - A failed charge is tried again after 1, 3, 5 and 7 days (`RetryPolicy`, data). "Card stolen" and similar final answers stop at once. The person is told each time and gets a link to change the card. After the last try the membership is `past_due`, and policy says whether it still opens doors.
-- The first charge of an imported membership can only happen after cut-over (section 8).
+- An imported membership is never billed for a period that starts before `not_before_on` (section 8).
 
 ### Money and the books
 
@@ -164,8 +192,9 @@ Every money event writes a balanced entry through one function per event, in `co
 
 - **Splitting without losing a cent:** `allocate(total, weights)` gives each part its floor and hands the remainder out from the largest fraction down. Property test: the parts always sum to the total.
 - Breakage is recognised on expiry by default. Whether that is right for a company is an accountant's question, so it is a setting per merchant.
+- A wrong entry is reversed, then posted again with the next `revision`.
 - A closed month (`book_closings`) takes no new entries. A late correction is dated today and points to the original.
-- A nightly job checks that each entry sums to zero, that `deferred_revenue` equals the value left on passes, and that `provider_clearing` matches the provider's balance. A mismatch opens a task; it is never "fixed" automatically.
+- A nightly job checks that each entry sums to zero, that `deferred_revenue` equals the value left on passes, and that `provider_clearing` matches the provider for every balance line that carries our metadata (the account may have other sales, from the old website for example). A mismatch opens a task; it is never "fixed" automatically.
 - **Franchise passes:** when a pass sold by one merchant is used at another's studio, the use posts to `due_between_studios` on both sides. The report shows who owes whom. Openmind does not move that money.
 
 These are management accounts, not a tax filing. An export for the company's accountant is part of milestone 7.

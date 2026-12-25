@@ -2,7 +2,7 @@
 
 Status: **draft for review**. No product code is written from this until it is accepted.
 
-Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, instructors, payments, statements, messages, video and social posts. It replaces Mindbody or Arketa. The back end is Rust on Cloudflare. One TypeScript app serves web, iPhone and Android.
+Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, instructors, payments, statements, messages, video, marketing and the website. It replaces Mindbody or Arketa, and tools such as Buffer beside them. The back end is Rust on Cloudflare. One TypeScript app serves web, iPhone and Android. Everything a person can do, their agent can do through the API and MCP.
 
 ## Ryan's requirements, and where they are met
 
@@ -16,6 +16,10 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | Communication, tagging, tracking, basic analytics | [2](02-domain.md), [3](03-data-model.md), [5](05-integrations.md) |
 | Financial statement tracking | [2](02-domain.md), M7 in [12](12-build-plan.md) |
 | Own video hosting and streaming, social media | [5](05-integrations.md) |
+| What Buffer does, an Instagram feed, A/B tests, one marketing hub | [14](14-marketing-hub.md) |
+| Full API and MCP server; agents create and manage sites | [15](15-agents-api-mcp.md), [6](06-api.md) |
+| Usable by static and dynamic sites; replaces Mindbody on the Mat & Maternity site | [16](16-sites-and-embeds.md) |
+| One journey for owners, employees and clients, with administration | [17](17-journeys.md) |
 | Specific interfaces, abstractions and data model | [2](02-domain.md), [3](03-data-model.md), [4](04-interfaces.md), [schema.sql](schema.sql) |
 | Connection patterns inspired by Mat & Maternity | [4](04-interfaces.md), [5](05-integrations.md) |
 | Strict types, complexity cap, lint, unit and integration tests in commit hooks | [11](11-quality-gates.md) |
@@ -24,7 +28,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 
 Also: [security and privacy](10-security-privacy.md).
 
-## Ten decisions that shape the rest
+## Twelve decisions that shape the rest
 
 1. **One company, one instance**: a Worker, a SQLite Durable Object and an R2 bucket. No tenant column.
 2. **The same signed release** is self-hosted or managed. Managed companies are separate Workers in Workers for Platforms.
@@ -33,9 +37,11 @@ Also: [security and privacy](10-security-privacy.md).
 5. **Every outside write is a row in `effects`**, saved with the change that needs it. A lost answer becomes "maybe" and is settled by reading.
 6. **One client makes every outside call**, behind small ports named for the need.
 7. **Each company uses its own Stripe account.** We are never in the flow of money.
-8. **We run the membership calendar; Stripe only charges.** One unique row per period makes double billing impossible.
-9. **Imports are rehearsed**, balance to the cent before the switch, and charge or message nobody.
+8. **We run the membership calendar; Stripe only charges.** Unique periods, and one open payment for each order, prevent double billing.
+9. **Imports are rehearsed**, balance to the cent before the switch, and charge or message nobody, because a merchant that is not live cannot.
 10. **The hooks run everything**: types, lints, a complexity cap of 10, unit and integration tests.
+11. **One registry of commands** makes the API, the MCP tools, the SDK and the CLI. Each has a dry run. Serious steps by an agent need a person.
+12. **The instance lives under the studio's own domain,** so embeds on its website share its sign-in.
 
 ## Words
 

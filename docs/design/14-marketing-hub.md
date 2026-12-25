@@ -1,0 +1,100 @@
+# 14. Marketing hub
+
+One place to plan, make, approve, publish and measure. It does the work of Buffer, a feed widget such as Behold, a testing tool and a newsletter tool. What it adds to them: it knows the classes, the clients and the sales, so it can say which post filled which class.
+
+## The parts
+
+| Part | What people do there | Known from |
+|---|---|---|
+| **Plan** | One calendar with posts, emails, pages, offers and classes. A plan has a goal, dates and a result | Buffer calendar |
+| **Ideas** | Note an idea, from a phone too. Turn it into posts | Buffer ideas |
+| **Composer** | Write once, then fit it to each network, with a true preview and that network's limits | Buffer composer |
+| **Queue** | Set weekly posting times for each channel. "Add to queue" takes the next free one. Drag to change the order | Buffer queue |
+| **Approval** | Someone writes, someone else approves. An edit after approval asks again | Buffer team plan |
+| **Media** | Pictures and clips with tags, alt text and whether the people shown agreed | |
+| **Inbox** | Comments from channels beside client messages. Answer, give to a colleague, make a task | Buffer community |
+| **Feed** | The Instagram grid on the studio's site | Behold |
+| **Tests** | A/B tests of pages, blocks, emails and slots on any site | Flagship test on the present site |
+| **Email and push** | Campaigns to a segment, with consent rules | Mailchimp |
+| **Links and QR codes** | Short links with campaign tags | |
+| **Results** | Views, clicks, sign-ups, bookings and sales, by post, plan and channel | |
+
+## Channels
+
+```rust
+/// Data, not code: the composer, the check before saving and the agent tools all read it.
+pub struct ChannelRules {
+    pub kinds: &'static [PostKindRule],        // allowed kinds, number and size of media, seconds of video
+    pub text_limit: TextLimit,                 // counted the way the network counts
+    pub links: LinkRule,                       // clickable, plain, or only in the profile
+    pub posts_in_24h: Option<u16>,
+    pub can: ChannelCan,                       // comments, replies, measures, first comment, delete
+}
+pub fn check_post(body: &PostBody, rules: &ChannelRules) -> Vec<PostProblem>;   // pure; empty means ready
+pub fn next_free_slot(slots: &[Slot], taken: &[Timestamp], after: Timestamp) -> Option<Timestamp>;
+```
+
+| Order | Channel | What it needs first |
+|---|---|---|
+| 1 | Instagram, Facebook | Meta's app review; a professional account |
+| 2 | Google Business Profile | Google's approval. Important for local search |
+| 3 | TikTok, YouTube, Threads | TikTok shows posts of an app that has not passed its audit only to the poster; YouTube needs Google's check; Threads is under Meta's review |
+| 4 | Pinterest, LinkedIn | Each has its own access program |
+
+All of this is **[check]** at each network's own page (section 13). Where a network does not allow posting, or its review is not done, the hub still plans the post. At the time, it sends a reminder to the phone with the text copied and the picture saved, so the person posts in two taps. So the hub is useful from the first day, for every network.
+
+**Publishing** follows section 5: one effect for each post, sent once, and settled by looking if the answer was lost. A post about a class that has since been cancelled, moved or filled is held, and the owner is asked.
+
+## The Instagram feed
+
+- `Feeds` reads each connected account every 6 hours, or at once after we publish. New pictures are copied to our bucket in three sizes, because Instagram's own addresses expire.
+- `GET /api/v1/public/feeds/{id}` gives them from the cache. The visitor's browser never talks to Instagram, so there is no tracking, no view limit and no badge.
+- Shown by `<openmind-feed>` on any site, a block on a hosted site, or as plain data.
+- Choose how many, the layout, a hashtag, and hide single posts. A post deleted on Instagram goes at the next read. If a read fails, the last good feed stays.
+- Until Meta's review is done, the feed can be filled with posts published through the hub.
+
+## A/B tests
+
+**What can be tested:** a page, a block on a page, a named slot on an outside site, an email's subject or text, the words of an offer. **Not prices:** two people seeing two prices for the same class harms trust, and in some places is regulated.
+
+This keeps what worked in Mat & Maternity's home page test, and goes one step further: the goal can be a real booking or sale, since those happen in the same system.
+
+```rust
+/// The same visitor always gets the same answer. A stored answer wins over a new draw.
+pub fn assign(test: &TestFacts, unit: &UnitHash, stored: Option<Id<ExperimentVersion>>) -> Assignment;
+pub enum Assignment { In { version: Id<ExperimentVersion> }, Out { shows: Id<ExperimentVersion>, why: OutReason } }
+
+/// Pure and repeatable: the same counts always give the same numbers.
+pub fn judge(counts: &[VersionCounts], rules: &ExperimentRules) -> Verdict;
+pub enum Verdict {
+    TooEarly { more_visitors_needed: u32 },
+    Leaning { chances: Vec<(Id<ExperimentVersion>, Bps)> },
+    Winner { version: Id<ExperimentVersion>, chance: Bps },
+    NoRealDifference,
+}
+```
+
+- **Draw:** a keyed hash of test and visitor falls in the shares. The answer is stored with the visitor's first view and stays for the whole test.
+- **Fail safe:** a slow, broken, paused or unknown test shows the present version. On an outside site the limit is 400 ms.
+- **Counting:** once for each visitor at each step. `seen` is when it was really on screen. Goals count within `goal_days` after it. Bots and staff are never counted.
+- **Judging:** the chance that each version is the best, from its counts. Nothing is said before the smallest sample, and a test runs at least two full weeks, because studios have weekly rhythms. This is the only place in `core` that needs decimal numbers. It has its own module, with a written lint exception, and tests against known results.
+- **Sharing:** fixed, or moving nightly to the better version, each keeping at least 10%.
+- **Ending:** the hub shows the result in one sentence and asks a person. "Keep the winner" puts it in place as a normal edit.
+- **Search engines** get versions as people do, with one canonical address.
+- **Privacy:** the unit is a keyed hash of a random first-party id. Units are deleted 30 days after the end; daily counts stay. Where consent to such an id is needed, the site says `consent: false`, and the visitor gets the present version uncounted.
+
+Small studios have few visitors. The set-up screen says how long a test will take with this studio's own numbers, and advises against a test that would need more than three months.
+
+## Recipes
+
+A recipe watches for an event and makes **drafts**: a new workshop makes three posts, an email and a page block; a class under half full three days before makes a story and a push to people who took it before; a new video makes a clip post. A person approves, unless they turned on "publish by itself" for that recipe and channel. A recipe is data (`trigger`, `filter`, `drafts`), checked by a type, and has a preview on past events.
+
+## Help with writing
+
+The hub works fully without AI. A company can connect its own assistant through MCP (section 15), which can read the calendar and write drafts. A built-in "suggest" button is a small port (`TextHelper`), off by default, with the company's own key. It gets the class text and brand notes, never client data. Its text is always a draft.
+
+## From post to booking
+
+Each post, email and QR code uses a short link, `/l/<code>`, that adds campaign tags. The visit is stored in `visits_web`, and an order remembers the last known touch before it. The plan's page then says, for example, "3 posts and 1 email: 412 visits, 9 bookings, $630". We say "after seeing", not "because of".
+
+If the site uses Google Analytics or Meta Pixel, the widgets send the usual events to them, with the same event id as our server sends, so nothing is counted twice. No health-related field is ever sent.

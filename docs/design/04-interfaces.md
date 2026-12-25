@@ -17,8 +17,13 @@ Six habits come from Mat & Maternity, where they held up across Mindbody, Google
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Service { Stripe, CloudflareStream, CloudflareEmail, RealtimeKit, Resend, Twilio, Mailchimp,
-                   GoogleCalendar, Meta, PushRelay, Mindbody, Arketa, Broker }
+pub enum Service {
+    // has a row in `connections`; the names match its CHECK list, by test
+    Stripe, GoogleCalendar, GoogleBusiness, Meta, Threads, Tiktok, Youtube, Pinterest, Linkedin, Mailchimp,
+    CloudflareEmail, Resend, Twilio, RealtimeKit, CloudflareStream, Mindbody, Arketa,
+    // part of the platform, no row
+    PushRelay, Broker, Webhook,
+}
 
 /// A closed list for each adapter: "stripe.create_payment", "mindbody.clients_page".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,14 +182,18 @@ pub struct Ask<'a> { pub actor: &'a Actor, pub now: Timestamp, pub ids: &'a dyn 
 
 pub enum Actor {
     Person { id: Id<Person>, roles: Roles, strength: Strength, on: ClientApp },
+    /// Acts for a person, with less power than the person (section 15).
+    Agent { person: Id<Person>, roles: Roles, grant: Id<ApiGrant>, scopes: Scopes },
     Job(JobName), Webhook(Service), Import(Id<ImportRun>),
-    Operator { grant: Id<SupportGrant> },
+    Operator { access: Id<SupportAccess>, may: OperatorMay },
 }
 
 pub trait Command {
     type Done: Serialize;
     type Refusal: Into<Problem>;
     const NAME: &'static str;
+    /// Title, description and risk. It makes the API page and the agent tools (section 15).
+    const ABOUT: CommandFacts;
     /// Asked before `run`. There is no default, so a command without an answer does not compile.
     fn needs(&self) -> Need;
     fn run(self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self::Done, Stop<Self::Refusal>>;
@@ -201,7 +210,18 @@ pub enum Need {
 pub enum Scope { Company, Studio(Id<Studio>), StudioOf(Subject) } // StudioOf is looked up in the transaction
 ```
 
-`app::execute` is the one path for all commands: check the receipt, check `needs`, call `run`, save the receipt, commit. Queries use the same `Need` and a read-only transaction. A test lists all commands and queries, and compares each one's `Need` with a checked-in table, so a permission change shows up in review.
+```rust
+pub struct CommandFacts { pub title: &'static str, pub description: &'static str, pub risk: Risk }
+pub enum Risk {
+    Draft,          // changes something only staff can see
+    Change,         // changes the studio's day, and can be changed back
+    ReachesPeople,  // sends, publishes or changes something a client counts on
+    Money,          // charges, refunds, prices, pay
+    Access,         // roles, connections, exports, deletion
+}
+```
+
+`app::execute` is the one path for all commands: check the receipt, check `needs`, call `run`, save the receipt, commit. `app::preview` runs the same command and rolls the transaction back, then describes the changes. So every command has a dry run without extra work. Queries use the same `Need` and a read-only transaction. A test lists all commands and queries, and compares each one's `Need` with a checked-in table, so a permission change shows up in review.
 
 ## 4.4 Effects
 
@@ -209,14 +229,17 @@ pub enum Scope { Company, Studio(Id<Studio>), StudioOf(Subject) } // StudioOf is
 /// Everything Openmind asks the outside world to do. No other code may write to a provider.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Effect {
-    StartPayment(Id<Payment>), RefundPayment(Id<Refund>), CheckPayment(Id<Payment>),
-    RemovePaymentMethod(Id<PaymentMethod>),
+    StartPayment(Id<Payment>), CancelPayment(Id<Payment>), CheckPayment(Id<Payment>), RefundPayment(Id<Refund>),
+    BeginSaveMethod { person: Id<Person>, merchant: Id<Merchant> }, RemovePaymentMethod(Id<PaymentMethod>),
+    SetUpConnection(Id<Connection>), RenewConnection(Id<Connection>), // webhook addresses, our calendar, tokens
     SendMessage(Id<Message>), SyncAudience { connection: Id<Connection>, person: Id<Person> },
     PutCalendarEvent { connection: Id<Connection>, session: Id<Session> },
     RemoveCalendarEvent { connection: Id<Connection>, session: Id<Session> },
     IngestVideo(Id<Video>), RemoveVideo(Id<Video>),
     OpenLiveRoom(Id<LiveRoom>), CloseLiveRoom(Id<LiveRoom>), ForgetLiveRoom(Id<LiveRoom>),
-    PublishPost(Id<SocialPost>),
+    AdmitToRoom { room: Id<LiveRoom>, person: Id<Person> },
+    PublishPost(Id<SocialPost>), ReplyToComment(Id<SocialReply>), RefreshFeed(Id<SocialFeed>),
+    CallWebhook { target: Id<WebhookTarget>, seq: u64 }, RebuildSite(Id<Site>),
     ForgetOutside { connection: Id<Connection>, person: Id<Person> },
 }
 
@@ -224,10 +247,13 @@ pub struct NewEffect {
     pub effect: Effect,
     pub once_key: OnceKey,
     pub repeat: Repeat,         // Safe: may run again. Never: a crash midway means Uncertain
-    pub lane: Lane,             // effects in one lane run one at a time, in order
+    pub class: EffectClass,
+    pub merchant: Option<Id<Merchant>>, // held back while that merchant is not live
+    pub lane: Lane,             // the one thing it changes: "order:ord_1", "event:con_1:ses_9"
     pub run_after: Timestamp,
     pub give_up_at: Timestamp,
 }
+pub enum EffectClass { Background, WaitedFor }
 pub enum EffectResult {
     Done, TryAgain { at: Timestamp, fault: ServiceFault },
     Uncertain(ServiceFault), NeedsPerson(PersonReason), Failed(ServiceFault), Dropped(DropReason),
@@ -250,6 +276,14 @@ waiting ──claim──► running ──► done
    └── lease ran out ┘   if repeat = safe; otherwise ► uncertain
 ```
 
+**Lanes.** A lane names the one outside thing an effect changes, never a merchant or a mailbox, so one stuck refund cannot block other people. Within a lane, the oldest effect goes first. A lane is held by an effect that is `running`, `waiting` after a failed try, or `uncertain`. `done`, `failed`, `dropped` and `needs_person` let it go. How many calls run at once for each service is limited separately, by `Profile`.
+
+**Effects a person waits for** (`WaitedFor`): `StartPayment`, `CancelPayment`, `BeginSaveMethod`, `AdmitToRoom`, `SetUpConnection`, `RemovePaymentMethod`. They follow the same table, lanes and states. After the commit, the request itself claims the row with a 30 second lease and runs it.
+
+**Their answers are not kept in receipts.** Checkout answers `{ order, payment }`, which is the same each time the key is repeated. The page then asks `GET /payments/{id}/client-secret`, which reads it from the provider. A room pass and a card form work the same way. So no secret is stored, and a repeated request gets a true answer.
+
+**No other code may write to a provider.** The methods that return `Written` can be called only with an `EffectPermit`, which only the effect runner can make. It is left out of the traits below to keep them readable.
+
 `failed`, `uncertain` for more than an hour, and `needs_person` each open a task for staff and show on the health page.
 
 A connection's write is dropped with the reason "switched off" until its switch is on. This is Mat & Maternity's `..._PROVEN` habit, moved from code to `connections.switches_json`: a new connection reads first, shows what it would do, and a person turns the writes on.
@@ -258,21 +292,27 @@ A connection's write is dropped with the reason "switched off" until its switch 
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum JobName { ReleaseHolds, MakeSessions, FinishSessions, BillMemberships, EarnRevenue, ExpirePasses,
+pub enum JobName { ReleaseHolds, MoveWaitlists, MakeSessions, FinishSessions, MarkNoShows, BillMemberships, EarnRevenue, ExpirePasses,
                    DueMessages, RuleTags, Measures, CheckBooks, SettlePayments, CloseLiveRooms,
-                   CheckConnections, Backup, Retention, Erase, ImportStep }
+                   CheckConnections, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, WebhookFanOut,
+                   Playbooks, Recipes, Backup, Retention, Erase, ImportStep }
 
 pub enum Next { At(Timestamp), Again }          // Again: more to do, continue with the saved cursor
 pub struct JobStep { pub next: Next, pub did: Counts }
 pub enum JobMode { Preview, Apply }
+/// `LiveOnly` jobs are given `LiveMerchant` proofs and skip every other merchant.
+pub enum Reach { Inside, LiveOnly }
 
 pub trait Job {
     const NAME: JobName;
+    const REACH: Reach;
     type Cursor: Serialize + DeserializeOwned + Default;
     /// One short step, at most 200 rows. The cursor is saved in the same transaction.
     fn step(&self, repos: &dyn Repos, ask: &Ask<'_>, cursor: &mut Self::Cursor, mode: JobMode) -> Result<JobStep, DbFault>;
 }
 ```
+
+`LiveOnly`: MoveWaitlists, MarkNoShows, BillMemberships, EarnRevenue, ExpirePasses, DueMessages, CheckBooks, FillQueues, WebhookFanOut. For each of them a named test runs a week over a `shadow` merchant and expects no change, no effect and no journal entry.
 
 A job only changes our own tables and adds effects, so it needs no network. `Preview` runs the same step and rolls it back, which gives every job the dry run that Mat & Maternity's have. After every step the alarm is set to the earliest `jobs.next_at` or due effect. A job that fails five times in a row is paused and opens a task; the other jobs go on.
 
@@ -284,7 +324,10 @@ Named for the need. Each has a fake in `testkit` that can also fail in every way
 #[async_trait(?Send)]
 pub trait Payments {
     async fn start(&self, ask: &PaymentAsk) -> Written<PaymentStart>;
+    /// Also gives the client secret while the payment still needs the client.
     async fn look(&self, payment: &PaymentLookup) -> Result<Option<PaymentSeen>, ServiceFault>;
+    /// Twice is the same as once. The answer says what is true now: cancelled, or paid just before.
+    async fn cancel(&self, payment: &PaymentLookup) -> Written<PaymentSeen>;
     async fn refund(&self, ask: &RefundAsk) -> Written<RefundSeen>;
     async fn save_method_session(&self, ask: &SaveMethodAsk) -> Written<ClientSecret>;
     async fn methods(&self, customer: &ProviderCustomer) -> Result<Vec<MethodSeen>, ServiceFault>;
@@ -335,17 +378,22 @@ pub trait LiveRooms { // the shape Mat & Maternity uses for workshops
 }
 
 #[async_trait(?Send)]
-pub trait SocialPublisher {
+pub trait SocialChannel { // one for each network; section 14
+    fn rules(&self) -> &'static ChannelRules;       // kinds, text length, media sizes, posts in a day
     async fn publish(&self, post: &PostAsk) -> Written<PublishedPost>;
     async fn find(&self, post: &PostAsk) -> Result<Option<PublishedPost>, ServiceFault>; // settles a Maybe
-    async fn counts(&self, post: &PublishedPost) -> Result<SocialCounts, ServiceFault>;
+    async fn measures(&self, post: &PublishedPost) -> Result<SocialCounts, ServiceFault>;
+    async fn recent(&self, after: ReadCursor) -> Result<Page<ChannelPost, ReadCursor>, ServiceFault>; // for the feed
+    async fn comments(&self, after: ReadCursor) -> Result<Page<ChannelComment, ReadCursor>, ServiceFault>;
+    async fn reply(&self, to: &ChannelComment, text: &str) -> Written<PublishedPost>;
     async fn renew(&self) -> Written<SealedCredentials>;
 }
 
 #[async_trait(?Send)]
 pub trait Files {
-    async fn put(&self, key: &FileKey, body: Vec<u8>, about: &FileFacts) -> Result<(), FileFault>;
-    async fn get(&self, key: &FileKey) -> Result<Option<Vec<u8>>, FileFault>;
+    async fn put(&self, key: &FileKey, body: Vec<u8>, about: &FileFacts) -> Result<(), FileFault>; // small files
+    async fn range(&self, key: &FileKey, from: u64, bytes: u32) -> Result<Vec<u8>, FileFault>;    // imports
+    async fn stream(&self, key: &FileKey, range: Option<ByteRange>) -> Result<FileStream, FileFault>; // masters, downloads
     async fn delete(&self, key: &FileKey) -> Result<(), FileFault>;
     async fn begin_parts(&self, key: &FileKey) -> Result<PartUpload, FileFault>;
     async fn put_part(&self, upload: &PartUpload, number: u16, body: Vec<u8>) -> Result<PartTag, FileFault>;
@@ -382,7 +430,7 @@ Section 8 has the record types and the engine.
 
 ```rust
 pub struct Outside {
-    pub payments: BTreeMap<String, Rc<dyn Payments>>,           // by merchant
+    pub payments: BTreeMap<Id<Merchant>, Rc<dyn Payments>>,
     pub senders: BTreeMap<(Channel, Purpose), Rc<dyn MessageSender>>,
     pub calendar: Rc<dyn CalendarFor>, pub video: Rc<dyn VideoHost>, pub live: Rc<dyn LiveRooms>,
     pub social: Rc<dyn SocialFor>, pub files: Rc<dyn Files>, pub sealer: Rc<dyn Sealer>,

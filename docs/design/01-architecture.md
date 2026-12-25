@@ -7,9 +7,9 @@
 **One release, two ways to host.** A company runs the release in its own Cloudflare account, or we run the same release in ours. The code does not know which. The only differences are which adapters are plugged in at start-up (section 9).
 
 ```
- Browser    iPhone app    Android app    Embedded widget     Stripe, Meta, ... webhooks
-     \           |             |               /                      |
-      +----------+------ HTTPS, /api/v1 ------+-----------------------+
+ Browser   iPhone, Android   Studio's own site   Agents (MCP)   Other software   Webhooks in
+     \            |                 |                 |               |             |
+      +-----------+-------- HTTPS, one API: /api/v1 and /mcp ---------+-------------+
                                  |
   ┌──────────────────────── instance Worker (Rust, wasm) ─────────────────────────┐
   │ edge: static app files, security headers, size and rate limits, file streams  │
@@ -41,7 +41,7 @@ What it costs, and why that is acceptable:
 
 | Not used | Reason |
 |---|---|
-| Queues and cron triggers in the instance | The docs do not say they work for Workers inside a Workers for Platforms namespace, which is how the managed service runs. The effects table and the object's alarm do the same job in both hosting modes, with fewer things to install |
+| Queues and cron triggers in the instance | Queued work must be saved in the same transaction as the change that needs it, and a queue outside the database cannot do that. So the effects table is needed anyway, and the object's alarm runs it. One thing fewer to install |
 | D1 in the instance | One database is simpler to back up, move and reason about |
 | Workflows | The Rust `worker` crate 0.10 has no binding for it |
 | Stripe Connect | Each company uses its own Stripe account and a restricted key, hosted or not. Cards stay with the company, and moving between hosting modes moves no payment data |
@@ -58,10 +58,12 @@ crates/
   store/      SQL repositories and migrations, written against ports::Database.
   adapters/   One module per outside service, all built on one ServiceClient.
   import/     Mindbody, Arketa and CSV readers, and the import engine.
-  api/        The instance Worker: routes, the Durable Object, the one composition root.
+  sites/      Turns page blocks into HTML. Pure.
+  api/        The instance Worker: routes, MCP, the Durable Object, the one composition root.
   cloud/      The managed service's Workers: front door, control plane, relay.
   testkit/    Fakes for every port, builders with made-up data, the contract test suites.
 web/          TypeScript app, shared by browser and phones (section 7).
+packages/     Published to npm: sdk (typed client), elements (web components), edge (for sites with a server).
 mobile/       Capacitor projects for iOS and Android.
 deploy/       TypeScript command-line installer for self-hosting (section 9).
 ```
@@ -70,6 +72,7 @@ Allowed dependencies, checked by a script in the commit hooks that reads `cargo 
 
 ```
 core ← contract ← ports ← store, adapters, import, app ← api, cloud
+core ← sites ← api
 testkit may be used only as a dev-dependency
 ```
 
@@ -85,7 +88,13 @@ testkit may be used only as a dev-dependency
 
 **No outside call happens inside a transaction, and no change that needs an outside call is saved without its effect row.** So a crash at any point leaves either nothing, or a complete change with its work still queued.
 
-There is one exception to "effects run later": starting a card payment, where the person is waiting. It uses the same effect row, run at once in the request (section 5).
+Some effects have a person waiting for them, such as starting a card payment. These are the same rows with the class `waited_for`: the request claims the row right after the commit and runs it itself. If the request dies, the background runner takes over (section 4.4).
+
+**The alarm cannot stop quietly.** Cloudflare retries a failing alarm six times and then gives up. So the alarm handler catches every error, and always sets the next alarm to the earliest due job or effect, and at most one hour ahead. Every request also checks that an alarm is set. The managed service watches the time of the last alarm of each instance, and `doctor` does it for a self-hosted one.
+
+## Three parts, one system
+
+The aim is one place for planning, booking, marketing and administration. The code follows that: marketing, sites and agents are not separate products with a sync between them. They are modules on the same database, the same commands and the same permissions. A post knows its class, a test knows its bookings, and an agent uses the same commands as a button. Sections 14 to 17 describe them.
 
 ## Live updates
 
@@ -93,4 +102,4 @@ The store accepts WebSockets with hibernation, tagged by topic (`studio:<id>:sch
 
 ## Public pages
 
-`GET` answers for schedule, prices, instructors and public videos carry a version tag taken from the store's event counter. The edge Worker keeps them for 15 seconds per data centre, plus while-revalidating. Spots left are shown as "available", "few left" or "full" on cached pages; the booking command always decides from the store. Cached answers never depend on who is asking: a test asserts that a public route reads no session.
+`GET` answers for schedule, prices, instructors and public videos carry a version tag taken from the store's event counter. They are kept for 15 seconds, and served while a new one is fetched. The cache is Cloudflare's Workers Cache, which belongs to the Worker and also works on a `workers.dev` address. In the managed service the front door does it if the cache turns out not to work inside a namespace (spike in M0). Spots left are shown as "available", "few left" or "full" on cached pages; the booking command always decides from the store. Cached answers never depend on who is asking: a test asserts that a public route reads no session.
