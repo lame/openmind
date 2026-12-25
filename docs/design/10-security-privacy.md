@@ -1,0 +1,36 @@
+# 10. Security and privacy
+
+## What we protect, and from whom
+
+| Threat | Answer |
+|---|---|
+| One company sees another's data | Separate Worker, database, bucket and keys. No shared table |
+| A client sees another client | `Need` on every command and query, checked in one place. A test calls every route as every role, for someone else's record |
+| A stolen session | Random 256-bit token, stored as a hash. Ends after 30 days without use. Listed and closable by the person. Refunds, exports, roles, connections and pay ask for a new code or passkey from the last 10 minutes |
+| Guessing codes | 8 digits, 10 minutes, 5 tries, one use. Limits by address and by network. The answer is the same whether the account exists or not |
+| Forged webhook | Signature over the raw body, time window, receipt kept. And we read the truth back before acting |
+| Cross-site requests | `__Host-` cookie, `SameSite=Lax`, origin check on each change. Phones use a bearer token, never the cookie |
+| Injected script | Strict content security policy with no inline script. Rich text is a small typed format, not HTML |
+| Harmful upload | Type found from the bytes, size limits, served from a separate host with `nosniff` and no cookies |
+| A leaked database copy | Credentials and push tokens are sealed; backups are encrypted |
+| A bad employee | Roles by studio, sensitive notes apart, an audit page the owner sees, exports logged and announced to owners |
+| A bad package | Lock files, few dependencies, `cargo deny` and `npm audit` in CI, install scripts off, signed releases |
+| A public sign-up flood | Rate limits, and Turnstile only when limits are hit |
+
+## Keys
+
+Each instance has one 256-bit root secret, made at install and held as a Worker secret. Separate keys come from it by HKDF with a purpose: sealing, signed links, address hashes, backups. Sealed values carry a key number, so a new root can be brought in step by step: seal new values with the new key, reseal the old in a job, then drop the old. A purpose or key number that does not match fails to open. The installer prints a recovery sheet, because without the root secret a backup cannot be read. For managed companies we keep an escrow copy, sealed to an offline key.
+
+## Personal and health data
+
+A yoga or prenatal studio's notes can say a lot about a person's health. So:
+
+- Notes and answers can be marked sensitive. Then they are left out of search, exports by default, the event log and everything a front-desk role sees.
+- Logs hold ids, codes and times. `Email`, `Phone` and `Secret` print as their type name, and a test sends marked values through every route and searches the logs for them.
+- Children have no sign-in, no marketing and no public name.
+- A person can download and erase their data without asking anyone.
+- The managed service's list of processors, a data agreement and a breach plan are needed before the first outside customer. A lawyer must check them. Openmind makes no claim to be a HIPAA product.
+
+## When something breaks
+
+`GET /health` says only up or down. The staff health page shows connections, waiting effects, late jobs, backup age, database size and the last failed check. Each fault has a reference number that links a person's message to a log line. The managed service watches all instances and alerts us; a self-hosted one emails its owner.
