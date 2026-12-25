@@ -47,7 +47,7 @@ All of this is **[check]** at each network's own page (section 13). Where a netw
 
 ## The Instagram feed
 
-- `Feeds` reads each connected account every 6 hours, or at once after we publish. New pictures are copied to our bucket in three sizes, because Instagram's own addresses expire.
+- `Feeds` reads each connected account every 6 hours, or at once after we publish. New pictures are copied to our bucket, because Instagram's own addresses expire. Smaller sizes are made in the browser of the person who uploads, or by Cloudflare Images where it is turned on; without it, the feed uses the one size Instagram gives.
 - `GET /api/v1/public/feeds/{id}` gives them from the cache. The visitor's browser never talks to Instagram, so there is no tracking, no view limit and no badge.
 - Shown by `<openmind-feed>` on any site, a block on a hosted site, or as plain data.
 - Choose how many, the layout, a hashtag, and hide single posts. A post deleted on Instagram goes at the next read. If a read fails, the last good feed stays.

@@ -211,7 +211,9 @@ pub enum Scope { Company, Studio(Id<Studio>), StudioOf(Subject) } // StudioOf is
 ```
 
 ```rust
-pub struct CommandFacts { pub title: &'static str, pub description: &'static str, pub risk: Risk }
+pub struct CommandFacts { pub title: &'static str, pub description: &'static str, pub risk: Risk, pub from: CalledFrom }
+/// Which web pages may send it. `OwnPages` is the default choice in review.
+pub enum CalledFrom { OwnPages, StudioSites }
 pub enum Risk {
     Draft,          // changes something only staff can see
     Change,         // changes the studio's day, and can be changed back
@@ -221,7 +223,9 @@ pub enum Risk {
 }
 ```
 
-`app::execute` is the one path for all commands: check the receipt, check `needs`, call `run`, save the receipt, commit. `app::preview` runs the same command and rolls the transaction back, then describes the changes. So every command has a dry run without extra work. Queries use the same `Need` and a read-only transaction. A test lists all commands and queries, and compares each one's `Need` with a checked-in table, so a permission change shows up in review.
+`app::execute` is the one path for all commands: check the receipt, check `needs`, call `run`, save the receipt, commit. `app::preview` runs the same command and rolls the transaction back, then describes the changes. So every command has a dry run without extra work. `risk` is the least it can be: the real risk is the higher of that and what the preview would send or charge. Moving an empty class is a `Change`; moving one with 12 bookings also messages 12 people, so it is `ReachesPeople`.
+
+An answer type that holds something shown only once (an API key, a set-up code for an authenticator, a gift card code) implements `Once`. The receipt then keeps the answer without it. Repeating the request says "made already, but shown only once", with a way to make a new one. Queries use the same `Need` and a read-only transaction. A test lists all commands and queries, and compares each one's `Need` with a checked-in table, so a permission change shows up in review.
 
 ## 4.4 Effects
 
@@ -263,7 +267,8 @@ pub enum EffectResult {
 #[async_trait(?Send)]
 pub trait EffectHandler {
     async fn run(&self, effect: &ClaimedEffect) -> EffectResult;
-    /// Finds out what really happened. Reads only.
+    /// Finds out what really happened. It reads. A write made `WithKey` may instead be sent again
+    /// with the same key while the provider still remembers it: that is the same question.
     async fn settle(&self, effect: &ClaimedEffect) -> EffectResult;
 }
 ```
@@ -280,7 +285,7 @@ waiting ──claim──► running ──► done
 
 **Effects a person waits for** (`WaitedFor`): `StartPayment`, `CancelPayment`, `BeginSaveMethod`, `AdmitToRoom`, `SetUpConnection`, `RemovePaymentMethod`. They follow the same table, lanes and states. After the commit, the request itself claims the row with a 30 second lease and runs it.
 
-**Their answers are not kept in receipts.** Checkout answers `{ order, payment }`, which is the same each time the key is repeated. The page then asks `GET /payments/{id}/client-secret`, which reads it from the provider. A room pass and a card form work the same way. So no secret is stored, and a repeated request gets a true answer.
+**Their answers are not kept in receipts.** Checkout answers `{ order, payment }`, which is the same each time the key is repeated. The page then asks `GET /payments/{id}/client-secret`, which reads it from the provider. A form to save a card has its own row (`BeginSaveMethod` keeps the provider's id for it) and is read the same way. A room pass is issued again: for the same person that replaces the old one. So no secret is stored, and a repeated request gets a true answer.
 
 **No other code may write to a provider.** The methods that return `Written` can be called only with an `EffectPermit`, which only the effect runner can make. It is left out of the traits below to keep them readable.
 

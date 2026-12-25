@@ -10,11 +10,11 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 |---|---|
 | Rust back end; one portable front end for web and phones; Cloudflare | [1](01-architecture.md), [7](07-frontend.md) |
 | One instance for one studio or a franchise; separate companies apart | [1](01-architecture.md), [3](03-data-model.md) |
-| Easy self-hosting, or a managed version they pay us for | [9](09-hosting.md) |
+| Easy self-hosting, or a managed version: a low monthly price and about 1% of card sales | [9](09-hosting.md), [5](05-integrations.md) |
 | Bring data from Mindbody and Arketa | [8](08-import.md) |
 | Class and instructor scheduling, management | [2](02-domain.md), [6](06-api.md) |
 | Communication, tagging, tracking, basic analytics | [2](02-domain.md), [3](03-data-model.md), [5](05-integrations.md) |
-| Financial statement tracking | [2](02-domain.md), M7 in [12](12-build-plan.md) |
+| Financial statement tracking | [2](02-domain.md), M3 and M7 in [12](12-build-plan.md) |
 | Own video hosting and streaming, social media | [5](05-integrations.md) |
 | What Buffer does, an Instagram feed, A/B tests, one marketing hub | [14](14-marketing-hub.md) |
 | Full API and MCP server; agents create and manage sites | [15](15-agents-api-mcp.md), [6](06-api.md) |
@@ -36,7 +36,7 @@ Also: [security and privacy](10-security-privacy.md).
 4. **Rules are pure Rust** that take facts and return a plan or a named refusal.
 5. **Every outside write is a row in `effects`**, saved with the change that needs it. A lost answer becomes "maybe" and is settled by reading.
 6. **One client makes every outside call**, behind small ports named for the need.
-7. **Each company uses its own Stripe account.** We are never in the flow of money.
+7. **Each company uses its own Stripe account,** and is the seller. In the managed service, Stripe takes our 1% from each card sale and passes it to us. We never hold a studio's money. Self-hosted has no fee.
 8. **We run the membership calendar; Stripe only charges.** Unique periods, and one open payment for each order, prevent double billing.
 9. **Imports are rehearsed**, balance to the cent before the switch, and charge or message nobody, because a merchant that is not live cannot.
 10. **The hooks run everything**: types, lints, a complexity cap of 10, unit and integration tests.

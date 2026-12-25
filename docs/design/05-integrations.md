@@ -4,9 +4,45 @@ Each adapter is one module in `crates/adapters` with the same parts: a `Profile`
 
 ## Stripe → `Payments`
 
-**Whose account.** Each merchant connects its own Stripe account with a restricted key, in both hosting modes. We are never in the flow of the money, and cards stay with the company.
+**Whose account.** Each merchant has its own Stripe account and is the seller: its name is on the card statement, payouts go straight to its bank, refunds and disputes are its own. That is so in both hosting modes. What differs is how we reach it:
 
-**Set-up.** The person pastes a restricted key. The adapter checks each permission it needs with a harmless read, creates the webhook endpoint `/hooks/<connection id>` **[check]**. All services use this one address form, and stores the key and the webhook secret sealed. A key that can do more than needed is reported.
+| | Self-hosted | Openmind Cloud |
+|---|---|---|
+| Connected by | A restricted key, pasted in settings | "Connect with Stripe": sign in to an account, or open one |
+| Who calls Stripe | The instance | The **payment relay**, for that account only |
+| Openmind's share | none | about 1% of card and bank sales, taken by Stripe at each sale |
+
+```rust
+/// The only difference between the two. The rest of the adapter, and its contract tests, are the same.
+pub enum StripeAccess { OwnKey(Secret), Platform(Rc<dyn PaymentRelay>) }
+
+/// A closed list of what the relay will do. It has no "any address" call.
+#[async_trait(?Send)]
+pub trait PaymentRelay { async fn call(&self, merchant: Id<Merchant>, ask: StripeAsk) -> Result<HttpAnswer, NoAnswer>; }
+pub enum StripeAsk {
+    CreatePayment { form: PaymentForm, fee_base: Cents, made_at: Timestamp, key: IdempotencyKey },
+    LookPayment(ProviderPayment), FindPayment(Id<Payment>), CancelPayment(ProviderPayment),
+    Refund { form: RefundForm, key: IdempotencyKey }, PutCustomer { form: CustomerForm, key: IdempotencyKey },
+    BeginSaveMethod { form: SaveMethodForm, key: IdempotencyKey }, LookSaveMethod(ProviderSetup),
+    Methods(ProviderCustomer), RemoveMethod(ProviderMethod), MoneyMoves(MoveCursor),
+}
+```
+
+**How the 1% works.** This is Stripe Connect with *direct charges* and an *application fee*: the sale is made on the studio's account, and Stripe moves our share to us in the same step.
+
+- The relay knows which instance is calling from its binding, looks up that instance's Stripe account in `connected_accounts`, and adds the fee. An instance cannot name another account or change its rate.
+- `fee = fee_base × rate`, rounded half up. `fee_base` is the sale **without tax and tips**. The rate is the one in force when the payment was made, so a repeated request is the same to the cent.
+- **On a refund, our share goes back too,** in proportion. Stripe does not do that by itself, so every refund asks for it.
+- No share of cash, checks, "paid elsewhere", or spending a gift card or credit (it was taken when that was bought). None in `shadow`, because nothing is sold there.
+- The studio sees the share on each payment, in the books (`platform_fees`) and in the month's report.
+- The platform key opens every connected account. So it is only in the payment relay, a Worker of its own with no public address, and each call is written down with its instance. The relay stores no person and no card.
+- Stripe sends events for all accounts to one address of the relay, which passes each to its instance. As always, the instance then reads the truth.
+
+By its price page, Stripe charges the platform nothing extra when Stripe sets the processing price with the studio ("Stripe handles pricing"), and otherwise $2 a month for each account and 0.25% + 25 cents a payout. We use the first. That it can be combined with an application fee on direct charges is a **[check]** in M0 (section 13).
+
+**Set-up, self-hosted.** The person pastes a restricted key. The adapter checks each permission it needs with a harmless read, creates the webhook endpoint `/hooks/<connection id>` **[check]** (all services use this one address form), and stores the key and the webhook secret sealed. A key that can do more than needed is reported.
+
+**In the style of Stripe's API.** Our own API borrows what makes theirs pleasant: idempotency keys, clear object ids, a test studio, signed webhooks with a list to catch up from, and errors with a code (sections 6 and 15).
 
 **Buying, step by step**
 
@@ -24,11 +60,13 @@ Each adapter is one module in `crates/adapters` with the same parts: a `Profile`
 | Paid after the hold ran out, seats left | The booking is confirmed |
 | Paid after the hold ran out, class full | The pass is still given. The person goes to the front of the waitlist, is told at once, and can take a refund in one tap |
 | Paid, but the webhook never comes | The `SettlePayments` job looks at every payment that is not final after 2 minutes, then less often |
-| The person leaves, or the hold runs out | `CancelPayment` cancels it at Stripe, so the old form can no longer take money. Only when Stripe says cancelled or failed does the order become void. If Stripe says paid, the order is paid, and the two rows above apply |
+| The person leaves, or the hold runs out | `CancelPayment` cancels it at Stripe, so the old form can no longer take money. Only when Stripe says cancelled does the order become void. If Stripe says paid, the order is paid, and the two rows above apply |
 | Cancelled while the bank is still working on it | It cannot be cancelled now. The order waits for the final answer, and is refunded if it was paid |
+| The card is declined | Stripe keeps that payment open for another card. In the same checkout the person simply tries again on the same payment. For a membership, the try is cancelled at Stripe, read back, and only then `failed` |
 | Another try while one is open | Refused by the rule, and by the `one_open_payment` index |
+| Stripe shows money for a payment we had closed, or that we do not know | `late_money`: a task for staff the same hour, with "accept" or "refund". Never ignored. The contract tests include it |
 
-Memberships charge a saved method off-session. "Needs the customer" is treated as a failed try with its own message and a link. Fees and payouts are read from Stripe's balance list by cursor, never worked out by us.
+Memberships charge a saved method off-session. "Needs the customer" is treated as a failed try with its own message and a link. Fees, our share and payouts are read from Stripe's balance list by cursor, never worked out by us.
 
 **In person:** cash, check and "paid elsewhere" from the first release. Card readers come later, as a second implementation of `start`. Tap to Pay needs Stripe's native SDK, so it needs a small native plugin **[check]**.
 
@@ -39,9 +77,9 @@ Memberships charge a saved method off-session. "Needs the customer" is treated a
 | Cloudflare Email | yes | **no: its terms allow only transactional mail** |
 | Resend | yes | yes **[check]** |
 
-A company needs at least one. Marketing stays switched off until a sender that allows it is connected. Each marketing email has a one-click unsubscribe header and link, the postal address, and goes out only to people with a `granted` consent.
+A company needs at least one. Marketing stays switched off until a sender that allows it is connected. If an answer is lost, a sender with idempotency keys is asked again with the same key. Without one, service mail is sent once more (two reminders are better than none) and marketing mail is not. Each marketing email has a one-click unsubscribe header and link, the postal address, and goes out only to people with a `granted` consent.
 
-Delivery news: Cloudflare Email reports through a queue subscription for each sending domain. In self-hosting, the installer can add a tiny consumer Worker that passes them to `/hooks/email`. In the managed service the relay does it. Without it, mail still works, but bounces are not seen, and the health page says so. The consumer is one more Worker in the release, off by default.
+Delivery news: Cloudflare Email reports through a queue subscription for each sending domain. In self-hosting, the installer can add a tiny consumer Worker that passes them to `/hooks/<connection id>`. In the managed service the relay does it. Without it, mail still works, but bounces are not seen, and the health page says so. The consumer is one more Worker in the release, off by default.
 
 ## Push → `MessageSender` (`PushRelay`)
 
@@ -64,7 +102,7 @@ Sign-in: Google wants a registered app. The managed service uses ours through th
 
 Planning, approval, the queue, the feed and the inbox are in [section 14](14-marketing-hub.md). This is what the Meta adapter does:
 
-- We keep the schedule. At the time, the effect makes the media container, waits for it to be ready, and publishes. The publish call cannot be repeated safely, so its `resend` is `Never`; `find` looks through recent posts to settle a `Maybe`.
+- We keep the schedule. At the time, the effect makes the media container and saves its id in `container_ref`. Making one twice does no harm, since it is not public. When it is ready, the effect publishes it. The publish call cannot be repeated safely, so its `resend` is `Never`; `find` looks through recent posts to settle a `Maybe`.
 - Media needs a public address while Meta fetches it. We use a signed file link that works for one hour.
 - A company needs a professional account. Our app needs Meta's review before other companies can use it, which takes time, so it is started early (milestone 0).
 - The likes and views come back daily, and the link carries campaign tags, so bookings from a post are counted.

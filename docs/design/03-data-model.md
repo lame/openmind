@@ -13,8 +13,8 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Bookings | bookings, course_enrolments, room_rentals |
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses |
 | Money | orders, order_lines, payments, refunds, disputes, payouts, payment_customers, payment_methods, gift_cards, stored_value_moves |
-| Books and pay | journal_entries, journal_lines, book_closings, expenses, pay_agreements, pay_statements, pay_lines |
-| Messages | consents, suppressions, templates, campaigns, messages, threads, thread_posts |
+| Books and pay | journal_entries, journal_lines, book_closings, cash_counts, expenses, pay_agreements, pay_statements, pay_lines |
+| Messages | consents, suppressions, message_wishes, templates, campaigns, messages, threads, thread_posts |
 | Video and live | videos, collections, collection_videos, video_progress, live_rooms, live_visits |
 | Connections | connections, calendar_links, webhook_receipts |
 | Marketing hub | marketing_plans, content_items, social_posts, posting_slots, social_measures, social_comments, social_replies, media_items, media_tags, social_feeds, social_feed_items, short_links, recipes, recipe_runs |
@@ -40,7 +40,9 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 
 **Checks the database makes.** Enums, "exactly one of these two", one live booking per person and session, one period per membership, one journal entry per source. The rules check first and give a good reason. The database is the second lock.
 
-**Checks the code must make**, inside the transaction, with a test each: capacity, no overlap in `allocations`, entries that sum to zero, uses left never below zero, credit never below zero.
+**Checks the code must make**, inside the transaction, with a test each: capacity, no overlap in `allocations`, entries that sum to zero, uses left never below zero, credit never below zero, refunds never above the payment. Triggers repeat the money ones.
+
+`INSERT OR REPLACE` is not used anywhere in the store; a test searches the statements for it.
 
 ## Reading and writing
 

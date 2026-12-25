@@ -86,11 +86,11 @@ Each is an enum with one function, `next(state, event) -> Result<State, NotAllow
 | any live state | the studio cancels the class | cancelled, and the use is returned |
 
 **Order**: open → awaiting_payment → paid → part_refunded → refunded; open or awaiting_payment → void.
-**Payment**: starting → needs_client → processing → succeeded or failed; starting → uncertain → any state the provider shows; starting, needs_client → cancelling → cancelled, or succeeded or processing if the person paid first.
+**Payment**: starting → needs_client → processing → succeeded or failed; starting → uncertain → any state the provider shows; starting, needs_client → cancelling → cancelled or failed, or succeeded or processing if the person paid first.
 **Membership**: pending → active ⇄ frozen; active ⇄ past_due; active → ending → ended; past_due → ended.
 **Pay statement**: draft ⇄ held; draft → released → sent → paid; draft → dismissed.
 **Session**: draft → open → finished; draft or open → cancelled.
-**Merchant**: setup → shadow → live ⇄ paused; setup → live.
+**Merchant**: setup → shadow → live ⇄ paused; setup → live; shadow → setup (undo of an import).
 **Effect**: section 4.
 
 ## Rules
@@ -167,7 +167,7 @@ We run the billing calendar ourselves and use the payment provider only to charg
 
 - Periods come from `anchor_day`. The 31st bills on the last day of a short month, and goes back to the 31st after.
 - A period is billed at most once, by three locks. The key `(membership_id, period_from_on)` is unique, and the database refuses two periods that overlap. Each period has one order. And one order can have only one payment that might still take money.
-- **A new try is a new payment with a new idempotency key, and may start only when the try before is final,** settled by reading from the provider. An `uncertain` try blocks the next one.
+- **A new try is a new payment with a new idempotency key, and may start only when the try before is final,** settled by reading from the provider. An `uncertain` try blocks the next one. A declined payment can stay open at Stripe, so a try is `failed` only after it was cancelled there and that was read back.
 - A failed charge is tried again after 1, 3, 5 and 7 days (`RetryPolicy`, data). "Card stolen" and similar final answers stop at once. The person is told each time and gets a link to change the card. After the last try the membership is `past_due`, and policy says whether it still opens doors.
 - An imported membership is never billed for a period that starts before `not_before_on` (section 8).
 
@@ -183,6 +183,7 @@ Every money event writes a balanced entry through one function per event, in `co
 | A use of that 10-pack | deferred_revenue 12 | revenue_classes 12 |
 | The pack runs out with 2 uses left | deferred_revenue 24 | breakage_income 24 |
 | Processing fee | processing_fees | provider_clearing |
+| Openmind Cloud's share of a card sale | platform_fees | provider_clearing |
 | Payout arrives | bank | provider_clearing |
 | Gift card sold | provider_clearing | gift_card_liability |
 | Gift card spent on a pack | gift_card_liability | deferred_revenue |

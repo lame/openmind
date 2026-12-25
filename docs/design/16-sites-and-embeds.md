@@ -46,6 +46,13 @@ If a studio cannot do that, the schedule still shows in the page, and booking op
 
 **Who may call:** only origins listed in the site's settings can call with a session. From them, only client actions work. Staff routes refuse every outside origin, so a flaw in the studio's website cannot reach the office.
 
+Any script on the studio's site can act as the signed-in visitor there, so it gets less than the instance's own pages. From a site: see the schedule, book with a pass, cancel, see one's own classes and passes. Only in the instance's own frame or page (`CalledFrom::OwnPages`): typing a sign-in code, paying, using a saved card, card settings, address and contact changes, messages, export and erase.
+
+| Page of the instance | May be framed by |
+|---|---|
+| Sign-in and checkout | The listed origins |
+| Everything else: account, office, agent consent | Nobody |
+
 ## B. Data
 
 **Static sites:** `GET /api/v1/public/snapshot.json?locale=en` gives services, prices, instructors, courses and the next 60 days in one file, with ready schema.org data. A build reads it. When something in it changes, `RebuildSite` calls the site's build address, at most once every 10 minutes. There are ready partials for Hugo, and examples for Astro, Eleventy and Next.js.
@@ -64,6 +71,10 @@ const version = await chooseVersion(request, { test: 'home', waitMs: 400 });
 ```
 
 `chooseVersion` picks an A/B version before the page is sent, so nothing jumps. It answers with the present version on any problem.
+
+It draws the version itself, from test settings it keeps for a minute, so a page does not wait for the instance. The draw is the same pure function in TypeScript and Rust, checked with shared test vectors. Only "seen" and goals go to the instance, in batches, with a limit for each network address and at most 200,000 units a test.
+
+**Who the visitor is:** a random id in a first-party cookie, set by the server's answer for the whole domain, so `www.` and `book.` share it. Safari can cut such a cookie to 7 days **[check]**. So goals count within 7 days unless changed, and the result page says so.
 
 ## C. Hosted site
 
@@ -107,7 +118,8 @@ It stays a Hugo site on Cloudflare. Openmind replaces Mindbody behind it. This i
 | Instagram grid through Behold | `<openmind-feed>` |
 | Home page test through Flagship | `@openmind/edge` and the hub |
 | Partner and enquiry forms, rental slots | `<openmind-form>`, `inquiries`, room rentals |
-| Referrals, client emails, instructor statements, task board | The same rules, inside Openmind |
+| Client emails, instructor statements, task board | The same rules, inside Openmind (M7) |
+| Referrals, free classes for workshop guests, class sync to Google Calendar | Inside Openmind in M7. Live workshops keep their present room until M10; the site's own worker asks Openmind's API instead of Mindbody's |
 | Buffer | The hub |
 
 **Order:** (1) Put `book.` in place while the merchant is in `shadow`, seen by staff only. (2) Schedule and prices side by side on a preview of the site; a script compares each class and price with Mindbody. (3) On the cut-over evening, one switch in the site's settings changes all widgets and links. (4) The switch can be turned back for the site, but after cut-over the bookings live in Openmind. (5) Remove the old code after 30 quiet days. (6) Then feed, tests, video and forms, one at a time.

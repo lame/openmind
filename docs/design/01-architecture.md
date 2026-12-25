@@ -44,7 +44,7 @@ What it costs, and why that is acceptable:
 | Queues and cron triggers in the instance | Queued work must be saved in the same transaction as the change that needs it, and a queue outside the database cannot do that. So the effects table is needed anyway, and the object's alarm runs it. One thing fewer to install |
 | D1 in the instance | One database is simpler to back up, move and reason about |
 | Workflows | The Rust `worker` crate 0.10 has no binding for it |
-| Stripe Connect | Each company uses its own Stripe account and a restricted key, hosted or not. Cards stay with the company, and moving between hosting modes moves no payment data |
+| Stripe Connect in the instance | A self-hosted instance uses its company's own restricted key. Only the managed service uses Connect, in its payment relay, because that is how Stripe lets a platform take a share (section 5). The Stripe account is the company's own in both, so moving between them moves no payment data |
 | KV | No need: the store answers in one hop, and public reads use the edge cache |
 
 ## Code layout

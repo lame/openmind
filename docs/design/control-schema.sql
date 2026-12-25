@@ -14,6 +14,7 @@ CREATE TABLE plans (
   plan_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   monthly_cents INTEGER NOT NULL,
+  fee_bps INTEGER NOT NULL CHECK (fee_bps BETWEEN 0 AND 500), -- share of card and bank sales; 100 is 1%
   limits_json TEXT NOT NULL,                -- PlanLimits
   on_sale INTEGER NOT NULL CHECK (on_sale IN (0,1))
 ) STRICT;
@@ -27,6 +28,16 @@ CREATE TABLE subscriptions (
   renews_on TEXT,
   ends_on TEXT
 ) STRICT;
+
+-- The share an account agreed to, from a day on. A payment uses the rate of the moment it was made,
+-- so a repeated request always gives the same fee. A rise needs 60 days' notice.
+CREATE TABLE fee_rates (
+  account_id TEXT NOT NULL REFERENCES accounts,
+  from_at INTEGER NOT NULL,
+  fee_bps INTEGER NOT NULL CHECK (fee_bps BETWEEN 0 AND 500),
+  told_at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, from_at)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE releases (
   release TEXT PRIMARY KEY,
@@ -55,6 +66,16 @@ CREATE TABLE instances (
   CHECK (hosting = 'self_hosted' OR (account_id IS NOT NULL AND script_name IS NOT NULL AND bucket_name IS NOT NULL))
 ) STRICT;
 
+-- The studio's own Stripe account, connected to our platform. The payment relay uses no other.
+CREATE TABLE connected_accounts (
+  provider_account TEXT PRIMARY KEY,
+  instance_id TEXT NOT NULL REFERENCES instances,
+  merchant_id TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('connecting','working','limited','disconnected')),
+  created_at INTEGER NOT NULL
+) STRICT;
+CREATE UNIQUE INDEX one_account ON connected_accounts (instance_id, merchant_id) WHERE state <> 'disconnected';
+
 CREATE TABLE domains (
   hostname TEXT PRIMARY KEY,
   instance_id TEXT NOT NULL REFERENCES instances,
@@ -78,7 +99,7 @@ CREATE UNIQUE INDEX one_operation ON operations (instance_id) WHERE state IN ('w
 CREATE TABLE usage_days (
   instance_id TEXT NOT NULL REFERENCES instances,
   on_day TEXT NOT NULL,
-  meter TEXT NOT NULL CHECK (meter IN ('requests','emails','video_minutes_stored','video_minutes_watched','live_minutes','push','storage_mb')),
+  meter TEXT NOT NULL CHECK (meter IN ('requests','emails','video_minutes_stored','video_minutes_watched','live_minutes','push','storage_mb','sms')),
   amount INTEGER NOT NULL,
   PRIMARY KEY (instance_id, on_day, meter)
 ) STRICT, WITHOUT ROWID;

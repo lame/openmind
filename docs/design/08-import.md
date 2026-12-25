@@ -79,7 +79,7 @@ First-visit, last-visit and visit counts look at both, so "new client" offers ar
 
 **Nobody gets a message by accident.** Before the switch, `shadow` blocks it. After the switch, `due_messages` looks only at things that happened after `live_from_at`: an imported booking gets its reminder, but no confirmation, welcome or "we miss you" is sent for the past. The studio sends the "we have moved" message itself.
 
-**Imported bookings know what paid for them.** For each pass, the new entitlement gets `uses_granted` = uses left plus the future bookings it already paid for, and one use row for each of those bookings. So a later cancel gives the use back to the right pass. Whether the old system had already taken those uses off is a fact of each source, `FutureUses::AlreadyTaken` or `NotYet`, set by the reader and proven on real samples **[check]**. If the source does not say which pass paid, our own choice rule picks one, the row is marked `assumed`, and the report lists it.
+**Imported bookings know what paid for them.** For each pass, the new entitlement gets `uses_granted` = uses left plus the future bookings it already paid for, and one use row for each of those bookings. So a later cancel gives the use back to the right pass. Whether the old system had already taken those uses off is a fact of each source, `FutureUses::AlreadyTaken` or `NotYet`, set by the reader and proven on real samples **[check]**. If the source does not say which pass paid, our own choice rule picks one, the use row is marked `assumed`, and the report lists it.
 
 **The books open at the switch,** not at Apply. So catch-up can change balances freely without correcting entries. Before the switch there are none.
 

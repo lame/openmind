@@ -31,13 +31,14 @@ The installer is TypeScript in `deploy/`, and strict like the rest. It keeps no 
 
 ## Managed (Openmind Cloud)
 
-Three Workers in `crates/cloud`, in our account:
+Four Workers in `crates/cloud`, in our account:
 
 | Worker | Job |
 |---|---|
 | **Front door** | Looks up the host name, applies limits, and passes the request to that company's Worker. Holds no studio data |
 | **Control plane** | Customers, plans, billing, releases, operations. Its own D1 database ([control-schema.sql](control-schema.sql)) |
 | **Relay** | Push, broker, directory, email delivery news |
+| **Payment relay** | The only holder of our Stripe platform key (section 5). No public address except Stripe's events |
 
 Each company is one Worker in a **Workers for Platforms** namespace, with its own Durable Object, bucket and secrets. The plan costs $25 a month and includes 1,000 Workers, then $0.02 each. Ordinary Workers stop at 500 per account.
 
@@ -78,11 +79,28 @@ An operation (create, upgrade, roll back, suspend, export, delete) is a list of 
 3. Set the old one to read only, copy the rest, check again.
 4. Change the address. The old one forwards for 90 days.
 
-Cards do not move, because they are in the company's own Stripe account. Videos are ingested again from the masters. Connections are signed in again, because their secrets are sealed with each instance's own key. Phones that added the studio by code follow the directory by themselves; the others get a notice from the old address.
+Cards do not move, because they are in the company's own Stripe account. Leaving Openmind Cloud means pasting a restricted key of that account and disconnecting our platform; the customers and saved cards stay **[check]**. From then on there is no 1%. Videos are ingested again from the masters. Connections are signed in again, because their secrets are sealed with each instance's own key. Phones that added the studio by code follow the directory by themselves; the others get a notice from the old address.
 
 ## What it costs to run
 
-For one studio with 1,000 clients and 200 classes a month, requests and storage are expected to stay within the $5 Workers plan. Video is the real cost: Stream charges by minutes stored and watched. Milestone 1 measures a simulated month, and milestone 9 sets plan limits from real numbers. No price for customers is proposed here.
+For one studio with 1,000 clients and 200 classes a month, requests and storage are expected to stay within the $5 Workers plan. Video is the real cost: Stream charges by minutes stored and watched. Milestone 1 measures a simulated month.
+
+## What we charge
+
+Ryan's model: **a very low monthly price that covers hosting, and about 1% of card sales.** Self-hosting is free of both.
+
+| Part | Default in the plan | Why |
+|---|---|---|
+| Monthly | $10, to be decided | Covers a quiet studio and support tools. Bare hosting costs well under this |
+| Share of card and bank sales | 1.00% (`fee_bps = 100`), without tax and tips | We earn when the studio does |
+| Included | Everything except heavy video, live, bulk email and SMS | One plan, no locked features |
+| Above the included amount | At our cost plus a small margin, with a limit the owner sets | Only these can cost more than they bring in |
+
+*An example:* a studio with $20,000 of card sales a month, before tax, pays $10 + $200. Stripe's own processing fee is separate and goes to Stripe.
+
+*Why video needs its own limit:* Cloudflare Stream costs $5 a month for each 1,000 minutes kept and $1 for each 1,000 minutes watched (its price page, 2026-12-25). A library of 6,000 minutes watched for 60,000 minutes a month costs $90. A studio that sells little and streams a lot would cost more than it pays.
+
+*In code:* `plans` holds price, rate and limits as data. `fee_rates` holds what each account agreed to, by date. The monthly price is an ordinary Stripe subscription of ours. A rise needs 60 days' notice, and the studio can leave with everything in that time.
 
 ## Backups
 

@@ -38,7 +38,7 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 
 ## Routes
 
-`P` public, `C` a signed-in client (or guardian), `S` staff with the named permission, `!` needs a recent strong sign-in and can never be done by an agent alone. The same registry makes these routes and the agent tools (section 15). `P` and `C` routes may also be called from the origins listed for a studio's site; `S` routes never (section 16).
+`P` public, `C` a signed-in client (or guardian), `S` staff with the named permission, `!` needs a recent strong sign-in and can never be done by an agent alone. The same registry makes these routes and the agent tools (section 15). `P` and `C` routes may also be called from the origins listed for a studio's site; `S` routes never, and neither do the client routes marked `OwnPages` (section 16).
 
 | Area | Routes |
 |---|---|

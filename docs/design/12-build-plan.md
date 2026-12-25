@@ -12,7 +12,7 @@ Sizes compare milestones with each other. They are not time estimates.
 4. `ServiceClient` with its behaviour tests.
 5. The command registry, and from it OpenAPI, TypeScript types and MCP tools. A React shell that shows `/instance`.
 6. **Spikes,** each a small throwaway test with a written answer: (a) Rust Durable Object with alarm, hibernating WebSocket and `transaction_sync` with rollback on our error; (b) recovery bookmarks through the raw binding; (c) a wasm Worker with a Durable Object in a Workers for Platforms namespace, with alarms; (d) deploying a prebuilt wasm release by button; (e) Capacitor app with push on real phones; (f) TypeScript 7 with typescript-eslint; (g) what a Rust panic does to the object, and whether a request can fail alone; (h) the size and start time of the wasm Worker, with a limit set in CI; (i) Workers Cache, on its own and in a namespace; (j) whole numbers from JavaScript stored exactly in STRICT columns; (k) `rmcp` in wasm, with the conformance tests; (l) an embed that shares sign-in from `book.` to `www.` in Safari, Chrome, Firefox and the in-app browsers of Instagram and Facebook; (m) hook times on real code.
-7. Start the slow outside things: Apple and Google developer accounts, Meta app review, Google, YouTube and TikTok app checks, the Google Business Profile request, Mindbody developer access, sample exports. **These need Ryan.**
+7. Start the slow outside things: Apple and Google developer accounts, Meta app review, Google, YouTube and TikTok app checks, the Google Business Profile request, Mindbody developer access, sample exports, a Stripe platform account and Stripe's answers on Connect (section 13). **These need Ryan.**
 
 **Done when:** a commit with an `any`, an 11-branch function, a failing test or a stale generated file is refused by the hook, each shown by a test of the hooks; the shell runs on a deployed Worker; every spike has an answer, and this design is changed where an answer differs.
 
@@ -30,9 +30,9 @@ Products and passes given by staff (no payment yet), pass choice, booking, cance
 
 ## M3. Money (large)
 
-Stripe, checkout, saved methods, refunds, cash, discounts, tax, gift cards, credit. Memberships, billing and retries. The journal and its nightly checks. Receipts.
+Stripe with an own key and through the payment relay with our share, checkout, saved methods, refunds, cash, discounts, tax, gift cards, credit. Memberships, billing and retries. The journal and its nightly checks. Receipts.
 
-**Done when:** all "when things go wrong" cases of section 5 pass against a fake that misbehaves and against Stripe's test mode; a simulated year of 300 memberships has no gap, no double and balanced books; the clearing account equals Stripe's test balance.
+**Done when:** all "when things go wrong" cases of section 5 pass against a fake that misbehaves and against Stripe's test mode; a simulated year of 300 memberships has no gap, no double and balanced books; the clearing account equals Stripe's test balance; our share is right to the cent on sales, repeated requests, part refunds and tax; an instance that asks for another's account is refused.
 
 ## M4. Import (large; may start beside M3)
 
@@ -54,7 +54,7 @@ The installer, signed releases, upgrade and roll back, doctor. The button. The m
 
 ## M7. Ready for the pilot (medium)
 
-What a real studio cannot be without on its first day: instructor pay statements, the month's money report and close, expenses, accountant export, the "we have moved" announcement with consent rules, shifts, tasks, help pages. A security review of sign-in, money and agents.
+What a real studio cannot be without on its first day: instructor pay statements, the month's money report and close, expenses, accountant export, the "we have moved" announcement with consent rules, shifts, tasks, referrals, class sync to Google Calendar, guest passes for workshops, help pages. Terms and the first plan of Openmind Cloud, if the pilot is hosted there. A security review of sign-in, money and agents.
 
 **Done when:** made-up versions of the hardest pay terms match a hand calculation; an accountant has looked at the export; five people who do these jobs have tried the journeys of section 17; the pilot's checklist is green.
 
@@ -86,7 +86,7 @@ Blocks, themes, editor, languages, releases, redirects, tests on pages, "Build m
 
 ## M12. General release (medium)
 
-Outside security review, accessibility review, growth features left over (referrals, Google Calendar, automatic substitutes, franchise settlement screens), legal pages, plans and billing for the managed service, a public status page, the license.
+Outside security review, accessibility review, features left over (automatic substitutes, franchise settlement screens), legal pages, plans and billing for the managed service, a public status page, the license.
 
 ## Order, and why
 

@@ -79,7 +79,7 @@ disallowed-types = [
 ]
 ```
 
-**The cap is 10.** Mat & Maternity uses 15 for JavaScript. New code can start lower, and 10 is the level where a function still fits in one reading. I checked that clippy 1.100 stops a commit on this lint. It is in clippy's experimental group, so gate 5 also counts branches on its own, with the same limit. If they disagree after a toolchain update, the build says so.
+**The cap is 10.** Mat & Maternity uses 15 for JavaScript. New code can start lower, and 10 is the level where a function still fits in one reading. I checked that clippy 1.100 stops a commit on this lint. It is in clippy's experimental group, and it lets a long `match` or a chain of `?` pass. So gate 5 also counts on its own, for Rust, the way ESLint does for TypeScript: 1, plus 1 for each `if`, `else if`, loop, `&&`, `||` and match arm with logic in it. An arm that is only a value or one call does not count, so a full state table stays allowed. More than 10 stops the commit.
 
 An exception needs `#[expect(..., reason = "...")]` on one item, never a file or crate. A script lists all of them, and a test fails if the list grows without an entry in `docs/lint-exceptions.md`. The composition root and wasm glue are the expected places.
 

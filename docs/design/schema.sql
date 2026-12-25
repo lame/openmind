@@ -7,7 +7,8 @@
 --   *_at      INTEGER, UTC instant in epoch milliseconds
 --   *_on      TEXT, calendar day YYYY-MM-DD. Whose clock: a row with a studio_id uses the studio's zone;
 --             every other row that has a merchant uses merchants.time_zone (billing, passes, books, tax,
---             pay, payouts). A person's birth date has no zone.
+--             pay, payouts). Books, expenses and pay always use the merchant's, also where a studio is named.
+--             A person's birth date has no zone.
 --   *_cents   INTEGER, minor units of the owning merchant's currency; *_bps is basis points
 --   *_json    TEXT, one versioned Rust type, named in the comment; never queried by its contents
 --   Every enum is a closed CHECK list, mirrored by a Rust enum. A test compares the two.
@@ -541,12 +542,13 @@ CREATE TABLE billing_periods (
   membership_id TEXT NOT NULL REFERENCES memberships,
   period_from_on TEXT NOT NULL,
   period_until_on TEXT NOT NULL,            -- exclusive
-  amount_cents INTEGER NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
   order_id TEXT UNIQUE REFERENCES orders,
   state TEXT NOT NULL CHECK (state IN ('due','paid','retrying','waived','uncollected')),
   attempt INTEGER NOT NULL DEFAULT 0,
   next_try_at INTEGER,
-  PRIMARY KEY (membership_id, period_from_on)
+  PRIMARY KEY (membership_id, period_from_on),
+  CHECK (period_from_on < period_until_on)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX billing_retry ON billing_periods (next_try_at) WHERE state = 'retrying';
 
@@ -554,6 +556,8 @@ CREATE TRIGGER billing_no_overlap BEFORE INSERT ON billing_periods
 WHEN EXISTS (SELECT 1 FROM billing_periods b WHERE b.membership_id = NEW.membership_id
              AND b.period_from_on < NEW.period_until_on AND NEW.period_from_on < b.period_until_on)
 BEGIN SELECT raise(ABORT, 'billing periods overlap'); END;
+CREATE TRIGGER billing_days_fixed BEFORE UPDATE OF membership_id, period_from_on, period_until_on ON billing_periods
+BEGIN SELECT raise(ABORT, 'the days of a billing period never change'); END;
 
 -- The right to attend. A pack gives one; a membership gives one for each period.
 CREATE TABLE entitlements (
@@ -581,6 +585,7 @@ CREATE TABLE entitlement_uses (
   booking_id TEXT REFERENCES bookings,
   uses INTEGER NOT NULL CHECK (uses <> 0),  -- negative gives a use back
   reason TEXT NOT NULL CHECK (reason IN ('booking','returned','late_cancel_kept','no_show_kept','adjustment')),
+  assumed INTEGER NOT NULL DEFAULT 0 CHECK (assumed IN (0,1)), -- imported: we chose the pass, the source did not say
   value_cents INTEGER NOT NULL,
   actor_id TEXT REFERENCES people,
   at INTEGER NOT NULL
@@ -665,7 +670,9 @@ CREATE TABLE payments (
   merchant_id TEXT NOT NULL REFERENCES merchants,
   tender TEXT NOT NULL CHECK (tender IN ('card','bank','cash','check','gift_card','credit','external')),
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-  fee_cents INTEGER,                        -- NULL until the provider tells us
+  fee_cents INTEGER,                        -- the provider's; NULL until it tells us
+  platform_fee_base_cents INTEGER NOT NULL DEFAULT 0 CHECK (platform_fee_base_cents BETWEEN 0 AND amount_cents), -- without tax and tips
+  platform_fee_cents INTEGER,               -- Openmind Cloud's share, as read from the provider; 0 when self-hosted
   state TEXT NOT NULL CHECK (state IN ('starting','needs_client','processing','cancelling','succeeded','failed','cancelled','uncertain')),
   provider_ref TEXT,
   attempt INTEGER NOT NULL CHECK (attempt > 0),
@@ -680,6 +687,9 @@ CREATE INDEX payments_order ON payments (order_id);
 -- A new try cannot start while an earlier one could still take money.
 CREATE UNIQUE INDEX one_open_payment ON payments (order_id)
   WHERE state IN ('starting','needs_client','processing','cancelling','uncertain');
+-- An order is paid by card or bank at most once. Two cards for one order are two orders.
+CREATE UNIQUE INDEX one_provider_payment ON payments (order_id)
+  WHERE tender IN ('card','bank') AND state IN ('starting','needs_client','processing','cancelling','uncertain','succeeded');
 
 CREATE TABLE refunds (
   refund_id TEXT PRIMARY KEY,
@@ -693,6 +703,11 @@ CREATE TABLE refunds (
   by_person_id TEXT REFERENCES people,
   created_at INTEGER NOT NULL
 ) STRICT;
+
+CREATE TRIGGER refund_not_more BEFORE INSERT ON refunds
+WHEN NEW.amount_cents + (SELECT coalesce(sum(amount_cents), 0) FROM refunds WHERE payment_id = NEW.payment_id AND state <> 'failed')
+     > (SELECT amount_cents FROM payments WHERE payment_id = NEW.payment_id)
+BEGIN SELECT raise(ABORT, 'refund is more than the payment'); END;
 
 CREATE TABLE disputes (
   dispute_id TEXT PRIMARY KEY,
@@ -761,7 +776,7 @@ CREATE INDEX journal_day ON journal_entries (merchant_id, on_day);
 CREATE TABLE journal_lines (
   entry_id TEXT NOT NULL REFERENCES journal_entries,
   line INTEGER NOT NULL,
-  account TEXT NOT NULL CHECK (account IN ('cash_on_hand','provider_clearing','bank','receivable','deferred_revenue','gift_card_liability','client_credit','tax_payable','tips_payable','instructor_payable','due_between_studios','revenue_classes','revenue_courses','revenue_memberships','revenue_retail','revenue_rental','revenue_video','revenue_fees','breakage_income','processing_fees','instructor_cost','other_expense','dispute_loss','opening_equity')),
+  account TEXT NOT NULL CHECK (account IN ('cash_on_hand','provider_clearing','bank','receivable','deferred_revenue','gift_card_liability','client_credit','tax_payable','tips_payable','instructor_payable','due_between_studios','revenue_classes','revenue_courses','revenue_memberships','revenue_retail','revenue_rental','revenue_video','revenue_fees','breakage_income','processing_fees','platform_fees','instructor_cost','other_expense','dispute_loss','opening_equity')),
   amount_cents INTEGER NOT NULL CHECK (amount_cents <> 0), -- debit positive, credit negative; an entry sums to 0
   other_merchant_id TEXT REFERENCES merchants, -- who the other side is, for due_between_studios
   PRIMARY KEY (entry_id, line),
@@ -771,8 +786,27 @@ CREATE INDEX journal_account ON journal_lines (account, entry_id);
 
 CREATE TRIGGER journal_entries_fixed BEFORE UPDATE ON journal_entries BEGIN SELECT raise(ABORT, 'journal is append-only'); END;
 CREATE TRIGGER journal_entries_kept BEFORE DELETE ON journal_entries BEGIN SELECT raise(ABORT, 'journal is append-only'); END;
+-- INSERT OR REPLACE would delete without the trigger above, so an existing id is refused too.
+CREATE TRIGGER journal_entries_new BEFORE INSERT ON journal_entries
+WHEN EXISTS (SELECT 1 FROM journal_entries e WHERE e.entry_id = NEW.entry_id
+             OR (e.kind = NEW.kind AND e.source_kind = NEW.source_kind AND e.source_id = NEW.source_id AND e.revision = NEW.revision))
+BEGIN SELECT raise(ABORT, 'journal is append-only'); END;
+CREATE TRIGGER journal_lines_new BEFORE INSERT ON journal_lines
+WHEN EXISTS (SELECT 1 FROM journal_lines l WHERE l.entry_id = NEW.entry_id AND l.line = NEW.line)
+BEGIN SELECT raise(ABORT, 'journal is append-only'); END;
 CREATE TRIGGER journal_lines_fixed BEFORE UPDATE ON journal_lines BEGIN SELECT raise(ABORT, 'journal is append-only'); END;
 CREATE TRIGGER journal_lines_kept BEFORE DELETE ON journal_lines BEGIN SELECT raise(ABORT, 'journal is append-only'); END;
+
+CREATE TABLE cash_counts (
+  cash_count_id TEXT PRIMARY KEY,
+  merchant_id TEXT NOT NULL REFERENCES merchants,
+  studio_id TEXT NOT NULL REFERENCES studios,
+  counted_by TEXT NOT NULL REFERENCES people,
+  counted_cents INTEGER NOT NULL CHECK (counted_cents >= 0),
+  expected_cents INTEGER NOT NULL,          -- cash_on_hand at that moment; a difference is an entry, with a note
+  note TEXT,
+  at INTEGER NOT NULL
+) STRICT;
 
 CREATE TABLE book_closings (
   merchant_id TEXT NOT NULL REFERENCES merchants,
@@ -846,6 +880,16 @@ CREATE TABLE consents (
   PRIMARY KEY (person_id, channel, purpose)
 ) STRICT, WITHOUT ROWID;
 
+-- A person's quiet wishes. staff_reason is seen by managers only.
+CREATE TABLE message_wishes (
+  person_id TEXT NOT NULL REFERENCES people,
+  what TEXT NOT NULL CHECK (what IN ('no_we_miss_you','no_marketing_by_staff')),
+  staff_reason TEXT,
+  set_by TEXT REFERENCES people,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (person_id, what)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE suppressions (
   address_hash TEXT PRIMARY KEY,
   reason TEXT NOT NULL CHECK (reason IN ('bounce','complaint','unsubscribed','erased')),
@@ -863,6 +907,7 @@ CREATE TABLE templates (
 
 CREATE TABLE campaigns (
   campaign_id TEXT PRIMARY KEY,
+  merchant_id TEXT NOT NULL REFERENCES merchants, -- reaches only people who belong to it
   plan_id TEXT REFERENCES marketing_plans,
   name TEXT NOT NULL,
   segment_json TEXT NOT NULL,               -- SegmentRule
@@ -879,6 +924,7 @@ CREATE TABLE campaigns (
 -- One row per message to one person. dedupe_key means the same message is never sent twice.
 CREATE TABLE messages (
   message_id TEXT PRIMARY KEY,
+  merchant_id TEXT REFERENCES merchants,    -- NULL: a sign-in code or a message to staff
   person_id TEXT NOT NULL REFERENCES people,
   channel TEXT NOT NULL CHECK (channel IN ('email','sms','push','in_app')),
   purpose TEXT NOT NULL CHECK (purpose IN ('service','marketing')),
@@ -1038,6 +1084,7 @@ CREATE TABLE social_posts (
   slot_id TEXT REFERENCES posting_slots,
   approved_by TEXT REFERENCES people,
   approved_hash TEXT,                       -- hash of what was approved; an edit asks again
+  container_ref TEXT,                       -- Meta: prepared media, not yet public
   provider_ref TEXT,
   link TEXT,
   short_code TEXT UNIQUE,
@@ -1547,6 +1594,7 @@ CREATE TABLE effects (
 ) STRICT;
 CREATE INDEX effects_due ON effects (state, run_after);
 CREATE INDEX effects_lane ON effects (lane, state);
+CREATE UNIQUE INDEX one_running_per_lane ON effects (lane) WHERE state = 'running';
 
 -- Timed work inside the instance. The object's one alarm is set to the earliest due time.
 CREATE TABLE jobs (
