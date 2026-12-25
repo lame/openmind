@@ -24,13 +24,13 @@ Sign-in with passkeys and authenticator, roles, `Need`. `app::preview`. Agent si
 
 ## M2. Booking (large)
 
-Products and passes given by staff (no payment yet), pass choice, booking, cancel, waitlist, holds, courses, check-in, desk, forms and waivers. Service email with the first sender. Reminders.
+Products and passes given by staff (no payment yet), pass choice, booking, cancel, waitlist, holds, courses, private sessions (section 18: options, free times, requests, standing times, home visits), check-in, desk, forms and waivers. Service email with the first sender. Reminders.
 
-**Done when:** the 50-for-one-seat test passes in the real runtime; crash tests lose and double nothing; a front desk can run a full made-up day; a guardian books for a child.
+**Done when:** the 50-for-one-seat test passes in the real runtime; crash tests lose and double nothing; a front desk can run a full made-up day; a guardian books for a child; a made-up business with no classes runs a full week of private sessions, and two clients who tap the same time get one booking.
 
 ## M3. Money (large)
 
-Stripe with an own key, and the payment relay with its three tables as the first Worker of `crates/cloud`, checkout, saved methods, refunds, cash, discounts, tax, gift cards, credit. Memberships, billing and retries. The journal and its nightly checks. Receipts.
+Deposits, invoices and payment after a session. Stripe with an own key, and the payment relay with its three tables as the first Worker of `crates/cloud`, checkout, saved methods, refunds, cash, discounts, tax, gift cards, credit. Memberships, billing and retries. The journal and its nightly checks. Receipts.
 
 **Done when:** all "when things go wrong" cases of section 5 pass against a fake that misbehaves and against Stripe's test mode; a simulated year of 300 memberships has no gap, no double and balanced books; the clearing account equals Stripe's test balance; an instance that asks for another's account is refused.
 

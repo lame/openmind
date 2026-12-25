@@ -127,7 +127,7 @@ A franchise can go live one merchant at a time.
 - A person can move, re-staff or re-size one session. Those fields are marked in `changed_fields`, and later changes to the series leave them alone.
 - Changing a series is always "from this day on": the old series ends and a new one starts, so the past keeps its shape. Sessions with bookings keep their bookings, and clients are told when the time or the day changed.
 - Rooms and people are taken by rows in `allocations`. Two rows for one resource may not overlap: checked in the same transaction that writes them, using half-open intervals. A person marked as taken by their outside calendar gives a warning, not a refusal.
-- Appointment times are worked out from availability minus allocations, by a pure function. They are not stored.
+- Free times for private sessions are worked out from availability minus allocations, by a pure function. They are not stored (section 18).
 
 ### Bookings and the waitlist
 

@@ -43,6 +43,7 @@ CREATE TABLE merchants (
 
 CREATE TABLE studios (
   studio_id TEXT PRIMARY KEY,
+  style TEXT NOT NULL CHECK (style IN ('classes','private','both')), -- what the first screens show; never what is possible
   merchant_id TEXT NOT NULL REFERENCES merchants,
   slug TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
@@ -213,6 +214,7 @@ CREATE TABLE notes (
   note_id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL REFERENCES people,
   studio_id TEXT REFERENCES studios,
+  session_id TEXT REFERENCES sessions,      -- a note about that visit
   audience TEXT NOT NULL CHECK (audience IN ('all_staff','managers','instructors')),
   sensitive INTEGER NOT NULL CHECK (sensitive IN (0,1)),
   body TEXT NOT NULL,
@@ -323,9 +325,16 @@ CREATE TABLE sessions (
   public_note_json TEXT,                    -- LocalizedText
   cancelled_reason TEXT,
   live_room_id TEXT REFERENCES live_rooms,
+  appointment_option_id TEXT REFERENCES appointment_options, -- set for a private session
+  standing_id TEXT REFERENCES standing_appointments,
+  standing_on TEXT,                         -- the day the standing rule gave; survives a move
+  place TEXT NOT NULL CHECK (place IN ('studio','client','online','other')),
+  client_place_id TEXT REFERENCES client_places,
   version INTEGER NOT NULL,
   CHECK (ends_at > starts_at),
-  UNIQUE (series_id, series_on)
+  CHECK (place <> 'client' OR client_place_id IS NOT NULL),
+  UNIQUE (series_id, series_on),
+  UNIQUE (standing_id, standing_on)
 ) STRICT;
 CREATE INDEX sessions_time ON sessions (studio_id, starts_at);
 CREATE INDEX sessions_state ON sessions (state, ends_at);
@@ -368,7 +377,7 @@ CREATE TABLE allocations (
   resource_id TEXT NOT NULL,
   starts_at INTEGER NOT NULL,
   ends_at INTEGER NOT NULL,                 -- includes set-up and turnover time
-  holder_kind TEXT NOT NULL CHECK (holder_kind IN ('session','rental','block','outside_calendar')),
+  holder_kind TEXT NOT NULL CHECK (holder_kind IN ('session','rental','request','block','outside_calendar')),
   holder_id TEXT NOT NULL,
   hold_expires_at INTEGER,
   CHECK (ends_at > starts_at)
@@ -388,6 +397,88 @@ CREATE TABLE availability (
   until_time TEXT NOT NULL,
   open INTEGER NOT NULL CHECK (open IN (0,1)),
   CHECK ((weekday IS NULL) <> (on_day IS NULL))
+) STRICT;
+
+---------------------------------------------------------------- private sessions (section 18)
+-- What can be booked: "60 minutes, one person, at the studio". Each option is sold by its own product.
+CREATE TABLE appointment_options (
+  appointment_option_id TEXT PRIMARY KEY,
+  service_id TEXT NOT NULL REFERENCES services,
+  product_id TEXT NOT NULL REFERENCES products,
+  copy_json TEXT NOT NULL,                  -- LocalizedCopy
+  minutes INTEGER NOT NULL CHECK (minutes > 0),
+  people_max INTEGER NOT NULL CHECK (people_max BETWEEN 1 AND 50),
+  place TEXT NOT NULL CHECK (place IN ('studio','client','online','other')),
+  before_minutes INTEGER NOT NULL CHECK (before_minutes >= 0), -- set-up; blocks the calendar, not shown
+  after_minutes INTEGER NOT NULL CHECK (after_minutes >= 0),
+  way TEXT NOT NULL CHECK (way IN ('at_once','ask_first','staff_only')),
+  pay TEXT NOT NULL CHECK (pay IN ('at_booking','deposit','after','invoice')),
+  deposit_cents INTEGER CHECK (deposit_cents > 0),
+  position INTEGER NOT NULL,
+  archived_at INTEGER,
+  CHECK ((pay = 'deposit') = (deposit_cents IS NOT NULL))
+) STRICT;
+
+-- Who gives it. A person can have their own price.
+CREATE TABLE appointment_staff (
+  appointment_option_id TEXT NOT NULL REFERENCES appointment_options,
+  person_id TEXT NOT NULL REFERENCES people,
+  own_product_id TEXT REFERENCES products,
+  PRIMARY KEY (appointment_option_id, person_id)
+) STRICT, WITHOUT ROWID;
+
+-- How one person wants to be booked.
+CREATE TABLE booking_rules (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  notice_minutes INTEGER NOT NULL CHECK (notice_minutes >= 0),
+  days_ahead INTEGER NOT NULL CHECK (days_ahead BETWEEN 1 AND 365),
+  start_every_minutes INTEGER NOT NULL CHECK (start_every_minutes IN (5,10,15,20,30,60)),
+  most_a_day INTEGER CHECK (most_a_day > 0),
+  gap_minutes INTEGER NOT NULL CHECK (gap_minutes >= 0),
+  new_clients TEXT NOT NULL CHECK (new_clients IN ('at_once','ask_first','closed'))
+) STRICT;
+
+-- "Every Tuesday at 10 with Ana", until it is ended.
+CREATE TABLE standing_appointments (
+  standing_id TEXT PRIMARY KEY,
+  appointment_option_id TEXT NOT NULL REFERENCES appointment_options,
+  person_id TEXT NOT NULL REFERENCES people,
+  instructor_id TEXT NOT NULL REFERENCES people,
+  studio_id TEXT NOT NULL REFERENCES studios,
+  room_id TEXT REFERENCES rooms,
+  client_place_id TEXT REFERENCES client_places,
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  every_weeks INTEGER NOT NULL CHECK (every_weeks BETWEEN 1 AND 8),
+  local_time TEXT NOT NULL,
+  from_on TEXT NOT NULL,
+  until_on TEXT,
+  made_until_on TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('active','paused','ended')),
+  version INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE appointment_requests (
+  request_id TEXT PRIMARY KEY,
+  appointment_option_id TEXT NOT NULL REFERENCES appointment_options,
+  person_id TEXT NOT NULL REFERENCES people,
+  instructor_id TEXT REFERENCES people,     -- NULL: anyone
+  times_json TEXT NOT NULL,                 -- list of wished times, or a sentence
+  message TEXT,
+  state TEXT NOT NULL CHECK (state IN ('new','answered','agreed','declined','expired')),
+  offered_at INTEGER,                       -- the time the studio offers; held in allocations until it expires
+  session_id TEXT REFERENCES sessions,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+-- Where a session happens when the instructor travels. Shown only to staff of that session.
+CREATE TABLE client_places (
+  client_place_id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL REFERENCES people,
+  label TEXT NOT NULL,
+  address_sealed TEXT NOT NULL,
+  travel_minutes INTEGER NOT NULL CHECK (travel_minutes >= 0), -- each way; added to the instructor's calendar
+  archived_at INTEGER
 ) STRICT;
 
 CREATE TABLE substitution_requests (
@@ -611,6 +702,7 @@ CREATE TABLE orders (
   tip_cents INTEGER NOT NULL,
   total_cents INTEGER NOT NULL,
   expires_at INTEGER,
+  pay_by_on TEXT,                           -- an invoice: the client owes it, and gets a link to pay
   created_at INTEGER NOT NULL,
   paid_at INTEGER,
   version INTEGER NOT NULL

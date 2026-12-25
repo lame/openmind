@@ -29,6 +29,7 @@ If a studio cannot do that, the schedule still shows in the page, and booking op
 | Element | Shows |
 |---|---|
 | `schedule`, `next-classes`, `session`, `course` | Times, places left, a Book button |
+| `times` | Free times for private sessions (section 18) |
 | `offers`, `gift-card` | Prices, straight from the shop |
 | `book`, `account` | Booking dialog; "Sign in" or "Hi, Ana", passes, next class |
 | `videos`, `live` | Library and live room |

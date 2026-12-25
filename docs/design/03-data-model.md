@@ -10,6 +10,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | People and access | people, contact_points, guardianships, role_grants, auth_challenges, passkeys, authenticators, auth_sessions, devices |
 | Client record | tags, person_tags, notes, forms, form_answers, files |
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests |
+| Private sessions | appointment_options, appointment_staff, booking_rules, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses |
 | Money | orders, order_lines, payments, refunds, disputes, payouts, payment_customers, payment_methods, gift_cards, stored_value_moves |
@@ -83,7 +84,7 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 `EraseSubject` runs as a job with steps, each safe to repeat:
 
 1. Refuse if there is an open membership, unpaid order or future booking. The screen shows what to settle.
-2. Remove contact points, notes, forms, answers, messages, threads, devices, passkeys, authenticators, sessions, grants, video progress, files about them, consents, inquiries, and import rows with the raw import files. Clear their name from gift card recipients, and cut the link to them in web visits and referrals.
+2. Remove contact points, notes, forms, answers, messages, threads, devices, passkeys, authenticators, sessions, grants, video progress, files about them, consents, places, appointment requests, inquiries, and import rows with the raw import files. Clear their name from gift card recipients, and cut the link to them in web visits and referrals.
 3. Overwrite the name with "Erased client", clear birth date and pronouns, and set the state to `erased`. Orders and journal entries stay, pointing to a person with no details, because the law asks a business to keep its books.
 4. Queue effects to remove them at each connected service that holds a copy.
 5. Store a keyed hash in `erasures` and `suppressions`. After any restore, the job runs again for every hash, so an old backup cannot bring the person back.

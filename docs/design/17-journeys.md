@@ -35,6 +35,8 @@ One product, not a set of tools. Each person sees one home, in their words, with
 | Month end | A checklist: payouts match, instructor statements released, month closed, one-page result |
 | A new location or franchisee | Copy a studio's set-up, its own merchant, its own roles |
 
+**A business with only private sessions** never sees an empty timetable: its home page is the day in order, its site starts with "Book a time", and its set-up asks for hours and options instead of classes (section 18).
+
 ## Manager and front desk
 
 - Opens to today's classes on a tablet. Tap to check in, or the client scans a code at the door.
@@ -76,4 +78,4 @@ One product, not a set of tools. Each person sees one home, in their words, with
 
 ## Checking that it is cohesive
 
-Each journey above is written as a browser test with made-up people, and run before each release: *Owner opens a studio*, *Desk runs a day*, *Instructor finds a substitute*, *Marketer fills a workshop*, *New client books on an outside site*, *Client moves and pauses*, *Agent plans a month and a person approves*, *Studio moves in from Mindbody*. Before the pilot, five real people who do these jobs try them, and what confuses them is fixed first.
+Each journey above is written as a browser test with made-up people, and run before each release: *Owner opens a studio*, *Desk runs a day*, *Instructor finds a substitute*, *Marketer fills a workshop*, *New client books on an outside site*, *One person runs a private-only business*, *Client moves and pauses*, *Agent plans a month and a person approves*, *Studio moves in from Mindbody*. Before the pilot, five real people who do these jobs try them, and what confuses them is fixed first.

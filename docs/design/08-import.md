@@ -32,6 +32,7 @@ pub enum ImportRecord {
     Person(PersonIn), Guardian(..), Tag(..), Note(..), SignedForm(..), Consent(..),
     PassBalance(PassIn), MembershipState(MembershipIn), Credit(..), GiftCardBalance(..),
     Series(..), Session(..), FutureBooking(..), WaitlistEntry(..),
+    Appointment(..), StaffHours(..),       // private sessions, section 18
     PastVisit(..), PastSale(..), SavedCard(CardLink),
 }
 pub struct PassIn {
