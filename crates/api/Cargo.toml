@@ -1,0 +1,16 @@
+[package]
+name = "openmind-api"
+description = "Openmind's Cloudflare Worker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+worker = "0.10"
+
+[lints]
+workspace = true
