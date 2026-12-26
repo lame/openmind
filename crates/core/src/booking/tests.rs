@@ -255,11 +255,38 @@ fn booking_twice_is_booking_once() {
     ] {
         let facts = BookingFacts {
             current: Some(state),
+            passes: Vec::new(),
             ..full()
         };
         let again = decide_booking(&facts, &client(IfFull::Refuse), at(24 * 60));
         assert_eq!(again, Ok(BookingPlan::Already(state)));
     }
+}
+
+#[test]
+fn a_kept_place_is_booked_once_something_pays_for_it() {
+    // The class is full and closed by now, but this place was theirs before.
+    let kept = |facts| BookingFacts {
+        current: Some(BookingState::Held),
+        ..facts
+    };
+    let now = hours_before(0);
+    let paid = decide_booking(&kept(full()), &client(IfFull::Refuse), now);
+    assert!(uses_pass(&paid), "{paid:?}");
+    let mut nothing = kept(full());
+    nothing.passes = Vec::new();
+    nothing.policy.without_pass = WithoutPass::PayOnline;
+    let still = Ok(BookingPlan::Already(BookingState::Held));
+    let again = decide_booking(&nothing, &client(IfFull::Refuse), now);
+    assert_eq!(again, still);
+    assert_eq!(
+        decide_booking(&nothing, &staff(IfFull::Refuse), now),
+        AT_DESK
+    );
+    let mut cancelled = kept(full());
+    cancelled.session.state = SessionState::Cancelled;
+    let again = decide_booking(&cancelled, &client(IfFull::Refuse), now);
+    assert_eq!(again, still);
 }
 
 #[test]

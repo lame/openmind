@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -49,17 +50,7 @@ export function WebsiteSettings({
         )}
       </Shown>
       <OpenForm label={texts.add}>
-        {(close, cancel) => (
-          <ActForm
-            path="/api/v1/sites/create"
-            read={(typed) => ({ studio_id: typed.maybe('studio_id'), ...readSite(typed) })}
-            marks={MARKS}
-            onDone={close}
-            more={cancel}
-          >
-            <SiteFields isNew />
-          </ActForm>
-        )}
+        {(close, cancel) => <NewSite onDone={close} more={cancel} />}
       </OpenForm>
     </Section>
   );
@@ -84,20 +75,20 @@ function Asked({
       {known === undefined ? (
         <>
           <p>{texts.askedWhy}</p>
-          <ActForm
-            path="/api/v1/sites/create"
-            read={(typed) => ({ studio_id: typed.maybe('studio_id'), ...readSite(typed) })}
-            marks={MARKS}
-            submit={texts.add}
+          <List>
+            {[...asked.origins, ...asked.returns].map((address) => (
+              <Item key={address}>{address}</Item>
+            ))}
+          </List>
+          <NewSite
+            asked={asked}
             onDone={onAnswered}
             more={
               <Button quiet onPress={onAnswered}>
                 {texts.notThis}
               </Button>
             }
-          >
-            <SiteFields site={asked} isNew />
-          </ActForm>
+          />
         </>
       ) : (
         <>
@@ -110,6 +101,37 @@ function Asked({
         </>
       )}
     </Section>
+  );
+}
+
+/** Nothing can be sent before the studios are there, or it would count for all of them unasked. */
+function NewSite({
+  asked,
+  onDone,
+  more,
+}: {
+  asked?: AskedSite;
+  onDone: () => void;
+  more: ReactNode;
+}) {
+  const texts = useMessages().websitesPage;
+  return (
+    <Shown reading={useRead('/api/v1/studios')}>
+      {({ items }) => (
+        <ActForm
+          path="/api/v1/sites/create"
+          read={(typed) => ({ studio_id: typed.maybe('studio_id'), ...readSite(typed) })}
+          marks={MARKS}
+          submit={texts.add}
+          onDone={onDone}
+          more={more}
+        >
+          <SiteFields site={asked}>
+            <WhichStudio studios={items} />
+          </SiteFields>
+        </ActForm>
+      )}
+    </Shown>
   );
 }
 
@@ -133,12 +155,12 @@ const readSite = (typed: Typed) => ({
   allows: { sign_in: typed.isOn('sign_in'), payment: typed.isOn('payment') },
 });
 
-function SiteFields({ site, isNew = false }: { site?: AskedSite; isNew?: boolean }) {
+function SiteFields({ site, children }: { site?: AskedSite | undefined; children?: ReactNode }) {
   const texts = useMessages().websitesPage;
   return (
     <>
       <TextField name="name" label={texts.name} hint={texts.nameHint} value={site?.name} />
-      {isNew && <WhichStudio />}
+      {children}
       <LongTextField
         name="origins"
         label={texts.origins}
@@ -158,10 +180,8 @@ function SiteFields({ site, isNew = false }: { site?: AskedSite; isNew?: boolean
   );
 }
 
-function WhichStudio() {
+function WhichStudio({ studios }: { studios: readonly { studio_id: string; name: string }[] }) {
   const texts = useMessages().websitesPage;
-  const { outcome } = useRead('/api/v1/studios');
-  const studios = outcome?.type === 'ok' ? outcome.value.items : [];
   return studios.length < 2 ? null : (
     <SelectField
       name="studio_id"

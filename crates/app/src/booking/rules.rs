@@ -5,14 +5,14 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
-use openmind_core::id::{Id, Studio};
+use openmind_core::id::{Id, Merchant};
 use openmind_core::merchant::MerchantState;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::books::merchant;
-use crate::card_accounts::account_of;
+use crate::card_accounts::takes_cards;
 use crate::places::kept;
 use crate::plan::setting;
 
@@ -80,8 +80,11 @@ impl Command for SetBookingRules {
             let field = format!("rules.{field}");
             return Err(Refusal::fields(&[(&field, FieldCode::WrongForm)]).into());
         }
-        if rules.without_pass == WithoutPass::PayOnline {
-            check_takes_cards(&self.studio_id, repos)?;
+        let before = repos.places().rules(&self.studio_id)?;
+        let before = before.ok_or(ProblemCode::NotFound)?;
+        let is_new = before.booking.without_pass != rules.without_pass;
+        if is_new && rules.without_pass == WithoutPass::PayOnline {
+            check_takes_cards(&before.merchant, repos)?;
         }
         let places = repos.places();
         kept(places.set_booking_policy(&self.studio_id, &rules, self.version)?)?;
@@ -95,11 +98,8 @@ impl Command for SetBookingRules {
 }
 
 /// Without a card nobody could pay, and a place would be kept in vain.
-fn check_takes_cards(studio: &Id<Studio>, repos: &dyn Repos) -> Result<(), Stop> {
-    let rules = repos.places().rules(studio)?;
-    let rules = rules.ok_or(ProblemCode::NotFound)?;
-    let account = account_of(&rules.merchant, repos)?;
-    if account.is_some_and(|account| account.state.takes_cards()) {
+fn check_takes_cards(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<(), Stop> {
+    if takes_cards(merchant, repos)? {
         Ok(())
     } else {
         Err(ProblemCode::NoCards.into())

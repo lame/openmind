@@ -98,6 +98,16 @@ export const pay = both(
     leave: 'Do not pay',
     toShop: 'Back to the prices',
     toAccount: 'See what you have',
+    toBookings: 'My bookings',
+    keptUntil: (time: string) =>
+      `We keep your place until ${time}. If you pay later than that, you get a place only if one is free.`,
+    keptNoMore:
+      'Your place is not kept any more. If you pay now, you get a place only if one is free. What you buy is yours in any case.',
+    placeBooked: 'Your place is booked.',
+    placeWaits:
+      'The class is full now, so you are the first in line. What you bought is not used until you have a place.',
+    placeGone:
+      'Your place is not booked. What you bought is yours, and you can book another class with it.',
     keepsCard:
       'We keep this card with Stripe. From now on, all memberships that you pay for here are charged to it by themselves, also a bill that failed before. You can change that in your account.',
     saveTitle: 'Save a card',
@@ -132,6 +142,16 @@ export const pay = both(
     leave: 'No pagar',
     toShop: 'Volver a los precios',
     toAccount: 'Ver lo que tienes',
+    toBookings: 'Mis reservas',
+    keptUntil: (time) =>
+      `Te guardamos el lugar hasta las ${time}. Si pagas más tarde, tendrás un lugar solo si queda uno libre.`,
+    keptNoMore:
+      'Ya no te guardamos el lugar. Si pagas ahora, tendrás un lugar solo si queda uno libre. Lo que compras es tuyo de todos modos.',
+    placeBooked: 'Tu lugar está reservado.',
+    placeWaits:
+      'La clase está llena ahora, así que eres el primer turno en la lista de espera. Lo que compraste no se usa hasta que tengas un lugar.',
+    placeGone:
+      'Tu lugar no está reservado. Lo que compraste es tuyo, y puedes reservar otra clase con eso.',
     keepsCard:
       'Guardamos esta tarjeta en Stripe. Desde ahora se le cobran solas todas las membresías que pagas aquí, también una cuenta que falló antes. Puedes cambiarlo en tu cuenta.',
     saveTitle: 'Guardar una tarjeta',

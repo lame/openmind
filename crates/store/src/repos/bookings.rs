@@ -31,7 +31,9 @@ macro_rules! booking_columns {
            WHEN (SELECT sum(uses) FROM entitlement_uses AS u WHERE u.booking_id = b.booking_id) > 0
              THEN 'pass'
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
-             WHERE o.booking_id = b.booking_id AND orders.state IN ('paid', 'part_refunded'))
+             WHERE o.booking_id = b.booking_id AND orders.state IN ('paid', 'part_refunded')
+               AND NOT EXISTS (SELECT 1 FROM order_lines AS l WHERE l.order_id = o.order_id
+                 AND l.fulfil_json IN ('\"pass\"', '\"membership\"')))
              THEN 'order'
            ELSE 'nothing'
          END AS payment"
@@ -257,6 +259,19 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
         Ok(first(found).unwrap_or(0))
     }
 
+    fn held_by(&self, person: &Id<Person>, now: Timestamp) -> Result<Vec<BookingRow>, DbFault> {
+        self.0.rows(
+            concat!(
+                "SELECT ",
+                booking_columns!(),
+                " FROM bookings AS b WHERE b.person_id = ? AND b.state = 'held'
+                    AND b.hold_expires_at > ? ORDER BY b.hold_expires_at, b.booking_id"
+            ),
+            &[person.as_str().into(), at(now)],
+            booking,
+        )
+    }
+
     fn tie(&self, booking: &Id<Booking>, order: &Id<Order>) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO booking_orders (booking_id, order_id, part) VALUES (?, ?, 'whole')
@@ -269,8 +284,11 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
 
     fn untie(&self, booking: &Id<Booking>) -> Result<(), DbFault> {
         self.0.run(
-            "DELETE FROM booking_orders WHERE booking_id = ? AND part = 'whole'
-               AND order_id IN (SELECT order_id FROM orders WHERE paid_at IS NULL)",
+            "DELETE FROM booking_orders WHERE part = 'whole' AND booking_id IN (
+               SELECT o.booking_id FROM bookings AS b
+               JOIN bookings AS o USING (session_id, person_id) WHERE b.booking_id = ?)
+               AND order_id IN (SELECT order_id FROM orders
+                 WHERE paid_at IS NULL AND channel <> 'billing')",
             &[booking.as_str().into()],
         )?;
         Ok(())
@@ -283,6 +301,21 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
             |row| parsed(row, "order_id"),
         )?;
         Ok(first(found))
+    }
+
+    fn open_orders(
+        &self,
+        session: &Id<Session>,
+        person: &Id<Person>,
+    ) -> Result<Vec<Id<Order>>, DbFault> {
+        self.0.rows(
+            "SELECT t.order_id FROM bookings AS b JOIN booking_orders AS t USING (booking_id)
+             JOIN orders AS o USING (order_id)
+             WHERE b.session_id = ? AND b.person_id = ? AND t.part = 'whole'
+               AND o.state = 'awaiting_payment' AND o.channel <> 'billing' ORDER BY t.order_id",
+            &[session.as_str().into(), person.as_str().into()],
+            |row| parsed(row, "order_id"),
+        )
     }
 
     fn paid_with(&self, order: &Id<Order>) -> Result<Vec<BookingRow>, DbFault> {

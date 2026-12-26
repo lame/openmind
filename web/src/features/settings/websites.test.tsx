@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
-import { ana, open, press, type } from '../../testing/screen.tsx';
+import { ana, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -26,8 +26,7 @@ const office = {
   '/api/v1/sites': { items: [] },
   [CREATE]: { site_id: 'sit_1' },
 };
-const LINK =
-  '/settings/websites?name=New%20site&origin=https%3A%2F%2Fwww.example.com&sign_in=1&payment=0';
+const LINK = '/settings/websites?name=New%20site&origin=https%3A%2F%2Fwww.example.com&sign_in=1';
 
 it('adds a website with its addresses', async () => {
   const sent = open('/settings/websites', office);
@@ -57,7 +56,7 @@ it('fills in what a link asks for, and adds nothing by itself', async () => {
   const sent = open(LINK, office);
   expect(await screen.findByText(/Nothing has been added yet/)).toBeTruthy();
   expect(sent).toEqual([]);
-  expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('New site');
+  expect((await screen.findByLabelText<HTMLInputElement>('Name')).value).toBe('New site');
   const [add] = await screen.findAllByRole('button', { name: 'Add a website' });
   fireEvent.submit(add?.closest('form') ?? document.body);
   await waitFor(() => {
@@ -70,6 +69,20 @@ it('fills in what a link asks for, and adds nothing by itself', async () => {
   await waitFor(() => {
     expect(screen.queryByText(/Nothing has been added yet/)).toBeNull();
   });
+});
+
+it('shows every address of a link, and waits until it knows the studios', async () => {
+  const two = `${LINK}&origin=https%3A%2F%2Fshop.example.com&payment=false`;
+  open(two, { ...office, '/api/v1/studios': refused('unavailable') });
+  await screen.findByText(/Nothing has been added yet/);
+  const shown = screen.getAllByRole('listitem').map((one) => one.textContent);
+  expect(shown).toEqual(['https://www.example.com', 'https://shop.example.com']);
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.queryByLabelText('Visitors can buy there')).toBeNull();
+  cleanup();
+  open(two, office);
+  const pays = await screen.findByLabelText<HTMLInputElement>('Visitors can buy there');
+  expect(pays.checked).toBe(false);
 });
 
 it('says so when what a link asks for is there already, or not wanted', async () => {

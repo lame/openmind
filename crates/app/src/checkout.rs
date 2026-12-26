@@ -33,8 +33,8 @@ use openmind_ports::repos::sites::OrderFrom;
 use openmind_ports::repos::{Repos, Store};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Said, Stop};
-use crate::booking::paying::check_fits;
-use crate::card_accounts::{account_of, open};
+use crate::booking::paying::{check_fits, place_of};
+use crate::card_accounts::{account_of, open, takes_cards};
 use crate::family::on_behalf_of;
 use crate::form::too_many;
 use crate::sales::lists::info;
@@ -69,6 +69,7 @@ pub fn shown(id: &Id<Order>, repos: &dyn Repos, now: Timestamp) -> Result<Checko
         Some(_) | None => None,
     };
     Ok(Checkout {
+        place: place_of(id, repos)?,
         order: info(order, repos, now)?,
         payment: payment.map(|row| CardPayment {
             payment_id: row.id,
@@ -200,13 +201,12 @@ fn still_open(
         return Ok(None);
     }
     let payment = repos.card_payments().last_of(&before.id)?;
-    let by_card = payment.as_ref().map(|payment| payment.amount);
-    let is_plain = asked.code.is_none() && !asked.use_credit && before.discount == Cents::ZERO;
-    let is_same = before.buyer == wanted.buyer_id
-        && is_plain
-        && by_card == Some(before.total)
-        && buys_the_same(&wanted.lines, &repos.orders().lines(&before.id)?);
-    if is_same {
+    // One that is being called off takes no more money soon, so nobody can go on with it.
+    let is_ending = |payment: &CardPaymentRow| payment.state == PaymentState::Cancelling;
+    let payment = payment.filter(|payment| !is_ending(payment));
+    if let Some(payment) = &payment
+        && is_same(asked, wanted, (&before, payment), repos)?
+    {
         return Ok(Some(before.id));
     }
     if payment.is_some_and(|payment| !gives_up(payment.state)) {
@@ -214,6 +214,19 @@ fn still_open(
     }
     leave(&before.id, repos, ask)?;
     Ok(None)
+}
+
+fn is_same(
+    asked: &StartCheckout,
+    wanted: &StartSale,
+    (before, payment): (&OrderRow, &CardPaymentRow),
+    repos: &dyn Repos,
+) -> Result<bool, DbFault> {
+    let is_plain = asked.code.is_none() && !asked.use_credit && before.discount == Cents::ZERO;
+    Ok(is_plain
+        && before.buyer == wanted.buyer_id
+        && payment.amount == before.total
+        && buys_the_same(&wanted.lines, &repos.orders().lines(&before.id)?))
 }
 
 fn buys_the_same(wanted: &[SaleLine], before: &[SoldLine]) -> bool {
@@ -245,7 +258,8 @@ fn gives_up(state: PaymentState) -> bool {
     )
 }
 
-fn leave(order: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+/// Gives up an order that waits for a card.
+pub fn leave(order: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let payment = repos.card_payments().last_of(order)?;
     // Nobody can stop the charge of a saved card by closing a form.
     if let Some(mut payment) = payment.filter(|payment| payment.card.is_none()) {
@@ -294,11 +308,7 @@ impl Command for StartCheckout {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
         ask.check_may_pay_here()?;
         let (seller, live) = till_of(&self.studio_id, repos)?;
-        let account = account_of(&seller.id, repos)?;
-        let takes_cards = account.is_some_and(|account| account.state.takes_cards());
-        if repos.card_payments().begun_by(ask.person()?)? >= MOST_BEGUN {
-            return Err(too_many(HOLDS));
-        }
+        let takes_cards = takes_cards(&seller.id, repos)?;
         let from = began_on(self, ask)?;
         let wanted = wanted(self, repos, ask)?;
         if let Some(booking) = &self.booking_id {
@@ -306,6 +316,9 @@ impl Command for StartCheckout {
             if let Some(open) = still_open(self, booking, &wanted, repos, ask)? {
                 return shown(&open, repos, ask.now);
             }
+        }
+        if repos.card_payments().begun_by(ask.person()?)? >= MOST_BEGUN {
+            return Err(too_many(HOLDS));
         }
         let mut order = work_out(&wanted, seller, SoldThrough::Web, repos, ask)?;
         if let Some(from) = from {
@@ -413,6 +426,7 @@ impl Query for GetCardForm {
             client_secret: now.secret,
             declined: now.declined,
             keeps_card: now.keeps_card,
+            place: place_of(&order.id, repos)?,
             order: info(order, repos, ask.now)?,
         })
     }

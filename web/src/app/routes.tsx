@@ -441,8 +441,8 @@ const readAskedSite = (search: Record<string, unknown>): { asked?: AskedSite } =
     name: text(search['name']),
     origins: origins.filter((one) => one !== ''),
     returns: returns.filter((one) => one !== ''),
-    sign_in: text(search['sign_in']) !== '0',
-    payment: text(search['payment']) !== '0',
+    sign_in: text(search['sign_in']) === '1',
+    payment: text(search['payment']) === '1',
   };
   return asked.origins.length === 0 ? {} : { asked };
 };
@@ -785,9 +785,19 @@ export const makeRouter = (history: RouterHistory) =>
     routeTree,
     history,
     // Codes and secrets stand in addresses as they are, never as JSON.
-    parseSearch: (search) => Object.fromEntries(new URLSearchParams(search)),
+    parseSearch: (search) => {
+      const pairs = new URLSearchParams(search);
+      // A name that comes twice, such as two addresses of a website, keeps all that it has.
+      const all = (name: string, last: string) => {
+        const values = pairs.getAll(name);
+        return values.length > 1 ? values : last;
+      };
+      return Object.fromEntries([...pairs].map(([name, last]) => [name, all(name, last)]));
+    },
     stringifySearch: (search) => {
-      const pairs = Object.entries(search).map(([name, value]) => [name, text(value)]);
+      const pairs = Object.entries(search).flatMap(([name, value]) =>
+        texts(value).map((one) => [name, one]),
+      );
       const query = new URLSearchParams(pairs).toString();
       return query === '' ? '' : `?${query}`;
     },

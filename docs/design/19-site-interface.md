@@ -123,15 +123,16 @@ Idempotency-Key: 5b0c…
 
 POST /api/v1/checkout/check
 { "order_id": "ord_…" }
-→ { "order": { "state": "paid", … }, "payment": { "state": "succeeded", … } }
+→ { "order": { "state": "paid", … }, "payment": { "state": "succeeded", … },
+    "place": { "booking_id": "bkg_…", "state": "booked", … } }
 ```
 
 - **The price is never sent by the site.** It sends what is wanted, and the answer says what it costs.
 - *New* in `start`: `box`, and that no payment begins yet. The rest is there.
-- `start` for a kept place that has an open order already answers that order, if it is the same one, and otherwise ends it first. If the old one's payment can no longer be stopped, it answers `wrong_moment` until that is over. The row in `booking_orders` goes over to the new order.
-- **`booking_id` ties a kept place to the order** (`booking_orders`). Paid means booked, in the same transaction. The place is kept for 10 minutes, and one person can keep at most three at a time. Paying after that is handled as section 5 says: booked if there is room, otherwise the pass is there and the person is first in line. Staff give the money back until then; taking it back oneself is *new*.
-- **What fits together is checked before any money moves.** `start` with a `booking_id` is refused with `does_not_fit` unless the booking is the caller's or of someone they look after, is still kept (if not: `wrong_moment`), and a line gives a pass that covers it. `GET /bookings/options` lists what fits as `offers`. For a private session *new*: there are no `lines`: the server knows what is due now, all of it or the deposit, and makes the orders of section 18.
-- **`site_data`** is up to 10 short texts of the site's own. They come back in the order that staff read, and in webhooks *new*, and Openmind never acts on them. The guide says: nothing personal.
+- `start` for a kept place that has an open order already answers that order, if it is the same one, and otherwise ends it first. If the old one's payment can no longer be stopped, it answers `wrong_moment` until that is over. The row in `booking_orders` goes over to the new order. An order that is being given up is not answered again.
+- **`booking_id` ties a kept place to the order** (`booking_orders`). Paid means booked, in the same transaction. So does any other pass that comes to the person while the place is kept, and then an order that is still open for it is given up. The place is kept for 10 minutes, and one person can keep at most three at a time. Paying after that is handled as section 5 says: booked if there is room, otherwise the pass is there and the person is first in line. `place` in the answers of `start` and `check` says what became of it, and a page that thanks for the payment has to say that too. Staff give the money back until then; taking it back oneself is *new*.
+- **What fits together is checked before any money moves.** `start` with a `booking_id` is refused with `does_not_fit` unless the booking is the caller's or of someone they look after, is still kept (if not: `wrong_moment`), and a line gives a pass that covers it and is good on that day. A membership the person has already does not count. `GET /bookings/options` lists what fits as `offers`. For a private session *new*: there are no `lines`: the server knows what is due now, all of it or the deposit, and makes the orders of section 18.
+- **`site_data`** is up to 10 short texts of the site's own. They come back with the order, to the buyer and to staff, and in webhooks *new*, and Openmind never acts on them. The guide says: nothing personal.
 - **`box` is missing** when nothing is left to pay. Then the order is paid at once.
 - The ticket also opens `/checkout/check` for its order, in case the sign-in ended while the person was paying.
 - **Declined cards:** after five, the order is given up and its payment cancelled at Stripe. After ten in a day a person, and after twenty in an hour a network, has to pay on the hosted page or wait. Every attempt goes through our server, so none escapes the count, with a new card or a saved one. The network is that of the box's own call. When limits are near, the box shows Turnstile, which it can, being our page. Stripe's own protection stands behind all this.
@@ -143,7 +144,7 @@ POST /api/v1/checkout/check
 | What | Before `start` | `lines` | When paid | State |
 |---|---|---|---|---|
 | A pack, a single visit, a thing | | The product | The pass, or the thing to collect | Checkout is built |
-| A class, by someone without a pass | `/bookings/create` keeps a place | A single visit or a pack that covers it | The pass is used and the place is booked | Keeping a place is planned (section 2), tying it to the order is *new* |
+| A class, by someone without a pass | `/bookings/create` keeps a place | A single visit or a pack that covers it | The pass is used and the place is booked | Built |
 | A membership | | The product. The box says that the card is kept and when it renews | The membership and its first pass | Checkout is built |
 | A course or workshop | | The product of that run | A place in every session | Checkout is built |
 | A private session at the studio or online | `/appointments/book` keeps the time | None, only `booking_id`. The server says whether all or a deposit is due | The time is booked | *New*, with deposits |

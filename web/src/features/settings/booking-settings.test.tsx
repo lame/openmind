@@ -318,6 +318,20 @@ it('changes the booking rules of a studio, and leaves the rest as it was', async
   ]);
 });
 
+it('keeps that people pay online when another rule changes', async () => {
+  const online = { ...rules, without_pass: 'pay_online' };
+  const sent = open('/settings/rules', {
+    ...answers,
+    '/api/v1/studios/booking-rules': { rules: online, version: 5 },
+    '/api/v1/studios/booking-rules/set': {},
+  });
+  expect(await screen.findByText('They pay online while the place is kept')).toBeTruthy();
+  await press('Change');
+  await pick('Cancelling is free until this long before the start: in', 'days');
+  await press('Save');
+  expect(sent.at(-1)?.input).toMatchObject({ rules: { without_pass: 'pay_online' } });
+});
+
 const waiver: Schemas['FormInfo'] = {
   form_id: 'frm_1',
   kind: 'waiver',

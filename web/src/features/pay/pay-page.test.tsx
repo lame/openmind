@@ -147,6 +147,30 @@ it.each([
   expect(screen.getByRole('link', { name: link })).toBeTruthy();
 });
 
+const place = { booking_id: 'bkg_1', session_id: 'ses_1', state: 'held', kept_until: null };
+
+it.each([
+  ['held', '2999-01-01T00:00:00Z', /We keep your place until/],
+  ['held', '2020-01-01T00:00:00Z', /not kept any more/],
+  ['cancelled', null, /not kept any more/],
+])('says how long the place is kept: %s', async (state, kept_until, said) => {
+  const kept = { ...form, place: { ...place, state, kept_until } };
+  open('/pay/ord_1', { ...buying, [FORM]: kept }, { cardForm: stripe().cardForm });
+  expect(await screen.findByText(said)).toBeTruthy();
+});
+
+it.each([
+  ['succeeded', 'booked', 'Your place is booked.'],
+  ['succeeded', 'waitlisted', /first in line/],
+  ['succeeded', 'cancelled', /Your place is not booked/],
+  ['cancelled', 'held', 'This was not paid, and is over.'],
+])('says what became of the place: %s, %s', async (state, booking, said) => {
+  const ended = { ...form, client_secret: null, state, place: { ...place, state: booking } };
+  open('/pay/ord_1', { ...buying, [FORM]: ended });
+  expect(await screen.findByText(said)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'My bookings' })).toBeTruthy();
+});
+
 it('says so when the form cannot be shown', async () => {
   open('/pay/ord_1', buying);
   expect(await alertText()).toContain('could not be shown');

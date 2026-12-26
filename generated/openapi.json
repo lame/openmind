@@ -2219,6 +2219,17 @@
             "$ref": "#/components/schemas/OrderInfo",
             "description": "What is paid for, so that the page can say how much before the card is filled in."
           },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaidPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place that the order is for, if there is one."
+          },
           "public_key": {
             "description": "Names the studio's account to Stripe. Missing if there is none any more.",
             "type": [
@@ -3737,6 +3748,17 @@
               }
             ],
             "description": "Nothing for an order without a rest to pay by card. It is paid at once."
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaidPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place that the order is for, if there is one."
           }
         },
         "required": [
@@ -10600,6 +10622,35 @@
           "given_name",
           "family_name",
           "email"
+        ],
+        "type": "object"
+      },
+      "PaidPlace": {
+        "description": "A place in a class that an order is for, as it is now. An order can be paid and the place be\ngone: then they have the pass, and the page must say so.",
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "kept_until": {
+            "description": "While it is only kept. The order itself can be paid for longer.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BookingState"
+          }
+        },
+        "required": [
+          "booking_id",
+          "session_id",
+          "state"
         ],
         "type": "object"
       },

@@ -116,7 +116,9 @@ impl Command for CancelBooking {
         let row = found(&self.booking_id, repos)?;
         on_behalf_of(Some(&row.person), repos, ask)?;
         if row.state == BookingState::Cancelled || is_over(&row, ask.now) {
-            // Sent twice, or it ended by itself. Either way it is what they want.
+            // Sent twice, or it ended by itself. Either way it is what they want, also when a
+            // payment for it still comes.
+            repos.bookings().untie(&row.id)?;
             return Ok(BookingCancelled {
                 state: BookingState::Cancelled,
                 visit_returned: false,

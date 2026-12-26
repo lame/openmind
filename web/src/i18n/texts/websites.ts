@@ -21,7 +21,7 @@ export const websites = both(
     add: 'Add a website',
     asked: 'Someone asks you to add this website',
     askedWhy:
-      'Whoever builds your website sent you this link. Add it only if you know this address and it is yours. Nothing has been added yet.',
+      'Whoever builds your website sent you this link. Add it only if you know every one of these addresses and they are yours. Nothing has been added yet.',
     notThis: 'Do not add it',
     isThere: (name: string) => `This address stands here already, under "${name}".`,
     understood: 'All right',
@@ -68,7 +68,7 @@ export const websites = both(
     add: 'Agregar un sitio web',
     asked: 'Alguien te pide agregar este sitio web',
     askedWhy:
-      'Quien hace tu sitio web te mandó este enlace. Agrégalo solo si conoces esta dirección y es tuya. Todavía no se agregó nada.',
+      'Quien hace tu sitio web te mandó este enlace. Agrégalo solo si conoces cada una de estas direcciones y son tuyas. Todavía no se agregó nada.',
     notThis: 'No agregarlo',
     isThere: (name) => `Esta dirección ya está aquí, como "${name}".`,
     understood: 'De acuerdo',

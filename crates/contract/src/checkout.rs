@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
-use openmind_core::id::{Booking, Id, Order, Payment, Studio};
+use openmind_core::booking::BookingState;
+use openmind_core::id::{Booking, Id, Order, Payment, Session, Studio};
 use openmind_core::money::Cents;
 use openmind_core::payment::{PaymentFailure, PaymentState, RefundState};
 use schemars::JsonSchema;
@@ -62,6 +63,20 @@ pub struct Checkout {
     pub order: OrderInfo,
     /// Nothing for an order without a rest to pay by card. It is paid at once.
     pub payment: Option<CardPayment>,
+    /// The place that the order is for, if there is one.
+    pub place: Option<PaidPlace>,
+}
+
+/// A place in a class that an order is for, as it is now. An order can be paid and the place be
+/// gone: then they have the pass, and the page must say so.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PaidPlace {
+    pub booking_id: Id<Booking>,
+    pub session_id: Id<Session>,
+    pub state: BookingState,
+    /// While it is only kept. The order itself can be paid for longer.
+    #[schemars(with = "Option<String>")]
+    pub kept_until: Option<Timestamp>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -128,4 +143,6 @@ pub struct CardForm {
     /// The card is kept, and memberships are charged to it from now on. The page must say so before
     /// it is filled in.
     pub keeps_card: bool,
+    /// The place that the order is for, if there is one.
+    pub place: Option<PaidPlace>,
 }

@@ -7178,6 +7178,8 @@ export interface components {
             readonly keeps_card: boolean;
             /** @description What is paid for, so that the page can say how much before the card is filled in. */
             readonly order: components["schemas"]["OrderInfo"];
+            /** @description The place that the order is for, if there is one. */
+            readonly place?: components["schemas"]["PaidPlace"] | null;
             /** @description Names the studio's account to Stripe. Missing if there is none any more. */
             readonly public_key?: string | null;
             /** @description An order that is paid has succeeded, also if it cost nothing. */
@@ -7625,6 +7627,8 @@ export interface components {
             readonly order: components["schemas"]["OrderInfo"];
             /** @description Nothing for an order without a rest to pay by card. It is paid at once. */
             readonly payment?: components["schemas"]["CardPayment"] | null;
+            /** @description The place that the order is for, if there is one. */
+            readonly place?: components["schemas"]["PaidPlace"] | null;
         };
         readonly ChosenVersion: {
             readonly content: components["schemas"]["VersionContent"];
@@ -9649,6 +9653,17 @@ export interface components {
             readonly email: string;
             readonly family_name: string;
             readonly given_name: string;
+        };
+        /**
+         * @description A place in a class that an order is for, as it is now. An order can be paid and the place be
+         *     gone: then they have the pass, and the page must say so.
+         */
+        readonly PaidPlace: {
+            readonly booking_id: string;
+            /** @description While it is only kept. The order itself can be paid for longer. */
+            readonly kept_until?: string | null;
+            readonly session_id: string;
+            readonly state: components["schemas"]["BookingState"];
         };
         /** @description When it is paid. */
         readonly PaidWhen: "at_booking" | "after";

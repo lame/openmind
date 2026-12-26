@@ -32,6 +32,7 @@ use openmind_ports::repos::schedule::SessionRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, Refusal, Stop};
+use crate::card_accounts::takes_cards;
 use crate::passes;
 use crate::places::kept;
 use crate::run::require;
@@ -100,6 +101,12 @@ impl Place {
             Some(run) => repos.courses().run(run)?,
             None => None,
         };
+        if rules.booking.without_pass == WithoutPass::PayOnline
+            && !takes_cards(&rules.merchant, repos)?
+        {
+            // A place would be kept, and nobody could pay for it.
+            rules.booking.without_pass = WithoutPass::Refuse;
+        }
         if let Some(option) = &option {
             rules.booking = policy_of(option, rules.booking);
         }
@@ -421,6 +428,7 @@ pub fn book(
         BookingPlan::Confirm { pay } => (Start::HasPlace, Some(pay)),
         BookingPlan::HoldForPayment { until } => (Start::Pays { until }, None),
     };
+    let was_kept = facts.current == Some(BookingState::Held);
     let row = match current {
         Some(row) => go_on(row, wish.mode, start, repos, ask)?,
         None => begin(place, guest, (wish.mode, start), repos, ask)?,
@@ -428,6 +436,9 @@ pub fn book(
     keep_wish(&row, &wish.pay, repos)?;
     if let Some(how) = how {
         pay(&how, &row, place, repos, ask)?;
+    }
+    if was_kept {
+        paying::no_more_to_pay(&row, repos, ask)?;
     }
     Ok(row)
 }
@@ -477,7 +488,7 @@ fn begin(
     Ok(row)
 }
 
-/// Someone who waited, or got an offer, takes the place.
+/// Someone who waited, got an offer or had a place kept, takes the place.
 fn go_on(
     row: BookingRow,
     mode: Attendance,
@@ -486,6 +497,7 @@ fn go_on(
     ask: &Ask<'_>,
 ) -> Result<BookingRow, Stop> {
     let (event, until) = match start {
+        Start::HasPlace if row.state == BookingState::Held => (BookingEvent::PaidFor, None),
         Start::HasPlace => (BookingEvent::Accepted, None),
         Start::Pays { until } => (BookingEvent::AcceptedToPay, Some(until)),
         Start::Waits => return Ok(row),

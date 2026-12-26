@@ -1,14 +1,17 @@
 //! What is for sale at the desk today, and what a client puts in the basket.
 
 use std::collections::BTreeSet;
-use std::num::NonZeroU32;
+use std::num::{NonZeroU16, NonZeroU32};
 
 use jiff::Timestamp;
+use jiff::civil::Date;
+use openmind_contract::products::CoverageLine;
 use openmind_contract::sales::StartSale;
 use openmind_core::books::SoldAs;
 use openmind_core::id::{Id, Person, Price as PriceKind, Product};
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, LineAsk, TaxRate, sold_at_desk};
+use openmind_core::pass::Promised;
 use openmind_core::product::{Audience, Buyer, History, ProductTerms, SessionToCover, price_now};
 use openmind_core::tax::rate_on;
 use openmind_ports::database::DbFault;
@@ -22,6 +25,9 @@ use super::MOST_LINES;
 use crate::action::{Ask, Stop};
 use crate::courses::joining::{check_all, run_of};
 use crate::form::Form;
+use crate::memberships::period::first_passes;
+use crate::passes::right_of;
+use crate::passes::worth::earliest_today;
 use crate::prices::versions;
 
 /// All that is needed to know what something costs.
@@ -86,11 +92,20 @@ impl Shelf {
     /// What this person can buy that pays for such a session, by its pass.
     pub fn passes_for(
         &self,
-        session: &SessionToCover,
+        (session, uses): (&SessionToCover, NonZeroU16),
         person: &Id<Person>,
         repos: &dyn Repos,
     ) -> Result<Vec<Id<Product>>, DbFault> {
         let buyer = buyer(Some(person), repos)?;
+        let today = earliest_today(repos, self.now)?;
+        let mut had = BTreeSet::new();
+        for product in &self.products {
+            if matches!(product.terms, ProductTerms::Membership(_))
+                && repos.memberships().has(person, &product.id)?
+            {
+                had.insert(product.id.clone());
+            }
+        }
         let is_one = |product: &&ProductRow| {
             let wish = Wish {
                 product: &product.id,
@@ -102,13 +117,35 @@ impl Shelf {
             let gives = picked.map(|picked| picked.gives);
             product.on_sale
                 && matches!(gives, Some(Fulfilment::Pass | Fulfilment::Membership))
-                && product
-                    .coverage
-                    .iter()
-                    .any(|line| line.sessions().covers(session))
+                && !had.contains(&product.id)
+                && self.pays_for(product, session, uses, today)
         };
         let products = self.products.iter().filter(is_one);
         Ok(products.map(|product| product.id.clone()).collect())
+    }
+
+    /// By the days and visits that its pass would have if it were bought now.
+    fn pays_for(
+        &self,
+        product: &ProductRow,
+        session: &SessionToCover,
+        uses: NonZeroU16,
+        today: Date,
+    ) -> bool {
+        let covers: Vec<_> = product
+            .coverage
+            .iter()
+            .map(CoverageLine::sessions)
+            .collect();
+        let passes = if let ProductTerms::Membership(terms) = &product.terms {
+            first_passes(terms, self.seller.zone.day(self.now), &covers)
+        } else {
+            let visits = right_of(&product.terms).into_iter();
+            visits
+                .map(|(count, valid)| Promised::visits(count, valid, today, &covers))
+                .collect()
+        };
+        passes.iter().any(|pass| pass.pays_for(session, uses))
     }
 
     fn is_gift_card(&self, product: &Id<Product>) -> bool {

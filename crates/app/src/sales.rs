@@ -426,7 +426,7 @@ pub fn complete(
         order: order.id.clone(),
     };
     repos.events().add(&paid, ask.actor, ask.now)?;
-    paying::paid(&order.id, repos, ask)
+    paying::paid(&order.id, lines, repos, ask)
 }
 
 fn take_money(

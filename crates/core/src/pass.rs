@@ -300,6 +300,38 @@ pub fn end_after_cancelled_class(
     (until <= near).then(|| until.saturating_add(Span::new().days(extra_days.get())))
 }
 
+/// What a pass would be that is not bought yet.
+#[derive(Clone, Copy, Debug)]
+pub struct Promised<'a> {
+    pub window: Window,
+    pub left: UsesLeft,
+    pub covers: &'a [Coverage],
+}
+
+impl<'a> Promised<'a> {
+    pub fn visits(count: u32, valid: Validity, today: Date, covers: &'a [Coverage]) -> Self {
+        let window = match first_days(valid, today) {
+            (Some(from), until) => Window::Fixed { from, until },
+            (None, _) => Window::FromFirstUse {
+                lasts: valid.lasts,
+                used: None,
+            },
+        };
+        Self {
+            window,
+            left: UsesLeft::Count(count),
+            covers,
+        }
+    }
+
+    /// Whether it would pay for this session, by the same rules as one that is there.
+    pub fn pays_for(self, session: &SessionToCover, uses: NonZeroU16) -> bool {
+        self.covers.iter().any(|line| line.covers(session))
+            && self.window.with(session.local_on).is_ok()
+            && self.left.less(uses).is_ok()
+    }
+}
+
 /// The first and the last day of a new pass, as far as they are known. One that starts with its
 /// first use has neither yet.
 pub fn first_days(valid: Validity, today: Date) -> (Option<Date>, Option<Date>) {
