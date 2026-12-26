@@ -51,6 +51,7 @@ use openmind_ports::repos::standing::StandingRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
 use openmind_ports::repos::time_cards::TimeCardRepo;
+use openmind_ports::repos::variables::VariableRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
 mod agents;
@@ -108,6 +109,7 @@ mod standing;
 mod tags;
 mod team;
 mod time_cards;
+mod variables;
 mod words;
 
 /// [`Store`] over any database.
@@ -304,6 +306,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn sign_in(&self) -> &dyn SignInRepo {
         self
     }
+    fn variables(&self) -> &dyn VariableRepo {
+        self
+    }
+
     fn sites(&self) -> &dyn SiteRepo {
         self
     }

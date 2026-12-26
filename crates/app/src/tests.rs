@@ -5,8 +5,8 @@ use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, HeldRole, Role, RoleAt, Scope, Strength};
 use openmind_core::id::{Id, Kind};
 use openmind_core::keys::RootKey;
-use openmind_core::linked::Registration;
 use openmind_core::secret::Secret;
+use openmind_core::variable::{Values, Variable};
 use openmind_ports::ambient::IdSource;
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_store::migrations;
@@ -75,6 +75,7 @@ mod standing;
 mod tax_rates;
 mod telling;
 mod time_cards;
+mod variables;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
@@ -90,10 +91,15 @@ fn secrets() -> Secrets {
     Secrets {
         root: RootKey::read(EXAMPLE_ROOT).unwrap(),
         set_up_code: Some(Secret::new(EXAMPLE_SET_UP_CODE.to_owned())),
-        google_app: Some(Registration {
-            id: APP_ID.to_owned(),
-            secret: Secret::new(APP_SECRET.to_owned()),
-        }),
+        variables: [
+            (Variable::GoogleAppId, APP_ID),
+            (Variable::GoogleAppSecret, APP_SECRET),
+        ]
+        .map(|(name, value)| (name, Secret::new(value.to_owned())))
+        .into_iter()
+        .collect(),
+        given: Values::default(),
+        is_test: false,
     }
 }
 
@@ -419,6 +425,10 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("finish_outside_sign_in", ProblemCode::CodeOver),
     ("remove_sign_in_provider", ProblemCode::NotFound),
     ("start_confirm", ProblemCode::NotFound),
+    ("remove_variable", ProblemCode::NotFound),
+    ("forget_deployment", ProblemCode::NotFound),
+    // No key for tests was made.
+    ("read_test_variables", ProblemCode::NotAllowed),
     ("finish_second_step", ProblemCode::CodeOver),
     ("confirm_authenticator", ProblemCode::NotFound),
     ("renew_recovery_codes", ProblemCode::NotFound),

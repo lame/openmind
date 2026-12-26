@@ -142,6 +142,11 @@ function HowTo({ info, returnAddress }: { info: AppInfo; returnAddress: string }
           <p>
             {texts.returnAddress}: <code>{returnAddress}</code>
           </p>
+          <p>
+            <Link to="/settings/variables" hash={`${info.provider.toUpperCase()}_APP_ID`}>
+              {texts.enterIt}
+            </Link>
+          </p>
           {close}
         </>
       )}

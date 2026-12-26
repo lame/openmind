@@ -38,6 +38,8 @@ pub enum Service {
     TrialRestore,
     PushRelay,
     Broker,
+    /// The live deployment, asked by one for tests.
+    LiveDeployment,
     Webhook,
 }
 

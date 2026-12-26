@@ -5,35 +5,69 @@ use std::rc::Rc;
 use async_trait::async_trait;
 use openmind_adapters::client::Outside;
 use openmind_adapters::linked::AllApps;
+use openmind_adapters::live_variables::LiveVariables;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::resend::{Resend, ResendAccount, no_account};
 use openmind_adapters::stripe::StripeAccounts;
-use openmind_app::action::Secrets;
 use openmind_core::keys::RootKey;
-use openmind_core::linked::Registration;
 use openmind_core::secret::Secret;
+use openmind_core::variable::{Deployment, Values, Variable};
 use openmind_platform::ambient::{WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
 use openmind_platform::files::BucketFiles;
-use openmind_platform::http::{WorkerHttp, WorkerPause};
+use openmind_platform::http::{BoundHttp, WorkerHttp, WorkerPause};
 use openmind_platform::messages::CloudflareEmail;
 use openmind_ports::messages::{MarketingMessage, MessageSender, OutgoingMessage};
 use openmind_ports::service::{CallReport, ServiceWatch, Written};
 use worker::Env;
 
+fn said(env: &Env, name: &str) -> Option<String> {
+    // A variable and a secret are read in the same way.
+    let text = env.var(name).ok().map(|text| text.to_string());
+    text.filter(|text| !text.is_empty())
+}
+
 /// `None` without a good root key: nothing may be signed or sealed with a weak one.
-pub fn secrets(env: &Env) -> Option<Secrets> {
-    let secret = |name| env.secret(name).ok().map(|secret| secret.to_string());
-    Some(Secrets {
-        root: RootKey::read(&secret("ROOT_SECRET")?).ok()?,
-        set_up_code: secret("SETUP_CODE").map(Secret::new),
-        google_app: env
-            .var("GOOGLE_APP_ID")
-            .ok()
-            .map(|id| id.to_string())
-            .zip(secret("GOOGLE_APP_SECRET").map(Secret::new))
-            .map(|(id, secret)| Registration { id, secret }),
+pub fn root(env: &Env) -> Option<RootKey> {
+    RootKey::read(&said(env, "ROOT_SECRET")?).ok()
+}
+
+pub fn set_up_code(env: &Env) -> Option<Secret> {
+    said(env, "SETUP_CODE").map(Secret::new)
+}
+
+/// What counts where nothing is set in the app.
+pub fn given(env: &Env) -> Values {
+    let given = Variable::ALL.into_iter();
+    given
+        .filter_map(|variable| Some((variable, Secret::new(said(env, variable.as_str())?))))
+        .collect()
+}
+
+/// What makes this a deployment for tests.
+#[derive(Debug)]
+pub struct ForTests {
+    /// The Worker that is live. Its name is in the address of each test deployment.
+    pub of: String,
+    pub name: Option<Deployment>,
+    /// `None`: it has no way to ask the live one, so only what it was given counts.
+    pub live: Option<(LiveVariables, Secret)>,
+}
+
+/// `None` in the live deployment.
+pub fn for_tests(env: &Env) -> Option<ForTests> {
+    let of = said(env, "TEST_OF")?;
+    let outside = |live| Outside {
+        http: Rc::new(BoundHttp(live)),
+        ..outside()
+    };
+    let live = env.service("LIVE").ok().map(outside);
+    let key = said(env, "TEST_KEY").map(Secret::new);
+    Some(ForTests {
+        of,
+        name: said(env, "DEPLOYMENT").and_then(|name| name.parse().ok()),
+        live: live.map(LiveVariables::new).zip(key),
     })
 }
 
@@ -106,17 +140,16 @@ impl MessageSender for Mail {
     }
 }
 
-pub fn messages(env: &Env) -> Mail {
-    let said = |name| {
-        let text = env.var(name).ok().map(|text| text.to_string());
-        text.filter(|text| !text.is_empty())
+pub fn messages(env: &Env, values: &Values) -> Mail {
+    let text = |variable| {
+        let value = values.get(variable);
+        value.map(|value| value.reveal().to_owned())
     };
-    let key = env.secret("RESEND_KEY").ok().map(|key| key.to_string());
-    let key = key.filter(|key| !key.is_empty()).map(Secret::new);
-    let account = key.zip(said("MARKETING_FROM"));
+    let key = values.get(Variable::ResendKey).cloned();
+    let account = key.zip(text(Variable::MarketingFrom));
     Mail {
         usual: CloudflareEmail {
-            sender: env.send_email("EMAIL").ok().zip(said("EMAIL_FROM")),
+            sender: env.send_email("EMAIL").ok().zip(text(Variable::EmailFrom)),
         },
         marketing: account.map(|(key, from)| Resend::new(outside(), ResendAccount { key, from })),
     }

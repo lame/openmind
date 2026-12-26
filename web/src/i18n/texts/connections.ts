@@ -28,6 +28,7 @@ interface Texts {
   howFor: (provider: string) => string;
   steps: Readonly<Record<Provider, readonly string[]>>;
   returnAddress: string;
+  enterIt: string;
   elsewhere: string;
   stripe: string;
   networks: string;
@@ -82,10 +83,11 @@ export const connections = both<Texts>(
         'Open console.cloud.google.com, make a project, and turn on the Google Calendar API in it.',
         'Set up the Google Auth Platform there. With Google Workspace choose "Internal". Otherwise choose "External" and publish the app, because Google ends the connections of an app in testing after 7 days.',
         'Make a client of the kind "Web application", and enter the address below as its redirect URI.',
-        'Give the client ID and the client secret to this installation as GOOGLE_APP_ID and GOOGLE_APP_SECRET.',
+        'Enter the client ID and the client secret here, under Variables and secrets.',
       ],
     },
     returnAddress: 'Redirect URI',
+    enterIt: 'Enter the ID and the secret',
     elsewhere: 'Connected on other pages',
     stripe: 'Stripe, to take cards',
     networks: 'Instagram and other networks',
@@ -137,10 +139,11 @@ export const connections = both<Texts>(
         'Abre console.cloud.google.com, crea un proyecto y activa en él la Google Calendar API.',
         'Configura allí la Google Auth Platform. Con Google Workspace elige "Interno". Si no, elige "Externo" y publica la app, porque Google termina a los 7 días las conexiones de una app en prueba.',
         'Crea un cliente del tipo "Aplicación web" y pon la dirección de abajo como URI de redirección.',
-        'Dale a esta instalación el ID y el secreto del cliente como GOOGLE_APP_ID y GOOGLE_APP_SECRET.',
+        'Pon aquí el ID y el secreto del cliente, en Variables y secretos.',
       ],
     },
     returnAddress: 'URI de redirección',
+    enterIt: 'Poner el ID y el secreto',
     elsewhere: 'Conectadas en otras páginas',
     stripe: 'Stripe, para cobrar con tarjeta',
     networks: 'Instagram y otras redes',

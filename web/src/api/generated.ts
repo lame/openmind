@@ -7040,6 +7040,146 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/variables": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Variables and secrets
+         * @description The variables of this instance, and what is set for what is live, for tests and for single test deployments. A secret is never shown, only that it is set, when and by whom.
+         */
+        readonly get: operations["list_variables"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/variables/deployments/forget": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Forget a test deployment
+         * @description Takes a test deployment off the list, with the values that are its own. If it still runs, it comes back when it asks for its values again, and gets those for all tests.
+         */
+        readonly post: operations["forget_deployment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/variables/for-test": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Values for a test deployment
+         * @description Asked by a test deployment itself, with the key for tests. It gets the values for tests, with its own in their place where it has some, and never one that is live.
+         */
+        readonly post: operations["read_test_variables"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/variables/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a variable
+         * @description Forgets a value that was set. Then the next one counts: that of all tests for a test deployment, or what was given at Cloudflare.
+         */
+        readonly post: operations["remove_variable"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/variables/save": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Set a variable
+         * @description Sets a variable or secret for what is live, for all tests, or for one test deployment. It is sealed. What is live uses it at once, a test deployment within five minutes.
+         */
+        readonly post: operations["save_variable"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/variables/test-key/make": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make the key for test deployments
+         * @description Makes the key with which test deployments ask for their values. It opens nothing that is live. It is shown once, and the one before stops working.
+         */
+        readonly post: operations["make_test_key"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/variables/test-key/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take back the key for test deployments
+         * @description From now on no test deployment gets a value from here. One that runs keeps what it has until it sleeps.
+         */
+        readonly post: operations["remove_test_key"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8979,6 +9119,11 @@ export interface components {
         };
         /** @description Where people take part. */
         readonly Delivery: ("in_person" | "online_one_to_one" | "online_group") | "hybrid";
+        readonly DeploymentInfo: {
+            readonly name: string;
+            /** @description When it last asked for its values. `None`: never yet. */
+            readonly seen_at?: string | null;
+        };
         /** @description What is paid when it is booked. Whoever cancels in time gets it back. */
         readonly Deposit: {
             /** @description If the session costs less, that is all there is to pay. */
@@ -9337,6 +9482,10 @@ export interface components {
             /** @description The text whose `code_challenge` the person was sent with (RFC 7636). */
             readonly verifier: string;
         };
+        /** @description Takes a test deployment off the list, with the values that are its own. */
+        readonly ForgetDeployment: {
+            readonly name: string;
+        };
         /** @description Lets a late cancel or a no-show pass, and gives the visit back. */
         readonly ForgiveBooking: {
             readonly booking_id: string;
@@ -9555,6 +9704,10 @@ export interface components {
             readonly held: components["schemas"]["HeldRole"];
             /** @description To take the role away again. */
             readonly role_grant_id: string;
+        };
+        readonly GivenVariable: {
+            /** @description `None` for a secret. */
+            readonly value?: string | null;
         };
         /** @description Gives a visit or a pack for nothing. It is worth nothing in the books, so no income comes of it. */
         readonly GivePass: {
@@ -9850,6 +10003,7 @@ export interface components {
             readonly contact_point_id: string;
             readonly person_id: string;
         };
+        readonly MakeTestKey: Record<string, never>;
         /** @description Everything between two days. */
         readonly MarketingCalendar: {
             readonly plans: readonly components["schemas"]["MarketingPlanInfo"][];
@@ -11280,6 +11434,12 @@ export interface components {
             /** @constant */
             readonly type: "one_of";
         };
+        /** @description Sent by a test deployment itself. */
+        readonly ReadTestVariables: {
+            /** @description The name of the one that asks. Without one, it gets what counts for all. */
+            readonly deployment?: string | null;
+            readonly key: string;
+        };
         /**
          * @description For the day the phone is lost. They are shown once, and each works once. Empty if the person has
          *     some already, from another second factor.
@@ -11372,8 +11532,13 @@ export interface components {
         readonly RemoveSite: {
             readonly site_id: string;
         };
+        readonly RemoveTestKey: Record<string, never>;
         readonly RemoveTimeLine: {
             readonly time_line_id: string;
+        };
+        readonly RemoveVariable: {
+            readonly name: components["schemas"]["Variable"];
+            readonly place: components["schemas"]["VariablePlace"];
         };
         readonly RenameClientLevel: {
             readonly client_level_id: string;
@@ -11702,6 +11867,12 @@ export interface components {
              * @default null
              */
             readonly time_line_id: string | null;
+        };
+        /** @description Sets a value, or puts a new one in its place. */
+        readonly SaveVariable: {
+            readonly name: components["schemas"]["Variable"];
+            readonly place: components["schemas"]["VariablePlace"];
+            readonly value: string;
         };
         readonly Schedule: {
             readonly items: readonly components["schemas"]["PublicSession"][];
@@ -12581,6 +12752,18 @@ export interface components {
         };
         /** @description How money comes in. */
         readonly Tender: ("card" | "cash" | "check" | "gift_card" | "credit") | "bank" | "external";
+        readonly TestKey: {
+            /** @description Shown only now. */
+            readonly key: string;
+        };
+        readonly TestVariable: {
+            /** @description Text, because the one that asks can be of another release and know fewer. */
+            readonly name: string;
+            readonly value: string;
+        };
+        readonly TestVariables: {
+            readonly values: readonly components["schemas"]["TestVariable"][];
+        };
         readonly TextLimit: {
             readonly counting: components["schemas"]["Counting"];
             /** Format: uint32 */
@@ -12786,6 +12969,53 @@ export interface components {
         readonly Validity: {
             readonly lasts: components["schemas"]["Lasts"];
             readonly starts: components["schemas"]["StartsOn"];
+        };
+        /**
+         * @description Closed, because a value that nothing reads would only look as if it did something. A new one is
+         *     a line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.
+         */
+        readonly Variable: "GOOGLE_APP_SECRET" | "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "GOOGLE_APP_ID";
+        readonly VariableInfo: {
+            /** @description What this deployment was given at Cloudflare. It counts where no value is set. */
+            readonly given?: components["schemas"]["GivenVariable"] | null;
+            /** @description Its values are never shown. */
+            readonly is_secret: boolean;
+            readonly name: components["schemas"]["Variable"];
+            readonly values: readonly components["schemas"]["VariableValue"][];
+        };
+        /** @description For whom a value counts. */
+        readonly VariablePlace: {
+            /** @constant */
+            readonly of: "live";
+        } | {
+            /** @constant */
+            readonly of: "test";
+        } | {
+            readonly name: string;
+            /** @constant */
+            readonly of: "deployment";
+        };
+        readonly Variables: {
+            /** @description Those that asked for their values, or have one of their own. */
+            readonly deployments: readonly components["schemas"]["DeploymentInfo"][];
+            /**
+             * @description This is a test deployment. It gets its values from the live one, and nothing can be changed
+             *     here.
+             */
+            readonly is_test: boolean;
+            /** @description Every one there is, also without a value. */
+            readonly items: readonly components["schemas"]["VariableInfo"][];
+            /** @description When the key was made with which test deployments ask. `None`: none can. */
+            readonly test_key_made_at?: string | null;
+        };
+        readonly VariableValue: {
+            readonly changed_at: string;
+            readonly changed_by: string;
+            readonly place: components["schemas"]["VariablePlace"];
+            /** @description `None` for a secret. */
+            readonly value?: string | null;
+            /** @description `false`: the root key is another one now, so it has to be set again. */
+            readonly works: boolean;
         };
         readonly VersionChance: {
             /**
@@ -27184,6 +27414,281 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["TryBackup"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_variables: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Variables"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly forget_deployment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "pr-12"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ForgetDeployment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly read_test_variables: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "deployment": "pr-12",
+                 *       "key": "the-key-for-tests"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReadTestVariables"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TestVariables"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_variable: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "EMAIL_FROM",
+                 *       "place": {
+                 *         "of": "live"
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveVariable"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly save_variable: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "EMAIL_FROM",
+                 *       "place": {
+                 *         "of": "live"
+                 *       },
+                 *       "value": "studio@example.com"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SaveVariable"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly make_test_key: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["MakeTestKey"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TestKey"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_test_key: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["RemoveTestKey"];
             };
         };
         readonly responses: {

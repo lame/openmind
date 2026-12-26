@@ -14,6 +14,7 @@ use openmind_contract::sign_in::Token;
 use openmind_core::access::OwnWork;
 use openmind_core::id::AuthSession;
 use openmind_core::linked::{LinkState, LinkTrouble, LinkedApp};
+use openmind_core::variable::Values;
 use openmind_ports::ambient::Clock;
 use openmind_ports::effects::Lanes;
 use openmind_ports::repos::{Ending, Store};
@@ -531,7 +532,7 @@ fn it_says_when_the_registered_app_was_taken_out_here() {
     rig.works();
     rig.clock.pass(SignedDuration::from_hours(5));
     rig.classes.planned("2027-01-06", "18:00");
-    rig.classes.office.studio.secrets.google_app = None;
+    rig.classes.office.studio.secrets.variables = Values::default();
     rig.works();
     let out = (LinkState::Working, Some(LinkTrouble::NotRegistered));
     assert_eq!(rig.how(CALENDAR), out);
@@ -577,7 +578,7 @@ fn apps_have_a_runner_of_their_own() {
 #[test]
 fn nothing_can_be_connected_before_an_app_is_registered() {
     let mut rig = Rig::open();
-    rig.classes.office.studio.secrets.google_app = None;
+    rig.classes.office.studio.secrets.variables = Values::default();
     assert!(rig.list().iter().all(|info| !info.registered));
     let apps = vec![CALENDAR];
     let start = rig.act(&StartConnection { apps });

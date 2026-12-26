@@ -18,6 +18,7 @@ use openmind_core::keys::{Purpose, same};
 use openmind_core::linked::{AppProvider, LinkState, LinkedApp, Registration};
 use openmind_core::outside::code_challenge;
 use openmind_core::secret::Secret;
+use openmind_core::variable::Variable;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::Effect;
 use openmind_ports::http::Url;
@@ -50,10 +51,14 @@ fn manages() -> Need {
 }
 
 /// The app that is registered with a provider for this instance.
-fn registration(provider: AppProvider, secrets: &Secrets) -> Option<&Registration> {
-    match provider {
-        AppProvider::Google => secrets.google_app.as_ref(),
-    }
+fn registration(provider: AppProvider, secrets: &Secrets) -> Option<Registration> {
+    let (id, secret) = match provider {
+        AppProvider::Google => (Variable::GoogleAppId, Variable::GoogleAppSecret),
+    };
+    Some(Registration {
+        id: secrets.variables.get(id)?.reveal().to_owned(),
+        secret: secrets.variables.get(secret)?.clone(),
+    })
 }
 
 fn return_address(ask: &Ask<'_>) -> String {
@@ -192,7 +197,7 @@ impl Command for StartConnection {
             ..ChallengeData::default()
         };
         let id = begin_challenge(ChallengeKind::ConnectApp, data, repos, ask)?;
-        let address = way_there((provider, &self.apps), ours, &id, ask);
+        let address = way_there((provider, &self.apps), &ours, &id, ask);
         Ok(ConnectionStarted {
             address: address
                 .ok_or(ProblemCode::ServiceUnavailable)?
@@ -240,7 +245,7 @@ pub(crate) async fn exchange(
     let provider = provider_of(&asked).ok_or(ProblemCode::CodeOver)?;
     let ours = registration(provider, ask.secrets).ok_or(ProblemCode::AppNotRegistered)?;
     let code = AppCode {
-        registration: ours.clone(),
+        registration: ours,
         code: sent.code.0,
         verifier: mark(Purpose::OutsideVerifier, &sent.challenge_id, ask),
         return_address: return_address(ask),

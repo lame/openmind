@@ -81,7 +81,7 @@ pub async fn open(outside: Outside<'_>, link: &mut LinkRow, key: Key) -> Result<
     let lasting = kept.lasting.ok_or(Trouble::SignedOut)?.0;
     let provider = link.app.facts().provider;
     let ours = registration(provider, outside.secrets).ok_or(Trouble::NotRegistered)?;
-    let renewed = outside.apps.sign_in(provider).renew(ours, &lasting).await;
+    let renewed = outside.apps.sign_in(provider).renew(&ours, &lasting).await;
     let mut renewed = renewed.map_err(Trouble::Service)?;
     renewed.lasting = renewed.lasting.or(Some(lasting));
     let mut random = [0; 24];

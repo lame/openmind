@@ -7,10 +7,12 @@ mod public;
 mod routes;
 mod settings;
 mod trial_restore;
+mod variables;
 
 use openmind_app::checkout::news;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
+use openmind_app::variables::FOR_TEST;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::consent::read_stop_token;
 use openmind_core::keys::token_hash;
@@ -72,8 +74,7 @@ async fn stop_marketing(token: &str, request: Request, env: &Env) -> Result<Resp
     if request.method() != Method::Post {
         return routes::lead_to(&format!("{STOP_PAGE}{token}"));
     }
-    let is_ours = settings::secrets(env)
-        .is_some_and(|secrets| read_stop_token(&secrets.root, token).is_some());
+    let is_ours = settings::root(env).is_some_and(|root| read_stop_token(&root, token).is_some());
     if !is_ours {
         return routes::problem(ProblemCode::NotFound);
     }
@@ -125,7 +126,7 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     } else if *method == Method::Options {
         // Only browsers ask first, and each page a few times.
         Some("PUBLIC_LIMIT")
-    } else if [PUBLIC, FOLDER, news::FOLDER, STAYS, LEAVES]
+    } else if [PUBLIC, FOLDER, news::FOLDER, STAYS, LEAVES, FOR_TEST]
         .iter()
         .any(|start| path.starts_with(start))
     {

@@ -44,7 +44,7 @@ Two kinds, in two places, so neither is ever shown as the other:
 | Of the instance | The id and secret of the app that is registered with a provider, such as `GOOGLE_APP_ID` and `GOOGLE_APP_SECRET` | Variables and secrets (section 22), apart for live and test |
 | Of a studio's account | The keys that a provider gave after "yes" | `connections.credentials_sealed`, sealed with the root key for that row alone. No screen, answer, log or export has them |
 
-The page says that an app has to be registered with Google once, and how. It leads to the entry in the variables once section 22 is built; until then both are given like the other secrets of the installation (`crates/api/wrangler.jsonc`). A test deployment has its own database, so it starts with no connection and can't write in the calendar of the live one. A copy of a live database has another root key: its connections don't open, and count as `needs_sign_in`.
+The page says that an app has to be registered with Google once, and how. It leads to where both are entered, under Variables and secrets. A test deployment has its own database, so it starts with no connection and can't write in the calendar of the live one. A copy of a live database has another root key: its connections don't open, and count as `needs_sign_in`.
 
 ## What must be registered once
 

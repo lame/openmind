@@ -124,4 +124,6 @@ it('says how to register an app where there is none', async () => {
   expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
   await press('How to register it');
   expect(await screen.findByText('https://studio.example/connections/return')).toBeTruthy();
+  const enter = screen.getByRole('link', { name: 'Enter the ID and the secret' });
+  expect(enter.getAttribute('href')).toBe('/settings/variables#GOOGLE_APP_ID');
 });
