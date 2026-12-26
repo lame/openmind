@@ -58,6 +58,7 @@ mod sign_in;
 mod sold;
 mod standing;
 mod tax_rates;
+mod telling;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {

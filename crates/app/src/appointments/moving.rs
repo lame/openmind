@@ -22,6 +22,7 @@ use crate::family::on_behalf_of;
 use crate::homes::home;
 use crate::places::kept;
 use crate::run::require;
+use crate::telling::of_session;
 
 /// A private session that is still to come, and what was booked.
 fn coming(row: &BookingRow, repos: &dyn Repos) -> Result<(Place, OptionRow), Stop> {
@@ -86,6 +87,7 @@ fn move_to(
     };
     check_pass(row, &moved, repos)?;
     kept(repos.schedule().change_session(&moved.session)?)?;
+    of_session(&place.session, &moved.session, repos, ask)?;
     let session = moved.session.id;
     let event = DomainEvent::SessionChanged { session };
     repos.events().add(&event, ask.actor, ask.now)?;

@@ -101,6 +101,7 @@ use openmind_contract::standing::{
 };
 use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
+use openmind_contract::telling::{GetMyReminders, SetMyReminders};
 use openmind_contract::upkeep::{MakeBackup, TryBackup};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Repos, Store};
@@ -180,6 +181,8 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.query::<GetBookingOptions>();
     visitor.command::<BookSession>();
     visitor.command::<CancelBooking>();
+    visitor.query::<GetMyReminders>();
+    visitor.command::<SetMyReminders>();
     visitor.query::<ListMyBookings>();
     visitor.query::<ListMyPasses>();
     visitor.query::<GetRoster>();

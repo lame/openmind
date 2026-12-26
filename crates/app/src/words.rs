@@ -8,13 +8,13 @@ use openmind_ports::effects::{CardNews, Notice};
 use openmind_ports::repos::marketing::ChannelRow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Language {
+pub(crate) enum Language {
     English,
     Spanish,
 }
 
 /// English for a language we have no words in.
-fn language(locale: &Locale) -> Language {
+pub(crate) fn language(locale: &Locale) -> Language {
     match locale.as_str().split('-').next() {
         Some("es") => Language::Spanish,
         Some(_) | None => Language::English,
@@ -50,6 +50,18 @@ pub fn sign_in_code(locale: &Locale, company: &str, code: &str) -> Letter {
     }
 }
 
+/// The person cannot undo it themselves, so they have to ask the studio.
+fn is_by_staff(change: Change) -> bool {
+    match change {
+        Change::EmailAdded | Change::EmailRemoved | Change::MainEmailChanged => true,
+        Change::Password
+        | Change::FactorAdded
+        | Change::FactorRemoved
+        | Change::PasskeyAdded
+        | Change::PasskeyRemoved => false,
+    }
+}
+
 /// Tells a person that how they sign in was changed, in case it was someone else.
 pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
     match notice {
@@ -59,6 +71,9 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
         Notice::SecondFactorRemoved => ways_changed(locale, company, Change::FactorRemoved),
         Notice::PasskeyAdded => ways_changed(locale, company, Change::PasskeyAdded),
         Notice::PasskeyRemoved => ways_changed(locale, company, Change::PasskeyRemoved),
+        Notice::EmailAdded => ways_changed(locale, company, Change::EmailAdded),
+        Notice::EmailRemoved => ways_changed(locale, company, Change::EmailRemoved),
+        Notice::MainEmailChanged => ways_changed(locale, company, Change::MainEmailChanged),
     }
 }
 
@@ -163,6 +178,9 @@ enum Change {
     FactorRemoved,
     PasskeyAdded,
     PasskeyRemoved,
+    EmailAdded,
+    EmailRemoved,
+    MainEmailChanged,
 }
 
 fn ways_changed(locale: &Locale, company: &str, change: Change) -> Letter {
@@ -174,13 +192,25 @@ fn ways_changed(locale: &Locale, company: &str, change: Change) -> Letter {
                 Change::FactorRemoved => "Your authenticator app was removed",
                 Change::PasskeyAdded => "A passkey was added",
                 Change::PasskeyRemoved => "A passkey was removed",
+                Change::EmailAdded => "The studio added another email address for you",
+                Change::EmailRemoved => "The studio removed this email address from your account",
+                Change::MainEmailChanged => {
+                    "The studio now writes to another email address of yours"
+                }
             };
             Letter {
                 subject: format!("{what} at {company}"),
-                text: format!(
-                    "{what} at {company}.\n\nIf that was you, there is nothing to do. If it was \
+                text: if is_by_staff(change) {
+                    format!(
+                        "{what} at {company}.\n\nIf you asked for it, there is nothing to do. If \
+                         you did not, tell the studio, and ask them to put it right.\n"
+                    )
+                } else {
+                    format!(
+                        "{what} at {company}.\n\nIf that was you, there is nothing to do. If it was \
                      not, sign in with a code by email, set a new password and tell the studio.\n"
-                ),
+                    )
+                },
             }
         }
         Language::Spanish => {
@@ -190,13 +220,25 @@ fn ways_changed(locale: &Locale, company: &str, change: Change) -> Letter {
                 Change::FactorRemoved => "Se quitó tu aplicación de autenticación",
                 Change::PasskeyAdded => "Se añadió una llave de acceso",
                 Change::PasskeyRemoved => "Se quitó una llave de acceso",
+                Change::EmailAdded => "El estudio añadió otra dirección de correo para ti",
+                Change::EmailRemoved => "El estudio quitó esta dirección de correo de tu cuenta",
+                Change::MainEmailChanged => {
+                    "El estudio ahora te escribe a otra dirección de correo"
+                }
             };
             Letter {
                 subject: format!("{what} en {company}"),
-                text: format!(
-                    "{what} en {company}.\n\nSi fuiste tú, no tienes que hacer nada. Si no, entra \
+                text: if is_by_staff(change) {
+                    format!(
+                        "{what} en {company}.\n\nSi lo pediste tú, no tienes que hacer nada. Si \
+                         no, avisa al estudio y pide que lo corrijan.\n"
+                    )
+                } else {
+                    format!(
+                        "{what} en {company}.\n\nSi fuiste tú, no tienes que hacer nada. Si no, entra \
                      con un código por correo, pon una contraseña nueva y avisa al estudio.\n"
-                ),
+                    )
+                },
             }
         }
     }

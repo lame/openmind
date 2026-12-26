@@ -52,6 +52,8 @@ pub enum Purpose {
     HomeAddress,
     /// What a client answered in a form.
     FormAnswers,
+    /// An address that was removed, for one last notice.
+    OldAddress,
 }
 
 impl Purpose {
@@ -76,6 +78,7 @@ impl Purpose {
             Self::ExperimentDraw => "experiment draw",
             Self::HomeAddress => "home address",
             Self::FormAnswers => "form answers",
+            Self::OldAddress => "old address",
         }
     }
 }

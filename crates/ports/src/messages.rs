@@ -11,6 +11,8 @@ pub struct OutgoingMessage {
     pub to: Email,
     pub subject: String,
     pub text: String,
+    /// An iCalendar file with what they can put in their calendar.
+    pub calendar: Option<String>,
 }
 
 impl std::fmt::Debug for OutgoingMessage {

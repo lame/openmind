@@ -23,6 +23,7 @@ use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
+use openmind_ports::repos::news::NewsRepo;
 use openmind_ports::repos::orders::OrderRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::passes::PassRepo;
@@ -64,6 +65,7 @@ mod links;
 mod marketing;
 mod media;
 mod memberships;
+mod news;
 mod orders;
 mod outside;
 mod passes;
@@ -128,6 +130,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     }
 
     fn courses(&self) -> &dyn CourseRepo {
+        self
+    }
+    fn news(&self) -> &dyn NewsRepo {
         self
     }
     fn homes(&self) -> &dyn HomeRepo {
