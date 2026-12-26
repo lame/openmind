@@ -27,11 +27,12 @@ export function CompanySettings() {
             <ActForm
               key={company.version}
               path="/api/v1/company/change"
-              read={(typed) => ({
+              version={company.version}
+              read={(typed, opened) => ({
                 name: typed.text('name'),
                 default_language: typed.text('default_language'),
                 brand: { color: chosen(typed.maybe('brand.color'), company.brand.color) },
-                version: company.version,
+                version: opened,
               })}
             >
               <TextField name="name" label={texts.name} value={company.name} />

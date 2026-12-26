@@ -8,7 +8,7 @@ export const backups = both(
       'The last try failed. The next one comes by itself, so there is nothing you need to do.',
     none: 'There is no backup yet. The first one comes by itself.',
     make: 'Make one now',
-    asked: 'It is being made. It shows up here in a moment.',
+    asked: 'Asked for. It shows up here as soon as it is made.',
     states: {
       copying: 'being made',
       checked: 'complete',
@@ -39,7 +39,7 @@ export const backups = both(
     failing: 'El último intento falló. El próximo llega solo, así que no tienes que hacer nada.',
     none: 'Todavía no hay ninguna copia. La primera llega sola.',
     make: 'Hacer una ahora',
-    asked: 'Se está haciendo. Aparece aquí en un momento.',
+    asked: 'Pedida. Aparece aquí en cuanto esté hecha.',
     states: {
       copying: 'en camino',
       checked: 'completa',

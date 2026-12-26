@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { ana, open } from '../testing/screen.tsx';
+import { bay, manager, office } from '../testing/harbour-week.ts';
+import { ana, open, press, refused } from '../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -29,6 +30,29 @@ it('shows what changed elsewhere, without a press', async () => {
   expect(await screen.findByText('Browser')).toBeTruthy();
   told.at(-1)?.();
   expect(await screen.findByText('iPhone or iPad')).toBeTruthy();
+});
+
+it('does not let an open form undo what a colleague changed meanwhile', async () => {
+  const told: (() => void)[] = [];
+  const listen = (onChange: () => void) => {
+    told.push(onChange);
+    return () => undefined;
+  };
+  const renamed = { ...bay, studio: { ...bay.studio, name: 'Harbour' }, version: 9 };
+  const answers = {
+    ...office,
+    '/api/v1/me': manager,
+    '/api/v1/places': [{ items: [bay] }, { items: [renamed] }],
+    '/api/v1/studios/change': refused('changed_meanwhile'),
+  };
+  const sent = open('/settings/studios', answers, { listen });
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Change' }))[0] ?? document.body);
+  told.at(-1)?.();
+  expect(await screen.findAllByRole('heading', { name: 'Harbour' })).not.toEqual([]);
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ studio_id: 'stu_1', version: bay.version });
+  });
 });
 
 it('does not listen for a visitor', async () => {

@@ -40,7 +40,7 @@ it('shows the backups, tests one, and makes one', async () => {
     expect(sent.at(-1)?.input).toEqual({ backup_id: 'bak_1' });
   });
   await press('Make one now');
-  expect(await screen.findByText(/It is being made/)).toBeTruthy();
+  expect(await screen.findByText(/Asked for/)).toBeTruthy();
 });
 
 it('shows what a backup holds, in words a person uses', async () => {
