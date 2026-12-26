@@ -37,8 +37,12 @@ pub struct WaitingPerson {
 
 pub trait CampaignRepo {
     fn get(&self, campaign: &Id<Campaign>) -> Result<Option<CampaignRow>, DbFault>;
-    /// The newest first, each with what became of it.
-    fn list(&self, at_most: u16) -> Result<Vec<(CampaignRow, CampaignCounts)>, DbFault>;
+    /// Those of some studios, the newest first, each with what became of it.
+    fn list(
+        &self,
+        studios: &[Id<Studio>],
+        at_most: u16,
+    ) -> Result<Vec<(CampaignRow, CampaignCounts)>, DbFault>;
     fn add(&self, campaign: &CampaignRow, at: Timestamp) -> Result<(), DbFault>;
     /// Everything but the studio and the author, if the version is still that of the row. Adds one
     /// to it.
@@ -64,6 +68,9 @@ pub trait CampaignRepo {
         state: DeliveryState,
         now: Timestamp,
     ) -> Result<(), DbFault>;
+    /// It was cancelled: whoever still waits is out of the line. One whose answer never came counts
+    /// as failed.
+    fn let_go(&self, campaign: &Id<Campaign>, now: Timestamp) -> Result<(), DbFault>;
     /// Nobody else gets it: all who still wait count as failed.
     fn give_up(&self, campaign: &Id<Campaign>, now: Timestamp) -> Result<(), DbFault>;
 }

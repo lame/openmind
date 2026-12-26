@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { onClock } from '../../domain/days.ts';
@@ -181,12 +181,12 @@ function LettersOf({ email }: { email: Email }) {
   return (
     <>
       {Object.entries(email.letters).map(([language, { subject, text }]) => (
-        <Fragment key={language}>
-          <p lang={language}>
+        <div key={language} lang={language}>
+          <p>
             <strong>{subject}</strong>
           </p>
           <Words>{text}</Words>
-        </Fragment>
+        </div>
       ))}
       <Note>{texts.ends}</Note>
     </>

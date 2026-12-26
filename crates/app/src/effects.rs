@@ -56,23 +56,34 @@ impl std::fmt::Debug for Outside<'_> {
 }
 
 /// Runs what is due. Answers when to come back, an hour from now at the latest.
+///
+/// A fault of the database in one of them does not keep the others waiting.
 pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
+    let mut broken = None;
     for _ in 0..MOST_ROUNDS {
         let claimed = claim(outside)?;
         if claimed.is_empty() {
             break;
         }
         for effect in claimed {
-            let result = run(outside, &effect).await?;
-            let result = in_time(result, effect.give_up_at);
-            outside.store.change(&mut |repos| {
-                repos.effects().settle(&effect.id, &result)?;
-                Ok(Ending::Keep)
-            })?;
+            broken = run_one(outside, &effect).await.err().or(broken);
         }
+    }
+    if let Some(fault) = broken {
+        return Err(fault);
     }
     let soonest = after(outside.clock.now(), PAUSE);
     due(outside).map(|due| due.max(soonest))
+}
+
+async fn run_one(outside: Outside<'_>, effect: &ClaimedEffect) -> Result<(), DbFault> {
+    let result = run(outside, effect).await?;
+    let result = in_time(result, effect.give_up_at);
+    outside.store.change(&mut |repos| {
+        repos.effects().settle(&effect.id, &result)?;
+        Ok(Ending::Keep)
+    })?;
+    Ok(())
 }
 
 /// When something is due next, an hour from now at the latest.

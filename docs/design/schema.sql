@@ -1271,7 +1271,7 @@ CREATE TABLE campaign_people (
   settled_at INTEGER,
   PRIMARY KEY (campaign_id, person_id)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX campaign_people_open ON campaign_people (campaign_id, state) WHERE state IN ('queued','sending');
+CREATE INDEX campaign_people_open ON campaign_people (campaign_id, state DESC, person_id) WHERE state IN ('queued','sending');
 CREATE INDEX campaign_people_person ON campaign_people (person_id);
 
 -- One row per message to one person. dedupe_key means the same message is never sent twice.

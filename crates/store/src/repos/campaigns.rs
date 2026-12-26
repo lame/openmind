@@ -3,7 +3,7 @@
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::campaigns::{AudienceCounts, AudienceOf, CampaignCounts};
 use openmind_core::campaign::DeliveryState;
-use openmind_core::id::{Campaign, Id, Person};
+use openmind_core::id::{Campaign, Id, Person, Studio};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::campaigns::{CampaignRepo, CampaignRow, WaitingPerson};
@@ -17,6 +17,9 @@ use crate::columns::{
 /// Everyone who fits the group, with the address their emails go to and whether they agreed.
 /// ?1: the studio. ?2: 1 for all studios of its merchant. ?3: a list of tags. ?4 and ?5: the
 /// earliest visit that counts, for each of the two questions. ?6: now.
+///
+/// Who only waited for a place that never came was not there. Who came lately is read
+/// once for all people, not once for each of them, or it takes many seconds for a large company.
 ///
 /// If those are all the studios there are, someone who has not booked yet fits too.
 macro_rules! audience {
@@ -43,20 +46,19 @@ macro_rules! audience {
                  AND (NOT EXISTS (SELECT 1 FROM studios WHERE studio_id NOT IN places)
                    OR p.home_studio_id IN places
                    OR EXISTS (SELECT 1 FROM visits WHERE visits.person_id = p.person_id))
-                 AND (json_array_length(?3) = 0 OR EXISTS (
-                   SELECT 1 FROM person_tags AS t JOIN json_each(?3) AS asked ON asked.value = t.tag_id
-                   WHERE t.person_id = p.person_id))
-                 AND (?4 IS NULL OR EXISTS (
-                   SELECT 1 FROM visits WHERE visits.person_id = p.person_id
-                     AND visits.state IN ('booked', 'attended')
-                     AND visits.starts_at BETWEEN ?4 AND ?6))
-                 AND (?5 IS NULL OR (EXISTS (
+                 AND (json_array_length(?3) = 0 OR p.person_id IN (
+                   SELECT person_id FROM person_tags
+                   WHERE tag_id IN (SELECT value FROM json_each(?3))))
+                 AND (?4 IS NULL OR p.person_id IN (
+                   SELECT person_id FROM visits
+                   WHERE state IN ('booked', 'attended') AND starts_at BETWEEN ?4 AND ?6))
+                 AND (?5 IS NULL OR (p.person_id NOT IN (
+                     SELECT person_id FROM visits
+                     WHERE starts_at >= ?5 AND (state IN ('booked', 'attended')
+                       OR (state IN ('held', 'waitlisted', 'offered') AND starts_at >= ?6)))
+                   AND EXISTS (
                      SELECT 1 FROM visits WHERE visits.person_id = p.person_id
-                       AND visits.state IN ('booked', 'attended') AND visits.starts_at < ?5)
-                   AND NOT EXISTS (
-                     SELECT 1 FROM visits WHERE visits.person_id = p.person_id
-                       AND visits.state IN ('held', 'waitlisted', 'offered', 'booked', 'attended')
-                       AND visits.starts_at >= ?5)))
+                       AND state IN ('booked', 'attended') AND starts_at < ?5)))
              ) ",
             $then
         )
@@ -120,17 +122,22 @@ impl<S: Sql> CampaignRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
-    fn list(&self, at_most: u16) -> Result<Vec<(CampaignRow, CampaignCounts)>, DbFault> {
+    fn list(
+        &self,
+        studios: &[Id<Studio>],
+        at_most: u16,
+    ) -> Result<Vec<(CampaignRow, CampaignCounts)>, DbFault> {
         self.0.rows(
             "SELECT c.*,
                count(*) FILTER (WHERE p.state IN ('queued', 'sending')) AS waiting,
                count(*) FILTER (WHERE p.state = 'sent') AS sent,
                count(*) FILTER (WHERE p.state = 'skipped') AS skipped,
                count(*) FILTER (WHERE p.state = 'failed') AS failed
-             FROM (SELECT * FROM campaigns ORDER BY campaign_id DESC LIMIT ?) AS c
+             FROM (SELECT * FROM campaigns WHERE studio_id IN (SELECT value FROM json_each(?))
+               ORDER BY campaign_id DESC LIMIT ?) AS c
              LEFT JOIN campaign_people AS p USING (campaign_id)
              GROUP BY c.campaign_id ORDER BY c.campaign_id DESC",
-            &[i64::from(at_most).into()],
+            &[as_json(studios)?, i64::from(at_most).into()],
             listed,
         )
     }
@@ -260,6 +267,14 @@ impl<S: Sql> CampaignRepo for SqlRepos<'_, S> {
             ],
         )?;
         Ok(())
+    }
+
+    fn let_go(&self, campaign: &Id<Campaign>, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM campaign_people WHERE campaign_id = ? AND state = 'queued'",
+            &[campaign.as_str().into()],
+        )?;
+        self.give_up(campaign, now)
     }
 
     fn give_up(&self, campaign: &Id<Campaign>, now: Timestamp) -> Result<(), DbFault> {

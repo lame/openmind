@@ -1,5 +1,5 @@
 //! Sends an approved email to everyone it is for, a few at a time, so that a code to sign in with
-//! never waits behind a long list.
+//! does not wait for the whole list.
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::campaigns::CampaignLetter;
@@ -180,6 +180,7 @@ impl Work<'_> {
             return Ok(None);
         };
         let Some(ending) = ending_of(&row, self.repos)? else {
+            self.repos.campaigns().let_go(campaign, self.now)?;
             self.step(row, CampaignStep::Cancel)?;
             return Ok(None);
         };

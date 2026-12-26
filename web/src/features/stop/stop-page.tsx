@@ -12,6 +12,8 @@ export function StopPage({ token }: { token: string }) {
   const texts = useMessages().emailsPage;
   const stopping = useAct('/api/v1/marketing-emails/stop');
   const [isStopped, setIsStopped] = useState(false);
+  const { failure } = stopping;
+  const isWrong = failure?.type === 'problem' && failure.problem.code === 'not_found';
   const stop = async () => {
     const outcome = await stopping.act({ token });
     setIsStopped(outcome.type === 'ok');
@@ -34,8 +36,8 @@ export function StopPage({ token }: { token: string }) {
           </Button>
         </>
       )}
-      <Failed failure={stopping.failure} />
-      {stopping.failure !== undefined && <Note>{texts.orAccount}</Note>}
+      <Failed failure={failure} />
+      {isWrong && <Note>{texts.orAccount}</Note>}
     </Page>
   );
 }

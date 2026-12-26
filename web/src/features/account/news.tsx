@@ -21,7 +21,6 @@ export function News() {
       <Shown reading={useRead('/api/v1/me/consents')}>
         {({ marketing_email }) => (
           <Form
-            key={marketing_email}
             acting={acting}
             submit={messages.save}
             onSend={(typed) => void save(typed.isOn('marketing_email'))}

@@ -1,5 +1,5 @@
 import { useLocation } from '@tanstack/react-router';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -260,10 +260,14 @@ export function NameStep({ onDone }: { onDone: () => void }) {
   const { signInPage: texts, emailsPage } = useMessages();
   const naming = useAct('/api/v1/me/update');
   const agreeing = useAct('/api/v1/me/consents/set');
+  const saidYes = useRef(false);
   const save = async (typed: Typed) => {
-    // First, because this step can be gone as soon as there is a name.
-    if (typed.isOn('marketing_email')) {
-      const agreed = await agreeing.act({ marketing_email: true });
+    const marketing_email = typed.isOn('marketing_email');
+    // First, because this step can be gone as soon as there is a name. An empty box is no answer,
+    // but it takes back a yes from an earlier try.
+    if (marketing_email || saidYes.current) {
+      saidYes.current = true;
+      const agreed = await agreeing.act({ marketing_email });
       if (agreed.type !== 'ok') {
         return;
       }

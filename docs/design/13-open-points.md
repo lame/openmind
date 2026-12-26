@@ -79,6 +79,9 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Whether keeping the campaign tags in a browser tab until sign-in needs consent somewhere, such as in the EU. They hold no id, and are gone with the tab | They are kept only after consent there | Before the first studio in the EU |
 | Meta: scopes, daily limit of posts, reel rules, comments | Fewer post kinds | M8 |
 | Resend: that its terms allow news and offers sent one by one; the adapter, written from the types of its own library, against a real account; that its answers mean what we take them for. Its own pages could not be opened from here | Another provider behind the same port | Before the first email to a group |
+| Emails to groups in a very large company: the count of a group took 0.2 to 1.5 s for 100,000 people with 600,000 to 2 million bookings on our own machine, and everything else waits meanwhile. The list of emails counts its people each time it is read. With a slow email service, a code to sign in can wait for a batch, about 40 s at worst | Counts that are kept, and a runner that sends several things at once | Before a company of that size |
+| Whoever approves an email that an assistant proposes to send sees its name and time, and finds the words and the number of people under Marketing | The proposal shows them itself | Before assistants send for a studio |
+| If the address of one person becomes that of another while an email goes out, that address can get it twice | A key by address | When it happens |
 | A restore of an old backup brings back a yes that was taken back since, and an email that had gone out since | The addresses that said no are kept apart (`suppressions`) and read again after a restore | Before a restore over live data |
 | Twilio: terms, prices, sender registration | Another provider behind the same port | M8 |
 

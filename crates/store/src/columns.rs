@@ -67,7 +67,7 @@ pub fn maybe_json<T: DeserializeOwned>(row: &dyn Row, column: &'static str) -> R
         .map_err(|_| DbFault::Corrupt { column })
 }
 
-pub fn as_json(value: &impl Serialize) -> Read<SqlValue> {
+pub fn as_json(value: &(impl Serialize + ?Sized)) -> Read<SqlValue> {
     let text = serde_json::to_string(value).map_err(|_| DbFault::TooLarge)?;
     Ok(SqlValue::Text(text))
 }

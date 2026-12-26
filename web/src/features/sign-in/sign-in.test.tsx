@@ -84,6 +84,29 @@ it('asks someone new whether they want news by email, and takes no yes for grant
   ]);
 });
 
+it('takes back a yes when the box is empty at the next try', async () => {
+  const sent = open('/sign-in', {
+    '/api/v1/auth/password/sign-in': { ...signedIn, needs_name: true },
+    '/api/v1/me/consents/set': {},
+    '/api/v1/me/update': [refused('wrong_fields', [{ field: 'given_name', code: 'missing' }]), {}],
+  });
+  await press('Use a password');
+  await press('Continue');
+  const tick = await screen.findByLabelText('Send me news and offers by email');
+  fireEvent.click(tick);
+  await press('Continue');
+  expect(await screen.findByText('This is missing.')).toBeTruthy();
+  fireEvent.click(tick);
+  await type('First name', 'Ana');
+  await press('Continue');
+  await atHome();
+  const said = sent.filter(({ path }) => path === '/api/v1/me/consents/set');
+  expect(said.map(({ input }) => input)).toEqual([
+    { marketing_email: true },
+    { marketing_email: false },
+  ]);
+});
+
 it('asks for the second step, by app or by recovery code', async () => {
   const sent = open('/sign-in', {
     '/api/v1/auth/password/sign-in': second,

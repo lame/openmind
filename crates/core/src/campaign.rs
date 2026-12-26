@@ -96,7 +96,8 @@ pub fn for_person(text: &str, given_name: &str) -> String {
 }
 
 /// What is said in the language of the person, or in one with another region, or in that of the
-/// company.
+/// company. The company may have another language by now than when it was written, so without any
+/// of these it is the first there is.
 pub fn in_language<'a, T>(
     said: &'a BTreeMap<String, T>,
     person: Option<&Locale>,
@@ -109,6 +110,7 @@ pub fn in_language<'a, T>(
     };
     let of = |locale: &Locale| exactly(locale).or_else(|| nearly(locale));
     let found = person.and_then(of).or_else(|| of(company));
+    let found = found.or_else(|| said.iter().next());
     found.map(|(name, said)| (name.as_str(), said))
 }
 
@@ -166,6 +168,9 @@ mod tests {
         assert_eq!(read(Some("es-US")), Some("es-US"));
         assert_eq!(read(Some("es")), Some("es-US"));
         assert_eq!(read(Some("fr")), Some("en"));
+        // The company speaks Italian since it was written.
+        let first = in_language(&said, None, &"it".parse().unwrap());
+        assert_eq!(first, Some(("en", &1)));
         let none = BTreeMap::<String, u8>::new();
         assert_eq!(in_language(&none, None, &"en".parse().unwrap()), None);
     }

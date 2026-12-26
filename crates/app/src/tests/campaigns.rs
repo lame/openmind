@@ -125,6 +125,16 @@ impl Office {
         read(self.look::<GetMyConsents>(person))
     }
 
+    fn would_send(&self, audience: Audience) -> u32 {
+        let id = self.writes_to(audience);
+        let input = format!("campaign_id={id}");
+        let sent = Sent {
+            input: Input::Pairs(&input),
+            idempotency_key: None,
+        };
+        read::<AudienceCounts>(self.ask::<CountAudience>(BO, sent)).emails
+    }
+
     fn cancels(&self) -> Outcome {
         let now = self.campaign();
         let cancel = CancelCampaign {
@@ -136,6 +146,10 @@ impl Office {
 
     /// Runs what is due so many minutes from now.
     fn post_in(&self, minutes: i64, mail: &Mailbox) {
+        assert!(self.runs_in(minutes, mail).is_ok());
+    }
+
+    fn runs_in(&self, minutes: i64, mail: &Mailbox) -> Result<Timestamp, DbFault> {
         let now = self.now.checked_add(SignedDuration::from_mins(minutes));
         let outside = Outside {
             store: &self.studio.store,
@@ -147,7 +161,7 @@ impl Office {
             accounts: &no_cards(),
             entropy: &CountedBytes::default(),
         };
-        run_due(outside).now_or_never().unwrap().unwrap();
+        run_due(outside).now_or_never().unwrap()
     }
 }
 
@@ -228,16 +242,7 @@ fn sent_in_two_languages() -> (Office, Mailbox) {
 fn the_group_is_who_fits_when_its_time_comes() {
     let office = scene();
     office.all_agree();
-    let count = |audience: Audience| {
-        let id = office.writes_to(audience);
-        let input = format!("campaign_id={id}");
-        let sent = Sent {
-            input: Input::Pairs(&input),
-            idempotency_key: None,
-        };
-        let counts: AudienceCounts = read(office.ask::<CountAudience>(BO, sent));
-        counts.emails
-    };
+    let count = |audience| office.would_send(audience);
     let came = |visited_within_days| Audience {
         visited_within_days,
         ..everyone()
@@ -263,6 +268,26 @@ fn the_group_is_who_fits_when_its_time_comes() {
     let gone = ArchivePerson { person_id: id(EVE) };
     assert!(office.act(ANA, &gone).is_ok());
     assert_eq!(count(everyone()), 3);
+}
+
+#[test]
+fn who_waited_for_a_place_that_never_came_was_away() {
+    let office = scene();
+    office.all_agree();
+    office.studio.script(
+        "INSERT INTO bookings (booking_id, session_id, person_id, attendance_mode, state, waitlist_order, source, created_at, version)
+         VALUES ('bkg_00000000050000000000000000', 'ses_00000000010000000000000001', 'per_00000000060000000000000000', 'in_person', 'waitlisted', 1, 'client', 0, 1)",
+    );
+    let away = || Audience {
+        away_for_days: Some(90),
+        ..everyone()
+    };
+    assert_eq!(office.would_send(away()), 1);
+    // Now it is a session next week, which may still have a place.
+    office.studio.script(
+        "UPDATE bookings SET session_id = 'ses_00000000010000000000000002' WHERE state = 'waitlisted'",
+    );
+    assert_eq!(office.would_send(away()), 0);
 }
 
 #[test]
@@ -426,6 +451,39 @@ fn cancelling_stops_the_rest() {
     office.post_in(60, &mail);
     assert_eq!(reached(&mail).len(), 1);
     assert_eq!(code(office.cancels()), ProblemCode::WrongMoment);
+    // Nobody waits for it any more. Of one of them we never heard.
+    let people = office.campaign().people;
+    assert_eq!((people.sent, people.failed, people.waiting), (1, 1, 0));
+}
+
+#[test]
+fn it_goes_out_although_the_company_speaks_another_language_by_now() {
+    let office = scene();
+    office.agrees(EVE, true);
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    office
+        .studio
+        .script("UPDATE company SET default_locale = 'es'");
+    let mail = Mailbox::default();
+    office.post_in(0, &mail);
+    assert_eq!(reached(&mail), ["eve@example.com"]);
+}
+
+#[test]
+fn one_that_cannot_be_read_holds_up_nothing_else() {
+    let office = scene();
+    office.agrees(EVE, true);
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    office
+        .studio
+        .script("UPDATE campaigns SET letters_json = '{}' WHERE rowid = 1");
+    let mail = Mailbox::default();
+    assert!(office.runs_in(0, &mail).is_err());
+    assert_eq!(reached(&mail), ["eve@example.com"]);
 }
 
 #[test]

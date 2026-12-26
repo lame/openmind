@@ -180,14 +180,19 @@ impl Query for ListCampaigns {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Campaigns, Stop> {
-        let rows = repos.campaigns().list(MOST_LISTED)?.into_iter();
+        let studios = repos
+            .places()
+            .studios()?
+            .into_iter()
+            .map(|studio| studio.id);
         // Reading takes the studio alone, also for one to the whole company.
-        let sees = |row: &CampaignRow| {
-            let (makes, of) = (Permission::MarketingEdit, AudienceOf::Studio);
-            may(makes, &row.studio, of, ask)
-        };
+        let of = AudienceOf::Studio;
+        let own = studios.filter(|studio| may(Permission::MarketingEdit, studio, of, ask));
+        let rows = repos
+            .campaigns()
+            .list(&own.collect::<Vec<_>>(), MOST_LISTED)?;
         Ok(Campaigns {
-            items: rows.filter(|(row, _)| sees(row)).map(info).collect(),
+            items: rows.into_iter().map(info).collect(),
             can_send: ask.sends_marketing,
         })
     }
@@ -433,6 +438,7 @@ impl Command for CancelCampaign {
         let mut row = open(&self.campaign_id, Permission::MarketingEdit, repos, ask)?;
         step(&mut row, CampaignStep::Cancel)?;
         row.version = self.version;
+        repos.campaigns().let_go(&row.id, ask.now)?;
         save(&row, repos, ask)
     }
 }

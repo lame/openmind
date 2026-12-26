@@ -56,7 +56,7 @@ export const emailsPage = both(
     },
     knownFrom: {
       sign_up: 'Said when signing up',
-      settings: 'Chosen in their own account',
+      settings: 'They chose it themselves',
       unsubscribe_link: 'With the link in an email',
       staff: 'Written down by the team',
       import: 'From the earlier system',
@@ -126,7 +126,7 @@ export const emailsPage = both(
     },
     knownFrom: {
       sign_up: 'Lo dijo al registrarse',
-      settings: 'Elegido en su propia cuenta',
+      settings: 'Lo eligió la persona misma',
       unsubscribe_link: 'Con el enlace de un correo',
       staff: 'Anotado por el equipo',
       import: 'Del sistema anterior',
