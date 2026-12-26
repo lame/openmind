@@ -166,6 +166,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_marketing_codes` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `code_results` | Reads | `CanSomewhere(MarketingEdit)` | ReadMoney | OwnPages |
 | `set_plan_of_code` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `referral_results` | Reads | `CanSomewhere(MarketingEdit)` | ReadMoney | OwnPages |
+| `set_referral_offer` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `list_short_links` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `create_short_link` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `change_short_link` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
@@ -275,6 +277,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `end_pass` | Money | `CanSomewhere(PassesAdjust)` | EditPeople | OwnPages |
 | `list_my_orders` | Reads | `SignedIn` | only a person | StudioSites |
 | `list_my_credit` | Reads | `SignedIn` | only a person | StudioSites |
+| `my_referrals` | Reads | `SignedIn` | only a person | StudioSites |
+| `start_referring` | Change | `SignedIn` | only a person | StudioSites |
 | `list_sales` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
 | `get_order` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_client_orders` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |

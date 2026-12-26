@@ -1965,6 +1965,34 @@
         },
         "type": "object"
       },
+      "BroughtBy": {
+        "description": "A client who brought the buyer.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reward": {
+            "description": "The credit that they were promised.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReferralState"
+          }
+        },
+        "required": [
+          "person_id",
+          "name",
+          "reward",
+          "state"
+        ],
+        "type": "object"
+      },
       "By": {
         "additionalProperties": false,
         "description": "What stays together in a draw.",
@@ -6089,6 +6117,11 @@
           {
             "const": "given",
             "description": "Staff gave it for nothing, or took it back.",
+            "type": "string"
+          },
+          {
+            "const": "referral",
+            "description": "They brought a friend.",
             "type": "string"
           }
         ]
@@ -11230,6 +11263,98 @@
         ],
         "type": "object"
       },
+      "MyReferral": {
+        "properties": {
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "merchant_name": {
+            "type": "string"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferralPromise"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing while the offer is off."
+          },
+          "rewarded": {
+            "description": "For how many the caller got credit.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rewards": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "studio_ids": {
+            "description": "The studios where the code works.",
+            "items": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "waiting": {
+            "description": "For how many friends who bought something the reward is still to come. It never says who.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "merchant_name",
+          "studio_ids",
+          "currency",
+          "waiting",
+          "rewarded",
+          "rewards"
+        ],
+        "type": "object"
+      },
+      "MyReferrals": {
+        "description": "The caller's own code, and what became of it.",
+        "properties": {
+          "code": {
+            "description": "Nothing until the caller has asked for one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "description": "Who promises something now, and who did when the caller brought someone.",
+            "items": {
+              "$ref": "#/components/schemas/MyReferral"
+            },
+            "type": "array"
+          },
+          "link": {
+            "description": "The page of prices with the code filled in.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "NamedRole": {
         "properties": {
           "permissions": {
@@ -12154,6 +12279,17 @@
           "at_desk": {
             "description": "Sold by staff, and not bought on the web or billed by itself.",
             "type": "boolean"
+          },
+          "brought_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BroughtBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client whose code it was. Only where staff look at this one sale."
           },
           "buyer_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -14737,6 +14873,16 @@
             "type": "string"
           },
           {
+            "const": "only_new_clients",
+            "description": "The code of a client works only for someone new, whom they bring.",
+            "type": "string"
+          },
+          {
+            "const": "code_gives_nothing",
+            "description": "The code of a client takes nothing off this sale, so it is better kept for another.",
+            "type": "string"
+          },
+          {
             "const": "discount_not_for_this",
             "description": "Without anyone at the desk, the code does not work for what was picked.",
             "type": "string"
@@ -15682,6 +15828,175 @@
           "codes"
         ],
         "type": "object"
+      },
+      "ReferralCode": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "link"
+        ],
+        "type": "object"
+      },
+      "ReferralOffer": {
+        "description": "What a merchant promises.",
+        "properties": {
+          "is_on": {
+            "description": "While it is off, no code of a client works. What was promised before is still given.",
+            "type": "boolean"
+          },
+          "off": {
+            "$ref": "#/components/schemas/CodeOff",
+            "description": "What the friend gets off the first sale."
+          },
+          "reward": {
+            "description": "The credit that the client gets, once the friend has come.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "is_on",
+          "off",
+          "reward",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ReferralPromise": {
+        "properties": {
+          "off": {
+            "$ref": "#/components/schemas/CodeOff",
+            "description": "What a friend gets off the first sale."
+          },
+          "reward": {
+            "description": "The credit that the caller gets, once the friend has come.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "off",
+          "reward"
+        ],
+        "type": "object"
+      },
+      "ReferralResult": {
+        "description": "One merchant.",
+        "properties": {
+          "currency": {
+            "description": "Three letters, such as `USD`. All amounts are in it.",
+            "type": "string"
+          },
+          "friends": {
+            "description": "Who bought something with the code of a client, and did not get all of it back.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "given": {
+            "description": "What the friends got off.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "income": {
+            "description": "What came in and stayed of the first sales, without tax and tips.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "merchant_name": {
+            "type": "string"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferralOffer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing until someone has set it."
+          },
+          "rewarded": {
+            "description": "For how many a client got the reward.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rewards": {
+            "description": "The credit that clients got.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "merchant_name",
+          "currency",
+          "friends",
+          "rewarded",
+          "income",
+          "given",
+          "rewards"
+        ],
+        "type": "object"
+      },
+      "ReferralResults": {
+        "description": "Those of the studios where the caller does marketing.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReferralResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ReferralState": {
+        "oneOf": [
+          {
+            "enum": [
+              "rewarded"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "waiting",
+            "description": "The friend has not come yet.",
+            "type": "string"
+          },
+          {
+            "const": "refused",
+            "description": "The friend never paid, or has all their money back.",
+            "type": "string"
+          }
+        ]
       },
       "RefundInfo": {
         "properties": {
@@ -18315,6 +18630,41 @@
         ],
         "type": "object"
       },
+      "SetReferralOffer": {
+        "additionalProperties": false,
+        "properties": {
+          "is_on": {
+            "type": "boolean"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "off": {
+            "$ref": "#/components/schemas/CodeOff"
+          },
+          "reward": {
+            "description": "More than zero.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "version": {
+            "description": "That of the offer so far, or 0 when there is none.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "is_on",
+          "off",
+          "reward",
+          "version"
+        ],
+        "type": "object"
+      },
       "SetSignInProvider": {
         "additionalProperties": false,
         "description": "Turns a service on, or changes our name and secret there.",
@@ -19469,6 +19819,11 @@
       },
       "StartPasskeySignIn": {
         "additionalProperties": false,
+        "type": "object"
+      },
+      "StartReferring": {
+        "additionalProperties": false,
+        "description": "Gives the caller a code to pass on. Whoever has one keeps it.",
         "type": "object"
       },
       "StartSale": {
@@ -32795,6 +33150,97 @@
         "summary": "Send a post back"
       }
     },
+    "/api/v1/marketing/referrals": {
+      "get": {
+        "description": "What a client gets for bringing a friend and what the friend gets off, and what came of it: friends, money and rewards, in the studios where the caller does marketing.",
+        "operationId": "referral_results",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralResults"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Clients who bring a friend"
+      }
+    },
+    "/api/v1/marketing/referrals/set-offer": {
+      "post": {
+        "description": "Turns the codes of clients on or off, and says what a friend gets off the first sale and what credit the client gets once the friend has come. The credit is a cost in the books. Whoever was brought before a change keeps what was promised then.",
+        "operationId": "set_referral_offer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "is_on": true,
+                "merchant_id": "mer_00000000010000000000000000",
+                "off": {
+                  "bps": 1000,
+                  "type": "percent"
+                },
+                "reward": 2000,
+                "version": 0
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetReferralOffer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say what bringing a friend gives"
+      }
+    },
     "/api/v1/me": {
       "get": {
         "description": "The name and roles of the person who asks.",
@@ -33804,6 +34250,88 @@
           }
         },
         "summary": "Remove a place of mine"
+      }
+    },
+    "/api/v1/me/referrals": {
+      "get": {
+        "description": "The code that the person who asks can pass on to friends, what it gives both of them, and how many friends came. It never says who they are.",
+        "operationId": "my_referrals",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReferrals"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Friends I bring"
+      }
+    },
+    "/api/v1/me/referrals/start": {
+      "post": {
+        "description": "Gives the person who asks a code to pass on to friends, and a link that fills it in. Whoever has one keeps it.",
+        "operationId": "start_referring",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/StartReferring"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralCode"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Get a code for friends"
       }
     },
     "/api/v1/me/reminders": {

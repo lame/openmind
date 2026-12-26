@@ -665,6 +665,14 @@ const marketingParts = [
   }),
   createRoute({
     getParentRoute: () => marketing,
+    path: '/friends',
+    component: lazyRouteComponent(
+      () => import('../features/marketing/friends-tab.tsx'),
+      'FriendsTab',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => marketing,
     path: '/feeds',
     component: lazyRouteComponent(() => import('../features/marketing/feeds-tab.tsx'), 'FeedsTab'),
   }),
