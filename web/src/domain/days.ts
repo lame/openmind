@@ -47,6 +47,35 @@ export const timeText = (time: string, language: string): string =>
     new Date(`2000-01-01T${time}:00Z`),
   );
 
+export interface OnClock {
+  readonly day: string;
+  readonly time: string;
+}
+
+/** What a clock in this time zone shows at a moment. */
+export function onClock(zone: string, moment: string | Date): OnClock {
+  const look = { dateStyle: 'short', timeStyle: 'short', timeZone: zone } as const;
+  const [day = '', time = ''] = new Intl.DateTimeFormat('sv-SE', look)
+    .format(new Date(moment))
+    .split(' ');
+  return { day, time };
+}
+
+/** The moment when a clock in this time zone shows this. If it skips the time, an hour later. */
+export function momentOn(zone: string, { day, time }: OnClock): string {
+  const wanted = new Date(`${day}T${time}:00Z`).getTime();
+  /** How far the clock is ahead of UTC. */
+  const ahead = (at: number): number => {
+    const shown = onClock(zone, new Date(at));
+    return new Date(`${shown.day}T${shown.time}:00Z`).getTime() - at;
+  };
+  // The first try can be on the other side of a change of the clock.
+  const near = wanted - ahead(wanted);
+  const exact = wanted - ahead(near);
+  const isShown = exact + ahead(exact) === wanted;
+  return new Date(isShown ? exact : Math.max(near, exact)).toISOString();
+}
+
 /** The day and time of a moment, on the clock of the reader. */
 export const isInstant = (text: string): boolean =>
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(text);

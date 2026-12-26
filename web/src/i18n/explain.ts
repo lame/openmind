@@ -1,5 +1,6 @@
 import type { Failure } from '../api/client.ts';
 import { dayText } from '../domain/days.ts';
+import { fill } from './fill.ts';
 import type { AppLanguage } from './messages.ts';
 import { messagesIn } from './messages.ts';
 
@@ -13,9 +14,7 @@ export function explain(failure: Failure, language: AppLanguage): string {
   // A server that is newer than this app may know more codes.
   const known: Readonly<Record<string, string | undefined>> = messages.problems;
   const sentence = known[code] ?? messages.problems.unavailable;
-  const facts: Readonly<Record<string, string | number | undefined>> = { ...params, reference };
-  return sentence.replaceAll(/\{(\w+)\}/g, (_, name: string) => {
-    const fact = facts[name] ?? '';
-    return name === 'day' ? dayText(String(fact), language) : String(fact);
-  });
+  const { day } = params;
+  const said = day === undefined ? {} : { day: dayText(String(day), language) };
+  return fill(sentence, { ...params, ...said, reference });
 }

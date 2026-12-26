@@ -36,6 +36,13 @@ export type ActPath = PathsWith<'post'>;
 export type ActInput<Path extends ActPath> = InputOf<paths[Path]['post']>;
 export type ActAnswer<Path extends ActPath> = AnswerOf<paths[Path]['post']>;
 
+/** What takes the bytes of a file, not JSON, and what it answers. */
+export interface BytePaths {
+  '/api/v1/marketing/media/file': Schemas['MediaInfo'];
+  '/api/v1/marketing/media/clips/part': Schemas['Done'];
+  '/api/v1/marketing/media/clips/finish': Schemas['MediaInfo'];
+}
+
 export interface Api {
   read<Path extends ReadPath>(
     path: Path,
@@ -47,6 +54,12 @@ export interface Api {
     input: ActInput<Path>,
     key: string,
   ): Promise<Outcome<ActAnswer<Path>>>;
+  /** Sending the same bytes again does no harm, so it needs no key. */
+  send<Path extends keyof BytePaths>(
+    path: Path,
+    about: Readonly<Record<string, string>>,
+    bytes: Blob,
+  ): Promise<Outcome<BytePaths[Path]>>;
 }
 
 /** Calls the instance this page came from. */
@@ -76,6 +89,7 @@ export function connect(send: typeof fetch): Api {
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
         body: JSON.stringify(input),
       }),
+    send: (path, about, bytes) => call(withInput(path, about), { method: 'POST', body: bytes }),
   };
 }
 
@@ -91,3 +105,9 @@ function withInput(path: string, input: object | undefined): string {
 function isProblem(body: unknown): body is Problem {
   return typeof body === 'object' && body !== null && 'code' in body && 'reference' in body;
 }
+
+/** Whether the same may work in a moment. */
+export const isPassing = (outcome: Outcome<unknown>): boolean =>
+  outcome.type === 'offline' ||
+  (outcome.type === 'problem' &&
+    ['service_unavailable', 'unavailable', 'too_many_requests'].includes(outcome.problem.code));

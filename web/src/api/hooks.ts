@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useRef, useState } from 'react';
 import type {
   ActAnswer,
@@ -9,12 +9,17 @@ import type {
   ReadAnswer,
   ReadInput,
   ReadPath,
+  Schemas,
 } from './client.ts';
+import { isPassing } from './client.ts';
 import { useApi } from './context.ts';
+import { type FileToSend, sendFile } from './send-file.ts';
 
 export interface Reading<T> {
   /** Missing until the first answer. */
   readonly outcome: Outcome<T> | undefined;
+  /** The last try to read it again did not reach the server. */
+  readonly isOld: boolean;
   readonly again: () => void;
 }
 
@@ -23,11 +28,72 @@ export function useRead<Path extends ReadPath>(
   ...input: ReadInput<Path>
 ): Reading<ReadAnswer<Path>> {
   const api = useApi();
-  const { data, refetch } = useQuery({
-    queryKey: [path, ...input],
-    queryFn: () => api.read(path, ...input),
+  return useKept([path, ...input], () => api.read(path, ...input));
+}
+
+/** What was read before someone came in or went out. */
+const fromBefore = new WeakSet<object>();
+
+/** Someone else may sit here now, who must not see what the last person read. */
+function forget(queries: QueryClient): void {
+  for (const [, outcome] of queries.getQueriesData<Outcome<unknown>>({})) {
+    if (outcome !== undefined) {
+      fromBefore.add(outcome);
+    }
+  }
+  queries.removeQueries({ type: 'inactive' });
+}
+
+/** Never what was read before a sign-in, because that may have been someone else. */
+function canStay(queries: QueryClient, key: readonly unknown[]): boolean {
+  const outcome = queries.getQueryData<Outcome<unknown>>(key);
+  return outcome?.type === 'ok' && !fromBefore.has(outcome);
+}
+
+/**
+ * What was read stays while the server can't be reached. An open form would close otherwise, with
+ * all that was typed.
+ */
+function useKept<T>(key: readonly unknown[], read: () => Promise<Outcome<T>>): Reading<T> {
+  const queries = useQueryClient();
+  const { data, isError, refetch } = useQuery({
+    queryKey: key,
+    // Each answer is a new object, so that `fromBefore` knows which came after a sign-in.
+    structuralSharing: false,
+    queryFn: async () => {
+      const outcome = await read();
+      if (isPassing(outcome) && canStay(queries, key)) {
+        // A failed query keeps its data, and is read again at the next chance.
+        throw new Error('The server was not reached');
+      }
+      return outcome;
+    },
   });
-  return { outcome: data, again: () => void refetch() };
+  return { outcome: data, isOld: isError, again: () => void refetch() };
+}
+
+type Post = Schemas['PostInfo'];
+
+/** All posts in a state, however many pages they fill. */
+export function useAllPosts(state: Post['state']): Reading<readonly Post[]> {
+  const api = useApi();
+  const path = '/api/v1/marketing/posts';
+  return useKept([path, state, 'all'], async () => {
+    const all: Post[] = [];
+    let after: string | null = null;
+    do {
+      const page: Outcome<ReadAnswer<typeof path>> = await api.read(path, {
+        state,
+        ...(after === null ? {} : { after }),
+      });
+      if (page.type !== 'ok') {
+        return page;
+      }
+      all.push(...page.value.items);
+      after = page.value.next ?? null;
+    } while (after !== null);
+    return { type: 'ok', value: all };
+  });
 }
 
 export type Confirming = 'fresh' | 'strong';
@@ -47,6 +113,34 @@ function needed(outcome: Outcome<unknown>): Confirming | null {
   }
   return code === 'needs_strong_sign_in' ? 'strong' : null;
 }
+
+/** Sends a picture or video, and says how much of it is there. */
+export function useSendFile() {
+  const api = useApi();
+  const queries = useQueryClient();
+  const [state, setState] = useState<{ sent: number | null; failure?: Failure }>({ sent: null });
+
+  async function send(what: FileToSend): Promise<boolean> {
+    setState({ sent: 0 });
+    const onProgress = (sent: number) => {
+      setState({ sent });
+    };
+    const outcome = await sendFile(api, what, { onProgress });
+    if (outcome.type === 'ok') {
+      await queries.invalidateQueries();
+      setState({ sent: null });
+      return true;
+    }
+    setState({ sent: null, failure: outcome });
+    return false;
+  }
+  return { send, sent: state.sent, busy: state.sent !== null, failure: state.failure };
+}
+
+/** What is on the screen is older than what the server has. */
+const isBehind = (failure: Failure): boolean =>
+  failure.type === 'problem' &&
+  ['changed_meanwhile', 'wrong_moment', 'not_found'].includes(failure.problem.code);
 
 export interface Acting<Path extends ActPath> {
   readonly act: (input: ActInput<Path>) => Promise<Outcome<ActAnswer<Path>>>;
@@ -79,13 +173,15 @@ export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
     lost.current = outcome.type === 'offline' ? { text, key } : null;
     if (outcome.type === 'ok') {
       if (path.startsWith(SIGNING)) {
-        // Someone else may sit here now, who must not see what the last person read.
-        queries.removeQueries({ type: 'inactive' });
+        forget(queries);
       }
       await queries.invalidateQueries();
       setState({ busy: false });
     } else {
       setState({ busy: false, failure: outcome });
+      if (isBehind(outcome)) {
+        void queries.invalidateQueries();
+      }
     }
     return outcome;
   }

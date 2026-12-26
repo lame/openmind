@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { ana, LOST, open, press, type } from '../../testing/screen.tsx';
+import { draft, hub } from '../../testing/harbour-posts.ts';
+import { ana, harbour, LOST, open, press, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -97,4 +98,34 @@ it('signs another browser out, but not this one', async () => {
   expect(await screen.findByText('This device')).toBeTruthy();
   await press('Sign out there');
   expect(sent[0]?.input).toEqual({ session_id: 'ses_2' });
+});
+
+it('keeps nothing on the screen after signing out, also without a connection', async () => {
+  const answers = { '/api/v1/me': [ana, LOST], '/api/v1/auth/sign-out': {} };
+  open('/account', { ...answers, '/api/v1/auth/sessions': { items: [session] } });
+  await press('Sign out');
+  await waitFor(() => {
+    expect(screen.queryByRole('link', { name: 'Your account' })).toBeNull();
+  });
+});
+
+it('keeps what is read after a step at the sign-in, also when it says the same', async () => {
+  const other = { ...session, session_id: 'ses_2', current: false };
+  const me = { ...ana, permissions: [{ permission: 'marketing.edit' }] };
+  open('/account', {
+    ...hub([], [draft]),
+    '/api/instance': [harbour, harbour, LOST],
+    '/api/v1/me': [me, me, LOST],
+    '/api/v1/auth/sessions': { items: [session, other] },
+    '/api/v1/auth/sessions/end': {},
+    '/api/v1/marketing/posts/cancel': {},
+  });
+  await press('Sign out there');
+  await screen.findByRole('button', { name: 'Sign out there', busy: false });
+  fireEvent.click(await screen.findByRole('link', { name: 'Marketing' }));
+  await press('Good morning');
+  await press('Cancel the post');
+  await press('Cancel the post');
+  expect(await screen.findByText(/may be out of date/)).toBeTruthy();
+  expect(await screen.findByRole('link', { name: 'Marketing' })).toBeTruthy();
 });
