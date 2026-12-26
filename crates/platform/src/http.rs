@@ -1,0 +1,77 @@
+//! [`Http`] over the platform's `fetch`.
+
+use std::time::Duration;
+
+use async_trait::async_trait;
+use futures_util::StreamExt;
+use futures_util::future::{Either, select};
+use openmind_ports::http::{Answer, Http, Limits, Method, NoAnswer, Request};
+use worker::js_sys::Uint8Array;
+use worker::{AbortController, Delay, Fetch, Headers, RequestInit, RequestRedirect, Response};
+
+#[derive(Clone, Copy, Debug)]
+pub struct WorkerHttp;
+
+#[async_trait(?Send)]
+impl Http for WorkerHttp {
+    async fn send(&self, request: &Request, limits: Limits) -> Result<Answer, NoAnswer> {
+        let deadline = Duration::try_from(limits.deadline).map_err(|_| NoAnswer::TimedOut)?;
+        let stop = AbortController::default();
+        let signal = stop.signal();
+        let exchange = async {
+            let request = translate(request).map_err(|_| NoAnswer::ConnectionLost)?;
+            let response = Fetch::Request(request)
+                .send_with_signal(&signal)
+                .await
+                .map_err(|_| NoAnswer::ConnectionLost)?;
+            read(response, limits.max_bytes).await
+        };
+        match select(Box::pin(exchange), Delay::from(deadline)).await {
+            Either::Left((answer, _)) => answer,
+            Either::Right(((), _)) => {
+                stop.abort();
+                Err(NoAnswer::TimedOut)
+            }
+        }
+    }
+}
+
+fn translate(request: &Request) -> worker::Result<worker::Request> {
+    let headers = Headers::new();
+    for (name, text) in &request.headers {
+        headers.set(name, text.reveal())?;
+    }
+    let mut init = RequestInit::new();
+    if let Some(body) = &request.body {
+        headers.set("content-type", body.content_type)?;
+        init.with_body(Some(Uint8Array::from(body.bytes.as_slice()).into()));
+    }
+    init.with_headers(headers)
+        .with_method(match request.method {
+            Method::Get => worker::Method::Get,
+            Method::Post => worker::Method::Post,
+            Method::Put => worker::Method::Put,
+            Method::Patch => worker::Method::Patch,
+            Method::Delete => worker::Method::Delete,
+        })
+        .with_redirect(RequestRedirect::Manual);
+    worker::Request::new_with_init(request.url.as_str(), &init)
+}
+
+async fn read(mut response: Response, max_bytes: usize) -> Result<Answer, NoAnswer> {
+    let mut body = Vec::new();
+    // An answer without a body, such as 204, has no stream.
+    if let Ok(mut chunks) = response.stream() {
+        while let Some(chunk) = chunks.next().await {
+            body.extend(chunk.map_err(|_| NoAnswer::ConnectionLost)?);
+            if body.len() > max_bytes {
+                return Err(NoAnswer::TooLarge);
+            }
+        }
+    }
+    Ok(Answer {
+        status: response.status_code(),
+        headers: response.headers().entries().collect(),
+        body,
+    })
+}

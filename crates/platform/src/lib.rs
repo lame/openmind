@@ -1,0 +1,5 @@
+//! The ports that Cloudflare itself fulfils. `tests/worker` tries each in the real runtime.
+
+pub mod ambient;
+pub mod database;
+pub mod http;

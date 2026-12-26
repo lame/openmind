@@ -17,7 +17,7 @@ describe('check-layers', () => {
     expect(uses('store', 'openmind-adapters', 'dev')).toEqual(['store may not use adapters']);
   });
 
-  it('keeps the fakes in tests, and Cloudflare in the two Worker crates', () => {
+  it('keeps the fakes in tests, and Cloudflare in the Worker crates', () => {
     expect(uses('app', 'openmind-testkit', 'dev')).toEqual([]);
     expect(uses('app', 'openmind-testkit')).toEqual(['app may not use testkit']);
     expect(uses('app', 'worker')).toEqual(['app may not use worker']);

@@ -1,9 +1,8 @@
 //! One case of the database suite in each object, so each has an empty database.
 
+use openmind_platform::database::DurableDatabase;
 use openmind_testkit::database_suite::cases;
 use worker::{DurableObject, Env, Request, Response, Result, State, durable_object, wasm_bindgen};
-
-use crate::database::DurableDatabase;
 
 #[durable_object]
 #[derive(Debug)]

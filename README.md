@@ -13,6 +13,8 @@ Android apps; it is not started yet.
 |---|---|
 | `crates/core` | The rules: ids, money, shares, studio time, signed links, busy feeds. No network, storage or clock |
 | `crates/ports` | What is needed from the outside, as traits |
+| `crates/platform` | The ports Cloudflare itself fulfils: database, clock, HTTP |
+| `crates/adapters` | One client for every outside call; later one module for each provider |
 | `crates/store` | The database: migrations, and later the SQL |
 | `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
 | `crates/api` | The Cloudflare Worker and the company's one Durable Object. Today it answers only `/api/health` |

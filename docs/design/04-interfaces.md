@@ -62,51 +62,47 @@ pub enum Resend {
     Never,                   // a lost answer becomes Written::Maybe
 }
 
-pub struct HttpRequest {
-    pub method: Method,
-    pub url: Url,
-    pub headers: Vec<(&'static str, HeaderText)>, // HeaderText hides secrets in Debug
-    pub body: Body,
-    pub deadline: SignedDuration,
-    pub max_answer_bytes: usize,
-}
-pub struct HttpAnswer { pub status: u16, pub headers: Vec<(String, String)>, pub body: Vec<u8> }
+/// An address is built from parts: `url.step(id).query("limit", "100")`. A part is encoded, so it
+/// cannot change where the call goes. `Debug` prints no address, header value or body.
+pub struct Request { pub method: Method, pub url: Url, pub headers: Vec<(&'static str, HeaderText)>, pub body: Option<Body> }
+pub struct Limits { pub deadline: SignedDuration, pub max_bytes: usize }
+pub struct Answer { pub status: u16, pub headers: Vec<(String, String)>, pub body: Vec<u8> }
 pub enum NoAnswer { TimedOut, ConnectionLost, TooLarge }
 
 #[async_trait(?Send)]
-pub trait Http { async fn send(&self, request: HttpRequest) -> Result<HttpAnswer, NoAnswer>; }
+pub trait Http { async fn send(&self, request: &Request, limits: Limits) -> Result<Answer, NoAnswer>; }
 
 pub trait Clock { fn now(&self) -> Timestamp; }
 #[async_trait(?Send)]
 pub trait Pause { async fn pause(&self, time: SignedDuration); }
-pub trait Entropy { fn bytes(&self, into: &mut [u8]); }
+pub trait Entropy { fn fill(&self, into: &mut [u8]); }
 
 /// What an adapter tells the client about its provider, once.
 pub struct Profile {
     pub service: Service,
     pub try_deadline: SignedDuration,   // one try: 10 s by default
     pub total_deadline: SignedDuration, // all tries: 25 s by default
-    pub read_tries: u8,                 // 3 by default
-    pub calls_at_once: u8,              // at most 4 of the platform's 6
-    pub read_code: fn(&[u8]) -> Option<SafeCode>, // finds the provider's error code, nothing else
+    pub tries: u8,                      // 3 by default
+    pub max_answer_bytes: usize,
+    pub key_header: &'static str,       // the client adds the key, so an adapter cannot forget it
+    pub read_kind: fn(&Answer) -> FaultKind,        // for a provider that uses a status its own way
+    pub read_code: fn(&Answer) -> Option<SafeCode>, // finds the provider's error code, nothing else
 }
 
-pub struct Read { pub step: Step, pub request: HttpRequest }
-pub struct Write { pub step: Step, pub request: HttpRequest, pub resend: Resend }
-
 /// The only code that calls `Http::send`. A lint rule bans it everywhere else.
-#[async_trait(?Send)]
-pub trait Caller {
-    async fn read<T: DeserializeOwned>(&self, call: Read) -> Result<T, ServiceFault> where Self: Sized;
-    async fn write<T: DeserializeOwned>(&self, call: Write) -> Written<T> where Self: Sized;
+impl ServiceClient {
+    pub async fn read<T: DeserializeOwned>(&self, step: Step, request: Request) -> Result<T, ServiceFault>;
+    pub async fn write<T: DeserializeOwned>(&self, step: Step, request: Request, resend: Resend) -> Written<T>;
 }
 ```
 
-How `ServiceClient` (the one `Caller`) behaves:
+There is no trait for the client itself: an adapter is tested with the real client over a fake `Http`, so its retries and faults are tested too. How many calls run at once for a provider is the effect runner's job.
 
-- **Read:** up to `read_tries`, only after `Down` or `RateLimited`. The wait grows, with full jitter, and honours `Retry-After` up to 30 s. A longer wait is returned as a fault with `retry_after`, so the effect is planned for later instead of holding a request open.
-- **Write:** `WithKey` and `SameResult` may be repeated within the total deadline. `Never` is sent once. A lost answer, a timeout or a 5xx on it gives `Maybe`.
-- **Status to kind:** 401 and 403 are `SignIn`; 404 is `NotFound`; 408 and 5xx are `Down`; 429 is `RateLimited`; other 4xx are `Refused`. An adapter can replace this for its provider (Meta answers 400 for an expired token).
+How `ServiceClient` behaves:
+
+- **Read:** up to `tries`, only after `Down` or `RateLimited`. The wait grows, with full jitter, and honours `Retry-After` up to 30 s. A longer wait is returned as a fault with `retry_after`, so the effect is planned for later instead of holding a request open.
+- **Write:** `WithKey` and `SameResult` may be repeated within the total deadline. `Never` is sent once. A lost answer, a timeout or a 5xx gives `Maybe`, and so does a 2xx we cannot read. If any try was lost, a later refusal is still a `Maybe`, because the lost one may have worked.
+- **Status to kind:** 401 and 403 are `SignIn`; 404 is `NotFound`; 408 and 5xx are `Down`; 429 is `RateLimited`; other 4xx are `Refused`; a redirect is `ChangedFormat`, and is never followed, because that could carry a secret elsewhere. An adapter can replace this for its provider (Meta answers 400 for an expired token).
 - An answer is parsed into a struct for that call. A missing field, or a list with fewer rows than its own total, is `ChangedFormat`.
 - Each call reports service, step, kind and time to `ServiceWatch`, which feeds the connection's health on the settings page.
 
@@ -283,7 +279,7 @@ waiting ──claim──► running ──► done
    └── lease ran out ┘   if repeat = safe; otherwise ► uncertain
 ```
 
-**Lanes.** A lane names the one outside thing an effect changes, never a merchant or a mailbox, so one stuck refund cannot block other people. Within a lane, the oldest effect goes first. A lane is held by an effect that is `running`, `waiting` after a failed try, or `uncertain`. `done`, `failed`, `dropped` and `needs_person` let it go. How many calls run at once for each service is limited separately, by `Profile`.
+**Lanes.** A lane names the one outside thing an effect changes, never a merchant or a mailbox, so one stuck refund cannot block other people. Within a lane, the oldest effect goes first. A lane is held by an effect that is `running`, `waiting` after a failed try, or `uncertain`. `done`, `failed`, `dropped` and `needs_person` let it go. How many calls run at once for each service is limited separately, by the runner: at most 4 of the platform's 6.
 
 **Effects a person waits for** (`WaitedFor`): `StartPayment`, `CancelPayment`, `BeginSaveMethod`, `AdmitToRoom`, `SetUpConnection`, `RemovePaymentMethod`. They follow the same table, lanes and states. After the commit, the request itself claims the row with a 30 second lease and runs it.
 
