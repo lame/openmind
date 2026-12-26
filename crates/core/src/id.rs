@@ -46,6 +46,7 @@ kinds! {
     AppointmentOption = "opt",
     AppointmentRequest = "req",
     StandingTime = "std",
+    ClientPlace = "plc",
     Pass = "pas",
     Product = "prd",
     Price = "prc",

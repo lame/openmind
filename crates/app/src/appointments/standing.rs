@@ -30,6 +30,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop}
 use crate::booking::{Guest, Place, sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
 use crate::form::Form;
+use crate::homes::home;
 use crate::instructors::shown_instructors;
 use crate::places::kept;
 use crate::plan::{Setting, clock, setting, slot_on};
@@ -82,6 +83,7 @@ fn on_day(
     ask: &Ask<'_>,
 ) -> Result<SessionRow, Stop> {
     let slot = slot_on(&studio.time_zone, day, row.rule.time, option.minutes)?;
+    let home = home(option, row.home.as_ref(), &row.person, repos)?;
     let planned = |option: &OptionRow| {
         let search = Search {
             option,
@@ -89,6 +91,7 @@ fn on_day(
             with: Some(&row.instructor),
             client: Some(&row.person),
             own: None,
+            home: home.as_ref(),
         };
         let taken = Taken {
             slot,
@@ -235,6 +238,7 @@ impl Command for StartStandingTime {
             time: "10:00".to_owned(),
             every_weeks: 1,
             until: None,
+            client_place_id: None,
         }
     }
 
@@ -251,6 +255,9 @@ impl Command for StartStandingTime {
         let rule = rule(self, &setting)?;
         let until = horizon(setting.today);
         let first = rule.from_on;
+        let at = self.client_place_id.as_ref();
+        let home = home(&option, at, &self.person_id, repos)?;
+        let travel = home.map_or(0, |home| home.travel_minutes);
         let row = StandingRow {
             id: ask.new_id()?,
             option: option.id.clone(),
@@ -258,10 +265,11 @@ impl Command for StartStandingTime {
             instructor: self.instructor_id.clone(),
             studio: self.studio_id.clone(),
             room: None,
+            home: self.client_place_id.clone(),
             weekday: first.weekday().into(),
             rule,
             minutes: option.minutes,
-            around: option.around,
+            around: option.around.with_travel(travel),
             made_until: until,
             version: 1,
         };
@@ -401,6 +409,7 @@ fn info((row, name): (StandingRow, PersonName), studio: &StudioRow) -> StandingT
         person_id: row.person,
         given_name: name.given,
         family_name: name.family,
+        client_place_id: row.home,
         weekday: row.weekday,
         time: clock(row.rule.time),
         time_zone: studio.time_zone.name().to_owned(),
@@ -501,6 +510,7 @@ pub fn keep_to_rooms(option: &OptionRow, repos: &dyn Repos) -> Result<(), DbFaul
             with: None,
             client: None,
             own: None,
+            home: None,
         };
         let rooms = rooms_here(&search, repos)?;
         let room = room_for_standing(&row, (&rooms, &studio.time_zone), repos)?;

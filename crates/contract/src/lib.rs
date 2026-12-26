@@ -8,6 +8,7 @@ pub mod books;
 pub mod change_sets;
 pub mod company;
 pub mod experiments;
+pub mod homes;
 pub mod instance;
 pub mod instructors;
 pub mod levels;

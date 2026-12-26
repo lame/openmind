@@ -34,6 +34,7 @@ use crate::booking::client::{made, wish};
 use crate::booking::{Guest, sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
 use crate::form::{Form, too_many};
+use crate::homes::home;
 use crate::instructors::shown_instructors;
 use crate::plan::{check_free, setting, when};
 use crate::run::require;
@@ -95,6 +96,7 @@ impl Told {
             studio_id: row.studio,
             appointment_option_id: row.option,
             instructor_id: row.instructor.filter(is_shown),
+            client_place_id: row.home,
             times: row.times,
             message: row.message,
             state,
@@ -145,12 +147,14 @@ fn check_offered(
     let studio = open_studio(&asked.studio_id, repos, ask)?;
     let option = option(&asked.appointment_option_id, repos)?;
     check_shown(asked.instructor_id.as_ref(), repos)?;
+    let home = home(&option, asked.client_place_id.as_ref(), person, repos)?;
     let search = Search {
         option: &option,
         studio: &studio,
         with: asked.instructor_id.as_ref(),
         client: Some(person),
         own: None,
+        home: home.as_ref(),
     };
     if option.way == Way::StaffOnly || staff_here(&search, repos)?.is_empty() {
         return Err(ProblemCode::NotFound.into());
@@ -178,6 +182,7 @@ impl Command for RequestAppointment {
             person_id: None,
             times: vec![example_time()],
             message: String::new(),
+            client_place_id: None,
         }
     }
 
@@ -223,6 +228,7 @@ impl Command for RequestAppointment {
             person,
             studio: self.studio_id.clone(),
             instructor: self.instructor_id.clone(),
+            home: self.client_place_id.clone(),
             times: self.times.clone(),
             message,
             state: RequestState::New,
@@ -354,12 +360,14 @@ fn planned(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<SessionRow, Stop> {
+    let home = home(option, row.home.as_ref(), &row.person, repos)?;
     let search = Search {
         option,
         studio,
         with: Some(instructor),
         client: Some(&row.person),
         own: None,
+        home: home.as_ref(),
     };
     let taken = Taken {
         slot: Slot::at(&studio.time_zone, starts_at, option.minutes),
@@ -500,12 +508,14 @@ fn kept_for(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<SessionRow, Stop> {
+    let home = home(option, row.home.as_ref(), &row.person, repos)?;
     let search = Search {
         option,
         studio,
         with: Some(&offer.instructor),
         client: Some(&row.person),
         own: None,
+        home: home.as_ref(),
     };
     if staff_here(&search, repos)?.is_empty() {
         return Err(ProblemCode::TimeTaken.into());

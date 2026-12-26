@@ -1,7 +1,7 @@
 //! Standing times: the same private session every week, for as long as it lasts.
 
 use jiff::civil::Date;
-use openmind_core::id::{AppointmentOption, Id, Person, StandingTime, Studio};
+use openmind_core::id::{AppointmentOption, ClientPlace, Id, Person, StandingTime, Studio};
 use openmind_core::schedule::Day;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -25,6 +25,9 @@ pub struct StartStandingTime {
     /// The last day it can be. Nothing means until someone ends it.
     #[serde(default)]
     pub until: Option<String>,
+    /// Where, if the option is held at the client's place. One of the client's own places.
+    #[serde(default)]
+    pub client_place_id: Option<Id<ClientPlace>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -84,6 +87,8 @@ pub struct StandingTimeInfo {
     pub until: Option<Date>,
     /// To send with the next change.
     pub version: u32,
+    /// Set when it is at the client's place.
+    pub client_place_id: Option<Id<ClientPlace>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

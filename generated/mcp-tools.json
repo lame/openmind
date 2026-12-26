@@ -14781,6 +14781,14 @@
                 "description": "Someone changed it apart from its series.",
                 "type": "boolean"
               },
+              "client_place_id": {
+                "description": "Set when it is at the client's place.",
+                "pattern": "^plc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "plan": {
                 "additionalProperties": false,
                 "description": "How something is held. A session has it, and so does a series.",
@@ -16477,6 +16485,14 @@
               "cancel_until": {
                 "type": "string"
               },
+              "client_place_id": {
+                "description": "Set when it is at the client's place.",
+                "pattern": "^plc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "instructor_id": {
                 "description": "Who it is with, if the company shows them.",
                 "pattern": "^per_[0-9a-z]{26}$",
@@ -16637,6 +16653,14 @@
               },
               "cancel_until": {
                 "type": "string"
+              },
+              "client_place_id": {
+                "description": "Set when it is at the client's place.",
+                "pattern": "^plc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "instructor_id": {
                 "description": "Who it is with, if the company shows them.",
@@ -17548,6 +17572,14 @@
               "cancel_until": {
                 "type": "string"
               },
+              "client_place_id": {
+                "description": "Set when it is at the client's place.",
+                "pattern": "^plc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "instructor_id": {
                 "description": "Who it is with, if the company shows them.",
                 "pattern": "^per_[0-9a-z]{26}$",
@@ -17708,6 +17740,14 @@
               },
               "cancel_until": {
                 "type": "string"
+              },
+              "client_place_id": {
+                "description": "Set when it is at the client's place.",
+                "pattern": "^plc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "instructor_id": {
                 "description": "Who it is with, if the company shows them.",
@@ -19425,11 +19465,20 @@
               },
               "held_at": {
                 "description": "Where it is held.",
-                "enum": [
-                  "studio",
-                  "online"
-                ],
-                "type": "string"
+                "oneOf": [
+                  {
+                    "enum": [
+                      "studio",
+                      "online"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "client",
+                    "description": "At the client's place. The instructor travels.",
+                    "type": "string"
+                  }
+                ]
               },
               "instructors": {
                 "description": "Those that the company shows.",
@@ -19562,6 +19611,15 @@
         "appointment_option_id": {
           "pattern": "^opt_[0-9a-z]{26}$",
           "type": "string"
+        },
+        "client_place_id": {
+          "default": null,
+          "description": "Where, if the option is held at the client's place. One of the client's own places.",
+          "pattern": "^plc_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "from": {
           "description": "Such as `2027-01-04`.",
@@ -19699,6 +19757,15 @@
         "appointment_option_id": {
           "pattern": "^opt_[0-9a-z]{26}$",
           "type": "string"
+        },
+        "client_place_id": {
+          "default": null,
+          "description": "Where, if the option is held at the client's place. One of the client's own places.",
+          "pattern": "^plc_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "instructor_id": {
           "default": null,
@@ -19855,6 +19922,15 @@
         "appointment_option_id": {
           "pattern": "^opt_[0-9a-z]{26}$",
           "type": "string"
+        },
+        "client_place_id": {
+          "default": null,
+          "description": "Where, if the option is held at the client's place. One of the client's own places.",
+          "pattern": "^plc_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "instructor_id": {
           "pattern": "^per_[0-9a-z]{26}$",
@@ -20064,11 +20140,20 @@
                   },
                   "held_at": {
                     "description": "Where it is held.",
-                    "enum": [
-                      "studio",
-                      "online"
-                    ],
-                    "type": "string"
+                    "oneOf": [
+                      {
+                        "enum": [
+                          "studio",
+                          "online"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "const": "client",
+                        "description": "At the client's place. The instructor travels.",
+                        "type": "string"
+                      }
+                    ]
                   },
                   "minutes": {
                     "format": "uint32",
@@ -20270,11 +20355,20 @@
             },
             "held_at": {
               "description": "Where it is held.",
-              "enum": [
-                "studio",
-                "online"
-              ],
-              "type": "string"
+              "oneOf": [
+                {
+                  "enum": [
+                    "studio",
+                    "online"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "client",
+                  "description": "At the client's place. The instructor travels.",
+                  "type": "string"
+                }
+              ]
             },
             "minutes": {
               "format": "uint32",
@@ -20486,11 +20580,20 @@
             },
             "held_at": {
               "description": "Where it is held.",
-              "enum": [
-                "studio",
-                "online"
-              ],
-              "type": "string"
+              "oneOf": [
+                {
+                  "enum": [
+                    "studio",
+                    "online"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "client",
+                  "description": "At the client's place. The instructor travels.",
+                  "type": "string"
+                }
+              ]
             },
             "minutes": {
               "format": "uint32",
@@ -21086,6 +21189,15 @@
           "pattern": "^opt_[0-9a-z]{26}$",
           "type": "string"
         },
+        "client_place_id": {
+          "default": null,
+          "description": "Where, if the option is held at the client's place. One of the client's own places.",
+          "pattern": "^plc_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "instructor_id": {
           "default": null,
           "description": "Nothing means anyone.",
@@ -21187,6 +21299,14 @@
               },
               "asked_at": {
                 "type": "string"
+              },
+              "client_place_id": {
+                "description": "Set when it is at the client's place.",
+                "pattern": "^plc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "expires_at": {
                 "description": "Until when the one whose turn it is can answer.",
@@ -21506,6 +21626,14 @@
                   "asked_at": {
                     "type": "string"
                   },
+                  "client_place_id": {
+                    "description": "Set when it is at the client's place.",
+                    "pattern": "^plc_[0-9a-z]{26}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "expires_at": {
                     "description": "Until when the one whose turn it is can answer.",
                     "type": "string"
@@ -21778,6 +21906,14 @@
                 "pattern": "^opt_[0-9a-z]{26}$",
                 "type": "string"
               },
+              "client_place_id": {
+                "description": "Set when it is at the client's place.",
+                "pattern": "^plc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "every_weeks": {
                 "format": "uint8",
                 "maximum": 255,
@@ -21903,6 +22039,14 @@
                 "pattern": "^opt_[0-9a-z]{26}$",
                 "type": "string"
               },
+              "client_place_id": {
+                "description": "Set when it is at the client's place.",
+                "pattern": "^plc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "every_weeks": {
                 "format": "uint8",
                 "maximum": 255,
@@ -22012,6 +22156,15 @@
         "appointment_option_id": {
           "pattern": "^opt_[0-9a-z]{26}$",
           "type": "string"
+        },
+        "client_place_id": {
+          "default": null,
+          "description": "Where, if the option is held at the client's place. One of the client's own places.",
+          "pattern": "^plc_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "every_weeks": {
           "description": "1 is every week.",
@@ -22138,6 +22291,113 @@
       "type": "object"
     },
     "title": "End a standing time"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "person_id"
+      ],
+      "title": "ListClientPlaces",
+      "type": "object"
+    },
+    "name": "list_client_places",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "description": "Without the address, which only the staff of a session there see.",
+            "properties": {
+              "client_place_id": {
+                "pattern": "^plc_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "travel_minutes": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "client_place_id",
+              "label",
+              "travel_minutes"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "ClientPlaces",
+      "type": "object"
+    },
+    "title": "The places of a client"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "How long the way to a client takes, from now on. What is booked keeps the time it has.",
+      "properties": {
+        "client_place_id": {
+          "pattern": "^plc_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "travel_minutes": {
+          "format": "uint16",
+          "maximum": 240,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "studio_id",
+        "client_place_id",
+        "travel_minutes"
+      ],
+      "title": "SetTravelTime",
+      "type": "object"
+    },
+    "name": "set_travel_time",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Say how long the way to a client takes"
   },
   {
     "annotations": {

@@ -26,10 +26,13 @@ macro_rules! session_columns {
                s.starts_at, s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity,
                s.state, s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
                s.standing_id, s.standing_on,
-               o.before_minutes, o.after_minutes,
+               o.before_minutes + coalesce(h.travel_minutes, 0) AS before_minutes,
+               o.after_minutes + coalesce(h.travel_minutes, 0) AS after_minutes,
+               s.client_place_id,
                (SELECT person_id FROM session_staff AS t
                 WHERE t.session_id = s.session_id AND t.duty = 'lead') AS instructor_id
-             FROM sessions AS s LEFT JOIN appointment_options AS o USING (appointment_option_id)"
+             FROM sessions AS s LEFT JOIN appointment_options AS o USING (appointment_option_id)
+               LEFT JOIN client_places AS h ON h.client_place_id = s.client_place_id"
     };
 }
 pub(super) use session_columns;
@@ -78,6 +81,7 @@ fn private(row: &dyn Row) -> Result<Option<Private>, DbFault> {
         option,
         around,
         standing,
+        home: maybe_parsed(row, "client_place_id")?,
     }))
 }
 
@@ -309,10 +313,10 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
             "INSERT INTO sessions (session_id, service_id, studio_id, series_id, series_on,
                room_id, starts_at, ends_at, local_on, local_time, capacity, online_capacity,
                state, changed_fields, appointment_option_id, place, version, standing_id,
-               standing_on)
+               standing_on, client_place_id)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
                coalesce((SELECT place FROM appointment_options WHERE appointment_option_id = ?15),
-                 'studio'), ?16, ?17, ?18)",
+                 'studio'), ?16, ?17, ?18, ?19)",
             &[
                 new.id.as_str().into(),
                 new.service.as_str().into(),
@@ -332,6 +336,11 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
                 i64::from(new.version).into(),
                 id_of(standing.map(|standing| &standing.id)),
                 standing.map_or(SqlValue::Null, |standing| text(standing.day)),
+                id_of(
+                    new.private
+                        .as_ref()
+                        .and_then(|private| private.home.as_ref()),
+                ),
             ],
         )?;
         self.hold(new)
