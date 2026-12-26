@@ -120,7 +120,7 @@ impl Command for StartCheckout {
         name: "start_checkout",
         path: "/api/v1/checkout/start",
         title: "Start to buy",
-        description: "Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.",
+        description: "Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -206,7 +206,7 @@ impl Query for GetCardForm {
         name: "get_card_form",
         path: "/api/v1/checkout/card-form",
         title: "The form to pay in",
-        description: "What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere.",
+        description: "What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere. For a membership the form also keeps the card, as `start_checkout` says.",
         from: CalledFrom::OwnPages,
         scope: None,
     };

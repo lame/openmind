@@ -18365,7 +18365,7 @@
     },
     "/api/v1/checkout/card-form": {
       "get": {
-        "description": "What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere.",
+        "description": "What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere. For a membership the form also keeps the card, as `start_checkout` says.",
         "operationId": "get_card_form",
         "parameters": [
           {
@@ -18515,7 +18515,7 @@
     },
     "/api/v1/checkout/start": {
       "post": {
-        "description": "Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.",
+        "description": "Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
         "operationId": "start_checkout",
         "parameters": [
           {
@@ -25211,7 +25211,7 @@
     },
     "/api/v1/payment-methods/remove": {
       "post": {
-        "description": "Forgets a card of the caller, here and at Stripe. If memberships were charged to it, the card that was saved last takes its place. Without another one, their bills wait until they are paid in another way.",
+        "description": "Forgets a card of the caller, here and at Stripe. If memberships were charged to it, the card that was saved last takes its place, and a bill that failed before is charged to that one at once. Without another one, their bills wait until they are paid in another way.",
         "operationId": "remove_my_card",
         "parameters": [
           {
@@ -25266,7 +25266,7 @@
     },
     "/api/v1/payment-methods/use": {
       "post": {
-        "description": "From now on the memberships that the caller pays for are charged to this card.",
+        "description": "From now on the memberships that the caller pays for there are charged to this card. A bill that failed with the card before is charged to it at once.",
         "operationId": "use_my_card",
         "parameters": [
           {

@@ -77,11 +77,17 @@ pub enum Notice {
 pub enum CardNews {
     /// It is tried again.
     Declined,
+    /// It is not tried again.
+    DeclinedTooOften,
     DeclinedForGood,
     /// The bank wants them to confirm it.
     BankAsks,
+    /// There is a bill, and no card to charge it to.
+    NoCard,
     /// Nobody paid in time, with or without a card.
     StandsStill,
+    /// Nobody paid in time, and they were leaving.
+    EndedUnpaid,
 }
 
 impl Effect {

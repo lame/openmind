@@ -22,7 +22,7 @@ use super::*;
 use crate::saved_cards::ListMyCards;
 
 /// Bo joined with a card on January 5th, and pays $100 each month.
-fn club() -> Shop {
+pub(super) fn club() -> Shop {
     let office = shop();
     let month = office.sells(&membership());
     office.studio.script(
@@ -38,15 +38,16 @@ fn club() -> Shop {
 
 impl Shop {
     /// Ten in the morning of that day, and ten minutes later. The jobs run once.
-    fn on(&self, day: &str) {
+    pub(super) fn on(&self, day: &str) {
         let at: Timestamp = format!("{day}T15:00:00Z").parse().unwrap();
         let clock = &self.till.clock;
         clock.pass(at.duration_since(clock.now()));
         self.jobs();
+        assert_eq!(self.held(), 0);
         self.waits(minutes(10));
     }
 
-    fn jobs(&self) {
+    pub(super) fn jobs(&self) {
         let studio = &self.till.office.studio;
         let ask = Ask {
             now: self.till.clock.now(),
@@ -56,30 +57,34 @@ impl Shop {
         assert!(crate::jobs::run_due(&studio.store, &ask).is_ok());
         let faults = "SELECT count(*) AS n FROM jobs WHERE faults_in_a_row > 0";
         assert_eq!(studio.count(faults), 0);
-        let held = "SELECT count(*) AS n FROM memberships WHERE billing_hold IS NOT NULL";
-        assert_eq!(studio.count(held), 0);
     }
 
-    fn member(&self) -> MembershipInfo {
+    /// How many memberships wait for a person to look at them.
+    pub(super) fn held(&self) -> i64 {
+        let held = "SELECT count(*) AS n FROM memberships WHERE billing_hold IS NOT NULL";
+        self.till.office.studio.count(held)
+    }
+
+    pub(super) fn member(&self) -> MembershipInfo {
         let all: Memberships = read(self.till.asks::<ListMyMemberships>(BO, ""));
         all.items.into_iter().next().unwrap()
     }
 
-    fn owes(&self) -> OwedPeriod {
+    pub(super) fn owes(&self) -> OwedPeriod {
         self.member().owed.into_iter().next().unwrap()
     }
 
-    fn cards(&self) -> Vec<SavedCard> {
+    pub(super) fn cards(&self) -> Vec<SavedCard> {
         read::<SavedCards>(self.till.asks::<ListMyCards>(BO, "")).items
     }
 
-    fn checks_cards(&self) -> Vec<SavedCard> {
+    pub(super) fn checks_cards(&self) -> Vec<SavedCard> {
         let check = CheckMyCards { studio_id: id(1) };
         read::<SavedCards>(self.till.act(BO, &check)).items
     }
 
     /// Bo fills in the form to save another card.
-    fn saves_another(&self) {
+    pub(super) fn saves_another(&self) {
         let form: SaveCardForm = read(
             self.till
                 .asks::<GetSaveCardForm>(BO, &format!("studio_id={}", self.studio())),
@@ -88,31 +93,31 @@ impl Shop {
         self.till.stripe.saves_card("cus_000");
     }
 
-    fn studio(&self) -> String {
+    pub(super) fn studio(&self) -> String {
         self.wants().studio_id.to_string()
     }
 
-    fn pays(&self, order_id: &Id<Order>) -> Outcome {
+    pub(super) fn pays(&self, order_id: &Id<Order>) -> Outcome {
         let order_id = order_id.clone();
         self.till.act(BO, &PayMyBill { order_id })
     }
 
     /// How many letters begin like this.
-    fn letters(&self, about: &str) -> usize {
+    pub(super) fn letters(&self, about: &str) -> usize {
         let sent = self.till.mail.sent.borrow();
         sent.iter()
             .filter(|one| one.subject.ends_with(about))
             .count()
     }
 
-    fn tries(&self) -> i64 {
+    pub(super) fn tries(&self) -> i64 {
         let tries = "SELECT count(*) AS n FROM saved_card_payments";
         self.till.office.studio.count(tries)
     }
 }
 
-const DECLINED: &str = "Your card was declined";
-const STANDS_STILL: &str = "Your membership is on hold";
+pub(super) const DECLINED: &str = "Your card was declined";
+pub(super) const STANDS_STILL: &str = "Your membership is on hold";
 
 #[test]
 fn a_membership_is_charged_each_month_to_the_card_it_began_with() {
@@ -162,7 +167,7 @@ fn an_empty_card_is_tried_five_times_in_a_week() {
     shop.jobs();
     shop.till.works();
     assert_eq!(shop.member().state, MembershipState::PastDue);
-    assert_eq!((shop.letters(DECLINED), shop.letters(STANDS_STILL)), (5, 1));
+    assert_eq!((shop.letters(DECLINED), shop.letters(STANDS_STILL)), (4, 1));
     shop.on("2027-02-20");
     assert_eq!((shop.tries(), shop.till.stripe.paid()), (5, 1));
 }

@@ -1,6 +1,5 @@
 //! Payments that go through a provider. They stand in one table with those that do not, such as cash.
 
-use jiff::Timestamp;
 use openmind_core::id::{Id, Merchant, Order, Payment, Person};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::payments::ProviderPayment;
@@ -86,16 +85,6 @@ impl<S: Sql> CardPaymentRepo for SqlRepos<'_, S> {
             &[order.as_str().into()],
             payment,
         )?))
-    }
-
-    fn first_charged(&self, order: &Id<Order>) -> Result<Option<Timestamp>, DbFault> {
-        let found = self.0.rows(
-            "SELECT created_at FROM payments JOIN saved_card_payments USING (payment_id)
-             WHERE order_id = ? ORDER BY attempt LIMIT 1",
-            &[order.as_str().into()],
-            |row| time(row, "created_at"),
-        )?;
-        Ok(first(found))
     }
 
     fn by_provider(

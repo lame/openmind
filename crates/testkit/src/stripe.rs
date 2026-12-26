@@ -312,6 +312,13 @@ impl FakeStripe {
         cards.iter().filter(|card| card.customer.is_some()).count()
     }
 
+    /// Someone took every card away at Stripe itself.
+    pub fn forgets_cards(&self) {
+        for card in self.cards.borrow_mut().iter_mut() {
+            card.customer = None;
+        }
+    }
+
     /// How many people it knows.
     pub fn customers(&self) -> usize {
         self.customers.borrow().len()
@@ -716,9 +723,14 @@ impl FakeStripe {
 
     fn get(&self, steps: &[&str], query: &Fields) -> Outcome {
         match steps {
-            ["payment_intents" | "refunds" | "customers" | "balance_transactions"]
-                if query.get("limit").as_deref() == Some("1") =>
-            {
+            [
+                "payment_intents"
+                | "refunds"
+                | "customers"
+                | "payment_methods"
+                | "setup_intents"
+                | "balance_transactions",
+            ] if query.get("limit").as_deref() == Some("1") => {
                 Ok(json!({ "object": "list", "data": [{}], "has_more": true }))
             }
             ["payment_intents"] => self.list_sales(query),
@@ -739,7 +751,7 @@ impl FakeStripe {
         let address = address.ok_or_else(missing)?;
         let (path, query) = address.split_once('?').unwrap_or((address, ""));
         let steps: Vec<_> = path.split('/').collect();
-        let named = |name: &String| steps.first() == Some(&name.as_str());
+        let named = |name: &String| steps.contains(&name.as_str());
         if self.closed.borrow().iter().any(named) {
             return Err(refusal(403, "more_permissions_required"));
         }

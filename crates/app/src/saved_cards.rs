@@ -19,7 +19,7 @@ use openmind_ports::payments::{
     MethodKind, MethodSeen, PaymentAccounts, Payments, ProviderCustomer,
 };
 use openmind_ports::repos::connections::AccountRow;
-use openmind_ports::repos::saved_cards::{Payer, SavedCardRow};
+use openmind_ports::repos::saved_cards::{CardState, Payer, SavedCardRow};
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 use schemars::JsonSchema;
@@ -27,17 +27,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
 use crate::card_accounts::{account_of, open};
-use crate::checkout::follow::plan;
+use crate::checkout::follow::{outcome, plan};
 use crate::effects::Outside;
 use crate::memberships::charge::with_new_card;
 
 /// When we look by ourselves which card was saved, if the page never told us.
 const LOOKS_AFTER: SignedDuration = SignedDuration::from_mins(15);
+/// When a card was not in the list any more, though it may be new.
+const LOOKS_ONCE_MORE: SignedDuration = SignedDuration::from_mins(1);
 
 /// Those they can pay with at a merchant, the newest first.
 fn usable(payer: &Payer, repos: &dyn Repos) -> Result<Vec<SavedCardRow>, DbFault> {
     let mut cards = repos.saved_cards().of(&payer.person)?;
-    cards.retain(|card| card.is_usable && card.payer == *payer);
+    cards.retain(|card| card.is_usable() && card.payer == *payer);
     Ok(cards)
 }
 
@@ -73,17 +75,20 @@ fn put_in_use(chosen: &SavedCardRow, repos: &dyn Repos) -> Result<(), DbFault> {
     })
 }
 
-fn stop_using(mut card: SavedCardRow, repos: &dyn Repos) -> Result<(), DbFault> {
-    card.is_usable = false;
+fn stop_using(mut card: SavedCardRow, state: CardState, repos: &dyn Repos) -> Result<(), DbFault> {
+    card.state = state;
     card.is_default = false;
     repos.saved_cards().change(&card)
 }
 
-/// The card that was saved last takes the place of one that is gone.
-fn fill_gap(payer: &Payer, repos: &dyn Repos) -> Result<(), DbFault> {
+/// The card that was saved last takes the place of one that is gone, and pays what failed with it.
+fn fill_gap(payer: &Payer, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let cards = usable(payer, repos)?;
     match cards.first() {
-        Some(newest) if !cards.iter().any(|card| card.is_default) => put_in_use(newest, repos),
+        Some(newest) if !cards.iter().any(|card| card.is_default) => {
+            put_in_use(newest, repos)?;
+            with_new_card(payer, repos, ask)
+        }
         Some(_) | None => Ok(()),
     }
 }
@@ -104,8 +109,53 @@ fn row_of(
         last4: seen.last4.clone(),
         expires: Some(format!("{year:04}-{month:02}")),
         is_default: false,
-        is_usable: true,
+        state: CardState::Usable,
     }))
+}
+
+/// Forgets the cards that Stripe no longer lists. The answer may be older than what we know, so we
+/// look once more.
+fn drop_missing(
+    known: &[SavedCardRow],
+    seen: &[MethodSeen],
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let is_missing = |card: &&SavedCardRow| {
+        card.is_usable() && !seen.iter().any(|one| one.method == card.known_as)
+    };
+    let mut payer = None;
+    for card in known.iter().filter(is_missing) {
+        stop_using(card.clone(), CardState::Gone, repos)?;
+        payer = Some(&card.payer);
+    }
+    match payer {
+        Some(payer) => plan_to_read(payer, after(ask.now, LOOKS_ONCE_MORE), repos, ask),
+        None => Ok(()),
+    }
+}
+
+/// Keeps a card that Stripe shows. `None`: we had it, or it is no card.
+fn keep(
+    payer: &Payer,
+    one: &MethodSeen,
+    known: &[SavedCardRow],
+    (repos, ask): (&dyn Repos, &Ask<'_>),
+) -> Result<Option<SavedCardRow>, DbFault> {
+    if let Some(card) = known.iter().find(|card| card.known_as == one.method) {
+        if card.state != CardState::Gone {
+            return Ok(None);
+        }
+        let mut card = card.clone();
+        card.state = CardState::Usable;
+        repos.saved_cards().change(&card)?;
+        return Ok(Some(card));
+    }
+    let card = row_of(payer, one, ask)?;
+    if let Some(card) = &card {
+        repos.saved_cards().add(card)?;
+    }
+    Ok(card)
 }
 
 /// Keeps what Stripe says about the cards of someone. A card that is new to us is the one they want
@@ -114,23 +164,13 @@ fn learn(payer: &Payer, seen: &[MethodSeen], repos: &dyn Repos, ask: &Ask<'_>) -
     // What was removed here stays removed, also when Stripe does not know yet.
     let mut known = repos.saved_cards().of(&payer.person)?;
     known.retain(|card| card.payer == *payer);
-    for card in known.iter().filter(|card| card.is_usable) {
-        if !seen.iter().any(|one| one.method == card.known_as) {
-            stop_using(card.clone(), repos)?;
-        }
-    }
+    drop_missing(&known, seen, repos, ask)?;
     let mut newest = None;
     for one in seen.iter().rev() {
-        if known.iter().any(|card| card.known_as == one.method) {
-            continue;
-        }
-        if let Some(card) = row_of(payer, one, ask)? {
-            repos.saved_cards().add(&card)?;
-            newest = Some(card);
-        }
+        newest = keep(payer, one, &known, (repos, ask))?.or(newest);
     }
     let Some(newest) = newest else {
-        return Ok(fill_gap(payer, repos)?);
+        return fill_gap(payer, repos, ask);
     };
     put_in_use(&newest, repos)?;
     with_new_card(payer, repos, ask)
@@ -286,7 +326,7 @@ pub async fn read_cards(
     };
     let seen = match seen(&*account, outside.store, payer).await? {
         Ok(seen) => seen,
-        Err(fault) => return Ok(Some(Written::Not(fault))),
+        Err(fault) => return Ok(Some(outcome(Some(&fault)))),
     };
     let ask = crate::checkout::follow::own_ask(outside);
     outside.store.change(&mut |repos| {
@@ -314,7 +354,8 @@ pub async fn remove(
     };
     Ok(Some(match account.remove_method(&card.known_as).await {
         Written::Not(fault) if fault.kind == FaultKind::NotFound => Written::Done(()),
-        other @ (Written::Done(()) | Written::Maybe(_) | Written::Not(_)) => other,
+        Written::Not(fault) => outcome(Some(&fault)),
+        other @ (Written::Done(()) | Written::Maybe(_)) => other,
     }))
 }
 
@@ -353,7 +394,7 @@ impl Query for GetSaveCardForm {
 
 fn all(repos: &dyn Repos, ask: &Ask<'_>) -> Result<SavedCards, Stop> {
     let cards = repos.saved_cards().of(ask.person()?)?.into_iter();
-    let items = cards.filter(|card| card.is_usable).map(shown).collect();
+    let items = cards.filter(SavedCardRow::is_usable).map(shown).collect();
     Ok(SavedCards { items })
 }
 
@@ -421,7 +462,7 @@ impl Query for ListMyCards {
 fn mine(id: &Id<PaymentMethod>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SavedCardRow, Stop> {
     let caller = ask.person()?;
     let card = repos.saved_cards().get(id)?;
-    let card = card.filter(|card| card.is_usable && card.payer.person == *caller);
+    let card = card.filter(|card| card.is_usable() && card.payer.person == *caller);
     Ok(card.ok_or(ProblemCode::NotFound)?)
 }
 
@@ -431,35 +472,7 @@ impl Command for UseMyCard {
         name: "use_my_card",
         path: "/api/v1/payment-methods/use",
         title: "Pay memberships with this card",
-        description: "From now on the memberships that the caller pays for are charged to this card.",
-        from: CalledFrom::OwnPages,
-        scope: None,
-    };
-    const RISK: Risk = Risk::Money;
-
-    fn example() -> Self {
-        Self {
-            card_id: Id::example(1),
-        }
-    }
-
-    fn needs(&self) -> Need {
-        Need::SignedIn
-    }
-
-    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        put_in_use(&mine(&self.card_id, repos, ask)?, repos)?;
-        Ok(Done {})
-    }
-}
-
-impl Command for RemoveMyCard {
-    type Done = Done;
-    const FACTS: Facts = Facts {
-        name: "remove_my_card",
-        path: "/api/v1/payment-methods/remove",
-        title: "Forget a card",
-        description: "Forgets a card of the caller, here and at Stripe. If memberships were charged to it, the card that was saved last takes its place. Without another one, their bills wait until they are paid in another way.",
+        description: "From now on the memberships that the caller pays for there are charged to this card. A bill that failed with the card before is charged to it at once.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -477,8 +490,40 @@ impl Command for RemoveMyCard {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let card = mine(&self.card_id, repos, ask)?;
-        stop_using(card.clone(), repos)?;
-        fill_gap(&card.payer, repos)?;
+        if !card.is_default {
+            put_in_use(&card, repos)?;
+            with_new_card(&card.payer, repos, ask)?;
+        }
+        Ok(Done {})
+    }
+}
+
+impl Command for RemoveMyCard {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "remove_my_card",
+        path: "/api/v1/payment-methods/remove",
+        title: "Forget a card",
+        description: "Forgets a card of the caller, here and at Stripe. If memberships were charged to it, the card that was saved last takes its place, and a bill that failed before is charged to that one at once. Without another one, their bills wait until they are paid in another way.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            card_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let card = mine(&self.card_id, repos, ask)?;
+        stop_using(card.clone(), CardState::Removed, repos)?;
+        fill_gap(&card.payer, repos, ask)?;
         let once = format!("remove-card:{}", card.id);
         let lane = format!("card:{}", card.id);
         plan(

@@ -3,7 +3,7 @@
 use openmind_core::id::{Id, Merchant, PaymentMethod, Person};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::payments::ProviderCustomer;
-use openmind_ports::repos::saved_cards::{Payer, SavedCardRepo, SavedCardRow};
+use openmind_ports::repos::saved_cards::{CardState, Payer, SavedCardRepo, SavedCardRow};
 
 use super::SqlRepos;
 use crate::columns::{first, parsed};
@@ -12,7 +12,7 @@ macro_rules! cards {
     ($rest:literal) => {
         concat!(
             "SELECT payment_method_id, person_id, merchant_id, provider_ref, brand, last4, expires,
-               is_default, state = 'usable' AS is_usable
+               is_default, state
              FROM payment_methods WHERE kind = 'card' AND ",
             $rest
         )
@@ -31,12 +31,26 @@ fn card(row: &dyn Row) -> Result<SavedCardRow, DbFault> {
         last4: row.text("last4")?,
         expires: row.maybe_text("expires")?,
         is_default: row.int("is_default")? != 0,
-        is_usable: row.int("is_usable")? != 0,
+        state: state_of(&row.text("state")?)?,
     })
 }
 
+fn state_of(word: &str) -> Result<CardState, DbFault> {
+    match word {
+        "usable" => Ok(CardState::Usable),
+        "expired" => Ok(CardState::Gone),
+        "removed" => Ok(CardState::Removed),
+        _ => Err(DbFault::Corrupt { column: "state" }),
+    }
+}
+
 fn state(card: &SavedCardRow) -> SqlValue {
-    if card.is_usable { "usable" } else { "removed" }.into()
+    match card.state {
+        CardState::Usable => "usable",
+        CardState::Gone => "expired",
+        CardState::Removed => "removed",
+    }
+    .into()
 }
 
 impl<S: Sql> SavedCardRepo for SqlRepos<'_, S> {
@@ -74,6 +88,17 @@ impl<S: Sql> SavedCardRepo for SqlRepos<'_, S> {
             &whose,
         )?;
         Ok(())
+    }
+
+    fn without_card(&self, merchant: &Id<Merchant>, most: u32) -> Result<Vec<Id<Person>>, DbFault> {
+        self.0.rows(
+            "SELECT person_id FROM payment_customers AS c WHERE merchant_id = ? AND NOT EXISTS (
+               SELECT 1 FROM payment_methods AS m WHERE m.person_id = c.person_id
+                 AND m.merchant_id = c.merchant_id AND m.state = 'usable')
+             LIMIT ?",
+            &[merchant.as_str().into(), i64::from(most).into()],
+            |row| parsed(row, "person_id"),
+        )
     }
 
     fn add(&self, new: &SavedCardRow) -> Result<(), DbFault> {

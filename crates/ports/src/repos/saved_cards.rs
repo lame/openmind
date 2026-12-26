@@ -12,6 +12,17 @@ pub struct Payer {
     pub merchant: Id<Merchant>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CardState {
+    Usable,
+    /// The provider no longer lists it. An old answer can say so of a new card, so it is usable
+    /// again as soon as the provider shows it.
+    Gone,
+    /// The person took it away here, so it never comes back. The row stays, because payments name
+    /// it.
+    Removed,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SavedCardRow {
     pub id: Id<PaymentMethod>,
@@ -24,8 +35,13 @@ pub struct SavedCardRow {
     pub expires: Option<String>,
     /// Memberships are charged to it.
     pub is_default: bool,
-    /// `false` once it is removed. It stays, because payments name it.
-    pub is_usable: bool,
+    pub state: CardState,
+}
+
+impl SavedCardRow {
+    pub fn is_usable(&self) -> bool {
+        self.state == CardState::Usable
+    }
 }
 
 pub trait SavedCardRepo {
@@ -34,6 +50,9 @@ pub trait SavedCardRepo {
     fn keep_customer(&self, payer: &Payer, customer: &ProviderCustomer) -> Result<(), DbFault>;
     /// The merchant has another account, which knows nobody and no card of the one before.
     fn forget_all(&self, merchant: &Id<Merchant>) -> Result<(), DbFault>;
+
+    /// Those that the provider knows and that have no usable card, so many of them.
+    fn without_card(&self, merchant: &Id<Merchant>, most: u32) -> Result<Vec<Id<Person>>, DbFault>;
 
     fn add(&self, card: &SavedCardRow) -> Result<(), DbFault>;
     /// Everything but whose it is, and what the provider calls it.

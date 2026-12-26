@@ -5,8 +5,10 @@ use openmind_contract::checkout::Checkout;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::saved_cards::PayMyBill;
 use openmind_core::access::Need;
-use openmind_core::id::{Id, PaymentMethod};
-use openmind_core::membership::{ChargeFailure, Retry, RetryPolicy, after_failure};
+use openmind_core::id::{Id, Merchant, PaymentMethod};
+use openmind_core::membership::{
+    ChargeFailure, MembershipEvent, MembershipState, Retry, RetryPolicy, after_failure,
+};
 use openmind_core::merchant::LiveMerchant;
 use openmind_core::order::OrderState;
 use openmind_core::payment::PaymentFailure;
@@ -19,19 +21,25 @@ use openmind_ports::repos::memberships::{MembershipRow, PeriodRow, PeriodState};
 use openmind_ports::repos::orders::{OrderRow, SoldThrough};
 use openmind_ports::repos::saved_cards::Payer;
 
+use super::job::hold;
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::card_accounts::account_of;
 use crate::checkout::{begin, shown};
 use crate::sales::seller;
-use crate::saved_cards::in_use;
+use crate::saved_cards::{in_use, plan_to_read};
 use crate::sign_in::tell;
 
 /// How long the money for a period may take. After it, the passes stand still.
-const WAITS_FOR_MONEY: SignedDuration = SignedDuration::from_hours(7 * 24);
+pub const WAITS_FOR_MONEY: SignedDuration = SignedDuration::from_hours(7 * 24);
 /// Someone who can still do something about it has at least this long.
 const AT_LEAST: SignedDuration = SignedDuration::from_hours(24);
 /// The studio's account does not work, or the person is paying just now.
 const LATER: SignedDuration = SignedDuration::from_hours(1);
+/// When a try is made again that never reached the bank.
+const NEXT_DAY: SignedDuration = SignedDuration::from_hours(24);
+/// How long after the bill it is not the member's fault that nothing could be charged. After it, the
+/// bill waits for its money like one without a card.
+const NOT_THEIR_FAULT: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 /// What a bill can be charged to now.
 enum Means {
@@ -48,19 +56,41 @@ pub fn payer_of(row: &MembershipRow) -> Payer {
     }
 }
 
-fn means(row: &MembershipRow, repos: &dyn Repos) -> Result<Means, DbFault> {
+fn takes_cards(row: &MembershipRow, repos: &dyn Repos) -> Result<bool, DbFault> {
     let account = account_of(&row.merchant, repos)?;
-    let card = in_use(&payer_of(row), repos)?;
-    Ok(match account.zip(card) {
-        Some((account, card)) if account.state.takes_cards() => Means::Card(card.id),
-        Some(_) => Means::Later,
-        None => Means::Nothing,
+    Ok(account.is_some_and(|account| account.state.takes_cards()))
+}
+
+fn is_too_late(order: &OrderRow, ask: &Ask<'_>) -> bool {
+    after(order.created_at, NOT_THEIR_FAULT) <= ask.now
+}
+
+fn means(
+    row: &MembershipRow,
+    order: &OrderRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Means, DbFault> {
+    let Some(card) = in_use(&payer_of(row), repos)? else {
+        return Ok(Means::Nothing);
+    };
+    Ok(if takes_cards(row, repos)? {
+        Means::Card(card.id)
+    } else if is_too_late(order, ask) {
+        Means::Nothing
+    } else {
+        Means::Later
     })
 }
 
-/// Until when it may still be paid in another way, such as at the desk.
-fn waits_until(since: Timestamp, least: SignedDuration, now: Timestamp) -> Timestamp {
-    after(since, WAITS_FOR_MONEY).max(after(now, least))
+/// Until when a bill that no card can pay waits for its money. Whoever hears of it only now has the
+/// whole week.
+fn waits_until(period: &PeriodRow, order: &OrderRow, now: Timestamp) -> Timestamp {
+    if period.tries == 0 {
+        after(now, WAITS_FOR_MONEY)
+    } else {
+        after(order.created_at, WAITS_FOR_MONEY).max(after(now, AT_LEAST))
+    }
 }
 
 /// Charges a period that is owed, or notes what it waits for.
@@ -80,17 +110,20 @@ pub fn charge(
     let means = if is_paying {
         Means::Later
     } else {
-        means(row, repos)?
+        means(row, &order, repos, ask)?
     };
     (period.state, period.next_try_at) = match means {
         Means::Card(card) => {
             begin(&order, number_after(last.as_ref()), Some(card), repos, ask)?;
-            period.tries = period.tries.saturating_add(1);
             (PeriodState::Retrying, None)
         }
         Means::Later => (PeriodState::Retrying, Some(after(ask.now, LATER))),
         Means::Nothing => {
-            let until = waits_until(order.created_at, AT_LEAST, ask.now);
+            // Where no card can be taken, they pay as they always do.
+            if takes_cards(row, repos)? {
+                tell(&row.payer, Notice::Card(CardNews::NoCard), repos, ask)?;
+            }
+            let until = waits_until(&period, &order, ask.now);
             (PeriodState::Due, Some(until))
         }
     };
@@ -101,6 +134,23 @@ fn number_after(last: Option<&CardPaymentRow>) -> u32 {
     last.map_or(1, |last| last.attempt.saturating_add(1))
 }
 
+/// The period that an order is the bill of.
+fn period_of(order: &OrderRow, repos: &dyn Repos) -> Result<Option<PeriodRow>, Stop> {
+    let lines = repos.orders().lines(&order.id)?;
+    let line = lines.first().ok_or(ProblemCode::NotFound)?;
+    Ok(repos.memberships().period_of(&line.line.id)?)
+}
+
+/// A no of the bank, and what the person hears of it. Anything else never came to the bank.
+fn decline(failure: Option<PaymentFailure>) -> Option<(ChargeFailure, CardNews)> {
+    match failure? {
+        PaymentFailure::Declined => Some((ChargeFailure::MayPass, CardNews::Declined)),
+        PaymentFailure::DeclinedForGood => Some((ChargeFailure::Final, CardNews::DeclinedForGood)),
+        PaymentFailure::NeedsPerson => Some((ChargeFailure::MayPass, CardNews::BankAsks)),
+        PaymentFailure::NotTaken | PaymentFailure::GivenUp | PaymentFailure::SentBack => None,
+    }
+}
+
 /// No money came from a try, and none can come from it any more.
 pub fn failed(
     payment: &CardPaymentRow,
@@ -108,60 +158,140 @@ pub fn failed(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let lines = repos.orders().lines(&order.id)?;
-    let line = lines.first().ok_or(ProblemCode::NotFound)?;
-    let period = repos.memberships().period_of(&line.line.id)?;
+    let period = period_of(order, repos)?;
     let Some(mut period) = period.filter(|period| period.state == PeriodState::Retrying) else {
         return Ok(());
     };
-    let failure = match payment.failure {
-        Some(PaymentFailure::DeclinedForGood) => ChargeFailure::Final,
-        Some(_) | None => ChargeFailure::MayPass,
+    let row = repos.memberships().get(&period.membership)?;
+    let row = row.ok_or(ProblemCode::NotFound)?;
+    let decline = decline(payment.failure);
+    if decline.is_some() {
+        period.tries = period.tries.saturating_add(1);
+    } else {
+        // Perhaps Stripe no longer has the card.
+        plan_to_read(&payer_of(&row), ask.now, repos, ask)?;
+    }
+    if has_another(payment, &row, repos)? {
+        return charge(&row, period, repos, ask);
+    }
+    if let Some(decline) = decline {
+        return declined(&row, period, (decline, payment.created_at), repos, ask);
+    }
+    (period.state, period.next_try_at) = if is_too_late(order, ask) {
+        let until = waits_until(&period, order, ask.now);
+        (PeriodState::Due, Some(until))
+    } else {
+        (PeriodState::Retrying, Some(after(ask.now, NEXT_DAY)))
     };
-    // Not from the bill on: the studio's account may not have worked for days.
-    let first = repos.card_payments().first_charged(&order.id)?;
-    let first = first.unwrap_or(payment.created_at);
-    let next = after_failure(&RetryPolicy::default(), failure, first, period.tries);
-    (period.state, period.next_try_at) = match next {
+    Ok(repos.memberships().change_period(&period)?)
+}
+
+/// Whether they chose another card while this try came to its end.
+fn has_another(
+    payment: &CardPaymentRow,
+    row: &MembershipRow,
+    repos: &dyn Repos,
+) -> Result<bool, DbFault> {
+    let card = in_use(&payer_of(row), repos)?;
+    let is_other = card.is_some_and(|card| Some(&card.id) != payment.card.as_ref());
+    Ok(is_other && is_live(&row.merchant, repos)?)
+}
+
+/// Notes when it is tried again, and tells the person.
+fn declined(
+    row: &MembershipRow,
+    mut period: PeriodRow,
+    ((failure, news), tried_at): ((ChargeFailure, CardNews), Timestamp),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let policy = RetryPolicy::default();
+    let after_this = |failure| after_failure(&policy, failure, tried_at, period.tries);
+    let is_last = after_this(ChargeFailure::MayPass) == Retry::GiveUp;
+    (period.state, period.next_try_at) = match after_this(failure) {
         Retry::At(at) => (PeriodState::Retrying, Some(at.max(after(ask.now, LATER)))),
+        Retry::GiveUp if is_last => (PeriodState::Due, Some(ask.now)),
         Retry::GiveUp => {
-            let until = waits_until(first, SignedDuration::ZERO, ask.now);
-            (PeriodState::Due, Some(until))
+            let until = after(tried_at, WAITS_FOR_MONEY);
+            (PeriodState::Due, Some(until.max(ask.now)))
         }
     };
     repos.memberships().change_period(&period)?;
-    if let (Some(news), Some(payer)) = (payment.failure.and_then(news_of), &order.buyer) {
-        tell(payer, Notice::Card(news), repos, ask)?;
+    // The letter that it stands still, or has ended, comes right after the last try.
+    if is_last && row.state.next(MembershipEvent::TriesUsedUp).is_ok() {
+        return Ok(());
     }
+    let news = if is_last && news == CardNews::Declined {
+        CardNews::DeclinedTooOften
+    } else {
+        news
+    };
+    Ok(tell(&row.payer, Notice::Card(news), repos, ask)?)
+}
+
+/// It may have been paid without our knowing, or could not be given what was paid for it. A person
+/// looks at it, and until then nothing is charged.
+pub fn ask_staff(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let Some(mut period) = period_of(order, repos)? else {
+        return Ok(());
+    };
+    if period.state == PeriodState::Retrying {
+        period.state = PeriodState::Due;
+    }
+    period.next_try_at = None;
+    repos.memberships().change_period(&period)?;
+    hold(&period.membership, repos, ask)?;
     Ok(())
 }
 
-/// What the person can do something about.
-fn news_of(failure: PaymentFailure) -> Option<CardNews> {
-    match failure {
-        PaymentFailure::Declined => Some(CardNews::Declined),
-        PaymentFailure::DeclinedForGood => Some(CardNews::DeclinedForGood),
-        PaymentFailure::NeedsPerson => Some(CardNews::BankAsks),
-        PaymentFailure::NotTaken | PaymentFailure::GivenUp | PaymentFailure::SentBack => None,
+fn is_live(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<bool, DbFault> {
+    let mut merchants = repos.books().merchants()?.into_iter();
+    let merchant = merchants.find(|one| one.id == *merchant);
+    let live = merchant.and_then(|one| LiveMerchant::check(one.id, one.zone, one.state));
+    Ok(live.is_some())
+}
+
+/// Whether a card failed to pay this, and `card` was not the last one that did.
+fn failed_with_another(
+    period: &PeriodRow,
+    card: &Id<PaymentMethod>,
+    repos: &dyn Repos,
+) -> Result<bool, DbFault> {
+    let Some(bill) = &period.bill else {
+        return Ok(false);
+    };
+    let Some(last) = repos.card_payments().last_of(&bill.order)? else {
+        return Ok(false);
+    };
+    let is_same = last.card.as_ref() == Some(card) && decline(last.failure).is_some();
+    Ok(!is_same && (last.card.is_some() || period.tries > 0))
+}
+
+/// What is still to be paid with a card, also after it was given up. Who left is not charged again
+/// for what was given up.
+fn is_chargeable(row: &MembershipRow, period: &PeriodRow) -> bool {
+    match period.state {
+        PeriodState::Due | PeriodState::Retrying => period.next_try_at.is_some(),
+        PeriodState::Uncollected => row.state != MembershipState::Ended,
+        PeriodState::Paid | PeriodState::Waived => false,
     }
 }
 
-/// Someone saved another card. What failed with the one before is charged to it, and what was never
+/// Another card is in use. What failed with the one before is charged to it, and what was never
 /// charged to a card waits as it did.
 pub fn with_new_card(payer: &Payer, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    let mut merchants = repos.books().merchants()?.into_iter();
-    let merchant = merchants.find(|one| one.id == payer.merchant);
-    let live = merchant.and_then(|one| LiveMerchant::check(one.id, one.zone, one.state));
-    if live.is_none() {
+    let Some(card) = in_use(payer, repos)? else {
+        return Ok(());
+    };
+    if !is_live(&payer.merchant, repos)? {
         return Ok(());
     }
     for row in repos.memberships().of(&payer.person)? {
-        if payer_of(&row) != *payer {
+        if payer_of(&row) != *payer || row.hold.is_some() {
             continue;
         }
         for period in repos.memberships().periods(&row.id)? {
-            let is_owed = matches!(period.state, PeriodState::Due | PeriodState::Retrying);
-            if is_owed && period.tries > 0 && period.next_try_at.is_some() {
+            if is_chargeable(&row, &period) && failed_with_another(&period, &card.id, repos)? {
                 charge(&row, period, repos, ask)?;
             }
         }

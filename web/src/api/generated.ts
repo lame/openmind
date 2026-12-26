@@ -1289,7 +1289,7 @@ export interface paths {
         };
         /**
          * The form to pay in
-         * @description What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere.
+         * @description What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere. For a membership the form also keeps the card, as `start_checkout` says.
          */
         readonly get: operations["get_card_form"];
         readonly put?: never;
@@ -1351,7 +1351,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Start to buy
-         * @description Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.
+         * @description Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.
          */
         readonly post: operations["start_checkout"];
         readonly delete?: never;
@@ -3851,7 +3851,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Forget a card
-         * @description Forgets a card of the caller, here and at Stripe. If memberships were charged to it, the card that was saved last takes its place. Without another one, their bills wait until they are paid in another way.
+         * @description Forgets a card of the caller, here and at Stripe. If memberships were charged to it, the card that was saved last takes its place, and a bill that failed before is charged to that one at once. Without another one, their bills wait until they are paid in another way.
          */
         readonly post: operations["remove_my_card"];
         readonly delete?: never;
@@ -3871,7 +3871,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay memberships with this card
-         * @description From now on the memberships that the caller pays for are charged to this card.
+         * @description From now on the memberships that the caller pays for there are charged to this card. A bill that failed with the card before is charged to it at once.
          */
         readonly post: operations["use_my_card"];
         readonly delete?: never;

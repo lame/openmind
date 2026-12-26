@@ -9,6 +9,7 @@ use openmind_core::membership::{
 use openmind_core::merchant::{KeepsBooks, LiveMerchant};
 use openmind_core::money::Cents;
 use openmind_core::pass::PassState;
+use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{CardNews, Notice};
 use openmind_ports::repos::memberships::{
@@ -16,7 +17,7 @@ use openmind_ports::repos::memberships::{
 };
 use openmind_ports::repos::{DomainEvent, Ending, MembershipChange, Repos, Store};
 
-use super::charge::charge;
+use super::charge::{WAITS_FOR_MONEY, charge};
 use super::leave::{Debts, Held, end_now};
 use super::period::{bill, last_period, note, period, rhythm, save, set_passes};
 use super::{Work, earning, freeze};
@@ -51,7 +52,7 @@ fn due(
     Ok((all, is_full))
 }
 
-fn hold(id: &Id<Membership>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Ending, DbFault> {
+pub fn hold(id: &Id<Membership>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Ending, DbFault> {
     if repos.memberships().hold(id)? {
         let membership = id.clone();
         let what = MembershipChange::Held;
@@ -201,11 +202,23 @@ fn pass_over(
     save(row, repos)
 }
 
+/// The bills that waited for a person wait for their money again.
+fn wait_again(row: &MembershipRow, work: &Work<'_>) -> Result<(), Stop> {
+    for mut period in work.repos.memberships().periods(&row.id)? {
+        if period.state == PeriodState::Due && period.next_try_at.is_none() {
+            period.next_try_at = Some(after(work.ask.now, WAITS_FOR_MONEY));
+            work.repos.memberships().change_period(&period)?;
+        }
+    }
+    Ok(())
+}
+
 /// A person looked at it: what is over is not charged, and billing goes on with today.
 pub fn go_on(row: &mut MembershipRow, work: &Work<'_>) -> Result<(), Stop> {
     let today = work.books.zone().day(work.ask.now);
     row.hold = None;
     save(row, work.repos)?;
+    wait_again(row, work)?;
     loop {
         let days = rhythm(row).period(row.next_bill_on);
         if days.until > today || days.count() == 0 {
@@ -216,8 +229,8 @@ pub fn go_on(row: &mut MembershipRow, work: &Work<'_>) -> Result<(), Stop> {
     bring_to_today(row, work)
 }
 
-/// Charges what is to be tried again, and notes which periods nobody paid in time. Then its passes stand still, or it ends if the member
-/// was leaving.
+/// Charges what is to be tried again, and notes which periods nobody paid in time. Then its passes
+/// stand still, or it ends if the member was leaving.
 fn stop_waiting(row: &mut MembershipRow, work: &Work<'_>) -> Result<(), Stop> {
     let Work { repos, ask, .. } = *work;
     let mut is_late = false;
@@ -238,7 +251,15 @@ fn stop_waiting(row: &mut MembershipRow, work: &Work<'_>) -> Result<(), Stop> {
         return Ok(());
     }
     match row.state.next(MembershipEvent::TriesUsedUp) {
-        Ok(MembershipState::Ended) => end_now(row, None, (Held::Ignore, Debts::Stay), work),
+        Ok(MembershipState::Ended) => {
+            end_now(row, None, (Held::Ignore, Debts::Stay), work)?;
+            Ok(tell(
+                &row.payer,
+                Notice::Card(CardNews::EndedUnpaid),
+                repos,
+                ask,
+            )?)
+        }
         Ok(next) => {
             row.state = next;
             save(row, repos)?;

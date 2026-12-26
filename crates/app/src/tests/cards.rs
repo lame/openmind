@@ -25,6 +25,7 @@ use openmind_testkit::stripe::{FakeStripe, Mishap};
 
 mod buying;
 mod courses;
+mod failing;
 mod giving_back;
 mod saved;
 mod unused;

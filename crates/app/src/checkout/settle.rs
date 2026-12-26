@@ -127,6 +127,8 @@ pub fn ends(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result
     }
     if order.through == SoldThrough::Web {
         moves(&mut order, OrderEvent::GivenUp, repos)?;
+    } else if row.failure == Some(PaymentFailure::SentBack) {
+        charge::ask_staff(&order, repos, ask)?;
     } else if row.card.is_some() {
         charge::failed(&row, &order, repos, ask)?;
     }
@@ -134,11 +136,19 @@ pub fn ends(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result
 }
 
 /// We can no longer ask about it, because the account goes. If it took money after all, that shows
-/// at the provider.
+/// at the provider only. So a bill is not charged again before a person looked there.
 pub fn let_go(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let was_declined = row.card.is_some() && row.state == PaymentState::NeedsClient;
     row.state = PaymentState::Failed;
-    row.failure = Some(PaymentFailure::NotTaken);
-    ends(row, repos, ask)
+    row.failure = row.failure.or(Some(PaymentFailure::NotTaken));
+    let order = order_of(&row, repos)?;
+    let is_open_bill =
+        order.through == SoldThrough::Billing && order.state == OrderState::AwaitingPayment;
+    ends(row, repos, ask)?;
+    if is_open_bill && !was_declined {
+        charge::ask_staff(&order, repos, ask)?;
+    }
+    Ok(())
 }
 
 fn order_of(row: &CardPaymentRow, repos: &dyn Repos) -> Result<OrderRow, Stop> {

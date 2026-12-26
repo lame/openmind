@@ -65,55 +65,93 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
 /// About the card that a membership is charged to.
 fn card_news(locale: &Locale, company: &str, news: CardNews) -> Letter {
     let (subject, text) = match language(locale) {
-        Language::English => match news {
-            CardNews::Declined => (
-                "Your card was declined",
-                "We could not charge your card for your membership. We will try it again in the next \
-                 days, so there may be nothing to do. You can also sign in and pay with another card.",
-            ),
-            CardNews::DeclinedForGood => (
-                "Your card no longer works",
-                "We could not charge your card for your membership, and your bank says that it will \
-                 not work again. Please sign in and pay with another card.",
-            ),
-            CardNews::BankAsks => (
-                "Your bank wants you to confirm a payment",
-                "We could not charge your card for your membership, because your bank wants to hear \
-                 from you first. Please sign in and pay there.",
-            ),
-            CardNews::StandsStill => (
-                "Your membership is on hold",
-                "Your membership is not paid, so you cannot book with it for now. Sign in and pay, \
-                 or ask the studio. Then it goes on at once.",
-            ),
-        },
-        Language::Spanish => match news {
-            CardNews::Declined => (
-                "Tu tarjeta fue rechazada",
-                "No pudimos cobrar tu membresía a tu tarjeta. Lo intentaremos de nuevo en los \
-                 próximos días, así que quizá no tengas que hacer nada. También puedes entrar y \
-                 pagar con otra tarjeta.",
-            ),
-            CardNews::DeclinedForGood => (
-                "Tu tarjeta ya no funciona",
-                "No pudimos cobrar tu membresía a tu tarjeta, y tu banco dice que no volverá a \
-                 funcionar. Entra y paga con otra tarjeta, por favor.",
-            ),
-            CardNews::BankAsks => (
-                "Tu banco quiere que confirmes un pago",
-                "No pudimos cobrar tu membresía a tu tarjeta, porque tu banco quiere que lo confirmes \
-                 antes. Entra y paga allí, por favor.",
-            ),
-            CardNews::StandsStill => (
-                "Tu membresía está en pausa",
-                "Tu membresía no está pagada, así que por ahora no puedes reservar con ella. Entra y \
-                 paga, o pregunta en el estudio. Después sigue de inmediato.",
-            ),
-        },
+        Language::English => card_news_in_english(news),
+        Language::Spanish => card_news_in_spanish(news),
     };
     Letter {
         subject: format!("{company}: {subject}"),
         text: format!("{text}\n\n{company}\n"),
+    }
+}
+
+fn card_news_in_english(news: CardNews) -> (&'static str, &'static str) {
+    match news {
+        CardNews::Declined => (
+            "Your card was declined",
+            "We could not charge your card for your membership. We will try it again in the next \
+                 days, so there may be nothing to do. You can also sign in and pay with another card.",
+        ),
+        CardNews::DeclinedTooOften => (
+            "Your card was declined",
+            "We could not charge your card for your membership, and we will not try it again. \
+                 Please sign in and pay with another card.",
+        ),
+        CardNews::DeclinedForGood => (
+            "Your card no longer works",
+            "We could not charge your card for your membership, and your bank says that it will \
+                 not work again. Please sign in and pay with another card.",
+        ),
+        CardNews::BankAsks => (
+            "Your bank wants you to confirm a payment",
+            "We could not charge your card for your membership, because your bank wants to hear \
+                 from you first. Please sign in and pay there.",
+        ),
+        CardNews::NoCard => (
+            "Your membership is due",
+            "A new period of your membership has begun, and we have no card to charge it to. \
+                 Please sign in and pay within a week, or pay at the studio.",
+        ),
+        CardNews::EndedUnpaid => (
+            "Your membership has ended with an open bill",
+            "Your membership has ended, and its last bill is not paid yet. Please sign in and \
+                 pay it, or ask the studio.",
+        ),
+        CardNews::StandsStill => (
+            "Your membership is on hold",
+            "Your membership is not paid, so you cannot book with it for now. Sign in and pay, \
+                 or ask the studio. Then it goes on at once.",
+        ),
+    }
+}
+
+fn card_news_in_spanish(news: CardNews) -> (&'static str, &'static str) {
+    match news {
+        CardNews::Declined => (
+            "Tu tarjeta fue rechazada",
+            "No pudimos cobrar tu membresía a tu tarjeta. Lo intentaremos de nuevo en los \
+                 próximos días, así que quizá no tengas que hacer nada. También puedes entrar y \
+                 pagar con otra tarjeta.",
+        ),
+        CardNews::DeclinedTooOften => (
+            "Tu tarjeta fue rechazada",
+            "No pudimos cobrar tu membresía a tu tarjeta, y no lo intentaremos de nuevo. Entra y \
+                 paga con otra tarjeta, por favor.",
+        ),
+        CardNews::DeclinedForGood => (
+            "Tu tarjeta ya no funciona",
+            "No pudimos cobrar tu membresía a tu tarjeta, y tu banco dice que no volverá a \
+                 funcionar. Entra y paga con otra tarjeta, por favor.",
+        ),
+        CardNews::BankAsks => (
+            "Tu banco quiere que confirmes un pago",
+            "No pudimos cobrar tu membresía a tu tarjeta, porque tu banco quiere que lo confirmes \
+                 antes. Entra y paga allí, por favor.",
+        ),
+        CardNews::NoCard => (
+            "Tu membresía está por pagar",
+            "Empezó un nuevo período de tu membresía y no tenemos una tarjeta para cobrarlo. \
+                 Entra y paga en el plazo de una semana, o paga en el estudio.",
+        ),
+        CardNews::EndedUnpaid => (
+            "Tu membresía terminó con una cuenta por pagar",
+            "Tu membresía terminó y su última cuenta aún no está pagada. Entra y págala, o \
+                 pregunta en el estudio.",
+        ),
+        CardNews::StandsStill => (
+            "Tu membresía está en pausa",
+            "Tu membresía no está pagada, así que por ahora no puedes reservar con ella. Entra y \
+                 paga, o pregunta en el estudio. Después sigue de inmediato.",
+        ),
     }
 }
 

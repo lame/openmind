@@ -34,8 +34,6 @@ pub trait CardPaymentRepo {
     fn get(&self, id: &Id<Payment>) -> Result<Option<CardPaymentRow>, DbFault>;
     /// The last try to pay it by card.
     fn last_of(&self, order: &Id<Order>) -> Result<Option<CardPaymentRow>, DbFault>;
-    /// When it was charged to a saved card for the first time.
-    fn first_charged(&self, order: &Id<Order>) -> Result<Option<Timestamp>, DbFault>;
     fn by_provider(
         &self,
         merchant: &Id<Merchant>,

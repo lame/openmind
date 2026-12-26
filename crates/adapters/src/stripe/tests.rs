@@ -419,6 +419,8 @@ fn a_key_is_tried_for_every_right_we_need() {
         "payment_intents",
         "refunds",
         "customers",
+        "payment_methods",
+        "setup_intents",
         "balance_transactions",
     ] {
         let Scene { fake, stripe, .. } = scene(&[]);
