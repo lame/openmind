@@ -27,10 +27,10 @@ use super::*;
 use crate::appointments::options::ListAppointmentOptions;
 
 /// Bo gives an hour in the big room, with a quarter to clear away, on every day from nine to one.
-struct Private {
-    desk: Desk,
-    plan: OptionPlan,
-    option: Id<AppointmentOption>,
+pub struct Private {
+    pub desk: Desk,
+    pub plan: OptionPlan,
+    pub option: Id<AppointmentOption>,
 }
 
 fn every_day(from: &str, until: &str) -> Vec<OpenHours> {
@@ -45,7 +45,7 @@ fn every_day(from: &str, until: &str) -> Vec<OpenHours> {
 }
 
 impl Private {
-    fn open() -> Self {
+    pub fn open() -> Self {
         let desk = Desk::open();
         desk.classes.office.studio.script(
             r#"INSERT INTO products
@@ -94,7 +94,7 @@ impl Private {
         private
     }
 
-    fn hours(&self, person: u8, hours: Vec<OpenHours>) {
+    pub fn hours(&self, person: u8, hours: Vec<OpenHours>) {
         let set = SetBookableHours {
             studio_id: id(1),
             person_id: id(person),
@@ -104,7 +104,7 @@ impl Private {
     }
 
     /// Of Bo, who sets them.
-    fn rules(&self, rules: TimeRules) {
+    pub fn rules(&self, rules: TimeRules) {
         let set = SetTimeRules {
             studio_id: id(1),
             person_id: id(BO),
@@ -113,7 +113,7 @@ impl Private {
         assert!(self.desk.act(BO, &set).is_ok());
     }
 
-    fn change(&self, option: OptionPlan) -> Outcome {
+    pub fn change(&self, option: OptionPlan) -> Outcome {
         let change = ChangeAppointmentOption {
             appointment_option_id: self.option.clone(),
             option,
@@ -121,12 +121,12 @@ impl Private {
         self.desk.act(ANA, &change)
     }
 
-    fn times(&self, person: u8, day: &str) -> Vec<String> {
+    pub fn times(&self, person: u8, day: &str) -> Vec<String> {
         let found = self.free(person, day);
         found.items.into_iter().map(|one| one.when.time).collect()
     }
 
-    fn free(&self, person: u8, day: &str) -> FreeTimes {
+    pub fn free(&self, person: u8, day: &str) -> FreeTimes {
         let studio = id::<StudioKind>(1);
         let option = &self.option;
         let asked =
@@ -139,7 +139,7 @@ impl Private {
         )
     }
 
-    fn asks(&self, starts_at: &str) -> BookAppointment {
+    pub fn asks(&self, starts_at: &str) -> BookAppointment {
         BookAppointment {
             appointment_option_id: self.option.clone(),
             starts_at: starts_at.parse().unwrap(),
@@ -147,11 +147,11 @@ impl Private {
         }
     }
 
-    fn book(&self, person: u8, starts_at: &str) -> Outcome {
+    pub fn book(&self, person: u8, starts_at: &str) -> Outcome {
         self.desk.act(person, &self.asks(starts_at))
     }
 
-    fn for_client(&self, person: u8, starts_at: &str) -> BookAppointmentForClient {
+    pub fn for_client(&self, person: u8, starts_at: &str) -> BookAppointmentForClient {
         BookAppointmentForClient {
             appointment_option_id: self.option.clone(),
             starts_at: starts_at.parse().unwrap(),
@@ -162,10 +162,10 @@ impl Private {
     }
 }
 
-const FRIDAY: &str = "2027-01-08";
+pub const FRIDAY: &str = "2027-01-08";
 /// Friday at nine and at eleven, in New York.
-const NINE: &str = "2027-01-08T14:00:00Z";
-const ELEVEN: &str = "2027-01-08T16:00:00Z";
+pub const NINE: &str = "2027-01-08T14:00:00Z";
+pub const ELEVEN: &str = "2027-01-08T16:00:00Z";
 
 fn to(booking_id: &Id<Booking>, starts_at: &str) -> MoveAppointment {
     MoveAppointment {

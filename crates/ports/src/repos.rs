@@ -5,13 +5,14 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
+use openmind_core::appointment::request::RequestState;
 use openmind_core::booking::BookingState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    ApiGrant, AppointmentOption, AuthSession, Booking, ChangeSet, Channel, ClientLevel,
-    Company as CompanyKind, CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant,
-    Order, Pass, Person, PersonLevel, Product, Refund, RoleGrant, Series, Service, Session,
-    SocialPost, Studio, Tag,
+    ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, ChangeSet, Channel,
+    ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea, MarketingPlan,
+    MediaItem, Merchant, Order, Pass, Person, PersonLevel, Product, Refund, RoleGrant, Series,
+    Service, Session, SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -46,6 +47,7 @@ pub mod passes;
 pub mod people;
 pub mod places;
 pub mod products;
+pub mod requests;
 pub mod schedule;
 pub mod services;
 pub mod sign_in;
@@ -71,6 +73,7 @@ use passes::PassRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
 use products::ProductRepo;
+use requests::RequestRepo;
 use schedule::ScheduleRepo;
 use services::ServiceRepo;
 use sign_in::SignInRepo;
@@ -102,6 +105,7 @@ pub trait Repos {
     fn backups(&self) -> &dyn BackupRepo;
     fn change_sets(&self) -> &dyn ChangeSetRepo;
     fn appointments(&self) -> &dyn AppointmentRepo;
+    fn requests(&self) -> &dyn RequestRepo;
     fn bookings(&self) -> &dyn BookingRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
@@ -329,6 +333,10 @@ pub enum DomainEvent {
     AppointmentOptionChanged {
         option: Id<AppointmentOption>,
     },
+    RequestMoved {
+        request: Id<AppointmentRequest>,
+        to: RequestState,
+    },
     /// Their hours, or how they want to be booked.
     BookableTimesChanged {
         person: Id<Person>,
@@ -434,6 +442,7 @@ impl DomainEvent {
             custom_role role: CustomRoleSaved | CustomRoleArchived;
             studio studio: StudioChanged | StudioOpened | StudioClosed;
             appointment_option option: AppointmentOptionChanged;
+            appointment_request request: RequestMoved;
             product product: ProductChanged;
             merchant merchant: BooksClosed | TaxRatesChanged | WentLive;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;

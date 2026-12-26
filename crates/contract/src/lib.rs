@@ -21,6 +21,7 @@ pub mod people;
 pub mod places;
 pub mod problem;
 pub mod products;
+pub mod requests;
 pub mod sales;
 pub mod schedule;
 pub mod services;

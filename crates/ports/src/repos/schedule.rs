@@ -141,12 +141,13 @@ pub trait ScheduleRepo {
     /// The sessions that are over. How many there were.
     fn finish(&self, now: Timestamp, most: u32) -> Result<u64, DbFault>;
 
-    /// What has it at any time of `needed`, other than `own`.
+    /// What has it at any time of `needed`, other than `own` and what was only kept until now.
     fn holder(
         &self,
         resource: Resource<'_>,
         needed: Interval,
         own: &Id<Session>,
+        now: Timestamp,
     ) -> Result<Option<String>, DbFault>;
     fn is_used(&self, by: UsedBy<'_>, now: Timestamp) -> Result<bool, DbFault>;
 

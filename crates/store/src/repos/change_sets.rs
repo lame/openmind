@@ -170,6 +170,11 @@ pub const NAMED: &[(&str, &str)] = &[
          WHERE appointment_option_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
     ),
     (
+        "req",
+        "SELECT p.given_name || ' ' || p.family_name AS name
+         FROM appointment_requests JOIN people AS p USING (person_id) WHERE request_id = ?",
+    ),
+    (
         "crn",
         "SELECT json_extract(said.value, '$.name') || ', ' || studios.name AS name
          FROM course_runs JOIN services USING (service_id) JOIN studios USING (studio_id),

@@ -84,6 +84,7 @@ pub fn rooms_here(search: &Search<'_>, repos: &dyn Repos) -> Result<Vec<Id<Room>
 
 /// Days on which something is looked up, all of that time with some more on both sides, and the
 /// series that are not made for all of it yet.
+#[derive(Debug)]
 struct Span {
     days: DayRange,
     within: Interval,
@@ -125,16 +126,10 @@ impl Span {
     }
 }
 
-/// What a room or a person is taken by: what is planned, and what a series will need on days for
-/// which its sessions are not made yet.
-fn taken(
-    resource: Resource<'_>,
-    span: &Span,
-    own: Option<&Id<Session>>,
-    repos: &dyn Repos,
-) -> Result<Vec<Interval>, DbFault> {
-    let mut taken = repos.appointments().taken(resource, span.within, own)?;
+/// When series will need a room or a person, on days for which their sessions are not made yet.
+fn by_series(resource: Resource<'_>, span: &Span) -> Vec<Interval> {
     let last = span.days.to.saturating_add(2.days());
+    let mut needed = Vec::new();
     for (series, zone) in &span.series {
         let uses_it = match resource {
             Resource::Room(room) => series.staging.room.as_ref() == Some(room),
@@ -147,12 +142,51 @@ fn taken(
         let first = first.max(span.days.from.saturating_sub(2.days()));
         let days = series.rule.days_between(first, last).into_iter();
         let slots = days.filter_map(|day| slot(zone, day, series.rule.time, series.minutes).ok());
-        taken.extend(slots.map(|slot| Interval {
+        needed.extend(slots.map(|slot| Interval {
             start: slot.starts_at,
             end: slot.ends_at,
         }));
     }
+    needed
+}
+
+/// What a room or a person is taken by: what is planned, and what a series will need.
+fn taken(
+    resource: Resource<'_>,
+    span: &Span,
+    own: Option<&Id<Session>>,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<Vec<Interval>, DbFault> {
+    let mut taken = repos
+        .appointments()
+        .taken(resource, span.within, own, now)?;
+    taken.extend(by_series(resource, span));
     Ok(taken)
+}
+
+/// What series will need around one session that staff plan.
+#[derive(Debug)]
+pub struct Later(Span);
+
+impl Later {
+    pub fn around(
+        session: &SessionRow,
+        studio: &StudioRow,
+        repos: &dyn Repos,
+    ) -> Result<Self, DbFault> {
+        let day = session.slot.day;
+        let days = DayRange { from: day, to: day };
+        Span::read(days, studio, repos).map(Self)
+    }
+
+    /// Whether a series will have it at that time.
+    pub fn needs(&self, resource: Resource<'_>, at: Interval) -> bool {
+        let needed = by_series(resource, &self.0);
+        needed
+            .iter()
+            .any(|one| one.start < at.end && at.start < one.end)
+    }
 }
 
 fn staff_times(
@@ -172,7 +206,7 @@ fn staff_times(
         person: person.clone(),
         open: repos.appointments().hours(person, &search.studio.id)?,
         rules: rules.unwrap_or_default(),
-        taken: taken(Resource::Person(person), span, search.own_id(), repos)?,
+        taken: taken(Resource::Person(person), span, search.own_id(), repos, now)?,
         booked: repos
             .appointments()
             .given(person, span.days, search.own_id())?,
@@ -210,7 +244,7 @@ pub fn find(
     }
     let mut rooms = Vec::new();
     for room in rooms_here(search, repos)? {
-        let taken = taken(Resource::Room(&room), &span, search.own_id(), repos)?;
+        let taken = taken(Resource::Room(&room), &span, search.own_id(), repos, now)?;
         rooms.push(RoomTimes { room, taken });
     }
     let facts = FreeTimeFacts {

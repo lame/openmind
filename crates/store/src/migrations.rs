@@ -91,6 +91,10 @@ pub const ALL: &[Migration] = &[
         name: "payments",
         sql: include_str!("../migrations/0023_payments.sql"),
     },
+    Migration {
+        name: "requests",
+        sql: include_str!("../migrations/0024_requests.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "
