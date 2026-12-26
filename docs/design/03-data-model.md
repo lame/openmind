@@ -12,7 +12,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests |
 | Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, appointment_bills, booking_rules, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
-| Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
+| Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes, pass_ends |
 | Money | orders, order_lines, payments, refunds, refund_parts, balance_lines, balance_reads, payouts, payment_customers, payment_methods, gift_cards, credit_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, book_checks, cash_counts, cash_banked, expenses, pay_agreements, pay_statements, pay_lines |
 | Messages | consents, suppressions, message_wishes, templates, campaigns, campaign_people, messages, threads, thread_posts |
@@ -25,7 +25,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Agents and software | api_clients, api_grants, api_tokens, auth_codes, change_sets, webhook_targets |
 | Staff administration | shifts, time_entries, playbooks |
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log |
-| Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, daily_measures |
+| Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals |
 | Import | imports, import_files, import_rows, import_names, past_visits, past_sales |
 | Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps |
 
@@ -94,8 +94,24 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 
 Backups made earlier keep the details until they expire. The screen tells the person that date.
 
-## Analytics
+## Reports
 
-`daily_measures` holds one number for each studio, day, measure and dimension. A reader follows `events`, marks the days they touch, and rebuilds those days from the source tables. Any day can be rebuilt, so a bug in a measure is fixed by a rebuild.
+Reports are counted from the bookings, passes and memberships each time someone asks. No sums are kept, so a correction shows at once, and nothing has to be rebuilt.
 
-First measures: bookings, attendance, fill rate, late cancels, no-shows, new clients, returning clients, first-visit conversion within 30 days, active members, members lost, sales by product, earned revenue, refunds, revenue by instructor and service, pass value outstanding, video minutes, message opens and bookings by campaign. Each has a one-sentence definition in the code, and the screen shows it.
+This was measured before it was chosen, in SQLite on a machine with 4 cores. For a studio with 63,000 bookings in two years, a year of attendance takes 9 ms and a year of new clients 17 ms. For 20 studios with 1.3 million bookings together, 221 ms and 379 ms. A report covers at most a year. If a company outgrows that, sums by day can be kept without changing what the reports answer.
+
+One thing is kept: `pass_ends` says when a pass was over, because the last day of some passes only follows from their first visit.
+
+What each number means:
+
+- **A visit** is a booking marked as attended. In a studio that marks nobody, whoever booked counts as there a day after the session. Until then the booking counts as not marked.
+- **Only sessions that are over count.** Classes that were called off are counted on their own. Private sessions have no share of places used.
+- **A new client** had the first visit ever, at any studio of the company or in the system used before, in these days. They **came back** if they had a visit on a later day, at most 30 days after. Those who still have time to are left out of the share.
+- **A member who joined** was none the day before, in the studios that are looked at. One who **left** has none the day after.
+- **A pass ended for good** if it was the client's last, and they have had neither a pass nor a membership since. Single visits do not count as passes.
+- **Held against:** the same days as many months earlier if the first day is the first of a month, so a month is held against the month before. Otherwise as many days right before.
+- **Imported visits** decide who is new and who came back. They are in no number about sessions, because the old class is not here. The page says how many there were.
+
+Each number has one sentence of explanation on the page. A made-up year is counted a second time by a test, with nothing but lists, and both must agree.
+
+Later: sales by product, earned revenue and refunds, revenue by instructor and service, pass value outstanding, video minutes, message opens and bookings by campaign.

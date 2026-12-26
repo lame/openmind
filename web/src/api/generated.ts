@@ -6160,6 +6160,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/reports/attendance": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * How many came
+         * @description Classes, visits, no-shows, late cancels and how full the classes were, over at most a year, by service, instructor, time of the week and month, beside the days before.
+         */
+        readonly get: operations["attendance_report"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/reports/people": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The clients behind a number
+         * @description The names behind one number of the reports, such as the new clients who did not come back, the latest first, a hundred at a time. Only for those who may see clients.
+         */
+        readonly get: operations["report_people"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/reports/retention": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Which clients stay
+         * @description New clients and how many of them came back within 30 days, by the service and instructor of their first visit, members who joined and left, and clients whose pass ended without a new one, over at most a year, beside the days before.
+         */
+        readonly get: operations["retention_report"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/roles": {
         readonly parameters: {
             readonly query?: never;
@@ -8082,6 +8142,107 @@ export interface components {
          * @enum {string}
          */
         readonly Attendance: "in_person" | "online";
+        readonly AttendanceAt: {
+            readonly sum: components["schemas"]["AttendanceSum"];
+            /** @description On the clock of the studio, such as "09:30". */
+            readonly time: string;
+            /**
+             * Format: uint8
+             * @description From Monday, 0, to Sunday, 6.
+             */
+            readonly weekday: number;
+        };
+        /**
+         * @description The days that this is held against: the same days as many months earlier, or, when it does not
+         *     begin on the first of a month, as many days right before.
+         */
+        readonly AttendanceBefore: {
+            readonly from: string;
+            readonly sum: components["schemas"]["AttendanceSum"];
+            readonly until: string;
+        };
+        /** @description What happened in the sessions of some days that are over. */
+        readonly AttendanceCounts: {
+            /**
+             * Format: uint32
+             * @description Classes that the studio called off.
+             */
+            readonly called_off: number;
+            /**
+             * Format: uint32
+             * @description Visits to these classes. The same client counts each time.
+             */
+            readonly class_visits: number;
+            /**
+             * Format: uint32
+             * @description Classes and course times that took place.
+             */
+            readonly classes: number;
+            /**
+             * Format: uint32
+             * @description Places that were cancelled after the time for free cancelling was over.
+             */
+            readonly late_cancels: number;
+            /**
+             * Format: uint32
+             * @description Clients who had a place, did not cancel and did not come.
+             */
+            readonly no_shows: number;
+            /**
+             * Format: uint32
+             * @description Bookings of the last day that nobody has marked yet. They are in no other number.
+             */
+            readonly not_marked: number;
+            /**
+             * Format: uint32
+             * @description Places that these classes had, in the room and online.
+             */
+            readonly places: number;
+            /**
+             * Format: uint32
+             * @description Private sessions that took place.
+             */
+            readonly private_sessions: number;
+            /**
+             * Format: uint32
+             * @description Visits to the private sessions.
+             */
+            readonly private_visits: number;
+        };
+        readonly AttendanceInMonth: {
+            /** @description Such as "2027-01". */
+            readonly month: string;
+            readonly sum: components["schemas"]["AttendanceSum"];
+        };
+        /** @description The sessions of one service, or of one instructor. */
+        readonly AttendanceOf: {
+            /** @description Of the service or the person. */
+            readonly id: string;
+            readonly name: string;
+            readonly sum: components["schemas"]["AttendanceSum"];
+        };
+        /** @description Only sessions that are over count. */
+        readonly AttendanceReport: {
+            readonly before: components["schemas"]["AttendanceBefore"];
+            /** @description From the system that the studio used before. In no other number here. */
+            readonly brought: components["schemas"]["BroughtVisits"];
+            /** @description Sessions without an instructor are in no line of it. */
+            readonly by_instructor: readonly components["schemas"]["AttendanceOf"][];
+            /** @description The first one first. Months without a session are left out. */
+            readonly by_month: readonly components["schemas"]["AttendanceInMonth"][];
+            readonly by_service: readonly components["schemas"]["AttendanceOf"][];
+            /** @description Classes only, from Monday on. */
+            readonly by_time: readonly components["schemas"]["AttendanceAt"][];
+            readonly total: components["schemas"]["AttendanceSum"];
+        };
+        readonly AttendanceSum: {
+            readonly counts: components["schemas"]["AttendanceCounts"];
+            /**
+             * Format: uint32
+             * @description Of a hundred places in classes, how many were used. Nothing where there were no places.
+             */
+            readonly filled_percent?: number | null;
+        };
         readonly Audience: {
             /** @constant */
             readonly type: "everyone";
@@ -8387,6 +8548,14 @@ export interface components {
             /** @description The credit that they were promised. */
             readonly reward: number;
             readonly state: components["schemas"]["ReferralState"];
+        };
+        readonly BroughtVisits: {
+            /** Format: uint32 */
+            readonly late_cancels: number;
+            /** Format: uint32 */
+            readonly no_shows: number;
+            /** Format: uint32 */
+            readonly visits: number;
         };
         /** @description What stays together in a draw. */
         readonly By: {
@@ -10171,6 +10340,38 @@ export interface components {
             readonly type: "grant";
             /** @description The text whose `code_challenge` the person was sent with (RFC 7636). */
             readonly verifier: string;
+        };
+        /** @description Clients whose first visit was in some days, and what became of them. */
+        readonly FirstVisitCounts: {
+            /**
+             * Format: uint32
+             * @description Those who came again on a later day, within 30 days.
+             */
+            readonly came_back: number;
+            /**
+             * Format: uint32
+             * @description Clients who came for the first time in their life, to any studio of the company.
+             */
+            readonly new_clients: number;
+            /**
+             * Format: uint32
+             * @description Those who have not come again, and whose 30 days are not over yet.
+             */
+            readonly still_open: number;
+        };
+        readonly FirstVisits: {
+            /**
+             * Format: uint32
+             * @description Of a hundred new clients, how many came back. Without those who still have time to.
+             */
+            readonly came_back_percent?: number | null;
+            readonly counts: components["schemas"]["FirstVisitCounts"];
+        };
+        readonly FirstVisitsOf: {
+            /** @description Of the service or the person. */
+            readonly id: string;
+            readonly name: string;
+            readonly sum: components["schemas"]["FirstVisits"];
         };
         readonly FlagChange: {
             readonly changed_at: string;
@@ -11973,13 +12174,15 @@ export interface components {
             /** @description Asks for the page that follows, if there is one. */
             readonly next?: string | null;
         };
+        /** @description A number of a report that has people behind it. */
+        readonly PeopleBehind: ("no_shows" | "late_cancels" | "new_clients" | "came_back" | "members_joined" | "members_left") | "visits" | "did_not_come_back" | "still_open" | "pass_ended";
         /**
          * @description Whether those who can be recognised said yes to being shown.
          * @enum {string}
          */
         readonly PeopleShown: "nobody" | "agreed" | "not_asked_yet";
         /** @description What a role can hold. Each one comes with the first command that needs it. */
-        readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.refund" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "upkeep.act" | "people.sensitive" | "bookings.edit" | "passes.adjust" | "sales.create" | "tasks.edit" | "tasks.approve" | "team.view" | "team.edit";
+        readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.refund" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "upkeep.act" | "people.sensitive" | "bookings.edit" | "passes.adjust" | "sales.create" | "reports.view" | "tasks.edit" | "tasks.approve" | "team.view" | "team.edit";
         readonly PersonCreated: {
             readonly person_id: string;
         };
@@ -12744,6 +12947,23 @@ export interface components {
              */
             readonly until: string | null;
         };
+        readonly ReportPeople: {
+            /** @description Whether there are more after the last line. */
+            readonly has_more: boolean;
+            readonly items: readonly components["schemas"]["ReportPerson"][];
+        };
+        readonly ReportPerson: {
+            readonly family_name: string;
+            readonly given_name: string;
+            /** @description The day it happened, or the last one. */
+            readonly on_day: string;
+            readonly person_id: string;
+            /**
+             * Format: uint32
+             * @description How often in these days.
+             */
+            readonly times: number;
+        };
         readonly RequestAnswer: {
             readonly instructor_id: string;
             readonly starts_at: string;
@@ -12850,6 +13070,49 @@ export interface components {
         /** @description Goes on billing after it stood still. The periods that are over are not charged. */
         readonly ResumeBilling: {
             readonly membership_id: string;
+        };
+        /** @description The days that this is held against, as for the attendance. */
+        readonly RetentionBefore: {
+            readonly from: string;
+            readonly sum: components["schemas"]["RetentionSum"];
+            readonly until: string;
+        };
+        /** @description Which clients stay. */
+        readonly RetentionReport: {
+            readonly before: components["schemas"]["RetentionBefore"];
+            /**
+             * @description New clients whose first visit is known from the system that the studio used before. They are in
+             *     the total, and in no line by service or instructor.
+             */
+            readonly brought: components["schemas"]["FirstVisits"];
+            /** @description New clients by the instructor of their first visit. */
+            readonly by_instructor: readonly components["schemas"]["FirstVisitsOf"][];
+            /** @description New clients by the service of their first visit. */
+            readonly by_service: readonly components["schemas"]["FirstVisitsOf"][];
+            readonly total: components["schemas"]["RetentionSum"];
+        };
+        readonly RetentionSum: {
+            readonly first_visits: components["schemas"]["FirstVisits"];
+            /**
+             * Format: uint32
+             * @description Members on the last of these days, those on a break too.
+             */
+            readonly members_at_end: number;
+            /**
+             * Format: uint32
+             * @description Clients who became a member and were none the day before.
+             */
+            readonly members_joined: number;
+            /**
+             * Format: uint32
+             * @description Clients whose membership ended with no other after it.
+             */
+            readonly members_left: number;
+            /**
+             * Format: uint32
+             * @description Clients whose last pass was over in these days, and who have had no pass or membership since.
+             */
+            readonly passes_ended: number;
         };
         readonly ReturnPlace: {
             readonly host: string;
@@ -27008,6 +27271,110 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["SiteHere"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly attendance_report: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly studio_id?: string | null;
+                readonly until: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AttendanceReport"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly report_people: {
+        readonly parameters: {
+            readonly query: {
+                readonly after_day?: string | null;
+                readonly after_person_id?: string | null;
+                readonly from: string;
+                readonly instructor_id?: string | null;
+                readonly number: components["schemas"]["PeopleBehind"];
+                readonly service_id?: string | null;
+                readonly studio_id?: string | null;
+                readonly until: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ReportPeople"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly retention_report: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly studio_id?: string | null;
+                readonly until: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["RetentionReport"];
                 };
             };
             /** @description A problem */

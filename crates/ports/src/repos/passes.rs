@@ -58,6 +58,8 @@ pub struct NamedPass {
     pub name: BTreeMap<String, String>,
     /// Uses it had at first. `None`: no limit.
     pub granted: Option<u32>,
+    /// The day of the last session that uses it.
+    pub last_used: Option<Date>,
 }
 
 /// A pass that begins.
@@ -84,6 +86,8 @@ pub trait PassRepo {
     /// It cost less after all, or part of its price went back. Below zero, that came back to us.
     fn lower_value(&self, pass: &Id<Pass>, by: Cents) -> Result<(), DbFault>;
     fn set_state(&self, pass: &Id<Pass>, state: PassState) -> Result<(), DbFault>;
+    /// The day it was over, for the reports. `None` while someone can still use it.
+    fn set_end(&self, pass: &Id<Pass>, on_day: Option<Date>) -> Result<(), DbFault>;
     /// Whether a booking of a session that is not over yet uses it.
     fn is_held(&self, pass: &Id<Pass>, now: Timestamp) -> Result<bool, DbFault>;
     fn freeze(&self, pass: &Id<Pass>, from: Date) -> Result<(), DbFault>;

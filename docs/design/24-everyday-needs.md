@@ -6,7 +6,9 @@ Other studio software has these, and this design named them without a milestone 
 
 ### Reports (M7)
 
-`daily_measures` and its first measures are in [section 3](03-data-model.md). The page has four parts: attendance, clients who stay, sales, and instructors. Each number says in one sentence what it counts and opens the list behind it. A report covers one studio, or all that the person may see. It can be downloaded as CSV, and sent each week or month to staff who may see it. That email holds totals only, with no client's name.
+Built: attendance, clients who stay, and what instructors taught, at `/reports`. Sales, what instructors brought in, and the email are not. What each number means is in [section 3](03-data-model.md#reports).
+
+The page has four parts: attendance, clients who stay, sales, and instructors. Each number says in one sentence what it counts and opens the list behind it. A report covers one studio, or all that the person may see. It can be downloaded as CSV, and sent each week or month to staff who may see it. That email holds totals only, with no client's name.
 
 "Clients who stay" shows who came back within 30 days of a first visit, who joined, who left, and whose pass ended without a new one. Imported visits count, and are marked.
 

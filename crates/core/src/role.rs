@@ -60,6 +60,9 @@ pub enum Permission {
     MoneyView,
     #[serde(rename = "money.edit")]
     MoneyEdit,
+    /// How many came, who comes back, and how full the classes are.
+    #[serde(rename = "reports.view")]
+    ReportsView,
     #[serde(rename = "marketing.edit")]
     MarketingEdit,
     #[serde(rename = "marketing.approve")]
@@ -79,7 +82,7 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::CompanyEdit,
         Self::ConnectionsEdit,
         Self::RolesEdit,
@@ -96,6 +99,7 @@ impl Permission {
         Self::MoneyRefund,
         Self::MoneyView,
         Self::MoneyEdit,
+        Self::ReportsView,
         Self::MarketingEdit,
         Self::MarketingApprove,
         Self::TasksEdit,
@@ -120,6 +124,7 @@ impl Permission {
             | Self::MoneyRefund
             | Self::MoneyView
             | Self::MoneyEdit
+            | Self::ReportsView
             | Self::MarketingEdit
             | Self::MarketingApprove
             | Self::TasksEdit
@@ -170,6 +175,7 @@ impl Role {
             Permission::MoneyView
             | Permission::MoneyEdit
             | Permission::MoneyRefund
+            | Permission::ReportsView
             | Permission::TeamView => {
                 self.is_administrator() || matches!(self, Self::Manager | Self::Bookkeeper)
             }

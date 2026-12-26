@@ -798,6 +798,9 @@ CREATE TABLE memberships (
   created_at INTEGER NOT NULL,
   version INTEGER NOT NULL
 ) STRICT;
+-- What reports read by day.
+CREATE INDEX memberships_began ON memberships (studio_id, started_on);
+CREATE INDEX memberships_over ON memberships (studio_id, end_on) WHERE end_on IS NOT NULL;
 CREATE INDEX memberships_person ON memberships (person_id);
 CREATE INDEX memberships_payer ON memberships (payer_id);
 CREATE INDEX memberships_product ON memberships (product_id, person_id);
@@ -863,6 +866,14 @@ CREATE UNIQUE INDEX entitlement_once ON entitlements (source, source_id) WHERE s
 CREATE INDEX entitlements_product ON entitlements (product_id);
 CREATE INDEX entitlements_person ON entitlements (person_id, state);
 CREATE INDEX entitlements_expiry ON entitlements (expires_on) WHERE state = 'active';
+
+-- When a pass was over: its last good day, or the day of its last visit. No row: it can still be used,
+-- or it was taken away. Kept because the last day of some passes only follows from their first visit.
+CREATE TABLE pass_ends (
+  entitlement_id TEXT PRIMARY KEY REFERENCES entitlements ON DELETE CASCADE,
+  on_day TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE INDEX pass_ends_day ON pass_ends (on_day);
 
 -- Append-only. Uses left = uses_granted - sum(uses).
 CREATE TABLE entitlement_uses (
@@ -2298,16 +2309,6 @@ CREATE TABLE pay_periods (
   weeks INTEGER NOT NULL CHECK (weeks BETWEEN 1 AND 5)
 ) STRICT;
 
--- Daily numbers, rebuilt from the tables above for any day; never the only copy of a fact.
-CREATE TABLE daily_measures (
-  studio_id TEXT NOT NULL REFERENCES studios,
-  on_day TEXT NOT NULL,
-  measure TEXT NOT NULL,                    -- Measure, closed set in code
-  dimension TEXT NOT NULL,                  -- '' or an id such as a service or instructor
-  value INTEGER NOT NULL,
-  PRIMARY KEY (studio_id, on_day, measure, dimension)
-) STRICT, WITHOUT ROWID;
-
 ---------------------------------------------------------------- import
 -- One move from another system. A merchant has one at a time, and all its files, rows and names stay
 -- with it, so a second reading updates and never doubles.
@@ -2392,6 +2393,7 @@ CREATE TABLE past_visits (
   PRIMARY KEY (import_id, outside_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX past_visits_person ON past_visits (person_id, on_day);
+CREATE INDEX past_visits_day ON past_visits (import_id, on_day);
 
 CREATE TABLE past_sales (
   import_id TEXT NOT NULL REFERENCES imports,

@@ -101,6 +101,7 @@ fn pass(row: &dyn Row) -> Result<NamedPass, DbFault> {
     });
     let value_left = cents(row, "value_cents")?.minus(cents(row, "value_used")?);
     Ok(NamedPass {
+        last_used: maybe_parsed(row, "last_used")?,
         person: parsed(row, "person_id")?,
         merchant: parsed(row, "merchant_id")?,
         facts: PassFacts {
@@ -282,6 +283,20 @@ impl<S: Sql> PassRepo for SqlRepos<'_, S> {
         self.0.run(
             "UPDATE entitlements SET state = ? WHERE entitlement_id = ?",
             &[word(&state)?, pass.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn set_end(&self, pass: &Id<Pass>, on_day: Option<Date>) -> Result<(), DbFault> {
+        let Some(on_day) = on_day else {
+            let gone = "DELETE FROM pass_ends WHERE entitlement_id = ?";
+            self.0.run(gone, &[pass.as_str().into()])?;
+            return Ok(());
+        };
+        self.0.run(
+            "INSERT INTO pass_ends (entitlement_id, on_day) VALUES (?, ?)
+             ON CONFLICT (entitlement_id) DO UPDATE SET on_day = excluded.on_day",
+            &[pass.as_str().into(), SqlValue::Text(on_day.to_string())],
         )?;
         Ok(())
     }

@@ -18,6 +18,12 @@ agents: with ReadMoney
   list_time_cards
   get_pay_hours *
 
+people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  attendance_report
+  retention_report
+
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
@@ -399,6 +405,11 @@ agents: with EditOffer
   create_room *
   change_room *
   archive_room *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: usual
+agents: with ReadPeople
+  report_people
 
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual

@@ -1,0 +1,83 @@
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: calc(var(--gap) * 1.5);
+  margin: var(--gap) 0;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.figure dt {
+  font-weight: 600;
+}
+
+.figure dd {
+  margin: 0;
+}
+
+.figure .value {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.figure .before,
+.figure .why {
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.figure .more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.below {
+  margin-top: calc(var(--gap) * 1.5);
+}
+
+.share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: end;
+  gap: 0.5rem;
+}
+
+.track {
+  inline-size: 5rem;
+  block-size: 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--line);
+}
+
+.bar {
+  display: block;
+  block-size: 100%;
+  border-start-end-radius: 0.25rem;
+  border-end-end-radius: 0.25rem;
+  background: var(--accent);
+}
+
+/* On a phone the numbers need the room. */
+@media (width < 40rem) {
+  .track {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .track {
+    border: 1px solid CanvasText;
+  }
+
+  .bar {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

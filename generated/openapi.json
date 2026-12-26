@@ -1064,6 +1064,230 @@
         ],
         "type": "string"
       },
+      "AttendanceAt": {
+        "properties": {
+          "sum": {
+            "$ref": "#/components/schemas/AttendanceSum"
+          },
+          "time": {
+            "description": "On the clock of the studio, such as \"09:30\".",
+            "type": "string"
+          },
+          "weekday": {
+            "description": "From Monday, 0, to Sunday, 6.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "time",
+          "sum"
+        ],
+        "type": "object"
+      },
+      "AttendanceBefore": {
+        "description": "The days that this is held against: the same days as many months earlier, or, when it does not\nbegin on the first of a month, as many days right before.",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "sum": {
+            "$ref": "#/components/schemas/AttendanceSum"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "sum"
+        ],
+        "type": "object"
+      },
+      "AttendanceCounts": {
+        "description": "What happened in the sessions of some days that are over.",
+        "properties": {
+          "called_off": {
+            "description": "Classes that the studio called off.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "class_visits": {
+            "description": "Visits to these classes. The same client counts each time.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "classes": {
+            "description": "Classes and course times that took place.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "late_cancels": {
+            "description": "Places that were cancelled after the time for free cancelling was over.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "no_shows": {
+            "description": "Clients who had a place, did not cancel and did not come.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "not_marked": {
+            "description": "Bookings of the last day that nobody has marked yet. They are in no other number.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "places": {
+            "description": "Places that these classes had, in the room and online.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "private_sessions": {
+            "description": "Private sessions that took place.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "private_visits": {
+            "description": "Visits to the private sessions.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "classes",
+          "private_sessions",
+          "places",
+          "class_visits",
+          "private_visits",
+          "no_shows",
+          "late_cancels",
+          "not_marked",
+          "called_off"
+        ],
+        "type": "object"
+      },
+      "AttendanceInMonth": {
+        "properties": {
+          "month": {
+            "description": "Such as \"2027-01\".",
+            "type": "string"
+          },
+          "sum": {
+            "$ref": "#/components/schemas/AttendanceSum"
+          }
+        },
+        "required": [
+          "month",
+          "sum"
+        ],
+        "type": "object"
+      },
+      "AttendanceOf": {
+        "description": "The sessions of one service, or of one instructor.",
+        "properties": {
+          "id": {
+            "description": "Of the service or the person.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sum": {
+            "$ref": "#/components/schemas/AttendanceSum"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sum"
+        ],
+        "type": "object"
+      },
+      "AttendanceReport": {
+        "description": "Only sessions that are over count.",
+        "properties": {
+          "before": {
+            "$ref": "#/components/schemas/AttendanceBefore"
+          },
+          "brought": {
+            "$ref": "#/components/schemas/BroughtVisits",
+            "description": "From the system that the studio used before. In no other number here."
+          },
+          "by_instructor": {
+            "description": "Sessions without an instructor are in no line of it.",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceOf"
+            },
+            "type": "array"
+          },
+          "by_month": {
+            "description": "The first one first. Months without a session are left out.",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceInMonth"
+            },
+            "type": "array"
+          },
+          "by_service": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceOf"
+            },
+            "type": "array"
+          },
+          "by_time": {
+            "description": "Classes only, from Monday on.",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceAt"
+            },
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/AttendanceSum"
+          }
+        },
+        "required": [
+          "total",
+          "before",
+          "by_service",
+          "by_instructor",
+          "by_time",
+          "by_month",
+          "brought"
+        ],
+        "type": "object"
+      },
+      "AttendanceSum": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/AttendanceCounts"
+          },
+          "filled_percent": {
+            "description": "Of a hundred places in classes, how many were used. Nothing where there were no places.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "counts"
+        ],
+        "type": "object"
+      },
       "Audience": {
         "oneOf": [
           {
@@ -1990,6 +2214,31 @@
           "name",
           "reward",
           "state"
+        ],
+        "type": "object"
+      },
+      "BroughtVisits": {
+        "properties": {
+          "late_cancels": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "no_shows": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "visits": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "visits",
+          "no_shows",
+          "late_cancels"
         ],
         "type": "object"
       },
@@ -7747,6 +7996,75 @@
             "type": "object"
           }
         ]
+      },
+      "FirstVisitCounts": {
+        "description": "Clients whose first visit was in some days, and what became of them.",
+        "properties": {
+          "came_back": {
+            "description": "Those who came again on a later day, within 30 days.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "new_clients": {
+            "description": "Clients who came for the first time in their life, to any studio of the company.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "still_open": {
+            "description": "Those who have not come again, and whose 30 days are not over yet.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "new_clients",
+          "came_back",
+          "still_open"
+        ],
+        "type": "object"
+      },
+      "FirstVisits": {
+        "properties": {
+          "came_back_percent": {
+            "description": "Of a hundred new clients, how many came back. Without those who still have time to.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/FirstVisitCounts"
+          }
+        },
+        "required": [
+          "counts"
+        ],
+        "type": "object"
+      },
+      "FirstVisitsOf": {
+        "properties": {
+          "id": {
+            "description": "Of the service or the person.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sum": {
+            "$ref": "#/components/schemas/FirstVisits"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sum"
+        ],
+        "type": "object"
       },
       "FlagChange": {
         "properties": {
@@ -14381,6 +14699,42 @@
         ],
         "type": "object"
       },
+      "PeopleBehind": {
+        "description": "A number of a report that has people behind it.",
+        "oneOf": [
+          {
+            "enum": [
+              "no_shows",
+              "late_cancels",
+              "new_clients",
+              "came_back",
+              "members_joined",
+              "members_left"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "visits",
+            "description": "Those who came.",
+            "type": "string"
+          },
+          {
+            "const": "did_not_come_back",
+            "description": "New clients who did not come again within 30 days.",
+            "type": "string"
+          },
+          {
+            "const": "still_open",
+            "description": "New clients who have not come again, and still have time to.",
+            "type": "string"
+          },
+          {
+            "const": "pass_ended",
+            "description": "Whose last pass ended, and who has none now.",
+            "type": "string"
+          }
+        ]
+      },
       "PeopleShown": {
         "description": "Whether those who can be recognised said yes to being shown.",
         "enum": [
@@ -14434,6 +14788,11 @@
           {
             "const": "sales.create",
             "description": "Sell at the desk.",
+            "type": "string"
+          },
+          {
+            "const": "reports.view",
+            "description": "How many came, who comes back, and how full the classes are.",
             "type": "string"
           },
           {
@@ -17320,6 +17679,57 @@
         ],
         "type": "object"
       },
+      "ReportPeople": {
+        "properties": {
+          "has_more": {
+            "description": "Whether there are more after the last line.",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportPerson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ],
+        "type": "object"
+      },
+      "ReportPerson": {
+        "properties": {
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "on_day": {
+            "description": "The day it happened, or the last one.",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "times": {
+            "description": "How often in these days.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name",
+          "times",
+          "on_day"
+        ],
+        "type": "object"
+      },
       "RequestAnswer": {
         "oneOf": [
           {
@@ -17620,6 +18030,102 @@
         },
         "required": [
           "membership_id"
+        ],
+        "type": "object"
+      },
+      "RetentionBefore": {
+        "description": "The days that this is held against, as for the attendance.",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "sum": {
+            "$ref": "#/components/schemas/RetentionSum"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "sum"
+        ],
+        "type": "object"
+      },
+      "RetentionReport": {
+        "description": "Which clients stay.",
+        "properties": {
+          "before": {
+            "$ref": "#/components/schemas/RetentionBefore"
+          },
+          "brought": {
+            "$ref": "#/components/schemas/FirstVisits",
+            "description": "New clients whose first visit is known from the system that the studio used before. They are in\nthe total, and in no line by service or instructor."
+          },
+          "by_instructor": {
+            "description": "New clients by the instructor of their first visit.",
+            "items": {
+              "$ref": "#/components/schemas/FirstVisitsOf"
+            },
+            "type": "array"
+          },
+          "by_service": {
+            "description": "New clients by the service of their first visit.",
+            "items": {
+              "$ref": "#/components/schemas/FirstVisitsOf"
+            },
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/RetentionSum"
+          }
+        },
+        "required": [
+          "total",
+          "before",
+          "by_service",
+          "by_instructor",
+          "brought"
+        ],
+        "type": "object"
+      },
+      "RetentionSum": {
+        "properties": {
+          "first_visits": {
+            "$ref": "#/components/schemas/FirstVisits"
+          },
+          "members_at_end": {
+            "description": "Members on the last of these days, those on a break too.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "members_joined": {
+            "description": "Clients who became a member and were none the day before.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "members_left": {
+            "description": "Clients whose membership ended with no other after it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "passes_ended": {
+            "description": "Clients whose last pass was over in these days, and who have had no pass or membership since.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first_visits",
+          "members_joined",
+          "members_left",
+          "members_at_end",
+          "passes_ended"
         ],
         "type": "object"
       },
@@ -39817,6 +40323,255 @@
           }
         },
         "summary": "What this page may do"
+      }
+    },
+    "/api/v1/reports/attendance": {
+      "get": {
+        "description": "Classes, visits, no-shows, late cancels and how full the classes were, over at most a year, by service, instructor, time of the week and month, beside the days before.",
+        "operationId": "attendance_report",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The first day, such as `2027-01-01`.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Nothing means every studio whose reports the caller may see.",
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "description": "The last day. It counts too, and is at most a year after the first.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceReport"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How many came"
+      }
+    },
+    "/api/v1/reports/people": {
+      "get": {
+        "description": "The names behind one number of the reports, such as the new clients who did not come back, the latest first, a hundred at a time. Only for those who may see clients.",
+        "operationId": "report_people",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after_day",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The day and the person of the last line of the page before. Both, or neither.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instructor_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only for visits, no-shows, late cancels and new clients.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PeopleBehind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only for visits, no-shows, late cancels and new clients.",
+              "pattern": "^svc_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Nothing means every studio where the caller may see both reports and clients.",
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPeople"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The clients behind a number"
+      }
+    },
+    "/api/v1/reports/retention": {
+      "get": {
+        "description": "New clients and how many of them came back within 30 days, by the service and instructor of their first visit, members who joined and left, and clients whose pass ended without a new one, over at most a year, beside the days before.",
+        "operationId": "retention_report",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The first day, such as `2027-01-01`.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Nothing means every studio whose reports the caller may see.",
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "description": "The last day. It counts too, and is at most a year after the first.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionReport"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Which clients stay"
       }
     },
     "/api/v1/roles": {

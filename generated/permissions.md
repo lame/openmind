@@ -229,6 +229,9 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `give_back_week` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `set_hour_limits` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `set_pay_period` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `attendance_report` | Reads | `CanSomewhere(ReportsView)` | ReadStudio | OwnPages |
+| `retention_report` | Reads | `CanSomewhere(ReportsView)` | ReadStudio | OwnPages |
+| `report_people` | Reads | `CanSomewhere(ReportsView)` | ReadPeople | OwnPages |
 | `list_instructors` | Reads | `Public` | ReadPublic | StudioSites |
 | `list_staff` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `set_instructor` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |

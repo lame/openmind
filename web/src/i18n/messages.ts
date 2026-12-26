@@ -18,6 +18,7 @@ import { problems, wrongFields } from './texts/problems.ts';
 import { programs } from './texts/programs.ts';
 import { websites } from './texts/websites.ts';
 import { proposals } from './texts/proposals.ts';
+import { reports } from './texts/reports.ts';
 import { rules } from './texts/rules.ts';
 import { schedule } from './texts/schedule.ts';
 import { setUp } from './texts/set-up.ts';
@@ -51,6 +52,7 @@ const inOne = (language: AppLanguage) => ({
   proposalsPage: proposals[language],
   boardPage: board[language],
   timePage: time[language],
+  reportsPage: reports[language],
   bookingPage: booking[language],
   deskPage: desk[language],
   coursesPage: courses[language],

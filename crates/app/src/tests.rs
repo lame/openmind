@@ -62,6 +62,7 @@ mod permissions;
 mod places;
 mod private;
 mod products;
+mod reports;
 mod requests;
 mod roles;
 mod sales;

@@ -101,6 +101,7 @@ use openmind_contract::products::{
     AddTaxRate, ArchiveProduct, ChangeProduct, CreateProduct, EndPrice, EndTaxRate, SetPrice,
 };
 use openmind_contract::referrals::{SetReferralOffer, StartReferring};
+use openmind_contract::reports::{GetAttendance, GetRetention, ListReportPeople};
 use openmind_contract::requests::{
     AcceptOffer, AnswerRequest, ListMyRequests, ListOpenRequests, RequestAppointment,
     WithdrawRequest,
@@ -206,6 +207,7 @@ pub fn visit(visitor: &mut impl Visit) {
     visit_marketing(visitor);
     board(visitor);
     time_cards(visitor);
+    reports(visitor);
     schedule(visitor);
     bookings(visitor);
     sales(visitor);
@@ -510,6 +512,12 @@ fn time_cards(visitor: &mut impl Visit) {
     visitor.command::<GiveBackWeek>();
     visitor.command::<SetHourLimits>();
     visitor.command::<SetPayPeriod>();
+}
+
+fn reports(visitor: &mut impl Visit) {
+    visitor.query::<GetAttendance>();
+    visitor.query::<GetRetention>();
+    visitor.query::<ListReportPeople>();
 }
 
 fn board(visitor: &mut impl Visit) {
