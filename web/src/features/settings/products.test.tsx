@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { alertText, ana, open, press, type } from '../../testing/screen.tsx';
+import { alertText, ana, NEVER, open, press, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -64,7 +64,12 @@ const service = (service_id: string, name: string, kind = 'class') => ({
   delivery: 'in_person',
   version: 1,
 });
-const seller = { merchant_id: 'mer_1', name: 'Harbour LLC', currency: 'USD' };
+const seller = {
+  merchant_id: 'mer_1',
+  name: 'Harbour LLC',
+  currency: 'USD',
+  time_zone: 'America/New_York',
+};
 const office = {
   '/api/v1/me': owner,
   '/api/v1/products/office': { items: [pack], sellers: [seller] },
@@ -304,4 +309,70 @@ it('leaves it to who runs the whole business', async () => {
   const permissions = [{ permission: 'offer.edit', studio_id: 'stu_1' }];
   open('/settings/products', { ...office, '/api/v1/me': { ...owner, permissions } });
   expect(await screen.findByText(/Only someone who runs the whole business/)).toBeTruthy();
+});
+
+it('keeps what it was good for when a service is no longer given', async () => {
+  const gone = { ...line, service_id: 'svc_gone' };
+  const sent = open('/settings/products', {
+    ...office,
+    '/api/v1/products/office': {
+      items: [{ ...pack, coverage: [line, gone] }],
+      sellers: [seller],
+    },
+    '/api/v1/products/change': {},
+  });
+  await press('Change');
+  expect(await screen.findByText('And one rule that was made elsewhere.')).toBeTruthy();
+  await press('Save');
+  await isClosed();
+  expect(sent[0]?.input).toMatchObject({ coverage: [line, gone] });
+});
+
+it('asks nothing before all that can be chosen is there', async () => {
+  for (const path of ['/api/v1/client-levels', '/api/v1/services', '/api/v1/tax-rates']) {
+    open('/settings/products', { ...office, [path]: NEVER });
+    await press('Change');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
+    cleanup();
+  }
+});
+
+it('does not take a day that the browser could not read for no day', async () => {
+  const sent = open('/settings/products', office);
+  await press('Prices of Five visits');
+  await type('Price, in USD', '70');
+  const until = await screen.findByLabelText(/^Last day/);
+  // Such as a day without its year. The browser says so, and gives it as empty.
+  Object.defineProperty(until, 'validity', { value: { badInput: true } });
+  await press('Add a price');
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  expect(sent).toEqual([]);
+});
+
+it('does not bring back a tax when the one after it is over', async () => {
+  const later = { ...rate, tax_rate_id: 'tax_2', from: '2026-07-01', until: '2026-12-31' };
+  open('/settings/products', { ...office, '/api/v1/tax-rates': { items: [rate, later] } });
+  expect(await screen.findByRole('button', { name: 'Add a tax' })).toBeTruthy();
+  expect(screen.queryByText(/City sales tax/)).toBeNull();
+});
+
+it('takes back a tax that has not begun', async () => {
+  const planned = { ...rate, tax_rate_id: 'tax_2', from: '2027-03-01' };
+  const sent = open('/settings/products', {
+    ...office,
+    '/api/v1/tax-rates': { items: [planned] },
+    '/api/v1/tax-rates/end': {},
+  });
+  await press('Take back City sales tax');
+  await waitFor(() => {
+    expect(sent[0]?.input).toEqual({ tax_rate_id: 'tax_2', until: '2027-02-28' });
+  });
+});
+
+it('shows only the taxes to who may set only those', async () => {
+  const bookkeeper = { ...ana, permissions: [{ permission: 'money.edit', studio_id: null }] };
+  open('/settings/products', { ...office, '/api/v1/me': bookkeeper });
+  expect(await screen.findByRole('button', { name: 'Add a tax' })).toBeTruthy();
+  expect(screen.queryByText('Five visits')).toBeNull();
 });

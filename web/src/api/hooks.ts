@@ -1,5 +1,5 @@
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useRef, useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import type {
   ActAnswer,
   ActInput,
@@ -52,6 +52,7 @@ function forget(queries: QueryClient): void {
     }
   }
   queries.removeQueries({ type: 'inactive' });
+  lostKeys.delete(queries);
 }
 
 /** Never what was read before a sign-in, because that may have been someone else. */
@@ -156,7 +157,7 @@ export function useSendFile() {
 
 /** What is on the screen is older than what the server has. */
 const isBehind = (failure: Failure): boolean =>
-  failure.type === 'problem' &&
+  failure.type === 'offline' ||
   ['changed_meanwhile', 'wrong_moment', 'not_found'].includes(failure.problem.code);
 
 export interface Acting<Path extends ActPath> {
@@ -164,6 +165,18 @@ export interface Acting<Path extends ActPath> {
   readonly busy: boolean;
   /** Why the last try did not work. */
   readonly failure: Failure | undefined;
+}
+
+/**
+ * What was sent into a lost connection may have arrived. So the same thing sent again keeps its key,
+ * also from a form that was closed and opened again, and is not done twice.
+ */
+const lostKeys = new WeakMap<QueryClient, Map<string, string>>();
+
+function lostIn(queries: QueryClient): Map<string, string> {
+  const keys = lostKeys.get(queries) ?? new Map<string, string>();
+  lostKeys.set(queries, keys);
+  return keys;
 }
 
 /** Where one comes in and goes out. */
@@ -175,19 +188,22 @@ export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
   const queries = useQueryClient();
   const confirm = useContext(Confirmation);
   const [state, setState] = useState<{ busy: boolean; failure?: Failure }>({ busy: false });
-  // What was sent into a lost connection may have arrived, so the same press keeps its key.
-  const lost = useRef<{ text: string; key: string } | null>(null);
 
   async function act(input: ActInput<Path>): Promise<Outcome<ActAnswer<Path>>> {
-    const text = JSON.stringify(input);
-    const key = lost.current?.text === text ? lost.current.key : crypto.randomUUID();
+    const lost = lostIn(queries);
+    const text = `${path} ${JSON.stringify(input)}`;
+    const key = lost.get(text) ?? crypto.randomUUID();
     setState({ busy: true });
     let outcome = await api.act(path, input, key);
     const needs = needed(outcome);
     if (needs !== null && (await confirm(needs))) {
       outcome = await api.act(path, input, key);
     }
-    lost.current = outcome.type === 'offline' ? { text, key } : null;
+    if (outcome.type === 'offline') {
+      lost.set(text, key);
+    } else {
+      lost.delete(text);
+    }
     if (outcome.type === 'ok') {
       if (path.startsWith(SIGNING)) {
         forget(queries);

@@ -185,11 +185,25 @@ function GiveBreak({ membership }: { membership: Membership }) {
   );
 }
 
-const WHENS = ['as_agreed', 'paid_days_over', 'today'] as const;
+type When = Schemas['LeaveWhen'];
+
+/** When it can end. Without a paid day left, that is only today, and one that ends already can only
+ * end sooner. */
+function whensOf({ state, end_on, next_bill_on }: Membership): readonly [When, ...When[]] {
+  if (state === 'past_due') {
+    return ['today'];
+  }
+  if (state !== 'ending') {
+    return ['as_agreed', 'paid_days_over', 'today'];
+  }
+  return end_on != null && end_on > next_bill_on ? ['paid_days_over', 'today'] : ['today'];
+}
 
 function EndIt({ membership, name }: { membership: Membership; name: string }) {
   const texts = useMessages().heldPage;
-  const { membership_id } = membership;
+  const { membership_id, owed, state } = membership;
+  const whens = whensOf(membership);
+  const [first] = whens;
   return (
     <OpenForm label={texts.end} said={texts.endOf(name)} title={texts.endOf(name)}>
       {(close, cancel) => (
@@ -198,18 +212,21 @@ function EndIt({ membership, name }: { membership: Membership; name: string }) {
           submit={texts.end}
           read={(typed) => ({
             membership_id,
-            when: WHENS.find((one) => one === typed.text('when')) ?? 'as_agreed',
+            when: whens.find((one) => one === typed.text('when')) ?? first,
           })}
           onDone={close}
           more={cancel}
         >
           <Note>{texts.endWhy}</Note>
+          {owed.length > 0 && (
+            <Alert>{state === 'past_due' ? texts.owedGoes : texts.owedGoesToday}</Alert>
+          )}
           <ChoicesField
             name="when"
             label={texts.when}
             kind="one"
-            chosen={['as_agreed']}
-            choices={WHENS.map((one) => [one, texts.whens[one]])}
+            chosen={[first]}
+            choices={whens.map((one) => [one, texts.whens[one]])}
           />
         </ActForm>
       )}

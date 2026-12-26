@@ -1,23 +1,12 @@
 import { type ReactNode, useState } from 'react';
-import type { ActAnswer, ActInput, ActPath, Failure, Schemas } from '../api/client.ts';
+import type { ActAnswer, ActInput, ActPath, Schemas } from '../api/client.ts';
 import { useAct } from '../api/hooks.ts';
 import type { Typed } from '../domain/typed.ts';
 import { useMessages } from '../i18n/context.ts';
 import { Button, Dialog } from '../ui/page.tsx';
-import { Failed, Form } from './form.tsx';
+import { Failed, Form, wrongIn } from './form.tsx';
 
 type Wrong = readonly Schemas['FieldProblem'][];
-
-/** The same as the server would say it. */
-const wrongIn = (fields: Wrong): Failure => ({
-  type: 'problem',
-  problem: {
-    code: 'wrong_fields',
-    status: 422,
-    reference: '',
-    fields,
-  },
-});
 
 /** The server cannot read a larger one everywhere, and nothing here needs one. */
 const MOST = 65_535;

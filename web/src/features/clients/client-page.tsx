@@ -36,8 +36,8 @@ export function ClientPage({ personId }: { personId: string }) {
             <Contacts person={person} canEdit={canEdit} />
             <BookingsOf person={personId} />
             <MembershipsOf person={personId} />
-            <PassesOf person={personId} />
-            <PurchasesOf person={personId} />
+            <PassesOf person={personId} isHere={!person.archived} />
+            <PurchasesOf person={personId} isHere={!person.archived} />
             <FormsOf person={personId} />
             <Family person={person} canEdit={canEdit} />
             <PersonTags person={person} canEdit={canEdit} />

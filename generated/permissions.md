@@ -51,7 +51,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `give_client_level` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `end_client_level` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `list_studios` | Reads | `Public` | ReadPublic | StudioSites |
-| `list_places` | Reads | `CanSomewhere(ScheduleView)` | ReadStudio | OwnPages |
+| `list_places` | Reads | `AnyOf([CanSomewhere(ScheduleView), AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])])` | ReadStudio | OwnPages |
 | `create_studio` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `change_studio` | ReachesPeople | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `open_studio` | ReachesPeople | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
@@ -74,7 +74,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `archive_form` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `list_for_sale` | Reads | `Public` | ReadPublic | StudioSites |
 | `list_at_desk` | Reads | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
-| `list_products` | Reads | `Can(OfferEdit, Company)` | ReadStudio | OwnPages |
+| `list_products` | Reads | `AnyOf([Can(OfferEdit, Company), Can(MoneyEdit, Company)])` | ReadStudio | OwnPages |
 | `create_product` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `change_product` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `archive_product` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { bay } from '../../testing/harbour-week.ts';
-import { ana, open, press, pressLast, refused, type } from '../../testing/screen.tsx';
+import { ana, LOST, open, press, pressLast, refused, type } from '../../testing/screen.tsx';
 import { discountOf } from './wares.tsx';
 
 afterEach(cleanup);
@@ -64,6 +64,7 @@ const started: Schemas['OrderInfo'] = {
   order_id: 'ord_1',
   number: 7,
   studio_id: 'stu_1',
+  time_zone: 'America/New_York',
   state: 'open',
   buyer_id: 'per_5',
   buyer_name: 'Eve Hill',
@@ -95,7 +96,7 @@ const REFUND = '/api/v1/money/refund';
 const ONE = '/api/v1/desk/sale';
 const counter = {
   '/api/v1/me': seller,
-  '/api/v1/studios': { items: [bay.studio] },
+  '/api/v1/places': { items: [bay] },
   '/api/v1/desk/products': {
     items: [offer('prd_1', 'Ten visits', 10_000), offer('prd_2', 'Mat', 3_000)],
   },
@@ -273,4 +274,77 @@ it('reads a discount as an amount or as percent', () => {
   for (const no of ['0', '0%', '101%', '1.005%', '5.005', 'half']) {
     expect(discountOf(no, 'USD')).toBeNull();
   }
+});
+
+it('pays back no more than came with the payment that is picked', async () => {
+  const sent = open('/sales/ord_1', { ...counter, '/api/v1/me': boss, [REFUND]: {} });
+  await press('Pay back: Ten visits');
+  expect(await screen.findByText('At most $40.00.')).toBeTruthy();
+  fireEvent.change(await screen.findByLabelText('Of which payment'), {
+    target: { value: 'pay_2' },
+  });
+  expect(await screen.findByDisplayValue('61.00')).toBeTruthy();
+  await type('How much, in USD', '61.01');
+  await type('Why', 'Moved away');
+  fireEvent.click(await screen.findByLabelText(/They keep it/));
+  await press('Pay back');
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  expect(inputs(sent, REFUND)).toEqual([]);
+});
+
+it('does not pay back twice when an answer was lost and the form is opened again', async () => {
+  const sent = open('/sales/ord_1', { ...counter, '/api/v1/me': boss, [REFUND]: [LOST, {}, {}] });
+  const payBack = async (amount: string) => {
+    await press('Pay back: Tip');
+    await type('How much, in USD', amount);
+    await type('Why', 'By mistake');
+    await press('Pay back');
+  };
+  await payBack('1');
+  await screen.findByRole('alert');
+  await press('Cancel');
+  await payBack('1');
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+  });
+  // That one arrived, so the same again is meant as another one.
+  await payBack('1');
+  await waitFor(() => {
+    expect(inputs(sent, REFUND)).toHaveLength(3);
+  });
+  const [lost, again, another] = sent.map(({ key }) => key);
+  expect(again).toBe(lost);
+  expect(another).not.toBe(lost);
+});
+
+it('says what is only for some people, and that someone is archived', async () => {
+  const tagged = { ...offer('prd_3', 'For teachers', 0), price: null };
+  const gone = refused('wrong_fields', [
+    { field: 'buyer_id', code: 'wrong_form' },
+    { field: 'lines.for_person_id', code: 'wrong_form' },
+  ]);
+  open('/sell?person=per_5', {
+    ...counter,
+    '/api/v1/desk/products': { items: [tagged] },
+    [START]: gone,
+  });
+  expect(await screen.findByText(/For teachers · only for people with a tag/)).toBeTruthy();
+  await press('Add For teachers');
+  await press('Work out the total');
+  expect(await screen.findByText(/This client is archived/)).toBeTruthy();
+  expect(screen.queryByText(/needs to know who gets it/)).toBeNull();
+});
+
+it('still shows the sales of a studio that has closed, and sells nothing there', async () => {
+  const closed = {
+    ...counter,
+    '/api/v1/places': { items: [{ ...bay, state: 'closed' }] },
+    '/api/v1/desk/sales': { items: [paid] },
+  };
+  open('/sales', closed);
+  // At nine in the morning in New York, wherever this is read.
+  expect(await screen.findByText(/Jan 5, 2027, 9:01/)).toBeTruthy();
+  cleanup();
+  open('/sell', closed);
+  expect(await screen.findByText(/no open studio where you can do this/)).toBeTruthy();
 });

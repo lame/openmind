@@ -36,24 +36,30 @@ export function OwnStudio({
   );
 }
 
-/** One of the open studios where the reader may do any of these things, and a way to the others. */
+/** One of the studios where the reader may do any of these things, and a way to the others. */
 export function OpenStudio({
   chosen,
   may,
+  alsoClosed = false,
   onPick,
   children,
 }: {
   chosen: string | undefined;
   may: readonly Permission[];
+  /** What was done in one that has closed can still be looked at. */
+  alsoClosed?: boolean;
   onPick: (studio: string) => void;
   children: (studio: Schemas['StudioInfo']) => ReactNode;
 }) {
   const texts = useMessages().salesPage;
   const me = useMe();
   return (
-    <Shown reading={useRead('/api/v1/studios')}>
+    <Shown reading={useRead('/api/v1/places')}>
       {({ items }) => {
-        const own = items.filter(({ studio_id }) => may.some((one) => can(me, one, studio_id)));
+        const own = items
+          .filter(({ state }) => alsoClosed || state !== 'closed')
+          .map(({ studio }) => studio)
+          .filter(({ studio_id }) => may.some((one) => can(me, one, studio_id)));
         return own.length === 0 ? (
           <p>{texts.noStudio}</p>
         ) : (

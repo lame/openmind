@@ -169,6 +169,8 @@ pub struct OrderInfo {
     /// The one to say aloud.
     pub number: i64,
     pub studio_id: Id<Studio>,
+    /// The clock of the studio, such as `America/New_York`.
+    pub time_zone: String,
     pub state: OrderState,
     pub buyer_id: Option<Id<Person>>,
     pub buyer_name: Option<String>,

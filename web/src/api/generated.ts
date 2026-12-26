@@ -1869,7 +1869,7 @@ export interface paths {
         };
         /**
          * What the desk can sell
-         * @description What can be sold at the desk of a studio today, also fees and what clients cannot buy by themselves, with today's price for everyone and for someone new.
+         * @description What can be sold at the desk of a studio today, also fees and what clients cannot buy by themselves, with today's price for everyone and for someone new. Without either price, it is only for people with some tag, who pay the price of that.
          */
         readonly get: operations["list_at_desk"];
         readonly put?: never;
@@ -7871,7 +7871,7 @@ export interface components {
             readonly new_client_price?: number | null;
             /**
              * @description What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing
-             *     for what only new clients can buy.
+             *     for what only new clients can buy, or only people with some tag.
              */
             readonly price?: number | null;
             readonly product_id: string;
@@ -8082,6 +8082,8 @@ export interface components {
             readonly subtotal: number;
             /** @description Whole cents: 1999 is 19.99 */
             readonly tax: number;
+            /** @description The clock of the studio, such as `America/New_York`. */
+            readonly time_zone: string;
             /** @description Whole cents: 1999 is 19.99 */
             readonly tip: number;
             /** @description Whole cents: 1999 is 19.99 */
@@ -9210,6 +9212,8 @@ export interface components {
             readonly currency: string;
             readonly merchant_id: string;
             readonly name: string;
+            /** @description The clock that their prices and taxes begin and end by. */
+            readonly time_zone: string;
         };
         readonly SendPostBack: {
             /** @description What should change. */

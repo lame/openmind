@@ -13,7 +13,7 @@ type Product = Schemas['ProductInfo'];
 type Price = Product['prices'][number];
 type Audience = Price['audience'];
 
-/** Days here are those of the person who types them. */
+/** Days here are those of the seller, wherever the reader is. */
 const startOf = (zone: string, day: string | null): string | null =>
   day === null ? null : momentOn(zone, { day, time: '00:00' });
 
@@ -33,12 +33,12 @@ function useAudience(): (audience: Audience) => string {
 }
 
 /** Such as "$90.00 · Everyone · from March 1, 2027". */
-export function usePriceLine(): (price: Price, currency: string) => string {
+export function usePriceLine(zone: string): (price: Price, currency: string) => string {
   const texts = useMessages().productsPage;
   const language = useLanguage();
   const audienceText = useAudience();
-  const { now, timeZone } = usePlatform();
-  const dayOf = (moment: number) => dateText(onClock(timeZone, new Date(moment)).day, language);
+  const { now } = usePlatform();
+  const dayOf = (moment: number) => dateText(onClock(zone, new Date(moment)).day, language);
   return ({ amount, audience, from, until, label }, currency) => {
     const begins = new Date(from).getTime();
     return [
@@ -57,9 +57,17 @@ export function usePriceLine(): (price: Price, currency: string) => string {
 const readAudience = (text: string): Audience =>
   text === 'everyone' || text === 'new_clients' ? { type: text } : { type: 'tagged', tag_id: text };
 
-export function PricesOf({ product, name }: { product: Product; name: string }) {
+export function PricesOf({
+  product,
+  name,
+  zone,
+}: {
+  product: Product;
+  name: string;
+  zone: string;
+}) {
   const texts = useMessages().productsPage;
-  const priceLine = usePriceLine();
+  const priceLine = usePriceLine(zone);
   return (
     <OpenForm label={texts.prices} said={texts.pricesOf(name)} title={texts.pricesOf(name)} isShow>
       {(_, close) => (
@@ -87,7 +95,11 @@ export function PricesOf({ product, name }: { product: Product; name: string }) 
             })}
           </List>
           {/* A new form after each price, with nothing typed in it. */}
-          <AddPrice key={product.prices.length} product={product} />
+          <AddPrice
+            key={product.prices.map(({ price_id }) => price_id).join(' ')}
+            product={product}
+            zone={zone}
+          />
           {close}
         </>
       )}
@@ -95,11 +107,11 @@ export function PricesOf({ product, name }: { product: Product; name: string }) 
   );
 }
 
-function AddPrice({ product }: { product: Product }) {
+function AddPrice({ product, zone }: { product: Product; zone: string }) {
   const texts = useMessages().productsPage;
   const tags = useTags();
-  const { now, timeZone } = usePlatform();
-  const today = onClock(timeZone, now()).day;
+  const { now } = usePlatform();
+  const today = onClock(zone, now()).day;
   const { product_id, currency } = product;
   const read = (typed: Typed) => {
     const [from, until] = [typed.maybe('from'), typed.maybe('until')];
@@ -109,8 +121,8 @@ function AddPrice({ product }: { product: Product }) {
       audience: readAudience(typed.text('audience')),
       label: typed.text('label'),
       // Today has begun, and no price begins in the past.
-      from: startOf(timeZone, from === today ? null : from),
-      until: startOf(timeZone, until === null ? null : later(until, 1)),
+      from: startOf(zone, from === today ? null : from),
+      until: startOf(zone, until === null ? null : later(until, 1)),
     };
   };
   return (

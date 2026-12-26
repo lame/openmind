@@ -1,7 +1,7 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { inLanguage } from '../../domain/copy.ts';
-import { amountOf, moneyText } from '../../domain/money.ts';
+import { amountOf, amountText, moneyText } from '../../domain/money.ts';
 import { fullName } from '../../domain/names.ts';
 import { millionthsOf } from '../../domain/percent.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -43,15 +43,16 @@ function changed(basket: Basket, product: string, by: 1 | -1): Basket {
 
 /** Its name, and what it costs today before tax. */
 function useOfferText(): (offer: Offer) => { name: string; price: string } {
-  const texts = useMessages().shopPage;
+  const texts = useMessages().salesPage;
   const language = useLanguage();
   const own = useOwnLanguage();
   return ({ copy, price, new_client_price, currency }) => {
     const money = (amount: number) => moneyText(amount, currency, language);
     const forNew = new_client_price == null ? [] : [texts.forNew(money(new_client_price))];
+    const prices = [...(price == null ? [] : [money(price)]), ...forNew];
     return {
       name: inLanguage(copy, language, own)?.name ?? '',
-      price: [...(price == null ? [] : [money(price)]), ...forNew].join(' · '),
+      price: prices.length === 0 ? texts.onlyTagged : prices.join(' · '),
     };
   };
 }
@@ -207,7 +208,11 @@ function WorkOut({
           ]}
         />
       )}
-      <TextField name="discount" label={texts.discount(currency)} hint={texts.discountHint} />
+      <TextField
+        name="discount"
+        label={texts.discount(currency)}
+        hint={texts.discountHint(amountText(500, currency))}
+      />
       <TextField name="tip" label={texts.tip(currency)} />
       <WhyNot />
     </ActForm>
@@ -218,13 +223,15 @@ function WorkOut({
 function WhyNot() {
   const texts = useMessages().salesPage;
   const notForThem = useWrongIn('lines.product_id') !== undefined;
-  const whoMissing = useWrongIn('lines.for_person_id') !== undefined;
+  const notHere = useWrongIn('buyer_id') !== undefined;
+  const whoMissing = useWrongIn('lines.for_person_id') !== undefined && !notHere;
   const tooMany = [useWrongIn('lines.quantity'), useWrongIn('lines')].some(
     (wrong) => wrong !== undefined,
   );
   return (
     <>
       {notForThem && <Alert>{texts.notForThem}</Alert>}
+      {notHere && <Alert>{texts.notHere}</Alert>}
       {whoMissing && <Alert>{texts.whoMissing}</Alert>}
       {tooMany && <Alert>{texts.tooMany}</Alert>}
     </>

@@ -36,24 +36,28 @@ export function readCoverage(typed: Typed, now: readonly Line[] = NO_LINES): Lin
 export function CoverageField({ now = NO_LINES }: { now?: readonly Line[] }) {
   const texts = useMessages().productsPage;
   const { services, nameOf } = useOffer();
-  const others = now.filter((line) => !isPlain(line)).length;
   const ticked = now.filter(isPlain).map(({ service_id }) => service_id ?? EVERYTHING);
+  const offered = services.filter(({ kind }) => kind !== 'rental');
+  // A service that is no longer given has no box, and stays all the same.
+  const gone = ticked.filter(
+    (one) => one !== EVERYTHING && !offered.some(({ service_id }) => service_id === one),
+  );
+  const others = now.filter((line) => !isPlain(line)).length + gone.length;
   return (
     <>
       <ChoicesField
-        // What is ticked is only read when it appears, and the services may come after.
-        key={services.length}
         kind="any"
         name="coverage"
         label={texts.covers}
         chosen={ticked}
         choices={[
           [EVERYTHING, texts.everything],
-          ...services
-            .filter(({ kind }) => kind !== 'rental')
-            .map(({ service_id }) => [service_id, nameOf(service_id)] as const),
+          ...offered.map(({ service_id }) => [service_id, nameOf(service_id)] as const),
         ]}
       />
+      {gone.map((one) => (
+        <input key={one} type="hidden" name="coverage" value={one} />
+      ))}
       {others > 0 && <Note>{texts.otherRules(others)}</Note>}
     </>
   );

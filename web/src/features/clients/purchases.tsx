@@ -7,8 +7,9 @@ import { SEES_SALES } from '../../parts/rights.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Note, Row, Section } from '../../ui/page.tsx';
 
-/** What a client bought, for who may see sales, and a way to sell them more. */
-export function PurchasesOf({ person }: { person: string }) {
+/** What a client bought, for who may see sales, and a way to sell them more, if they are not
+ * archived. */
+export function PurchasesOf({ person, isHere }: { person: string; isHere: boolean }) {
   const messages = useMessages();
   const me = useMe();
   if (!SEES_SALES.some((one) => can(me, one))) {
@@ -17,7 +18,7 @@ export function PurchasesOf({ person }: { person: string }) {
   return (
     <Section title={messages.salesPage.bought}>
       <Bought person={person} />
-      {can(me, 'sales.create') && (
+      {isHere && can(me, 'sales.create') && (
         <Row>
           <Link to="/sell" search={{ person }}>
             {messages.heldPage.sellTo}

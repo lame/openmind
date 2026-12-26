@@ -46,7 +46,7 @@ function About({ order, seesClients }: { order: Order; seesClients: boolean }) {
   const language = useLanguage();
   const { state, buyer_id } = order;
   const name = order.buyer_name ?? texts.noName;
-  const at = momentText(order.paid_at ?? order.created_at, language);
+  const at = momentText(order.paid_at ?? order.created_at, language, order.time_zone);
   return (
     <>
       <p>{[texts.states[state], at, name].join(' · ')}</p>

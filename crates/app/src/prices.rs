@@ -134,7 +134,7 @@ impl Command for EndPrice {
     }
 }
 
-fn sets_tax() -> Need {
+pub fn sets_tax() -> Need {
     Need::Can(Permission::MoneyEdit, Scope::Company)
 }
 

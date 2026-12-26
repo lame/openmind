@@ -29,6 +29,7 @@ export function SalesPage({
       <OpenStudio
         chosen={place.studio}
         may={SEES_SALES}
+        alsoClosed
         onPick={(studio) => {
           onGo({ studio });
         }}

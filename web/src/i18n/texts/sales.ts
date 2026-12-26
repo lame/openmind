@@ -20,7 +20,8 @@ export const sales = both(
     basket: 'What they take',
     empty: 'Nothing yet.',
     discount: (currency: string) => `Discount, in ${currency} or percent`,
-    discountHint: 'Such as 5.00 or 10%. Leave it empty for none.',
+    discountHint: (amount: string) =>
+      `Such as ${amount} or 10%. Leave it empty for none. Only who may give passes away can take off all of the price of one.`,
     tip: (currency: string) => `Tip, in ${currency}`,
     workOut: 'Work out the total',
     change: 'Change something',
@@ -45,6 +46,9 @@ export const sales = both(
       'They cannot buy one of these now. It may be for people who are new here, or have ended.',
     whoMissing:
       'One of these needs to know who gets it, or they have it already, or it can be had only once.',
+    notHere: 'This client is archived. Bring them back on their page first.',
+    forNew: (price: string) => `${price} for someone new`,
+    onlyTagged: 'only for people with a tag',
     tooMany: 'These are too many, or one of them can be had only once.',
     number: (number: number) => `Sale ${number}`,
     states: {
@@ -72,6 +76,7 @@ export const sales = both(
     cardTakesDays: 'What was paid by card here goes back to that card, which can take days.',
     byHand: 'Give them the money yourself. This only notes it.',
     after: 'What becomes of what they bought',
+    afterHint: 'If it ends, cancel the coming bookings that use it first.',
     afters: { keeps: 'They keep it, and paid less for it', ends: 'It ends' },
     reason: 'Why',
     refundStates: {
@@ -97,14 +102,15 @@ export const sales = both(
     forWhom: 'Para quién es',
     whatThereIs: 'Lo que hay',
     nothingToSell: 'Todavía no hay nada que vender aquí.',
-    add: 'Añadir',
-    addThis: (name) => `Añadir ${name}`,
+    add: 'Agregar',
+    addThis: (name) => `Agregar ${name}`,
     lessThis: (name) => `Uno menos de ${name}`,
     less: 'Uno menos',
     basket: 'Lo que se lleva',
     empty: 'Nada todavía.',
     discount: (currency) => `Descuento, en ${currency} o por ciento`,
-    discountHint: 'Por ejemplo 5.00 o 10%. Déjalo vacío si no hay.',
+    discountHint: (amount) =>
+      `Por ejemplo ${amount} o 10%. Déjalo vacío si no hay. Solo quien puede regalar pases puede descontar todo el precio de uno.`,
     tip: (currency) => `Propina, en ${currency}`,
     workOut: 'Calcular el total',
     change: 'Cambiar algo',
@@ -129,6 +135,9 @@ export const sales = both(
       'No puede comprar una de estas cosas ahora. Quizá es solo para quien viene por primera vez, o ya terminó.',
     whoMissing:
       'Para una de estas cosas hace falta saber para quién es, o ya la tiene, o solo se puede tener una vez.',
+    notHere: 'Este cliente está archivado. Primero tráelo de vuelta en su página.',
+    forNew: (price) => `${price} para quien viene por primera vez`,
+    onlyTagged: 'solo para personas con una etiqueta',
     tooMany: 'Son demasiadas, o una de ellas solo se puede tener una vez.',
     number: (number) => `Venta ${number}`,
     states: {
@@ -157,6 +166,7 @@ export const sales = both(
       'Lo que se pagó aquí con tarjeta vuelve a esa tarjeta, y puede tardar unos días.',
     byHand: 'Entrega tú el dinero. Aquí solo queda anotado.',
     after: 'Qué pasa con lo que compró',
+    afterHint: 'Si termina, cancela antes las próximas reservas que lo usan.',
     afters: { keeps: 'Lo conserva, y pagó menos por ello', ends: 'Termina' },
     reason: 'Por qué',
     refundStates: {

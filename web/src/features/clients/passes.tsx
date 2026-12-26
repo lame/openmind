@@ -15,7 +15,7 @@ import { Item, List, Note, Row, Section, Stack } from '../../ui/page.tsx';
 
 type Pass = Schemas['PassInfo'];
 
-export function PassesOf({ person }: { person: string }) {
+export function PassesOf({ person, isHere }: { person: string; isHere: boolean }) {
   const messages = useMessages();
   const texts = messages.deskPage;
   const passText = usePassText();
@@ -42,7 +42,7 @@ export function PassesOf({ person }: { person: string }) {
         }
       </Shown>
       {/* What there is to give is in the list of the desk. */}
-      {mayChange && can(me, 'sales.create') && <Give person={person} />}
+      {isHere && mayChange && can(me, 'sales.create') && <Give person={person} />}
     </Section>
   );
 }

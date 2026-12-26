@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { momentText } from '../../domain/days.ts';
 import { amountOf, amountText, moneyText } from '../../domain/money.ts';
@@ -5,6 +6,7 @@ import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
+import { Select } from '../../ui/field.tsx';
 import { useLineName } from '../../parts/order-lines.tsx';
 import { Item, List, Note, Row, Section } from '../../ui/page.tsx';
 
@@ -76,7 +78,7 @@ function PaidBack({ order }: { order: Order }) {
         {order.refunds.map(({ refund_id, amount, back_to, state, at }) => (
           <Item key={refund_id}>
             {`${moneyText(amount, order.currency, language)} · ${texts.refundStates[state]}`}
-            <Note>{`${texts.ways[back_to]} · ${momentText(at, language)}`}</Note>
+            <Note>{`${texts.ways[back_to]} · ${momentText(at, language, order.time_zone)}`}</Note>
           </Item>
         ))}
       </List>
@@ -106,8 +108,10 @@ function PayBack({
   const texts = useMessages().salesPage;
   const language = useLanguage();
   const { order_id, currency } = order;
+  const [picked, setPicked] = useState(first);
+  // No more than this thing cost, and no more than came with that payment.
+  const most = Math.min(part.left, leftOf(picked));
   const money = (amount: number) => moneyText(amount, currency, language);
-  const isByCard = payments.some((one) => one.with === 'card');
   return (
     <OpenForm label={texts.backOf(part.name)}>
       {(close, cancel) => (
@@ -115,9 +119,10 @@ function PayBack({
           path="/api/v1/money/refund"
           submit={texts.payBack}
           needs={() => ['amount', 'reason', ...(part.canEnd ? ['after'] : [])]}
-          misfits={(typed) =>
-            (amountOf(typed.text('amount'), currency) ?? 0) === 0 ? ['amount'] : []
-          }
+          misfits={(typed) => {
+            const amount = amountOf(typed.text('amount'), currency) ?? 0;
+            return amount === 0 || amount > most ? ['amount'] : [];
+          }}
           read={(typed) => ({
             order_id,
             order_line_id: part.line,
@@ -126,25 +131,30 @@ function PayBack({
           onDone={close}
           more={cancel}
         >
-          <TextField
-            name="amount"
-            label={texts.amount(currency)}
-            hint={texts.most(money(part.left))}
-            value={amountText(Math.min(part.left, leftOf(first)), currency)}
-          />
-          <SelectField
+          <Select
             name="payment_id"
             label={texts.from}
-            value={first.payment_id}
+            value={picked.payment_id}
             choices={payments.map((one) => [
               one.payment_id,
               `${texts.tenders[one.with]} · ${money(leftOf(one))}`,
             ])}
+            onPick={(id) => {
+              setPicked(payments.find(({ payment_id }) => payment_id === id) ?? first);
+            }}
+          />
+          <TextField
+            // Another payment has another amount to begin with.
+            key={picked.payment_id}
+            name="amount"
+            label={texts.amount(currency)}
+            hint={texts.most(money(most))}
+            value={amountText(most, currency)}
           />
           <SelectField
             name="back_to"
             label={texts.backTo}
-            hint={isByCard ? texts.cardTakesDays : texts.byHand}
+            hint={picked.with === 'card' ? texts.cardTakesDays : texts.byHand}
             value="original"
             choices={[
               ['original', texts.ways.original],
@@ -155,6 +165,7 @@ function PayBack({
             <ChoicesField
               name="after"
               label={texts.after}
+              hint={texts.afterHint}
               kind="one"
               chosen={[]}
               choices={[

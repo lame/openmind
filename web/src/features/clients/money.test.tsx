@@ -55,10 +55,9 @@ const MEMBERSHIPS = '/api/v1/people/memberships';
 const answers = {
   '/api/v1/me': manager,
   '/api/v1/people/one': dee,
-  '/api/v1/studios': { items: [bay.studio] },
   '/api/v1/people/orders': { items: [] },
   '/api/v1/people/bookings': { coming: [], past: [] },
-  '/api/v1/places': { items: [] },
+  '/api/v1/places': { items: [bay] },
   '/api/v1/tags': { items: [] },
   '/api/v1/client-levels': { items: [] },
   [PASSES]: { items: [pass] },
@@ -149,7 +148,7 @@ it('gives a break, and ends a membership when it was asked for', async () => {
   const sent = open(AT, { ...answers, ...done });
   await press('Give them a break');
   await type('First day of the break', '2027-01-10');
-  await type('The day it goes on', '2027-01-20');
+  await type('The day it continues', '2027-01-20');
   await pressLast('Give them a break');
   await isClosed();
   await press('End Every day');
@@ -206,4 +205,38 @@ it('ends a break, and keeps a membership after all', async () => {
       { membership_id: 'mem_2' },
     ]);
   });
+});
+
+it('offers only the ends that the server takes', async () => {
+  const owed = { order_id: 'ord_4', from: '2027-01-05', total: 12_000, currency: 'USD' };
+  const choices = async (one: object) => {
+    open(AT, { ...answers, [MEMBERSHIPS]: { items: [{ ...membership, ...one }] } });
+    await press('End Every day');
+    const found = (await screen.findAllByRole('radio')).map((radio) => radio.getAttribute('value'));
+    const said = screen.queryByText(/still owed for it is let go of/)?.textContent;
+    cleanup();
+    return [found, said];
+  };
+  expect(await choices({ owed: [owed] })).toEqual([
+    ['as_agreed', 'paid_days_over', 'today'],
+    'If it ends today, what is still owed for it is let go of.',
+  ]);
+  // Without a paid day left it ends today, whatever was agreed.
+  expect(await choices({ state: 'past_due', owed: [owed] })).toEqual([
+    ['today'],
+    'What is still owed for it is let go of.',
+  ]);
+  const leaving = { state: 'ending', next_bill_on: '2027-02-05' };
+  expect(await choices({ ...leaving, end_on: '2027-02-05' })).toEqual([['today'], undefined]);
+  expect(await choices({ ...leaving, end_on: '2027-05-05' })).toEqual([
+    ['paid_days_over', 'today'],
+    undefined,
+  ]);
+});
+
+it('sells and gives nothing to someone who is archived', async () => {
+  open(AT, { ...answers, '/api/v1/people/one': { ...dee, archived: true } });
+  expect(await screen.findByRole('button', { name: 'Take away Ten visits' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Give a pass' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Sell them something' })).toBeNull();
 });

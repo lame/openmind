@@ -32,7 +32,7 @@ function OneOrder({ order }: { order: Order }) {
       {` · ${moneyText(total, currency, language)} · ${texts.states[state]}`}
       <Note>
         {[
-          momentText(order.paid_at ?? order.created_at, language),
+          momentText(order.paid_at ?? order.created_at, language, order.time_zone),
           buyer_name ?? texts.noName,
           lines.map(nameOf).join(', '),
         ].join(' · ')}

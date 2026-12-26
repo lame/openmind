@@ -7716,7 +7716,7 @@
             ]
           },
           "price": {
-            "description": "What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing\nfor what only new clients can buy.",
+            "description": "What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing\nfor what only new clients can buy, or only people with some tag.",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -8351,6 +8351,10 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
+          "time_zone": {
+            "description": "The clock of the studio, such as `America/New_York`.",
+            "type": "string"
+          },
           "tip": {
             "description": "Whole cents: 1999 is 19.99",
             "maximum": 9007199254740991,
@@ -8374,6 +8378,7 @@
           "order_id",
           "number",
           "studio_id",
+          "time_zone",
           "state",
           "currency",
           "subtotal",
@@ -12528,12 +12533,17 @@
           },
           "name": {
             "type": "string"
+          },
+          "time_zone": {
+            "description": "The clock that their prices and taxes begin and end by.",
+            "type": "string"
           }
         },
         "required": [
           "merchant_id",
           "name",
-          "currency"
+          "currency",
+          "time_zone"
         ],
         "type": "object"
       },
@@ -20295,7 +20305,7 @@
     },
     "/api/v1/desk/products": {
       "get": {
-        "description": "What can be sold at the desk of a studio today, also fees and what clients cannot buy by themselves, with today's price for everyone and for someone new.",
+        "description": "What can be sold at the desk of a studio today, also fees and what clients cannot buy by themselves, with today's price for everyone and for someone new. Without either price, it is only for people with some tag, who pay the price of that.",
         "operationId": "list_at_desk",
         "parameters": [
           {

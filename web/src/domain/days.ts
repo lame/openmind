@@ -91,8 +91,9 @@ export const instantText = (moment: string, language: string): string =>
     timeZoneName: 'short',
   }).format(new Date(moment));
 
-export const momentText = (moment: string, language: string): string =>
-  new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(
+/** On the clock of a place, or, without one, on that of the reader. */
+export const momentText = (moment: string, language: string, timeZone?: string): string =>
+  new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(
     new Date(moment),
   );
 

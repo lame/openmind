@@ -369,3 +369,32 @@ fn the_desk_sells_more_than_clients_can_buy_alone() {
     assert!(alone.map(|one| one.product_id).all(|id| id != fee));
     assert_eq!(code(here(BO)), Some(ProblemCode::NotAllowed));
 }
+
+#[test]
+fn the_desk_sees_what_only_a_tag_can_buy_and_what_can_be_given_before_the_start() {
+    let till = Till::open();
+    let teachers = till.office.sells(&CreateProduct {
+        price: None,
+        ..on_sale(0)
+    });
+    till.office.studio.script(
+        "INSERT INTO prices
+         SELECT 'prc_00000000090000000000000000', product_id, 2000, 0, NULL, 'tagged',
+           'tag_00000000010000000000000000', NULL
+         FROM products WHERE product_id NOT IN (SELECT product_id FROM prices);",
+    );
+    let here = || {
+        let asked = format!("studio_id={}", id::<Studio>(1));
+        till.office.ask::<ListAtDesk>(ANA, pairs(&asked))
+    };
+    let shown = read::<ForSale>(here()).items;
+    let found = shown.iter().find(|one| one.product_id == teachers);
+    assert_eq!(found.unwrap().price, None);
+    let alone = till.office.for_sale().into_iter();
+    assert!(alone.map(|one| one.product_id).all(|id| id != teachers));
+    let merchant = |change| till.office.studio.script(change);
+    merchant("UPDATE merchants SET state = 'paused';");
+    assert_eq!(code(here()), Some(ProblemCode::NotLive));
+    merchant("UPDATE merchants SET state = 'setup', live_from_at = NULL;");
+    assert_eq!(read::<ForSale>(here()).items.len(), shown.len());
+}

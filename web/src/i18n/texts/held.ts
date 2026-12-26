@@ -8,7 +8,7 @@ export const held = both(
     nextBill: (day: string) => `next bill on ${day}`,
     agreedUntil: (day: string) => `agreed to stay until ${day}`,
     endsOn: (day: string) => `ends on ${day}`,
-    breakDays: (from: string, until: string) => `on a break from ${from}, goes on on ${until}`,
+    breakDays: (from: string, until: string) => `on a break from ${from}, continues on ${until}`,
     paidWith: (card: string) => `charged to ${card}`,
     paidByOther: 'someone else pays for it',
     onHold:
@@ -22,14 +22,15 @@ export const held = both(
     letGoWhy: 'Nobody has to pay this any more, and it never becomes income.',
     giveBreak: 'Give them a break',
     breakWhy:
-      'Nothing is charged and nothing can be booked in that time. The paid days it takes are given back after it. Cancel their bookings in that time first, and settle what is owed.',
+      'Nothing is charged and nothing can be booked in that time. The paid days it takes are given back after it. Cancel their bookings in that time first, and settle what is owed. It begins by the next bill at the latest, and there can be one break between two bills.',
     from: 'First day of the break',
-    until: 'The day it goes on',
+    until: 'The day it continues',
     endBreak: 'End the break',
     end: 'End it',
     endOf: (name: string) => `End ${name}`,
-    endWhy:
-      'Nothing is paid back. Bookings after the last day have to be cancelled first. What is still owed is let go of if it ends today.',
+    endWhy: 'Nothing is paid back. Bookings after the last day have to be cancelled first.',
+    owedGoes: 'What is still owed for it is let go of.',
+    owedGoesToday: 'If it ends today, what is still owed for it is let go of.',
     when: 'When',
     whens: {
       as_agreed: 'As agreed: after the paid days, and the months they agreed to stay',
@@ -75,14 +76,15 @@ export const held = both(
     letGoWhy: 'Ya nadie tiene que pagarlo, y nunca será un ingreso.',
     giveBreak: 'Darle un descanso',
     breakWhy:
-      'En ese tiempo no se cobra nada y no se puede reservar. Los días pagados que ocupa se devuelven después. Antes, cancela sus reservas de ese tiempo y resuelve lo que debe.',
+      'En ese tiempo no se cobra nada y no se puede reservar. Los días pagados que ocupa se devuelven después. Antes, cancela sus reservas de ese tiempo y resuelve lo que debe. Empieza a más tardar el día del próximo cobro, y solo puede haber un descanso entre dos cobros.',
     from: 'Primer día del descanso',
     until: 'El día en que sigue',
     endBreak: 'Terminar el descanso',
     end: 'Terminarla',
     endOf: (name) => `Terminar ${name}`,
-    endWhy:
-      'No se devuelve nada. Las reservas después del último día se cancelan antes. Si termina hoy, se perdona lo que todavía se debe.',
+    endWhy: 'No se devuelve nada. Las reservas después del último día se cancelan antes.',
+    owedGoes: 'Se perdona lo que todavía se debe por ella.',
+    owedGoesToday: 'Si termina hoy, se perdona lo que todavía se debe por ella.',
     when: 'Cuándo',
     whens: {
       as_agreed: 'Como se acordó: después de los días pagados y de los meses que aceptó quedarse',
