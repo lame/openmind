@@ -14,12 +14,14 @@ use openmind_core::slug::Slug;
 use openmind_core::studio::{StudioState, StudioStyle};
 use openmind_core::zone::Zone;
 use openmind_ports::repos::places::{LocationRow, RoomRow, StudioRow};
+use openmind_ports::repos::schedule::UsedBy;
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME};
+use crate::plan::check_unused;
 
 const MOST_LINES: usize = 3;
 const LONGEST_LINE: usize = 120;
@@ -36,7 +38,7 @@ fn runs(studio: &Id<Studio>) -> Need {
     Need::Can(Permission::OfferEdit, Scope::Studio(studio.clone()))
 }
 
-fn kept(saved: Saved) -> Result<(), ProblemCode> {
+pub fn kept(saved: Saved) -> Result<(), ProblemCode> {
     match saved {
         Saved::Yes => Ok(()),
         Saved::SomeoneElseChangedIt => Err(ProblemCode::ChangedMeanwhile),
@@ -283,6 +285,10 @@ impl Command for ChangeStudio {
         };
         let row = studio(&self.studio_id, repos)?;
         let described = checked(&said, Some(&row.id), &repos.places().studios()?)?;
+        if described.time_zone != row.time_zone {
+            // What is planned would be held at another time than people were told.
+            check_unused(UsedBy::Studio(&row.id), repos, ask)?;
+        }
         let row = StudioRow {
             name: described.name,
             style: self.style,
@@ -351,6 +357,7 @@ impl Command for CloseStudio {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let studio = studio(&self.studio_id, repos)?.id;
+        check_unused(UsedBy::Studio(&studio), repos, ask)?;
         repos.places().set_state(&studio, StudioState::Closed)?;
         let event = DomainEvent::StudioClosed { studio };
         repos.events().add(&event, ask.actor, ask.now)?;
@@ -511,6 +518,10 @@ impl Command for ArchiveLocation {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = location(&self.location_id, &self.studio_id, repos)?;
+        let rooms = repos.places().rooms()?.into_iter();
+        for room in rooms.filter(|room| room.location == row.id) {
+            check_unused(UsedBy::Room(&room.id), repos, ask)?;
+        }
         repos.places().archive_location(&row.id, ask.now)?;
         note(&row.studio, repos, ask)
     }
@@ -648,6 +659,7 @@ impl Command for ArchiveRoom {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = room(&self.room_id, &self.studio_id, repos)?;
+        check_unused(UsedBy::Room(&row.id), repos, ask)?;
         repos.places().archive_room(&row.id, ask.now)?;
         note(&self.studio_id, repos, ask)
     }

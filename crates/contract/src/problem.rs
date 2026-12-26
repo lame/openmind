@@ -89,8 +89,16 @@ pub enum ProblemCode {
     PostNotReady,
     /// The network takes no more posts in 24 hours.
     DailyLimit,
-    /// Someone still has it.
+    /// Someone still has it, or something is still planned with it.
     InUse,
+    /// Something else is in the room then. `day` says when.
+    RoomTaken,
+    /// The instructor does something else then. `day` says when.
+    InstructorTaken,
+    /// The clocks change on `day`, and this time is skipped or comes twice.
+    ClockChange,
+    /// It is cancelled or over.
+    NotOpen,
     /// The set-up was done before, so it is closed for good.
     AlreadySetUp,
     /// The company has not finished its set-up.
@@ -119,10 +127,14 @@ impl ProblemCode {
             | Self::LastOwner
             | Self::WrongMoment
             | Self::InUse
+            | Self::RoomTaken
+            | Self::InstructorTaken
+            | Self::NotOpen
             | Self::AlreadyThere => 409,
             Self::WrongFields
             | Self::PostNotReady
             | Self::DailyLimit
+            | Self::ClockChange
             | Self::WrongCode
             | Self::WrongPassword
             | Self::CodeOver => 422,

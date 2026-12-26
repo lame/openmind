@@ -600,6 +600,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/instructors": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who teaches
+         * @description The instructors that the company shows, in its order.
+         */
+        readonly get: operations["list_instructors"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/instructors/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Describe an instructor
+         * @description Writes what clients see about someone who teaches, and whether they see it at all.
+         */
+        readonly post: operations["set_instructor"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/instructors/staff": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who can teach here
+         * @description Everyone with a role in a studio, with what clients see about them.
+         */
+        readonly get: operations["list_staff"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/locations/archive": {
         readonly parameters: {
             readonly query?: never;
@@ -1920,6 +1980,126 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/schedule": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The schedule
+         * @description What a studio holds between two days, by time, with what was cancelled. At most 62 days at once.
+         */
+        readonly get: operations["get_schedule"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/schedule/office": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The schedule for staff
+         * @description Everything a studio holds between two days, also drafts, with its places, room and instructor.
+         */
+        readonly get: operations["get_office_schedule"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/series": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What repeats
+         * @description What a studio holds every week, or every few weeks, and still goes on.
+         */
+        readonly get: operations["list_series"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/series/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change what repeats
+         * @description Changes a series from a day on. It goes on as a new series. What was changed on a single time by hand stays.
+         */
+        readonly post: operations["change_series"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/series/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Plan what repeats
+         * @description Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months.
+         */
+        readonly post: operations["create_series"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/series/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End what repeats
+         * @description Takes every time after a last day out of the schedule.
+         */
+        readonly post: operations["end_series"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/services": {
         readonly parameters: {
             readonly query?: never;
@@ -1994,6 +2174,86 @@ export interface paths {
          * @description Adds a kind of class, course or private session.
          */
         readonly post: operations["create_service"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sessions/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel one time
+         * @description Cancels one time and gives its room and instructor back. It stays in the schedule as cancelled.
+         */
+        readonly post: operations["cancel_session"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sessions/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change one time
+         * @description Replaces the day, time, places, room and instructor of one time. The rest of its series stays as it is.
+         */
+        readonly post: operations["change_session"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sessions/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Plan one time
+         * @description Plans a class, workshop or course once. A room and an instructor are never in two places at the same time.
+         */
+        readonly post: operations["create_session"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sessions/open": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Show a draft
+         * @description Shows a planned time to everyone.
+         */
+        readonly post: operations["open_session"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -2430,6 +2690,15 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly CancelSession: {
+            /**
+             * @description For staff.
+             * @default
+             */
+            readonly reason: string;
+            readonly session_id: string;
+            readonly studio_id: string;
+        };
         readonly ChangeChannel: {
             readonly channel_id: string;
             /** @default null */
@@ -2537,6 +2806,17 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        /** @description Changes a series from a day on. What was before keeps its shape. */
+        readonly ChangeSeries: {
+            /** @description A day after today. */
+            readonly from: string;
+            readonly plan: components["schemas"]["Plan"];
+            readonly repeats: components["schemas"]["Repeats"];
+            readonly series_id: string;
+            readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         /**
          * @description Replaces what is said about a service. Times that are planned already keep their length and
          *     their places.
@@ -2551,6 +2831,15 @@ export interface components {
             /** Format: uint32 */
             readonly minutes: number;
             readonly service_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        /** @description Changes one time. If it belongs to a series, the series leaves alone what was changed here. */
+        readonly ChangeSession: {
+            readonly day: string;
+            readonly plan: components["schemas"]["Plan"];
+            readonly session_id: string;
+            readonly studio_id: string;
             /** Format: uint32 */
             readonly version: number;
         };
@@ -2754,6 +3043,14 @@ export interface components {
             readonly name: string;
             readonly studio_id: string;
         };
+        /** @description Plans something for certain days of the week, from a day on. */
+        readonly CreateSeries: {
+            readonly from: string;
+            readonly plan: components["schemas"]["Plan"];
+            readonly repeats: components["schemas"]["Repeats"];
+            readonly service_id: string;
+            readonly studio_id: string;
+        };
         readonly CreateService: {
             /** @description By language. It must have the company's own. */
             readonly copy: {
@@ -2771,6 +3068,18 @@ export interface components {
              * @description How long it takes.
              */
             readonly minutes: number;
+        };
+        /** @description Plans one time. */
+        readonly CreateSession: {
+            readonly day: string;
+            /**
+             * @description Only staff see it until it is opened.
+             * @default false
+             */
+            readonly draft: boolean;
+            readonly plan: components["schemas"]["Plan"];
+            readonly service_id: string;
+            readonly studio_id: string;
         };
         readonly CreateShortLink: {
             /** @description What kind of place that is, such as `social`, `email` or `print`. */
@@ -2803,6 +3112,8 @@ export interface components {
              */
             readonly version: number;
         };
+        /** @enum {string} */
+        readonly Day: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
         readonly DecideExperiment: {
             readonly experiment_id: string;
             /** Format: uint32 */
@@ -2816,6 +3127,15 @@ export interface components {
         readonly Done: Record<string, never>;
         readonly EndClientLevel: {
             readonly person_level_id: string;
+        };
+        /** @description Takes what comes after a day out of the schedule. */
+        readonly EndSeries: {
+            /** @description The last day it can be held. Today or later. */
+            readonly last_day: string;
+            readonly series_id: string;
+            readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
         };
         /** @description Signs another browser or phone out. */
         readonly EndSession: {
@@ -2998,6 +3318,26 @@ export interface components {
             /** @description The other services that people can sign in with. */
             readonly sign_in_with: readonly components["schemas"]["OutsideService"][];
         };
+        readonly InstructorCopy: {
+            /** @default  */
+            readonly description: string;
+            /** @description As clients know them. */
+            readonly name: string;
+            /** @default  */
+            readonly summary: string;
+        };
+        readonly InstructorInfo: {
+            /** @description By language. */
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["InstructorCopy"];
+            };
+            readonly person_id: string;
+            /** @description Their part of a web address. */
+            readonly slug: string;
+        };
+        readonly Instructors: {
+            readonly items: readonly components["schemas"]["InstructorInfo"][];
+        };
         readonly KindRule: {
             readonly kind: components["schemas"]["PostKind"];
             readonly media: components["schemas"]["MediaRule"];
@@ -3169,6 +3509,31 @@ export interface components {
             /** @description A random id that the site made for this browser, of 16 to 64 letters, digits and dashes. */
             readonly visitor: string;
         };
+        readonly OfficeSchedule: {
+            readonly items: readonly components["schemas"]["OfficeSession"][];
+            readonly time_zone: string;
+        };
+        readonly OfficeSession: {
+            readonly cancelled_reason?: string | null;
+            /** @description Someone changed it apart from its series. */
+            readonly changed: boolean;
+            readonly plan: components["schemas"]["Plan"];
+            readonly series_id?: string | null;
+            readonly service_id: string;
+            readonly session_id: string;
+            readonly state: components["schemas"]["SessionState"];
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+            readonly when: components["schemas"]["When"];
+        };
+        /** @description Shows a draft to everyone. */
+        readonly OpenSession: {
+            readonly session_id: string;
+            readonly studio_id: string;
+        };
         /** @description Shows a studio to everyone. */
         readonly OpenStudio: {
             readonly studio_id: string;
@@ -3269,7 +3634,7 @@ export interface components {
          * @description What a role can hold. Each one comes with the first command that needs it.
          * @enum {string}
          */
-        readonly Permission: "company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "offer.edit" | "people.view" | "people.edit" | "marketing.edit" | "marketing.approve";
+        readonly Permission: "company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "marketing.edit" | "marketing.approve";
         readonly PersonCreated: {
             readonly person_id: string;
         };
@@ -3322,6 +3687,28 @@ export interface components {
         /** @description Every studio with its rooms, for staff. */
         readonly Places: {
             readonly items: readonly components["schemas"]["StudioPlaces"][];
+        };
+        /** @description How something is held. A session has it, and so does a series. */
+        readonly Plan: {
+            /**
+             * Format: uint32
+             * @description How many people can come. Never more than fit in the room.
+             */
+            readonly capacity: number;
+            /** @default null */
+            readonly instructor_id: string | null;
+            /** Format: uint32 */
+            readonly minutes: number;
+            /**
+             * Format: uint32
+             * @description How many people can join from elsewhere.
+             * @default 0
+             */
+            readonly online_capacity: number;
+            /** @default null */
+            readonly room_id: string | null;
+            /** @description On the studio's clock, such as `09:30`. */
+            readonly time: string;
         };
         readonly PlanGoal: {
             readonly measure: components["schemas"]["PlanMeasure"];
@@ -3512,7 +3899,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "not_open" | "already_set_up" | "not_set_up" | "service_unavailable";
         /** @description How a person proved who they are. */
         readonly Proof: ("email_code" | "password" | "passkey" | "authenticator" | "recovery_code") | "outside";
         /**
@@ -3558,6 +3945,20 @@ export interface components {
             readonly name: string;
         };
         readonly RenewRecoveryCodes: Record<string, never>;
+        /** @description The days of a series. */
+        readonly Repeats: {
+            readonly days: readonly components["schemas"]["Day"][];
+            /**
+             * Format: uint8
+             * @description 1 is every week, 2 is every second week.
+             */
+            readonly every_weeks: number;
+            /**
+             * @description The last day it can be held. Without one, it goes on until someone ends it.
+             * @default null
+             */
+            readonly until: string | null;
+        };
         readonly RestorePerson: {
             readonly person_id: string;
         };
@@ -3602,6 +4003,11 @@ export interface components {
              */
             readonly version: number;
         };
+        readonly Schedule: {
+            readonly items: readonly components["schemas"]["SessionInfo2"][];
+            /** @description The studio's clock, which `day` and `time` are of. */
+            readonly time_zone: string;
+        };
         readonly SecondProof: {
             readonly authenticator_data: string;
             readonly client_data: string;
@@ -3633,6 +4039,29 @@ export interface components {
             readonly post_id: string;
             /** Format: uint32 */
             readonly version: number;
+        };
+        readonly SeriesCreated: {
+            readonly series_id: string;
+            /**
+             * Format: uint32
+             * @description How many times are in the schedule now. More follow as time goes on.
+             */
+            readonly sessions: number;
+        };
+        readonly SeriesInfo: {
+            readonly from: string;
+            readonly plan: components["schemas"]["Plan"];
+            readonly repeats: components["schemas"]["Repeats"];
+            readonly series_id: string;
+            readonly service_id: string;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        readonly SeriesList: {
+            readonly items: readonly components["schemas"]["SeriesInfo"][];
         };
         readonly ServiceCopy: {
             /** @default  */
@@ -3683,6 +4112,9 @@ export interface components {
             /** @constant */
             readonly type: "apple_key";
         };
+        readonly SessionCreated: {
+            readonly session_id: string;
+        };
         /** @description One place where the person is signed in. */
         readonly SessionInfo: {
             readonly client: components["schemas"]["Client"];
@@ -3693,15 +4125,42 @@ export interface components {
             readonly proof: components["schemas"]["Proof"];
             readonly session_id: string;
         };
+        /** @description One time as everyone sees it. */
+        readonly SessionInfo2: {
+            /** @description Shown, so nobody comes for nothing. */
+            readonly cancelled: boolean;
+            /** @description Missing while nobody was chosen, or when they do not want to be public. */
+            readonly instructor_id?: string | null;
+            readonly online: boolean;
+            readonly room?: string | null;
+            readonly service_id: string;
+            readonly session_id: string;
+            readonly when: components["schemas"]["When"];
+        };
         readonly Sessions: {
             readonly items: readonly components["schemas"]["SessionInfo"][];
         };
+        readonly SessionState: ("open" | "cancelled" | "finished") | "draft";
         /** @description Lets one person look after another, such as a parent and a child, or changes what they may do. */
         readonly SetGuardian: {
             readonly can_book: boolean;
             readonly can_pay: boolean;
             readonly dependent_id: string;
             readonly guardian_id: string;
+        };
+        /** @description Writes what clients see about someone who teaches. */
+        readonly SetInstructor: {
+            /** @description By language. It must have the company's own. */
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["InstructorCopy"];
+            };
+            readonly person_id: string;
+            /**
+             * Format: uint32
+             * @description The lower, the earlier in the list.
+             */
+            readonly position: number;
+            readonly published: boolean;
         };
         /** @description Replaces the password, or sets the first one. */
         readonly SetPassword: {
@@ -3766,6 +4225,22 @@ export interface components {
             readonly items: readonly components["schemas"]["ProviderInfo"][];
         };
         readonly SignOut: Record<string, never>;
+        readonly Staff: {
+            readonly items: readonly components["schemas"]["StaffLine"][];
+        };
+        readonly StaffLine: {
+            /** @description What clients see. Missing until someone writes it. */
+            readonly copy?: {
+                readonly [key: string]: components["schemas"]["InstructorCopy"];
+            } | null;
+            readonly family_name: string;
+            readonly given_name: string;
+            readonly person_id: string;
+            /** Format: uint32 */
+            readonly position: number;
+            /** @description Clients see them. */
+            readonly published: boolean;
+        };
         readonly StartAuthenticator: Record<string, never>;
         /** @description Asks someone who is signed in for their second factor again, before a serious step. */
         readonly StartConfirm: Record<string, never>;
@@ -3930,6 +4405,13 @@ export interface components {
             /** Format: uint16 */
             readonly share_bps: number;
             readonly version_id: string;
+        };
+        readonly When: {
+            readonly day: string;
+            readonly ends_at: string;
+            readonly starts_at: string;
+            /** @description Such as `09:30`. */
+            readonly time: string;
         };
     };
     responses: never;
@@ -5113,6 +5595,116 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["CompanyChanged"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_instructors: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Instructors"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_instructor: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "copy": {
+                 *         "en": {
+                 *           "description": "",
+                 *           "name": "Ana",
+                 *           "summary": "Teaches slow classes."
+                 *         }
+                 *       },
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "position": 1,
+                 *       "published": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetInstructor"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_staff: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Staff"];
                 };
             };
             /** @description A problem */
@@ -7883,6 +8475,268 @@ export interface operations {
             };
         };
     };
+    readonly get_schedule: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly instructor_id?: string | null;
+                readonly service_id?: string | null;
+                readonly studio_id: string;
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_office_schedule: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly studio_id: string;
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["OfficeSchedule"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_series: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SeriesList"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_series: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "from": "2027-02-02",
+                 *       "plan": {
+                 *         "capacity": 12,
+                 *         "instructor_id": null,
+                 *         "minutes": 60,
+                 *         "online_capacity": 0,
+                 *         "room_id": null,
+                 *         "time": "09:30"
+                 *       },
+                 *       "repeats": {
+                 *         "days": [
+                 *           "tuesday",
+                 *           "thursday"
+                 *         ],
+                 *         "every_weeks": 1,
+                 *         "until": null
+                 *       },
+                 *       "series_id": "ser_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeSeries"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SeriesCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_series: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "from": "2027-01-05",
+                 *       "plan": {
+                 *         "capacity": 12,
+                 *         "instructor_id": null,
+                 *         "minutes": 60,
+                 *         "online_capacity": 0,
+                 *         "room_id": null,
+                 *         "time": "09:30"
+                 *       },
+                 *       "repeats": {
+                 *         "days": [
+                 *           "tuesday",
+                 *           "thursday"
+                 *         ],
+                 *         "every_weeks": 1,
+                 *         "until": null
+                 *       },
+                 *       "service_id": "svc_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateSeries"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SeriesCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_series: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "last_day": "2027-02-25",
+                 *       "series_id": "ser_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndSeries"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_services: {
         readonly parameters: {
             readonly query?: never;
@@ -8043,6 +8897,195 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ServiceCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly cancel_session: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "",
+                 *       "session_id": "ses_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CancelSession"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_session: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "day": "2027-01-05",
+                 *       "plan": {
+                 *         "capacity": 12,
+                 *         "instructor_id": null,
+                 *         "minutes": 60,
+                 *         "online_capacity": 0,
+                 *         "room_id": null,
+                 *         "time": "09:30"
+                 *       },
+                 *       "session_id": "ses_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeSession"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_session: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "day": "2027-01-05",
+                 *       "draft": false,
+                 *       "plan": {
+                 *         "capacity": 12,
+                 *         "instructor_id": null,
+                 *         "minutes": 60,
+                 *         "online_capacity": 0,
+                 *         "room_id": null,
+                 *         "time": "09:30"
+                 *       },
+                 *       "service_id": "svc_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateSession"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SessionCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly open_session: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "session_id": "ses_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OpenSession"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

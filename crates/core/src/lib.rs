@@ -17,6 +17,7 @@ pub mod password;
 pub mod picture;
 pub mod posting;
 pub mod role;
+pub mod schedule;
 pub mod search;
 pub mod secret;
 pub mod service;

@@ -2,13 +2,14 @@
 //! implementation; it runs in the Durable Object and, in tests, on rusqlite.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     AuthSession, Channel, ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea,
-    MarketingPlan, MediaItem, Merchant, Person, PersonLevel, RoleGrant, Service, SocialPost,
-    Studio, Tag,
+    MarketingPlan, MediaItem, Merchant, Person, PersonLevel, RoleGrant, Series, Service, Session,
+    SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -27,12 +28,14 @@ use crate::effects::{EffectRepo, Notice};
 pub mod directory;
 pub mod experiments;
 pub mod factors;
+pub mod jobs;
 pub mod levels;
 pub mod marketing;
 pub mod media;
 pub mod outside;
 pub mod people;
 pub mod places;
+pub mod schedule;
 pub mod services;
 pub mod sign_in;
 pub mod tags;
@@ -41,12 +44,14 @@ pub mod team;
 use directory::DirectoryRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
+use jobs::JobRepo;
 use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
 use media::MediaRepo;
 use outside::OutsideRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
+use schedule::ScheduleRepo;
 use services::ServiceRepo;
 use sign_in::SignInRepo;
 use tags::TagRepo;
@@ -79,6 +84,7 @@ pub trait Repos {
     fn events(&self) -> &dyn EventRepo;
     fn experiments(&self) -> &dyn ExperimentRepo;
     fn factors(&self) -> &dyn FactorRepo;
+    fn jobs(&self) -> &dyn JobRepo;
     fn levels(&self) -> &dyn LevelRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
@@ -88,6 +94,7 @@ pub trait Repos {
     fn places(&self) -> &dyn PlaceRepo;
     fn posts(&self) -> &dyn PostRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
+    fn schedule(&self) -> &dyn ScheduleRepo;
     fn services(&self) -> &dyn ServiceRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
     fn tags(&self) -> &dyn TagRepo;
@@ -207,6 +214,31 @@ pub enum DomainEvent {
     GuardiansChanged {
         person: Id<Person>,
     },
+    SessionPlanned {
+        session: Id<Session>,
+    },
+    SessionChanged {
+        session: Id<Session>,
+    },
+    SessionOpened {
+        session: Id<Session>,
+    },
+    SessionCancelled {
+        session: Id<Session>,
+    },
+    SeriesStarted {
+        series: Id<Series>,
+    },
+    SeriesEnded {
+        series: Id<Series>,
+    },
+    SessionNotMade {
+        series: Id<Series>,
+        day: Date,
+    },
+    InstructorChanged {
+        person: Id<Person>,
+    },
     TagsChanged,
     PersonTagged {
         person: Id<Person>,
@@ -270,6 +302,13 @@ impl DomainEvent {
             Self::StudioChanged { studio }
             | Self::StudioOpened { studio }
             | Self::StudioClosed { studio } => ("studio", studio.as_str()),
+            Self::SessionPlanned { session }
+            | Self::SessionChanged { session }
+            | Self::SessionOpened { session }
+            | Self::SessionCancelled { session } => ("session", session.as_str()),
+            Self::SeriesStarted { series }
+            | Self::SeriesEnded { series }
+            | Self::SessionNotMade { series, .. } => ("series", series.as_str()),
             Self::ServiceChanged { service } => ("service", service.as_str()),
             Self::ChannelChanged { channel } => ("channel", channel.as_str()),
             Self::MarketingPlanChanged { plan } => ("marketing_plan", plan.as_str()),
@@ -279,6 +318,7 @@ impl DomainEvent {
             Self::IdeaChanged { idea } => ("idea", idea.as_str()),
             Self::PostChanged { post, .. } => ("post", post.as_str()),
             Self::PersonJoined { person }
+            | Self::InstructorChanged { person }
             | Self::PersonArchived { person }
             | Self::PersonRestored { person }
             | Self::ContactsChanged { person }

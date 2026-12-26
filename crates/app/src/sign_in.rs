@@ -3,7 +3,7 @@
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sign_in::{SignInAnswer, SignedIn, Token};
-use openmind_core::access::Actor;
+use openmind_core::access::{Actor, OwnWork};
 use openmind_core::contact::Email;
 use openmind_core::id::{AuthSession, Challenge, ContactPoint, Id, Person};
 use openmind_core::keys::{token, token_hash};
@@ -207,6 +207,11 @@ pub struct Caller {
 impl Caller {
     pub const VISITOR: Self = Self {
         actor: Actor::Visitor,
+        session: None,
+    };
+    /// Our own timed work.
+    pub const JOB: Self = Self {
+        actor: Actor::Job(OwnWork::TimedJobs),
         session: None,
     };
 }

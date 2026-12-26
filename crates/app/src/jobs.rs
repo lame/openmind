@@ -1,0 +1,122 @@
+//! Our own timed work. Each job starts again from what the database holds, so one that was cut short
+//! does the rest next time.
+
+use jiff::civil::Date;
+use jiff::{SignedDuration, Timestamp};
+use openmind_core::sign_in::after;
+use openmind_core::zone::Zone;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::jobs::{JobName, JobRow};
+use openmind_ports::repos::schedule::SeriesRow;
+use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
+
+use crate::action::{Ask, Stop};
+use crate::plan::check_free;
+use crate::series::{horizon, on_day};
+
+/// In one go, so a request never waits long for a job.
+const SERIES_AT_ONCE: u32 = 5;
+const SESSIONS_AT_ONCE: u32 = 200;
+/// Between two parts of a longer job.
+const PAUSE: SignedDuration = SignedDuration::from_secs(5);
+const HOUR: SignedDuration = SignedDuration::from_hours(1);
+const DAY: SignedDuration = SignedDuration::from_hours(24);
+/// Then once a day is enough, because time alone will not repair it.
+const QUICK_TRIES: u32 = 5;
+
+/// Runs what is due, and answers when to come back.
+pub fn run_due(store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    let mut due = Vec::new();
+    store.look(&mut |repos| {
+        due = repos.jobs().due(ask.now)?;
+        Ok(())
+    })?;
+    let mut soonest = after(ask.now, HOUR);
+    for job in due {
+        soonest = soonest.min(run(job, store, ask)?);
+    }
+    Ok(soonest)
+}
+
+/// Its work and its next time are kept together.
+fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    let mut next = ask.now;
+    let went = store.change(&mut |repos| {
+        let more = match job.name {
+            JobName::MakeSessions => make_sessions(repos, ask)?,
+            JobName::FinishSessions => finish_sessions(repos, ask)?,
+        };
+        next = after(ask.now, if more { PAUSE } else { HOUR });
+        repos.jobs().went_well(job.name, ask.now, next)?;
+        Ok(Ending::Keep)
+    });
+    let Err(fault) = went else {
+        return Ok(next);
+    };
+    let next = after(ask.now, wait(job.faults_in_a_row));
+    store.change(&mut |repos| {
+        repos.jobs().failed(job.name, &fault, next)?;
+        Ok(Ending::Keep)
+    })?;
+    Ok(next)
+}
+
+/// One minute, two, four and so on.
+fn wait(faults_before: u32) -> SignedDuration {
+    if faults_before >= QUICK_TRIES {
+        return DAY;
+    }
+    SignedDuration::from_mins(1_i64.checked_shl(faults_before).unwrap_or(1))
+}
+
+fn finish_sessions(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
+    let finished = repos.schedule().finish(ask.now, SESSIONS_AT_ONCE)?;
+    Ok(finished >= u64::from(SESSIONS_AT_ONCE))
+}
+
+/// Keeps every series planned up to the horizon.
+fn make_sessions(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
+    let studios = repos.places().studios()?;
+    if studios.is_empty() {
+        return Ok(false);
+    }
+    let until = horizon(repos.company().time_zone()?.day(ask.now));
+    let due = repos.schedule().series_to_make(until, SERIES_AT_ONCE)?;
+    for series in &due {
+        if let Some(studio) = studios.iter().find(|studio| studio.id == series.studio) {
+            let days = series.rule.days_between(tomorrow(series.made_until), until);
+            for day in days {
+                make(series, day, &studio.time_zone, repos, ask)?;
+            }
+        }
+        repos.schedule().set_made_until(&series.id, until)?;
+    }
+    Ok(!due.is_empty())
+}
+
+fn tomorrow(day: Date) -> Date {
+    day.tomorrow().unwrap_or(day)
+}
+
+/// A day whose room or instructor is taken is left out, and staff hear of it.
+fn make(
+    series: &SeriesRow,
+    day: Date,
+    zone: &Zone,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let planned = on_day(series, day, zone, ask).and_then(|session| {
+        check_free(&session, repos)?;
+        Ok(session)
+    });
+    match planned {
+        Ok(session) => repos.schedule().add_session(&session),
+        Err(Stop::Db(fault)) => Err(fault),
+        Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => {
+            let series = series.id.clone();
+            let event = DomainEvent::SessionNotMade { series, day };
+            repos.events().add(&event, ask.actor, ask.now)
+        }
+    }
+}
