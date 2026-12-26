@@ -6,7 +6,9 @@ use openmind_core::payment::{
     Closed, PaymentEvent, PaymentState, PaymentStep, RefundState, Settle, Shown, settle,
 };
 use openmind_ports::ambient::Clock;
-use openmind_ports::payments::{DeclineReason, MethodKind, MoneyMove, Moved, PayHow, PaymentOf};
+use openmind_ports::payments::{
+    DeclineReason, MethodKind, MoneyMove, Moved, PayHow, PaymentOf, WaitsFor,
+};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
 use openmind_testkit::stripe::{
@@ -435,6 +437,7 @@ fn a_key_is_tried_for_every_right_we_need() {
         "payment_methods",
         "setup_intents",
         "balance_transactions",
+        "confirmation_tokens",
     ] {
         let Scene { fake, stripe, .. } = scene(&[]);
         assert_eq!(block_on(stripe.try_out()), Ok(()));
@@ -461,4 +464,74 @@ fn the_news_are_asked_for_once_though_the_answer_was_lost() {
 #[test]
 fn the_address_of_stripe_is_one() {
     assert_eq!(Url::parse(LIVE), Some(Url::fixed(LIVE)));
+}
+
+fn typed(token: &str, keep_for: Option<&str>) -> PaymentAsk {
+    ask(PayHow::Here {
+        typed: token.parse().unwrap(),
+        keep_for: keep_for.map(|customer| customer.parse().unwrap()),
+    })
+}
+
+/// Makes the payment, and then asks the card for the money.
+fn takes(scene: &Scene, ask: &PaymentAsk) -> Written<PaymentSeen> {
+    let PayHow::Here { typed, keep_for } = &ask.how else {
+        panic!("not in the box");
+    };
+    let made = done(block_on(scene.stripe.start(ask)));
+    assert_eq!((made.waits_for, made.decline), (Some(WaitsFor::Card), None));
+    let keeps = keep_for.is_some();
+    block_on(scene.stripe.take(&ask.payment, &made.payment, typed, keeps))
+}
+
+#[test]
+fn only_our_key_confirms_what_was_typed_on_a_website() {
+    let scene = scene(&[]);
+    let paid = done(takes(&scene, &typed("ctoken_good", Some("cus_000"))));
+    assert_eq!((paid.shown, paid.waits_for), (Shown::Succeeded, None));
+    assert_eq!(scene.fake.cards(), 1);
+    let second = PaymentAsk {
+        payment: Id::example(2),
+        ..typed("ctoken_empty", None)
+    };
+    let declined = done(takes(&scene, &second));
+    assert_eq!(declined.waits_for, Some(WaitsFor::Card));
+    assert_eq!(declined.decline.unwrap().reason, DeclineReason::MayPass);
+    // With the public key and the secret of the payment, a script gets nowhere.
+    assert!(!scene.fake.fills_in(declined.payment.as_str(), GOOD_CARD));
+}
+
+#[test]
+fn after_the_bank_has_checked_someone_we_confirm_once_more() {
+    let scene = scene(&[Mishap::None, Mishap::None, Mishap::LoseAnswer]);
+    let ask = typed("ctoken_careful", None);
+    assert!(matches!(
+        takes(&scene, &ask),
+        Written::Maybe(_) | Written::Done(_)
+    ));
+    let waits = done(takes(&scene, &ask));
+    assert_eq!(waits.waits_for, Some(WaitsFor::Bank));
+    assert!(waits.client_secret.is_some());
+    scene.fake.bank_checks(waits.payment.as_str(), true);
+    assert_eq!(scene.fake.paid(), 0);
+    let again = || {
+        let now = scene.clock.now();
+        let again = scene
+            .stripe
+            .confirm_again(&ask.payment, &waits.payment, now);
+        block_on(again)
+    };
+    assert_eq!(done(again()).shown, Shown::Succeeded);
+    assert_eq!(done(again()).shown, Shown::Succeeded);
+    assert_eq!(scene.fake.paid(), 1);
+}
+
+#[test]
+fn a_saved_card_or_one_to_keep_does_not_slip_in() {
+    for token in ["ctoken_saved", "ctoken_keep"] {
+        let scene = scene(&[]);
+        let outcome = takes(&scene, &typed(token, None));
+        assert!(matches!(outcome, Written::Not(_)), "{token}");
+        assert_eq!(scene.fake.paid(), 0);
+    }
 }

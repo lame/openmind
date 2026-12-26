@@ -13,6 +13,7 @@ const PARTS = [
   { to: '/settings/clients', name: 'clients', needs: 'people.edit' },
   { to: '/settings/websites', name: 'websites', needs: 'company.edit' },
   { to: '/settings/programs', name: 'programs', needs: 'company.edit' },
+  { to: '/settings/variables', name: 'variables', needs: 'connections.edit' },
   { to: '/settings/backups', name: 'backups', needs: 'upkeep.act' },
 ] as const;
 

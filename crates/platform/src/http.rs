@@ -8,7 +8,9 @@ use futures_util::future::{Either, select};
 use jiff::SignedDuration;
 use openmind_ports::http::{Answer, Http, Limits, Method, NoAnswer, Pause, Request};
 use worker::js_sys::Uint8Array;
-use worker::{AbortController, Delay, Fetch, Headers, RequestInit, RequestRedirect, Response};
+use worker::{
+    AbortController, Delay, Fetch, Fetcher, Headers, RequestInit, RequestRedirect, Response,
+};
 
 #[derive(Clone, Copy, Debug)]
 pub struct WorkerHttp;
@@ -33,6 +35,31 @@ impl Http for WorkerHttp {
                 stop.abort();
                 Err(NoAnswer::TimedOut)
             }
+        }
+    }
+}
+
+/// [`Http`] to one other Worker, by a service binding. Whatever the address says, only that Worker
+/// hears of it, and nothing goes over the internet.
+#[derive(Clone, Debug)]
+pub struct BoundHttp(pub Fetcher);
+
+#[async_trait(?Send)]
+impl Http for BoundHttp {
+    async fn send(&self, request: &Request, limits: Limits) -> Result<Answer, NoAnswer> {
+        let deadline = Duration::try_from(limits.deadline).map_err(|_| NoAnswer::TimedOut)?;
+        let exchange = async {
+            let request = translate(request).map_err(|_| NoAnswer::ConnectionLost)?;
+            let response = self.0.fetch_request(request).await;
+            read(
+                response.map_err(|_| NoAnswer::ConnectionLost)?,
+                limits.max_bytes,
+            )
+            .await
+        };
+        match select(Box::pin(exchange), Delay::from(deadline)).await {
+            Either::Left((answer, _)) => answer,
+            Either::Right(((), _)) => Err(NoAnswer::TimedOut),
         }
     }
 }

@@ -24,6 +24,8 @@ use openmind_ports::repos::discounts::DiscountRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
+use openmind_ports::repos::flag_plans::FlagPlanRepo;
+use openmind_ports::repos::flags::FlagRepo;
 use openmind_ports::repos::forms::FormRepo;
 use openmind_ports::repos::gift_cards::GiftCardRepo;
 use openmind_ports::repos::homes::HomeRepo;
@@ -36,6 +38,7 @@ use openmind_ports::repos::news::NewsRepo;
 use openmind_ports::repos::orders::OrderRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::passes::PassRepo;
+use openmind_ports::repos::payment_box::PaymentBoxRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
 use openmind_ports::repos::products::ProductRepo;
@@ -50,6 +53,7 @@ use openmind_ports::repos::standing::StandingRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
 use openmind_ports::repos::time_cards::TimeCardRepo;
+use openmind_ports::repos::variables::VariableRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
 mod agents;
@@ -77,6 +81,8 @@ mod events;
 mod experiments;
 mod factors;
 mod feeds;
+mod flag_plans;
+mod flags;
 mod forms;
 mod gift_cards;
 mod homes;
@@ -90,6 +96,7 @@ mod news;
 mod orders;
 mod outside;
 mod passes;
+mod payment_box;
 mod people;
 mod places;
 mod posts;
@@ -106,6 +113,7 @@ mod standing;
 mod tags;
 mod team;
 mod time_cards;
+mod variables;
 mod words;
 
 /// [`Store`] over any database.
@@ -212,6 +220,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
 
+    fn payment_box(&self) -> &dyn PaymentBoxRepo {
+        self
+    }
+
     fn card_refunds(&self) -> &dyn CardRefundRepo {
         self
     }
@@ -237,6 +249,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn consents(&self) -> &dyn ConsentRepo {
+        self
+    }
+    fn flags(&self) -> &dyn FlagRepo {
+        self
+    }
+    fn flag_plans(&self) -> &dyn FlagPlanRepo {
         self
     }
     fn feeds(&self) -> &dyn FeedRepo {
@@ -295,6 +313,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn sign_in(&self) -> &dyn SignInRepo {
         self
     }
+    fn variables(&self) -> &dyn VariableRepo {
+        self
+    }
+
     fn sites(&self) -> &dyn SiteRepo {
         self
     }

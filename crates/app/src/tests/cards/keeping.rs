@@ -22,6 +22,7 @@ use openmind_testkit::stripe::GOOD_CARD;
 use super::super::booking::{Desk, EVE, booking};
 use super::super::office::CY;
 use super::super::products::on_sale;
+use super::boxed::{Frame, on_site};
 use super::buying::{PAID, Shop, minutes, stands};
 use super::*;
 
@@ -555,4 +556,47 @@ fn the_place_that_is_kept_is_the_one_they_get() {
     assert_eq!(made.state, BookingState::Booked);
     let online = "SELECT count(*) AS n FROM bookings WHERE attendance_mode = 'online'";
     assert_eq!(studio.shop.till.office.studio.count(online), 1);
+}
+
+#[test]
+fn a_place_is_paid_in_the_box_on_a_website_too() {
+    let studio = open(1);
+    studio.shop.till.office.lists_the_website();
+    let place = studio.keeps(0);
+    let begins = || read::<Checkout>(on_site(&studio.shop, &studio.wants(&place)));
+    let begun = begins();
+    assert!(begun.payment_box.is_some());
+    assert_eq!(begun.place.as_ref().unwrap().state, BookingState::Held);
+    let order = begun.order.order_id;
+    assert_eq!(
+        begins().order.order_id,
+        order,
+        "a page that is loaded again"
+    );
+    // Our own page has no box, so it begins another one.
+    let ours = studio.starts(&place);
+    assert_ne!(ours, order);
+    assert_eq!(studio.shop.checks(&order).order.state, OrderState::Void);
+    let again = begins();
+    assert_ne!(again.order.order_id, order);
+    studio.gives_bo_a_pass();
+    let made: BookingMade = read(studio.books(BO, 0));
+    assert_eq!(made.state, BookingState::Booked);
+    let left = studio.shop.checks(&again.order.order_id);
+    assert_eq!(left.order.state, OrderState::Void, "nobody pays in it now");
+    assert!(left.payment_box.is_none());
+}
+
+#[test]
+fn no_second_order_begins_while_a_card_is_asked() {
+    let studio = open(1);
+    studio.shop.till.office.lists_the_website();
+    let mut wanted = studio.wants(&studio.keeps(0));
+    let frame = Frame::of(studio.shop, &wanted);
+    frame.presses("ctoken_good");
+    wanted.lines[0].quantity = 2;
+    let second = on_site(&frame.shop, &wanted);
+    assert_eq!(code(second), Some(ProblemCode::WrongMoment));
+    frame.shop.till.works();
+    assert_eq!(frame.shop.till.stripe.paid(), 1);
 }

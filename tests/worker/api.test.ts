@@ -204,6 +204,9 @@ it("runs every action's example on the platform's database", async () => {
     'pause_experiment failed: NotFound',
     'decide_experiment failed: NotFound',
     'cancel_experiment failed: NotFound',
+    'approve_flag_plan failed: NotFound',
+    'cancel_flag_plan failed: NotFound',
+    'remove_flag_trigger failed: NotFound',
     'get_board failed: NotFound',
     'get_task failed: NotFound',
     'list_closed_tasks failed: NotFound',
@@ -264,6 +267,9 @@ it("runs every action's example on the platform's database", async () => {
     'pay_sale failed: NotFound',
     'start_checkout failed: NotFound',
     'get_card_form failed: NotFound',
+    'show_payment_box failed: NeedsSignIn',
+    'pay_in_box failed: NeedsSignIn',
+    'go_on_in_box failed: NeedsSignIn',
     'check_checkout failed: NotFound',
     'leave_checkout failed: NotFound',
     'get_save_card_form failed: NotFound',
@@ -328,5 +334,7 @@ it("runs every action's example on the platform's database", async () => {
     'remove_program failed: NotFound',
     'compare_backup failed: NotFound',
     'try_backup failed: NotFound',
+    'forget_deployment failed: NotFound',
+    'read_test_variables failed: NotAllowed',
   ]);
 });

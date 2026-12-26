@@ -74,6 +74,8 @@ kinds! {
     RoleGrant = "rol",
     Experiment = "exp",
     ExperimentVersion = "exv",
+    FlagPlan = "fpl",
+    FlagTrigger = "ftr",
     Channel = "chn",
     MarketingPlan = "mpl",
     Idea = "ide",

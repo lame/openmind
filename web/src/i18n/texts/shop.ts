@@ -109,6 +109,20 @@ export const pay = both(
     placeOffered: 'A place is free for you. Take it in your bookings before the time is over.',
     placeGone:
       'Your place is not booked. What you bought is yours, and you can book another class with it.',
+    boxFor: (person: string, email: string) => `For ${person}, ${email}`,
+    boxEmail: 'Your email address',
+    boxEmailHint:
+      'The one of the account above. The card is kept there, so we make sure that it is yours.',
+    boxBank: 'Your bank wants to know that it is you.',
+    boxBankAgain: 'Open the page of the bank',
+    boxNoForm: 'The form can not be shown here.',
+    boxOutside: 'Pay on a page of its own',
+    boxOver: 'The time to pay is over. Nothing was charged. Go back and begin again.',
+    boxDeclined: 'This card was not charged. You can try again, or use another one.',
+    boxNoMore:
+      'This card was not charged, and this order is over. Go back if you want to begin again.',
+    boxGone:
+      'This can not be shown any more. Look in your account before you pay again: if you paid, it is there.',
     keepsCard:
       'We keep this card with Stripe. From now on, all memberships that you pay for here are charged to it by themselves, also a bill that failed before. You can change that in your account.',
     saveTitle: 'Save a card',
@@ -154,6 +168,19 @@ export const pay = both(
     placeOffered: 'Hay un lugar para ti. Tómalo en tus reservas antes de que se acabe el tiempo.',
     placeGone:
       'Tu lugar no está reservado. Lo que compraste es tuyo, y puedes reservar otra clase con eso.',
+    boxFor: (person, email) => `Para ${person}, ${email}`,
+    boxEmail: 'Tu correo electrónico',
+    boxEmailHint: 'El de la cuenta de arriba. La tarjeta se guarda ahí, y así sabemos que es tuya.',
+    boxBank: 'Tu banco quiere confirmar que eres tú.',
+    boxBankAgain: 'Abrir la página del banco',
+    boxNoForm: 'El formulario no se puede mostrar aquí.',
+    boxOutside: 'Pagar en una página aparte',
+    boxOver: 'Se acabó el tiempo para pagar. No se cobró nada. Vuelve atrás y empieza de nuevo.',
+    boxDeclined: 'No se cobró nada a esta tarjeta. Puedes intentarlo de nuevo o usar otra.',
+    boxNoMore:
+      'No se cobró nada a esta tarjeta, y este pedido terminó. Vuelve atrás si quieres empezar de nuevo.',
+    boxGone:
+      'Esto ya no se puede mostrar. Mira en tu cuenta antes de pagar otra vez: si pagaste, está ahí.',
     keepsCard:
       'Guardamos esta tarjeta en Stripe. Desde ahora se le cobran solas todas las membresías que pagas aquí, también una cuenta que falló antes. Puedes cambiarlo en tu cuenta.',
     saveTitle: 'Guardar una tarjeta',

@@ -8,10 +8,12 @@ const WEBSITE = 'https://www.example.com';
 const ELSEWHERE = 'https://elsewhere.example';
 let siteId = '';
 let cookie = '';
+let pulledAt = '';
+let owner: Awaited<ReturnType<typeof openStudio>>;
 
 beforeAll(async () => {
   mkdirSync('.wrangler/tmp/email', { recursive: true });
-  const owner = await openStudio(server);
+  owner = await openStudio(server);
   cookie = owner.cookie();
   const site = await owner.post('/api/v1/sites/create', {
     name: 'Our website',
@@ -19,6 +21,13 @@ beforeAll(async () => {
     allows: { sign_in: true, payment: false },
   });
   siteId = textAt(site, 'site_id');
+  const flag = { key: 'help', name: 'Help', purpose: 'kill_switch', value_kind: 'switch' };
+  await owner.post('/api/v1/flags/create', { ...flag, for_sites: true });
+  const live = { key: 'help', environment: 'live' };
+  const on = { ...live, steps: [{ type: 'turn_on' }], version: 1, flag_version: 1 };
+  await owner.post('/api/v1/flags/set', on);
+  const trigger = await owner.post('/api/v1/flags/triggers/create', { ...live, turns_on: false });
+  pulledAt = new URL(textAt(trigger, 'address')).pathname;
 });
 afterAll(() => server.close());
 
@@ -68,6 +77,10 @@ it('signs a visitor in on a listed website, whose page alone may read that', asy
   expect([who.status, ...reads(who)]).toEqual([200, WEBSITE, null]);
   const passes = await call(WEBSITE, '/api/v1/me/passes', undefined, signedIn);
   expect(passes.status).toBe(200);
+  const flags = await call(WEBSITE, '/api/v1/flags/evaluate', undefined, signedIn);
+  expect([flags.status, ...reads(flags)]).toEqual([200, WEBSITE, null]);
+  const forAnyone = await call(ELSEWHERE, '/api/v1/flags/evaluate?visitor=v');
+  expect([forAnyone.status, ...reads(forAnyone)]).toEqual([200, '*', null]);
   for (const from of [ELSEWHERE, 'null']) {
     const stolen = await call(from, '/api/v1/me/passes', undefined, signedIn);
     expect([stolen.status, ...reads(stolen)]).toEqual([401, null, null]);
@@ -132,6 +145,37 @@ it('shows every page what everyone may see, and tells it whether it is listed', 
   expect(reads(start)).toEqual([null, null]);
 });
 
+it('sends the payment box only for the websites that may take payment', async () => {
+  const framedBy = async () => {
+    const page = await server.fetch('/pay/box');
+    expect([page.status, page.headers.get('Cache-Control')]).toEqual([200, 'no-store']);
+    expect(page.headers.get('Content-Type')).toContain('text/html');
+    expect(page.headers.get('Permissions-Policy')).toContain(
+      'payment=(self "https://js.stripe.com"',
+    );
+    expect(await page.text()).toContain('id="box"');
+    const rules = page.headers.get('Content-Security-Policy') ?? '';
+    expect(rules).toContain('https://js.stripe.com');
+    return /frame-ancestors (.*)$/.exec(rules)?.[1];
+  };
+  expect(await framedBy()).toBe("'none'");
+  const allowed = await owner.post('/api/v1/sites/change', {
+    site_id: siteId,
+    name: 'Our website',
+    origins: [WEBSITE, 'https://example.com'],
+    returns: [],
+    allows: { sign_in: true, payment: true },
+    version: 1,
+  });
+  expect(allowed).not.toMatchObject({ status: 409 });
+  expect(await framedBy()).toBe(`${WEBSITE} https://example.com`);
+  // The file itself, and all other pages, are for no website.
+  for (const path of ['/pay-box', '/pay/ord_1']) {
+    const page = await server.fetch(path);
+    expect(page.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
+  }
+});
+
 it('keeps the sign-in in a cookie where the website is under the same name as we are', async () => {
   // Past the part of the test server that gives every call its own address.
   const worker = server.getWorker();
@@ -160,4 +204,18 @@ it('keeps the sign-in in a cookie where the website is under the same name as we
   const out = await at(`${session}/end`, {}, kept);
   expect(out.headers.get('Set-Cookie')).toMatch(/^__Host-openmind-site-sit_\w{26}=; .*Max-Age=0$/);
   expect((await at(`${session}/renew`, {}, kept)).status).toBe(401);
+});
+
+it('turns a flag off for a service that calls its address, and not for one that only looks', async () => {
+  const given = async () => {
+    const answer = await call(ELSEWHERE, '/api/v1/flags/evaluate?visitor=v&flags=help');
+    return answer.json();
+  };
+  const variation = (key: string) => ({ flags: { help: { variation: key } } });
+  expect((await server.fetch(pulledAt)).status).toBe(404);
+  expect(await given()).toMatchObject(variation('on'));
+  expect((await server.fetch(pulledAt, { method: 'POST' })).ok).toBe(true);
+  expect(await given()).toMatchObject(variation('off'));
+  const guessed = await server.fetch('/t/guessed', { method: 'POST' });
+  expect(guessed.status).toBe(404);
 });

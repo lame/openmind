@@ -34,6 +34,8 @@ pub enum Purpose {
     PasskeyChallenge,
     /// Our own password at another service.
     ServiceSecret,
+    /// A variable or secret that was set in the app.
+    Variable,
     OutsideNonce,
     OutsideVerifier,
     /// Shows that the browser that comes back is the one that left.
@@ -50,6 +52,8 @@ pub enum Purpose {
     Backup,
     /// Which version of a test a visitor sees.
     ExperimentDraw,
+    /// Which variation of a flag someone gets.
+    FlagDraw,
     /// Where a client lives.
     HomeAddress,
     /// What a client answered in a form.
@@ -62,6 +66,10 @@ pub enum Purpose {
     SiteToken,
     /// What the browser brings to get the next one.
     SiteRenewal,
+    /// Opens the payment box for one order.
+    BoxTicket,
+    /// Counts the declined cards of a network without storing its address.
+    NetworkHash,
 }
 
 impl Purpose {
@@ -76,6 +84,7 @@ impl Purpose {
             Self::Request => "request",
             Self::Preview => "preview",
             Self::ServiceSecret => "service secret",
+            Self::Variable => "variable",
             Self::OutsideNonce => "outside nonce",
             Self::OutsideVerifier => "outside verifier",
             Self::OutsideBrowser => "outside browser",
@@ -85,12 +94,15 @@ impl Purpose {
             Self::SecondStep => "second step",
             Self::Backup => "backup",
             Self::ExperimentDraw => "experiment draw",
+            Self::FlagDraw => "flag draw",
             Self::HomeAddress => "home address",
             Self::FormAnswers => "form answers",
             Self::OldAddress => "old address",
             Self::StopMarketing => "stop marketing",
             Self::SiteToken => "site token",
             Self::SiteRenewal => "site renewal",
+            Self::BoxTicket => "box ticket",
+            Self::NetworkHash => "network hash",
         }
     }
 }

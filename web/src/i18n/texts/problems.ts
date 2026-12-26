@@ -52,6 +52,8 @@ export const problems = both<Texts>(
     booked_elsewhere: 'There is another booking at that time.',
     course_only: 'This is part of a course. You join the whole course, not one session.',
     already_joined: 'They are in this course already.',
+    needs_second_person:
+      'Changes to this flag need two people. One plans the change, another one approves it.',
     not_live: 'This studio does not take bookings or payments here at the moment.',
     unknown_discount: 'This code does not work here. Look at how it is written.',
     discount_over: 'This code no longer works.',
@@ -118,6 +120,8 @@ export const problems = both<Texts>(
     booked_elsewhere: 'Ya hay otra reserva a esa hora.',
     course_only: 'Es parte de un curso. Te apuntas al curso completo, no a una sola sesión.',
     already_joined: 'Ya está en este curso.',
+    needs_second_person:
+      'Los cambios de este interruptor necesitan dos personas. Una planea el cambio y otra lo aprueba.',
     not_live: 'Este estudio no recibe reservas ni pagos aquí por ahora.',
     unknown_discount: 'Este código no funciona aquí. Revisa cómo está escrito.',
     discount_over: 'Este código ya no funciona.',

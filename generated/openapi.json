@@ -722,6 +722,19 @@
         ],
         "type": "object"
       },
+      "ApproveFlagPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "flag_plan_id": {
+            "pattern": "^fpl_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_plan_id"
+        ],
+        "type": "object"
+      },
       "ApprovePost": {
         "additionalProperties": false,
         "description": "Approves the words as they are, and plans the post.",
@@ -1947,6 +1960,212 @@
         ],
         "type": "object"
       },
+      "BoxAnswer": {
+        "properties": {
+          "now": {
+            "$ref": "#/components/schemas/BoxNow"
+          }
+        },
+        "required": [
+          "now"
+        ],
+        "type": "object"
+      },
+      "BoxBuyer": {
+        "description": "Shortened, because a script of the website can read it too.",
+        "properties": {
+          "email": {
+            "description": "Such as \"a…@example.com\".",
+            "type": "string"
+          },
+          "name": {
+            "description": "Such as \"Ana D.\"",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "BoxNow": {
+        "description": "Where the payment stands.",
+        "oneOf": [
+          {
+            "description": "A card can be typed.",
+            "properties": {
+              "type": {
+                "const": "ready",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Stripe or a bank is at work. Ask again in a moment.",
+            "properties": {
+              "type": {
+                "const": "working",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The bank wants to check the person. The secret opens that, and can't take money.",
+            "properties": {
+              "client_secret": {
+                "type": "string"
+              },
+              "type": {
+                "const": "bank_check",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "client_secret"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The card was refused.",
+            "properties": {
+              "try_again": {
+                "type": "boolean"
+              },
+              "type": {
+                "const": "declined",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "try_again"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "paid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "It was paid, but what it was for is gone. The money is on its way back.",
+            "properties": {
+              "type": {
+                "const": "sent_back",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The time is over, or the person left.",
+            "properties": {
+              "type": {
+                "const": "over",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "BoxShown": {
+        "properties": {
+          "buyer": {
+            "$ref": "#/components/schemas/BoxBuyer",
+            "description": "Whose account it is, so that nobody pays for someone else without knowing."
+          },
+          "by_card": {
+            "description": "What is paid here. Credit pays the rest of the order, once this is paid.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "ends_at": {
+            "description": "Until then the price holds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keeps_card": {
+            "description": "The card is kept, and memberships are charged to it from now on. Then the email address has\nto be typed.",
+            "type": "boolean"
+          },
+          "now": {
+            "$ref": "#/components/schemas/BoxNow"
+          },
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo"
+          },
+          "page": {
+            "description": "The one address of a page that this box speaks with.",
+            "type": "string"
+          },
+          "public_key": {
+            "description": "Names the studio's account to Stripe. Missing if there is none any more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio": {
+            "description": "Where it is sold.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio",
+          "page",
+          "order",
+          "by_card",
+          "buyer",
+          "keeps_card",
+          "now"
+        ],
+        "type": "object"
+      },
+      "BoxTicket": {
+        "description": "Opens our payment box in a frame of the website.",
+        "properties": {
+          "ends_at": {
+            "description": "The price and the ticket hold until then.",
+            "type": "string"
+          },
+          "url": {
+            "description": "The address of the frame. What stands after `#` is the ticket for this one order.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "ends_at"
+        ],
+        "type": "object"
+      },
       "Brand": {
         "description": "How the company looks. Everything may be missing: the app has its own look.",
         "properties": {
@@ -1959,6 +2178,27 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "By": {
+        "additionalProperties": false,
+        "description": "What stays together in a draw.",
+        "properties": {
+          "attribute": {
+            "default": null,
+            "description": "Everyone with the same value gets the same. Without it each key is drawn by itself.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
         "type": "object"
       },
       "CampaignCounts": {
@@ -2211,6 +2451,20 @@
         "required": [
           "experiment_id",
           "version"
+        ],
+        "type": "object"
+      },
+      "CancelFlagPlan": {
+        "additionalProperties": false,
+        "description": "Before it was made. Also takes back an approval.",
+        "properties": {
+          "flag_plan_id": {
+            "pattern": "^fpl_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_plan_id"
         ],
         "type": "object"
       },
@@ -2828,6 +3082,71 @@
           "name",
           "most",
           "layout",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeFlag": {
+        "additionalProperties": false,
+        "description": "Everything about a flag but its settings. Its variations are the same in both environments.",
+        "properties": {
+          "description": {
+            "default": "",
+            "type": "string"
+          },
+          "keeper_id": {
+            "default": null,
+            "description": "Whom to ask about it.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/Purpose"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "two_people": {
+            "default": null,
+            "description": "Whether a change of the live setting needs a second person. Turning it off never does. Left\nout, it stays as it is. Only whoever runs the company ends it.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "variations": {
+            "description": "Once the flag was set, more can be added, but none taken away or given another value.",
+            "items": {
+              "$ref": "#/components/schemas/Variation"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "purpose",
+          "variations",
           "version"
         ],
         "type": "object"
@@ -3921,6 +4240,17 @@
       },
       "Checkout": {
         "properties": {
+          "box": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoxTicket"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From a website, while something is left to pay by card. No payment has begun yet."
+          },
           "order": {
             "$ref": "#/components/schemas/OrderInfo"
           },
@@ -3949,6 +4279,35 @@
         },
         "required": [
           "order"
+        ],
+        "type": "object"
+      },
+      "Chosen": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "The kind of thing the keys name, such as `visitor` or `person`.",
+            "type": "string"
+          },
+          "until": {
+            "default": null,
+            "description": "From then on they are treated like everyone else.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "variation"
         ],
         "type": "object"
       },
@@ -4006,6 +4365,39 @@
           "day",
           "time",
           "minutes"
+        ],
+        "type": "object"
+      },
+      "Clause": {
+        "additionalProperties": false,
+        "description": "One question about the visitor.",
+        "properties": {
+          "attribute": {
+            "default": "",
+            "description": "Such as `country`, or `/address/city` for something inside. `key`, `name` and `anonymous`\nare always there. Not used by `in_segment`.",
+            "type": "string"
+          },
+          "is": {
+            "$ref": "#/components/schemas/Test"
+          },
+          "kind": {
+            "default": "visitor",
+            "type": "string"
+          },
+          "not": {
+            "default": false,
+            "description": "Turns the answer around. Someone without the attribute never fits, either way.",
+            "type": "boolean"
+          },
+          "values": {
+            "description": "One of them is enough. Up to 500, or 5 patterns.",
+            "items": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "is",
+          "values"
         ],
         "type": "object"
       },
@@ -5187,6 +5579,78 @@
         ],
         "type": "object"
       },
+      "CreateFlag": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "type": "string"
+          },
+          "for_sites": {
+            "description": "Whether a web page may ask for it. Then anyone can see its values.",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "Its name in code, such as `new-heading`. Small letters, digits and dashes. It never changes.",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/Purpose"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "value_kind": {
+            "$ref": "#/components/schemas/ValueKind"
+          },
+          "variations": {
+            "default": [],
+            "description": "2 to 20. A switch may leave them out, and then has `on` and `off`.",
+            "items": {
+              "$ref": "#/components/schemas/Variation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "purpose",
+          "value_kind",
+          "for_sites"
+        ],
+        "type": "object"
+      },
+      "CreateFlagTrigger": {
+        "additionalProperties": false,
+        "description": "Makes an address that turns a flag on or off when another service calls it.",
+        "properties": {
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "key": {
+            "type": "string"
+          },
+          "turns_on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "environment",
+          "turns_on"
+        ],
+        "type": "object"
+      },
       "CreateForm": {
         "additionalProperties": false,
         "description": "Makes a form, not yet published and asked of nobody.",
@@ -5999,6 +6463,24 @@
           }
         ]
       },
+      "DeploymentInfo": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "seen_at": {
+            "description": "When it last asked for its values. `None`: never yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "Deposit": {
         "additionalProperties": false,
         "description": "What is paid when it is booked. Whoever cancels in time gets it back.",
@@ -6441,6 +6923,21 @@
           "until"
         ],
         "type": "object"
+      },
+      "Environment": {
+        "description": "Where a flag is set. What is tried out in one never shows in the other.",
+        "oneOf": [
+          {
+            "const": "live",
+            "description": "What visitors see.",
+            "type": "string"
+          },
+          {
+            "const": "test",
+            "description": "For trying a flag out before it is live.",
+            "type": "string"
+          }
+        ]
       },
       "Evidence": {
         "description": "How we know.",
@@ -7226,6 +7723,892 @@
           }
         ]
       },
+      "FlagChange": {
+        "properties": {
+          "changed_at": {
+            "type": "string"
+          },
+          "changed_by": {
+            "description": "Missing when Openmind did it itself.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changed_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "setting": {
+            "$ref": "#/components/schemas/Setting"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "setting",
+          "note",
+          "changed_at"
+        ],
+        "type": "object"
+      },
+      "FlagChangePlanned": {
+        "properties": {
+          "flag_plan_id": {
+            "pattern": "^fpl_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_plan_id"
+        ],
+        "type": "object"
+      },
+      "FlagCreated": {
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "FlagHistory": {
+        "properties": {
+          "items": {
+            "description": "The newest first, 50 at most. To go back to one, send it with the step `replace`.",
+            "items": {
+              "$ref": "#/components/schemas/FlagChange"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "FlagInfo": {
+        "properties": {
+          "can_go": {
+            "description": "It was for a while only, everyone has had the same for a week or longer, and no other flag\nneeds it. The code can go\non without it, and then it can be archived.",
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "for_sites": {
+            "type": "boolean"
+          },
+          "keeper_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "live": {
+            "$ref": "#/components/schemas/SettingInfo"
+          },
+          "name": {
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/Purpose"
+          },
+          "state": {
+            "$ref": "#/components/schemas/FlagState"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "test": {
+            "$ref": "#/components/schemas/SettingInfo"
+          },
+          "two_people": {
+            "description": "Whether a change of the live setting needs a second person.",
+            "type": "boolean"
+          },
+          "value_kind": {
+            "$ref": "#/components/schemas/ValueKind"
+          },
+          "variations": {
+            "items": {
+              "$ref": "#/components/schemas/Variation"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "To send with the next change of the flag itself.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "purpose",
+          "value_kind",
+          "variations",
+          "for_sites",
+          "two_people",
+          "tags",
+          "state",
+          "created_at",
+          "version",
+          "live",
+          "test",
+          "can_go"
+        ],
+        "type": "object"
+      },
+      "FlagPlanInfo": {
+        "properties": {
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_by_name": {
+            "description": "Who approved or cancelled it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "flag_plan_id": {
+            "pattern": "^fpl_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "made_at": {
+            "type": "string"
+          },
+          "made_by": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "made_by_name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/FlagPlanState"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/FlagStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "flag_plan_id",
+          "key",
+          "environment",
+          "steps",
+          "note",
+          "state",
+          "made_by",
+          "made_by_name",
+          "made_at"
+        ],
+        "type": "object"
+      },
+      "FlagPlanState": {
+        "oneOf": [
+          {
+            "enum": [
+              "done",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "asked",
+            "description": "Waits for someone who may approve it.",
+            "type": "string"
+          },
+          {
+            "const": "planned",
+            "description": "Approved, and waits for its time.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "It did not fit any more when its time came, so nothing was changed.",
+            "type": "string"
+          }
+        ]
+      },
+      "FlagPlans": {
+        "properties": {
+          "items": {
+            "description": "Those that wait, and the last 100 others. The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/FlagPlanInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "FlagReason": {
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "const": "off",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "This other flag is off, or gives something else than what is needed.",
+            "properties": {
+              "flag": {
+                "type": "string"
+              },
+              "type": {
+                "const": "needs",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "flag"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Named in the setting.",
+            "properties": {
+              "type": {
+                "const": "chosen",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "type": {
+                "const": "rule",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "otherwise",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "FlagSegmentInfo": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "excluded": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "included": {
+            "description": "How many are named in it, and how many are named as not in it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentRule"
+            },
+            "type": "array"
+          },
+          "used_by": {
+            "description": "The flags and segments that ask for it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "rules",
+          "included",
+          "excluded",
+          "used_by",
+          "version"
+        ],
+        "type": "object"
+      },
+      "FlagSegments": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagSegmentInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "FlagState": {
+        "oneOf": [
+          {
+            "enum": [
+              "active"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "deprecated",
+            "description": "Still decides, but is not to be used for anything new.",
+            "type": "string"
+          },
+          {
+            "const": "archived",
+            "description": "Decides nothing any more. A page that still asks shows what it has.",
+            "type": "string"
+          }
+        ]
+      },
+      "FlagStep": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "turn_on",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "turn_off",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What everyone gets while it is off.",
+            "properties": {
+              "type": {
+                "const": "set_off",
+                "type": "string"
+              },
+              "variation": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "variation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What those get whom no rule fits.",
+            "properties": {
+              "serve": {
+                "$ref": "#/components/schemas/Serve"
+              },
+              "type": {
+                "const": "set_otherwise",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "serve"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "place": {
+                "default": null,
+                "description": "Its place, from 0. Without it, the last.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "rule": {
+                "$ref": "#/components/schemas/Rule"
+              },
+              "type": {
+                "const": "add_rule",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "rule"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Replaces the rule with the same id.",
+            "properties": {
+              "rule": {
+                "$ref": "#/components/schemas/Rule"
+              },
+              "type": {
+                "const": "change_rule",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "rule"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "rule_id": {
+                "type": "string"
+              },
+              "type": {
+                "const": "remove_rule",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "rule_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "place": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "rule_id": {
+                "type": "string"
+              },
+              "type": {
+                "const": "move_rule",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "rule_id",
+              "place"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Gives a named visitor this variation, whatever they had before.",
+            "properties": {
+              "chosen": {
+                "$ref": "#/components/schemas/Chosen"
+              },
+              "type": {
+                "const": "choose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "chosen"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Treats a named visitor like everyone else again.",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "type": {
+                "const": "unchoose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "kind",
+              "key"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "needs": {
+                "items": {
+                  "$ref": "#/components/schemas/Needed"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "set_needs",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "needs"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Draws everyone anew.",
+            "properties": {
+              "type": {
+                "const": "draw_again",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Ends a gradual change with everyone on the old variation. Without a rule, that of everyone else.",
+            "properties": {
+              "rule_id": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "const": "go_back",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Holds a gradual change at the share it has now.",
+            "properties": {
+              "rule_id": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "const": "hold",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Everything at once, such as what it was before or what it is in the other environment.",
+            "properties": {
+              "setting": {
+                "$ref": "#/components/schemas/Setting"
+              },
+              "type": {
+                "const": "replace",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "setting"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "FlagTried": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": true,
+          "variation": {
+            "type": "string"
+          },
+          "why": {
+            "$ref": "#/components/schemas/FlagReason"
+          }
+        },
+        "required": [
+          "key",
+          "variation",
+          "value",
+          "why"
+        ],
+        "type": "object"
+      },
+      "FlagTriggerInfo": {
+        "properties": {
+          "ended_at": {
+            "description": "Since then it does nothing.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "flag_trigger_id": {
+            "pattern": "^ftr_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "made_at": {
+            "type": "string"
+          },
+          "made_by_name": {
+            "type": "string"
+          },
+          "turns_on": {
+            "type": "boolean"
+          },
+          "used_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "uses": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flag_trigger_id",
+          "key",
+          "environment",
+          "turns_on",
+          "made_at",
+          "made_by_name",
+          "uses"
+        ],
+        "type": "object"
+      },
+      "FlagTriggerMade": {
+        "description": "Shown once. Whoever has the address can use it, so it is kept like a password.",
+        "properties": {
+          "address": {
+            "description": "To be called with POST. What is sent with it does not matter.",
+            "type": "string"
+          },
+          "flag_trigger_id": {
+            "pattern": "^ftr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_trigger_id",
+          "address"
+        ],
+        "type": "object"
+      },
+      "FlagTriggers": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagTriggerInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "FlagValue": {
+        "properties": {
+          "value": true,
+          "variation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "variation",
+          "value"
+        ],
+        "type": "object"
+      },
+      "FlagValues": {
+        "description": "What the flags give someone, for a page or an app that shows it.",
+        "properties": {
+          "flags": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FlagValue"
+            },
+            "description": "By the key of the flag. One that is missing decides nothing: use what the page has.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "flags"
+        ],
+        "type": "object"
+      },
+      "Flags": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "FlagsTried": {
+        "description": "What the flags would give someone, and why.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagTried"
+            },
+            "type": "array"
+          },
+          "segments": {
+            "description": "The segments they are in.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "segments"
+        ],
+        "type": "object"
+      },
       "ForSale": {
         "description": "What can be bought today, as a website shows it.",
         "properties": {
@@ -7238,6 +8621,19 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "ForgetDeployment": {
+        "additionalProperties": false,
+        "description": "Takes a test deployment off the list, with the values that are its own.",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -8076,6 +9472,18 @@
         ],
         "type": "object"
       },
+      "GivenVariable": {
+        "properties": {
+          "value": {
+            "description": "`None` for a secret.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "GoLive": {
         "additionalProperties": false,
         "description": "From now on this merchant runs on Openmind: its clients can book.",
@@ -8090,6 +9498,11 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "GoOnInBox": {
+        "additionalProperties": false,
+        "description": "The bank has checked the person, or they gave up.",
         "type": "object"
       },
       "GrantInfo": {
@@ -8956,6 +10369,43 @@
           }
         ]
       },
+      "ListInSegment": {
+        "additionalProperties": false,
+        "description": "Names people or visitors in a segment, up to 1,000 at once.",
+        "properties": {
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "description": "What the keys name, such as `visitor` or `person`.",
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/SegmentPlace"
+          },
+          "segment": {
+            "type": "string"
+          },
+          "until": {
+            "default": null,
+            "description": "From then on only the rules count for them again.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "segment",
+          "kind",
+          "keys",
+          "place"
+        ],
+        "type": "object"
+      },
       "LocationCreated": {
         "properties": {
           "location_id": {
@@ -9039,6 +10489,10 @@
           "person_id",
           "contact_point_id"
         ],
+        "type": "object"
+      },
+      "MakeTestKey": {
+        "additionalProperties": false,
         "type": "object"
       },
       "MarkNoShow": {
@@ -10044,6 +11498,22 @@
         "required": [
           "role",
           "permissions"
+        ],
+        "type": "object"
+      },
+      "Needed": {
+        "additionalProperties": false,
+        "properties": {
+          "flag": {
+            "type": "string"
+          },
+          "variation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag",
+          "variation"
         ],
         "type": "object"
       },
@@ -11852,6 +13322,31 @@
         ],
         "type": "object"
       },
+      "PayInBox": {
+        "additionalProperties": false,
+        "description": "Takes the money of what was typed into the form of Stripe.",
+        "properties": {
+          "confirmation_token": {
+            "description": "Stripe's name for it, which only our key can use.",
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "email": {
+            "default": null,
+            "description": "Where the card is kept, the buyer types their email address. It shows that they pay into\ntheir own account.",
+            "maxLength": 254,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "confirmation_token"
+        ],
+        "type": "object"
+      },
       "PayLine": {
         "properties": {
           "day": {
@@ -12524,6 +14019,44 @@
           "time",
           "minutes",
           "capacity"
+        ],
+        "type": "object"
+      },
+      "PlanFlagChange": {
+        "additionalProperties": false,
+        "description": "Writes a change down. It is made once someone who may approved it, and not before its time.",
+        "properties": {
+          "at": {
+            "default": null,
+            "description": "Without it, as soon as it is approved.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "key": {
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "Why.",
+            "type": "string"
+          },
+          "steps": {
+            "description": "All of them are made, or none.",
+            "items": {
+              "$ref": "#/components/schemas/FlagStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "environment",
+          "steps"
         ],
         "type": "object"
       },
@@ -13507,6 +15040,11 @@
             "type": "string"
           },
           {
+            "const": "needs_second_person",
+            "description": "Changes to this flag need a second person: one plans it, another approves.",
+            "type": "string"
+          },
+          {
             "const": "no_cards",
             "description": "The studio takes no cards here at the moment.",
             "type": "string"
@@ -14330,6 +15868,37 @@
         ],
         "type": "object"
       },
+      "Purpose": {
+        "description": "What a flag is there for. It changes nothing about who gets what, only when we advise to take it\nout again.",
+        "oneOf": [
+          {
+            "enum": [
+              "other"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "release",
+            "description": "Shows something new to more and more people, and goes when all have it.",
+            "type": "string"
+          },
+          {
+            "const": "kill_switch",
+            "description": "Stays, to turn something off in a hurry.",
+            "type": "string"
+          },
+          {
+            "const": "experiment",
+            "description": "Goes when the test is over.",
+            "type": "string"
+          },
+          {
+            "const": "access",
+            "description": "Stays: who may have something, such as members.",
+            "type": "string"
+          }
+        ]
+      },
       "Question": {
         "additionalProperties": false,
         "properties": {
@@ -14421,6 +15990,26 @@
             "type": "object"
           }
         ]
+      },
+      "ReadTestVariables": {
+        "additionalProperties": false,
+        "description": "Sent by a test deployment itself.",
+        "properties": {
+          "deployment": {
+            "description": "The name of the one that asks. Without one, it gets what counts for all.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
       },
       "RecoveryCodes": {
         "description": "For the day the phone is lost. They are shown once, and each works once. Empty if the person has\nsome already, from another second factor.",
@@ -14641,6 +16230,37 @@
         ],
         "type": "object"
       },
+      "RemoveFlagSegment": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "version"
+        ],
+        "type": "object"
+      },
+      "RemoveFlagTrigger": {
+        "additionalProperties": false,
+        "properties": {
+          "flag_trigger_id": {
+            "pattern": "^ftr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_trigger_id"
+        ],
+        "type": "object"
+      },
       "RemoveGuardian": {
         "additionalProperties": false,
         "properties": {
@@ -14749,6 +16369,10 @@
         ],
         "type": "object"
       },
+      "RemoveTestKey": {
+        "additionalProperties": false,
+        "type": "object"
+      },
       "RemoveTimeLine": {
         "additionalProperties": false,
         "properties": {
@@ -14759,6 +16383,22 @@
         },
         "required": [
           "time_line_id"
+        ],
+        "type": "object"
+      },
+      "RemoveVariable": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/Variable"
+          },
+          "place": {
+            "$ref": "#/components/schemas/VariablePlace"
+          }
+        },
+        "required": [
+          "name",
+          "place"
         ],
         "type": "object"
       },
@@ -15407,6 +17047,36 @@
         ],
         "type": "object"
       },
+      "Rule": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "description": "All of them must be true.",
+            "items": {
+              "$ref": "#/components/schemas/Clause"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "Made up by whoever adds it, and different from the others of this flag.",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "description": "For staff.",
+            "type": "string"
+          },
+          "serve": {
+            "$ref": "#/components/schemas/Serve"
+          }
+        },
+        "required": [
+          "id",
+          "all",
+          "serve"
+        ],
+        "type": "object"
+      },
       "RuleSet": {
         "additionalProperties": false,
         "description": "Every rule of a studio about bookings.",
@@ -15630,6 +17300,44 @@
         ],
         "type": "object"
       },
+      "SaveFlagSegment": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "type": "string"
+          },
+          "key": {
+            "description": "Small letters, digits and dashes. It never changes.",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rules": {
+            "default": [],
+            "description": "Whoever fits one of them is in it.",
+            "items": {
+              "$ref": "#/components/schemas/SegmentRule"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "0 for a new one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
       "SaveTimeLine": {
         "additionalProperties": false,
         "description": "Adds a line, or replaces one. A week that was sent has to be sent again after it.",
@@ -15660,6 +17368,27 @@
           "studio_id",
           "person_id",
           "plan"
+        ],
+        "type": "object"
+      },
+      "SaveVariable": {
+        "additionalProperties": false,
+        "description": "Sets a value, or puts a new one in its place.",
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/Variable"
+          },
+          "place": {
+            "$ref": "#/components/schemas/VariablePlace"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "place",
+          "value"
         ],
         "type": "object"
       },
@@ -15870,6 +17599,104 @@
         ],
         "type": "string"
       },
+      "SegmentKey": {
+        "properties": {
+          "is_in": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "is_in"
+        ],
+        "type": "object"
+      },
+      "SegmentKeys": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentKey"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "To send as `after` for the next page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SegmentPlace": {
+        "oneOf": [
+          {
+            "const": "included",
+            "description": "In it, whatever the rules say.",
+            "type": "string"
+          },
+          {
+            "const": "excluded",
+            "description": "Not in it, whatever the rules say.",
+            "type": "string"
+          },
+          {
+            "const": "by_rules",
+            "description": "Not named any more.",
+            "type": "string"
+          }
+        ]
+      },
+      "SegmentRule": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "items": {
+              "$ref": "#/components/schemas/Clause"
+            },
+            "type": "array"
+          },
+          "by": {
+            "$ref": "#/components/schemas/By",
+            "default": {
+              "attribute": null,
+              "kind": "visitor"
+            }
+          },
+          "share_bps": {
+            "default": null,
+            "description": "Only this part of those who fit, in hundredths of a percent.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "all"
+        ],
+        "type": "object"
+      },
       "Seller": {
         "properties": {
           "currency": {
@@ -16026,6 +17853,107 @@
           "items"
         ],
         "type": "object"
+      },
+      "Serve": {
+        "description": "What those get whom a rule fits.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "one",
+                "type": "string"
+              },
+              "variation": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "variation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Each variation gets its share of them. Whoever got one keeps it while the shares stay.",
+            "properties": {
+              "by": {
+                "$ref": "#/components/schemas/By",
+                "default": {
+                  "attribute": null,
+                  "kind": "visitor"
+                }
+              },
+              "shares": {
+                "description": "Together exactly 10,000.",
+                "items": {
+                  "$ref": "#/components/schemas/Share"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "split",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "shares"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "From one variation to another, step by step.",
+            "properties": {
+              "by": {
+                "$ref": "#/components/schemas/By",
+                "default": {
+                  "attribute": null,
+                  "kind": "visitor"
+                }
+              },
+              "from": {
+                "type": "string"
+              },
+              "held_at": {
+                "default": null,
+                "description": "It stands still from then on, with the share it had.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "starts_at": {
+                "description": "Before it, everyone gets `from`.",
+                "type": "string"
+              },
+              "steps": {
+                "description": "One after the other. After the last one, everyone gets `to`.",
+                "items": {
+                  "$ref": "#/components/schemas/Step"
+                },
+                "type": "array"
+              },
+              "to": {
+                "type": "string"
+              },
+              "type": {
+                "const": "gradual",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "from",
+              "to",
+              "starts_at",
+              "steps"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "ServiceCopy": {
         "additionalProperties": false,
@@ -16346,6 +18274,76 @@
         "required": [
           "studio_id",
           "rules",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SetFlag": {
+        "additionalProperties": false,
+        "properties": {
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "flag_version": {
+            "description": "The version of the flag itself that was seen, because its values belong to what is set.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "Why. It stays in the history.",
+            "type": "string"
+          },
+          "steps": {
+            "description": "All of them are made, or none.",
+            "items": {
+              "$ref": "#/components/schemas/FlagStep"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "The version of the setting that was seen.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "environment",
+          "steps",
+          "version",
+          "flag_version"
+        ],
+        "type": "object"
+      },
+      "SetFlagState": {
+        "additionalProperties": false,
+        "properties": {
+          "for_sites": {
+            "description": "Whether a web page may ask for it. Then anyone can see its values.",
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/FlagState"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "state",
+          "for_sites",
           "version"
         ],
         "type": "object"
@@ -16816,6 +18814,109 @@
           "lanes",
           "kinds",
           "version"
+        ],
+        "type": "object"
+      },
+      "Setting": {
+        "additionalProperties": false,
+        "description": "How a flag decides in one environment.",
+        "properties": {
+          "chosen": {
+            "default": [],
+            "description": "Named visitors, before any rule.",
+            "items": {
+              "$ref": "#/components/schemas/Chosen"
+            },
+            "type": "array"
+          },
+          "draw": {
+            "default": 0,
+            "description": "Goes up to draw everyone anew.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "is_on": {
+            "type": "boolean"
+          },
+          "needs": {
+            "default": [],
+            "description": "Other flags that must be on and give this variation first.",
+            "items": {
+              "$ref": "#/components/schemas/Needed"
+            },
+            "type": "array"
+          },
+          "off": {
+            "description": "What everyone gets while it is off, and when another flag that it needs says no.",
+            "type": "string"
+          },
+          "otherwise": {
+            "$ref": "#/components/schemas/Serve",
+            "description": "For everyone whom no rule fits."
+          },
+          "rules": {
+            "default": [],
+            "description": "The first one that fits decides.",
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "is_on",
+          "off",
+          "otherwise"
+        ],
+        "type": "object"
+      },
+      "SettingInfo": {
+        "properties": {
+          "changed_at": {
+            "type": "string"
+          },
+          "same_for_all": {
+            "description": "The variation that everyone gets, if there is one. Not of a flag that was never set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "setting": {
+            "$ref": "#/components/schemas/Setting"
+          },
+          "version": {
+            "description": "To send with the next change of this setting.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "setting",
+          "version",
+          "changed_at"
+        ],
+        "type": "object"
+      },
+      "Share": {
+        "additionalProperties": false,
+        "properties": {
+          "share_bps": {
+            "description": "In hundredths of a percent.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "variation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "variation",
+          "share_bps"
         ],
         "type": "object"
       },
@@ -17911,6 +20012,28 @@
         ],
         "type": "object"
       },
+      "Step": {
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "share_bps": {
+            "description": "The part that gets `to` during this step, in hundredths of a percent.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "share_bps",
+          "minutes"
+        ],
+        "type": "object"
+      },
       "StopAgents": {
         "additionalProperties": false,
         "description": "Ends all grants at once.",
@@ -18643,6 +20766,88 @@
           }
         ]
       },
+      "Test": {
+        "oneOf": [
+          {
+            "enum": [
+              "one_of",
+              "starts_with",
+              "ends_with",
+              "contains",
+              "less",
+              "at_most",
+              "greater",
+              "at_least",
+              "after",
+              "version_below",
+              "version_above"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "matches",
+            "description": "A regular expression.",
+            "type": "string"
+          },
+          {
+            "const": "before",
+            "description": "Times are written like `2027-01-05T14:30:00Z`, or as milliseconds since 1970.",
+            "type": "string"
+          },
+          {
+            "const": "version_is",
+            "description": "Version numbers, such as `2.1.0`.",
+            "type": "string"
+          },
+          {
+            "const": "in_segment",
+            "description": "The values are the keys of segments.",
+            "type": "string"
+          }
+        ]
+      },
+      "TestKey": {
+        "properties": {
+          "key": {
+            "description": "Shown only now.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "TestVariable": {
+        "properties": {
+          "name": {
+            "description": "Text, because the one that asks can be of another release and know fewer.",
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
+      "TestVariables": {
+        "properties": {
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/TestVariable"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "type": "object"
+      },
       "TextLimit": {
         "properties": {
           "counting": {
@@ -19326,6 +21531,219 @@
         "required": [
           "starts",
           "lasts"
+        ],
+        "type": "object"
+      },
+      "ValueKind": {
+        "description": "What the values of a flag are.",
+        "oneOf": [
+          {
+            "enum": [
+              "text",
+              "number"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "switch",
+            "description": "True or false.",
+            "type": "string"
+          },
+          {
+            "const": "data",
+            "description": "Any JSON.",
+            "type": "string"
+          }
+        ]
+      },
+      "Variable": {
+        "description": "Closed, because a value that nothing reads would only look as if it did something. A new one is\na line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.",
+        "oneOf": [
+          {
+            "const": "EMAIL_FROM",
+            "description": "Where codes, bookings and receipts come from.",
+            "type": "string"
+          },
+          {
+            "const": "MARKETING_FROM",
+            "description": "Where news and offers come from.",
+            "type": "string"
+          },
+          {
+            "const": "RESEND_KEY",
+            "description": "Opens the account at Resend that sends news and offers.",
+            "type": "string"
+          }
+        ]
+      },
+      "VariableInfo": {
+        "properties": {
+          "given": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GivenVariable"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What this deployment was given at Cloudflare. It counts where no value is set."
+          },
+          "is_secret": {
+            "description": "Its values are never shown.",
+            "type": "boolean"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Variable"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/VariableValue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "is_secret",
+          "values"
+        ],
+        "type": "object"
+      },
+      "VariablePlace": {
+        "description": "For whom a value counts.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "What visitors see.",
+            "properties": {
+              "of": {
+                "const": "live",
+                "type": "string"
+              }
+            },
+            "required": [
+              "of"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Every test deployment that has no value of its own.",
+            "properties": {
+              "of": {
+                "const": "test",
+                "type": "string"
+              }
+            },
+            "required": [
+              "of"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "One test deployment, by its name, such as `pr-12`.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "of": {
+                "const": "deployment",
+                "type": "string"
+              }
+            },
+            "required": [
+              "of",
+              "name"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "VariableValue": {
+        "properties": {
+          "changed_at": {
+            "type": "string"
+          },
+          "changed_by": {
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/VariablePlace"
+          },
+          "value": {
+            "description": "`None` for a secret.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "works": {
+            "description": "`false`: the root key is another one now, so it has to be set again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "place",
+          "works",
+          "changed_at",
+          "changed_by"
+        ],
+        "type": "object"
+      },
+      "Variables": {
+        "properties": {
+          "deployments": {
+            "description": "Those that asked for their values, or have one of their own.",
+            "items": {
+              "$ref": "#/components/schemas/DeploymentInfo"
+            },
+            "type": "array"
+          },
+          "is_test": {
+            "description": "This is a test deployment. It gets its values from the live one, and nothing can be changed\nhere.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Every one there is, also without a value.",
+            "items": {
+              "$ref": "#/components/schemas/VariableInfo"
+            },
+            "type": "array"
+          },
+          "test_key_made_at": {
+            "description": "When the key was made with which test deployments ask. `None`: none can.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "is_test",
+          "items",
+          "deployments"
+        ],
+        "type": "object"
+      },
+      "Variation": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "Its name in rules, such as `new-heading`. Small letters, digits and dashes.",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "description": "For staff.",
+            "type": "string"
+          },
+          "value": true
+        },
+        "required": [
+          "key",
+          "value"
         ],
         "type": "object"
       },
@@ -23520,6 +25938,144 @@
         "summary": "Drop the proposed changes"
       }
     },
+    "/api/v1/checkout/box/go-on": {
+      "post": {
+        "description": "For our payment box only, with its ticket: the bank has checked the person, or they gave up. We ask Stripe, and confirm the payment once more if it is our turn.",
+        "operationId": "go_on_in_box",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/GoOnInBox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoxAnswer"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Go on after the bank's check"
+      }
+    },
+    "/api/v1/checkout/box/pay": {
+      "post": {
+        "description": "For our payment box only, with its ticket: begins to take the money from the card that was typed.",
+        "operationId": "pay_in_box",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "confirmation_token": "ctoken_1Example",
+                "email": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PayInBox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoxAnswer"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Pay in the payment box"
+      }
+    },
+    "/api/v1/checkout/box/show": {
+      "get": {
+        "description": "For our payment box only, with its ticket: what is paid, for whose account, whether the card is kept, and where the payment stands.",
+        "operationId": "show_payment_box",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoxShown"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What the payment box shows"
+      }
+    },
     "/api/v1/checkout/card-form": {
       "get": {
         "description": "What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere. For a membership the form also keeps the card, as `start_checkout` says.",
@@ -25815,6 +28371,1130 @@
           }
         },
         "summary": "Make a discount code"
+      }
+    },
+    "/api/v1/flags": {
+      "get": {
+        "description": "The feature flags with their variations and how each decides, live and in the test environment. Says of each whether it can be taken out of the code.",
+        "operationId": "list_flags",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Flags"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Feature flags"
+      }
+    },
+    "/api/v1/flags/change": {
+      "post": {
+        "description": "Changes the name, the purpose and the variations of a flag, not who gets what. Once the flag was set, a variation keeps its value: add another one and set it.",
+        "operationId": "change_flag",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "description": "Asked for by the team at the front desk.",
+                "keeper_id": null,
+                "key": "new-heading",
+                "name": "The new heading",
+                "purpose": "release",
+                "tags": [],
+                "two_people": null,
+                "variations": [
+                  {
+                    "key": "on",
+                    "name": "",
+                    "value": true
+                  },
+                  {
+                    "key": "off",
+                    "name": "",
+                    "value": false
+                  }
+                ],
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFlag"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a feature flag"
+      }
+    },
+    "/api/v1/flags/create": {
+      "post": {
+        "description": "Makes a flag that decides which variation of something each visitor gets. Until it is set for the first time it decides nothing, and pages show what they have. One that web pages may ask for can be read by anyone, so it needs approval.",
+        "operationId": "create_flag",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "description": "",
+                "for_sites": true,
+                "key": "new-heading",
+                "name": "New heading",
+                "purpose": "release",
+                "tags": [
+                  "home"
+                ],
+                "value_kind": "switch",
+                "variations": []
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateFlag"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a feature flag"
+      }
+    },
+    "/api/v1/flags/evaluate": {
+      "get": {
+        "description": "The variation and value of each flag for one visitor. Only flags that web pages may ask for. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.",
+        "operationId": "evaluate_flags",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "environment",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Environment",
+              "default": "live"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flags",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The keys of the flags that are asked for, with commas between them. Without it, all.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "visitor",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "A random id that the site made for this browser. Leave it out for someone who did not agree\nto such an id: whatever is drawn then gives them the first or the old variation.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "who",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "More about them, as JSON by kind, such as `{\"visitor\":{\"country\":\"US\"}}`. It stands in the\naddress, so nothing personal. What we know of someone who signed in we add ourselves.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagValues"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What the flags give a visitor"
+      }
+    },
+    "/api/v1/flags/history": {
+      "get": {
+        "description": "Every setting a flag had in one environment, the newest first, with who changed it and why.",
+        "operationId": "get_flag_history",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only those before this version.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Environment"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagHistory"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How a flag was set before"
+      }
+    },
+    "/api/v1/flags/plans": {
+      "get": {
+        "description": "The changes to flags that wait for approval or for their time, and the last ones that were made, cancelled or did not fit any more.",
+        "operationId": "list_flag_plans",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagPlans"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Planned changes to flags"
+      }
+    },
+    "/api/v1/flags/plans/approve": {
+      "post": {
+        "description": "Lets a change to a live flag happen: at its time, or right now if it has none or the time has passed. A flag that needs two people takes this only from someone who did not plan it.",
+        "operationId": "approve_flag_plan",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_plan_id": "fpl_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ApproveFlagPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Approve a planned change to a flag"
+      }
+    },
+    "/api/v1/flags/plans/cancel": {
+      "post": {
+        "description": "Ends a change before it is made. Whoever planned it can do this until it is approved. After that, and for what others planned, it takes someone who may approve it.",
+        "operationId": "cancel_flag_plan",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_plan_id": "fpl_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CancelFlagPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Cancel a planned change to a flag"
+      }
+    },
+    "/api/v1/flags/plans/create": {
+      "post": {
+        "description": "Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none. The step `replace` can't be planned.",
+        "operationId": "plan_flag_change",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "at": null,
+                "environment": "live",
+                "key": "new-heading",
+                "note": "The new season starts.",
+                "steps": [
+                  {
+                    "type": "turn_on"
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PlanFlagChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagChangePlanned"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Plan a change to a flag"
+      }
+    },
+    "/api/v1/flags/segments": {
+      "get": {
+        "description": "The groups of visitors that flags can use, with their rules, how many they name, and what uses them.",
+        "operationId": "list_flag_segments",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagSegments"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Segments of visitors"
+      }
+    },
+    "/api/v1/flags/segments/name": {
+      "post": {
+        "description": "Puts named visitors or people in a segment or keeps them out of it, whatever its rules say, until a time if one is given. Up to 1,000 at once.",
+        "operationId": "list_in_segment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "keys": [
+                  "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+                ],
+                "kind": "visitor",
+                "place": "included",
+                "segment": "from-the-us",
+                "until": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ListInSegment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Name visitors in a segment"
+      }
+    },
+    "/api/v1/flags/segments/named": {
+      "get": {
+        "description": "The visitors and people that a segment names, 200 at a time.",
+        "operationId": "get_segment_keys",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The last one of the page before.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "segment",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentKeys"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who is named in a segment"
+      }
+    },
+    "/api/v1/flags/segments/remove": {
+      "post": {
+        "description": "Removes a group of visitors for good, with everyone it names. One that a flag or another segment uses can't be removed.",
+        "operationId": "remove_flag_segment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "key": "from-the-us",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveFlagSegment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a segment of visitors"
+      }
+    },
+    "/api/v1/flags/segments/save": {
+      "post": {
+        "description": "Makes or changes a group of visitors by rules, such as everyone from one country. It is the same in both environments. A change reaches visitors at once where a live flag uses it.",
+        "operationId": "save_flag_segment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "description": "",
+                "key": "from-the-us",
+                "name": "From the US",
+                "rules": [
+                  {
+                    "all": [
+                      {
+                        "attribute": "country",
+                        "is": "one_of",
+                        "kind": "visitor",
+                        "not": false,
+                        "values": [
+                          "US"
+                        ]
+                      }
+                    ],
+                    "by": {
+                      "attribute": null,
+                      "kind": "visitor"
+                    },
+                    "share_bps": null
+                  }
+                ],
+                "version": 0
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SaveFlagSegment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Save a segment of visitors"
+      }
+    },
+    "/api/v1/flags/set": {
+      "post": {
+        "description": "Turns a flag on or off in one environment, and says who gets which variation: named visitors, rules, a split, or a change that grows step by step. Try it in the test environment first. In the live one it reaches visitors at once.",
+        "operationId": "set_flag",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "environment": "live",
+                "flag_version": 2,
+                "key": "new-heading",
+                "note": "The front desk has seen it.",
+                "steps": [
+                  {
+                    "type": "turn_on"
+                  }
+                ],
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetFlag"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set who gets what from a flag"
+      }
+    },
+    "/api/v1/flags/state": {
+      "post": {
+        "description": "Says whether a flag is in use, not to be used for anything new, or archived, and whether web pages may ask for it. An archived flag decides nothing: pages show what they have. One that another flag needs can't be archived. One that points to what is not there any more comes back only after it was set anew.",
+        "operationId": "set_flag_state",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "for_sites": true,
+                "key": "new-heading",
+                "state": "archived",
+                "version": 2
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetFlagState"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Archive a feature flag, or bring it back"
+      }
+    },
+    "/api/v1/flags/triggers": {
+      "get": {
+        "description": "The addresses that other services call to turn a flag on or off, with who made each and when it was last used. Those that were ended are there too, because the history names them. The secret part is not shown again.",
+        "operationId": "list_flag_triggers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTriggers"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Addresses that turn flags on or off"
+      }
+    },
+    "/api/v1/flags/triggers/create": {
+      "post": {
+        "description": "For another service, such as one that watches the website: when it calls the address, the flag is turned on or off. The address is shown once and works for whoever has it.",
+        "operationId": "create_flag_trigger",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "environment": "live",
+                "key": "new-heading",
+                "turns_on": false
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateFlagTrigger"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTriggerMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make an address that turns a flag on or off"
+      }
+    },
+    "/api/v1/flags/triggers/remove": {
+      "post": {
+        "description": "The address stops working at once. A service that still calls it changes nothing any more.",
+        "operationId": "remove_flag_trigger",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_trigger_id": "ftr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveFlagTrigger"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End an address that turns a flag on or off"
+      }
+    },
+    "/api/v1/flags/try": {
+      "get": {
+        "description": "What each flag gives the visitor or person that is described, and why. Nobody sees it and nothing is counted.",
+        "operationId": "try_flags",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "environment",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Environment"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flags",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Without it, all.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "who",
+            "required": true,
+            "schema": {
+              "description": "Whom to try it for, as JSON by kind, such as `{\"visitor\":{\"key\":\"a\",\"country\":\"US\"}}`. For\na person the key is their id, and what we know of them is filled in.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagsTried"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Try the flags for someone"
       }
     },
     "/api/v1/forms/archive": {
@@ -38482,6 +42162,369 @@
           }
         },
         "summary": "Try a backup"
+      }
+    },
+    "/api/v1/variables": {
+      "get": {
+        "description": "The variables of this instance, and what is set for what is live, for tests and for single test deployments. A secret is never shown, only that it is set, when and by whom.",
+        "operationId": "list_variables",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Variables"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Variables and secrets"
+      }
+    },
+    "/api/v1/variables/deployments/forget": {
+      "post": {
+        "description": "Takes a test deployment off the list, with the values that are its own. If it still runs, it comes back when it asks for its values again, and gets those for all tests.",
+        "operationId": "forget_deployment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "pr-12"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ForgetDeployment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Forget a test deployment"
+      }
+    },
+    "/api/v1/variables/for-test": {
+      "post": {
+        "description": "Asked by a test deployment itself, with the key for tests. It gets the values for tests, with its own in their place where it has some, and never one that is live.",
+        "operationId": "read_test_variables",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "deployment": "pr-12",
+                "key": "the-key-for-tests"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ReadTestVariables"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestVariables"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Values for a test deployment"
+      }
+    },
+    "/api/v1/variables/remove": {
+      "post": {
+        "description": "Forgets a value that was set. Then the next one counts: that of all tests for a test deployment, or what was given at Cloudflare.",
+        "operationId": "remove_variable",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "EMAIL_FROM",
+                "place": {
+                  "of": "live"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveVariable"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a variable"
+      }
+    },
+    "/api/v1/variables/save": {
+      "post": {
+        "description": "Sets a variable or secret for what is live, for all tests, or for one test deployment. It is sealed. What is live uses it at once, a test deployment within five minutes.",
+        "operationId": "save_variable",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "EMAIL_FROM",
+                "place": {
+                  "of": "live"
+                },
+                "value": "studio@example.com"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SaveVariable"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set a variable"
+      }
+    },
+    "/api/v1/variables/test-key/make": {
+      "post": {
+        "description": "Makes the key with which test deployments ask for their values. It opens nothing that is live. It is shown once, and the one before stops working.",
+        "operationId": "make_test_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/MakeTestKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestKey"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make the key for test deployments"
+      }
+    },
+    "/api/v1/variables/test-key/remove": {
+      "post": {
+        "description": "From now on no test deployment gets a value from here. One that runs keeps what it has until it sleeps.",
+        "operationId": "remove_test_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/RemoveTestKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take back the key for test deployments"
       }
     }
   }

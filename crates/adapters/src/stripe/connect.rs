@@ -2,7 +2,7 @@
 
 use openmind_core::secret::Secret;
 use openmind_ports::http::Method;
-use openmind_ports::service::{IdempotencyKey, Resend, ServiceFault, Step, Written};
+use openmind_ports::service::{FaultKind, IdempotencyKey, Resend, ServiceFault, Step, Written};
 use serde::Deserialize;
 
 use super::cards::take;
@@ -21,6 +21,9 @@ const NEEDED: [&str; 6] = [
     "setup_intents",
     "balance_transactions",
 ];
+
+/// It has no list to read, so we ask for one that is not there.
+const TYPED: [&str; 2] = ["confirmation_tokens", "ctoken_none"];
 
 /// The news that change what we know of a payment. [`super::notice`] reads them.
 const NEWS: [&str; 10] = [
@@ -52,7 +55,15 @@ impl Stripe {
             let request = self.request(Method::Get, url);
             let _: List<Anything> = self.client.read(TRY, request).await?;
         }
-        Ok(())
+        let url = TYPED
+            .iter()
+            .fold(self.address.clone(), |url, step| url.step(step));
+        let request = self.request(Method::Get, url);
+        let read: Result<Anything, _> = self.client.read(TRY, request).await;
+        match read {
+            Err(fault) if fault.kind != FaultKind::NotFound => Err(fault),
+            Ok(_) | Err(_) => Ok(()),
+        }
     }
 
     pub(super) async fn add_webhook(&self, address: &str, once: &str) -> Written<Secret> {

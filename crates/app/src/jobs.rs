@@ -21,6 +21,8 @@ use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
 use crate::books::check_next;
 use crate::checkout::balance::read_all;
+use crate::checkout::in_box;
+use crate::flags::plans;
 use crate::forms::signing::ANSWERS_KEPT;
 use crate::gift_cards;
 use crate::marketing::{moving, results};
@@ -89,6 +91,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::EndPasses => end_passes(repos, ask)?,
                 JobName::ForgetArrivals => {
                     results::forget_old(repos, ask.now)?;
+                    in_box::forget_old(repos, ask)?;
                     after(ask.now, DAY)
                 }
                 JobName::MoveShares => {
@@ -102,6 +105,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     after(ask.now, QUARTER)
                 }
                 JobName::CheckBooks => check_books(repos, ask)?,
+                JobName::ChangeFlags => plans::make_due(repos, ask)?,
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
                 // Not among those asked for: they wait for others, which no transaction may.

@@ -2,15 +2,16 @@
 //! then. The person fills in the card in a form of Stripe, so we never see it.
 
 pub mod balance;
+pub mod box_page;
 pub mod follow;
 pub mod give_back;
+pub mod in_box;
 pub mod news;
 pub mod settle;
 pub mod unused;
 
 use std::collections::BTreeMap;
 
-use jiff::Timestamp;
 use openmind_contract::checkout::{
     CardForm, CardPayment, CheckCheckout, Checkout, GetCardForm, LeaveCheckout, StartCheckout,
 };
@@ -31,6 +32,7 @@ use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::orders::{BookingPart, OrderRow, SoldLine, SoldThrough};
+use openmind_ports::repos::payment_box::InBox;
 use openmind_ports::repos::sites::OrderFrom;
 use openmind_ports::repos::{Repos, Store};
 
@@ -62,7 +64,7 @@ fn mine(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, St
     Ok(order.ok_or(ProblemCode::NotFound)?)
 }
 
-pub fn shown(id: &Id<Order>, repos: &dyn Repos, now: Timestamp) -> Result<Checkout, Stop> {
+pub fn shown(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
     let order = repos.orders().get(id)?.ok_or(ProblemCode::NotFound)?;
     let payment = repos.card_payments().last_of(id)?;
     let money_back = match &payment {
@@ -73,8 +75,9 @@ pub fn shown(id: &Id<Order>, repos: &dyn Repos, now: Timestamp) -> Result<Checko
         Some(_) | None => None,
     };
     Ok(Checkout {
+        payment_box: in_box::ticket_for(&order, repos, ask)?,
         place: place_of(id, repos)?,
-        order: info(order, repos, now)?,
+        order: info(order, repos, ask.now)?,
         payment: payment.map(|row| CardPayment {
             payment_id: row.id,
             state: row.state,
@@ -84,15 +87,30 @@ pub fn shown(id: &Id<Order>, repos: &dyn Repos, now: Timestamp) -> Result<Checko
     })
 }
 
+/// What an order is paid with.
+#[derive(Clone, Debug)]
+pub enum With {
+    /// The form of Stripe on our own page.
+    Form,
+    Saved(Id<PaymentMethod>),
+    /// Our payment box on a website.
+    Box(InBox),
+}
+
 /// A new try to pay an order by card, less what credit pays once the card has paid the rest. It is
 /// followed until it is over.
 pub fn begin(
     (order, credit): (&OrderRow, Cents),
     attempt: u32,
-    card: Option<Id<PaymentMethod>>,
+    with: With,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<CardPaymentRow, Stop> {
+    let (card, here) = match with {
+        With::Form => (None, None),
+        With::Saved(card) => (Some(card), None),
+        With::Box(here) => (None, Some(here)),
+    };
     let extra = order.tax.plus(order.tip);
     let goods = extra.and_then(|extra| order.total.minus(extra));
     let goods = goods.and_then(|goods| goods_by_card(goods, credit));
@@ -107,6 +125,7 @@ pub fn begin(
         provider: None,
         attempt,
         card,
+        here,
         failure: None,
         created_at: ask.now,
         settled_at: None,
@@ -191,7 +210,7 @@ fn began_on(wanted: &StartCheckout, ask: &Ask<'_>) -> Result<Option<OrderFrom>, 
 /// The order that was begun for this place before, if it is the same one. Any other is given up, so
 /// that nobody pays for one place twice.
 fn still_open(
-    asked: &StartCheckout,
+    (asked, from): (&StartCheckout, Option<&OrderFrom>),
     booking: &Id<Booking>,
     wanted: &StartSale,
     repos: &dyn Repos,
@@ -206,30 +225,57 @@ fn still_open(
     }
     let payment = repos.card_payments().last_of(&before.id)?;
     // One that is being called off takes no more money soon, so nobody can go on with it.
-    let is_ending = |payment: &CardPaymentRow| payment.state == PaymentState::Cancelling;
-    let payment = payment.filter(|payment| !is_ending(payment));
-    if let Some(payment) = &payment
-        && is_same(asked, wanted, (&before, payment), repos)?
+    let is_ending = payment
+        .as_ref()
+        .is_some_and(|payment| payment.state == PaymentState::Cancelling);
+    if !is_ending
+        && let Some(by_card) = by_card(&before, payment.as_ref(), repos)?
+        && began_here(&before.id, from, repos)?
+        && is_same(asked, wanted, (&before, by_card), repos)?
     {
         return Ok(Some(before.id));
     }
-    if payment.is_some_and(|payment| !gives_up(payment.state)) {
+    if !is_ending && payment.is_some_and(|payment| is_at_work(&payment)) {
         return Err(ProblemCode::WrongMoment.into());
     }
     leave(&before.id, repos, ask)?;
     Ok(None)
 }
 
+/// Whether it began on the page that asks now. The other page has another way to pay it.
+fn began_here(
+    order: &Id<Order>,
+    from: Option<&OrderFrom>,
+    repos: &dyn Repos,
+) -> Result<bool, DbFault> {
+    let began = repos.sites().order_from(order)?.map(|one| one.origin);
+    Ok(began.as_ref() == from.map(|from| &from.origin))
+}
+
+/// What a card pays of it, if it still can. In our payment box, no payment begins before a card is
+/// typed.
+fn by_card(
+    order: &OrderRow,
+    payment: Option<&CardPaymentRow>,
+    repos: &dyn Repos,
+) -> Result<Option<Cents>, DbFault> {
+    let credit = repos.payment_box().credit_in_box(&order.id)?;
+    Ok(match credit {
+        Some(credit) => order.total.minus(credit).ok(),
+        None => payment.map(|payment| payment.amount),
+    })
+}
+
 fn is_same(
     asked: &StartCheckout,
     wanted: &StartSale,
-    (before, payment): (&OrderRow, &CardPaymentRow),
+    (before, by_card): (&OrderRow, Cents),
     repos: &dyn Repos,
 ) -> Result<bool, DbFault> {
     let is_plain = asked.code.is_none() && !asked.use_credit && before.discount == Cents::ZERO;
     Ok(is_plain
         && before.buyer == wanted.buyer_id
-        && payment.amount == before.total
+        && by_card == before.total
         && buys_the_same(&wanted.lines, before, &repos.orders().lines(&before.id)?))
 }
 
@@ -257,6 +303,13 @@ fn buys_the_same(wanted: &[SaleLine], before: &OrderRow, lines: &[SoldLine]) -> 
     wanted.iter().all(|(_, _, left)| *left == 0)
 }
 
+/// Whether money may still come from it, so that nobody should begin to pay in another way.
+fn is_at_work(payment: &CardPaymentRow) -> bool {
+    // In the payment box, the card is asked for the money right after the start.
+    let was_sent = payment.here.is_some() && payment.state == PaymentState::Starting;
+    payment.state.is_open() && (was_sent || !gives_up(payment.state))
+}
+
 /// Whether no money comes any more once we ask for that. A bank that is at work cannot be stopped,
 /// and a lost answer is found out first.
 fn gives_up(state: PaymentState) -> bool {
@@ -268,7 +321,17 @@ fn gives_up(state: PaymentState) -> bool {
 
 /// Gives up an order that waits for a card.
 pub fn leave(order: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let waits = |order: OrderRow| order.state == OrderState::AwaitingPayment;
+    if repos.orders().get(order)?.is_some_and(waits) {
+        repos.payment_box().note_left(order, ask.now)?;
+    }
     let payment = repos.card_payments().last_of(order)?;
+    if payment
+        .as_ref()
+        .is_none_or(|payment| !payment.state.is_open())
+    {
+        return in_box::leave(order, repos);
+    }
     // Nobody can stop the charge of a saved card by closing a form.
     if let Some(mut payment) = payment.filter(|payment| payment.card.is_none()) {
         // If it can't be stopped now, the half hour is over later, and then the same happens.
@@ -359,17 +422,19 @@ impl Command for StartCheckout {
         ask.check_may_pay_here()?;
         let (seller, live) = till_of(&self.studio_id, repos)?;
         let takes_cards = takes_cards(&seller.id, repos)?;
+        repos.orders().drop_old(ask.now)?;
         let from = began_on(self, ask)?;
         let wanted = wanted(self, repos, ask)?;
         let place = kept(self, &wanted, repos, ask)?;
         if let Some((row, _)) = &place
-            && let Some(open) = still_open(self, &row.id, &wanted, repos, ask)?
+            && let Some(open) = still_open((self, from.as_ref()), &row.id, &wanted, repos, ask)?
         {
-            return shown(&open, repos, ask.now);
+            return shown(&open, repos, ask);
         }
         if repos.card_payments().begun_by(ask.person()?)? >= MOST_BEGUN {
             return Err(too_many(HOLDS));
         }
+        let is_on_site = from.is_some();
         let mut order = order_of(self, &wanted, (place, seller), repos, ask)?;
         if let Some(from) = from {
             repos.sites().note_order(&order.id, &from)?;
@@ -387,9 +452,13 @@ impl Command for StartCheckout {
             return Err(ProblemCode::NoCards.into());
         } else {
             moves(&mut order, OrderEvent::PaymentStarted, repos)?;
-            begin((&order, credit), 1, None, repos, ask)?;
+            if is_on_site {
+                repos.payment_box().open_box(&order.id, credit)?;
+            } else {
+                begin((&order, credit), 1, With::Form, repos, ask)?;
+            }
         }
-        shown(&order.id, repos, ask.now)
+        shown(&order.id, repos, ask)
     }
 }
 
@@ -401,9 +470,21 @@ pub async fn glimpse(
     id: &Id<Order>,
     ask: &Ask<'_>,
 ) -> Result<Option<Said>, Stop> {
+    glimpse_of(accounts, store, ask, &|repos| mine(id, repos, ask)).await
+}
+
+pub type FindsOrder<'a> = &'a dyn Fn(&dyn Repos) -> Result<OrderRow, Stop>;
+
+/// The same for an order that is found in this way.
+pub async fn glimpse_of(
+    accounts: &dyn PaymentAccounts,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    order: FindsOrder<'_>,
+) -> Result<Option<Said>, Stop> {
     let mut found = Err(DbFault::Unavailable.into());
     store.look(&mut |repos| {
-        found = mine(id, repos, ask).and_then(|order| Ok(to_ask(&order, repos)?));
+        found = order(repos).and_then(|order| Ok(to_ask(&order, repos)?));
         Ok(())
     })?;
     let Some((payment, account)) = found? else {
@@ -538,7 +619,7 @@ impl Command for CheckCheckout {
         if let (Some(payment), Some(Said::Payment(seen))) = (payment, ask.outside) {
             settle::hear(payment, seen, repos, ask)?;
         }
-        shown(&order.id, repos, ask.now)
+        shown(&order.id, repos, ask)
     }
 }
 
@@ -567,6 +648,6 @@ impl Command for LeaveCheckout {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
         let order = mine(&self.order_id, repos, ask)?;
         leave(&order.id, repos, ask)?;
-        shown(&order.id, repos, ask.now)
+        shown(&order.id, repos, ask)
     }
 }
