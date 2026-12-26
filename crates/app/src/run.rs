@@ -102,7 +102,16 @@ fn allow(actor: &Actor, facts: &Facts, need: &Need) -> Result<(), Stop> {
         (Actor::Agent { .. }, None) => Err(Denied::PersonOnly),
         (Actor::Visitor | Actor::Person { .. }, _) => Ok(()),
     };
-    let code = match actor.meets(need).and(granted) {
+    permit(actor.meets(need).and(granted))
+}
+
+/// For a need that shows only once the data is read.
+pub(crate) fn require(actor: &Actor, need: &Need) -> Result<(), Stop> {
+    permit(actor.meets(need))
+}
+
+fn permit(verdict: Result<(), Denied>) -> Result<(), Stop> {
+    let code = match verdict {
         Ok(()) => return Ok(()),
         Err(Denied::SignIn) => ProblemCode::NeedsSignIn,
         Err(Denied::FreshSignIn) => ProblemCode::NeedsFreshSignIn,

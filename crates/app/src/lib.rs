@@ -4,15 +4,18 @@
 pub mod action;
 pub mod actions;
 pub mod company;
+pub mod contacts;
 pub mod effects;
 mod form;
 pub mod levels;
 pub mod mcp;
 pub mod me;
+pub mod people;
 pub mod places;
 pub mod run;
 pub mod services;
 pub mod sign_in;
+pub mod tags;
 pub mod team;
 mod words;
 

@@ -6,7 +6,7 @@ use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::id::{
     AuthSession, ClientLevel, Company as CompanyKind, CustomRole, Id, Merchant, Person,
-    PersonLevel, RoleGrant, Service, Studio,
+    PersonLevel, RoleGrant, Service, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -21,6 +21,7 @@ use openmind_core::outside::Provider;
 
 use crate::effects::{EffectRepo, Notice};
 
+pub mod directory;
 pub mod factors;
 pub mod levels;
 pub mod outside;
@@ -28,8 +29,10 @@ pub mod people;
 pub mod places;
 pub mod services;
 pub mod sign_in;
+pub mod tags;
 pub mod team;
 
+use directory::DirectoryRepo;
 use factors::FactorRepo;
 use levels::LevelRepo;
 use outside::OutsideRepo;
@@ -37,6 +40,7 @@ use people::PeopleRepo;
 use places::PlaceRepo;
 use services::ServiceRepo;
 use sign_in::SignInRepo;
+use tags::TagRepo;
 use team::TeamRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +65,7 @@ pub trait Store {
 /// Every repository, for one transaction.
 pub trait Repos {
     fn company(&self) -> &dyn CompanyRepo;
+    fn directory(&self) -> &dyn DirectoryRepo;
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
     fn factors(&self) -> &dyn FactorRepo;
@@ -71,6 +76,7 @@ pub trait Repos {
     fn receipts(&self) -> &dyn ReceiptRepo;
     fn services(&self) -> &dyn ServiceRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
+    fn tags(&self) -> &dyn TagRepo;
     fn team(&self) -> &dyn TeamRepo;
 }
 
@@ -175,6 +181,27 @@ pub enum DomainEvent {
     ServiceChanged {
         service: Id<Service>,
     },
+    PersonArchived {
+        person: Id<Person>,
+    },
+    PersonRestored {
+        person: Id<Person>,
+    },
+    ContactsChanged {
+        person: Id<Person>,
+    },
+    GuardiansChanged {
+        person: Id<Person>,
+    },
+    TagsChanged,
+    PersonTagged {
+        person: Id<Person>,
+        tag: Id<Tag>,
+    },
+    PersonUntagged {
+        person: Id<Person>,
+        tag: Id<Tag>,
+    },
     ClientLevelsChanged,
     ClientLevelGiven {
         person: Id<Person>,
@@ -197,6 +224,7 @@ impl DomainEvent {
             Self::CompanyFounded { .. }
             | Self::CompanyChanged { .. }
             | Self::ClientLevelsChanged
+            | Self::TagsChanged
             | Self::SignInProviderSet { .. }
             | Self::SignInProviderRemoved { .. } => ("company", "company"),
             Self::CustomRoleSaved { role } | Self::CustomRoleArchived { role } => {
@@ -207,6 +235,12 @@ impl DomainEvent {
             | Self::StudioClosed { studio } => ("studio", studio.as_str()),
             Self::ServiceChanged { service } => ("service", service.as_str()),
             Self::PersonJoined { person }
+            | Self::PersonArchived { person }
+            | Self::PersonRestored { person }
+            | Self::ContactsChanged { person }
+            | Self::GuardiansChanged { person }
+            | Self::PersonTagged { person, .. }
+            | Self::PersonUntagged { person, .. }
             | Self::RoleGiven { person, .. }
             | Self::RoleTaken { person, .. }
             | Self::ClientLevelGiven { person, .. }

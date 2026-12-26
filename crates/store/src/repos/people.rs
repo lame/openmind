@@ -29,7 +29,7 @@ impl<S: Sql> PeopleRepo for SqlRepos<'_, S> {
                 at(now),
             ],
         )?;
-        Ok(())
+        self.keep_words(&person.id)
     }
 
     fn name(&self, person: &Id<Person>) -> Result<Option<PersonName>, DbFault> {
@@ -53,7 +53,9 @@ impl<S: Sql> PeopleRepo for SqlRepos<'_, S> {
         now: Timestamp,
     ) -> Result<(), DbFault> {
         self.0.run(
-            "UPDATE people SET given_name = ?, family_name = ?, updated_at = ? WHERE person_id = ?",
+            "UPDATE people SET given_name = ?, family_name = ?, updated_at = ?,
+               version = version + 1
+             WHERE person_id = ?",
             &[
                 name.given.as_str().into(),
                 name.family.as_str().into(),
@@ -61,7 +63,7 @@ impl<S: Sql> PeopleRepo for SqlRepos<'_, S> {
                 person.as_str().into(),
             ],
         )?;
-        Ok(())
+        self.keep_words(person)
     }
 
     fn mailbox(&self, person: &Id<Person>) -> Result<Option<Mailbox>, DbFault> {
@@ -95,15 +97,18 @@ impl<S: Sql> PeopleRepo for SqlRepos<'_, S> {
                 maybe_at(new.verified_at),
             ],
         )?;
-        Ok(())
+        self.keep_words(&new.person)
     }
 
     fn who_signs_in(&self, email: &Email) -> Result<Option<Id<Person>>, DbFault> {
-        // A child has a guardian and never signs in.
+        // A child has a guardian and never signs in. An address that staff wrote down counts only
+        // until the person has one that is proven, or staff could sign in as anyone.
         let found = self.0.rows(
             "SELECT person_id FROM contact_points JOIN people USING (person_id)
              WHERE kind = 'email' AND value = ? AND state = 'active' AND (sign_in = 1
-               OR NOT EXISTS (SELECT 1 FROM guardianships WHERE dependent_id = person_id))
+               OR NOT EXISTS (SELECT 1 FROM guardianships WHERE dependent_id = person_id)
+               AND NOT EXISTS (SELECT 1 FROM contact_points AS proven
+                 WHERE proven.person_id = people.person_id AND proven.sign_in = 1))
              ORDER BY sign_in DESC, is_primary DESC, created_at, person_id LIMIT 1",
             &[email.as_str().into()],
             |row| parsed(row, "person_id"),

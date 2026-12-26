@@ -10,6 +10,10 @@ use openmind_contract::me::{EndSession, SignOut, UpdateMe};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
+use openmind_contract::people::{
+    AddContact, ArchivePerson, ChangePerson, CreatePerson, GetPerson, ListPeople, MakeMainContact,
+    RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
+};
 use openmind_contract::places::{
     ArchiveLocation, ArchiveRoom, ChangeLocation, ChangeRoom, ChangeStudio, CloseStudio,
     CreateLocation, CreateRoom, CreateStudio, OpenStudio,
@@ -21,6 +25,7 @@ use openmind_contract::sign_in::{
     PasswordSignIn, RemoveAuthenticator, RemovePasskey, RenewRecoveryCodes, SetPassword, SetUp,
     StartAuthenticator, StartConfirm, StartEmailSignIn, StartPasskey, StartPasskeySignIn,
 };
+use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Store;
@@ -34,6 +39,7 @@ use crate::places::{ListPlaces, ListStudios};
 use crate::run;
 use crate::services::ListServices;
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
+use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
 
 /// Sees each action with its types.
@@ -42,8 +48,15 @@ pub trait Visit {
     fn command<C: Command<Done: JsonSchema> + JsonSchema>(&mut self);
 }
 
-/// A new action is added here, and nowhere else.
+/// A new action is added to its part of the list, and nowhere else.
 pub fn visit(visitor: &mut impl Visit) {
+    sign_in(visitor);
+    roles(visitor);
+    offer(visitor);
+    people(visitor);
+}
+
+fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<GetInstance>();
     visitor.command::<SetUp>();
     visitor.command::<StartEmailSignIn>();
@@ -73,6 +86,9 @@ pub fn visit(visitor: &mut impl Visit) {
     visitor.query::<ListSignInProviders>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
+}
+
+fn roles(visitor: &mut impl Visit) {
     visitor.query::<ListTeam>();
     visitor.query::<ListRoles>();
     visitor.command::<CreateRole>();
@@ -87,6 +103,9 @@ pub fn visit(visitor: &mut impl Visit) {
     visitor.command::<ArchiveClientLevel>();
     visitor.command::<GiveClientLevel>();
     visitor.command::<EndClientLevel>();
+}
+
+fn offer(visitor: &mut impl Visit) {
     visitor.query::<ListStudios>();
     visitor.query::<ListPlaces>();
     visitor.command::<CreateStudio>();
@@ -103,6 +122,26 @@ pub fn visit(visitor: &mut impl Visit) {
     visitor.command::<CreateService>();
     visitor.command::<ChangeService>();
     visitor.command::<ArchiveService>();
+}
+
+fn people(visitor: &mut impl Visit) {
+    visitor.query::<ListPeople>();
+    visitor.query::<GetPerson>();
+    visitor.command::<CreatePerson>();
+    visitor.command::<ChangePerson>();
+    visitor.command::<ArchivePerson>();
+    visitor.command::<RestorePerson>();
+    visitor.command::<AddContact>();
+    visitor.command::<RemoveContact>();
+    visitor.command::<MakeMainContact>();
+    visitor.command::<SetGuardian>();
+    visitor.command::<RemoveGuardian>();
+    visitor.query::<ListTags>();
+    visitor.command::<CreateTag>();
+    visitor.command::<ChangeTag>();
+    visitor.command::<ArchiveTag>();
+    visitor.command::<TagPerson>();
+    visitor.command::<UntagPerson>();
 }
 
 /// The input of an action, still as text.

@@ -9,7 +9,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
-use crate::form::{Form, LONGEST_NAME};
+use crate::form::{Form, LONGEST_NAME, is_color};
 use crate::sign_in::offered;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
@@ -112,9 +112,4 @@ fn checked(input: &ChangeCompany) -> Result<Company, Refusal> {
         brand: input.brand.clone(),
         version: input.version,
     })
-}
-
-fn is_color(text: &str) -> bool {
-    text.strip_prefix('#')
-        .is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
