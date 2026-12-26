@@ -13,6 +13,7 @@ const harbour: Outcome<Instance> = {
     name: 'Harbour Yoga',
     brand: {},
     languages: ['en', 'es'],
+    sign_in_with: [],
     api: { oldest: 1, newest: 1 },
     features: [],
   },

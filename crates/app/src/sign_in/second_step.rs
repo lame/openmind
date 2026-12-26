@@ -15,19 +15,22 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind, ChallengeRow, NewChallenge};
 
-use super::{authenticator, start_session, started};
+use super::{authenticator, passkey, recovery, start_session, started};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, SessionChange, Stop};
 use crate::form::too_many;
 
 /// The second factors a person has. None: the first step is enough.
 pub fn ways(repos: &dyn Repos, person: &Id<Person>) -> Result<Vec<SecondWay>, DbFault> {
     let mut ways = Vec::new();
+    if !repos.factors().passkeys_of(person)?.is_empty() {
+        ways.push(SecondWay::Passkey);
+    }
     let app = repos.factors().authenticator(person)?;
-    if app.is_some_and(|app| app.confirmed_at.is_some()) {
+    if app.as_ref().is_some_and(authenticator::confirmed) {
         ways.push(SecondWay::Authenticator);
-        if repos.factors().recovery_codes_left(person)? > 0 {
-            ways.push(SecondWay::RecoveryCode);
-        }
+    }
+    if !ways.is_empty() && repos.factors().recovery_codes_left(person)? > 0 {
+        ways.push(SecondWay::RecoveryCode);
     }
     Ok(ways)
 }
@@ -41,6 +44,7 @@ pub(super) fn begin(
     limit(&person, repos, ask)?;
     let ways = ways(repos, &person)?;
     let id = ask.new_id()?;
+    let passkey = passkey::ask_for(&id, &person, repos, ask)?;
     repos.sign_in().add_challenge(&NewChallenge {
         id: Id::clone(&id),
         kind: ChallengeKind::SecondStep,
@@ -56,6 +60,7 @@ pub(super) fn begin(
     Ok(SecondStep {
         challenge_id: id,
         ways,
+        passkey,
     })
 }
 
@@ -118,7 +123,7 @@ impl Command for FinishSecondStep {
             // Many could be begun before the first is tried.
             limit(&person, repos, ask)?;
         }
-        let Some(proof) = proven(&person, &self.proof, repos, ask)? else {
+        let Some(proof) = proven(&person, self, repos, ask)? else {
             repos.sign_in().spend_try(&challenge.id)?;
             return Err(Stop::RefusedAndNoted(ProblemCode::WrongCode.into()));
         };
@@ -155,17 +160,21 @@ fn is_open(challenge: &ChallengeRow, ask: &Ask<'_>) -> bool {
 
 fn proven(
     person: &Id<Person>,
-    proof: &SecondProof,
+    sent: &FinishSecondStep,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<Option<Proof>, Stop> {
-    let (right, proof) = match proof {
+    let (right, proof) = match &sent.proof {
+        SecondProof::Passkey(shown) => {
+            let owner = passkey::owner(&sent.challenge_id, shown, repos, ask)?;
+            (owner.as_ref() == Some(person), Proof::Passkey)
+        }
         SecondProof::Authenticator { code } => (
             authenticator::shows(person, code, repos, ask)?,
             Proof::Authenticator,
         ),
         SecondProof::RecoveryCode { code } => {
-            let hash = authenticator::recovery_hash(person, code, ask);
+            let hash = recovery::recovery_hash(person, code, ask);
             let used = repos.factors().use_recovery_code(person, &hash, ask.now)?;
             (used > 0, Proof::RecoveryCode)
         }

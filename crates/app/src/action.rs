@@ -8,6 +8,7 @@ use openmind_contract::problem::{FieldCode, FieldProblem, Param, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, Need};
 use openmind_core::id::{AuthSession, Id, Kind, Person};
 use openmind_core::keys::RootKey;
+use openmind_core::outside::Identity;
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
@@ -30,9 +31,13 @@ pub struct Ask<'a> {
     /// The sign-in the request came with. An agent has none.
     pub session: Option<&'a Id<AuthSession>>,
     pub now: Timestamp,
+    /// The address the request came to, such as `https://studio.example`.
+    pub origin: &'a str,
     pub ids: &'a dyn IdSource,
     pub entropy: &'a dyn Entropy,
     pub secrets: &'a Secrets,
+    /// What another service said, asked before the change began.
+    pub outside: Option<&'a Identity>,
 }
 
 impl Ask<'_> {

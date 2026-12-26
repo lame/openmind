@@ -107,6 +107,17 @@ it('signs in with a password, which is hashed inside the studio itself', async (
   expect(right.headers.get('Set-Cookie')).toContain('__Host-openmind=');
 });
 
+it('sends a person who comes back with a form on to our own page', async () => {
+  const back = await server.fetch('/api/v1/auth/outside/return', {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'state=cha_1&code=a%2Fb&user=private',
+  });
+  expect(back.status).toBe(303);
+  expect(back.headers.get('Location')).toBe(`${origin}/sign-in/return#state=cha_1&code=a%2Fb`);
+});
+
 it('stops a network that tries too often', async () => {
   const from = { 'CF-Connecting-IP': '192.0.2.7' };
   const tries = Array.from({ length: 40 }, () => post('/auth/email/finish', {}, from));

@@ -19,6 +19,8 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod outside;
+mod passkeys;
 mod second_factor;
 mod sign_in;
 
@@ -110,10 +112,12 @@ impl Studio {
         Ask {
             actor,
             now: Timestamp::UNIX_EPOCH,
+            origin: "https://studio.example",
             ids: &self.ids,
             session: None,
             entropy: &self.bytes,
             secrets: &self.secrets,
+            outside: None,
         }
     }
 
@@ -314,6 +318,12 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
     ("sign_in_with_password", ProblemCode::WrongPassword),
+    ("finish_passkey_sign_in", ProblemCode::CodeOver),
+    ("finish_passkey", ProblemCode::CodeOver),
+    ("remove_passkey", ProblemCode::NotFound),
+    ("start_outside_sign_in", ProblemCode::NotFound),
+    ("finish_outside_sign_in", ProblemCode::CodeOver),
+    ("remove_sign_in_provider", ProblemCode::NotFound),
     ("start_confirm", ProblemCode::NotFound),
     ("finish_second_step", ProblemCode::CodeOver),
     ("confirm_authenticator", ProblemCode::NotFound),

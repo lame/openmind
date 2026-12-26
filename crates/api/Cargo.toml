@@ -12,6 +12,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 jiff.workspace = true
+openmind-adapters.workspace = true
 openmind-app.workspace = true
 openmind-contract.workspace = true
 openmind-core.workspace = true

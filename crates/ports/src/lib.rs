@@ -6,5 +6,6 @@ pub mod database;
 pub mod effects;
 pub mod http;
 pub mod messages;
+pub mod outside_sign_in;
 pub mod repos;
 pub mod service;

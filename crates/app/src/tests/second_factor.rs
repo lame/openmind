@@ -14,13 +14,13 @@ use super::sign_in::{Desk, cookie};
 use super::*;
 use crate::action::SessionChange;
 
-const GOOD: &str = "three blue teapots";
+pub const GOOD: &str = "three blue teapots";
 
 fn token(text: &str) -> Token {
     Token(Secret::new(text.to_owned()))
 }
 
-fn read<T: DeserializeOwned>(outcome: Outcome) -> T {
+pub fn read<T: DeserializeOwned>(outcome: Outcome) -> T {
     serde_json::from_str(&outcome.unwrap().body).unwrap()
 }
 
@@ -30,7 +30,7 @@ fn shown(desk: &Desk, secret: &Token) -> String {
 }
 
 impl Desk {
-    fn password(&self, email: &str, password: &str) -> Outcome {
+    pub fn password(&self, email: &str, password: &str) -> Outcome {
         let command = PasswordSignIn {
             email: email.to_owned(),
             password: token(password),
@@ -39,13 +39,13 @@ impl Desk {
         self.act(None, &command)
     }
 
-    fn set_password(&self, session: &str, password: &str) -> Outcome {
+    pub fn set_password(&self, session: &str, password: &str) -> Outcome {
         let password = token(password);
         self.act(Some(session), &SetPassword { password })
     }
 
     /// Adds an authenticator app, and gives its secret and the recovery codes.
-    fn add_app(&self, session: &str) -> (Token, Vec<Token>) {
+    pub fn add_app(&self, session: &str) -> (Token, Vec<Token>) {
         let app: AuthenticatorStarted = read(self.act(Some(session), &StartAuthenticator {}));
         let code = shown(self, &app.secret);
         let codes: RecoveryCodes = read(self.act(Some(session), &ConfirmAuthenticator { code }));
@@ -53,14 +53,14 @@ impl Desk {
     }
 
     /// Signs in with the password up to the second step.
-    fn half_way(&self, email: &str) -> SecondStep {
+    pub fn half_way(&self, email: &str) -> SecondStep {
         match read(self.password(email, GOOD)) {
             SignInAnswer::SecondStep(step) => step,
             SignInAnswer::SignedIn(_) => panic!("one step was enough"),
         }
     }
 
-    fn show(&self, session: Option<&str>, step: &SecondStep, proof: SecondProof) -> Outcome {
+    pub fn show(&self, session: Option<&str>, step: &SecondStep, proof: SecondProof) -> Outcome {
         let command = FinishSecondStep {
             challenge_id: step.challenge_id.clone(),
             proof,

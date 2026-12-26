@@ -1,5 +1,6 @@
 //! The first set-up, and signing in.
 
+use jiff::Timestamp;
 use openmind_core::id::{Challenge, Id, Person};
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::Client;
@@ -93,11 +94,14 @@ pub struct SecondStep {
     pub challenge_id: Id<Challenge>,
     /// Any one of these will do.
     pub ways: Vec<SecondWay>,
+    /// What to ask the browser or phone for, if a passkey is one of the ways.
+    pub passkey: Option<PasskeyAsk>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SecondWay {
+    Passkey,
     Authenticator,
     RecoveryCode,
 }
@@ -113,10 +117,15 @@ pub struct FinishSecondStep {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SecondProof {
+    Passkey(PasskeyProof),
     /// The six digits the app shows now.
-    Authenticator { code: String },
+    Authenticator {
+        code: String,
+    },
     /// One of the ten codes that were shown once.
-    RecoveryCode { code: String },
+    RecoveryCode {
+        code: String,
+    },
 }
 
 /// Asks someone who is signed in for their second factor again, before a serious step.
@@ -144,7 +153,8 @@ pub struct ConfirmAuthenticator {
     pub code: String,
 }
 
-/// For the day the phone is lost. They are shown once, and each works once.
+/// For the day the phone is lost. They are shown once, and each works once. Empty if the person has
+/// some already, from another second factor.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RecoveryCodes {
     pub codes: Vec<Token>,
@@ -167,6 +177,100 @@ pub struct SignedIn {
     pub token: Option<Token>,
     #[serde(skip)]
     pub cookie: Option<Secret>,
+}
+
+/// What to ask the browser or phone for. Texts of bytes are base64url, here and in the answers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PasskeyAsk {
+    pub challenge: String,
+    /// The host that the passkeys belong to: the "relying party id".
+    pub site: String,
+    /// The passkeys that would do. Empty: any that the person picks.
+    pub credential_ids: Vec<String>,
+}
+
+/// The use of a passkey, as the browser or phone gives it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PasskeyProof {
+    pub credential_id: String,
+    pub client_data: String,
+    pub authenticator_data: String,
+    pub signature: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StartPasskeySignIn {}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PasskeySignInStarted {
+    pub challenge_id: Id<Challenge>,
+    pub passkey: PasskeyAsk,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FinishPasskeySignIn {
+    pub challenge_id: Id<Challenge>,
+    pub passkey: PasskeyProof,
+    pub client: Client,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StartPasskey {}
+
+/// What the browser or phone needs to make a passkey.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PasskeyStarted {
+    pub challenge_id: Id<Challenge>,
+    pub challenge: String,
+    /// The host that it will belong to: the "relying party id".
+    pub site: String,
+    pub company_name: String,
+    /// The "user id" of the passkey, as text and not as base64url.
+    pub person_id: Id<Person>,
+    /// What tells this account from another, such as an email address.
+    pub account: String,
+    pub person_name: String,
+    /// COSE numbers, the best first.
+    pub algorithms: Vec<i32>,
+    /// Passkeys the person has already, so the same device is not added twice.
+    pub credential_ids: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FinishPasskey {
+    pub challenge_id: Id<Challenge>,
+    /// What to call it, such as the name of the phone.
+    pub label: String,
+    pub client_data: String,
+    pub authenticator_data: String,
+    /// What `getPublicKey()` gives.
+    pub public_key: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Passkeys {
+    pub items: Vec<PasskeyInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PasskeyInfo {
+    pub credential_id: String,
+    pub label: String,
+    #[schemars(with = "String")]
+    pub created_at: Timestamp,
+    #[schemars(with = "Option<String>")]
+    pub last_used_at: Option<Timestamp>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RemovePasskey {
+    pub credential_id: String,
 }
 
 /// A secret on its way: a password, or something shown once in the answer that made it. It is

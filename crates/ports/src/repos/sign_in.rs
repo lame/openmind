@@ -2,6 +2,7 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{AuthSession, Challenge, Id, Person};
+use openmind_core::outside::Provider;
 use openmind_core::sign_in::{ChallengeFacts, Client, Proof};
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +16,9 @@ pub enum ChallengeKind {
     /// Counts wrong passwords.
     Password,
     SecondStep,
+    PasskeyRegister,
+    PasskeySignIn,
+    OutsideSignIn,
 }
 
 /// What is needed to go on.
@@ -28,6 +32,8 @@ pub struct ChallengeData {
     pub person: Option<Id<Person>>,
     /// Someone who is signed in already, and shows a second factor again.
     pub session: Option<Id<AuthSession>>,
+    /// The service someone went to.
+    pub provider: Option<Provider>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

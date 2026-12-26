@@ -74,6 +74,9 @@ pub enum ProblemCode {
     WrongPassword,
     /// The command ran before, and its answer was shown only then.
     ShownOnce,
+    /// Another service said who they are, but is not sure enough to open what this address has
+    /// here. A code by email is.
+    UseEmailCode,
     /// It has to be removed first.
     AlreadyThere,
     /// The set-up was done before, so it is closed for good.
@@ -81,6 +84,8 @@ pub enum ProblemCode {
     /// The company has not finished its set-up.
     NotSetUp,
     Unavailable,
+    /// Another service that this needs did not answer as it should.
+    ServiceUnavailable,
 }
 
 impl ProblemCode {
@@ -98,10 +103,11 @@ impl ProblemCode {
             | Self::ChangedMeanwhile
             | Self::AlreadySetUp
             | Self::ShownOnce
+            | Self::UseEmailCode
             | Self::AlreadyThere => 409,
             Self::WrongFields | Self::WrongCode | Self::WrongPassword | Self::CodeOver => 422,
             Self::TooManyRequests => 429,
-            Self::NotSetUp | Self::Unavailable => 503,
+            Self::NotSetUp | Self::Unavailable | Self::ServiceUnavailable => 503,
         }
     }
 }

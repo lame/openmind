@@ -82,6 +82,23 @@ CREATE TABLE passkeys (
   created_at INTEGER NOT NULL,
   last_used_at INTEGER
 ) STRICT;
+CREATE INDEX passkeys_person ON passkeys (person_id);
+
+CREATE TABLE sign_in_providers (           -- other services that people may sign in with
+  provider TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL,
+  secret_sealed TEXT NOT NULL,
+  changed_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE outside_identities (          -- who someone is at another service
+  provider TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  person_id TEXT NOT NULL REFERENCES people,
+  added_at INTEGER NOT NULL,
+  PRIMARY KEY (provider, subject)
+) STRICT;
+CREATE INDEX outside_identities_person ON outside_identities (person_id);
 
 CREATE TABLE authenticators (              -- six digits from an app
   person_id TEXT PRIMARY KEY REFERENCES people,

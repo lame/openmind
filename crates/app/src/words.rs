@@ -55,6 +55,8 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
                 Notice::PasswordChanged => "Your password was changed",
                 Notice::SecondFactorAdded => "An authenticator app was added",
                 Notice::SecondFactorRemoved => "Your authenticator app was removed",
+                Notice::PasskeyAdded => "A passkey was added",
+                Notice::PasskeyRemoved => "A passkey was removed",
             };
             Letter {
                 subject: format!("{what} at {company}"),
@@ -69,6 +71,8 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
                 Notice::PasswordChanged => "Se cambió tu contraseña",
                 Notice::SecondFactorAdded => "Se añadió una aplicación de autenticación",
                 Notice::SecondFactorRemoved => "Se quitó tu aplicación de autenticación",
+                Notice::PasskeyAdded => "Se añadió una llave de acceso",
+                Notice::PasskeyRemoved => "Se quitó una llave de acceso",
             };
             Letter {
                 subject: format!("{what} en {company}"),

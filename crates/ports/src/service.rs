@@ -7,6 +7,8 @@ use jiff::SignedDuration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Service {
+    /// One that people sign in with, such as Google.
+    SignInProvider,
     Stripe,
     GoogleCalendar,
     GoogleBusiness,

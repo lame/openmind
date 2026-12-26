@@ -3,10 +3,14 @@
 
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::me::{EndSession, SignOut, UpdateMe};
+use openmind_contract::outside::{
+    FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
+};
 use openmind_contract::problem::Problem;
 use openmind_contract::sign_in::{
-    ConfirmAuthenticator, FinishEmailSignIn, FinishSecondStep, PasswordSignIn, RemoveAuthenticator,
-    RenewRecoveryCodes, SetPassword, SetUp, StartAuthenticator, StartConfirm, StartEmailSignIn,
+    ConfirmAuthenticator, FinishEmailSignIn, FinishPasskey, FinishPasskeySignIn, FinishSecondStep,
+    PasswordSignIn, RemoveAuthenticator, RemovePasskey, RenewRecoveryCodes, SetPassword, SetUp,
+    StartAuthenticator, StartConfirm, StartEmailSignIn, StartPasskey, StartPasskeySignIn,
 };
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Store;
@@ -16,6 +20,7 @@ use crate::action::{Ask, Command, Facts, Query, SessionChange};
 use crate::company::GetInstance;
 use crate::me::{GetMe, ListSessions};
 use crate::run;
+use crate::sign_in::{ListPasskeys, ListSignInProviders};
 
 /// Sees each action with its types.
 pub trait Visit {
@@ -30,11 +35,19 @@ pub fn visit(visitor: &mut impl Visit) {
     visitor.command::<StartEmailSignIn>();
     visitor.command::<FinishEmailSignIn>();
     visitor.command::<PasswordSignIn>();
+    visitor.command::<StartPasskeySignIn>();
+    visitor.command::<FinishPasskeySignIn>();
+    visitor.command::<StartOutsideSignIn>();
+    visitor.command::<FinishOutsideSignIn>();
     visitor.command::<StartConfirm>();
     visitor.command::<FinishSecondStep>();
     visitor.command::<SetPassword>();
     visitor.command::<StartAuthenticator>();
     visitor.command::<ConfirmAuthenticator>();
+    visitor.query::<ListPasskeys>();
+    visitor.command::<StartPasskey>();
+    visitor.command::<FinishPasskey>();
+    visitor.command::<RemovePasskey>();
     visitor.command::<RenewRecoveryCodes>();
     visitor.command::<RemoveAuthenticator>();
     visitor.query::<GetMe>();
@@ -43,6 +56,9 @@ pub fn visit(visitor: &mut impl Visit) {
     visitor.command::<EndSession>();
     visitor.command::<SignOut>();
     visitor.command::<ChangeCompany>();
+    visitor.query::<ListSignInProviders>();
+    visitor.command::<SetSignInProvider>();
+    visitor.command::<RemoveSignInProvider>();
 }
 
 /// What came with a request, still as text.
