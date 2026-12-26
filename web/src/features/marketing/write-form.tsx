@@ -1,37 +1,54 @@
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
+import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
 import { ChoicesField } from '../../parts/form.tsx';
-import { canFor, useMe } from '../../parts/me.ts';
-import { channelName, useChannels } from './facts.ts';
+import { canFor, type Me, useMe } from '../../parts/me.ts';
+import { Shown } from '../../parts/shown.tsx';
+import { type Channel, channelName } from './facts.ts';
 import { KINDS, PostFields, readBody, readKind } from './post-fields.tsx';
 
-/** The same post for one channel or several. Each can then be changed on its own. */
-export function WriteForm({
-  idea,
-  cancel,
-  onDone,
-}: {
+interface WriteFacts {
   /** What it is made from. Its note is where the text begins. */
-  idea?: Schemas['IdeaInfo'];
-  cancel: ReactNode;
-  onDone: () => void;
-}) {
-  const messages = useMessages();
-  const texts = messages.marketingPage;
+  readonly idea?: Schemas['IdeaInfo'];
+  readonly cancel: ReactNode;
+  readonly onDone: () => void;
+}
+
+/** The same post for one channel or several. Each can then be changed on its own. */
+export function WriteForm(facts: WriteFacts) {
+  const { loading } = useMessages();
+  const reading = useRead('/api/v1/marketing/channels');
   const me = useMe();
-  const all = useChannels();
-  if (all === undefined) {
-    return (
-      <>
-        <p role="status">{messages.loading}</p>
-        {cancel}
-      </>
-    );
-  }
-  const channels = all.filter(({ studio_id }) => canFor(me, 'marketing.edit', studio_id));
+  return (
+    <>
+      <Shown reading={reading}>
+        {({ items }) =>
+          me === undefined ? (
+            <p role="status">{loading}</p>
+          ) : (
+            <WriteTo me={me} all={items} {...facts} />
+          )
+        }
+      </Shown>
+      {reading.outcome?.type !== 'ok' && facts.cancel}
+    </>
+  );
+}
+
+interface Known {
+  readonly me: Me | null;
+  readonly all: readonly Channel[];
+}
+
+function WriteTo({ me, all, idea, cancel, onDone }: WriteFacts & Known) {
+  const texts = useMessages().marketingPage;
+  // As they were when it was opened, so that what is typed stays when one is removed.
+  const [channels] = useState(() =>
+    all.filter(({ studio_id }) => canFor(me, 'marketing.edit', studio_id)),
+  );
   const [first] = channels;
   if (first === undefined) {
     return (

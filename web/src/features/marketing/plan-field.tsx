@@ -19,27 +19,38 @@ export function PlanField({
     return <input type="hidden" name="plan_id" value={chosen ?? ''} />;
   }
   const plans = outcome.value.items.map(({ plan_id, name }) => [plan_id, name] as const);
-  const isThere = plans.some(([id]) => id === chosen);
-  return <PickPlan plans={plans} chosen={isThere || !isNew ? chosen : null} />;
+  return <PickPlan plans={plans} chosen={chosen ?? ''} isNew={isNew} />;
 }
 
-function PickPlan({ plans, chosen }: { plans: readonly Choice[]; chosen: string | null }) {
+function PickPlan({
+  plans,
+  chosen,
+  isNew,
+}: {
+  plans: readonly Choice[];
+  chosen: string;
+  isNew: boolean;
+}) {
   const texts = useMessages().marketingPage;
-  const [picked, setPicked] = useState(chosen ?? '');
-  const isGone = picked !== '' && !plans.some(([id]) => id === picked);
-  if (plans.length === 0 && picked === '') {
+  const [picked, setPicked] = useState<string>();
+  const isGone = (id: string) => id !== '' && !plans.some(([one]) => one === id);
+  const first = isNew && isGone(chosen) ? '' : chosen;
+  const now = picked ?? first;
+  if (plans.length === 0 && now === '') {
     return null;
   }
   return (
     <SelectField
+      // Another start is another field, as long as the person has not picked.
+      key={first}
       name="plan_id"
       label={texts.belongsTo}
-      value={picked}
+      value={now}
       choices={[
         ['', texts.noPlan],
         ...plans,
         // Also one that was removed since it was picked, or the field would change by itself.
-        ...(isGone ? [[picked, texts.planGone] as const] : []),
+        ...(isGone(now) ? [[now, texts.planGone] as const] : []),
       ]}
       onPick={setPicked}
     />

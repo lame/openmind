@@ -8,6 +8,7 @@ import { LongTextField, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Words } from '../../ui/media.tsx';
 import { Note, Section } from '../../ui/page.tsx';
+import { useChannels } from './facts.ts';
 import { PlanField } from './plan-field.tsx';
 import { type RowForm, Rows } from './rows.tsx';
 import { WriteForm } from './write-form.tsx';
@@ -18,6 +19,8 @@ type Idea = Schemas['IdeaInfo'];
 export function IdeasTab() {
   const texts = useMessages().marketingPage;
   const forms = useForms();
+  // Read now, so that the form for a post opens at once.
+  useChannels();
   return (
     <Section title={texts.ideas}>
       <OpenForm label={texts.addIdea}>

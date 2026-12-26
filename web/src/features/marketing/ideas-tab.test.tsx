@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { hub, idea, plan } from '../../testing/harbour-posts.ts';
-import { alertText, open, press, refused, type } from '../../testing/screen.tsx';
+import { hub, idea, instagram, plan } from '../../testing/harbour-posts.ts';
+import { alertText, LOST, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -108,4 +108,46 @@ it('does not change the picked plan by itself when it is removed', async () => {
       { plan_id: 'pla_2' },
     ]);
   });
+});
+
+it('leaves a plan that nobody picked when it is removed meanwhile', async () => {
+  const create = '/api/v1/marketing/posts/create';
+  const spring = { ...plan, plan_id: 'pla_2', name: 'Spring' };
+  const sent = open('/marketing/ideas', {
+    ...hub([]),
+    '/api/v1/marketing/plans': [{ items: [plan, spring] }, { items: [spring] }],
+    [create]: refused('not_found'),
+  });
+  await press('Write a post: New props');
+  await screen.findByRole('option', { name: 'January launch' });
+  await press('Save as a draft');
+  await waitFor(() => {
+    expect(screen.queryByRole('option', { name: 'January launch' })).toBeNull();
+  });
+  await press('Save as a draft');
+  await waitFor(() => {
+    expect(sent.map(({ input }) => input)).toMatchObject([{ plan_id: 'pla_1' }, { plan_id: null }]);
+  });
+});
+
+it('says so when the channels can not be read, and tries again', async () => {
+  const channels = { items: [instagram] };
+  open('/marketing/ideas', { ...hub([]), '/api/v1/marketing/channels': [LOST, channels] });
+  await press('Write a post: New props');
+  expect(await alertText()).toContain('There is no connection');
+  await press('Try again');
+  expect(await screen.findByDisplayValue('The shelf before class')).toBeTruthy();
+});
+
+it('keeps a post that is being written when its channel is removed', async () => {
+  open('/marketing/ideas', {
+    ...hub([]),
+    '/api/v1/marketing/channels': [{ items: [instagram] }, { items: [] }],
+    '/api/v1/marketing/posts/create': refused('not_found'),
+  });
+  await press('Write a post: New props');
+  await type('Text', 'A long text');
+  await press('Save as a draft');
+  expect(await alertText()).toBe('It is not there any more.');
+  expect(screen.getByDisplayValue('A long text')).toBeTruthy();
 });
