@@ -32,6 +32,7 @@ use openmind_ports::repos::schedule::SessionRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, Refusal, Stop};
+use crate::card_accounts::takes_cards;
 use crate::deposits::{ask_for, deposit_of};
 use crate::passes;
 use crate::places::kept;
@@ -44,6 +45,7 @@ pub mod desk;
 pub mod later;
 pub mod lists;
 pub mod options;
+pub mod paying;
 pub mod rules;
 pub mod settle;
 pub mod waitlist;
@@ -121,6 +123,10 @@ impl Place {
             books: KeepsBooks::check(merchant.id.clone(), merchant.zone.clone(), merchant.state),
             live: LiveMerchant::check(merchant.id, merchant.zone, merchant.state),
         })
+    }
+
+    pub fn takes_cards(&self, repos: &dyn Repos) -> Result<bool, DbFault> {
+        takes_cards(&self.rules.merchant, repos)
     }
 
     /// The last moment to cancel for free.
@@ -418,6 +424,10 @@ pub fn book(
         decided => decided,
     };
     let plan = plan.map_err(|why| refused(&why))?;
+    if matches!(plan, BookingPlan::HoldForPayment { .. }) && !place.takes_cards(repos)? {
+        // It would be kept, and nobody could pay for it.
+        return Err(ProblemCode::NoUsablePass.into());
+    }
     let (start, how) = match plan {
         BookingPlan::Already(_) => {
             let row = current.ok_or(ProblemCode::NotFound)?;
@@ -435,6 +445,9 @@ pub fn book(
     keep_wish(&row, &wish.pay, repos)?;
     if let Some(how) = how {
         pay(&how, &row, place, repos, ask)?;
+    }
+    if row.state == BookingState::Booked {
+        paying::no_more_to_pay(&row, repos, ask)?;
     }
     Ok(row)
 }
@@ -484,7 +497,7 @@ fn begin(
     Ok(row)
 }
 
-/// Someone who waited, or got an offer, takes the place.
+/// Someone who waited, got an offer or had a place kept, takes the place.
 fn go_on(
     row: BookingRow,
     mode: Attendance,
@@ -493,6 +506,10 @@ fn go_on(
     ask: &Ask<'_>,
 ) -> Result<BookingRow, Stop> {
     let (event, until) = match start {
+        Start::HasPlace if row.state == BookingState::Held => {
+            // The place that is kept is the one they get, in the room or online.
+            return step(row, BookingEvent::PaidFor, None, repos, ask);
+        }
         Start::HasPlace => (BookingEvent::Accepted, None),
         Start::Pays { until } => (BookingEvent::AcceptedToPay, Some(until)),
         Start::Waits => return Ok(row),

@@ -78,6 +78,14 @@ impl Office {
         execute::<C>(&self.studio.store, &ask, sent)
     }
 
+    /// Puts the website of `on_website` in the studio's list, which an order from there needs.
+    pub fn lists_the_website(&self) {
+        self.studio.script(
+            r#"INSERT INTO sites VALUES ('sit_00000000010000000000000000', NULL, 'Our website',
+                 '["https://www.example.com"]', '[]', '{"sign_in":true,"payment":true}', 0, NULL, 1);"#,
+        );
+    }
+
     /// The same person, signed in on the studio's website.
     pub fn act_on_site<C: Command>(&self, person: u8, command: &C) -> Outcome {
         self.presses.set(self.presses.get().saturating_add(1));

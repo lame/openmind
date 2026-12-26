@@ -5,6 +5,7 @@ use openmind_core::id::{Id, Merchant, Order, Payment, PaymentMethod, Person};
 use openmind_core::money::Cents;
 use openmind_core::payment::{PaymentFailure, PaymentState};
 
+use super::payment_box::InBox;
 use crate::database::DbFault;
 use crate::payments::ProviderPayment;
 
@@ -23,6 +24,8 @@ pub struct CardPaymentRow {
     pub attempt: u32,
     /// The saved card it is taken from. `None`: the person fills in a form.
     pub card: Option<Id<PaymentMethod>>,
+    /// It is paid in the payment box of a website, with this.
+    pub here: Option<InBox>,
     /// Known before the end too, when a saved card was declined.
     pub failure: Option<PaymentFailure>,
     pub created_at: Timestamp,

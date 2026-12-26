@@ -1,6 +1,6 @@
 import { both } from '../both.ts';
 
-/** Signing in on a website of the studio's own. */
+/** The studio's own websites: signing in on one, and the list of them in the settings. */
 export const websites = both(
   {
     asks: (host: string) => `Sign in to ${host}`,
@@ -15,6 +15,39 @@ export const websites = both(
     yours: 'Websites where you are signed in',
     since: (day: string) => `Since ${day}`,
     end: 'Sign out of it',
+    title: 'Websites',
+    why: 'Your own websites can show your schedule and prices, and visitors can sign in, book and pay right there. For more than showing, the address has to stand here.',
+    none: 'No website stands here yet.',
+    add: 'Add a website',
+    asked: 'Someone asks you to add this website',
+    askedWhy:
+      'Whoever builds your website sent you this link. Add it only if you know every one of these addresses and they are yours. Nothing has been added yet.',
+    notThis: 'Do not add it',
+    isThere: (name: string) => `This address stands here already, under "${name}".`,
+    understood: 'All right',
+    name: 'Name',
+    nameHint: 'Only you and visitors who sign in there see it.',
+    studio: 'For which studio',
+    all: 'All studios',
+    origins: 'Addresses of the website',
+    originsHint:
+      'One on each line, such as https://www.example.com. The address with www. and the one without it are two.',
+    signsIn: 'Visitors can sign in and book there',
+    pays: 'Visitors can buy there',
+    trust:
+      'Whatever runs on those pages can do the same for a visitor who is signed in there. So let only people you trust change them.',
+    returns: 'Pages to send people back to',
+    returnsHint:
+      'Only if whoever builds the website asks for it. One on each line, such as https://www.example.com/thank-you.',
+    maySignIn: 'Sign in and book',
+    mayPay: 'Buy',
+    onlyShows: 'Only shows what anyone may see',
+    dayOnly: 'Visitors sign in again each day, because this app is under another name',
+    changeThis: (name: string) => `Change ${name}`,
+    remove: 'Remove',
+    removeThis: (name: string) => `Remove ${name}`,
+    removes:
+      'Visitors are signed out there, and can no longer sign in, book or buy on it. The website itself stays as it is.',
   },
   {
     asks: (host) => `Entrar en ${host}`,
@@ -29,5 +62,38 @@ export const websites = both(
     yours: 'Sitios web donde tienes la sesión abierta',
     since: (day) => `Desde ${day}`,
     end: 'Cerrar la sesión en ese sitio',
+    title: 'Sitios web',
+    why: 'Tus propios sitios web pueden mostrar tus horarios y precios, y ahí mismo los visitantes pueden entrar, reservar y pagar. Para algo más que mostrar, la dirección tiene que estar aquí.',
+    none: 'Todavía no hay ningún sitio web aquí.',
+    add: 'Agregar un sitio web',
+    asked: 'Alguien te pide agregar este sitio web',
+    askedWhy:
+      'Quien hace tu sitio web te mandó este enlace. Agrégalo solo si conoces cada una de estas direcciones y son tuyas. Todavía no se agregó nada.',
+    notThis: 'No agregarlo',
+    isThere: (name) => `Esta dirección ya está aquí, como "${name}".`,
+    understood: 'De acuerdo',
+    name: 'Nombre',
+    nameHint: 'Solo lo ven ustedes y quienes entran ahí.',
+    studio: 'Para qué estudio',
+    all: 'Todos los estudios',
+    origins: 'Direcciones del sitio web',
+    originsHint:
+      'Una en cada línea, como https://www.example.com. La dirección con www. y la que no lo lleva son dos.',
+    signsIn: 'Los visitantes pueden entrar y reservar ahí',
+    pays: 'Los visitantes pueden comprar ahí',
+    trust:
+      'Lo que funciona en esas páginas puede hacer lo mismo por un visitante que entró ahí. Deja que las cambie solo gente de confianza.',
+    returns: 'Páginas a las que se vuelve',
+    returnsHint:
+      'Solo si te lo pide quien hace el sitio web. Una en cada línea, como https://www.example.com/thank-you.',
+    maySignIn: 'Entrar y reservar',
+    mayPay: 'Comprar',
+    onlyShows: 'Solo muestra lo que cualquiera puede ver',
+    dayOnly: 'Los visitantes entran de nuevo cada día, porque esta app está bajo otro nombre',
+    changeThis: (name) => `Cambiar ${name}`,
+    remove: 'Quitar',
+    removeThis: (name) => `Quitar ${name}`,
+    removes:
+      'Se cierra la sesión de los visitantes en ese sitio, y ya no pueden entrar, reservar ni comprar ahí. El sitio web queda como está.',
   },
 );

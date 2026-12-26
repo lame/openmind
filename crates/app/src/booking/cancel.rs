@@ -46,6 +46,8 @@ pub fn cancel(
         later::pay_now(&row, place, repos, ask)?;
     }
     let waited = row.state != BookingState::Booked;
+    // Whoever gives the place up does not want it back with a payment that still comes.
+    repos.bookings().untie(&row.id)?;
     let Over { row, returned } = end(row, ended, repos, ask)?;
     if waited && by != CancelledBy::Client {
         // They still count on the place that they wait for, or that is kept for them.
@@ -123,7 +125,12 @@ impl Command for CancelBooking {
         let row = found(&self.booking_id, repos)?;
         on_behalf_of(Some(&row.person), repos, ask)?;
         if row.state == BookingState::Cancelled || is_over(&row, ask.now) {
-            // Sent twice, or it ended by itself. Either way it is what they want.
+            // Sent twice, or it ended by itself. Either way it is what they want, also when a
+            // payment for it still comes.
+            let now = repos.bookings().live(&row.session, &row.person)?;
+            if now.is_none_or(|now| now.id == row.id || is_over(&now, ask.now)) {
+                repos.bookings().untie(&row.id)?;
+            }
             return Ok(BookingCancelled {
                 state: BookingState::Cancelled,
                 visit_returned: false,

@@ -10,8 +10,8 @@ use openmind_core::membership::{
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderEvent};
-use openmind_core::pass::{PassSource, PassState};
-use openmind_core::product::{MembershipTerms, ProductTerms, UsesPerPeriod};
+use openmind_core::pass::{PassSource, PassState, Promised, UsesLeft, Window};
+use openmind_core::product::{Coverage, MembershipTerms, ProductTerms, UsesPerPeriod};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::memberships::{
     Bill, MembershipRow, PeriodRow, PeriodState, pass_source,
@@ -113,6 +113,30 @@ pub fn give_next_pass(
         give_pass(row, number.saturating_add(1), days, repos, ask)?;
     }
     Ok(())
+}
+
+/// The passes that someone gets who joins today, as `join` gives them.
+pub fn first_passes<'a>(
+    terms: &MembershipTerms,
+    today: Date,
+    covers: &'a [Coverage],
+) -> Vec<Promised<'a>> {
+    let rhythm = Rhythm::from_day(terms.every, today);
+    let first = rhythm.period(today);
+    let both = [first, rhythm.period(first.until)];
+    let left = match terms.uses {
+        UsesPerPeriod::Unlimited => UsesLeft::Unlimited,
+        UsesPerPeriod::Count(count) => UsesLeft::Count(u32::from(count.get())),
+    };
+    let passes = both.into_iter().map(|days| Promised {
+        window: Window::Fixed {
+            from: days.from,
+            until: Some(day_before(days.until)),
+        },
+        left,
+        covers,
+    });
+    passes.collect()
 }
 
 /// The visits that move on from the period before.

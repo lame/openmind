@@ -30,6 +30,7 @@ import { SetUpPage } from '../features/set-up/set-up-page.tsx';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
 import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
+import type { AskedSite } from '../features/settings/website-settings.tsx';
 import type { Place } from '../parts/week-of-studio.tsx';
 import { usePlatform } from '../platform/platform.ts';
 import { Page } from '../ui/page.tsx';
@@ -46,7 +47,9 @@ function NotHere() {
   );
 }
 
-const text = (value: unknown): string =>
+/** The last one counts if a name comes twice. */
+const text = (value: unknown): string => (Array.isArray(value) ? one(value.at(-1)) : one(value));
+const one = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
 /** How someone comes in without leaving the page. What waits for them is read again by itself. */
@@ -429,6 +432,39 @@ const settings = createRoute({
     </Settings>
   ),
 });
+const Websites = lazyRouteComponent(
+  () => import('../features/settings/website-settings.tsx'),
+  'WebsiteSettings',
+);
+
+const texts = (value: unknown): string[] => (Array.isArray(value) ? value : [value]).map(text);
+
+/** What a link asks to add. Without an address, it asks for nothing. */
+const readAskedSite = (search: Record<string, unknown>): { asked?: AskedSite } => {
+  const [origins, returns] = [texts(search['origin']), texts(search['return'])];
+  const asked = {
+    name: text(search['name']),
+    origins: origins.filter((one) => one !== ''),
+    returns: returns.filter((one) => one !== ''),
+    sign_in: text(search['sign_in']) === '1',
+    payment: text(search['payment']) === '1',
+  };
+  return asked.origins.length === 0 ? {} : { asked };
+};
+const websites = createRoute({
+  getParentRoute: () => settings,
+  path: '/websites',
+  validateSearch: (search: Record<string, unknown>) => search,
+  component: function WebsitesRoute() {
+    const navigate = useNavigate();
+    return (
+      <Websites
+        asked={readAskedSite(websites.useSearch()).asked}
+        onAnswered={() => void navigate({ to: '/settings/websites', search: {}, replace: true })}
+      />
+    );
+  },
+});
 const Variables = lazyRouteComponent(
   () => import('../features/settings/variable-settings.tsx'),
   'VariableSettings',
@@ -442,7 +478,9 @@ const variables = createRoute({
     return <Variables place={placeIn(variables.useSearch().for)} />;
   },
 });
+
 const settingsParts = [
+  websites,
   variables,
   createRoute({
     getParentRoute: () => settings,
@@ -813,9 +851,19 @@ export const makeRouter = (history: RouterHistory) =>
     routeTree,
     history,
     // Codes and secrets stand in addresses as they are, never as JSON.
-    parseSearch: (search) => Object.fromEntries(new URLSearchParams(search)),
+    parseSearch: (search) => {
+      const pairs = new URLSearchParams(search);
+      // A name that comes twice, such as two addresses of a website, keeps all that it has.
+      const all = (name: string, last: string) => {
+        const values = pairs.getAll(name);
+        return values.length > 1 ? values : last;
+      };
+      return Object.fromEntries([...pairs].map(([name, last]) => [name, all(name, last)]));
+    },
     stringifySearch: (search) => {
-      const pairs = Object.entries(search).map(([name, value]) => [name, text(value)]);
+      const pairs = Object.entries(search).flatMap(([name, value]) =>
+        texts(value).map((one) => [name, one]),
+      );
       const query = new URLSearchParams(pairs).toString();
       return query === '' ? '' : `?${query}`;
     },

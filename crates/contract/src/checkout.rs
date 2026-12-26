@@ -1,7 +1,10 @@
 //! Buying on the web, with a card.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
-use openmind_core::id::{Id, Order, Payment, Studio};
+use openmind_core::booking::BookingState;
+use openmind_core::id::{Booking, Id, Order, Payment, Session, Studio};
 use openmind_core::money::Cents;
 use openmind_core::payment::{PaymentFailure, PaymentState, RefundState};
 use schemars::JsonSchema;
@@ -25,6 +28,14 @@ pub struct StartCheckout {
     /// card.
     #[serde(default)]
     pub use_credit: bool,
+    /// A place that is kept for the caller, or for someone they look after. One of the lines has to
+    /// give a pass for it. Once the order is paid, the pass is used and the place is booked.
+    #[serde(default)]
+    pub booking_id: Option<Id<Booking>>,
+    /// From a website only: up to 10 short texts of its own, such as a campaign. They come back
+    /// with the order, and nothing here acts on them. Nothing personal belongs in them.
+    #[serde(default)]
+    pub site_data: BTreeMap<String, String>,
 }
 
 /// Asks what became of the payment. A page sends it when the card form says that it is done.
@@ -52,6 +63,33 @@ pub struct Checkout {
     pub order: OrderInfo,
     /// Nothing for an order without a rest to pay by card. It is paid at once.
     pub payment: Option<CardPayment>,
+    /// The place that the order is for, if there is one.
+    pub place: Option<PaidPlace>,
+    /// From a website, while something is left to pay by card. No payment has begun yet.
+    #[serde(rename = "box")]
+    pub payment_box: Option<BoxTicket>,
+}
+
+/// Opens our payment box in a frame of the website.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BoxTicket {
+    /// The address of the frame. What stands after `#` is the ticket for this one order.
+    pub url: Token,
+    /// The price and the ticket hold until then.
+    #[schemars(with = "String")]
+    pub ends_at: Timestamp,
+}
+
+/// A place in a class that an order is for, as it is now. An order can be paid and the place be
+/// gone: then they have the pass, and the page must say so.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PaidPlace {
+    pub booking_id: Id<Booking>,
+    pub session_id: Id<Session>,
+    pub state: BookingState,
+    /// While it is only kept. The order itself can be paid for longer.
+    #[schemars(with = "Option<String>")]
+    pub kept_until: Option<Timestamp>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -118,4 +156,6 @@ pub struct CardForm {
     /// The card is kept, and memberships are charged to it from now on. The page must say so before
     /// it is filled in.
     pub keeps_card: bool,
+    /// The place that the order is for, if there is one.
+    pub place: Option<PaidPlace>,
 }

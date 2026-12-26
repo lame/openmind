@@ -7,13 +7,14 @@ use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
 use openmind_core::payment::{PaymentEvent, PaymentFailure, PaymentState, PaymentStep, Shown};
 use openmind_ports::database::DbFault;
-use openmind_ports::payments::{DeclineReason, PaymentSeen};
+use openmind_ports::payments::{DeclineReason, PaymentSeen, WaitsFor};
 use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::orders::{OrderRow, SoldLine, SoldThrough};
 use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use super::follow::send_back;
+use super::follow::{look_once, send_back};
+use super::in_box;
 use crate::action::{Ask, Stop};
 use crate::books::{Happened, sums, write};
 use crate::courses::joining::check_order;
@@ -45,7 +46,59 @@ pub fn hear(
     {
         row.failure = Some(why_declined(decline.reason));
     }
+    if is_declined_while_leaving(&row, seen) {
+        row.failure = seen.decline.as_ref().map(|no| why_declined(no.reason));
+        repos.card_payments().change(&row)?;
+        in_box::note_decline(&row, repos, ask)?;
+    }
+    if is_untried(&row, seen) {
+        return Ok(());
+    }
+    if is_declined_here(&row, seen) {
+        return decline(row, seen, repos, ask);
+    }
     happens(row, PaymentEvent::Shows(seen.shown), repos, ask)
+}
+
+/// In the payment box, a payment is there before anyone asks the card for money. So its number is
+/// known before any money can move, and nothing is asked of the card once the person has left.
+pub fn is_untried(row: &CardPaymentRow, seen: &PaymentSeen) -> bool {
+    row.here.is_some()
+        && matches!(row.state, PaymentState::Starting | PaymentState::Uncertain)
+        && seen.waits_for == Some(WaitsFor::Card)
+        && seen.decline.is_none()
+}
+
+/// In the payment box each card is a payment of its own, so a refused one is over.
+fn is_declined_here(row: &CardPaymentRow, seen: &PaymentSeen) -> bool {
+    row.here.is_some()
+        && row.state.is_open()
+        && row.state != PaymentState::Cancelling
+        && seen.waits_for == Some(WaitsFor::Card)
+        && seen.decline.is_some()
+}
+
+/// Whoever leaves while a card is asked still used up a try.
+fn is_declined_while_leaving(row: &CardPaymentRow, seen: &PaymentSeen) -> bool {
+    row.here.is_some()
+        && row.state == PaymentState::Cancelling
+        && row.failure.is_none()
+        && seen.decline.is_some()
+}
+
+fn decline(
+    mut row: CardPaymentRow,
+    seen: &PaymentSeen,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let why = seen.decline.as_ref().map(|decline| decline.reason);
+    row.failure = Some(why.map_or(PaymentFailure::Declined, why_declined));
+    row.state = PaymentState::Cancelling;
+    repos.card_payments().change(&row)?;
+    in_box::note_decline(&row, repos, ask)?;
+    // Stripe cancels it, and then the next card can be tried.
+    Ok(look_once(&row, repos, ask)?)
 }
 
 fn why_declined(reason: DeclineReason) -> PaymentFailure {
@@ -124,6 +177,9 @@ pub fn ends(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result
     repos.card_payments().change(&row)?;
     let mut order = order_of(&row, repos)?;
     if order.state != OrderState::AwaitingPayment {
+        return Ok(());
+    }
+    if in_box::takes_another(&row, &order, repos, ask)? {
         return Ok(());
     }
     if order.through == SoldThrough::Web {

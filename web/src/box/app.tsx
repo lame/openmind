@@ -1,0 +1,89 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { connect } from '../api/client.ts';
+import { ApiProvider } from '../api/context.ts';
+import { LanguageProvider } from '../i18n/context.ts';
+import { type AppLanguage, pickLanguage } from '../i18n/messages.ts';
+import type { BoxStripe } from '../platform/box-form.ts';
+import { PayBox } from './box.tsx';
+import style from './box.module.css';
+import { type Drawn, draw } from './look.ts';
+import { type Ear, listen, type PageAround } from './page-around.ts';
+
+export interface Surroundings {
+  readonly window: Window;
+  readonly hear: Ear;
+  readonly send: typeof fetch;
+  /** What the website was given for this one order. */
+  readonly ticket: string;
+  readonly language: AppLanguage;
+  readonly stripe: (publicKey: string) => Promise<BoxStripe | null>;
+  readonly now: () => Date;
+}
+
+const OURS = '/api/v1/checkout/box/';
+
+/** Only the calls of the box carry the ticket. */
+const withTicket =
+  (send: typeof fetch, ticket: string): typeof fetch =>
+  (path, request) => {
+    if (typeof path !== 'string' || !path.startsWith(OURS)) {
+      return send(path, request);
+    }
+    const headers = new Headers(request?.headers);
+    headers.set('Authorization', `Ticket ${ticket}`);
+    return send(path, { ...request, headers });
+  };
+
+/** The payment box, once the page around it said hello. */
+export function BoxApp({ window, hear, send, ticket, language, stripe, now }: Surroundings) {
+  const [api] = useState(() => connect(withTicket(send, ticket)));
+  const [queries] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+      }),
+  );
+  const [page, setPage] = useState<PageAround>();
+  const [look, setLook] = useState<Drawn>();
+  const [spoken, setSpoken] = useState(language);
+  useEffect(() => {
+    listen(
+      { window, hear },
+      {
+        onHello: setPage,
+        onSaid: (said) => {
+          if (said.type === 'language') {
+            setSpoken(pickLanguage([said.language]));
+          } else {
+            setLook(draw(said.look));
+          }
+        },
+      },
+    );
+  }, [window, hear]);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.lang = spoken;
+    for (const [name, value] of Object.entries(look?.css ?? {})) {
+      root.style.setProperty(name, value);
+    }
+  }, [spoken, look]);
+  return page === undefined ? null : (
+    <QueryClientProvider client={queries}>
+      <ApiProvider value={api}>
+        <LanguageProvider value={spoken}>
+          <main className={style['box']}>
+            <PayBox
+              page={page}
+              look={look}
+              stripe={stripe}
+              time={now}
+              outside={`${window.location.origin}/pay/box#${ticket}`}
+            />
+          </main>
+        </LanguageProvider>
+      </ApiProvider>
+    </QueryClientProvider>
+  );
+}

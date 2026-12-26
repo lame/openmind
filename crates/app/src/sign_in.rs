@@ -20,7 +20,7 @@ use openmind_ports::repos::sign_in::{
 };
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
-use crate::action::{Ask, Page, SessionChange, Stop};
+use crate::action::{Ask, AtBox, Page, SessionChange, Stop};
 use crate::agents;
 
 pub mod authenticator;
@@ -263,6 +263,7 @@ pub struct Caller {
     pub actor: Actor,
     pub session: Option<Id<AuthSession>>,
     pub page: Option<Page>,
+    pub at_box: Option<AtBox>,
 }
 
 impl Caller {
@@ -270,18 +271,21 @@ impl Caller {
         actor: Actor::Visitor,
         session: None,
         page: None,
+        at_box: None,
     };
     /// Another service, at an address that turns a flag on or off.
     pub const TRIGGER: Self = Self {
         actor: Actor::Job(OwnWork::PullFlagTriggers),
         session: None,
         page: None,
+        at_box: None,
     };
     /// Our own timed work.
     pub const JOB: Self = Self {
         actor: Actor::Job(OwnWork::TimedJobs),
         session: None,
         page: None,
+        at_box: None,
     };
 }
 
@@ -334,6 +338,7 @@ fn person_of(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, D
             roles,
         },
         session: Some(session.id),
+        at_box: None,
         page: None,
     })
 }
