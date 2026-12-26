@@ -138,7 +138,15 @@ impl Table {
     /// Some rows in the order they are kept in, each a JSON array on a line of its own in `rows`,
     /// and where the last one is in `last`. The rows after `?1`, and no more than `?2`.
     pub fn page(&self, is_first: bool) -> String {
-        let (columns, order, name) = (quoted(&self.columns), quoted(&self.order), &self.name);
+        let name = &self.name;
+        let of_table = |columns: &[String]| {
+            let columns = columns
+                .iter()
+                .map(|column| format!("\"{name}\".\"{column}\""));
+            columns.collect::<Vec<_>>().join(", ")
+        };
+        // With the table's name, because a bare `line` in the order would be our own `line`.
+        let (columns, order) = (of_table(&self.columns), of_table(&self.order));
         let after: Vec<_> = (0..self.order.len())
             .map(|at| format!("?1 ->> {at}"))
             .collect();

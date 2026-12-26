@@ -273,6 +273,11 @@ fn pack(tools: Tools<'_>, ask: &Ask<'_>, seal: Seal<'_>) -> Result<Packed, Stuck
         }
         Ok(())
     })?;
+    // Counted in another way, so a row that the copy left out is noticed.
+    let there = look(tools.store, |repos| repos.backups().rows_now())?;
+    if !counts.iter().all(|table| there.contains(table)) {
+        return Err(Stuck::Broken);
+    }
     Ok((packer.finish()?, counts))
 }
 

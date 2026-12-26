@@ -45,6 +45,9 @@ const BETWEEN: Duration = Duration::from_secs(1);
 /// A code of our own for a closed WebSocket: what this page may hear of has changed.
 const COME_AGAIN: u16 = 4000;
 
+/// When to come back.
+type Went = std::result::Result<Timestamp, DbFault>;
+
 #[durable_object]
 pub struct CompanyStore {
     state: State,
@@ -114,24 +117,21 @@ impl DurableObject for CompanyStore {
         let (Ok(store), Some(secrets)) = (&self.store, &self.secrets) else {
             return self.wake_in(TRY_AGAIN).await;
         };
-        // Jobs first, because what they wish for can then go out at once.
         let ask = ask(&Caller::JOB, WorkerClock.now(), "", secrets);
-        let jobs = jobs::run_due(store, &ask);
-        self.tell(store);
         let tools = Tools {
             store,
             copier: store,
             archive: &self.archive,
             trial: &self.trial,
         };
-        // Backups take long, and a code to sign in with must not wait for them.
+        // Backups take long. A code to sign in with must not wait for them, nor a free place.
         let is_over = Cell::new(false);
         let backups = async {
             let went = backups::run_due(tools, &ask).await;
             is_over.set(true);
             went
         };
-        let (backups, effects) = join(backups, self.send(store, secrets, &is_over)).await;
+        let (backups, (jobs, effects)) = join(backups, self.work(store, secrets, &is_over)).await;
         self.tell(store);
         // Someone may have asked for something meanwhile.
         let jobs = jobs.and_then(|_| jobs::next(store, &JobName::ALL, WorkerClock.now()));
@@ -166,22 +166,24 @@ impl DurableObject for CompanyStore {
 }
 
 impl CompanyStore {
-    /// Sends what waits, and again until the longer work is over.
-    async fn send(
+    /// Does the short jobs and sends what waits, and again until the longer work is over.
+    async fn work(
         &self,
         store: &SqlStore<DurableDatabase>,
         secrets: &Secrets,
         is_over: &Cell<bool>,
-    ) -> std::result::Result<Timestamp, DbFault> {
+    ) -> (Went, Went) {
         loop {
             let is_last = is_over.get();
-            let next = effects::run_due(self.outside(store, secrets)).await;
+            // Jobs first, because what they wish for can then go out at once.
+            let jobs = jobs::run_due(store, &ask(&Caller::JOB, WorkerClock.now(), "", secrets));
+            let effects = effects::run_due(self.outside(store, secrets)).await;
             self.tell(store);
             if is_last {
-                return next;
+                return (jobs, effects);
             }
-            if let Err(fault) = next {
-                worker::console_error!("effects: {fault}");
+            for fault in [jobs.err(), effects.err()].into_iter().flatten() {
+                worker::console_error!("while a backup runs: {fault}");
             }
             Delay::from(BETWEEN).await;
         }

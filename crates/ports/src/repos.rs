@@ -424,6 +424,8 @@ pub struct Happened {
     pub subject_id: String,
     /// The sign-in it is about, if it is about one.
     pub session: Option<String>,
+    /// Whose booking or pass it is about.
+    pub owner: Option<String>,
 }
 
 pub trait EventRepo {

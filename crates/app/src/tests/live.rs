@@ -4,6 +4,7 @@ use openmind_contract::sign_in::SetPassword;
 use openmind_contract::tags::CreateTag;
 use openmind_core::id::{AuthSession, Person};
 
+use super::booking::{Desk, EVE};
 use super::office::{ANA, BO, CY, Office};
 use super::*;
 use crate::live::{News, newest, news, topics};
@@ -89,4 +90,17 @@ fn a_new_password_ends_what_other_devices_hear() {
     assert!(office.act(ANA, &SetPassword::example()).is_ok());
     let gone = format!("session:{}", id::<AuthSession>(1));
     assert_eq!(since(&office, before).close, [gone].into());
+}
+
+#[test]
+fn a_client_hears_of_their_own_booking_and_the_desk_of_all() {
+    let desk = Desk::open();
+    desk.give_pass(EVE, 10);
+    let class = desk.class("2027-01-08", 3);
+    let before = newest(&desk.classes.office.studio.store).unwrap();
+    assert!(desk.book(EVE, &class).is_ok());
+    let eve = format!("person:{}", id::<Person>(EVE));
+    let heard = since(&desk.classes.office, before);
+    let topics = [eve, "people".to_owned(), "schedule".to_owned()];
+    assert_eq!(heard.tell, topics.into());
 }

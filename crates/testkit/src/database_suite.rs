@@ -76,6 +76,8 @@ fn whole_tables<D: Database>(db: &D) -> Outcome {
                STRICT, WITHOUT ROWID;
                CREATE INDEX backwards ON \"order\" (\"group\", b);
                INSERT INTO \"order\" VALUES ('z', 1), ('\"a\"', 2), ('é\n', 9007199254740991);
+               CREATE TABLE lines (of TEXT, line INTEGER, place TEXT, PRIMARY KEY (of, line)) STRICT;
+               INSERT INTO lines VALUES ('x', 1, 'b'), ('x', 2, 'a'), ('x', 10, 'c'), ('x', 11, 'a');
                INSERT INTO parents VALUES ('ana', 1), ('bo', NULL);
                INSERT INTO children VALUES ('bo'), ('ana');";
     let copy = |tx: &D::Tx| {
@@ -98,6 +100,11 @@ fn whole_tables<D: Database>(db: &D) -> Outcome {
     let wanted = [
         ("children", r#"["bo"]"#),
         ("children", r#"["ana"]"#),
+        // In the order of the numbers, though the columns have the names that the reading uses.
+        ("lines", r#"["x",1,"b"]"#),
+        ("lines", r#"["x",2,"a"]"#),
+        ("lines", r#"["x",10,"c"]"#),
+        ("lines", r#"["x",11,"a"]"#),
         ("order", r#"["z",1]"#),
         ("order", r#"["\"a\"",2]"#),
         ("order", r#"["é\n",9007199254740991]"#),
@@ -110,7 +117,9 @@ fn whole_tables<D: Database>(db: &D) -> Outcome {
     expect("copied", &before, &wanted)?;
     let after = settle(db.look(|tx| {
         tx.script(odd)?;
-        tx.script("DELETE FROM children; DELETE FROM parents; DELETE FROM \"order\"")?;
+        tx.script(
+            "DELETE FROM children; DELETE FROM parents; DELETE FROM lines; DELETE FROM \"order\"",
+        )?;
         tx.script("PRAGMA defer_foreign_keys = ON")?;
         for table in tx.tables()? {
             let rows = before.iter().filter(|(name, _)| name == table.name());

@@ -46,7 +46,12 @@ impl<S: Sql> EventRepo for SqlRepos<'_, S> {
     fn since(&self, seq: i64) -> Result<Vec<Happened>, DbFault> {
         self.0.rows(
             "SELECT seq, kind, subject_kind, subject_id,
-               CASE kind WHEN 'SessionEnded' THEN event_json ->> '$.session' END AS session
+               CASE kind WHEN 'SessionEnded' THEN event_json ->> '$.session' END AS session,
+               CASE subject_kind
+                 WHEN 'booking' THEN (SELECT person_id FROM bookings WHERE booking_id = subject_id)
+                 WHEN 'pass' THEN (SELECT person_id FROM entitlements
+                   WHERE entitlement_id = subject_id)
+               END AS owner
              FROM events WHERE seq > ? ORDER BY seq",
             &[seq.into()],
             |row| {
@@ -56,6 +61,7 @@ impl<S: Sql> EventRepo for SqlRepos<'_, S> {
                     subject_kind: row.text("subject_kind")?,
                     subject_id: row.text("subject_id")?,
                     session: row.maybe_text("session")?,
+                    owner: row.maybe_text("owner")?,
                 })
             },
         )
