@@ -1,118 +1,22 @@
 //! Who gives which role to whom, and what the role lets them do from then on.
 
-use std::cell::Cell;
-
-use openmind_contract::me::{HeldPermission, Me};
-use openmind_contract::problem::Problem;
+use openmind_contract::me::HeldPermission;
 use openmind_contract::team::{
-    ArchiveRole, ChangeRole, CreateRole, GiveRole, RoleChoice, RoleCreated, RoleGiven, Roles,
-    TakeRole, Team,
+    ArchiveRole, ChangeRole, CreateRole, RoleChoice, RoleCreated, RoleGiven, Roles, TakeRole, Team,
 };
 use openmind_core::access::Permission;
 use openmind_core::id::{CustomRole, Studio as StudioKind};
-use openmind_ports::repos::Store;
 
+use super::office::{ANA, BO, CY, Office, give, wrong};
 use super::second_factor::read;
 use super::*;
-use crate::me::GetMe;
 use crate::team::{ListRoles, ListTeam};
 
-/// A studio with Ana, its owner, and with Bo and Cy, who hold no role yet.
-pub struct Office {
-    pub studio: Studio,
-    pub now: Timestamp,
-    presses: Cell<u32>,
-}
-
-pub const ANA: u8 = 1;
-pub const BO: u8 = 2;
-pub const CY: u8 = 3;
-
 impl Office {
-    pub fn open() -> Self {
-        let studio = Studio::set_up();
-        studio.script(
-            "INSERT INTO studios VALUES
-               ('stu_00000000010000000000000000', 'both', 'mer_1', 'x', 'X', 'America/New_York',
-                'en', '{}', 'open', 0);
-             INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
-             VALUES ('per_00000000020000000000000000', 'Bo', 'Eng', 'active', 0, 0),
-               ('per_00000000030000000000000000', 'Cy', 'Fox', 'active', 0, 0),
-               ('per_00000000040000000000000000', 'Di', 'Gil', 'archived', 0, 0);
-             INSERT INTO role_grants (role_grant_id, person_id, role, granted_at)
-             VALUES ('rol_00000000990000000000000000', 'per_00000000010000000000000000', 'owner', 0);",
-        );
-        Self {
-            studio,
-            now: "2027-01-05T14:00:00Z".parse().unwrap(),
-            presses: Cell::default(),
-        }
-    }
-
-    fn person(&self, number: u8) -> Actor {
-        let mut roles = Vec::new();
-        let store = &self.studio.store;
-        let found = store.look(&mut |repos| {
-            roles = repos.people().roles(&id(number))?;
-            Ok(())
-        });
-        found.unwrap();
-        Actor::Person {
-            id: id(number),
-            roles,
-            strength: Strength::Strong,
-        }
-    }
-
-    pub fn act<C: Command>(&self, person: u8, command: &C) -> Outcome {
-        self.presses.set(self.presses.get().saturating_add(1));
-        let key = format!("press-number-{:05}", self.presses.get());
-        let sent = Sent {
-            input: &serde_json::to_string(command).unwrap(),
-            idempotency_key: Some(&key),
-        };
-        let actor = self.person(person);
-        let ask = Ask {
-            now: self.now,
-            ..self.studio.ask(&actor)
-        };
-        execute::<C>(&self.studio.store, &ask, sent)
-    }
-
-    pub fn look<Q: Query>(&self, person: u8) -> Outcome {
-        let actor = self.person(person);
-        let ask = Ask {
-            now: self.now,
-            ..self.studio.ask(&actor)
-        };
-        answer::<Q>(&self.studio.store, &ask, NOTHING)
-    }
-
-    pub fn me(&self, person: u8) -> Me {
-        read(self.look::<GetMe>(person))
-    }
-
-    pub fn give(&self, by: u8, to: u8, role: Role, studio: Option<u8>) -> Outcome {
-        self.act(by, &give(to, RoleChoice::Named { role }, studio))
-    }
-
     fn weekend_desk(&self) -> Id<CustomRole> {
         let made: RoleCreated = read(self.act(ANA, &CreateRole::example()));
         made.custom_role_id
     }
-}
-
-fn give(to: u8, role: RoleChoice, studio: Option<u8>) -> GiveRole {
-    GiveRole {
-        person_id: id(to),
-        role,
-        studio_id: studio.map(id),
-    }
-}
-
-fn wrong(outcome: Outcome) -> Vec<(String, FieldCode)> {
-    let Problem { fields, .. } = outcome.unwrap_err().problem;
-    fields.into_iter().map(|it| (it.field, it.code)).collect()
 }
 
 #[test]
@@ -207,10 +111,11 @@ fn a_role_of_the_company_gives_what_was_picked_and_a_change_counts_at_once() {
     assert!(office.act(ANA, &change).is_ok());
     let late = office.act(ANA, &change);
     assert_eq!(code(late), Some(ProblemCode::ChangedMeanwhile));
-    assert!(office.give(ANA, BO, Role::Manager, None).is_ok());
+    assert!(office.give(ANA, BO, Role::FrontDesk, None).is_ok());
     assert_eq!(
         office.me(BO).permissions,
         [
+            held(Permission::ScheduleView, None),
             held(Permission::PeopleView, None),
             held(Permission::PeopleEdit, None)
         ],

@@ -14,21 +14,24 @@ use openmind_testkit::sqlite::Sqlite;
 use schemars::JsonSchema;
 
 use crate::action::{Ask, Command, Query, Secrets};
-use crate::actions::{self, Action, Failed, Outcome, Sent, Visit};
+use crate::actions::{self, Action, Failed, Input, Outcome, Sent, Visit};
 use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
 mod levels;
+mod office;
 mod outside;
 mod passkeys;
+mod places;
 mod roles;
 mod second_factor;
+mod services;
 mod sign_in;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
-    input: "{}",
+    input: Input::Json("{}"),
     idempotency_key: None,
 };
 
@@ -89,9 +92,9 @@ impl Studio {
              INSERT INTO merchants VALUES
                ('mer_1', 'Harbour', 'USD', 'America/New_York', 'none', 'setup', NULL, 0);
              INSERT INTO studios VALUES
-               ('stu_1', 'both', 'mer_1', 'a', 'A', 'America/New_York', 'es-US', '{}', 'open', 0),
-               ('stu_2', 'both', 'mer_1', 'b', 'B', 'America/New_York', 'en', '{}', 'open', 0),
-               ('stu_3', 'both', 'mer_1', 'c', 'C', 'America/New_York', 'fr', '{}', 'closed', 0);
+               ('stu_00000000110000000000000000', 'both', 'mer_1', 'a', 'A', 'America/New_York', 'es-US', '{}', 'open', 0, 1),
+               ('stu_00000000120000000000000000', 'both', 'mer_1', 'b', 'B', 'America/New_York', 'en', '{}', 'open', 0, 1),
+               ('stu_00000000130000000000000000', 'both', 'mer_1', 'c', 'C', 'America/New_York', 'fr', '{}', 'closed', 0, 1);
              INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
              VALUES ('per_00000000010000000000000000', 'Ana', 'Diaz', 'active', 0, 0);",
         );
@@ -126,7 +129,7 @@ impl Studio {
     fn send(&self, actor: &Actor, command: &ChangeCompany, key: Option<&str>) -> Outcome {
         let input = serde_json::to_string(command).unwrap();
         let sent = Sent {
-            input: &input,
+            input: Input::Json(&input),
             idempotency_key: key,
         };
         execute::<ChangeCompany>(&self.store, &self.ask(actor), sent)
@@ -296,7 +299,7 @@ fn an_agent_needs_the_grant_and_never_does_what_only_a_person_may() {
 fn a_problem_never_repeats_what_was_sent() {
     let studio = Studio::set_up();
     let sent = Sent {
-        input: r#"{"note":"something private"}"#,
+        input: Input::Json(r#"{"note":"something private"}"#),
         idempotency_key: None,
     };
     let failed =
@@ -339,6 +342,17 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("archive_client_level", ProblemCode::NotFound),
     ("give_client_level", ProblemCode::NotFound),
     ("end_client_level", ProblemCode::NotFound),
+    ("change_studio", ProblemCode::NotFound),
+    ("open_studio", ProblemCode::NotFound),
+    ("close_studio", ProblemCode::NotFound),
+    ("create_location", ProblemCode::NotFound),
+    ("change_location", ProblemCode::NotFound),
+    ("archive_location", ProblemCode::NotFound),
+    ("create_room", ProblemCode::NotFound),
+    ("change_room", ProblemCode::NotFound),
+    ("archive_room", ProblemCode::NotFound),
+    ("change_service", ProblemCode::NotFound),
+    ("archive_service", ProblemCode::NotFound),
     ("sign_out", ProblemCode::NotFound),
 ];
 
@@ -366,7 +380,7 @@ fn every_action_has_its_own_name_and_path_and_its_example_runs() {
         assert_eq!(actions.iter().filter(same).count(), 1, "{}", facts.name);
         let studio = Studio::set_up();
         let sent = Sent {
-            input,
+            input: Input::Json(input),
             idempotency_key: Some(KEY),
         };
         let outcome = run(&studio.store, &studio.ask(&owner(1)), sent);

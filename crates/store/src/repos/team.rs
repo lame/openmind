@@ -1,15 +1,15 @@
 //! Who works here, and in which roles.
 
 use jiff::Timestamp;
-use openmind_core::access::{HeldRole, Permission, RoleAt, Scope};
+use openmind_core::access::{HeldRole, RoleAt, Scope};
 use openmind_core::id::{CustomRole, Id, RoleGrant};
-use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
+use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::team::{CustomRoleRow, Grant, NewGrant, TeamRepo};
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, json, maybe_parsed, number, parsed, word};
+use crate::columns::{as_json, at, chosen, json, maybe_parsed, number, parsed, saved, word};
 
 /// Reads `role`, `custom_role_id`, `studio_id`, `role_name` and `permissions_json`.
 pub fn role_at(row: &dyn Row) -> Result<RoleAt, DbFault> {
@@ -26,11 +26,6 @@ pub fn role_at(row: &dyn Row) -> Result<RoleAt, DbFault> {
         role,
         at: studio.map_or(Scope::Company, Scope::Studio),
     })
-}
-
-fn listed(permissions: &[Permission]) -> Result<SqlValue, DbFault> {
-    let text = serde_json::to_string(permissions).map_err(|_| DbFault::TooLarge)?;
-    Ok(text.as_str().into())
 }
 
 impl<S: Sql> TeamRepo for SqlRepos<'_, S> {
@@ -57,7 +52,7 @@ impl<S: Sql> TeamRepo for SqlRepos<'_, S> {
             &[
                 role.id.as_str().into(),
                 role.name.as_str().into(),
-                listed(&role.permissions)?,
+                as_json(&role.permissions)?,
                 i64::from(role.version).into(),
                 at(now),
             ],
@@ -71,15 +66,12 @@ impl<S: Sql> TeamRepo for SqlRepos<'_, S> {
              WHERE custom_role_id = ? AND version = ?",
             &[
                 role.name.as_str().into(),
-                listed(&role.permissions)?,
+                as_json(&role.permissions)?,
                 role.id.as_str().into(),
                 i64::from(role.version).into(),
             ],
         )?;
-        Ok(match changed {
-            0 => Saved::SomeoneElseChangedIt,
-            _ => Saved::Yes,
-        })
+        Ok(saved(changed))
     }
 
     fn archive_custom_role(&self, role: &Id<CustomRole>, now: Timestamp) -> Result<(), DbFault> {

@@ -1,6 +1,42 @@
 {
   "components": {
     "schemas": {
+      "Address": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "description": "Two letters, such as `US`.",
+            "type": "string"
+          },
+          "lines": {
+            "description": "The street and number, and what else stands above the city.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          "postal_code": {
+            "default": "",
+            "type": "string"
+          },
+          "region": {
+            "default": "",
+            "description": "A state or province, where addresses have one.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines",
+          "city",
+          "country"
+        ],
+        "type": "object"
+      },
       "ApiVersions": {
         "description": "The versions of the API this instance answers, both included.",
         "properties": {
@@ -37,6 +73,25 @@
         ],
         "type": "object"
       },
+      "ArchiveLocation": {
+        "additionalProperties": false,
+        "description": "Its rooms go with it.",
+        "properties": {
+          "location_id": {
+            "pattern": "^loc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "location_id"
+        ],
+        "type": "object"
+      },
       "ArchiveRole": {
         "additionalProperties": false,
         "properties": {
@@ -47,6 +102,38 @@
         },
         "required": [
           "custom_role_id"
+        ],
+        "type": "object"
+      },
+      "ArchiveRoom": {
+        "additionalProperties": false,
+        "properties": {
+          "room_id": {
+            "pattern": "^roo_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "room_id"
+        ],
+        "type": "object"
+      },
+      "ArchiveService": {
+        "additionalProperties": false,
+        "description": "It can no longer be planned or found. What was held stays in the history.",
+        "properties": {
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id"
         ],
         "type": "object"
       },
@@ -114,6 +201,40 @@
         ],
         "type": "object"
       },
+      "ChangeLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "location_id": {
+            "pattern": "^loc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "location_id",
+          "name",
+          "address",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeRole": {
         "additionalProperties": false,
         "description": "Replaces the name and the permissions. It counts at once for everyone who holds the role.",
@@ -145,6 +266,126 @@
           "custom_role_id",
           "name",
           "permissions",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeRoom": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity": {
+            "format": "uint32",
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "room_id": {
+            "pattern": "^roo_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "room_id",
+          "name",
+          "capacity",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeService": {
+        "additionalProperties": false,
+        "description": "Replaces what is said about a service. Times that are planned already keep their length and\ntheir places.",
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ServiceCopy"
+            },
+            "type": "object"
+          },
+          "default_capacity": {
+            "format": "uint32",
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/Delivery"
+          },
+          "minutes": {
+            "format": "uint32",
+            "maximum": 1440,
+            "minimum": 5,
+            "type": "integer"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "service_id",
+          "copy",
+          "minutes",
+          "default_capacity",
+          "delivery",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeStudio": {
+        "additionalProperties": false,
+        "description": "Replaces what is said about a studio. Its address on the web stays.",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "style": {
+            "$ref": "#/components/schemas/StudioStyle"
+          },
+          "time_zone": {
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "name",
+          "style",
+          "time_zone",
+          "language",
           "version"
         ],
         "type": "object"
@@ -213,6 +454,20 @@
         ],
         "type": "object"
       },
+      "CloseStudio": {
+        "additionalProperties": false,
+        "description": "Hides a studio for good, or until it is opened again.",
+        "properties": {
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id"
+        ],
+        "type": "object"
+      },
       "CodeSent": {
         "description": "The same for every address, whether somebody has it or not.",
         "properties": {
@@ -276,6 +531,29 @@
         ],
         "type": "object"
       },
+      "CreateLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "name",
+          "address"
+        ],
+        "type": "object"
+      },
       "CreateRole": {
         "additionalProperties": false,
         "description": "Makes a role that the company puts together itself, such as \"Weekend desk\".",
@@ -296,6 +574,105 @@
         "required": [
           "name",
           "permissions"
+        ],
+        "type": "object"
+      },
+      "CreateRoom": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity": {
+            "description": "How many people fit.",
+            "format": "uint32",
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "location_id": {
+            "pattern": "^loc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "location_id",
+          "name",
+          "capacity"
+        ],
+        "type": "object"
+      },
+      "CreateService": {
+        "additionalProperties": false,
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ServiceCopy"
+            },
+            "description": "By language. It must have the company's own.",
+            "type": "object"
+          },
+          "default_capacity": {
+            "description": "How many people can join, unless a time says otherwise.",
+            "format": "uint32",
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/Delivery"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ServiceKind"
+          },
+          "minutes": {
+            "description": "How long it takes.",
+            "format": "uint32",
+            "maximum": 1440,
+            "minimum": 5,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "copy",
+          "minutes",
+          "default_capacity",
+          "delivery"
+        ],
+        "type": "object"
+      },
+      "CreateStudio": {
+        "additionalProperties": false,
+        "description": "Adds a studio. Only staff see it until it is opened.",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "style": {
+            "$ref": "#/components/schemas/StudioStyle"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "style",
+          "time_zone",
+          "language"
         ],
         "type": "object"
       },
@@ -328,6 +705,24 @@
           "version"
         ],
         "type": "object"
+      },
+      "Delivery": {
+        "description": "Where people take part.",
+        "oneOf": [
+          {
+            "enum": [
+              "in_person",
+              "online_one_to_one",
+              "online_group"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "hybrid",
+            "description": "Some in the room, some online.",
+            "type": "string"
+          }
+        ]
       },
       "Done": {
         "description": "Nothing more to say.",
@@ -702,6 +1097,45 @@
         ],
         "type": "object"
       },
+      "LocationCreated": {
+        "properties": {
+          "location_id": {
+            "pattern": "^loc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "location_id"
+        ],
+        "type": "object"
+      },
+      "LocationInfo": {
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "location_id": {
+            "pattern": "^loc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "description": "To send with its next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "location_id",
+          "name",
+          "address",
+          "version"
+        ],
+        "type": "object"
+      },
       "Me": {
         "properties": {
           "family_name": {
@@ -781,6 +1215,20 @@
         "required": [
           "role",
           "permissions"
+        ],
+        "type": "object"
+      },
+      "OpenStudio": {
+        "additionalProperties": false,
+        "description": "Shows a studio to everyone.",
+        "properties": {
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id"
         ],
         "type": "object"
       },
@@ -1064,10 +1512,27 @@
           "company.edit",
           "connections.edit",
           "roles.edit",
+          "schedule.view",
+          "offer.edit",
           "people.view",
           "people.edit"
         ],
         "type": "string"
+      },
+      "Places": {
+        "description": "Every studio with its rooms, for staff.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StudioPlaces"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "Problem": {
         "properties": {
@@ -1428,6 +1893,52 @@
         ],
         "type": "object"
       },
+      "RoomCreated": {
+        "properties": {
+          "room_id": {
+            "pattern": "^roo_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id"
+        ],
+        "type": "object"
+      },
+      "RoomInfo": {
+        "properties": {
+          "capacity": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "location_id": {
+            "pattern": "^loc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "room_id": {
+            "pattern": "^roo_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "description": "To send with its next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "room_id",
+          "location_id",
+          "name",
+          "capacity",
+          "version"
+        ],
+        "type": "object"
+      },
       "SecondProof": {
         "oneOf": [
           {
@@ -1535,6 +2046,125 @@
         ],
         "type": "string"
       },
+      "ServiceCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "description": "One or two sentences for a list.",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ServiceCreated": {
+        "properties": {
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id"
+        ],
+        "type": "object"
+      },
+      "ServiceInfo": {
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ServiceCopy"
+            },
+            "description": "By language. The company's own language is always there.",
+            "type": "object"
+          },
+          "default_capacity": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/Delivery"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ServiceKind"
+          },
+          "minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "slug": {
+            "description": "Its part of a web address.",
+            "type": "string"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "service_id",
+          "kind",
+          "slug",
+          "copy",
+          "minutes",
+          "default_capacity",
+          "delivery",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ServiceKind": {
+        "oneOf": [
+          {
+            "enum": [
+              "workshop"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "class",
+            "description": "Each time is booked on its own.",
+            "type": "string"
+          },
+          {
+            "const": "course",
+            "description": "Several times that are joined as a whole.",
+            "type": "string"
+          },
+          {
+            "const": "appointment",
+            "description": "A private session.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "A room for someone else's event.",
+            "type": "string"
+          }
+        ]
+      },
       "ServiceSecret": {
         "oneOf": [
           {
@@ -1581,6 +2211,20 @@
             "type": "object"
           }
         ]
+      },
+      "Services": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "SessionInfo": {
         "description": "One place where the person is signed in.",
@@ -1838,6 +2482,107 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "StudioCreated": {
+        "properties": {
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id"
+        ],
+        "type": "object"
+      },
+      "StudioInfo": {
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LocationInfo"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "style": {
+            "$ref": "#/components/schemas/StudioStyle"
+          },
+          "time_zone": {
+            "description": "Its own clock, such as `America/New_York`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "slug",
+          "name",
+          "style",
+          "time_zone",
+          "language",
+          "locations"
+        ],
+        "type": "object"
+      },
+      "StudioPlaces": {
+        "properties": {
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/RoomInfo"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StudioState"
+          },
+          "studio": {
+            "$ref": "#/components/schemas/StudioInfo"
+          },
+          "version": {
+            "description": "To send with the next change of the studio.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio",
+          "state",
+          "version",
+          "rooms"
+        ],
+        "type": "object"
+      },
+      "StudioState": {
+        "oneOf": [
+          {
+            "enum": [
+              "open"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "setup",
+            "description": "Being filled in. Only staff can see it.",
+            "type": "string"
+          },
+          {
+            "const": "closed",
+            "description": "Only its past is left.",
+            "type": "string"
+          }
+        ]
+      },
       "StudioStyle": {
         "description": "How a studio works most of the time. It decides what the first screens show, never what can be\ndone.",
         "oneOf": [
@@ -1858,6 +2603,21 @@
             "type": "string"
           }
         ]
+      },
+      "Studios": {
+        "description": "The studios that are open, for everyone.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StudioInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "TakeRole": {
         "additionalProperties": false,
@@ -3506,6 +4266,194 @@
         "summary": "Change the company"
       }
     },
+    "/api/v1/locations/archive": {
+      "post": {
+        "description": "Removes a location and its rooms.",
+        "operationId": "archive_location",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "location_id": "loc_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveLocation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove an address"
+      }
+    },
+    "/api/v1/locations/change": {
+      "post": {
+        "description": "Replaces the name and the address of a location.",
+        "operationId": "change_location",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "address": {
+                  "city": "Harbour",
+                  "country": "US",
+                  "lines": [
+                    "1 Harbour Street"
+                  ],
+                  "postal_code": "",
+                  "region": ""
+                },
+                "location_id": "loc_00000000010000000000000000",
+                "name": "Harbour Street",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLocation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change an address"
+      }
+    },
+    "/api/v1/locations/create": {
+      "post": {
+        "description": "Adds an address to a studio.",
+        "operationId": "create_location",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "address": {
+                  "city": "Harbour",
+                  "country": "US",
+                  "lines": [
+                    "1 Harbour Street"
+                  ],
+                  "postal_code": "",
+                  "region": ""
+                },
+                "name": "Harbour Street",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateLocation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add an address"
+      }
+    },
     "/api/v1/me": {
       "get": {
         "description": "The name and roles of the person who asks.",
@@ -3589,6 +4537,35 @@
           }
         },
         "summary": "Change my name"
+      }
+    },
+    "/api/v1/places": {
+      "get": {
+        "description": "Every studio with its addresses and rooms, also those that are not open.",
+        "operationId": "list_places",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Places"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Studios and rooms"
       }
     },
     "/api/v1/roles": {
@@ -3793,6 +4770,394 @@
           }
         },
         "summary": "Make a role"
+      }
+    },
+    "/api/v1/rooms/archive": {
+      "post": {
+        "description": "Removes a room. What was held there stays in the history.",
+        "operationId": "archive_room",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "room_id": "roo_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveRoom"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a room"
+      }
+    },
+    "/api/v1/rooms/change": {
+      "post": {
+        "description": "Replaces the name of a room and how many people fit.",
+        "operationId": "change_room",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "capacity": 16,
+                "name": "Main room",
+                "room_id": "roo_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRoom"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a room"
+      }
+    },
+    "/api/v1/rooms/create": {
+      "post": {
+        "description": "Adds a room to a location.",
+        "operationId": "create_room",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "capacity": 16,
+                "location_id": "loc_00000000010000000000000000",
+                "name": "Main room",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoom"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a room"
+      }
+    },
+    "/api/v1/services": {
+      "get": {
+        "description": "The classes, courses and private sessions there are, in every language they are described in.",
+        "operationId": "list_services",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Services"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What the company offers"
+      }
+    },
+    "/api/v1/services/archive": {
+      "post": {
+        "description": "Removes a service, so it can no longer be planned or found.",
+        "operationId": "archive_service",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "service_id": "svc_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveService"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove from the offer"
+      }
+    },
+    "/api/v1/services/change": {
+      "post": {
+        "description": "Replaces what is said about a service, its length and its places. Times that are planned already stay as they are.",
+        "operationId": "change_service",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "copy": {
+                  "en": {
+                    "description": "",
+                    "name": "Morning flow",
+                    "summary": "A slow start to the day."
+                  }
+                },
+                "default_capacity": 12,
+                "delivery": "in_person",
+                "minutes": 60,
+                "service_id": "svc_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeService"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change what is offered"
+      }
+    },
+    "/api/v1/services/create": {
+      "post": {
+        "description": "Adds a kind of class, course or private session.",
+        "operationId": "create_service",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "copy": {
+                  "en": {
+                    "description": "",
+                    "name": "Morning flow",
+                    "summary": "A slow start to the day."
+                  }
+                },
+                "default_capacity": 12,
+                "delivery": "in_person",
+                "kind": "class",
+                "minutes": 60
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateService"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add to the offer"
       }
     },
     "/api/v1/set-up": {
@@ -4003,6 +5368,263 @@
           }
         },
         "summary": "Turn on a service to sign in with"
+      }
+    },
+    "/api/v1/studios": {
+      "get": {
+        "description": "The open studios with their addresses.",
+        "operationId": "list_studios",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Studios"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The studios"
+      }
+    },
+    "/api/v1/studios/change": {
+      "post": {
+        "description": "Replaces a studio's name, style, time zone and language. Its address on the web stays.",
+        "operationId": "change_studio",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "language": "en",
+                "name": "Harbour Yoga North",
+                "studio_id": "stu_00000000010000000000000000",
+                "style": "both",
+                "time_zone": "America/New_York",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeStudio"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a studio"
+      }
+    },
+    "/api/v1/studios/close": {
+      "post": {
+        "description": "Hides a studio. It can be opened again.",
+        "operationId": "close_studio",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CloseStudio"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Close a studio"
+      }
+    },
+    "/api/v1/studios/create": {
+      "post": {
+        "description": "Adds a studio. Only staff see it until it is opened.",
+        "operationId": "create_studio",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "language": "en",
+                "name": "Harbour Yoga North",
+                "style": "both",
+                "time_zone": "America/New_York"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateStudio"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a studio"
+      }
+    },
+    "/api/v1/studios/open": {
+      "post": {
+        "description": "Shows a studio to everyone.",
+        "operationId": "open_studio",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/OpenStudio"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Open a studio"
       }
     },
     "/api/v1/team": {

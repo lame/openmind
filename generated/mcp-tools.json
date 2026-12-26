@@ -371,5 +371,1111 @@
       "type": "object"
     },
     "title": "Take a level away"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The open studios with their addresses.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListStudios",
+      "type": "object"
+    },
+    "name": "list_studios",
+    "outputSchema": {
+      "description": "The studios that are open, for everyone.",
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "language": {
+                "type": "string"
+              },
+              "locations": {
+                "items": {
+                  "properties": {
+                    "address": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "city": {
+                          "type": "string"
+                        },
+                        "country": {
+                          "description": "Two letters, such as `US`.",
+                          "type": "string"
+                        },
+                        "lines": {
+                          "description": "The street and number, and what else stands above the city.",
+                          "items": {
+                            "type": "string"
+                          },
+                          "maxItems": 3,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "postal_code": {
+                          "default": "",
+                          "type": "string"
+                        },
+                        "region": {
+                          "default": "",
+                          "description": "A state or province, where addresses have one.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "lines",
+                        "city",
+                        "country"
+                      ],
+                      "type": "object"
+                    },
+                    "location_id": {
+                      "pattern": "^loc_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "description": "To send with its next change.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "location_id",
+                    "name",
+                    "address",
+                    "version"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "style": {
+                "description": "How a studio works most of the time. It decides what the first screens show, never what can be\ndone.",
+                "oneOf": [
+                  {
+                    "enum": [
+                      "both"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "classes",
+                    "description": "Classes on a timetable.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "private",
+                    "description": "Private sessions only, with no timetable.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "time_zone": {
+                "description": "Its own clock, such as `America/New_York`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "studio_id",
+              "slug",
+              "name",
+              "style",
+              "time_zone",
+              "language",
+              "locations"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Studios",
+      "type": "object"
+    },
+    "title": "The studios"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Every studio with its addresses and rooms, also those that are not open.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListPlaces",
+      "type": "object"
+    },
+    "name": "list_places",
+    "outputSchema": {
+      "description": "Every studio with its rooms, for staff.",
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "rooms": {
+                "items": {
+                  "properties": {
+                    "capacity": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "location_id": {
+                      "pattern": "^loc_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "room_id": {
+                      "pattern": "^roo_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "version": {
+                      "description": "To send with its next change.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "room_id",
+                    "location_id",
+                    "name",
+                    "capacity",
+                    "version"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "open"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "setup",
+                    "description": "Being filled in. Only staff can see it.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "closed",
+                    "description": "Only its past is left.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "studio": {
+                "properties": {
+                  "language": {
+                    "type": "string"
+                  },
+                  "locations": {
+                    "items": {
+                      "properties": {
+                        "address": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "city": {
+                              "type": "string"
+                            },
+                            "country": {
+                              "description": "Two letters, such as `US`.",
+                              "type": "string"
+                            },
+                            "lines": {
+                              "description": "The street and number, and what else stands above the city.",
+                              "items": {
+                                "type": "string"
+                              },
+                              "maxItems": 3,
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            "postal_code": {
+                              "default": "",
+                              "type": "string"
+                            },
+                            "region": {
+                              "default": "",
+                              "description": "A state or province, where addresses have one.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "lines",
+                            "city",
+                            "country"
+                          ],
+                          "type": "object"
+                        },
+                        "location_id": {
+                          "pattern": "^loc_[0-9a-z]{26}$",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "description": "To send with its next change.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "location_id",
+                        "name",
+                        "address",
+                        "version"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "studio_id": {
+                    "pattern": "^stu_[0-9a-z]{26}$",
+                    "type": "string"
+                  },
+                  "style": {
+                    "description": "How a studio works most of the time. It decides what the first screens show, never what can be\ndone.",
+                    "oneOf": [
+                      {
+                        "enum": [
+                          "both"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "const": "classes",
+                        "description": "Classes on a timetable.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "private",
+                        "description": "Private sessions only, with no timetable.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "time_zone": {
+                    "description": "Its own clock, such as `America/New_York`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "studio_id",
+                  "slug",
+                  "name",
+                  "style",
+                  "time_zone",
+                  "language",
+                  "locations"
+                ],
+                "type": "object"
+              },
+              "version": {
+                "description": "To send with the next change of the studio.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "studio",
+              "state",
+              "version",
+              "rooms"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Places",
+      "type": "object"
+    },
+    "title": "Studios and rooms"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Adds an address to a studio.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "additionalProperties": false,
+          "properties": {
+            "city": {
+              "type": "string"
+            },
+            "country": {
+              "description": "Two letters, such as `US`.",
+              "type": "string"
+            },
+            "lines": {
+              "description": "The street and number, and what else stands above the city.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 1,
+              "type": "array"
+            },
+            "postal_code": {
+              "default": "",
+              "type": "string"
+            },
+            "region": {
+              "default": "",
+              "description": "A state or province, where addresses have one.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "lines",
+            "city",
+            "country"
+          ],
+          "type": "object"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "name",
+        "address"
+      ],
+      "title": "CreateLocation",
+      "type": "object"
+    },
+    "name": "create_location",
+    "outputSchema": {
+      "properties": {
+        "location_id": {
+          "pattern": "^loc_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "location_id"
+      ],
+      "title": "LocationCreated",
+      "type": "object"
+    },
+    "title": "Add an address"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Replaces the name and the address of a location.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "additionalProperties": false,
+          "properties": {
+            "city": {
+              "type": "string"
+            },
+            "country": {
+              "description": "Two letters, such as `US`.",
+              "type": "string"
+            },
+            "lines": {
+              "description": "The street and number, and what else stands above the city.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 1,
+              "type": "array"
+            },
+            "postal_code": {
+              "default": "",
+              "type": "string"
+            },
+            "region": {
+              "default": "",
+              "description": "A state or province, where addresses have one.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "lines",
+            "city",
+            "country"
+          ],
+          "type": "object"
+        },
+        "location_id": {
+          "pattern": "^loc_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "studio_id",
+        "location_id",
+        "name",
+        "address",
+        "version"
+      ],
+      "title": "ChangeLocation",
+      "type": "object"
+    },
+    "name": "change_location",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change an address"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Removes a location and its rooms.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Its rooms go with it.",
+      "properties": {
+        "location_id": {
+          "pattern": "^loc_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "location_id"
+      ],
+      "title": "ArchiveLocation",
+      "type": "object"
+    },
+    "name": "archive_location",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Remove an address"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Adds a room to a location.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "capacity": {
+          "description": "How many people fit.",
+          "format": "uint32",
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "location_id": {
+          "pattern": "^loc_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "location_id",
+        "name",
+        "capacity"
+      ],
+      "title": "CreateRoom",
+      "type": "object"
+    },
+    "name": "create_room",
+    "outputSchema": {
+      "properties": {
+        "room_id": {
+          "pattern": "^roo_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "room_id"
+      ],
+      "title": "RoomCreated",
+      "type": "object"
+    },
+    "title": "Add a room"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Replaces the name of a room and how many people fit.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "capacity": {
+          "format": "uint32",
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "room_id": {
+          "pattern": "^roo_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "studio_id",
+        "room_id",
+        "name",
+        "capacity",
+        "version"
+      ],
+      "title": "ChangeRoom",
+      "type": "object"
+    },
+    "name": "change_room",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change a room"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Removes a room. What was held there stays in the history.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "room_id": {
+          "pattern": "^roo_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "room_id"
+      ],
+      "title": "ArchiveRoom",
+      "type": "object"
+    },
+    "name": "archive_room",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Remove a room"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The classes, courses and private sessions there are, in every language they are described in.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListServices",
+      "type": "object"
+    },
+    "name": "list_services",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "copy": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "default": "",
+                      "maxLength": 5000,
+                      "type": "string"
+                    },
+                    "name": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "summary": {
+                      "default": "",
+                      "description": "One or two sentences for a list.",
+                      "maxLength": 300,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "description": "By language. The company's own language is always there.",
+                "type": "object"
+              },
+              "default_capacity": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "delivery": {
+                "description": "Where people take part.",
+                "oneOf": [
+                  {
+                    "enum": [
+                      "in_person",
+                      "online_one_to_one",
+                      "online_group"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "hybrid",
+                    "description": "Some in the room, some online.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "kind": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "workshop"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "class",
+                    "description": "Each time is booked on its own.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "course",
+                    "description": "Several times that are joined as a whole.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "appointment",
+                    "description": "A private session.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "rental",
+                    "description": "A room for someone else's event.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "minutes": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "service_id": {
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "slug": {
+                "description": "Its part of a web address.",
+                "type": "string"
+              },
+              "version": {
+                "description": "To send with the next change.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "service_id",
+              "kind",
+              "slug",
+              "copy",
+              "minutes",
+              "default_capacity",
+              "delivery",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Services",
+      "type": "object"
+    },
+    "title": "What the company offers"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Adds a kind of class, course or private session.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "copy": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "default": "",
+                "maxLength": 5000,
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "summary": {
+                "default": "",
+                "description": "One or two sentences for a list.",
+                "maxLength": 300,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "description": "By language. It must have the company's own.",
+          "type": "object"
+        },
+        "default_capacity": {
+          "description": "How many people can join, unless a time says otherwise.",
+          "format": "uint32",
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "delivery": {
+          "description": "Where people take part.",
+          "oneOf": [
+            {
+              "enum": [
+                "in_person",
+                "online_one_to_one",
+                "online_group"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "hybrid",
+              "description": "Some in the room, some online.",
+              "type": "string"
+            }
+          ]
+        },
+        "kind": {
+          "oneOf": [
+            {
+              "enum": [
+                "workshop"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "class",
+              "description": "Each time is booked on its own.",
+              "type": "string"
+            },
+            {
+              "const": "course",
+              "description": "Several times that are joined as a whole.",
+              "type": "string"
+            },
+            {
+              "const": "appointment",
+              "description": "A private session.",
+              "type": "string"
+            },
+            {
+              "const": "rental",
+              "description": "A room for someone else's event.",
+              "type": "string"
+            }
+          ]
+        },
+        "minutes": {
+          "description": "How long it takes.",
+          "format": "uint32",
+          "maximum": 1440,
+          "minimum": 5,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "copy",
+        "minutes",
+        "default_capacity",
+        "delivery"
+      ],
+      "title": "CreateService",
+      "type": "object"
+    },
+    "name": "create_service",
+    "outputSchema": {
+      "properties": {
+        "service_id": {
+          "pattern": "^svc_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "service_id"
+      ],
+      "title": "ServiceCreated",
+      "type": "object"
+    },
+    "title": "Add to the offer"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Replaces what is said about a service, its length and its places. Times that are planned already stay as they are.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Replaces what is said about a service. Times that are planned already keep their length and\ntheir places.",
+      "properties": {
+        "copy": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "default": "",
+                "maxLength": 5000,
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "summary": {
+                "default": "",
+                "description": "One or two sentences for a list.",
+                "maxLength": 300,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "default_capacity": {
+          "format": "uint32",
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "delivery": {
+          "description": "Where people take part.",
+          "oneOf": [
+            {
+              "enum": [
+                "in_person",
+                "online_one_to_one",
+                "online_group"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "hybrid",
+              "description": "Some in the room, some online.",
+              "type": "string"
+            }
+          ]
+        },
+        "minutes": {
+          "format": "uint32",
+          "maximum": 1440,
+          "minimum": 5,
+          "type": "integer"
+        },
+        "service_id": {
+          "pattern": "^svc_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "service_id",
+        "copy",
+        "minutes",
+        "default_capacity",
+        "delivery",
+        "version"
+      ],
+      "title": "ChangeService",
+      "type": "object"
+    },
+    "name": "change_service",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change what is offered"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Removes a service, so it can no longer be planned or found.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "It can no longer be planned or found. What was held stays in the history.",
+      "properties": {
+        "service_id": {
+          "pattern": "^svc_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "service_id"
+      ],
+      "title": "ArchiveService",
+      "type": "object"
+    },
+    "name": "archive_service",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Remove from the offer"
   }
 ]

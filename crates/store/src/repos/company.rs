@@ -37,8 +37,8 @@ impl<S: Sql> CompanyRepo for SqlRepos<'_, S> {
         )?;
         self.0.run(
             "INSERT INTO studios
-             (studio_id, style, merchant_id, slug, name, time_zone, locale, policy_json, state, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, '{}', 'setup', ?)",
+             (studio_id, style, merchant_id, slug, name, time_zone, locale, policy_json, state, created_at, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, '{}', 'setup', ?, 1)",
             &[
                 new.studio.as_str().into(),
                 word(&new.studio_style)?,

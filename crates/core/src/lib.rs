@@ -15,6 +15,7 @@ pub mod passkey;
 pub mod password;
 pub mod role;
 pub mod secret;
+pub mod service;
 pub mod sign_in;
 pub mod signed;
 pub mod slug;

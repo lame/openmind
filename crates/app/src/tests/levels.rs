@@ -6,7 +6,7 @@ use openmind_contract::levels::{
 };
 use openmind_core::id::ClientLevel;
 
-use super::roles::{ANA, BO, CY, Office};
+use super::office::{ANA, BO, CY, Office};
 use super::second_factor::read;
 use super::*;
 use crate::levels::ListClientLevels;

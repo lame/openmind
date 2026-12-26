@@ -52,7 +52,8 @@ CREATE TABLE studios (
   locale TEXT NOT NULL,
   policy_json TEXT NOT NULL,                -- StudioPolicy (booking window, cancellation, waitlist)
   state TEXT NOT NULL CHECK (state IN ('setup','open','closed')),
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  version INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE locations (
@@ -60,7 +61,8 @@ CREATE TABLE locations (
   studio_id TEXT NOT NULL REFERENCES studios,
   name TEXT NOT NULL,
   address_json TEXT NOT NULL,               -- PostalAddress
-  archived_at INTEGER
+  archived_at INTEGER,
+  version INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE rooms (
@@ -69,7 +71,8 @@ CREATE TABLE rooms (
   name TEXT NOT NULL,
   capacity INTEGER NOT NULL CHECK (capacity > 0),
   rentable INTEGER NOT NULL DEFAULT 0 CHECK (rentable IN (0,1)),
-  archived_at INTEGER
+  archived_at INTEGER,
+  version INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE tax_rates (
@@ -343,7 +346,8 @@ CREATE TABLE services (
   default_capacity INTEGER NOT NULL CHECK (default_capacity > 0),
   delivery TEXT NOT NULL CHECK (delivery IN ('in_person','online_one_to_one','online_group','hybrid')),
   image_file_id TEXT REFERENCES files,
-  archived_at INTEGER
+  archived_at INTEGER,
+  version INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE service_tags (

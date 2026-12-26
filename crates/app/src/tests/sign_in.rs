@@ -53,7 +53,7 @@ impl Desk {
         self.presses.set(self.presses.get().saturating_add(1));
         let key = format!("press-number-{:05}", self.presses.get());
         let sent = Sent {
-            input: &serde_json::to_string(command).unwrap(),
+            input: Input::Json(&serde_json::to_string(command).unwrap()),
             idempotency_key: Some(&key),
         };
         self.with(token, |ask| execute::<C>(&self.studio.store, ask, sent))

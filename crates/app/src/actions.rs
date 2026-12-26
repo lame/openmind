@@ -10,7 +10,12 @@ use openmind_contract::me::{EndSession, SignOut, UpdateMe};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
+use openmind_contract::places::{
+    ArchiveLocation, ArchiveRoom, ChangeLocation, ChangeRoom, ChangeStudio, CloseStudio,
+    CreateLocation, CreateRoom, CreateStudio, OpenStudio,
+};
 use openmind_contract::problem::Problem;
+use openmind_contract::services::{ArchiveService, ChangeService, CreateService};
 use openmind_contract::sign_in::{
     ConfirmAuthenticator, FinishEmailSignIn, FinishPasskey, FinishPasskeySignIn, FinishSecondStep,
     PasswordSignIn, RemoveAuthenticator, RemovePasskey, RenewRecoveryCodes, SetPassword, SetUp,
@@ -25,7 +30,9 @@ use crate::action::{Ask, Command, Facts, Query, SessionChange};
 use crate::company::GetInstance;
 use crate::levels::ListClientLevels;
 use crate::me::{GetMe, ListSessions};
+use crate::places::{ListPlaces, ListStudios};
 use crate::run;
+use crate::services::ListServices;
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
 use crate::team::{ListRoles, ListTeam};
 
@@ -80,13 +87,36 @@ pub fn visit(visitor: &mut impl Visit) {
     visitor.command::<ArchiveClientLevel>();
     visitor.command::<GiveClientLevel>();
     visitor.command::<EndClientLevel>();
+    visitor.query::<ListStudios>();
+    visitor.query::<ListPlaces>();
+    visitor.command::<CreateStudio>();
+    visitor.command::<ChangeStudio>();
+    visitor.command::<OpenStudio>();
+    visitor.command::<CloseStudio>();
+    visitor.command::<CreateLocation>();
+    visitor.command::<ChangeLocation>();
+    visitor.command::<ArchiveLocation>();
+    visitor.command::<CreateRoom>();
+    visitor.command::<ChangeRoom>();
+    visitor.command::<ArchiveRoom>();
+    visitor.query::<ListServices>();
+    visitor.command::<CreateService>();
+    visitor.command::<ChangeService>();
+    visitor.command::<ArchiveService>();
 }
 
-/// What came with a request, still as text.
+/// The input of an action, still as text.
+#[derive(Clone, Copy, Debug)]
+pub enum Input<'a> {
+    Json(&'a str),
+    /// The part of an address after the `?`, such as `search=ana&limit=20`.
+    Pairs(&'a str),
+}
+
+/// What came with a request.
 #[derive(Clone, Copy, Debug)]
 pub struct Sent<'a> {
-    /// JSON.
-    pub input: &'a str,
+    pub input: Input<'a>,
     pub idempotency_key: Option<&'a str>,
 }
 

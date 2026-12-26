@@ -76,5 +76,16 @@ it("runs every action's example on the platform's database", async () => {
     'archive_client_level failed: NotFound',
     'give_client_level failed: NotFound',
     'end_client_level failed: NotFound',
+    'change_studio failed: NotFound',
+    'open_studio failed: NotFound',
+    'close_studio failed: NotFound',
+    'create_location failed: NotFound',
+    'change_location failed: NotFound',
+    'archive_location failed: NotFound',
+    'create_room failed: NotFound',
+    'change_room failed: NotFound',
+    'archive_room failed: NotFound',
+    'change_service failed: NotFound',
+    'archive_service failed: NotFound',
   ]);
 });

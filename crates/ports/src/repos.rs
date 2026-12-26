@@ -6,7 +6,7 @@ use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::id::{
     AuthSession, ClientLevel, Company as CompanyKind, CustomRole, Id, Merchant, Person,
-    PersonLevel, RoleGrant, Studio,
+    PersonLevel, RoleGrant, Service, Studio,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -25,6 +25,8 @@ pub mod factors;
 pub mod levels;
 pub mod outside;
 pub mod people;
+pub mod places;
+pub mod services;
 pub mod sign_in;
 pub mod team;
 
@@ -32,6 +34,8 @@ use factors::FactorRepo;
 use levels::LevelRepo;
 use outside::OutsideRepo;
 use people::PeopleRepo;
+use places::PlaceRepo;
+use services::ServiceRepo;
 use sign_in::SignInRepo;
 use team::TeamRepo;
 
@@ -63,7 +67,9 @@ pub trait Repos {
     fn levels(&self) -> &dyn LevelRepo;
     fn outside(&self) -> &dyn OutsideRepo;
     fn people(&self) -> &dyn PeopleRepo;
+    fn places(&self) -> &dyn PlaceRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
+    fn services(&self) -> &dyn ServiceRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
     fn team(&self) -> &dyn TeamRepo;
 }
@@ -156,6 +162,19 @@ pub enum DomainEvent {
         person: Id<Person>,
         grant: Id<RoleGrant>,
     },
+    /// The studio, one of its locations or one of its rooms.
+    StudioChanged {
+        studio: Id<Studio>,
+    },
+    StudioOpened {
+        studio: Id<Studio>,
+    },
+    StudioClosed {
+        studio: Id<Studio>,
+    },
+    ServiceChanged {
+        service: Id<Service>,
+    },
     ClientLevelsChanged,
     ClientLevelGiven {
         person: Id<Person>,
@@ -183,6 +202,10 @@ impl DomainEvent {
             Self::CustomRoleSaved { role } | Self::CustomRoleArchived { role } => {
                 ("custom_role", role.as_str())
             }
+            Self::StudioChanged { studio }
+            | Self::StudioOpened { studio }
+            | Self::StudioClosed { studio } => ("studio", studio.as_str()),
+            Self::ServiceChanged { service } => ("service", service.as_str()),
             Self::PersonJoined { person }
             | Self::RoleGiven { person, .. }
             | Self::RoleTaken { person, .. }

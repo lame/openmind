@@ -47,3 +47,19 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `archive_client_level` | ReachesPeople | `Can(CompanyEdit, Company)` | EditPeople | OwnPages |
 | `give_client_level` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `end_client_level` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `list_studios` | Reads | `Public` | ReadPublic | StudioSites |
+| `list_places` | Reads | `CanSomewhere(ScheduleView)` | ReadStudio | OwnPages |
+| `create_studio` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `change_studio` | ReachesPeople | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `open_studio` | ReachesPeople | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `close_studio` | ReachesPeople | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `create_location` | Change | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
+| `change_location` | ReachesPeople | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
+| `archive_location` | ReachesPeople | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
+| `create_room` | Change | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
+| `change_room` | Change | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
+| `archive_room` | Change | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
+| `list_services` | Reads | `Public` | ReadPublic | StudioSites |
+| `create_service` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `change_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `archive_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |

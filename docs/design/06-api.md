@@ -53,7 +53,9 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | Desk | `GET /desk/today` S schedule.view · `POST /sessions/{id}/check-in`, `/undo-check-in` S attendance.edit · `POST /desk/sale` S sales.create · `POST /desk/walk-in` S sales.create |
 | Schedule edit | `POST /series`, `/series/{id}/change-from`, `/series/{id}/end` S schedule.edit · `POST /sessions`, `/sessions/{id}/change`, `/cancel` S schedule.edit · `POST /sessions/{id}/ask-substitute` S schedule.own · `POST /substitutions/{id}/take`, `/approve` S |
 | Clients | `GET /people?search&segment` S people.view · `GET /people/{id}` S people.view · `POST /people`, `/people/{id}/update`, `/people/merge` S people.edit · notes, tags, forms S people.edit · `POST /people/{id}/give-pass`, `/adjust-pass` S passes.adjust |
-| Offer | services, rooms, products, prices, discounts, forms: list, create, change, archive S offer.edit |
+| Places | `GET /studios` P · `GET /places` S schedule.view, also what is not open · `POST /studios/create`, `/change`, `/open`, `/close` S company.edit! · `POST /locations/create`, `/change`, `/archive`, `/rooms/create`, `/change`, `/archive` S offer.edit in that studio |
+| Services | `GET /services` P · `POST /services/create`, `/change`, `/archive` S offer.edit for the whole company, because a service belongs to no studio |
+| Offer | products, prices, discounts, forms: list, create, change, archive S offer.edit |
 | Money | `POST /orders/{id}/refund` S money.refund! · `GET /money/orders`, `/money/payouts`, `/money/statement` S money.view · `POST /money/expenses`, `/money/close-month` S money.edit · `GET /money/export` S money.export! |
 | Pay | `GET /pay/statements` S pay.view or own · `POST /pay/agreements` S pay.edit! · `POST /pay/statements/{id}/hold`, `/release`, `/mark-paid` S pay.release! |
 | Messages | threads and posts C, S messages.reply · templates, campaigns S messages.campaign · `POST /campaigns/{id}/approve` S messages.approve |
@@ -70,7 +72,7 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | Tasks | list, create, done S |
 | Team roles | `GET /team`, `GET /roles` S roles.edit · `POST /team/give-role`, `/team/take-role`, `/roles/create`, `/roles/change`, `/roles/archive` S roles.edit! |
 | Client levels | `GET /client-levels` S people.view · `POST /client-levels/create`, `/rename`, `/order`, `/archive` S company.edit · `POST /client-levels/give`, `/end` S people.edit |
-| Settings | company, studios S company.edit! · connections: start, finish, test, switch on, remove S connections.edit! |
+| Settings | company S company.edit! · connections: start, finish, test, switch on, remove S connections.edit! |
 | Import | runs, mappings, rows, apply, cut over, undo S import.run! |
 | Upkeep | `GET /upkeep/health`, `/upkeep/effects`, `/upkeep/jobs` S upkeep.view · `POST /upkeep/effects/{id}/settle` S upkeep.act! · backups S upkeep.act! |
 | Live updates | `POST /live-updates/ticket` C · `GET /live-updates` (WebSocket) C, S |
