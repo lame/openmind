@@ -90,6 +90,16 @@ impl<S: Sql> CardRefundRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn given_up(&self, merchant: &Id<Merchant>) -> Result<Vec<Id<Payment>>, DbFault> {
+        self.0.rows(
+            "SELECT p.payment_id FROM payments AS p JOIN refunds AS r ON r.rowid =
+               (SELECT max(rowid) FROM refunds WHERE payment_id = p.payment_id)
+             WHERE p.failure = 'sent_back' AND p.merchant_id = ? AND r.state = 'failed'",
+            &[merchant.as_str().into()],
+            |row| parsed(row, "payment_id"),
+        )
+    }
+
     fn unused_money(&self, studio: &Id<Studio>, most: u32) -> Result<Vec<UnusedMoney>, DbFault> {
         self.0.rows(
             "SELECT p.payment_id, p.order_id, p.amount_cents, r.state, p.settled_at

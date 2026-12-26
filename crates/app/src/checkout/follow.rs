@@ -317,13 +317,32 @@ fn change(
         {
             let order = repos.orders().get(&row.order)?;
             let until = order.and_then(|order| order.expires_at);
-            // The form must not take money for longer than the prices hold.
-            let until = until.filter(|until| *until > ask.now);
-            let at = until.map_or(at, |until| at.min(until));
+            let at = until.map_or(at, |until| at.min(in_time(until, ask.now)));
             follow(&row, asked.saturating_add(1), at, repos, &ask)?;
         }
         Ok(Ending::Keep)
     })
+}
+
+/// The form must not take money for longer than the prices hold. If it could not be closed at the
+/// end, we wait as long again as it is over by now.
+fn in_time(until: Timestamp, now: Timestamp) -> Timestamp {
+    let over_by = now.duration_since(until);
+    if over_by.is_negative() {
+        until
+    } else {
+        after(now, over_by.max(SignedDuration::from_secs(10)))
+    }
+}
+
+/// What a look came to that nobody plans again. What we were told of is not forgotten while the
+/// merchant looks for a new key.
+pub fn outcome(fault: Option<&ServiceFault>) -> Written<()> {
+    match fault {
+        None => Written::Done(()),
+        Some(fault) if fault.kind == FaultKind::SignIn => Written::Maybe(fault.clone()),
+        Some(fault) => Written::Not(fault.clone()),
+    }
 }
 
 /// Asks about a payment. `None`: there is nothing to ask. With a number it plans the next time, so
@@ -341,8 +360,6 @@ pub async fn ask_about(
     }
     let heard = ask_provider(&facts, outside.clock.now()).await;
     change(outside, id, &heard, asked)?;
-    Ok(Some(match heard.fault {
-        Some(fault) if asked.is_none() => Written::Not(fault),
-        Some(_) | None => Written::Done(()),
-    }))
+    let fault = heard.fault.filter(|_| asked.is_none());
+    Ok(Some(outcome(fault.as_ref())))
 }

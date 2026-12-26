@@ -277,6 +277,7 @@ impl Command for ConnectCardAccount {
         if row.state == AccountState::Connecting {
             ask_for_news(&row, repos, ask)?;
         }
+        give_back::go_on(&row.merchant, repos, ask)?;
         moved(&row, repos, ask)?;
         Ok(shown(&row))
     }

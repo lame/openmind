@@ -1,12 +1,14 @@
 //! Money that came too late to give anything for it. It goes back by itself, and staff see what is
 //! still here.
 
+use jiff::SignedDuration;
 use openmind_contract::checkout::{ListUnusedMoney, NoteMoneyReturned, UnusedMoney, UnusedPayment};
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::Id;
 use openmind_core::payment::{PaymentFailure, RefundState};
+use openmind_core::sign_in::after;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::card_refunds::CardRefundRow;
 
@@ -17,6 +19,8 @@ use crate::sales::lists::{info, sees_sales};
 
 const MOST: u32 = 50;
 const LONGEST_REASON: usize = 300;
+/// A try so close may be under way by the time this is written.
+const ABOUT_TO_GO: SignedDuration = SignedDuration::from_mins(1);
 
 impl Query for ListUnusedMoney {
     type Answer = UnusedMoney;
@@ -93,7 +97,8 @@ impl Command for NoteMoneyReturned {
         let mut tries = repos.card_refunds().of_payment(&payment.id)?;
         let mut last = tries.pop().ok_or(ProblemCode::NotFound)?;
         // One that was sent may still arrive, and then the client would have it twice.
-        let is_waiting = last.state == RefundState::Starting && last.created_at > ask.now;
+        let soon = after(ask.now, ABOUT_TO_GO);
+        let is_waiting = last.state == RefundState::Starting && last.created_at > soon;
         if !is_waiting && last.state != RefundState::Failed {
             return Err(ProblemCode::WrongMoment.into());
         }

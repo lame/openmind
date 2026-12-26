@@ -52,6 +52,8 @@ pub trait CardRefundRepo {
     fn of_payment(&self, payment: &Id<Payment>) -> Result<Vec<CardRefundRow>, DbFault>;
     /// Its state and its number at the provider.
     fn change(&self, row: &CardRefundRow) -> Result<(), DbFault>;
+    /// Payments of a merchant that came for nothing, and whose last try to go back failed.
+    fn given_up(&self, merchant: &Id<Merchant>) -> Result<Vec<Id<Payment>>, DbFault>;
     /// Those of a merchant that are not over yet.
     fn open_of(&self, merchant: &Id<Merchant>) -> Result<Vec<CardRefundRow>, DbFault>;
 }

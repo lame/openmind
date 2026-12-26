@@ -51,7 +51,9 @@ impl PublicKey {
     }
 
     pub fn is_of_the_account_of(&self, other: &Self) -> bool {
-        are_of_one_account(&self.0, &other.0).unwrap_or(self == other)
+        // The test world of an account has the same name, and is another account to us.
+        self.money() == other.money()
+            && are_of_one_account(&self.0, &other.0).unwrap_or(self == other)
     }
 
     pub fn money(&self) -> MoneyKind {
@@ -154,6 +156,8 @@ mod tests {
         let renewed = read(key("pk", one, "z"));
         assert!(renewed.is_of_the_account_of(&read(public(one))));
         assert!(!renewed.is_of_the_account_of(&read(public(other))));
+        let test = read(key("pk", one, "y").replace("_live_", "_test_"));
+        assert!(!test.is_of_the_account_of(&renewed));
         // An old kind of key does not say whose it is.
         let old = read("pk_live_4Example".to_owned());
         assert!(old.is_of_the_account_of(&old) && !old.is_of_the_account_of(&renewed));

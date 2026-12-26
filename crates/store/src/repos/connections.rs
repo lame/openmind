@@ -48,6 +48,7 @@ impl<S: Sql> ConnectionRepo for SqlRepos<'_, S> {
                credentials_sealed, via, state, switches_json, created_at)
              VALUES (?, 'stripe', ?, ?, ?, 'key', ?, '{}', ?)
              ON CONFLICT (connection_id) DO UPDATE SET
+               outside_account = excluded.outside_account,
                credentials_sealed = excluded.credentials_sealed, state = excluded.state",
             &[
                 row.id.as_str().into(),

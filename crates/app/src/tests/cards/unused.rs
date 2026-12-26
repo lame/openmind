@@ -139,6 +139,15 @@ fn staff_can_do_it_at_stripe() {
     shop.till.stripe.refuses_refunds(false);
     shop.waits(minutes(DAY));
     shop.is_all_back(&order);
+    // The bank sends that one back, and the client is still owed it.
+    shop.till.stripe.settles("failed");
+    let name = shop.till.account().unwrap().connection_id;
+    let (signature, body) = shop.till.stripe.tells_of_refund("pi_000");
+    shop.hears(name.as_str(), (&signature, &body));
+    shop.till.works();
+    assert_eq!(shop.unused(), [(10_000, RefundState::Starting)]);
+    shop.waits(minutes(DAY));
+    shop.is_all_back(&order);
 }
 
 #[test]
@@ -152,4 +161,49 @@ fn what_staff_did_by_hand_is_not_sent_again() {
     assert_eq!(shop.unused(), []);
     assert_eq!(shop.money_back(&order), Some(RefundState::Succeeded));
     assert_eq!(shop.till.stripe.refunded(), 0);
+}
+
+#[test]
+fn what_was_let_go_with_an_account_goes_on_with_the_next_key() {
+    let (shop, order) = too_late();
+    shop.till.stripe.closes("refunds");
+    shop.waits(minutes(3));
+    let connection_id = shop.till.account().unwrap().connection_id;
+    let gone = DisconnectCardAccount {
+        connection_id,
+        even_if_open: true,
+    };
+    assert!(shop.till.act(ANA, &gone).is_ok());
+    shop.waits(minutes(60));
+    assert_eq!(shop.unused(), [(10_000, RefundState::Failed)]);
+    shop.till.stripe.opens();
+    shop.till.connects(ANA, KEYS).unwrap();
+    shop.waits(minutes(5));
+    shop.is_all_back(&order);
+}
+
+#[test]
+fn a_form_that_was_let_go_and_is_paid_later_gives_the_money_back() {
+    let shop = Shop::open(&[]);
+    let order = shop.starts();
+    shop.till.works();
+    let connection_id = shop.till.account().unwrap().connection_id;
+    let gone = DisconnectCardAccount {
+        connection_id,
+        even_if_open: true,
+    };
+    assert!(shop.till.act(ANA, &gone).is_ok());
+    assert_eq!(stands(&shop.checks(&order)), over(PaymentFailure::NotTaken));
+    shop.till.connects(ANA, KEYS).unwrap();
+    shop.till.works();
+    assert!(shop.till.stripe.fills_in("pi_000", GOOD_CARD));
+    shop.till.stripe.closes("payment_intents");
+    let name = shop.till.account().unwrap().connection_id;
+    let (signature, body) = shop.till.stripe.tells("pi_000");
+    shop.hears(name.as_str(), (&signature, &body));
+    shop.waits(minutes(5));
+    shop.till.stripe.opens();
+    shop.till.connects(ANA, KEYS).unwrap();
+    shop.waits(minutes(20));
+    shop.is_all_back(&order);
 }

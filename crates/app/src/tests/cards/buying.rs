@@ -261,6 +261,17 @@ fn after_half_an_hour_the_order_is_over() {
 }
 
 #[test]
+fn a_form_that_could_not_be_closed_in_time_is_closed_soon_after() {
+    let shop = Shop::open(&[]);
+    let order = shop.starts();
+    shop.waits(minutes(29));
+    shop.till.stripe.meets(&[Mishap::LoseRequest; 6]);
+    shop.waits(minutes(4));
+    assert_eq!(shop.till.stripe.open(), 0);
+    assert_eq!(stands(&shop.checks(&order)), over(PaymentFailure::GivenUp));
+}
+
+#[test]
 fn leaving_before_stripe_knows_of_it_leaves_nothing_open() {
     let shop = Shop::open(&[Mishap::LoseAnswer; 3]);
     let order = shop.starts();
@@ -387,6 +398,28 @@ fn a_refused_key_stops_the_cards_and_a_new_one_starts_them() {
     shop.till.stripe.opens();
     shop.till.connects(ANA, KEYS).unwrap();
     shop.starts();
+}
+
+#[test]
+fn renewed_keys_reach_the_page() {
+    let shop = Shop::open(&[]);
+    let key = |what: &str, rest: &str| format!("{what}_51AbCdEfGhIjKlMn{}", rest.repeat(40));
+    let gone = DisconnectCardAccount {
+        connection_id: shop.till.account().unwrap().connection_id,
+        even_if_open: false,
+    };
+    assert!(shop.till.act(ANA, &gone).is_ok());
+    let connects = |world: &str, rest: &str| {
+        let what = |kind: &str| format!("{kind}_{world}");
+        let keys = (key(&what("rk"), rest), key(&what("pk"), rest));
+        shop.till.connects(ANA, (&keys.0, &keys.1))
+    };
+    assert!(connects("live", "x").is_ok());
+    assert!(connects("live", "y").is_ok());
+    let form = shop.form(&shop.starts());
+    assert_eq!(form.public_key, key("pk_live", "y"));
+    let test = connects("test", "y");
+    assert_eq!(refused(test), ProblemCode::AlreadyThere);
 }
 
 #[test]

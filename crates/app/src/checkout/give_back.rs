@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use jiff::{SignedDuration, Timestamp};
-use openmind_core::id::{EffectRow, Id, Refund};
+use openmind_core::id::{EffectRow, Id, Merchant, Refund};
 use openmind_core::money::Cents;
 use openmind_core::payment::{RefundEvent, RefundState, Settle, settle};
 use openmind_core::sign_in::after;
@@ -16,7 +16,7 @@ use openmind_ports::repos::connections::AccountRow;
 use openmind_ports::repos::{Ending, Repos};
 use openmind_ports::service::{FaultKind, SafeCode, ServiceFault, Written};
 
-use super::follow::{keep_or_undo, note_refused_key, own_ask, plan};
+use super::follow::{keep_or_undo, note_refused_key, outcome, own_ask, plan};
 use crate::action::{Ask, Stop};
 use crate::card_accounts::{account_of, open};
 use crate::effects::Outside;
@@ -76,6 +76,16 @@ fn try_later(row: &CardRefundRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<()
         .map_or(24, |hours| hours.min(24));
     let at = after(ask.now, SignedDuration::from_hours(hours));
     give_all_back(&payment, at, repos, ask)
+}
+
+/// A merchant has a key again. What was let go with the last one is sent again.
+pub fn go_on(merchant: &Id<Merchant>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    for id in repos.card_refunds().given_up(merchant)? {
+        if let Some(payment) = repos.card_payments().get(&id)? {
+            give_all_back(&payment, ask.now, repos, ask)?;
+        }
+    }
+    Ok(())
 }
 
 /// We can no longer ask about it, because the account goes. What the provider works on goes its
@@ -180,7 +190,7 @@ async fn send(facts: &Facts, is_new: bool) -> Heard {
         Written::Maybe(fault) => Heard::Event(RefundEvent::AnswerLost, fault),
         // Someone did it at the provider itself, or our own answer was lost.
         Written::Not(fault) if facts.row.is_unused && is_back_already(&fault) => {
-            Heard::Event(RefundEvent::Succeeded, fault)
+            find_by_whom(facts, fault).await
         }
         Written::Not(fault) => match fault.kind {
             FaultKind::Refused | FaultKind::NotFound if is_new => {
@@ -196,6 +206,21 @@ async fn send(facts: &Facts, is_new: bool) -> Heard {
     }
 }
 
+/// All of it is back, so one of its refunds is the one we wanted, whoever made it. If its bank
+/// sends it back, we have to know it.
+async fn find_by_whom(facts: &Facts, fault: ServiceFault) -> Heard {
+    match facts.account.refunds_of(&facts.payment).await {
+        Err(fault) => Heard::Nothing(fault),
+        Ok(all) => {
+            let mut all = all.into_iter();
+            let whole =
+                all.find(|seen| seen.state != RefundState::Failed && is_of(seen, &facts.row));
+            // In parts. Then there is no single one to follow.
+            whole.map_or(Heard::Event(RefundEvent::Succeeded, fault), Heard::Seen)
+        }
+    }
+}
+
 fn is_back_already(fault: &ServiceFault) -> bool {
     let code = fault.code.as_ref().map(SafeCode::as_str);
     code == Some("charge_already_refunded")
@@ -208,7 +233,7 @@ async fn find_or_send(facts: &Facts) -> Heard {
         Err(fault) => Heard::Nothing(fault),
         Ok(all) => {
             let mut all = all.into_iter();
-            match all.find(|seen| is_of(seen, &facts.row)) {
+            match all.find(|seen| seen.ours.as_ref() == Some(&facts.row.id)) {
                 Some(seen) => Heard::Seen(seen),
                 None => send(facts, true).await,
             }
@@ -228,8 +253,10 @@ async fn ask_provider(facts: &Facts, now: Timestamp) -> Heard {
     }
 }
 
+/// Of money that came for nothing all goes back, so whoever does that does what we wanted.
 fn is_of(seen: &RefundSeen, row: &CardRefundRow) -> bool {
-    seen.ours.as_ref() == Some(&row.id) && seen.amount == row.amount
+    let is_ours = seen.ours.as_ref() == Some(&row.id);
+    seen.amount == row.amount && (is_ours || row.is_unused)
 }
 
 /// `None`: what it shows has not begun to count yet.
@@ -294,12 +321,7 @@ pub async fn ask_about(
     let ask = own_ask(outside);
     keep_or_undo(outside, |repos| keep(id, &heard, repos, &ask))?;
     let Some(asked) = asked else {
-        return Ok(Some(match heard.fault() {
-            // What we were told of is not forgotten while the merchant looks for a new key.
-            Some(fault) if fault.kind == FaultKind::SignIn => Written::Maybe(fault.clone()),
-            Some(fault) => Written::Not(fault.clone()),
-            None => Written::Done(()),
-        }));
+        return Ok(Some(outcome(heard.fault())));
     };
     outside.store.change(&mut |repos| {
         if let Some(row) = repos.card_refunds().get(id)?
