@@ -4,10 +4,15 @@
 
 pub mod access;
 pub mod busy;
+pub mod contact;
 pub mod id;
+pub mod keys;
 pub mod locale;
 pub mod money;
 pub mod secret;
+pub mod sign_in;
 pub mod signed;
+pub mod slug;
 pub mod split;
+pub mod studio;
 pub mod zone;

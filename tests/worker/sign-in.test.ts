@@ -1,0 +1,96 @@
+import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { serve, SETUP_CODE } from './server.ts';
+
+const server = serve('crates/api/wrangler.jsonc');
+let origin = '';
+beforeAll(async () => {
+  mkdirSync('.wrangler/tmp/email', { recursive: true });
+  origin = (await server.listen()).url.origin;
+});
+afterAll(() => server.close());
+
+let presses = 0;
+const post = (path: string, body: object, headers: Record<string, string> = {}) => {
+  presses += 1;
+  return server.fetch(`/api/v1${path}`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': `press-number-${String(presses).padStart(5, '0')}`, ...headers },
+    body: JSON.stringify(body),
+  });
+};
+const owner = { given_name: 'Ana', family_name: 'Diaz', email: 'ana@example.com' };
+const setUp = {
+  code: SETUP_CODE,
+  owner,
+  company_name: 'Harbour Yoga',
+  studio_name: null,
+  studio_style: 'classes',
+  language: 'en',
+  time_zone: 'America/New_York',
+  currency: 'USD',
+};
+
+it('sets a studio up, and signs its owner in with a cookie that only its own pages can use', async () => {
+  const done = await post('/set-up', setUp);
+  expect(done.status).toBe(200);
+  const cookie = done.headers.get('Set-Cookie') ?? '';
+  expect(cookie).toMatch(
+    /^__Host-openmind=[\w-]{43}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=\d+$/,
+  );
+  const own = { Cookie: cookie.split(';')[0] ?? '' };
+  const me = await server.fetch('/api/v1/me', { headers: own });
+  expect(await me.json()).toMatchObject({ given_name: 'Ana', roles: [{ role: 'owner' }] });
+
+  const rename = { given_name: 'Anna', family_name: '' };
+  for (const from of [{}, { Origin: 'https://elsewhere.example' }]) {
+    expect((await post('/me/update', rename, { ...own, ...from })).status).toBe(403);
+  }
+  expect((await post('/me/update', rename, { ...own, Origin: origin })).status).toBe(200);
+
+  const out = await post('/auth/sign-out', {}, { ...own, Origin: origin });
+  expect(out.headers.get('Set-Cookie')).toContain('Max-Age=0');
+  expect((await server.fetch('/api/v1/me', { headers: own })).status).toBe(401);
+});
+
+async function textOf(response: { json(): Promise<unknown> }, field: string): Promise<string> {
+  const body = await response.json();
+  const value: unknown = body instanceof Object ? Reflect.get(body, field) : undefined;
+  if (typeof value !== 'string') {
+    throw new Error(`the answer has no ${field}`);
+  }
+  return value;
+}
+
+/** The local runtime writes each email to a file. The text of the newest since `since`. */
+function mailSince(since: number): string {
+  const folder = '.wrangler/tmp/email';
+  const files = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((path) => path.endsWith('.txt'))
+    .map((path) => join(folder, path))
+    .map((path) => ({ path, at: statSync(path).mtimeMs }))
+    .filter(({ at }) => at >= since)
+    .toSorted((a, b) => b.at - a.at);
+  return files[0] === undefined ? '' : readFileSync(files[0].path, 'utf8');
+}
+
+it('sends the code by email, and the code signs in on a phone', async () => {
+  const since = performance.timeOrigin + performance.now();
+  const started = await post('/auth/email/start', { email: 'ana@example.com', language: 'es' });
+  const challenge_id = await textOf(started, 'challenge_id');
+  await expect.poll(() => mailSince(since)).toContain('Tu código para Harbour Yoga');
+  const code = /\d{4} \d{4}/.exec(mailSince(since))?.[0];
+  const done = await post('/auth/email/finish', { challenge_id, code, client: 'ios' });
+  const token = await textOf(done, 'token');
+  expect(done.headers.get('Set-Cookie')).toBeNull();
+  const me = await server.fetch('/api/v1/me', { headers: { Authorization: `Bearer ${token}` } });
+  expect(me.status).toBe(200);
+});
+
+it('stops a network that tries too often', async () => {
+  const from = { 'CF-Connecting-IP': '192.0.2.7' };
+  const tries = Array.from({ length: 40 }, () => post('/auth/email/finish', {}, from));
+  const statuses = (await Promise.all(tries)).map(({ status }) => status);
+  expect(new Set(statuses)).toEqual(new Set([400, 429]));
+});

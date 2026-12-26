@@ -1,0 +1,212 @@
+//! The keys of an instance. All of them come from one root secret, each for one purpose, so a key
+//! made for one thing opens nothing else.
+
+use std::fmt;
+
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use chacha20poly1305::aead::{Aead, KeyInit, Payload};
+use chacha20poly1305::{XChaCha20Poly1305, XNonce};
+use hkdf::Hkdf;
+use hmac::{Hmac, Mac};
+use sha2::{Digest, Sha256};
+use zeroize::Zeroizing;
+
+use crate::secret::Secret;
+
+const ROOT_BYTES: usize = 32;
+/// Written before each sealed value. A second root key will be number 2.
+const KEY_NUMBER: &str = "1";
+pub const NONCE_BYTES: usize = 24;
+
+/// What a key is for. The text never changes, or what was made with the key is lost.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Purpose {
+    /// Finds an address without storing it.
+    AddressHash,
+    SetUpCode,
+    SignInCode,
+    /// Seals the address that a sign-in code goes to.
+    SignInAddress,
+}
+
+impl Purpose {
+    fn text(self) -> &'static str {
+        match self {
+            Self::AddressHash => "address hash",
+            Self::SetUpCode => "set-up code",
+            Self::SignInCode => "sign-in code",
+            Self::SignInAddress => "sign-in address",
+        }
+    }
+}
+
+/// The 256-bit secret made when the instance was installed.
+#[derive(Clone)]
+pub struct RootKey(Zeroizing<[u8; ROOT_BYTES]>);
+
+impl fmt::Debug for RootKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("RootKey(..)")
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotAKey;
+
+/// The value was sealed for another purpose, with another key, or was changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CannotOpen;
+
+impl RootKey {
+    /// Reads 32 bytes written in base64url.
+    pub fn read(text: &str) -> Result<Self, NotAKey> {
+        let bytes = Zeroizing::new(URL_SAFE_NO_PAD.decode(text.trim()).map_err(|_| NotAKey)?);
+        let bytes = <[u8; ROOT_BYTES]>::try_from(bytes.as_slice()).map_err(|_| NotAKey)?;
+        Ok(Self(Zeroizing::new(bytes)))
+    }
+
+    fn key<const N: usize>(&self, purpose: Purpose) -> Zeroizing<[u8; N]> {
+        let mut key = Zeroizing::new([0; N]);
+        // Fails only for keys longer than 8160 bytes.
+        Hkdf::<Sha256>::new(Some(b"openmind"), self.0.as_slice())
+            .expand(purpose.text().as_bytes(), key.as_mut_slice())
+            .ok();
+        key
+    }
+
+    fn cipher(&self, purpose: Purpose) -> XChaCha20Poly1305 {
+        XChaCha20Poly1305::new((&*self.key(purpose)).into())
+    }
+
+    /// The same text always gives the same bytes, and only the holder of the root can make them.
+    pub fn mark(&self, purpose: Purpose, text: &str) -> [u8; 32] {
+        let mut mac = Hmac::<Sha256>::new((&*self.key(purpose)).into());
+        mac.update(text.as_bytes());
+        mac.finalize().into_bytes().into()
+    }
+
+    /// [`Self::mark`] as text, for a column.
+    pub fn mark_text(&self, purpose: Purpose, text: &str) -> String {
+        URL_SAFE_NO_PAD.encode(self.mark(purpose, text))
+    }
+
+    /// Encrypts. `about` is not hidden, but the value opens only together with it.
+    pub fn seal(
+        &self,
+        purpose: Purpose,
+        about: &str,
+        plain: &Secret,
+        nonce: [u8; NONCE_BYTES],
+    ) -> Result<String, CannotOpen> {
+        let payload = Payload {
+            msg: plain.reveal().as_bytes(),
+            aad: about.as_bytes(),
+        };
+        let hidden = self
+            .cipher(purpose)
+            .encrypt(&XNonce::from(nonce), payload)
+            .map_err(|_| CannotOpen)?;
+        let whole = [nonce.as_slice(), &hidden].concat();
+        Ok(format!("{KEY_NUMBER}.{}", URL_SAFE_NO_PAD.encode(whole)))
+    }
+
+    pub fn open(&self, purpose: Purpose, about: &str, sealed: &str) -> Result<Secret, CannotOpen> {
+        let text = sealed
+            .strip_prefix(KEY_NUMBER)
+            .and_then(|rest| rest.strip_prefix('.'))
+            .ok_or(CannotOpen)?;
+        let whole = URL_SAFE_NO_PAD.decode(text).map_err(|_| CannotOpen)?;
+        let (nonce, hidden) = whole.split_first_chunk::<NONCE_BYTES>().ok_or(CannotOpen)?;
+        let payload = Payload {
+            msg: hidden,
+            aad: about.as_bytes(),
+        };
+        let plain = self
+            .cipher(purpose)
+            .decrypt(&XNonce::from(*nonce), payload)
+            .map_err(|_| CannotOpen)?;
+        String::from_utf8(plain)
+            .map(Secret::new)
+            .map_err(|_| CannotOpen)
+    }
+}
+
+/// A new secret that nobody can guess, from 32 random bytes.
+pub fn token(random: [u8; 32]) -> Secret {
+    Secret::new(URL_SAFE_NO_PAD.encode(random))
+}
+
+/// What is stored of such a token. Enough for a text that cannot be guessed; an address or a short
+/// code needs [`RootKey::mark`].
+pub fn token_hash(token: &str) -> String {
+    URL_SAFE_NO_PAD.encode(Sha256::digest(token.as_bytes()))
+}
+
+/// Compares without telling by its time how much was right.
+pub fn same(a: &[u8], b: &[u8]) -> bool {
+    let differences = a.iter().zip(b).fold(0, |all, (a, b)| all | (a ^ b));
+    a.len() == b.len() && differences == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn root(byte: u8) -> RootKey {
+        RootKey::read(&URL_SAFE_NO_PAD.encode([byte; 32])).unwrap()
+    }
+
+    #[test]
+    fn a_root_key_is_exactly_32_bytes_and_is_not_printed() {
+        for text in [
+            "",
+            "short",
+            &URL_SAFE_NO_PAD.encode([1; 31]),
+            &"!".repeat(43),
+        ] {
+            assert_eq!(RootKey::read(text).err(), Some(NotAKey));
+        }
+        assert_eq!(format!("{:?}", root(1)), "RootKey(..)");
+    }
+
+    #[test]
+    fn a_sealed_value_opens_only_for_its_purpose_and_its_subject() {
+        let plain = Secret::new("ana@example.com".to_owned());
+        let sealed = root(1)
+            .seal(Purpose::SignInAddress, "cha_1", &plain, [7; NONCE_BYTES])
+            .unwrap();
+        let open = |root: &RootKey, purpose, about, sealed: &str| root.open(purpose, about, sealed);
+        assert!(!sealed.contains("ana"));
+        assert_eq!(
+            open(&root(1), Purpose::SignInAddress, "cha_1", &sealed),
+            Ok(plain)
+        );
+        let changed = format!("{sealed}A");
+        for (key, purpose, about, sealed) in [
+            (root(2), Purpose::SignInAddress, "cha_1", sealed.as_str()),
+            (root(1), Purpose::AddressHash, "cha_1", &sealed),
+            (root(1), Purpose::SignInAddress, "cha_2", &sealed),
+            (root(1), Purpose::SignInAddress, "cha_1", &changed),
+            (root(1), Purpose::SignInAddress, "cha_1", "2.AAAA"),
+            (root(1), Purpose::SignInAddress, "cha_1", "1.AAAA"),
+        ] {
+            assert_eq!(open(&key, purpose, about, sealed), Err(CannotOpen));
+        }
+    }
+
+    #[test]
+    fn a_mark_depends_on_the_root_the_purpose_and_the_text() {
+        let mark = root(1).mark(Purpose::AddressHash, "a");
+        assert_eq!(mark, root(1).mark(Purpose::AddressHash, "a"));
+        assert_ne!(mark, root(2).mark(Purpose::AddressHash, "a"));
+        assert_ne!(mark, root(1).mark(Purpose::SignInCode, "a"));
+        assert_ne!(mark, root(1).mark(Purpose::AddressHash, "b"));
+    }
+
+    #[test]
+    fn same_means_every_byte() {
+        assert!(same(b"abc", b"abc"));
+        assert!(!same(b"abc", b"abd"));
+        assert!(!same(b"abc", b"ab"));
+    }
+}

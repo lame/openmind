@@ -7,7 +7,7 @@
 | One company sees another's data | Separate Worker, database, bucket and keys. No shared table |
 | A client sees another client | `Need` on every command and query, checked in one place. A test calls every route as every role, for someone else's record |
 | A stolen session | Random 256-bit token, stored as a hash. Ends after 30 days without use. Listed and closable by the person. Clients confirm serious steps with a new emailed code. Staff who can refund, export, pay, connect or give roles must have a passkey or an authenticator app, and have used it in the last 10 minutes |
-| Guessing codes | 8 digits, 10 minutes, 5 tries, one use. Limits by address and by network. The answer is the same whether the account exists or not |
+| Guessing codes | 8 digits, 10 minutes, 5 tries, one use. 5 codes an hour for one address, 30 sign-in calls a minute from one network. The answer is the same whether the account exists or not |
 | Forged webhook | Signature over the raw body, time window, receipt kept. And we read the truth back before acting |
 | Cross-site requests | `__Host-` cookie, `SameSite=Lax`, origin check on each change. Phones use a bearer token, never the cookie |
 | Injected script | Strict content security policy with no inline script. Rich text is a small typed format, not HTML |
@@ -21,6 +21,24 @@
 | Text written by a stranger steers an agent | Client text is marked as untrusted in tool answers, and serious steps still need a person (section 15) |
 | Someone listens to live updates | A browser uses its cookie and the origin check. A phone asks for a one-use ticket, good for 30 seconds, and connects with it |
 | A public sign-up flood | Rate limits, and Turnstile only when limits are hit |
+
+## Signing in
+
+Ryan asked for these ways on 2026-12-26: email and password, outside providers, and two factors with an authenticator app or a passkey. The emailed code stays, because it also proves an address and replaces a lost password.
+
+| Way | Counts as | Notes |
+|---|---|---|
+| Emailed code | one factor | Works for everyone from the first minute, with nothing to remember |
+| Email and password | one factor | At least 10 characters, no rules about signs, refused when it is a well-known one. Kept as Argon2id. A new password ends the other sessions |
+| Google, Apple and others | one factor | OpenID Connect, with a state, a nonce and PKCE. A provider is one row of data: address, keys, name. An address counts only if the provider says it is verified. Then it is the same person as before |
+| Passkey | **two factors** | The device checks the face, finger or PIN |
+| Authenticator app | the second factor | Six digits, each works once. Ten recovery codes, each works once, for a lost phone |
+
+**The second step.** Who has a passkey or an authenticator app is asked for it after any way that counts as one. The first step then answers with a challenge that is good for 10 minutes, not with a session. Clients choose whether to have a second factor. Staff who can refund, export, pay, connect or give roles cannot take those steps without one.
+
+A code by email makes a client's session strong for 10 minutes. For staff it does not, because their mailbox may be open on the desk. The code itself is stored nowhere: it is worked out from the challenge and the root key. A wrong try is counted even though the request is refused.
+
+**The first set-up** works once, with the installer's code, and signs the owner in. Five wrong codes close it until a new code is set.
 
 ## Keys
 

@@ -1,8 +1,12 @@
 //! Who may do what. The one rule that every command and query passes.
 
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
 use crate::id::{ApiGrant, Id, Person, Studio};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum Role {
     Owner,
     Admin,
@@ -97,6 +101,8 @@ pub enum Actor {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Need {
     Public,
+    /// Anyone who has signed in. For actions about the caller alone.
+    SignedIn,
     /// That person alone.
     Own(Id<Person>),
     Can(Permission, Scope),
@@ -118,6 +124,7 @@ impl Actor {
     pub fn meets(&self, need: &Need) -> Result<(), Denied> {
         match need {
             Need::Public => Ok(()),
+            Need::SignedIn => self.when(|_, _| true),
             Need::Own(person) => self.when(|id, _| id == person),
             Need::Can(permission, scope) => self.when(|_, roles| {
                 roles
@@ -254,6 +261,13 @@ mod tests {
             agent.meets(&Need::Strong(Box::new(edit(Scope::Company)))),
             Err(Denied::PersonOnly)
         );
+    }
+
+    #[test]
+    fn signed_in_is_everyone_but_a_visitor() {
+        assert_eq!(Actor::Visitor.meets(&Need::SignedIn), Err(Denied::SignIn));
+        let client = person(1, &[], Strength::Usual);
+        assert_eq!(client.meets(&Need::SignedIn), Ok(()));
     }
 
     #[test]

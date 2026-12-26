@@ -31,6 +31,10 @@ impl FromStr for Zone {
 }
 
 impl Zone {
+    pub fn name(&self) -> &str {
+        self.0.iana_name().unwrap_or("UTC")
+    }
+
     /// The calendar day of an instant on this clock.
     pub fn day(&self, at: Timestamp) -> Date {
         self.0.to_datetime(at).date()

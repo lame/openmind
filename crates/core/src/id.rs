@@ -8,9 +8,13 @@
 //! }
 //! ```
 
+use std::borrow::Cow;
 use std::fmt;
 use std::marker::PhantomData;
 use std::str::FromStr;
+
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
 /// What an id names. Its prefix is the start of every such id.
 pub trait Kind: Copy + Ord + std::hash::Hash + fmt::Debug {
@@ -39,6 +43,11 @@ kinds! {
     Session = "ses",
     EffectRow = "eff",
     ApiGrant = "grt",
+    AuthSession = "aus",
+    Challenge = "cha",
+    Company = "com",
+    ContactPoint = "cnt",
+    RoleGrant = "rol",
 }
 
 /// Letters and digits without i, l, o and u, in the order of their ASCII codes. So ids sort by the
@@ -77,6 +86,12 @@ impl<K: Kind> FromStr for Id<K> {
 }
 
 impl<K: Kind> Id<K> {
+    /// The same id each time, for examples and tests. No real one is this old.
+    pub fn example(number: u8) -> Self {
+        let text = id_text(K::PREFIX, u64::from(number), [0; 10]);
+        Self(text, PhantomData)
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -91,6 +106,38 @@ impl<K: Kind> fmt::Display for Id<K> {
 impl<K: Kind> fmt::Debug for Id<K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
+    }
+}
+
+impl<K: Kind> Serialize for Id<K> {
+    fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_str(&self.0)
+    }
+}
+
+impl<'de, K: Kind> Deserialize<'de> for Id<K> {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        // The message does not repeat what was sent.
+        Cow::<str>::deserialize(from)?
+            .parse()
+            .map_err(de::Error::custom)
+    }
+}
+
+impl<K: Kind> JsonSchema for Id<K> {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        format!("Id_{}", K::PREFIX).into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "string",
+            "pattern": format!("^{}_[0-9a-z]{{{BODY}}}$", K::PREFIX),
+        })
     }
 }
 
@@ -150,6 +197,16 @@ mod tests {
             let id: Id<Person> = text.parse().unwrap();
             prop_assert_eq!(id.as_str(), text);
         });
+    }
+
+    #[test]
+    fn an_id_goes_over_the_wire_as_text_and_only_as_its_kind() {
+        let text = id_text("per", 1, [7; 10]);
+        let json = format!("\"{text}\"");
+        let id: Id<Person> = serde_json::from_str(&json).unwrap();
+        assert_eq!(serde_json::to_string(&id).unwrap(), json);
+        let wrong = serde_json::from_str::<Id<Session>>(&json).unwrap_err();
+        assert!(!wrong.to_string().contains(&text));
     }
 
     #[test]

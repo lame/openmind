@@ -59,6 +59,13 @@ pub enum ProblemCode {
     NeedsPerson,
     NotFound,
     ChangedMeanwhile,
+    /// The code is not the right one. It can be tried again.
+    WrongCode,
+    /// The code was used, is too old, or was tried too often. Ask for a new one.
+    CodeOver,
+    TooManyRequests,
+    /// The set-up was done before, so it is closed for good.
+    AlreadySetUp,
     /// The company has not finished its set-up.
     NotSetUp,
     Unavailable,
@@ -72,8 +79,9 @@ impl ProblemCode {
             Self::NeedsStrongSignIn | Self::NotAllowed | Self::NeedsPerson => 403,
             Self::NotFound => 404,
             Self::TooLarge => 413,
-            Self::KeyUsedBefore | Self::ChangedMeanwhile => 409,
-            Self::WrongFields => 422,
+            Self::KeyUsedBefore | Self::ChangedMeanwhile | Self::AlreadySetUp => 409,
+            Self::WrongFields | Self::WrongCode | Self::CodeOver => 422,
+            Self::TooManyRequests => 429,
             Self::NotSetUp | Self::Unavailable => 503,
         }
     }

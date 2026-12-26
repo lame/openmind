@@ -197,7 +197,7 @@ fn call(store: &dyn Store, ask: &Ask<'_>, params: &Map<String, Value>) -> Result
         idempotency_key: None,
     };
     let (text, failed) = match (action.run)(store, ask, sent) {
-        Ok(answer) => (answer, false),
+        Ok(answer) => (answer.body, false),
         Err(failed) => (json!(failed.problem).to_string(), true),
     };
     let mut result = json!({

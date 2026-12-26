@@ -4,9 +4,23 @@
 use jiff::Timestamp;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
+use openmind_core::id::{AuthSession, Company as CompanyKind, Id, Merchant, Person, Studio};
 use openmind_core::locale::Locale;
+use openmind_core::money::Currency;
+use openmind_core::sign_in::Proof;
+use openmind_core::slug::Slug;
+use openmind_core::studio::StudioStyle;
+use openmind_core::zone::Zone;
+use serde::Serialize;
 
 use crate::database::DbFault;
+use crate::effects::EffectRepo;
+
+pub mod people;
+pub mod sign_in;
+
+use people::PeopleRepo;
+use sign_in::SignInRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -30,8 +44,11 @@ pub trait Store {
 /// Every repository, for one transaction.
 pub trait Repos {
     fn company(&self) -> &dyn CompanyRepo;
+    fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
+    fn people(&self) -> &dyn PeopleRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
+    fn sign_in(&self) -> &dyn SignInRepo;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,7 +65,24 @@ pub struct Company {
     pub version: u32,
 }
 
+/// What the first set-up makes: the company, who takes its money, and its first studio.
+#[derive(Clone, Debug)]
+pub struct NewCompany {
+    pub company: Id<CompanyKind>,
+    pub merchant: Id<Merchant>,
+    pub studio: Id<Studio>,
+    pub name: String,
+    pub studio_name: String,
+    pub studio_slug: Slug,
+    pub studio_style: StudioStyle,
+    pub locale: Locale,
+    pub time_zone: Zone,
+    pub currency: Currency,
+}
+
 pub trait CompanyRepo {
+    /// Fails if there is a company already.
+    fn found(&self, new: &NewCompany, at: Timestamp) -> Result<(), DbFault>;
     /// `None` until the set-up is finished.
     fn get(&self) -> Result<Option<Company>, DbFault>;
     /// The languages of its studios, each one once.
@@ -58,13 +92,47 @@ pub trait CompanyRepo {
 }
 
 /// What happened, with ids and codes only. Never a name or an address.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind")]
 pub enum DomainEvent {
-    CompanyChanged { version: u32 },
+    CompanyFounded {
+        company: Id<CompanyKind>,
+    },
+    CompanyChanged {
+        version: u32,
+    },
+    PersonJoined {
+        person: Id<Person>,
+    },
+    PersonChanged {
+        person: Id<Person>,
+    },
+    SignedIn {
+        person: Id<Person>,
+        session: Id<AuthSession>,
+        proof: Proof,
+    },
+    SessionEnded {
+        person: Id<Person>,
+        session: Id<AuthSession>,
+    },
+}
+
+impl DomainEvent {
+    /// The kind and id of what the event is about.
+    pub fn subject(&self) -> (&'static str, &str) {
+        match self {
+            Self::CompanyFounded { .. } | Self::CompanyChanged { .. } => ("company", "company"),
+            Self::PersonJoined { person }
+            | Self::PersonChanged { person }
+            | Self::SignedIn { person, .. }
+            | Self::SessionEnded { person, .. } => ("person", person.as_str()),
+        }
+    }
 }
 
 pub trait EventRepo {
-    fn add(&self, event: DomainEvent, by: &Actor, at: Timestamp) -> Result<(), DbFault>;
+    fn add(&self, event: &DomainEvent, by: &Actor, at: Timestamp) -> Result<(), DbFault>;
 }
 
 /// The proof that a command ran, and its answer, for when the same request comes again.

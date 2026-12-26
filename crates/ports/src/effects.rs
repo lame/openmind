@@ -1,0 +1,77 @@
+//! What Openmind asks the outside world to do. Each wish is saved in the same transaction as the
+//! change that needs it, and carried out afterwards. So a crash loses neither.
+
+use jiff::Timestamp;
+use openmind_core::id::{Challenge, EffectRow, Id, Merchant};
+use serde::{Deserialize, Serialize};
+
+use crate::database::DbFault;
+use crate::service::ServiceFault;
+
+/// Ids only: the handler reads the facts when it runs, so it acts on what is true then.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "id")]
+pub enum Effect {
+    SendSignInCode(Id<Challenge>),
+}
+
+impl Effect {
+    /// The name in the `kind` column.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::SendSignInCode(_) => "SendSignInCode",
+        }
+    }
+}
+
+/// So far every effect may run twice without harm. The first that may not brings `repeat`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewEffect {
+    pub id: Id<EffectRow>,
+    pub effect: Effect,
+    /// Adding the same key again keeps the first.
+    pub once_key: String,
+    /// The one outside thing it changes. Effects of one lane run one after the other.
+    pub lane: String,
+    /// It waits until this merchant is live. `None`: work for the company itself.
+    pub merchant: Option<Id<Merchant>>,
+    pub run_after: Timestamp,
+    pub give_up_at: Timestamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClaimedEffect {
+    pub id: Id<EffectRow>,
+    pub effect: Effect,
+    /// 1 for the first.
+    pub attempt: u32,
+    pub give_up_at: Timestamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EffectResult {
+    Done,
+    TryAgain {
+        at: Timestamp,
+        fault: ServiceFault,
+    },
+    /// A person must act first, such as to connect a service.
+    NeedsPerson(ServiceFault),
+    Failed(ServiceFault),
+    /// No longer true or no longer wanted.
+    Dropped,
+}
+
+pub trait EffectRepo {
+    fn add(&self, effect: &NewEffect, at: Timestamp) -> Result<(), DbFault>;
+    /// Takes effects that are due, each for no longer than until `lease_until`.
+    fn claim_due(
+        &self,
+        now: Timestamp,
+        lease_until: Timestamp,
+        at_most: u8,
+    ) -> Result<Vec<ClaimedEffect>, DbFault>;
+    fn settle(&self, id: &Id<EffectRow>, result: &EffectResult) -> Result<(), DbFault>;
+    /// When the next one is due.
+    fn next_due(&self) -> Result<Option<Timestamp>, DbFault>;
+}

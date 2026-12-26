@@ -6,18 +6,54 @@ use std::fmt;
 use jiff::Timestamp;
 use openmind_contract::problem::{FieldCode, FieldProblem, Param, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, Need};
-use openmind_ports::ambient::IdSource;
+use openmind_core::id::{AuthSession, Id, Kind, Person};
+use openmind_core::keys::RootKey;
+use openmind_core::secret::Secret;
+use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+/// What the installer gave this instance.
+#[derive(Clone, Debug)]
+pub struct Secrets {
+    pub root: RootKey,
+    /// Opens the first set-up. Never used again afterwards.
+    pub set_up_code: Option<Secret>,
+}
+
 /// Who asks, and when.
 #[derive(Clone, Copy)]
 pub struct Ask<'a> {
     pub actor: &'a Actor,
+    /// The sign-in the request came with. An agent has none.
+    pub session: Option<&'a Id<AuthSession>>,
     pub now: Timestamp,
     pub ids: &'a dyn IdSource,
+    pub entropy: &'a dyn Entropy,
+    pub secrets: &'a Secrets,
+}
+
+impl Ask<'_> {
+    pub fn new_id<K: Kind>(&self) -> Result<Id<K>, DbFault> {
+        let id = self.ids.next(K::PREFIX);
+        id.parse().map_err(|_| DbFault::Corrupt { column: "id" })
+    }
+
+    pub fn random<const N: usize>(&self) -> [u8; N] {
+        let mut bytes = [0; N];
+        self.entropy.fill(&mut bytes);
+        bytes
+    }
+
+    /// The person who asks, or for whom an agent asks.
+    pub fn person(&self) -> Result<&Id<Person>, Stop> {
+        match self.actor {
+            Actor::Visitor => Err(ProblemCode::NeedsSignIn.into()),
+            Actor::Person { id, .. } | Actor::Agent { person: id, .. } => Ok(id),
+        }
+    }
 }
 
 impl fmt::Debug for Ask<'_> {
@@ -100,6 +136,8 @@ impl Refusal {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Stop {
     Refused(Refusal),
+    /// The same, but what was written before it stays, such as a wrong try that must count.
+    RefusedAndNoted(Refusal),
     Db(DbFault),
 }
 
@@ -121,6 +159,15 @@ impl From<ProblemCode> for Stop {
     }
 }
 
+/// What a command does to the sign-in of the browser or phone that sent it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SessionChange {
+    None,
+    /// The browser gets it as a cookie that scripts cannot read.
+    Start(Secret),
+    End,
+}
+
 /// Changes something. The type is what the caller sends.
 pub trait Command: Serialize + DeserializeOwned {
     type Done: Serialize;
@@ -132,6 +179,9 @@ pub trait Command: Serialize + DeserializeOwned {
     /// Asked before `run`. There is no default, so a command that forgets it does not compile.
     fn needs(&self) -> Need;
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self::Done, Stop>;
+    fn session(_done: &Self::Done) -> SessionChange {
+        SessionChange::None
+    }
 }
 
 /// Answers a question, and changes nothing. The type is what the caller sends.

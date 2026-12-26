@@ -2,14 +2,14 @@
 
 use openmind_contract::company::{ChangeCompany, CompanyChanged};
 use openmind_contract::instance::{API, Brand, Instance};
-use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::locale::Locale;
 use openmind_ports::repos::{Company, DomainEvent, Repos, Saved};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::form::{Form, LONGEST_NAME};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -54,8 +54,6 @@ impl Query for GetInstance {
     }
 }
 
-const LONGEST_NAME: usize = 80;
-
 impl Command for ChangeCompany {
     type Done = CompanyChanged;
     const FACTS: Facts = Facts {
@@ -92,38 +90,26 @@ impl Command for ChangeCompany {
         let version = company.version.saturating_add(1);
         repos
             .events()
-            .add(DomainEvent::CompanyChanged { version }, ask.actor, ask.now)?;
+            .add(&DomainEvent::CompanyChanged { version }, ask.actor, ask.now)?;
         Ok(CompanyChanged { version })
     }
 }
 
-/// Every wrong field at once, so a form can show them together.
 fn checked(input: &ChangeCompany) -> Result<Company, Refusal> {
-    let name = input.name.trim();
-    let color = input.brand.color.as_deref();
-    let language: Result<Locale, _> = input.default_language.parse();
-    let mut wrong = Vec::new();
-    if name.is_empty() {
-        wrong.push(("name", FieldCode::Missing));
-    }
-    if name.chars().count() > LONGEST_NAME {
-        wrong.push(("name", FieldCode::TooLong));
-    }
-    if !color.is_none_or(is_color) {
-        wrong.push(("brand.color", FieldCode::WrongForm));
-    }
-    if language.is_err() {
-        wrong.push(("default_language", FieldCode::WrongForm));
-    }
-    match language {
-        Ok(default_locale) if wrong.is_empty() => Ok(Company {
-            name: name.to_owned(),
-            default_locale,
-            brand: input.brand.clone(),
-            version: input.version,
-        }),
-        Ok(_) | Err(_) => Err(Refusal::fields(&wrong)),
-    }
+    let mut form = Form::default();
+    let name = form.text("name", &input.name, LONGEST_NAME);
+    form.check(
+        "brand.color",
+        input.brand.color.as_deref().is_none_or(is_color),
+    );
+    let default_locale = form.read("default_language", &input.default_language);
+    form.finish()?;
+    Ok(Company {
+        name,
+        default_locale: default_locale?,
+        brand: input.brand.clone(),
+        version: input.version,
+    })
 }
 
 fn is_color(text: &str) -> bool {

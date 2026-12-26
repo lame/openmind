@@ -8,6 +8,8 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+jiff.workspace = true
+openmind-core.workspace = true
 schemars.workspace = true
 serde.workspace = true
 

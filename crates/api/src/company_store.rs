@@ -1,21 +1,37 @@
 //! The one Durable Object of a company. Its database is the authority for everything.
 
 use std::fmt;
+use std::time::Duration;
 
+use jiff::Timestamp;
+use openmind_app::action::{Ask, Secrets};
+use openmind_app::effects::{self, Outside};
+use openmind_app::sign_in::{Caller, caller};
 use openmind_contract::problem::ProblemCode;
-use openmind_platform::ambient::WorkerClock;
+use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::database::DurableDatabase;
+use openmind_platform::messages::CloudflareEmail;
 use openmind_ports::ambient::Clock;
-use openmind_store::migrations::{self, MigrateFault};
+use openmind_ports::database::DbFault;
+use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
-use worker::{DurableObject, Env, Request, Response, Result, State, durable_object, wasm_bindgen};
+use worker::{
+    DurableObject, Env, Method, Request, Response, Result, State, durable_object, wasm_bindgen,
+};
 
-use crate::routes;
+use crate::caller::{Brought, read};
+use crate::{routes, settings};
+
+/// After a failure that has no better time.
+const TRY_AGAIN: Duration = Duration::from_secs(60);
 
 #[durable_object]
 pub struct CompanyStore {
+    state: State,
     /// Only there if the database has the shape this release expects. Settled once, on waking.
-    store: std::result::Result<SqlStore<DurableDatabase>, MigrateFault>,
+    store: std::result::Result<SqlStore<DurableDatabase>, migrations::MigrateFault>,
+    secrets: Option<Secrets>,
+    messages: CloudflareEmail,
 }
 
 impl fmt::Debug for CompanyStore {
@@ -25,22 +41,115 @@ impl fmt::Debug for CompanyStore {
 }
 
 impl DurableObject for CompanyStore {
-    fn new(state: State, _env: Env) -> Self {
+    fn new(state: State, env: Env) -> Self {
         let database = DurableDatabase::of(&state);
         let store = migrations::migrate(&database, migrations::ALL, WorkerClock.now())
             .map(|_| SqlStore(database));
-        Self { store }
+        Self {
+            state,
+            store,
+            secrets: settings::secrets(&env),
+            messages: settings::messages(&env),
+        }
     }
 
     async fn fetch(&self, request: Request) -> Result<Response> {
-        match &self.store {
-            Ok(_) if request.path() == "/api/health" => Response::ok("ok"),
-            Ok(store) if request.path() == "/mcp" => routes::agent(store, request).await,
-            Ok(store) => routes::act(store, request).await,
+        let store = match &self.store {
+            Ok(store) => store,
             Err(fault) => {
                 worker::console_error!("upgrade failed: {fault}");
-                routes::problem(ProblemCode::Unavailable)
+                return routes::problem(ProblemCode::Unavailable);
             }
+        };
+        if request.path() == "/api/health" {
+            return Response::ok("ok");
         }
+        match &self.secrets {
+            Some(secrets) => self.answer(store, secrets, request).await,
+            None => routes::problem(ProblemCode::NotSetUp),
+        }
+    }
+
+    /// Never fails, because the platform gives up on an alarm that fails six times.
+    async fn alarm(&self) -> Result<Response> {
+        let (Ok(store), Some(secrets)) = (&self.store, &self.secrets) else {
+            return self.wake_in(TRY_AGAIN).await;
+        };
+        let next = effects::run_due(self.outside(store, secrets)).await;
+        if let Err(fault) = &next {
+            worker::console_error!("effects: {fault}");
+        }
+        self.wake_at(next).await
+    }
+}
+
+impl CompanyStore {
+    async fn answer(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        secrets: &Secrets,
+        request: Request,
+    ) -> Result<Response> {
+        let token = match read(&request)? {
+            Brought::FromElsewhere => return routes::problem(ProblemCode::NotAllowed),
+            Brought::Nothing => None,
+            Brought::Token(token) => Some(token),
+        };
+        let now = WorkerClock.now();
+        let who = match caller(store, token.as_deref(), now) {
+            Ok(who) => who,
+            Err(fault) => {
+                worker::console_error!("sign-in: {fault}");
+                return routes::problem(ProblemCode::Unavailable);
+            }
+        };
+        let ask = ask(&who, now, secrets);
+        let changes = request.method() == Method::Post;
+        let response = if request.path() == "/mcp" {
+            routes::agent(store, &ask, request).await
+        } else {
+            routes::act(store, &ask, request).await
+        };
+        if changes {
+            self.wake_at(effects::due(self.outside(store, secrets)))
+                .await?;
+        }
+        response
+    }
+
+    fn outside<'a>(
+        &'a self,
+        store: &'a SqlStore<DurableDatabase>,
+        secrets: &'a Secrets,
+    ) -> Outside<'a> {
+        Outside {
+            store,
+            clock: &WorkerClock,
+            root: &secrets.root,
+            messages: &self.messages,
+        }
+    }
+
+    async fn wake_at(&self, next: std::result::Result<Timestamp, DbFault>) -> Result<Response> {
+        let wait = next.map(|next| next.duration_since(WorkerClock.now()));
+        // A time that is already here makes a negative wait, so it is now.
+        let wait = wait.map(|wait| Duration::try_from(wait).unwrap_or_default());
+        self.wake_in(wait.unwrap_or(TRY_AGAIN)).await
+    }
+
+    async fn wake_in(&self, wait: Duration) -> Result<Response> {
+        self.state.storage().set_alarm(wait).await?;
+        Response::empty()
+    }
+}
+
+fn ask<'a>(who: &'a Caller, now: Timestamp, secrets: &'a Secrets) -> Ask<'a> {
+    Ask {
+        actor: &who.actor,
+        session: who.session.as_ref(),
+        now,
+        ids: &IDS,
+        entropy: &WorkerEntropy,
+        secrets,
     }
 }

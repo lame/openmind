@@ -3,4 +3,6 @@
 
 pub mod company;
 pub mod instance;
+pub mod me;
 pub mod problem;
+pub mod sign_in;
