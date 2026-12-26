@@ -177,7 +177,7 @@ fn owed(wanted: &WaivePeriod, repos: &dyn Repos) -> Result<PeriodRow, Stop> {
 
 /// One line for each command on one membership.
 macro_rules! commands {
-    ($($input:ident, $by:expr, $needs:expr, $risk:expr, $from:ident,
+    ($($input:ident, $by:expr, $needs:expr, $risk:expr,
         [$name:literal, $path:literal, $title:literal, $description:literal],
         { $($field:ident: $example:expr),* }, |$self:ident, $row:ident, $work:ident| $run:expr;)+
     ) => {$(
@@ -188,7 +188,7 @@ macro_rules! commands {
                 path: $path,
                 title: $title,
                 description: $description,
-                from: CalledFrom::$from,
+                from: CalledFrom::OwnPages,
                 scope: None,
             };
             const RISK: Risk = $risk;
@@ -213,42 +213,42 @@ const A_DAY: jiff::civil::Date = jiff::civil::date(2027, 1, 5);
 const A_LATER_DAY: jiff::civil::Date = jiff::civil::date(2027, 1, 19);
 
 commands! {
-    FreezeMembership, By::Staff, staff(), Risk::Money, OwnPages,
+    FreezeMembership, By::Staff, staff(), Risk::Money,
         ["freeze_membership", "/api/v1/memberships/freeze", "Freeze a membership",
          "Stops a membership for some days. Its passes cannot be used in that time and nothing is billed. The paid days it takes are given back after it."],
         { from: A_DAY, until: A_LATER_DAY },
         |it, row, work| freeze::plan(row, Days { from: it.from, until: it.until }, By::Staff, work);
-    FreezeMyMembership, By::Member, Need::SignedIn, Risk::Money, StudioSites,
+    FreezeMyMembership, By::Member, Need::SignedIn, Risk::Money,
         ["freeze_my_membership", "/api/v1/me/memberships/freeze", "Freeze my membership",
          "Stops a membership of the caller for some days, as far as its rules allow."],
         { from: A_DAY, until: A_LATER_DAY },
         |it, row, work| freeze::plan(row, Days { from: it.from, until: it.until }, By::Member, work);
-    UnfreezeMembership, By::Staff, staff(), Risk::Money, OwnPages,
+    UnfreezeMembership, By::Staff, staff(), Risk::Money,
         ["unfreeze_membership", "/api/v1/memberships/unfreeze", "End the freeze of a membership",
          "The membership goes on today. A freeze that is only planned is called off."],
         {}, |_it, row, work| unfreeze(row, work);
-    UnfreezeMyMembership, By::Member, Need::SignedIn, Risk::Money, StudioSites,
+    UnfreezeMyMembership, By::Member, Need::SignedIn, Risk::Money,
         ["unfreeze_my_membership", "/api/v1/me/memberships/unfreeze", "End the freeze of my membership",
          "A membership of the caller goes on today. A freeze that is only planned is called off."],
         {}, |_it, row, work| unfreeze(row, work);
-    EndMembership, By::Staff, staff(), Risk::Money, OwnPages,
+    EndMembership, By::Staff, staff(), Risk::Money,
         ["end_membership", "/api/v1/memberships/end", "End a membership",
          "Ends a membership as agreed, after the days that are paid for, or today. Nothing is paid back. If it ends today, what is still owed for it is let go."],
         { when: LeaveWhen::AsAgreed },
         |it, row, work| leave::leave(row, it.when, By::Staff, work);
-    EndMyMembership, By::Member, Need::SignedIn, Risk::Money, StudioSites,
+    EndMyMembership, By::Member, Need::SignedIn, Risk::Money,
         ["end_my_membership", "/api/v1/me/memberships/end", "Leave",
          "Ends a membership of the caller after the days that are paid for, and after the months they agreed to stay. While they are past due, they pay first or ask the studio."],
         {}, |_it, row, work| leave::leave(row, LeaveWhen::AsAgreed, By::Member, work);
-    KeepMembership, By::Staff, staff(), Risk::Money, OwnPages,
+    KeepMembership, By::Staff, staff(), Risk::Money,
         ["keep_membership", "/api/v1/memberships/keep", "Keep a membership after all",
          "Takes back that a membership ends, before its last day."],
         {}, |_it, row, work| leave::stay(row, work);
-    KeepMyMembership, By::Member, Need::SignedIn, Risk::Money, StudioSites,
+    KeepMyMembership, By::Member, Need::SignedIn, Risk::Money,
         ["keep_my_membership", "/api/v1/me/memberships/keep", "Stay after all",
          "Takes back that a membership of the caller ends, before its last day."],
         {}, |_it, row, work| leave::stay(row, work);
-    ResumeBilling, By::Staff, staff(), Risk::Money, OwnPages,
+    ResumeBilling, By::Staff, staff(), Risk::Money,
         ["resume_billing", "/api/v1/memberships/resume-billing", "Go on billing",
          "Goes on billing a membership after it stood still. The periods that are over are not charged."],
         {}, |_it, row, work| if row.hold.is_some() {

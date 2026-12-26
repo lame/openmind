@@ -334,7 +334,7 @@ impl Command for PayMyBill {
         path: "/api/v1/me/memberships/pay",
         title: "Pay a bill of a membership",
         description: "Begins to pay what the caller owes for a period of a membership, by card. Go on with it as with a checkout. The page must say that the card is kept, and that the membership is charged to it from now on.",
-        from: CalledFrom::OwnPages,
+        from: CalledFrom::StudioSites,
         scope: None,
     };
     const RISK: Risk = Risk::Money;
@@ -350,6 +350,7 @@ impl Command for PayMyBill {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
+        ask.check_may_pay_here()?;
         let caller = ask.person()?;
         let order = repos.orders().get(&self.order_id)?;
         let order = order.filter(|order| {

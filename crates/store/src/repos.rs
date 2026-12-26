@@ -42,6 +42,8 @@ use openmind_ports::repos::saved_cards::SavedCardRepo;
 use openmind_ports::repos::schedule::ScheduleRepo;
 use openmind_ports::repos::services::ServiceRepo;
 use openmind_ports::repos::sign_in::SignInRepo;
+use openmind_ports::repos::site_sessions::SiteSessionRepo;
+use openmind_ports::repos::sites::SiteRepo;
 use openmind_ports::repos::standing::StandingRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
@@ -93,6 +95,8 @@ mod saved_cards;
 mod schedule;
 mod services;
 mod sign_in;
+mod site_sessions;
+mod sites;
 mod standing;
 mod tags;
 mod team;
@@ -273,6 +277,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn sign_in(&self) -> &dyn SignInRepo {
+        self
+    }
+    fn sites(&self) -> &dyn SiteRepo {
+        self
+    }
+    fn site_sessions(&self) -> &dyn SiteSessionRepo {
         self
     }
     fn directory(&self) -> &dyn DirectoryRepo {

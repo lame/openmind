@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
 import { momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -129,36 +130,67 @@ function Programs({ me }: { me: Me }) {
 function Sessions() {
   const texts = useMessages().accountPage;
   const language = useLanguage();
+  const reading = useRead('/api/v1/auth/sessions');
   const ending = useAct('/api/v1/auth/sessions/end');
   return (
     <Section title={texts.sessions}>
-      <Shown reading={useRead('/api/v1/auth/sessions')}>
-        {({ items }) => (
-          <List>
-            {items.map((one) => (
-              <Item
-                key={one.session_id}
-                actions={
-                  one.current ? undefined : (
-                    <Button
-                      quiet
-                      busy={ending.busy}
-                      onPress={() => void ending.act({ session_id: one.session_id })}
-                    >
-                      {texts.end}
-                    </Button>
-                  )
-                }
-              >
-                {one.current ? texts.here : texts.clients[one.client]}
-                <Note>{texts.lastSeen(momentText(one.last_seen_at, language))}</Note>
-              </Item>
-            ))}
-          </List>
+      <Shown reading={reading}>
+        {({ items, sites }) => (
+          <>
+            <List>
+              {items.map((one) => (
+                <Item
+                  key={one.session_id}
+                  actions={
+                    one.current ? undefined : (
+                      <Button
+                        quiet
+                        busy={ending.busy}
+                        onPress={() => void ending.act({ session_id: one.session_id })}
+                      >
+                        {texts.end}
+                      </Button>
+                    )
+                  }
+                >
+                  {one.current ? texts.here : texts.clients[one.client]}
+                  <Note>{texts.lastSeen(momentText(one.last_seen_at, language))}</Note>
+                </Item>
+              ))}
+            </List>
+            {sites.length > 0 && <Websites sites={sites} />}
+          </>
         )}
       </Shown>
       <Failed failure={ending.failure} />
     </Section>
+  );
+}
+
+function Websites({ sites }: { sites: Schemas['Sessions']['sites'] }) {
+  const texts = useMessages().websitesPage;
+  const language = useLanguage();
+  const ending = useAct('/api/v1/auth/sessions/end-on-site');
+  return (
+    <>
+      <h3>{texts.yours}</h3>
+      <List>
+        {sites.map(({ site_session_id, host, created_at }) => (
+          <Item
+            key={site_session_id}
+            actions={
+              <Button quiet busy={ending.busy} onPress={() => void ending.act({ site_session_id })}>
+                {texts.end}
+              </Button>
+            }
+          >
+            {host}
+            <Note>{texts.since(momentText(created_at, language))}</Note>
+          </Item>
+        ))}
+      </List>
+      <Failed failure={ending.failure} />
+    </>
   );
 }
 

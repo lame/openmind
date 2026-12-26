@@ -30,7 +30,7 @@ impl Command for StartEmailSignIn {
         path: "/api/v1/auth/email/start",
         title: "Ask for a sign-in code",
         description: "Sends a code to an email address. The answer does not tell whether anyone has that address.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::ReachesPeople;
@@ -47,15 +47,7 @@ impl Command for StartEmailSignIn {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<CodeSent, Stop> {
-        let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
-        let mut form = Form::default();
-        let email: Result<Email, _> = form.read("email", &self.email);
-        let language = self.language.as_deref();
-        let language: Result<Locale, _> = language.map_or(Ok(company.default_locale), |language| {
-            form.read("language", language)
-        });
-        form.finish()?;
-        let (email, language) = (email?, language?);
+        let (email, language) = read_address(self, repos)?;
         let subject = address_hash(&email, ask);
         limit_codes(&subject, repos, ask)?;
 
@@ -73,6 +65,7 @@ impl Command for StartEmailSignIn {
             data: ChallengeData {
                 sealed: Some(sealed),
                 language: Some(language.as_str().to_owned()),
+                typed_at: Some(ask.origin.to_owned()),
                 ..ChallengeData::default()
             },
             tries_left: TRIES,
@@ -93,6 +86,22 @@ impl Command for StartEmailSignIn {
             minutes: u8::try_from(CODE_LASTS.as_mins()).unwrap_or(u8::MAX),
         })
     }
+}
+
+/// Where the code goes, and in which language.
+pub(super) fn read_address(
+    typed: &StartEmailSignIn,
+    repos: &dyn Repos,
+) -> Result<(Email, Locale), Stop> {
+    let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
+    let mut form = Form::default();
+    let email: Result<Email, _> = form.read("email", &typed.email);
+    let language = typed.language.as_deref();
+    let language: Result<Locale, _> = language.map_or(Ok(company.default_locale), |language| {
+        form.read("language", language)
+    });
+    form.finish()?;
+    Ok((email?, language?))
 }
 
 pub(super) fn address_hash(email: &Email, ask: &Ask<'_>) -> String {
@@ -125,7 +134,7 @@ impl Command for FinishEmailSignIn {
         path: "/api/v1/auth/email/finish",
         title: "Sign in with a code",
         description: "Signs in the person whose email address the code was sent to. Someone new becomes a client. Someone with a second factor has to show it next.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;
@@ -171,7 +180,11 @@ impl Command for FinishEmailSignIn {
     }
 }
 
-fn person_of(email: &Email, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Id<Person>, Stop> {
+pub(super) fn person_of(
+    email: &Email,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Id<Person>, Stop> {
     if let Some(person) = repos.people().who_signs_in(email)? {
         repos.people().confirm_email(&person, email, ask.now)?;
         return Ok(person);

@@ -74,6 +74,7 @@ fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor, secrets: &Secrets) 
     let mut examples = Examples(Vec::new());
     actions::visit(&mut examples);
     let ask = Ask {
+        page: None,
         actor,
         session: None,
         entropy: &WorkerEntropy,

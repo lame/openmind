@@ -28,6 +28,8 @@ pub struct ChallengeData {
     /// The address a code goes to.
     pub sealed: Option<String>,
     pub language: Option<String>,
+    /// The address of our pages where a code is typed, to be named in the email.
+    pub typed_at: Option<String>,
     /// Who got the first step right.
     pub person: Option<Id<Person>>,
     /// Someone who is signed in already, and shows a second factor again.

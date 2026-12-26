@@ -18,6 +18,7 @@ import type { Wish } from '../features/booking/private-page.tsx';
 import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
 import type { Asked } from '../features/consent/consent-page.tsx';
+import type { Asked as AskedForSite } from '../features/for-site/for-site-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
 import type { BooksPlace } from '../features/books/books-page.tsx';
 import type { SalesPlace } from '../features/sales/sales-page.tsx';
@@ -392,6 +393,26 @@ const consent = createRoute({
   },
 });
 
+const ForSite = lazyRouteComponent(
+  () => import('../features/for-site/for-site-page.tsx'),
+  'ForSitePage',
+);
+/** Where a website of the studio sends a person who signs in with more than an emailed code. */
+const forSite = createRoute({
+  getParentRoute: () => root,
+  path: '/sign-in/for-site',
+  validateSearch: (search): AskedForSite => ({
+    site_id: text(search['site_id']),
+    return_to: text(search['return_to']),
+    state: text(search['state']),
+    code_challenge: text(search['code_challenge']),
+    code_challenge_method: text(search['code_challenge_method']),
+  }),
+  component: function ForSiteRoute() {
+    return <ForSite asked={forSite.useSearch()} {...entry} />;
+  },
+});
+
 const Settings = lazyRouteComponent(
   () => import('../features/settings/settings-page.tsx'),
   'SettingsPage',
@@ -713,6 +734,7 @@ const routeTree = root.addChildren([
   proposals,
   proposal,
   consent,
+  forSite,
   settings.addChildren(settingsParts),
   marketing.addChildren(marketingParts),
   stop,

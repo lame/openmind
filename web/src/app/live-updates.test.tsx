@@ -17,6 +17,7 @@ const session = (client: string) => ({
       last_seen_at: '2027-01-01T12:00:00Z',
     },
   ],
+  sites: [],
 });
 
 it('shows what changed elsewhere, without a press', async () => {
