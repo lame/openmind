@@ -28,7 +28,7 @@ const QUICK_TRIES: u32 = 5;
 pub fn run_due(store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     let mut due = Vec::new();
     store.look(&mut |repos| {
-        due = repos.jobs().due(ask.now)?;
+        due = repos.jobs().due(&JobName::INSIDE, ask.now)?;
         Ok(())
     })?;
     let mut soonest = after(ask.now, HOUR);
@@ -38,6 +38,16 @@ pub fn run_due(store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     Ok(soonest)
 }
 
+/// When a job is due next. At once if none ever ran.
+pub fn next_due(store: &dyn Store, now: Timestamp) -> Result<Timestamp, DbFault> {
+    let mut next = None;
+    store.look(&mut |repos| {
+        next = repos.jobs().next_due()?;
+        Ok(())
+    })?;
+    Ok(next.unwrap_or(now))
+}
+
 /// Its work and its next time are kept together.
 fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     let mut next = ask.now;
@@ -45,6 +55,8 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFau
         let more = match job.name {
             JobName::MakeSessions => make_sessions(repos, ask)?,
             JobName::FinishSessions => finish_sessions(repos, ask)?,
+            // Not among those asked for: they wait for others, which no transaction may.
+            JobName::BackUp | JobName::TryBackup => false,
         };
         next = after(ask.now, if more { PAUSE } else { HOUR });
         repos.jobs().went_well(job.name, ask.now, next)?;
@@ -55,14 +67,14 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFau
     };
     let next = after(ask.now, wait(job.faults_in_a_row));
     store.change(&mut |repos| {
-        repos.jobs().failed(job.name, &fault, next)?;
+        repos.jobs().failed(job.name, &fault.to_string(), next)?;
         Ok(Ending::Keep)
     })?;
     Ok(next)
 }
 
 /// One minute, two, four and so on.
-fn wait(faults_before: u32) -> SignedDuration {
+pub(crate) fn wait(faults_before: u32) -> SignedDuration {
     if faults_before >= QUICK_TRIES {
         return DAY;
     }

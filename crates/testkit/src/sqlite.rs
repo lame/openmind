@@ -4,7 +4,7 @@ use rusqlite::types::{Assign, Null, ValueRef};
 use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
 
 use openmind_ports::database::{
-    ConstraintName, Database, DbFault, Row, Sql, SqlValue, check_values, is_safe,
+    ConstraintName, Database, DbFault, Row, Sql, SqlValue, Table, check_values, is_safe,
 };
 
 /// A database in memory. It is gone when this value is dropped.
@@ -115,6 +115,31 @@ impl Sql for Statements {
 
     fn script(&self, sql: &'static str) -> Result<(), DbFault> {
         self.0.execute_batch(sql).map_err(|error| fault(&error))
+    }
+
+    fn each_row(
+        &self,
+        table: &Table,
+        each: &mut dyn FnMut(&str) -> Result<(), DbFault>,
+    ) -> Result<(), DbFault> {
+        let statement = self.0.prepare(&table.read_all());
+        let mut statement = statement.map_err(|error| fault(&error))?;
+        let mut rows = statement.query([]).map_err(|error| fault(&error))?;
+        while let Some(row) = rows.next().map_err(|error| fault(&error))? {
+            each(&Found(row).text("row")?)?;
+        }
+        Ok(())
+    }
+
+    fn fill(&self, table: &Table, rows: &str) -> Result<(), DbFault> {
+        let filled = self.0.execute(&table.fill(), [rows]);
+        filled.map(drop).map_err(|error| fault(&error))
+    }
+
+    fn count(&self, table: &Table) -> Result<u64, DbFault> {
+        let count = self.0.query_row(&table.count(), [], |row| row.get("n"));
+        let count: i64 = count.map_err(|error| fault(&error))?;
+        u64::try_from(count).map_err(|_| DbFault::Corrupt { column: "n" })
     }
 
     fn aside<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self) -> Result<T, E>) -> Result<T, E> {

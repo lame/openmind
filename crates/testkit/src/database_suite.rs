@@ -34,6 +34,7 @@ pub fn cases<D: Database>() -> Vec<(&'static str, Case<D>)> {
         ("a wrong column or type is named", names_a_wrong_column),
         ("a list goes in as one JSON array", takes_a_list),
         ("a failed script leaves nothing", failed_script),
+        ("whole tables come out and go in again", whole_tables),
     ]
 }
 
@@ -43,6 +44,60 @@ CREATE TABLE children (parent TEXT NOT NULL REFERENCES parents) STRICT;
 CREATE INDEX parents_by_amount ON parents (amount);
 CREATE TABLE numbers (n INTEGER) STRICT;
 ";
+
+/// Odd names and texts, a row before its parent, and an index that holds every column.
+fn whole_tables<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let odd = "CREATE TABLE \"order\" (\"group\" TEXT, b INTEGER, PRIMARY KEY (b, \"group\"))
+               STRICT, WITHOUT ROWID;
+               CREATE INDEX backwards ON \"order\" (\"group\", b);
+               INSERT INTO \"order\" VALUES ('z', 1), ('\"a\"', 2), ('é\n', 9007199254740991);
+               INSERT INTO parents VALUES ('ana', 1), ('bo', NULL);
+               INSERT INTO children VALUES ('bo'), ('ana');";
+    let copy = |tx: &D::Tx| {
+        let mut rows = Vec::new();
+        for table in tx.tables()? {
+            tx.each_row(&table, &mut |row| {
+                rows.push((table.name().to_owned(), row.to_owned()));
+                Ok(())
+            })?;
+        }
+        Ok::<_, DbFault>(rows)
+    };
+    let before = settle(db.look(|tx| {
+        tx.script(odd)?;
+        copy(tx)
+    }))?;
+    let wanted = [
+        ("children", r#"["bo"]"#),
+        ("children", r#"["ana"]"#),
+        ("order", r#"["z",1]"#),
+        ("order", r#"["\"a\"",2]"#),
+        ("order", r#"["é\n",9007199254740991]"#),
+        ("parents", r#"["ana",1]"#),
+        ("parents", r#"["bo",null]"#),
+    ];
+    let wanted: Vec<_> = wanted
+        .map(|(name, row)| (name.to_owned(), row.to_owned()))
+        .into();
+    expect("copied", &before, &wanted)?;
+    let after = settle(db.look(|tx| {
+        tx.script(odd)?;
+        tx.script("DELETE FROM children; DELETE FROM parents; DELETE FROM \"order\"")?;
+        tx.script("PRAGMA defer_foreign_keys = ON")?;
+        for table in tx.tables()? {
+            let rows = before.iter().filter(|(name, _)| name == table.name());
+            let rows: Vec<_> = rows.map(|(_, row)| row.as_str()).collect();
+            tx.fill(&table, &format!("[{}]", rows.join(",")))?;
+            let count = u64::try_from(rows.len()).unwrap_or_default();
+            if tx.count(&table)? != count {
+                return Err(DbFault::Unavailable);
+            }
+        }
+        copy(tx)
+    }))?;
+    expect("filled again", &after, &before)
+}
 
 fn set_up<D: Database>(db: &D) -> Outcome {
     settle(db.transact(|tx| tx.script(TABLES)))

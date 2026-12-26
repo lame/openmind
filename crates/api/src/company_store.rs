@@ -9,6 +9,7 @@ use jiff::Timestamp;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_app::action::{Ask, Secrets};
+use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
 use openmind_app::effects::{self, Outside};
 use openmind_app::jobs;
@@ -17,6 +18,7 @@ use openmind_app::marketing::links::FOLDER;
 use openmind_app::sign_in::{Caller, caller};
 use openmind_contract::problem::ProblemCode;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
+use openmind_platform::archive::BucketArchive;
 use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
 use openmind_platform::messages::CloudflareEmail;
@@ -31,6 +33,7 @@ use worker::{
 
 use crate::caller::{Brought, read};
 use crate::files;
+use crate::trial_restore::TrialRoom;
 use crate::{routes, settings};
 
 /// After a failure that has no better time.
@@ -48,6 +51,8 @@ pub struct CompanyStore {
     files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
+    archive: BucketArchive,
+    trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
     /// is there when it wakes was told before it slept.
     told: Cell<i64>,
@@ -75,6 +80,8 @@ impl DurableObject for CompanyStore {
             files: Rc::new(settings::files(&env)),
             outside_sign_in: settings::outside_sign_in(),
             programs: settings::programs(),
+            archive: settings::archive(&env),
+            trial: TrialRoom::of(&env),
         }
     }
 
@@ -104,16 +111,27 @@ impl DurableObject for CompanyStore {
             return self.wake_in(TRY_AGAIN).await;
         };
         // Jobs first, because what they wish for can then go out at once.
-        let later = jobs::run_due(store, &ask(&Caller::JOB, WorkerClock.now(), "", secrets));
-        let next = effects::run_due(self.outside(store, secrets)).await;
-        for (part, went) in [("jobs", &later), ("effects", &next)] {
-            if let Err(fault) = went {
+        let ask = ask(&Caller::JOB, WorkerClock.now(), "", secrets);
+        let jobs = jobs::run_due(store, &ask);
+        let effects = effects::run_due(self.outside(store, secrets)).await;
+        self.tell(store);
+        // Last, because these take long.
+        let tools = Tools {
+            store,
+            copier: store,
+            archive: &self.archive,
+            trial: &self.trial,
+        };
+        let backups = backups::run_due(tools, &ask).await;
+        self.tell(store);
+        let mut soonest = Ok(Timestamp::MAX);
+        for (part, went) in [("jobs", jobs), ("effects", effects), ("backups", backups)] {
+            if let Err(fault) = &went {
                 worker::console_error!("{part}: {fault}");
             }
+            soonest = soonest.and_then(|soonest| Ok(went?.min(soonest)));
         }
-        self.tell(store);
-        self.wake_at(later.and_then(|later| Ok(next?.min(later))))
-            .await
+        self.wake_at(soonest).await
     }
 
     /// Nobody has anything to say here. Without this, the platform would log a fault.
@@ -222,7 +240,9 @@ impl CompanyStore {
         };
         if changes {
             self.tell(store);
-            self.wake_at(effects::due(self.outside(store, secrets)))
+            let effects = effects::due(self.outside(store, secrets));
+            let jobs = jobs::next_due(store, now);
+            self.wake_at(effects.and_then(|effects| Ok(jobs?.min(effects))))
                 .await?;
         }
         response

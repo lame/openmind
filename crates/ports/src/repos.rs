@@ -26,6 +26,7 @@ use openmind_core::outside::Provider;
 use crate::effects::{EffectRepo, Notice};
 
 pub mod agents;
+pub mod backups;
 pub mod books;
 pub mod change_sets;
 pub mod directory;
@@ -45,6 +46,7 @@ pub mod tags;
 pub mod team;
 
 use agents::AgentRepo;
+use backups::BackupRepo;
 use books::BookRepo;
 use change_sets::ChangeSetRepo;
 use directory::DirectoryRepo;
@@ -85,6 +87,7 @@ pub trait Store {
 /// Every repository, for one transaction.
 pub trait Repos {
     fn agents(&self) -> &dyn AgentRepo;
+    fn backups(&self) -> &dyn BackupRepo;
     fn change_sets(&self) -> &dyn ChangeSetRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
@@ -306,6 +309,7 @@ pub enum DomainEvent {
         grant: Id<ApiGrant>,
     },
     ProgramsChanged,
+    BackupsChanged,
     ChangesProposed {
         set: Id<ChangeSet>,
     },
@@ -330,6 +334,7 @@ impl DomainEvent {
             | Self::ClientLevelsChanged
             | Self::TagsChanged
             | Self::ProgramsChanged
+            | Self::BackupsChanged
             | Self::SignInProviderSet { .. }
             | Self::SignInProviderRemoved { .. } => ("company", "company"),
             Self::CustomRoleSaved { role } | Self::CustomRoleArchived { role } => {

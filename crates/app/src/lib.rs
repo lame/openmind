@@ -4,6 +4,7 @@
 pub mod action;
 pub mod actions;
 pub mod agents;
+pub mod backups;
 pub mod before;
 pub mod books;
 pub mod change_sets;

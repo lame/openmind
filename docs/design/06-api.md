@@ -74,7 +74,7 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | Client levels | `GET /client-levels` S people.view · `POST /client-levels/create`, `/rename`, `/order`, `/archive` S company.edit · `POST /client-levels/give`, `/end` S people.edit |
 | Settings | company S company.edit! · connections: start, finish, test, switch on, remove S connections.edit! |
 | Import | runs, mappings, rows, apply, cut over, undo S import.run! |
-| Upkeep | `GET /upkeep/health`, `/upkeep/effects`, `/upkeep/jobs` S upkeep.view · `POST /upkeep/effects/{id}/settle` S upkeep.act! · backups S upkeep.act! |
+| Upkeep | `GET /upkeep/health`, `/upkeep/effects`, `/upkeep/jobs` S upkeep.view · `POST /upkeep/effects/{id}/settle` S upkeep.act! · `GET /upkeep/backups`, `/upkeep/backups/compare` S upkeep.act · `POST /upkeep/backups/make`, `/upkeep/backups/try` S upkeep.act! |
 | Live updates | `GET /live-updates` (WebSocket) C, S · `POST /live-updates/ticket` C, with the phone apps |
 | Webhooks in | `POST /hooks/{connection_id}` checked by signature, outside `/api/v1` |
 
@@ -82,7 +82,7 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 
 | Permission group | Owner | Admin | Manager | Front desk | Instructor | Bookkeeper | Marketer |
 |---|---|---|---|---|---|---|---|
-| Company, connections, roles, import | all | all but owners | | | | | |
+| Company, connections, roles, import, backups | all | all but owners | | | | | |
 | Schedule and offer | all | all | studio | view | own classes | | view |
 | Clients | all | all | studio | studio, no sensitive notes | people in own classes: name, notes for instructors | names on orders | name, email, tags |
 | Desk sales | all | all | studio | studio | | | |

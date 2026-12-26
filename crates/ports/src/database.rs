@@ -114,7 +114,49 @@ pub trait Row {
     }
 }
 
-/// SQL is always `&'static str`, so no statement is ever built from what someone typed.
+/// A whole table, for a copy of everything. Its names come from the database's own list, so they
+/// are those of a migration, and never what someone typed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Table {
+    name: String,
+    columns: Vec<String>,
+    /// The columns that say where a row is kept.
+    order: Vec<String>,
+}
+
+impl Table {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Each row as a JSON array in `row`, in the order they are kept in.
+    pub fn read_all(&self) -> String {
+        let (columns, order, name) = (quoted(&self.columns), quoted(&self.order), &self.name);
+        format!("SELECT json_array({columns}) AS row FROM \"{name}\" ORDER BY {order}")
+    }
+
+    /// Adds the rows of one JSON array of such arrays.
+    pub fn fill(&self) -> String {
+        let (columns, name) = (quoted(&self.columns), &self.name);
+        let values: Vec<_> = (0..self.columns.len())
+            .map(|at| format!("value ->> {at}"))
+            .collect();
+        let values = values.join(", ");
+        format!("INSERT INTO \"{name}\" ({columns}) SELECT {values} FROM json_each(?)")
+    }
+
+    pub fn count(&self) -> String {
+        format!("SELECT count(*) AS n FROM \"{}\"", self.name)
+    }
+}
+
+fn quoted(columns: &[String]) -> String {
+    let columns: Vec<_> = columns.iter().map(|name| format!("\"{name}\"")).collect();
+    columns.join(", ")
+}
+
+/// SQL is always `&'static str`, so no statement is ever built from what someone typed. Only a
+/// [`Table`] writes its own.
 pub trait Sql {
     /// Runs one statement. Answers how many rows it added, changed or removed.
     fn run(&self, sql: &'static str, values: &[SqlValue]) -> Result<u64, DbFault>;
@@ -128,6 +170,44 @@ pub trait Sql {
 
     /// Runs the statements of a migration, one after the other.
     fn script(&self, sql: &'static str) -> Result<(), DbFault>;
+
+    /// Every table of ours, by name. The platform's own begin with `_`.
+    fn tables(&self) -> Result<Vec<Table>, DbFault> {
+        self.rows(
+            "SELECT t.name AS name, json_group_array(c.name) AS columns,
+               CASE t.wr WHEN 0 THEN '[\"rowid\"]' ELSE
+                 json_group_array(c.name ORDER BY c.pk) FILTER (WHERE c.pk > 0)
+               END AS row_order
+             FROM pragma_table_list t JOIN pragma_table_info(t.name) c
+             WHERE t.schema = 'main' AND t.type = 'table' AND t.name NOT GLOB 'sqlite_*'
+               AND t.name NOT GLOB '_*'
+             GROUP BY t.name, t.wr ORDER BY t.name",
+            &[],
+            |row| {
+                let names = |column| {
+                    serde_json::from_str(&row.text(column)?)
+                        .map_err(|_| DbFault::Corrupt { column })
+                };
+                Ok(Table {
+                    name: row.text("name")?,
+                    columns: names("columns")?,
+                    order: names("row_order")?,
+                })
+            },
+        )
+    }
+
+    /// Hands out each row as a JSON array, so the table never stands in memory as a whole.
+    fn each_row(
+        &self,
+        table: &Table,
+        each: &mut dyn FnMut(&str) -> Result<(), DbFault>,
+    ) -> Result<(), DbFault>;
+
+    /// Adds rows: a JSON array of what [`Sql::each_row`] hands out.
+    fn fill(&self, table: &Table, rows: &str) -> Result<(), DbFault>;
+
+    fn count(&self, table: &Table) -> Result<u64, DbFault>;
 
     /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is. For showing
     /// what a change would do, and keeping that.

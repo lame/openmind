@@ -5,10 +5,10 @@ use openmind_ports::database::{DbFault, Sql};
 use openmind_ports::repos::jobs::{JobName, JobRepo, JobRow};
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, number, word};
+use crate::columns::{at, chosen, first, maybe_time, number, word};
 
 impl<S: Sql> JobRepo for SqlRepos<'_, S> {
-    fn due(&self, now: Timestamp) -> Result<Vec<JobRow>, DbFault> {
+    fn due(&self, among: &[JobName], now: Timestamp) -> Result<Vec<JobRow>, DbFault> {
         let waiting = self.0.rows(
             "SELECT job FROM jobs WHERE next_at > ?",
             &[at(now)],
@@ -23,7 +23,7 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
                 })
             })?;
         let mut due = Vec::new();
-        for name in JobName::ALL {
+        for &name in among {
             let known = faults.iter().find(|row| row.name == name);
             let row = known.copied().unwrap_or(JobRow {
                 name,
@@ -49,14 +49,37 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn failed(&self, job: JobName, fault: &DbFault, next: Timestamp) -> Result<(), DbFault> {
+    fn failed(&self, job: JobName, fault: &str, next: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO jobs (job, next_at, last_fault_json, faults_in_a_row)
              VALUES (?1, ?2, json_quote(?3), 1)
              ON CONFLICT DO UPDATE SET next_at = ?2, last_fault_json = json_quote(?3),
                faults_in_a_row = faults_in_a_row + 1",
-            &[word(&job)?, at(next), fault.to_string().as_str().into()],
+            &[word(&job)?, at(next), fault.into()],
         )?;
         Ok(())
+    }
+
+    fn hurry(&self, job: JobName, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO jobs (job, next_at) VALUES (?1, ?2)
+             ON CONFLICT DO UPDATE SET next_at = ?2",
+            &[word(&job)?, at(now)],
+        )?;
+        Ok(())
+    }
+
+    fn next_due(&self) -> Result<Option<Timestamp>, DbFault> {
+        let next = "SELECT min(next_at) AS next_at FROM jobs";
+        let found = self.0.rows(next, &[], |row| maybe_time(row, "next_at"))?;
+        Ok(first(found).flatten())
+    }
+
+    fn is_failing(&self, job: JobName) -> Result<bool, DbFault> {
+        let failing = "SELECT job FROM jobs WHERE job = ? AND faults_in_a_row > 0";
+        let found = self
+            .0
+            .rows(failing, &[word(&job)?], |row| row.text("job"))?;
+        Ok(!found.is_empty())
     }
 }

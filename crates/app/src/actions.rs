@@ -50,6 +50,7 @@ use openmind_contract::sign_in::{
 };
 use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
+use openmind_contract::upkeep::{MakeBackup, TryBackup};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Repos, Store};
 use schemars::JsonSchema;
@@ -57,6 +58,7 @@ use serde::Serialize;
 
 use crate::action::{Ask, Command, Facts, Query, SessionChange, Stop};
 use crate::agents::{ListGrants, ListPrograms};
+use crate::backups::{CompareBackup, ListBackups};
 use crate::books::GetMoneyStatement;
 use crate::company::{GetCompany, GetInstance};
 use crate::instructors::ListInstructors;
@@ -93,6 +95,14 @@ pub fn visit(visitor: &mut impl Visit) {
     schedule(visitor);
     change_sets(visitor);
     agents(visitor);
+    upkeep(visitor);
+}
+
+fn upkeep(visitor: &mut impl Visit) {
+    visitor.query::<ListBackups>();
+    visitor.query::<CompareBackup>();
+    visitor.command::<MakeBackup>();
+    visitor.command::<TryBackup>();
 }
 
 fn agents(visitor: &mut impl Visit) {

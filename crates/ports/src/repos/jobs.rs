@@ -12,10 +12,16 @@ pub enum JobName {
     MakeSessions,
     /// Marks the sessions that are over.
     FinishSessions,
+    /// Copies the whole database to the bucket.
+    BackUp,
+    /// Restores the newest backup in an empty database, to see that it works.
+    TryBackup,
 }
 
 impl JobName {
-    pub const ALL: [Self; 2] = [Self::MakeSessions, Self::FinishSessions];
+    /// Those that need nothing but our own database.
+    pub const INSIDE: [Self; 2] = [Self::MakeSessions, Self::FinishSessions];
+    pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,8 +31,13 @@ pub struct JobRow {
 }
 
 pub trait JobRepo {
-    /// Those whose time has come. One that never ran is due at once.
-    fn due(&self, now: Timestamp) -> Result<Vec<JobRow>, DbFault>;
+    /// Those of these whose time has come. One that never ran is due at once.
+    fn due(&self, among: &[JobName], now: Timestamp) -> Result<Vec<JobRow>, DbFault>;
+    /// Makes one due at once.
+    fn hurry(&self, job: JobName, now: Timestamp) -> Result<(), DbFault>;
+    /// When the next one is due. `None` before any ran.
+    fn next_due(&self) -> Result<Option<Timestamp>, DbFault>;
+    fn is_failing(&self, job: JobName) -> Result<bool, DbFault>;
     fn went_well(&self, job: JobName, now: Timestamp, next: Timestamp) -> Result<(), DbFault>;
-    fn failed(&self, job: JobName, fault: &DbFault, next: Timestamp) -> Result<(), DbFault>;
+    fn failed(&self, job: JobName, fault: &str, next: Timestamp) -> Result<(), DbFault>;
 }

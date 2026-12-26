@@ -2,7 +2,7 @@
 //! as on rusqlite.
 
 use openmind_ports::database::{
-    ConstraintName, Database, DbFault, Row, Sql, SqlValue, check_values,
+    ConstraintName, Database, DbFault, Row, Sql, SqlValue, Table, check_values,
 };
 use worker::{SqlCursor, SqlStorage, SqlStorageValue, State, Storage};
 
@@ -79,7 +79,7 @@ impl Database for DurableDatabase {
 }
 
 impl Statements {
-    fn start(&self, sql: &'static str, values: &[SqlValue]) -> Result<SqlCursor, DbFault> {
+    fn start(&self, sql: &str, values: &[SqlValue]) -> Result<SqlCursor, DbFault> {
         check_values(values)?;
         let values: Vec<SqlStorageValue> = values.iter().map(bound).collect();
         self.sql.exec(sql, values).map_err(|error| fault(&error))
@@ -125,6 +125,33 @@ impl Sql for Statements {
 
     fn script(&self, sql: &'static str) -> Result<(), DbFault> {
         self.start(sql, &[]).map(drop)
+    }
+
+    fn each_row(
+        &self,
+        table: &Table,
+        each: &mut dyn FnMut(&str) -> Result<(), DbFault>,
+    ) -> Result<(), DbFault> {
+        for row in self.start(&table.read_all(), &[])?.raw() {
+            match row.map_err(|error| fault(&error))?.as_slice() {
+                [SqlStorageValue::String(row)] => each(row)?,
+                _ => return Err(DbFault::Corrupt { column: "row" }),
+            }
+        }
+        Ok(())
+    }
+
+    fn fill(&self, table: &Table, rows: &str) -> Result<(), DbFault> {
+        self.start(&table.fill(), &[rows.into()]).map(drop)
+    }
+
+    fn count(&self, table: &Table) -> Result<u64, DbFault> {
+        let count = self.start(&table.count(), &[])?.raw().next();
+        match count.transpose().map_err(|error| fault(&error))?.as_deref() {
+            Some([SqlStorageValue::Integer(count)]) => u64::try_from(*count).ok(),
+            _ => None,
+        }
+        .ok_or(DbFault::Corrupt { column: "n" })
     }
 
     fn aside<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self) -> Result<T, E>) -> Result<T, E> {

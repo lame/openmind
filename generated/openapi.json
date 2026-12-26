@@ -502,6 +502,104 @@
         ],
         "type": "object"
       },
+      "BackupComparison": {
+        "description": "What a restore would bring back.",
+        "properties": {
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/TableThenAndNow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tables"
+        ],
+        "type": "object"
+      },
+      "BackupInfo": {
+        "properties": {
+          "backup_id": {
+            "pattern": "^bak_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "made_at": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BackupState"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrialState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tried_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "backup_id",
+          "state",
+          "made_at",
+          "size_bytes"
+        ],
+        "type": "object"
+      },
+      "BackupState": {
+        "oneOf": [
+          {
+            "enum": [
+              "copying",
+              "failed"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "checked",
+            "description": "It was read back, and nothing was missing.",
+            "type": "string"
+          },
+          {
+            "const": "expired",
+            "description": "Removed, because it was too old.",
+            "type": "string"
+          }
+        ]
+      },
+      "Backups": {
+        "properties": {
+          "is_failing": {
+            "description": "The last try failed. The next one comes by itself.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/BackupInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "is_failing"
+        ],
+        "type": "object"
+      },
       "Brand": {
         "description": "How the company looks. Everything may be missing: the app has its own look.",
         "properties": {
@@ -3447,6 +3545,11 @@
         ],
         "type": "object"
       },
+      "MakeBackup": {
+        "additionalProperties": false,
+        "description": "Makes a backup now, and not only tonight.",
+        "type": "object"
+      },
       "MakeMainContact": {
         "additionalProperties": false,
         "description": "Messages go to it from now on.",
@@ -4457,21 +4560,30 @@
       },
       "Permission": {
         "description": "What a role can hold. Each one comes with the first command that needs it.",
-        "enum": [
-          "company.edit",
-          "connections.edit",
-          "roles.edit",
-          "schedule.view",
-          "schedule.edit",
-          "offer.edit",
-          "people.view",
-          "people.edit",
-          "money.view",
-          "money.edit",
-          "marketing.edit",
-          "marketing.approve"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "company.edit",
+              "connections.edit",
+              "roles.edit",
+              "schedule.view",
+              "schedule.edit",
+              "offer.edit",
+              "people.view",
+              "people.edit",
+              "money.view",
+              "money.edit",
+              "marketing.edit",
+              "marketing.approve"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "upkeep.act",
+            "description": "Backups.",
+            "type": "string"
+          }
+        ]
       },
       "PersonCreated": {
         "properties": {
@@ -7218,6 +7330,30 @@
         ],
         "type": "object"
       },
+      "TableThenAndNow": {
+        "properties": {
+          "rows_now": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rows_then": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "table": {
+            "description": "Such as `people`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "rows_then",
+          "rows_now"
+        ],
+        "type": "object"
+      },
       "TagCreated": {
         "properties": {
           "tag_id": {
@@ -7387,6 +7523,41 @@
             "type": "object"
           }
         ]
+      },
+      "TrialState": {
+        "description": "A restore in an empty database of its own. The company's own data stays as it is.",
+        "oneOf": [
+          {
+            "enum": [
+              "different"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "asked",
+            "description": "It is on its way.",
+            "type": "string"
+          },
+          {
+            "const": "equal",
+            "description": "What came out is what went in.",
+            "type": "string"
+          }
+        ]
+      },
+      "TryBackup": {
+        "additionalProperties": false,
+        "description": "Restores a backup in an empty database of its own, to see that it works.",
+        "properties": {
+          "backup_id": {
+            "pattern": "^bak_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "backup_id"
+        ],
+        "type": "object"
       },
       "UntagPerson": {
         "additionalProperties": false,
@@ -15545,6 +15716,183 @@
           }
         },
         "summary": "Take a role away"
+      }
+    },
+    "/api/v1/upkeep/backups": {
+      "get": {
+        "description": "The copies of the company's data, and whether a restore of them was tried.",
+        "operationId": "list_backups",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backups"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The backups"
+      }
+    },
+    "/api/v1/upkeep/backups/compare": {
+      "get": {
+        "description": "How much a backup holds of each thing, and how much there is now.",
+        "operationId": "compare_backup",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "backup_id",
+            "required": true,
+            "schema": {
+              "pattern": "^bak_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupComparison"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A backup beside today"
+      }
+    },
+    "/api/v1/upkeep/backups/make": {
+      "post": {
+        "description": "Copies all of the company's data now, and not only tonight.",
+        "operationId": "make_backup",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/MakeBackup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a backup now"
+      }
+    },
+    "/api/v1/upkeep/backups/try": {
+      "post": {
+        "description": "Restores a backup in an empty database of its own, to see that it works. The company's own data stays as it is.",
+        "operationId": "try_backup",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "backup_id": "bak_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TryBackup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Try a backup"
       }
     }
   }
