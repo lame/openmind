@@ -4909,6 +4909,28 @@
         ],
         "type": "object"
       },
+      "Compared": {
+        "properties": {
+          "measure": {
+            "$ref": "#/components/schemas/Measure"
+          },
+          "ours": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "theirs": {
+            "description": "By the files of the old system, without what is over.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "measure",
+          "theirs",
+          "ours"
+        ],
+        "type": "object"
+      },
       "ConfirmAuthenticator": {
         "additionalProperties": false,
         "properties": {
@@ -5064,6 +5086,35 @@
             "type": "object"
           }
         ]
+      },
+      "Count": {
+        "description": "How many of a part have a verdict.",
+        "properties": {
+          "part": {
+            "$ref": "#/components/schemas/ImportPart"
+          },
+          "rows": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "troubled": {
+            "description": "How many of them have something that a person should look at.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "part",
+          "verdict",
+          "rows",
+          "troubled"
+        ],
+        "type": "object"
       },
       "CountCash": {
         "additionalProperties": false,
@@ -6516,6 +6567,37 @@
         ],
         "type": "object"
       },
+      "CutOver": {
+        "additionalProperties": false,
+        "description": "The studio changes over: from now on it runs here. It cannot be undone.",
+        "properties": {
+          "autopay_off_on": {
+            "default": null,
+            "description": "Since when the old system charges nobody. Needed when there are memberships.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "note": {
+            "default": null,
+            "description": "Why what differs or did not come over may stay so. Needed when there is any.",
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "import_id"
+        ],
+        "type": "object"
+      },
       "Day": {
         "enum": [
           "monday",
@@ -6525,6 +6607,14 @@
           "friday",
           "saturday",
           "sunday"
+        ],
+        "type": "string"
+      },
+      "DayOrder": {
+        "description": "What comes first in a day of three numbers.",
+        "enum": [
+          "month_first",
+          "day_first"
         ],
         "type": "string"
       },
@@ -6550,6 +6640,29 @@
           "experiment_id",
           "winner_id",
           "version"
+        ],
+        "type": "object"
+      },
+      "DecideImportNames": {
+        "additionalProperties": false,
+        "description": "Says what names of the old system stand for here.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/DecidedName"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "import_id",
+          "names"
         ],
         "type": "object"
       },
@@ -6582,6 +6695,42 @@
           "version"
         ],
         "type": "object"
+      },
+      "DecidedName": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/NameDecision"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NameKind"
+          },
+          "our_id": {
+            "default": null,
+            "description": "Which one of ours, if it is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plain": {
+            "description": "As the import wrote it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "plain",
+          "decision"
+        ],
+        "type": "object"
+      },
+      "DecimalSign": {
+        "enum": [
+          "point",
+          "comma"
+        ],
+        "type": "string"
       },
       "Delivery": {
         "description": "Where people take part.",
@@ -7589,6 +7738,97 @@
           "items"
         ],
         "type": "object"
+      },
+      "Field": {
+        "description": "What a column can hold.",
+        "oneOf": [
+          {
+            "enum": [
+              "given_name",
+              "family_name",
+              "email",
+              "phone",
+              "born_on",
+              "tags",
+              "last_visit_on",
+              "pass_id",
+              "visits_left",
+              "visits_total",
+              "bought_on",
+              "starts_on",
+              "expires_on",
+              "membership_id",
+              "next_bill_on",
+              "committed_until",
+              "ends_on",
+              "membership_state",
+              "frozen_until",
+              "amount",
+              "gift_code",
+              "session_id",
+              "service",
+              "staff",
+              "day",
+              "time",
+              "end_time",
+              "minutes",
+              "capacity",
+              "room",
+              "booking_id",
+              "booking_state",
+              "sale_id",
+              "description",
+              "paid_with",
+              "total"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "person_id",
+            "description": "The number or code that the other system knows a client by.",
+            "type": "string"
+          },
+          {
+            "const": "full_name",
+            "description": "Both names in one column.",
+            "type": "string"
+          },
+          {
+            "const": "marketing",
+            "description": "Whether they agreed to get news.",
+            "type": "string"
+          },
+          {
+            "const": "product",
+            "description": "What the pass or membership is called.",
+            "type": "string"
+          },
+          {
+            "const": "price",
+            "description": "What was paid for it.",
+            "type": "string"
+          },
+          {
+            "const": "value_left",
+            "description": "The money that is still to be earned.",
+            "type": "string"
+          },
+          {
+            "const": "billed_every",
+            "description": "How often it is billed.",
+            "type": "string"
+          },
+          {
+            "const": "waitlist_place",
+            "description": "Their place in line.",
+            "type": "string"
+          },
+          {
+            "const": "card_customer",
+            "description": "The client at Stripe, such as `cus_1`.",
+            "type": "string"
+          }
+        ]
       },
       "FieldCode": {
         "oneOf": [
@@ -9992,6 +10232,491 @@
         ],
         "type": "object"
       },
+      "ImportBusy": {
+        "description": "What the import does now, in the background.",
+        "enum": [
+          "reading",
+          "checking",
+          "applying",
+          "switching",
+          "undoing"
+        ],
+        "type": "string"
+      },
+      "ImportChoice": {
+        "description": "One of ours that a name of the old system can stand for.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/NameKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "our_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "our_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ImportField": {
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/Field"
+          },
+          "wanted": {
+            "$ref": "#/components/schemas/Wanted"
+          }
+        },
+        "required": [
+          "field",
+          "wanted"
+        ],
+        "type": "object"
+      },
+      "ImportFileInfo": {
+        "properties": {
+          "complete": {
+            "description": "Whether all of it is here.",
+            "type": "boolean"
+          },
+          "file_id": {
+            "pattern": "^fil_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "fits": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "description": "The columns that would fit, for each thing that it could be about. Some that are needed may lack.",
+            "type": "object"
+          },
+          "headers": {
+            "description": "The names of its columns.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As a person confirmed it."
+          },
+          "likely": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it seems to be about."
+          },
+          "name": {
+            "type": "string"
+          },
+          "read": {
+            "description": "Whether it was read.",
+            "type": "boolean"
+          },
+          "rows_read": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sample": {
+            "description": "Its first rows.",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "file_id",
+          "name",
+          "rows_read",
+          "complete",
+          "read",
+          "headers",
+          "sample",
+          "fits"
+        ],
+        "type": "object"
+      },
+      "ImportFileStarted": {
+        "properties": {
+          "file_id": {
+            "pattern": "^fil_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "part_bytes": {
+            "description": "How long each part is, but for the last one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "parts": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_id",
+          "part_bytes",
+          "parts"
+        ],
+        "type": "object"
+      },
+      "ImportInfo": {
+        "properties": {
+          "bills_wait": {
+            "description": "Whether the first bills of the memberships wait for a person.",
+            "type": "boolean"
+          },
+          "busy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportBusy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`None`: it waits for a person."
+          },
+          "choices": {
+            "description": "What they can stand for here.",
+            "items": {
+              "$ref": "#/components/schemas/ImportChoice"
+            },
+            "type": "array"
+          },
+          "compared": {
+            "description": "What the old system says and what is here. Empty while it is busy.",
+            "items": {
+              "$ref": "#/components/schemas/Compared"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "description": "Empty while it is busy.",
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "description": "What the amounts are in, such as `USD`.",
+            "type": "string"
+          },
+          "fault": {
+            "description": "Why the work stands still. It is tried again by itself.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ImportFileInfo"
+            },
+            "type": "array"
+          },
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "names": {
+            "description": "Those of the rows that were read.",
+            "items": {
+              "$ref": "#/components/schemas/ImportName"
+            },
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ImportSource"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ImportState"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "visits_taken_when_booked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "import_id",
+          "studio_id",
+          "source",
+          "state",
+          "visits_taken_when_booked",
+          "files",
+          "names",
+          "choices",
+          "counts",
+          "compared",
+          "currency",
+          "bills_wait"
+        ],
+        "type": "object"
+      },
+      "ImportName": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/NameDecision"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NameKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "our_id": {
+            "description": "Which one of ours it is, or seems to be while it is open.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plain": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "plain",
+          "name",
+          "decision"
+        ],
+        "type": "object"
+      },
+      "ImportPart": {
+        "description": "What a file can be about. In this order they are brought over, because each needs those before.",
+        "oneOf": [
+          {
+            "enum": [
+              "people",
+              "credit",
+              "gift_cards",
+              "passes",
+              "memberships",
+              "sessions",
+              "bookings",
+              "past_visits",
+              "past_sales",
+              "saved_cards"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "appointments",
+            "description": "Private sessions to come: the time and the client in one row.",
+            "type": "string"
+          }
+        ]
+      },
+      "ImportRowInfo": {
+        "properties": {
+          "outside_id": {
+            "description": "What the other system calls it.",
+            "type": "string"
+          },
+          "said": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What it says, by field.",
+            "type": "object"
+          },
+          "troubles": {
+            "items": {
+              "$ref": "#/components/schemas/Trouble"
+            },
+            "type": "array"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "outside_id",
+          "verdict",
+          "said",
+          "troubles"
+        ],
+        "type": "object"
+      },
+      "ImportRows": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRowInfo"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ImportSource": {
+        "description": "The system that a studio leaves.",
+        "oneOf": [
+          {
+            "enum": [
+              "mindbody",
+              "arketa"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "csv",
+            "description": "Any other, by our own templates.",
+            "type": "string"
+          },
+          {
+            "const": "openmind",
+            "description": "Another instance of Openmind.",
+            "type": "string"
+          }
+        ]
+      },
+      "ImportStarted": {
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id"
+        ],
+        "type": "object"
+      },
+      "ImportState": {
+        "oneOf": [
+          {
+            "enum": [
+              "undone"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "open",
+            "description": "Nothing of it is in the studio's own data.",
+            "type": "string"
+          },
+          {
+            "const": "applied",
+            "description": "It is, and the old system still runs the studio.",
+            "type": "string"
+          },
+          {
+            "const": "moved",
+            "description": "The studio runs on Openmind.",
+            "type": "string"
+          }
+        ]
+      },
+      "ImportTemplate": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ImportField"
+            },
+            "type": "array"
+          },
+          "part": {
+            "$ref": "#/components/schemas/ImportPart"
+          }
+        },
+        "required": [
+          "part",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "ImportView": {
+        "properties": {
+          "import": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "templates": {
+            "description": "What a file about each thing can say. The names are those of our own templates.",
+            "items": {
+              "$ref": "#/components/schemas/ImportTemplate"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "templates"
+        ],
+        "type": "object"
+      },
+      "ImportWork": {
+        "oneOf": [
+          {
+            "const": "read",
+            "description": "Reads the new files and finds out what will become of each row. Changes nothing yet. A file\nabout something replaces all that earlier files said about it.",
+            "type": "string"
+          },
+          {
+            "const": "apply",
+            "description": "Brings over what was read. Nobody is charged or told anything.",
+            "type": "string"
+          },
+          {
+            "const": "undo",
+            "description": "Removes all that the import made.",
+            "type": "string"
+          },
+          {
+            "const": "start_billing",
+            "description": "After the move: lets the first bills of the memberships go out.",
+            "type": "string"
+          }
+        ]
+      },
       "Income": {
         "description": "What sales brought in and what stayed, without tax and tips. What went back as credit stayed. What\nwas paid from a gift card or with credit came in before, so it does not count again.",
         "properties": {
@@ -10342,6 +11067,33 @@
             "type": "string"
           }
         ]
+      },
+      "Layout": {
+        "additionalProperties": false,
+        "description": "What a file is about, as a person confirmed it.",
+        "properties": {
+          "columns": {
+            "additionalProperties": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "Which column holds what, from 0.",
+            "type": "object"
+          },
+          "part": {
+            "$ref": "#/components/schemas/ImportPart"
+          },
+          "writing": {
+            "$ref": "#/components/schemas/Writing"
+          }
+        },
+        "required": [
+          "part",
+          "columns",
+          "writing"
+        ],
+        "type": "object"
       },
       "LeaveCheckout": {
         "additionalProperties": false,
@@ -10914,6 +11666,31 @@
           "strong"
         ],
         "type": "object"
+      },
+      "Measure": {
+        "description": "Something that must be the same on both sides before the switch.",
+        "oneOf": [
+          {
+            "enum": [
+              "people",
+              "gift_cards",
+              "pass_visits",
+              "memberships",
+              "bookings"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "credit",
+            "description": "In cents.",
+            "type": "string"
+          },
+          {
+            "const": "next_bills",
+            "description": "The sum of the next bills.",
+            "type": "string"
+          }
+        ]
       },
       "MediaInfo": {
         "properties": {
@@ -11712,6 +12489,55 @@
           "items"
         ],
         "type": "object"
+      },
+      "NameDecision": {
+        "description": "What a person decided about an outside name.",
+        "oneOf": [
+          {
+            "const": "open",
+            "description": "Nobody looked at it yet.",
+            "type": "string"
+          },
+          {
+            "const": "ours",
+            "description": "It is one of ours.",
+            "type": "string"
+          },
+          {
+            "const": "create",
+            "description": "A new one is made for it.",
+            "type": "string"
+          },
+          {
+            "const": "leave_out",
+            "description": "Its rows are left out.",
+            "type": "string"
+          }
+        ]
+      },
+      "NameKind": {
+        "description": "What an outside name stands for here.",
+        "oneOf": [
+          {
+            "enum": [
+              "service",
+              "staff",
+              "room",
+              "membership"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "pass",
+            "description": "A pass of some visits.",
+            "type": "string"
+          },
+          {
+            "const": "appointment",
+            "description": "A kind of private session.",
+            "type": "string"
+          }
+        ]
       },
       "NamedRole": {
         "properties": {
@@ -13518,6 +14344,65 @@
           "email",
           "password",
           "client"
+        ],
+        "type": "object"
+      },
+      "PastOutcome": {
+        "description": "How a visit of before the move ended.",
+        "oneOf": [
+          {
+            "enum": [
+              "attended",
+              "no_show",
+              "late_cancelled",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "The old system did not say.",
+            "type": "string"
+          }
+        ]
+      },
+      "PastVisit": {
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "instructor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/PastOutcome"
+          },
+          "service": {
+            "description": "What the old system called the class.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "service",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "PastVisits": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PastVisit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -17587,6 +18472,32 @@
         ],
         "type": "object"
       },
+      "RunImport": {
+        "additionalProperties": false,
+        "description": "The next piece of work of an import. It is done in the background.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "visits_taken_when_booked": {
+            "default": null,
+            "description": "Whether the old system takes a visit off a pass when a class is booked, and not when it is\nover. Leave it out to keep what was said before.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "work": {
+            "$ref": "#/components/schemas/ImportWork"
+          }
+        },
+        "required": [
+          "import_id",
+          "work"
+        ],
+        "type": "object"
+      },
       "RunState": {
         "oneOf": [
           {
@@ -18863,6 +19774,31 @@
           "studio_id",
           "person_id",
           "limits"
+        ],
+        "type": "object"
+      },
+      "SetImportFile": {
+        "additionalProperties": false,
+        "description": "Says what a file is about and which column holds what, or takes the file away.",
+        "properties": {
+          "file_id": {
+            "pattern": "^fil_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Without it, the file is taken away."
+          }
+        },
+        "required": [
+          "file_id"
         ],
         "type": "object"
       },
@@ -20334,6 +21270,52 @@
         "required": [
           "experiment_id",
           "version"
+        ],
+        "type": "object"
+      },
+      "StartImport": {
+        "additionalProperties": false,
+        "description": "Begins to bring a studio over. A merchant can do it once, before it is live.",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ImportSource"
+          },
+          "studio_id": {
+            "description": "Where the classes of the old system are held. Its merchant gets the money.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "source"
+        ],
+        "type": "object"
+      },
+      "StartImportFile": {
+        "additionalProperties": false,
+        "description": "Begins to take in a CSV file. Its bytes follow in parts, one after the other.",
+        "properties": {
+          "bytes": {
+            "format": "uint32",
+            "maximum": 2000000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id",
+          "name",
+          "bytes"
         ],
         "type": "object"
       },
@@ -22013,6 +22995,68 @@
           }
         ]
       },
+      "Trouble": {
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/Field"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TroubleKind"
+          }
+        },
+        "required": [
+          "kind",
+          "field"
+        ],
+        "type": "object"
+      },
+      "TroubleKind": {
+        "description": "Why a row, or a part of it, cannot come over.",
+        "oneOf": [
+          {
+            "enum": [
+              "missing",
+              "unreadable"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "It names a person, class or pass that no file has.",
+            "type": "string"
+          },
+          {
+            "const": "conflict",
+            "description": "Two rows say different things about the same.",
+            "type": "string"
+          },
+          {
+            "const": "repeated",
+            "description": "The files have it twice, and not in the same words. The first one counts.",
+            "type": "string"
+          },
+          {
+            "const": "changed_here",
+            "description": "Staff changed it here too, so ours stays.",
+            "type": "string"
+          },
+          {
+            "const": "not_supported",
+            "description": "We have nothing like it.",
+            "type": "string"
+          },
+          {
+            "const": "assumed",
+            "description": "The old system does not say, so we chose. The report lists it.",
+            "type": "string"
+          },
+          {
+            "const": "owed",
+            "description": "Money is owed for it in the old system, so a person has to look at it.",
+            "type": "string"
+          }
+        ]
+      },
       "TryBackup": {
         "additionalProperties": false,
         "description": "Restores a backup in an empty database of its own, to see that it works.",
@@ -22514,6 +23558,49 @@
         ],
         "type": "object"
       },
+      "Verdict": {
+        "description": "What will become of a row.",
+        "oneOf": [
+          {
+            "enum": [
+              "create",
+              "same",
+              "problem"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "unchecked",
+            "description": "Not looked at since it was read.",
+            "type": "string"
+          },
+          {
+            "const": "link",
+            "description": "We have it already, such as a client who signed up here.",
+            "type": "string"
+          },
+          {
+            "const": "update",
+            "description": "Brought over before, and changed since.",
+            "type": "string"
+          },
+          {
+            "const": "gone",
+            "description": "It was there at an earlier reading and is not any more.",
+            "type": "string"
+          },
+          {
+            "const": "left_out",
+            "description": "A person decided to leave it out.",
+            "type": "string"
+          },
+          {
+            "const": "over",
+            "description": "It is over or used up, so there is nothing to bring over.",
+            "type": "string"
+          }
+        ]
+      },
       "VersionChance": {
         "properties": {
           "best_bps": {
@@ -22838,6 +23925,23 @@
         ],
         "type": "object"
       },
+      "Wanted": {
+        "description": "Whether a file about something is of any use without a column.",
+        "oneOf": [
+          {
+            "enum": [
+              "needed",
+              "optional"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "one_of",
+            "description": "One of these is enough.",
+            "type": "string"
+          }
+        ]
+      },
       "Way": {
         "description": "How a client gets a time.",
         "oneOf": [
@@ -22991,6 +24095,31 @@
             "type": "string"
           }
         ]
+      },
+      "Writing": {
+        "additionalProperties": false,
+        "description": "How a file writes what can be read in two ways.",
+        "properties": {
+          "country_code": {
+            "description": "For phone numbers without one, such as `1`. `None`: such numbers are left out.",
+            "maxLength": 3,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "days": {
+            "$ref": "#/components/schemas/DayOrder"
+          },
+          "decimals": {
+            "$ref": "#/components/schemas/DecimalSign"
+          }
+        },
+        "required": [
+          "days",
+          "decimals"
+        ],
+        "type": "object"
       }
     }
   },
@@ -30738,6 +31867,458 @@
         "summary": "Use a gift card"
       }
     },
+    "/api/v1/imports/cut-over": {
+      "post": {
+        "description": "From now on the studio runs here: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.",
+        "operationId": "cut_over",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "autopay_off_on": null,
+                "import_id": "imp_00000000010000000000000000",
+                "note": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CutOver"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change over"
+      }
+    },
+    "/api/v1/imports/files/set": {
+      "post": {
+        "description": "Says what the rows of a file are, which column holds what, and how days and amounts are written. Without that, the file is taken away.",
+        "operationId": "set_import_file",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "file_id": "fil_00000000010000000000000000",
+                "layout": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetImportFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say what a file is about"
+      }
+    },
+    "/api/v1/imports/files/start": {
+      "post": {
+        "description": "Begins to take in a CSV file. Says in how many parts to send it, one after the other.",
+        "operationId": "start_import_file",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "bytes": 4000000,
+                "import_id": "imp_00000000010000000000000000",
+                "name": "clients.csv"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartImportFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportFileStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a file to an import"
+      }
+    },
+    "/api/v1/imports/names": {
+      "post": {
+        "description": "Says which service, person, room, pass or membership of yours each name of the old system means, whether to make a new one, or to leave its rows out. Then the rows are looked at again.",
+        "operationId": "decide_import_names",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000",
+                "names": [
+                  {
+                    "decision": "create",
+                    "kind": "pass",
+                    "our_id": null,
+                    "plain": "10 class pass"
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DecideImportNames"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say what the old names stand for"
+      }
+    },
+    "/api/v1/imports/one": {
+      "get": {
+        "description": "The files that were brought, what the names of the old system stand for, what will become of the rows, and what both systems say.",
+        "operationId": "get_import",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Needed only when there is more than one.",
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportView"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How far an import is"
+      }
+    },
+    "/api/v1/imports/rows": {
+      "get": {
+        "description": "Rows of an import that cannot come over, or not all of it, and why.",
+        "operationId": "list_import_rows",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "`next` of the page before.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "pattern": "^imp_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ImportPart"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRows"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The rows to look at"
+      }
+    },
+    "/api/v1/imports/run": {
+      "post": {
+        "description": "Reads the new files, brings over what was read, takes all of it back, or lets the first bills go out after the move. It is done in the background.",
+        "operationId": "run_import",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000",
+                "visits_taken_when_booked": null,
+                "work": "read"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RunImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Go on with an import"
+      }
+    },
+    "/api/v1/imports/start": {
+      "post": {
+        "description": "Begins to bring clients, passes, memberships and bookings over from another system. Nothing of the studio changes until it is applied, and until the move all of it can be undone.",
+        "operationId": "start_import",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "source": "csv",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Bring a studio over"
+      }
+    },
     "/api/v1/instructors": {
       "get": {
         "description": "The instructors that the company shows, in its order.",
@@ -37913,6 +39494,46 @@
           }
         },
         "summary": "The passes of a client"
+      }
+    },
+    "/api/v1/people/past-visits": {
+      "get": {
+        "description": "What one person did in the system that the studio used before, the newest first.",
+        "operationId": "list_past_visits",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastVisits"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The visits from before the move"
       }
     },
     "/api/v1/people/places": {

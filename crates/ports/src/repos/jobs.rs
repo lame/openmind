@@ -46,12 +46,14 @@ pub enum JobName {
     ReadBalances,
     /// Counts what the books should say in another way.
     CheckBooks,
+    /// Brings a studio over from another system, piece by piece.
+    BringOver,
     /// Makes the changes to flags whose time has come.
     ChangeFlags,
 }
 
 impl JobName {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -72,6 +74,7 @@ impl JobName {
         Self::ChangeFlags,
         Self::BackUp,
         Self::TryBackup,
+        Self::BringOver,
     ];
     /// Those that need nothing but our own database.
     pub const INSIDE: [Self; 18] = [
@@ -94,6 +97,8 @@ impl JobName {
         Self::CheckBooks,
         Self::ChangeFlags,
     ];
+    /// It reads files, which no transaction may wait for.
+    pub const IMPORTS: [Self; 1] = [Self::BringOver];
     pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }
 

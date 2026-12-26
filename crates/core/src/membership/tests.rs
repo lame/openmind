@@ -28,6 +28,19 @@ fn starts(rhythm: Rhythm, mut from: Date, count: usize) -> Vec<String> {
     found
 }
 
+proptest! {
+    #[test]
+    fn the_period_before_a_billing_day_is_the_one_that_ends_there(
+        day in 0_i32..1_500, count in 1_u8..13, is_weeks: bool,
+    ) {
+        let start = date(2026, 1, 1).saturating_add(jiff::Span::new().days(day));
+        let every = if is_weeks { weeks(count) } else { months(count) };
+        let rhythm = Rhythm::from_day(every, start);
+        let first = rhythm.period(start);
+        prop_assert_eq!(rhythm.before(first.until), first);
+    }
+}
+
 #[test]
 fn the_31st_is_the_last_day_of_a_short_month_and_comes_back() {
     let start = date(2027, 12, 31);

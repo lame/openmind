@@ -25,11 +25,11 @@ use openmind_ports::service::Written;
 
 use super::makes;
 use super::media::{info, note, outcome, same_as};
-use super::parts::Parts;
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::actions::Outcome;
 use crate::effects::delete;
 use crate::form::{Form, LONGEST_NAME};
+use crate::parts::Parts;
 use crate::run::allow;
 
 /// Where the parts of a clip come in. They are no JSON, so this is no action.
@@ -124,7 +124,7 @@ impl Command for StartClip {
 }
 
 /// Runs `change` in one transaction, which is kept only if it went well.
-fn change<T>(
+pub(crate) fn change<T>(
     store: &dyn Store,
     mut change: impl FnMut(&dyn Repos) -> Result<T, Stop>,
 ) -> Result<T, Stop> {
