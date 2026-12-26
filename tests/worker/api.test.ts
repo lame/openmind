@@ -57,6 +57,8 @@ it("runs every action's example on the platform's database", async () => {
     'finish_email_sign_in failed: CodeOver',
     'sign_in_with_password failed: WrongPassword',
     'finish_passkey_sign_in failed: CodeOver',
+    'start_outside_sign_in failed: NotFound',
+    'finish_outside_sign_in failed: CodeOver',
     'start_confirm failed: NotFound',
     'finish_second_step failed: CodeOver',
     'confirm_authenticator failed: WrongCode',

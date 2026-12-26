@@ -5,7 +5,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures_util::StreamExt;
 use futures_util::future::{Either, select};
-use openmind_ports::http::{Answer, Http, Limits, Method, NoAnswer, Request};
+use jiff::SignedDuration;
+use openmind_ports::http::{Answer, Http, Limits, Method, NoAnswer, Pause, Request};
 use worker::js_sys::Uint8Array;
 use worker::{AbortController, Delay, Fetch, Headers, RequestInit, RequestRedirect, Response};
 
@@ -33,6 +34,16 @@ impl Http for WorkerHttp {
                 Err(NoAnswer::TimedOut)
             }
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct WorkerPause;
+
+#[async_trait(?Send)]
+impl Pause for WorkerPause {
+    async fn pause(&self, time: SignedDuration) {
+        Delay::from(Duration::try_from(time).unwrap_or_default()).await;
     }
 }
 

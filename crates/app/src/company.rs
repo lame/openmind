@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME};
+use crate::sign_in::offered;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -46,6 +47,7 @@ impl Query for GetInstance {
                 .chain(others)
                 .map(|locale| locale.as_str().to_owned())
                 .collect(),
+            sign_in_with: offered(repos)?,
             name: company.name,
             brand: company.brand,
             api: API,

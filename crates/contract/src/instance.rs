@@ -1,5 +1,6 @@
 //! What an app asks an instance first: who it is, and what it can do.
 
+use openmind_core::outside::Provider;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -10,10 +11,18 @@ pub struct Instance {
     pub brand: Brand,
     /// The languages the company uses, its default one first.
     pub languages: Vec<String>,
+    /// The other services that people can sign in with.
+    pub sign_in_with: Vec<OutsideService>,
     pub api: ApiVersions,
     /// What this instance offers beyond the basics. An app hides what is not here, and ignores
     /// a word it does not know.
     pub features: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OutsideService {
+    pub provider: Provider,
+    pub name: String,
 }
 
 /// How the company looks. Everything may be missing: the app has its own look.

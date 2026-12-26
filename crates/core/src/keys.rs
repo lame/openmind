@@ -30,6 +30,12 @@ pub enum Purpose {
     AuthenticatorSecret,
     RecoveryCode,
     PasskeyChallenge,
+    /// Our own password at another service.
+    ServiceSecret,
+    OutsideNonce,
+    OutsideVerifier,
+    /// Shows that the browser that comes back is the one that left.
+    OutsideBrowser,
     /// What a request asked for, which may hold a password.
     Request,
     /// Counts the failed second steps of a person.
@@ -45,6 +51,10 @@ impl Purpose {
             Self::SignInAddress => "sign-in address",
             Self::AuthenticatorSecret => "authenticator secret",
             Self::Request => "request",
+            Self::ServiceSecret => "service secret",
+            Self::OutsideNonce => "outside nonce",
+            Self::OutsideVerifier => "outside verifier",
+            Self::OutsideBrowser => "outside browser",
             Self::PasskeyChallenge => "passkey challenge",
             Self::RecoveryCode => "recovery code",
             Self::SecondStep => "second step",

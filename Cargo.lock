@@ -307,6 +307,7 @@ dependencies = [
  "ff",
  "group",
  "hybrid-array",
+ "pem-rfc7468",
  "pkcs8",
  "rand_core",
  "sec1",
@@ -754,8 +755,10 @@ dependencies = [
 name = "openmind-adapters"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "futures-executor",
  "jiff",
+ "openmind-core",
  "openmind-ports",
  "openmind-testkit",
  "serde",
@@ -767,6 +770,7 @@ name = "openmind-api"
 version = "0.1.0"
 dependencies = [
  "jiff",
+ "openmind-adapters",
  "openmind-app",
  "openmind-contract",
  "openmind-core",
@@ -781,6 +785,7 @@ dependencies = [
 name = "openmind-app"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "base64",
  "futures-util",
  "jiff",

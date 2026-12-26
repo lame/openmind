@@ -21,13 +21,16 @@ pub enum Role {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Permission {
     CompanyEdit,
+    ConnectionsEdit,
 }
 
 impl Role {
     /// The table of docs/design/06-api.md, "Roles".
     pub fn holds(self, permission: Permission) -> bool {
         match permission {
-            Permission::CompanyEdit => matches!(self, Self::Owner | Self::Admin),
+            Permission::CompanyEdit | Permission::ConnectionsEdit => {
+                matches!(self, Self::Owner | Self::Admin)
+            }
         }
     }
 }

@@ -120,6 +120,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/auth/outside/finish": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Sign in with another service
+         * @description Signs in the person the other service names. Someone new becomes a client. Someone with a second factor has to show it next.
+         */
+        readonly post: operations["finish_outside_sign_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/outside/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Begin a sign-in with another service
+         * @description Gives the address at the other service to send the person to. They come back to the page /sign-in/return with a code.
+         */
+        readonly post: operations["start_outside_sign_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/auth/passkey/finish": {
         readonly parameters: {
             readonly query?: never;
@@ -480,6 +520,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/sign-in-providers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Services to sign in with
+         * @description The other services that people could sign in with, which are on, and the address to enter at each.
+         */
+        readonly get: operations["list_sign_in_providers"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sign-in-providers/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Turn off a service to sign in with
+         * @description Forgets the company's secret at the other service. People who used it sign in with an emailed code.
+         */
+        readonly post: operations["remove_sign_in_provider"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sign-in-providers/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Turn on a service to sign in with
+         * @description Keeps the company's client id and secret at the other service. The secret is sealed and never shown again.
+         */
+        readonly post: operations["set_sign_in_provider"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -556,6 +656,13 @@ export interface components {
             /** @description The eight digits of the email. Spaces do not matter. */
             readonly code: string;
         };
+        readonly FinishOutsideSignIn: {
+            readonly browser_secret: string;
+            readonly challenge_id: string;
+            readonly client: components["schemas"]["Client"];
+            /** @description What the service gave the person to bring back. */
+            readonly code: string;
+        };
         readonly FinishPasskey: {
             readonly authenticator_data: string;
             readonly challenge_id: string;
@@ -592,6 +699,8 @@ export interface components {
             readonly languages: readonly string[];
             /** @description The company's name. */
             readonly name: string;
+            /** @description The other services that people can sign in with. */
+            readonly sign_in_with: readonly components["schemas"]["OutsideService"][];
         };
         readonly Me: {
             readonly family_name: string;
@@ -604,6 +713,21 @@ export interface components {
             readonly second_ways: readonly components["schemas"]["SecondWay"][];
             /** @description Whether they may take serious steps now, such as a refund, without signing in again. */
             readonly strong: boolean;
+        };
+        readonly OutsideService: {
+            readonly name: string;
+            readonly provider: components["schemas"]["Provider"];
+        };
+        readonly OutsideStarted: {
+            /** @description Where to send the person. */
+            readonly address: string;
+            /**
+             * @description To keep in this browser until the person comes back. It is not in the address, so nobody
+             *     can make someone finish a sign-in that they did not begin.
+             */
+            readonly browser_secret: string;
+            /** @description The service sends the same text back as `state`. */
+            readonly challenge_id: string;
         };
         /** @description The person who may do everything. More owners can be added later. */
         readonly Owner: {
@@ -679,9 +803,22 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "already_there" | "already_set_up" | "not_set_up";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "already_set_up" | "not_set_up" | "service_unavailable";
         /** @description How a person proved who they are. */
         readonly Proof: ("email_code" | "password" | "passkey" | "authenticator" | "recovery_code") | "outside";
+        /**
+         * @description A new one is a line here, and what it is in [`Provider::facts`].
+         * @enum {string}
+         */
+        readonly Provider: "google" | "apple";
+        readonly ProviderInfo: {
+            /** @description Our name there. Missing while it is off. */
+            readonly client_id?: string | null;
+            readonly name: string;
+            readonly provider: components["schemas"]["Provider"];
+            /** @description To enter at the service as the place where people come back. */
+            readonly return_address: string;
+        };
         /**
          * @description For the day the phone is lost. They are shown once, and each works once. Empty if the person has
          *     some already, from another second factor.
@@ -692,6 +829,9 @@ export interface components {
         readonly RemoveAuthenticator: Record<string, never>;
         readonly RemovePasskey: {
             readonly credential_id: string;
+        };
+        readonly RemoveSignInProvider: {
+            readonly provider: components["schemas"]["Provider"];
         };
         readonly RenewRecoveryCodes: Record<string, never>;
         /** @enum {string} */
@@ -721,6 +861,18 @@ export interface components {
         };
         /** @enum {string} */
         readonly SecondWay: "passkey" | "authenticator" | "recovery_code";
+        readonly ServiceSecret: {
+            readonly secret: string;
+            /** @constant */
+            readonly type: "text";
+        } | {
+            readonly key_id: string;
+            /** @description The text of the `.p8` file. */
+            readonly private_key: string;
+            readonly team_id: string;
+            /** @constant */
+            readonly type: "apple_key";
+        };
         /** @description One place where the person is signed in. */
         readonly SessionInfo: {
             readonly client: components["schemas"]["Client"];
@@ -738,6 +890,12 @@ export interface components {
         readonly SetPassword: {
             /** @description Between 10 and 128 letters. No rules about signs, but not only digits. */
             readonly password: string;
+        };
+        /** @description Turns a service on, or changes our name and secret there. */
+        readonly SetSignInProvider: {
+            readonly client_id: string;
+            readonly provider: components["schemas"]["Provider"];
+            readonly secret: components["schemas"]["ServiceSecret"];
         };
         /** @description Everything a new instance needs to know. All of it can be changed later. */
         readonly SetUp: {
@@ -764,6 +922,10 @@ export interface components {
         };
         /** @description What a right first step leads to. */
         readonly SignInAnswer: components["schemas"]["SignedIn"] | components["schemas"]["SecondStep"];
+        readonly SignInProviders: {
+            /** @description Every service there could be. */
+            readonly items: readonly components["schemas"]["ProviderInfo"][];
+        };
         readonly SignOut: Record<string, never>;
         readonly StartAuthenticator: Record<string, never>;
         /** @description Asks someone who is signed in for their second factor again, before a serious step. */
@@ -772,6 +934,9 @@ export interface components {
             readonly email: string;
             /** @description For the email, such as `es`. Without it, the company's language is used. */
             readonly language?: string | null;
+        };
+        readonly StartOutsideSignIn: {
+            readonly provider: components["schemas"]["Provider"];
         };
         readonly StartPasskey: Record<string, never>;
         readonly StartPasskeySignIn: Record<string, never>;
@@ -1010,6 +1175,91 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["CodeSent"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly finish_outside_sign_in: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "browser_secret": "from-the-first-step",
+                 *       "challenge_id": "cha_00000000010000000000000000",
+                 *       "client": "web",
+                 *       "code": "from-the-service"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FinishOutsideSignIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SignInAnswer"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_outside_sign_in: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "provider": "google"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StartOutsideSignIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["OutsideStarted"];
                 };
             };
             /** @description A problem */
@@ -1727,6 +1977,122 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["SignedIn"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_sign_in_providers: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SignInProviders"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_sign_in_provider: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "provider": "google"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveSignInProvider"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_sign_in_provider: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_id": "the-company-at-google",
+                 *       "provider": "google",
+                 *       "secret": {
+                 *         "secret": "from-the-service",
+                 *         "type": "text"
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetSignInProvider"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

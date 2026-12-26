@@ -14,13 +14,17 @@ use openmind_core::zone::Zone;
 use serde::Serialize;
 
 use crate::database::DbFault;
+use openmind_core::outside::Provider;
+
 use crate::effects::{EffectRepo, Notice};
 
 pub mod factors;
+pub mod outside;
 pub mod people;
 pub mod sign_in;
 
 use factors::FactorRepo;
+use outside::OutsideRepo;
 use people::PeopleRepo;
 use sign_in::SignInRepo;
 
@@ -49,6 +53,7 @@ pub trait Repos {
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
     fn factors(&self) -> &dyn FactorRepo;
+    fn outside(&self) -> &dyn OutsideRepo;
     fn people(&self) -> &dyn PeopleRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
@@ -119,6 +124,12 @@ pub enum DomainEvent {
         person: Id<Person>,
         session: Id<AuthSession>,
     },
+    SignInProviderSet {
+        provider: Provider,
+    },
+    SignInProviderRemoved {
+        provider: Provider,
+    },
     SignInWaysChanged {
         person: Id<Person>,
         notice: Notice,
@@ -129,7 +140,10 @@ impl DomainEvent {
     /// The kind and id of what the event is about.
     pub fn subject(&self) -> (&'static str, &str) {
         match self {
-            Self::CompanyFounded { .. } | Self::CompanyChanged { .. } => ("company", "company"),
+            Self::CompanyFounded { .. }
+            | Self::CompanyChanged { .. }
+            | Self::SignInProviderSet { .. }
+            | Self::SignInProviderRemoved { .. } => ("company", "company"),
             Self::PersonJoined { person }
             | Self::PersonChanged { person }
             | Self::SignedIn { person, .. }

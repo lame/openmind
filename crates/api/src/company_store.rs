@@ -4,6 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::Timestamp;
+use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::effects::{self, Outside};
 use openmind_app::sign_in::{Caller, caller};
@@ -32,6 +33,7 @@ pub struct CompanyStore {
     store: std::result::Result<SqlStore<DurableDatabase>, migrations::MigrateFault>,
     secrets: Option<Secrets>,
     messages: CloudflareEmail,
+    outside_sign_in: OpenIdConnect,
 }
 
 impl fmt::Debug for CompanyStore {
@@ -50,6 +52,7 @@ impl DurableObject for CompanyStore {
             store,
             secrets: settings::secrets(&env),
             messages: settings::messages(&env),
+            outside_sign_in: settings::outside_sign_in(),
         }
     }
 
@@ -109,7 +112,7 @@ impl CompanyStore {
         let response = if request.path() == "/mcp" {
             routes::agent(store, &ask, request).await
         } else {
-            routes::act(store, &ask, request).await
+            routes::act(store, &self.outside_sign_in, &ask, request).await
         };
         if changes {
             self.wake_at(effects::due(self.outside(store, secrets)))
@@ -153,5 +156,6 @@ fn ask<'a>(who: &'a Caller, now: Timestamp, origin: &'a str, secrets: &'a Secret
         ids: &IDS,
         entropy: &WorkerEntropy,
         secrets,
+        outside: None,
     }
 }

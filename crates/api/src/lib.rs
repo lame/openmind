@@ -6,7 +6,7 @@ mod routes;
 mod settings;
 
 use openmind_contract::problem::ProblemCode;
-use worker::{Context, Env, Request, Response, Result, event};
+use worker::{Context, Env, Method, Request, Response, Result, event};
 
 /// The name of a company's one object.
 const COMPANY: &str = "company";
@@ -26,6 +26,9 @@ async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
     let signs_in = path.starts_with("/api/v1/auth/") || path == "/api/v1/set-up";
     if signs_in && !within_limit(&request, &env).await? {
         return routes::problem(ProblemCode::TooManyRequests);
+    }
+    if path == "/api/v1/auth/outside/return" && request.method() == Method::Post {
+        return routes::come_back(request).await;
     }
     env.durable_object("COMPANY_STORE")?
         .get_by_name(COMPANY)?

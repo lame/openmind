@@ -217,6 +217,32 @@
         ],
         "type": "object"
       },
+      "FinishOutsideSignIn": {
+        "additionalProperties": false,
+        "properties": {
+          "browser_secret": {
+            "type": "string"
+          },
+          "challenge_id": {
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "client": {
+            "$ref": "#/components/schemas/Client"
+          },
+          "code": {
+            "description": "What the service gave the person to bring back.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "browser_secret",
+          "code",
+          "client"
+        ],
+        "type": "object"
+      },
       "FinishPasskey": {
         "additionalProperties": false,
         "properties": {
@@ -334,12 +360,20 @@
           "name": {
             "description": "The company's name.",
             "type": "string"
+          },
+          "sign_in_with": {
+            "description": "The other services that people can sign in with.",
+            "items": {
+              "$ref": "#/components/schemas/OutsideService"
+            },
+            "type": "array"
           }
         },
         "required": [
           "name",
           "brand",
           "languages",
+          "sign_in_with",
           "api",
           "features"
         ],
@@ -387,6 +421,44 @@
           "has_password",
           "second_ways",
           "strong"
+        ],
+        "type": "object"
+      },
+      "OutsideService": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          }
+        },
+        "required": [
+          "provider",
+          "name"
+        ],
+        "type": "object"
+      },
+      "OutsideStarted": {
+        "properties": {
+          "address": {
+            "description": "Where to send the person.",
+            "type": "string"
+          },
+          "browser_secret": {
+            "description": "To keep in this browser until the person comes back. It is not in the address, so nobody\ncan make someone finish a sign-in that they did not begin.",
+            "type": "string"
+          },
+          "challenge_id": {
+            "description": "The service sends the same text back as `state`.",
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "address",
+          "browser_secret"
         ],
         "type": "object"
       },
@@ -705,6 +777,11 @@
             "type": "string"
           },
           {
+            "const": "use_email_code",
+            "description": "Another service said who they are, but is not sure enough to open what this address has\nhere. A code by email is.",
+            "type": "string"
+          },
+          {
             "const": "already_there",
             "description": "It has to be removed first.",
             "type": "string"
@@ -717,6 +794,11 @@
           {
             "const": "not_set_up",
             "description": "The company has not finished its set-up.",
+            "type": "string"
+          },
+          {
+            "const": "service_unavailable",
+            "description": "Another service that this needs did not answer as it should.",
             "type": "string"
           }
         ]
@@ -740,6 +822,41 @@
             "type": "string"
           }
         ]
+      },
+      "Provider": {
+        "description": "A new one is a line here, and what it is in [`Provider::facts`].",
+        "enum": [
+          "google",
+          "apple"
+        ],
+        "type": "string"
+      },
+      "ProviderInfo": {
+        "properties": {
+          "client_id": {
+            "description": "Our name there. Missing while it is off.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "return_address": {
+            "description": "To enter at the service as the place where people come back.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "name",
+          "return_address"
+        ],
+        "type": "object"
       },
       "RecoveryCodes": {
         "description": "For the day the phone is lost. They are shown once, and each works once. Empty if the person has\nsome already, from another second factor.",
@@ -769,6 +886,18 @@
         },
         "required": [
           "credential_id"
+        ],
+        "type": "object"
+      },
+      "RemoveSignInProvider": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          }
+        },
+        "required": [
+          "provider"
         ],
         "type": "object"
       },
@@ -895,6 +1024,53 @@
         ],
         "type": "string"
       },
+      "ServiceSecret": {
+        "oneOf": [
+          {
+            "description": "The \"client secret\" of most services.",
+            "properties": {
+              "secret": {
+                "type": "string"
+              },
+              "type": {
+                "const": "text",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "secret"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "What Apple gives in its place.",
+            "properties": {
+              "key_id": {
+                "type": "string"
+              },
+              "private_key": {
+                "description": "The text of the `.p8` file.",
+                "type": "string"
+              },
+              "team_id": {
+                "type": "string"
+              },
+              "type": {
+                "const": "apple_key",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "team_id",
+              "key_id",
+              "private_key"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "SessionInfo": {
         "description": "One place where the person is signed in.",
         "properties": {
@@ -954,6 +1130,27 @@
         },
         "required": [
           "password"
+        ],
+        "type": "object"
+      },
+      "SetSignInProvider": {
+        "additionalProperties": false,
+        "description": "Turns a service on, or changes our name and secret there.",
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "secret": {
+            "$ref": "#/components/schemas/ServiceSecret"
+          }
+        },
+        "required": [
+          "provider",
+          "client_id",
+          "secret"
         ],
         "type": "object"
       },
@@ -1039,6 +1236,21 @@
           }
         ]
       },
+      "SignInProviders": {
+        "properties": {
+          "items": {
+            "description": "Every service there could be.",
+            "items": {
+              "$ref": "#/components/schemas/ProviderInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "SignOut": {
         "additionalProperties": false,
         "type": "object"
@@ -1092,6 +1304,18 @@
         },
         "required": [
           "email"
+        ],
+        "type": "object"
+      },
+      "StartOutsideSignIn": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          }
+        },
+        "required": [
+          "provider"
         ],
         "type": "object"
       },
@@ -1453,6 +1677,119 @@
           }
         },
         "summary": "Ask for a sign-in code"
+      }
+    },
+    "/api/v1/auth/outside/finish": {
+      "post": {
+        "description": "Signs in the person the other service names. Someone new becomes a client. Someone with a second factor has to show it next.",
+        "operationId": "finish_outside_sign_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "browser_secret": "from-the-first-step",
+                "challenge_id": "cha_00000000010000000000000000",
+                "client": "web",
+                "code": "from-the-service"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FinishOutsideSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInAnswer"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign in with another service"
+      }
+    },
+    "/api/v1/auth/outside/start": {
+      "post": {
+        "description": "Gives the address at the other service to send the person to. They come back to the page /sign-in/return with a code.",
+        "operationId": "start_outside_sign_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "provider": "google"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartOutsideSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutsideStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Begin a sign-in with another service"
       }
     },
     "/api/v1/auth/passkey/finish": {
@@ -2390,6 +2727,150 @@
           }
         },
         "summary": "Set up a new instance"
+      }
+    },
+    "/api/v1/sign-in-providers": {
+      "get": {
+        "description": "The other services that people could sign in with, which are on, and the address to enter at each.",
+        "operationId": "list_sign_in_providers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInProviders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Services to sign in with"
+      }
+    },
+    "/api/v1/sign-in-providers/remove": {
+      "post": {
+        "description": "Forgets the company's secret at the other service. People who used it sign in with an emailed code.",
+        "operationId": "remove_sign_in_provider",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "provider": "google"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveSignInProvider"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Turn off a service to sign in with"
+      }
+    },
+    "/api/v1/sign-in-providers/set": {
+      "post": {
+        "description": "Keeps the company's client id and secret at the other service. The secret is sealed and never shown again.",
+        "operationId": "set_sign_in_provider",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "client_id": "the-company-at-google",
+                "provider": "google",
+                "secret": {
+                  "secret": "from-the-service",
+                  "type": "text"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetSignInProvider"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Turn on a service to sign in with"
       }
     }
   }

@@ -76,6 +76,7 @@ fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor, secrets: &Secrets) 
         session: None,
         entropy: &WorkerEntropy,
         secrets,
+        outside: None,
         now: WorkerClock.now(),
         origin: "https://studio.example",
         ids: &IDS,

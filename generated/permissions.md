@@ -11,6 +11,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `sign_in_with_password` | Change | `Public` | only a person | StudioSites |
 | `start_passkey_sign_in` | Change | `Public` | only a person | OwnPages |
 | `finish_passkey_sign_in` | Change | `Public` | only a person | OwnPages |
+| `start_outside_sign_in` | Change | `Public` | only a person | OwnPages |
+| `finish_outside_sign_in` | Change | `Public` | only a person | OwnPages |
 | `start_confirm` | Change | `SignedIn` | only a person | OwnPages |
 | `finish_second_step` | Change | `Public` | only a person | StudioSites |
 | `set_password` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
@@ -28,3 +30,6 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `end_session` | Access | `SignedIn` | only a person | OwnPages |
 | `sign_out` | Change | `SignedIn` | only a person | StudioSites |
 | `change_company` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `list_sign_in_providers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `remove_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |

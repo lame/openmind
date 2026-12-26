@@ -1,9 +1,16 @@
 //! What the installer gave this instance, and the one place that builds the outside world.
 
+use std::rc::Rc;
+
+use openmind_adapters::client::Outside;
+use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_app::action::Secrets;
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
+use openmind_platform::ambient::{WorkerClock, WorkerEntropy};
+use openmind_platform::http::{WorkerHttp, WorkerPause};
 use openmind_platform::messages::CloudflareEmail;
+use openmind_ports::service::{CallReport, ServiceWatch};
 use worker::Env;
 
 /// `None` without a good root key: nothing may be signed or sealed with a weak one.
@@ -12,6 +19,28 @@ pub fn secrets(env: &Env) -> Option<Secrets> {
     Some(Secrets {
         root: RootKey::read(&secret("ROOT_SECRET")?).ok()?,
         set_up_code: secret("SETUP_CODE").map(Secret::new),
+    })
+}
+
+/// Writes down each call that went wrong. Nothing in a report is private.
+#[derive(Debug)]
+struct Log;
+
+impl ServiceWatch for Log {
+    fn saw(&self, report: CallReport) {
+        if report.fault.is_some() {
+            worker::console_warn!("{report:?}");
+        }
+    }
+}
+
+pub fn outside_sign_in() -> OpenIdConnect {
+    OpenIdConnect::new(Outside {
+        http: Rc::new(WorkerHttp),
+        clock: Rc::new(WorkerClock),
+        pause: Rc::new(WorkerPause),
+        entropy: Rc::new(WorkerEntropy),
+        watch: Rc::new(Log),
     })
 }
 

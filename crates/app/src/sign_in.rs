@@ -1,31 +1,39 @@
 //! Signing in: what every way has in common. Each way has a module of its own.
 
 use jiff::{SignedDuration, Timestamp};
+use openmind_contract::problem::ProblemCode;
 use openmind_contract::sign_in::{SignInAnswer, SignedIn, Token};
 use openmind_core::access::Actor;
 use openmind_core::contact::Email;
-use openmind_core::id::{AuthSession, ContactPoint, Id, Person};
+use openmind_core::id::{AuthSession, Challenge, ContactPoint, Id, Person};
 use openmind_core::keys::{token, token_hash};
 use openmind_core::sign_in::{
-    Client, Proof, SEEN_EVERY, SESSION_LASTS, STRONG_LASTS, Works, after, strength,
+    CODE_LASTS, CODES_WITHIN, Client, Proof, SEEN_EVERY, SESSION_LASTS, STRONG_LASTS, TRIES, Used,
+    Works, after, strength,
 };
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect, Notice};
 use openmind_ports::repos::people::{NewEmail, NewPerson, PersonName, SignsIn};
-use openmind_ports::repos::sign_in::NewSession;
+use openmind_ports::repos::sign_in::{
+    ChallengeData, ChallengeKind, ChallengeRow, NewChallenge, NewSession,
+};
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
 use crate::action::{Ask, SessionChange, Stop};
 
 pub mod authenticator;
 mod email;
+mod outside;
 mod passkey;
 mod password;
+mod providers;
 mod recovery;
 pub mod second_step;
 mod set_up;
 
+pub use outside::before;
 pub use passkey::ListPasskeys;
+pub use providers::{ListSignInProviders, offered};
 pub use set_up::EXAMPLE_SET_UP_CODE;
 
 /// After that, news of a changed password is old.
@@ -95,6 +103,43 @@ fn start_session(
         token,
         cookie,
     })
+}
+
+/// For a way that needs no address to begin with.
+fn begin_challenge(
+    kind: ChallengeKind,
+    data: ChallengeData,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Id<Challenge>, DbFault> {
+    let since = ask.now.saturating_sub(CODES_WITHIN);
+    let since = since.unwrap_or(Timestamp::MIN);
+    repos.sign_in().forget_challenges(since)?;
+    let id: Id<Challenge> = ask.new_id()?;
+    repos.sign_in().add_challenge(&NewChallenge {
+        id: id.clone(),
+        kind,
+        subject_hash: String::new(),
+        data: ChallengeData {
+            session: ask.session.cloned(),
+            ..data
+        },
+        tries_left: TRIES,
+        expires_at: after(ask.now, CODE_LASTS),
+    })?;
+    Ok(id)
+}
+
+fn open_challenge(
+    kind: ChallengeKind,
+    id: &Id<Challenge>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<ChallengeRow, Stop> {
+    let found = repos.sign_in().challenge(kind, id)?.filter(|row| {
+        row.facts.used == Used::No && row.facts.tries_left > 0 && row.facts.expires_at > ask.now
+    });
+    Ok(found.ok_or(ProblemCode::CodeOver)?)
 }
 
 /// Goes on after a right first step. Someone with a second factor has to show that too.

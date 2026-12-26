@@ -181,7 +181,7 @@ impl Once {
 }
 
 /// The reason is left out of the problem, because it could repeat what was sent.
-fn read<T: DeserializeOwned>(input: &str) -> Result<T, Stop> {
+pub(crate) fn read<T: DeserializeOwned>(input: &str) -> Result<T, Stop> {
     serde_json::from_str(input).map_err(|_| ProblemCode::UnreadableRequest.into())
 }
 
@@ -189,7 +189,7 @@ fn json(value: &impl Serialize) -> Result<String, Stop> {
     serde_json::to_string(value).map_err(|_| DbFault::TooLarge.into())
 }
 
-fn failed(stop: Stop, ask: &Ask<'_>) -> Failed {
+pub(crate) fn failed(stop: Stop, ask: &Ask<'_>) -> Failed {
     let (refusal, cause) = match stop {
         Stop::Refused(refusal) | Stop::RefusedAndNoted(refusal) => (refusal, None),
         Stop::Db(fault) => (ProblemCode::Unavailable.into(), Some(fault)),

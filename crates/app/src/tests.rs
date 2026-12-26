@@ -19,6 +19,7 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod outside;
 mod passkeys;
 mod second_factor;
 mod sign_in;
@@ -116,6 +117,7 @@ impl Studio {
             session: None,
             entropy: &self.bytes,
             secrets: &self.secrets,
+            outside: None,
         }
     }
 
@@ -319,6 +321,9 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("finish_passkey_sign_in", ProblemCode::CodeOver),
     ("finish_passkey", ProblemCode::CodeOver),
     ("remove_passkey", ProblemCode::NotFound),
+    ("start_outside_sign_in", ProblemCode::NotFound),
+    ("finish_outside_sign_in", ProblemCode::CodeOver),
+    ("remove_sign_in_provider", ProblemCode::NotFound),
     ("start_confirm", ProblemCode::NotFound),
     ("finish_second_step", ProblemCode::CodeOver),
     ("confirm_authenticator", ProblemCode::NotFound),

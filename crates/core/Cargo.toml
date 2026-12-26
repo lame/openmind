@@ -14,7 +14,7 @@ chacha20poly1305 = { version = "0.11", default-features = false, features = ["al
 hkdf = "0.13"
 hmac = "0.13"
 jiff.workspace = true
-p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8"] }
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pem", "pkcs8"] }
 rsa = { version = "0.10", default-features = false, features = ["encoding", "pkcs1v15"] }
 schemars.workspace = true
 serde.workspace = true

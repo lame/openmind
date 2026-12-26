@@ -1,7 +1,6 @@
 //! Passkeys: signing in with one, adding and removing them.
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use jiff::Timestamp;
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sign_in::{
@@ -15,16 +14,16 @@ use openmind_core::keys::Purpose;
 use openmind_core::passkey::{
     ALGORITHMS, Expected, Made, NotGood, PublicPasskey, Shown, check_new, check_use, site,
 };
-use openmind_core::sign_in::{CODE_LASTS, CODES_WITHIN, Client, Proof, TRIES, Used, after};
+use openmind_core::sign_in::{Client, Proof};
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::Notice;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::factors::Passkey;
-use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind, ChallengeRow, NewChallenge};
+use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{recovery, start_session, started};
+use super::{begin_challenge, open_challenge, recovery, start_session, started};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, SessionChange, Stop};
 use crate::form::{Form, LONGEST_NAME};
 
@@ -85,43 +84,6 @@ pub fn owner(
     Ok(Some(known.person))
 }
 
-fn begin(
-    kind: ChallengeKind,
-    person: Option<Id<Person>>,
-    repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<Id<Challenge>, DbFault> {
-    let since = ask.now.saturating_sub(CODES_WITHIN);
-    let since = since.unwrap_or(Timestamp::MIN);
-    repos.sign_in().forget_challenges(since)?;
-    let id: Id<Challenge> = ask.new_id()?;
-    repos.sign_in().add_challenge(&NewChallenge {
-        id: id.clone(),
-        kind,
-        subject_hash: String::new(),
-        data: ChallengeData {
-            person,
-            session: ask.session.cloned(),
-            ..ChallengeData::default()
-        },
-        tries_left: TRIES,
-        expires_at: after(ask.now, CODE_LASTS),
-    })?;
-    Ok(id)
-}
-
-fn open_one(
-    kind: ChallengeKind,
-    id: &Id<Challenge>,
-    repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<ChallengeRow, Stop> {
-    let found = repos.sign_in().challenge(kind, id)?.filter(|row| {
-        row.facts.used == Used::No && row.facts.tries_left > 0 && row.facts.expires_at > ask.now
-    });
-    Ok(found.ok_or(ProblemCode::CodeOver)?)
-}
-
 impl Command for StartPasskeySignIn {
     type Done = PasskeySignInStarted;
     const FACTS: Facts = Facts {
@@ -143,7 +105,12 @@ impl Command for StartPasskeySignIn {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PasskeySignInStarted, Stop> {
-        let id = begin(ChallengeKind::PasskeySignIn, None, repos, ask)?;
+        let id = begin_challenge(
+            ChallengeKind::PasskeySignIn,
+            ChallengeData::default(),
+            repos,
+            ask,
+        )?;
         Ok(PasskeySignInStarted {
             passkey: PasskeyAsk {
                 challenge: challenge_text(&id, ask),
@@ -188,7 +155,7 @@ impl Command for FinishPasskeySignIn {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SignedIn, Stop> {
         let kind = ChallengeKind::PasskeySignIn;
-        let challenge = open_one(kind, &self.challenge_id, repos, ask)?;
+        let challenge = open_challenge(kind, &self.challenge_id, repos, ask)?;
         let Some(person) = owner(&challenge.id, &self.passkey, repos, ask)? else {
             repos.sign_in().spend_try(&challenge.id)?;
             return Err(Stop::RefusedAndNoted(ProblemCode::WrongCode.into()));
@@ -228,7 +195,11 @@ impl Command for StartPasskey {
         let name = repos.people().name(person)?.ok_or(ProblemCode::NotFound)?;
         let mailbox = repos.people().mailbox(person)?;
         let kind = ChallengeKind::PasskeyRegister;
-        let id = begin(kind, Some(person.clone()), repos, ask)?;
+        let data = ChallengeData {
+            person: Some(person.clone()),
+            ..ChallengeData::default()
+        };
+        let id = begin_challenge(kind, data, repos, ask)?;
         Ok(PasskeyStarted {
             challenge: challenge_text(&id, ask),
             challenge_id: id,
@@ -280,7 +251,7 @@ impl Command for FinishPasskey {
         let label = form.text("label", &self.label, LONGEST_NAME);
         form.finish()?;
         let kind = ChallengeKind::PasskeyRegister;
-        let challenge = open_one(kind, &self.challenge_id, repos, ask)?;
+        let challenge = open_challenge(kind, &self.challenge_id, repos, ask)?;
         if challenge.data.person.as_ref() != Some(person)
             || challenge.data.session.as_ref() != ask.session
         {

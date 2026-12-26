@@ -4,17 +4,24 @@ use crate::caller::cookie;
 use openmind_app::action::Ask;
 use openmind_app::actions::{Failed, Kind, Outcome, Sent, find};
 use openmind_app::mcp;
+use openmind_app::sign_in::before;
 use openmind_contract::problem::{Problem, ProblemCode};
 use openmind_platform::ambient::IDS;
 use openmind_ports::ambient::IdSource;
+use openmind_ports::outside_sign_in::OutsideSignIn;
 use openmind_ports::repos::Store;
-use worker::{Headers, Method, Request, Response, Result};
+use worker::{FormEntry, Headers, Method, Request, Response, Result};
 
 /// No form or command is longer. Files take another way.
 pub const LONGEST_BODY: usize = 256 * 1024;
 
 /// Runs the action a request names.
-pub async fn act(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
+pub async fn act(
+    store: &dyn Store,
+    services: &dyn OutsideSignIn,
+    ask: &Ask<'_>,
+    mut request: Request,
+) -> Result<Response> {
     let kind = if request.method() == Method::Post {
         Kind::Command
     } else {
@@ -32,12 +39,20 @@ pub async fn act(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Resu
     if input.len() > LONGEST_BODY {
         return problem(ProblemCode::TooLarge);
     }
+    let said = match before(services, store, ask, (action.facts.path, &input)).await {
+        Ok(said) => said,
+        Err(failed) => return respond(Err(failed)),
+    };
+    let ask = Ask {
+        outside: said.as_ref(),
+        ..*ask
+    };
     let idempotency_key = request.headers().get("Idempotency-Key")?;
     let sent = Sent {
         input: &input,
         idempotency_key: idempotency_key.as_deref(),
     };
-    respond((action.run)(store, ask, sent))
+    respond((action.run)(store, &ask, sent))
 }
 
 /// Answers an agent. A page of another site may not speak to it with the reader's browser.
@@ -68,6 +83,24 @@ pub async fn agent(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Re
         None => Ok(Response::empty()?.with_status(reply.status)),
         Some(body) => json(reply.status, body),
     }
+}
+
+/// Some services post a form when a person comes back from them. Our own page finishes the sign-in,
+/// so the person is sent on to it, with what the form said after the `#`.
+pub async fn come_back(mut request: Request) -> Result<Response> {
+    let form = request.form_data().await?;
+    let mut page = request.url()?;
+    page.set_path("/sign-in/return");
+    page.set_query(None);
+    for name in ["state", "code", "error"] {
+        if let Some(FormEntry::Field(value)) = form.get(name) {
+            page.query_pairs_mut().append_pair(name, &value);
+        }
+    }
+    let said = page.query().map(str::to_owned);
+    page.set_query(None);
+    page.set_fragment(said.as_deref());
+    Response::redirect_with_status(page, 303)
 }
 
 /// A refusal that comes before any action.
