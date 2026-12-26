@@ -274,7 +274,8 @@ A visitor's request has no receipt, because strangers cannot be told apart and a
 /// Everything Openmind asks the outside world to do. No other code may write to a provider.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Effect {
-    StartPayment(Id<Payment>), CancelPayment(Id<Payment>), CheckPayment(Id<Payment>), RefundPayment(Id<Refund>),
+    FollowPayment { payment: Id<Payment>, asked: Option<u32> }, // start, look, find or cancel: section 5
+    FollowRefund { refund: Id<Refund>, asked: Option<u32> },
     BeginSaveMethod { person: Id<Person>, merchant: Id<Merchant> }, RemovePaymentMethod(Id<PaymentMethod>),
     SetUpConnection(Id<Connection>), RenewConnection(Id<Connection>), // webhook addresses, our calendar, tokens
     SendMessage(Id<Message>), SyncAudience { connection: Id<Connection>, person: Id<Person> },
@@ -329,9 +330,9 @@ waiting ──claim──► running ──► done
 
 **Lanes.** A lane names the one outside thing an effect changes, never a merchant or a mailbox, so one stuck refund cannot block other people. Within a lane, the oldest effect goes first. A lane is held by an effect that is `running`, `waiting` after a failed try, or `uncertain`. If several wait after a failed try, the oldest of them goes first, so two never wait for each other. One whose merchant is not live holds up nobody. `done`, `failed`, `dropped` and `needs_person` let it go. How many calls run at once for each service is limited separately, by the runner: at most 4 of the platform's 6.
 
-**Effects a person waits for** (`WaitedFor`): `StartPayment`, `CancelPayment`, `BeginSaveMethod`, `AdmitToRoom`, `SetUpConnection`, `RemovePaymentMethod`. They follow the same table, lanes and states. After the commit, the request itself claims the row with a 30 second lease and runs it.
+**Effects a person waits for** (`WaitedFor`): `FollowPayment`, `BeginSaveMethod`, `AdmitToRoom`, `SetUpConnection`, `RemovePaymentMethod`. They follow the same table, lanes and states. After the commit, the request itself claims the row with a 30 second lease and runs it.
 
-**Their answers are not kept in receipts.** Checkout answers `{ order, payment }`, which is the same each time the key is repeated. The page then asks `GET /payments/{id}/client-secret`, which reads it from the provider. A form to save a card has its own row (`BeginSaveMethod` keeps the provider's id for it) and is read the same way. A room pass is issued again: for the same person that replaces the old one. So no secret is stored, and a repeated request gets a true answer.
+**Their answers are not kept in receipts.** Checkout answers `{ order, payment }`, which is the same each time the key is repeated. The page then asks `GET /checkout/card-form`, which reads it from the provider. A form to save a card has its own row (`BeginSaveMethod` keeps the provider's id for it) and is read the same way. A room pass is issued again: for the same person that replaces the old one. So no secret is stored, and a repeated request gets a true answer.
 
 **No other code may write to a provider.** The methods that return `Written` can be called only with an `EffectPermit`, which only the effect runner can make. It is left out of the traits below to keep them readable.
 
@@ -382,6 +383,7 @@ pub trait Payments {
     /// Twice is the same as once. The answer says what is true now: cancelled, or paid just before.
     async fn cancel(&self, payment: &ProviderPayment) -> Written<PaymentSeen>;
     async fn refund(&self, ask: &RefundAsk) -> Written<RefundSeen>;
+    async fn refunds_of(&self, payment: &ProviderPayment) -> Result<Vec<RefundSeen>, ServiceFault>;
     async fn look_refund(&self, refund: &ProviderRefund) -> Result<RefundSeen, ServiceFault>;
     async fn customer(&self, person: &Id<Person>) -> Written<ProviderCustomer>;
     async fn save_method(&self, customer: &ProviderCustomer) -> Written<ClientSecret>;

@@ -6,15 +6,19 @@ use openmind_core::id::{Challenge, Id, Person, SocialPost, StoredFile};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
-use openmind_ports::ambient::Clock;
+use openmind_ports::ambient::{Clock, Entropy, IdSource};
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Notice};
 use openmind_ports::files::{FilePart, Files};
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
+use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
+use crate::action::Secrets;
+use crate::card_accounts;
+use crate::checkout::{follow, give_back};
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::telling::{self, sending};
@@ -34,9 +38,12 @@ const MOST_ROUNDS: u8 = 10;
 pub struct Outside<'a> {
     pub store: &'a dyn Store,
     pub clock: &'a dyn Clock,
-    pub root: &'a RootKey,
+    pub secrets: &'a Secrets,
+    pub ids: &'a dyn IdSource,
     pub messages: &'a dyn MessageSender,
     pub files: &'a dyn Files,
+    pub accounts: &'a dyn PaymentAccounts,
+    pub entropy: &'a dyn Entropy,
 }
 
 impl std::fmt::Debug for Outside<'_> {
@@ -98,13 +105,11 @@ fn in_time(result: EffectResult, give_up_at: Timestamp) -> EffectResult {
 }
 
 async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResult, DbFault> {
-    if let Effect::DeleteFile { file, parts } = &claimed.effect {
-        let deleted = delete(outside.files, file, *parts).await;
-        return Ok(result(deleted, outside.clock.now(), claimed.attempt));
-    }
-    if let Effect::GiveUpClip(file) = &claimed.effect {
-        let given_up = clips::give_up((outside.store, outside.files), file).await?;
-        return Ok(result(given_up, outside.clock.now(), claimed.attempt));
+    if let Some(written) = act_outside(outside, claimed).await? {
+        let now = outside.clock.now();
+        return Ok(written.map_or(EffectResult::Dropped, |written| {
+            result(written, now, claimed.attempt)
+        }));
     }
     if is_news(&claimed.effect) && claimed.give_up_at <= outside.clock.now() {
         return Ok(EffectResult::Dropped);
@@ -165,7 +170,12 @@ fn write(
             version,
         } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
-        Effect::DeleteFile { .. } | Effect::GiveUpClip(_) | Effect::ForgetVisitors(_) => Ok(None),
+        Effect::DeleteFile { .. }
+        | Effect::GiveUpClip(_)
+        | Effect::ForgetVisitors(_)
+        | Effect::SetUpCardAccount { .. }
+        | Effect::FollowPayment { .. }
+        | Effect::FollowRefund { .. } => Ok(None),
     }
 }
 
@@ -181,8 +191,46 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::DeleteFile { .. }
         | Effect::GiveUpClip(_)
         | Effect::ForgetVisitors(_)
+        | Effect::SetUpCardAccount { .. }
+        | Effect::FollowPayment { .. }
+        | Effect::FollowRefund { .. }
         | Effect::RemindToPost { .. } => false,
     }
+}
+
+/// What is more than a message. `None` for a message, and `Some(None)` when there is nothing to do
+/// any more.
+async fn act_outside(
+    outside: Outside<'_>,
+    claimed: &ClaimedEffect,
+) -> Result<Option<Option<Written<()>>>, DbFault> {
+    Ok(Some(match &claimed.effect {
+        Effect::DeleteFile { file, parts } => Some(delete(outside.files, file, *parts).await),
+        Effect::GiveUpClip(file) => {
+            Some(clips::give_up((outside.store, outside.files), file).await?)
+        }
+        Effect::SetUpCardAccount {
+            connection,
+            address,
+        } => {
+            let once = claimed.id.as_str();
+            card_accounts::set_up(outside, (connection, address), once).await?
+        }
+        Effect::FollowPayment { payment, asked } => {
+            follow::ask_about(outside, payment, *asked).await?
+        }
+        Effect::FollowRefund { refund, asked } => {
+            give_back::ask_about(outside, refund, *asked).await?
+        }
+        Effect::SendSignInCode(_)
+        | Effect::SendNotice { .. }
+        | Effect::SendLastNotice { .. }
+        | Effect::TellOfBookings(_)
+        | Effect::RemindOfVisit { .. }
+        | Effect::TellOfRequest { .. }
+        | Effect::RemindToPost { .. }
+        | Effect::ForgetVisitors(_) => return Ok(None),
+    }))
 }
 
 /// All its parts, up to the first that stays.
@@ -212,10 +260,14 @@ fn sign_in_code(
     if row.facts.used == Used::Yes || row.facts.expires_at <= outside.clock.now() {
         return Ok(None);
     }
-    let to: Email = address(outside.root, row.data.sealed.as_deref())?;
+    let to: Email = address(&outside.secrets.root, row.data.sealed.as_deref())?;
     let language: Option<Locale> = row.data.language.and_then(|language| language.parse().ok());
     let language = language.unwrap_or(company.default_locale);
-    let letter = words::sign_in_code(&language, &company.name, &code(outside.root, challenge));
+    let letter = words::sign_in_code(
+        &language,
+        &company.name,
+        &code(&outside.secrets.root, challenge),
+    );
     Ok(Some(message(to, letter)))
 }
 
@@ -249,6 +301,7 @@ fn last_notice(
         column: "effect_json",
     };
     let opened = outside
+        .secrets
         .root
         .open(Purpose::OldAddress, person.as_str(), sealed);
     let to: Option<Email> = opened.ok().and_then(|to| to.reveal().parse().ok());

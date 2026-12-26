@@ -9,6 +9,7 @@ pub mod backup;
 pub mod booking;
 pub mod books;
 pub mod busy;
+pub mod card_account;
 pub mod clip;
 pub mod contact;
 pub mod course;

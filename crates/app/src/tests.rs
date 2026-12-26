@@ -25,6 +25,7 @@ mod arrivals;
 mod backups;
 mod booking;
 mod books;
+mod cards;
 mod change_sets;
 mod clips;
 mod courses;
@@ -104,6 +105,21 @@ struct Studio {
 }
 
 impl Studio {
+    /// As a debit: what is owed or earned is below zero.
+    fn holds(&self, account: &str) -> i64 {
+        let mut sums = Vec::new();
+        let read: Result<_, DbFault> = self.store.0.transact(|tx| {
+            sums = tx.rows(
+                "SELECT coalesce(sum(amount_cents), 0) AS n FROM journal_lines WHERE account = ?",
+                &[account.into()],
+                |row| row.int("n"),
+            )?;
+            Ok(())
+        });
+        assert_eq!(read, Ok(()));
+        sums[0]
+    }
+
     fn empty() -> Self {
         let database = Sqlite::new().unwrap();
         migrations::migrate(&database, migrations::ALL, Timestamp::UNIX_EPOCH).unwrap();
@@ -398,6 +414,13 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("archive_form", ProblemCode::NotFound),
     // Its month is not over yet in 1970.
     ("close_month", ProblemCode::WrongFields),
+    // Nobody asked Stripe about the keys.
+    ("connect_card_account", ProblemCode::ServiceUnavailable),
+    ("disconnect_card_account", ProblemCode::NotFound),
+    ("start_checkout", ProblemCode::NotFound),
+    ("get_card_form", ProblemCode::NotFound),
+    ("check_checkout", ProblemCode::NotFound),
+    ("leave_checkout", ProblemCode::NotFound),
     ("remove_contact", ProblemCode::NotFound),
     ("make_main_contact", ProblemCode::NotFound),
     ("set_guardian", ProblemCode::NotFound),
@@ -476,6 +499,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_order", ProblemCode::NotFound),
     ("plan_result", ProblemCode::NotFound),
     ("refund_order", ProblemCode::NotFound),
+    ("note_money_returned", ProblemCode::NotFound),
     ("freeze_membership", ProblemCode::NotFound),
     ("freeze_my_membership", ProblemCode::NotFound),
     ("unfreeze_membership", ProblemCode::NotFound),

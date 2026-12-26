@@ -3,8 +3,8 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{
-    AppointmentRequest, Booking, Challenge, EffectRow, Experiment, Id, Merchant, Person,
-    SocialPost, StoredFile,
+    AppointmentRequest, Booking, Challenge, Connection, EffectRow, Experiment, Id, Merchant,
+    Payment, Person, Refund, SocialPost, StoredFile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -59,6 +59,22 @@ pub enum Effect {
         /// Of the answer. Empty for a request that waits for one, however it changed since then.
         version: Option<u32>,
     },
+    /// Asks a provider to send its news of payments to this address of ours.
+    SetUpCardAccount {
+        connection: Id<Connection>,
+        address: String,
+    },
+    /// Asks the provider about a payment by card, and does what the answer calls for. One with a
+    /// number comes back until the payment is over.
+    FollowPayment {
+        payment: Id<Payment>,
+        asked: Option<u32>,
+    },
+    /// Asks the provider to pay money back, and then what became of it, in the same way.
+    FollowRefund {
+        refund: Id<Refund>,
+        asked: Option<u32>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,6 +107,9 @@ impl Effect {
             Self::TellOfBookings(_) => "TellOfBookings",
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",
+            Self::SetUpCardAccount { .. } => "SetUpCardAccount",
+            Self::FollowPayment { .. } => "FollowPayment",
+            Self::FollowRefund { .. } => "FollowRefund",
         }
     }
 }

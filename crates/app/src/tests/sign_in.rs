@@ -12,6 +12,7 @@ use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
 
+use super::cards::no_cards;
 use super::*;
 use crate::action::SessionChange;
 use crate::effects::{Outside, run_due};
@@ -78,9 +79,12 @@ impl Desk {
         let outside = Outside {
             store: &self.studio.store,
             clock: &self.clock,
-            root: &self.studio.secrets.root,
+            secrets: &self.studio.secrets,
+            ids: &self.studio.ids,
             messages: &self.mail,
             files: &MemoryFiles::default(),
+            accounts: &no_cards(),
+            entropy: &CountedBytes::default(),
         };
         run_due(outside).now_or_never().unwrap().unwrap()
     }

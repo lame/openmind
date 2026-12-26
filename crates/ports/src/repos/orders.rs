@@ -8,6 +8,7 @@ use openmind_core::id::{Id, Merchant, Order, OrderLine, Pass, Payment, Person};
 use openmind_core::id::{Price, Product, Refund, Studio};
 use openmind_core::money::{Cents, Currency};
 use openmind_core::order::{BackTo, Fulfilment, OrderState};
+use openmind_core::payment::RefundState;
 use serde::{Deserialize, Serialize};
 
 use super::Saved;
@@ -96,6 +97,21 @@ pub struct RefundRow {
     pub parts: Option<RefundParts>,
     pub reason: String,
     pub by: Option<Id<Person>>,
+    /// A provider takes a while. What staff only note has happened.
+    pub state: RefundState,
+}
+
+/// A refund, as it is shown.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GivenBack {
+    pub id: Id<Refund>,
+    pub payment: Id<Payment>,
+    /// `None`: the tip.
+    pub line: Option<Id<OrderLine>>,
+    pub amount: Cents,
+    pub back_to: BackTo,
+    pub state: RefundState,
+    pub at: Timestamp,
 }
 
 pub trait OrderRepo {
@@ -107,6 +123,8 @@ pub trait OrderRepo {
     fn lines(&self, order: &Id<Order>) -> Result<Vec<SoldLine>, DbFault>;
     /// Those that went through.
     fn payments(&self, order: &Id<Order>) -> Result<Vec<PaymentRow>, DbFault>;
+    /// In the order they were made, also those that did not arrive.
+    fn refunds(&self, order: &Id<Order>) -> Result<Vec<GivenBack>, DbFault>;
     /// What went back of the tip.
     fn tip_refunded(&self, order: &Id<Order>) -> Result<Cents, DbFault>;
     /// Its state and when it was paid. Writes only if the version is still that of the row, and
@@ -121,7 +139,6 @@ pub trait OrderRepo {
         payment: &PaymentRow,
         at: Timestamp,
     ) -> Result<(), DbFault>;
-    /// Money that went back already.
     fn add_refund(&self, refund: &RefundRow, at: Timestamp) -> Result<(), DbFault>;
     /// Gives up the orders at a desk that nobody paid in time.
     fn drop_old(&self, now: Timestamp) -> Result<(), DbFault>;

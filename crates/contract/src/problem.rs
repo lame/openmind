@@ -124,6 +124,8 @@ pub enum ProblemCode {
     BookedElsewhere,
     /// The studio does not take bookings with Openmind yet, or has paused them.
     NotLive,
+    /// The studio takes no cards here at the moment.
+    NoCards,
     /// The set-up was done before, so it is closed for good.
     AlreadySetUp,
     /// The company has not finished its set-up.
@@ -166,6 +168,7 @@ impl ProblemCode {
             | Self::CourseOnly
             | Self::AlreadyJoined
             | Self::NotLive
+            | Self::NoCards
             | Self::AlreadyThere => 409,
             Self::WrongFields
             | Self::PostNotReady

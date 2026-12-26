@@ -21,6 +21,7 @@ use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
 
 use super::booking::{Desk, EVE, FLO, GUS};
+use super::cards::no_cards;
 use super::courses::Course;
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::private::{ELEVEN, NINE, Private};
@@ -53,9 +54,12 @@ fn post(office: &Office, now: Timestamp, mail: &Mailbox) {
     let outside = Outside {
         store: &office.studio.store,
         clock: &SetClock::at(now),
-        root: &office.studio.secrets.root,
+        secrets: &office.studio.secrets,
+        ids: &office.studio.ids,
         messages: mail,
         files: &MemoryFiles::default(),
+        accounts: &no_cards(),
+        entropy: &CountedBytes::default(),
     };
     effects::run_due(outside).now_or_never().unwrap().unwrap();
 }

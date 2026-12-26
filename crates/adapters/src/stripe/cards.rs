@@ -76,7 +76,11 @@ impl Saved {
 }
 
 /// Reads one thing out of an answer, which must be there.
-fn take<T, U>(step: Step, written: Written<T>, read: impl FnOnce(T) -> Option<U>) -> Written<U> {
+pub fn take<T, U>(
+    step: Step,
+    written: Written<T>,
+    read: impl FnOnce(T) -> Option<U>,
+) -> Written<U> {
     match written {
         Written::Done(answer) => match read(answer) {
             Some(found) => Written::Done(found),

@@ -34,6 +34,11 @@ impl Url {
         (plain && named).then(|| Self(text.trim_end_matches('/').to_owned()))
     }
 
+    /// An address that is written in our own code, so nothing can be wrong with it.
+    pub fn fixed(address: &'static str) -> Self {
+        Self(address.to_owned())
+    }
+
     /// Adds one step to the path. A `/` in it is encoded, so it stays one step.
     #[must_use]
     pub fn step(mut self, segment: &str) -> Self {
