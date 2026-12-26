@@ -45,7 +45,7 @@ A draft can be saved with problems, and can be planned only without any. One rul
 | 3 | TikTok, YouTube, Threads | TikTok shows posts of an app that has not passed its audit only to the poster; YouTube needs Google's check; Threads is under Meta's review |
 | 4 | Pinterest, LinkedIn | Each has its own access program |
 
-All of this is **[check]** at each network's own page (section 13). Where a network does not allow posting, or its review is not done, the hub still plans the post. At the time, it sends a reminder to the phone with the text copied and the picture saved, so the person posts in two taps. So the hub is useful from the first day, for every network.
+All of this is **[check]** at each network's own page (section 13). Where a network does not allow posting, or its review is not done, the hub still plans the post. At the time, it reminds the person who wrote it, by email with the words ready to copy. With the phone apps, the reminder comes to the phone with the text copied and the picture saved, so the person posts in two taps. If the author no longer works on that channel, the one who approved the post is reminded. So the hub is useful from the first day, for every network.
 
 **A channel** is one page or profile at a network, for one studio or for the whole company. It exists before any connection does, so a studio can plan from the first day and a person posts by hand. When a network's adapter comes, a channel can be tied to a connection; one Meta connection then serves an Instagram and a Facebook channel.
 

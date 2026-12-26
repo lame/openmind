@@ -2,7 +2,7 @@
 //! change that needs it, and carried out afterwards. So a crash loses neither.
 
 use jiff::Timestamp;
-use openmind_core::id::{Challenge, EffectRow, Id, Merchant, Person};
+use openmind_core::id::{Challenge, EffectRow, Id, Merchant, Person, SocialPost};
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -17,6 +17,11 @@ pub enum Effect {
     SendNotice {
         person: Id<Person>,
         notice: Notice,
+    },
+    /// Tells a person that it is time to post by hand, if this is still the time of the post.
+    RemindToPost {
+        post: Id<SocialPost>,
+        at: Timestamp,
     },
 }
 
@@ -36,6 +41,7 @@ impl Effect {
         match self {
             Self::SendSignInCode(_) => "SendSignInCode",
             Self::SendNotice { .. } => "SendNotice",
+            Self::RemindToPost { .. } => "RemindToPost",
         }
     }
 }

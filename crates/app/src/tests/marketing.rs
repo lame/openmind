@@ -11,9 +11,15 @@ use openmind_core::id::{Channel, SocialPost};
 use openmind_core::posting::PostState;
 use openmind_core::social::{Network, PostKind, PostProblem};
 
+use futures_util::FutureExt as _;
+use openmind_ports::service::FaultKind;
+use openmind_testkit::ambient::SetClock;
+use openmind_testkit::messages::Mailbox;
+
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::second_factor::read;
 use super::*;
+use crate::effects::{Outside, run_due};
 use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
 use crate::marketing::channels::ListChannels;
 use crate::marketing::ideas::ListIdeas;
@@ -446,4 +452,103 @@ fn a_post_for_a_kind_without_media_says_what_is_missing() {
         made.items[0].problems,
         [PostProblem::TooFewMedia { least: 1, now: 0 }]
     );
+}
+
+/// Sends what is due at that time.
+fn runs_at(office: &Office, now: &str, mail: &Mailbox) {
+    let outside = Outside {
+        store: &office.studio.store,
+        clock: &SetClock::at(now.parse().unwrap()),
+        root: &office.studio.secrets.root,
+        messages: mail,
+    };
+    run_due(outside).now_or_never().unwrap().unwrap();
+}
+
+fn give_addresses(office: &Office) {
+    office.studio.script(
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
+         VALUES ('cpt_bo', 'per_00000000020000000000000000', 'email', 'bo@example.com', 1),
+           ('cpt_ana', 'per_00000000010000000000000000', 'email', 'ana@example.com', 1);",
+    );
+}
+
+const AFTER_THURSDAY: &str = "2027-01-07T15:00:01Z";
+
+#[test]
+fn the_author_is_reminded_once_when_the_time_comes() {
+    let office = hub();
+    give_addresses(&office);
+    let channel = office.channel(Network::Facebook, None);
+    let post = office.planned(&channel, THURSDAY);
+    let mail = Mailbox::default();
+    runs_at(&office, "2027-01-07T14:59:59Z", &mail);
+    assert!(mail.sent.borrow().is_empty(), "not yet");
+    mail.faults.borrow_mut().push(FaultKind::Down);
+    runs_at(&office, AFTER_THURSDAY, &mail);
+    assert_eq!(
+        office.posts(BO, Some(PostState::Reminded)),
+        [post.post_id],
+        "it is due, whether the email arrives or not"
+    );
+    for _ in 0..2 {
+        runs_at(&office, "2027-01-07T15:05:00Z", &mail);
+    }
+    let sent = mail.sent.borrow();
+    let [letter] = sent.as_slice() else {
+        panic!("one email");
+    };
+    assert_eq!(letter.to.as_str(), "bo@example.com");
+    assert!(letter.subject.starts_with("Time to post on Facebook: "));
+    assert!(letter.text.contains(&post.body.text));
+    let steps = "SELECT count(*) AS n FROM events WHERE actor_kind = 'job'";
+    assert_eq!(office.studio.count(steps), 1);
+}
+
+#[test]
+fn a_moved_reworded_or_cancelled_post_reminds_of_nothing_at_its_old_time() {
+    let office = hub();
+    give_addresses(&office);
+    let channel = office.channel(Network::Facebook, None);
+    let moved = office.planned(&channel, THURSDAY);
+    let friday = "2027-01-08T15:00:00Z";
+    let to_friday = MovePost {
+        post_id: moved.post_id.clone(),
+        when: at(friday),
+        version: moved.version,
+    };
+    assert!(office.act(BO, &to_friday).is_ok());
+    office.reword(&office.planned(&channel, THURSDAY), "Other words");
+    let cancelled = office.planned(&channel, THURSDAY);
+    let cancel = CancelPost {
+        post_id: cancelled.post_id,
+        version: cancelled.version,
+    };
+    assert!(office.act(BO, &cancel).is_ok());
+    let mail = Mailbox::default();
+    runs_at(&office, AFTER_THURSDAY, &mail);
+    assert!(mail.sent.borrow().is_empty());
+    assert_eq!(office.posts(BO, Some(PostState::Reminded)), []);
+    runs_at(&office, "2027-01-08T15:00:01Z", &mail);
+    assert_eq!(mail.sent.borrow().len(), 1);
+    assert_eq!(office.posts(BO, Some(PostState::Reminded)), [moved.post_id]);
+}
+
+#[test]
+fn someone_who_no_longer_works_there_gets_no_words_of_the_studio() {
+    let office = hub();
+    give_addresses(&office);
+    let channel = office.channel(Network::Facebook, None);
+    office.planned(&channel, THURSDAY);
+    office.studio.script(
+        "UPDATE role_grants SET revoked_at = 1 WHERE person_id = 'per_00000000020000000000000000';
+         UPDATE people SET locale = 'es' WHERE person_id = 'per_00000000010000000000000000';",
+    );
+    let mail = Mailbox::default();
+    runs_at(&office, AFTER_THURSDAY, &mail);
+    let sent = mail.sent.borrow();
+    let to: Vec<_> = sent.iter().map(|letter| letter.to.as_str()).collect();
+    assert_eq!(to, ["ana@example.com"], "the one who approved it");
+    let subject = &sent.first().unwrap().subject;
+    assert!(subject.starts_with("Es hora de publicar en Facebook: "));
 }

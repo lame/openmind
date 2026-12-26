@@ -2,7 +2,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
-use openmind_core::id::{Challenge, Id, Person};
+use openmind_core::id::{Challenge, Id, Person, SocialPost};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
@@ -14,6 +14,7 @@ use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
+use crate::marketing::reminders;
 use crate::words;
 
 /// How long one try may take before another copy of the runner may start it again.
@@ -94,12 +95,13 @@ fn in_time(result: EffectResult, give_up_at: Timestamp) -> EffectResult {
 
 async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResult, DbFault> {
     let mut message = None;
-    outside.store.look(&mut |repos| {
+    outside.store.change(&mut |repos| {
         message = match &claimed.effect {
             Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge)?,
             Effect::SendNotice { person, notice } => notice_to(repos, person, *notice)?,
+            Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at)?,
         };
-        Ok(())
+        Ok(Ending::Keep)
     })?;
     let Some(message) = message else {
         return Ok(EffectResult::Dropped);
@@ -144,6 +146,20 @@ fn notice_to(
             words::notice(&language, &company.name, notice),
         )
     }))
+}
+
+/// `None` when the post has another time by now, or nobody works on it any more.
+fn time_to_post(
+    repos: &dyn Repos,
+    outside: Outside<'_>,
+    post: &Id<SocialPost>,
+    at: Timestamp,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let Some(post) = reminders::come_due(repos, post, at, outside.clock.now())? else {
+        return Ok(None);
+    };
+    let letter = reminders::letter(repos, &post)?;
+    Ok(letter.map(|(mailbox, letter)| message(mailbox.email, letter)))
 }
 
 fn message(to: Email, letter: words::Letter) -> OutgoingMessage {

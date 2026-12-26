@@ -16,7 +16,7 @@ use openmind_core::social::{Network, PostDraft, PostKind, PostProblem, check_pos
 use openmind_ports::repos::marketing::{ChannelRow, PostRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use super::{channel, check_plan, ideas, kept, makes, zone};
+use super::{channel, check_plan, ideas, kept, makes, reminders, zone};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::form::Form;
 
@@ -148,6 +148,7 @@ impl Opened {
         kept(repos.posts().change(&self.row)?)?;
         self.row.version = self.row.version.saturating_add(1);
         note(&self.row, repos, ask)?;
+        reminders::plan(&self.row, repos, ask)?;
         Ok(info(self.row, self.channel.network))
     }
 }

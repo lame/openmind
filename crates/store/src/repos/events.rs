@@ -18,6 +18,7 @@ impl<S: Sql> EventRepo for SqlRepos<'_, S> {
             Actor::Visitor => ("visitor", None),
             Actor::Person { id, .. } => ("person", Some(id.as_str())),
             Actor::Agent { grant, .. } => ("agent", Some(grant.as_str())),
+            Actor::Job(name) => ("job", Some(name.as_str())),
         };
         self.0.run(
             "INSERT INTO events (kind, subject_kind, subject_id, actor_kind, actor_id, event_json, at)
