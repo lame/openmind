@@ -145,9 +145,10 @@ function OneService({ service, canEdit }: { service: Service; canEdit: boolean }
         {(close, cancel) => (
           <ActForm
             path="/api/v1/services/change"
-            read={(typed) => ({
+            version={version}
+            read={(typed, opened) => ({
               service_id,
-              version,
+              version: opened,
               copy: readCopy(typed, languages),
               ...readFacts(typed),
             })}

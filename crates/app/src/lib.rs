@@ -4,6 +4,7 @@
 pub mod action;
 pub mod actions;
 pub mod agents;
+pub mod backups;
 pub mod before;
 pub mod booking;
 pub mod books;
@@ -16,6 +17,7 @@ mod form;
 pub mod instructors;
 pub mod jobs;
 pub mod levels;
+pub mod live;
 pub mod marketing;
 pub mod mcp;
 pub mod me;

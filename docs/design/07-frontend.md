@@ -111,3 +111,15 @@ Public pages (schedule, class, course, instructor, video) get their title, descr
 ## Speed targets
 
 Measured in CI on a slowed-down phone profile: first schedule view 1.8 s or less, JavaScript for a client page 170 KB or less compressed, and a press answered on screen within 100 ms. The API target is a 95th percentile of 150 ms for reads and 250 ms for a booking, measured at the edge near the instance.
+
+`npm run load -- 600` tries the API's part of it: 200 requests a second for ten minutes, 85% of them reads, on a made-up studio with 100,000 people (223 MB). A backup and its trial restore run in the middle of it. Result of 2026-12-26, in milliseconds:
+
+| | 50% | 95% | 99% | Longest |
+|---|---|---|---|---|
+| All reads | 3 | 14 | 681 | 4,460 |
+| All writes | 2 | 15 | 802 | 4,598 |
+| While the backup reads | 1,267 | 4,067 | 4,391 | 4,598 |
+| While a restore is tried | 11 | 178 | 494 | 809 |
+| All other time | 3 | 5 | 16 | 117 |
+
+The backup made meanwhile came out equal when it was restored. **This was the release build in Cloudflare's own runtime, but on one computer, not at Cloudflare.** There the way over the network comes on top, and the processor is another. So it is run again on the first real instance.

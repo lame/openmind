@@ -1,5 +1,4 @@
 import { createHmac } from 'node:crypto';
-import type { TestHarness } from 'wrangler';
 import { SETUP_CODE } from './server.ts';
 
 /** Reads a field of an answer that must have it. */
@@ -29,19 +28,36 @@ function codeNow(secret: string): string {
   return String(number % 1_000_000).padStart(6, '0');
 }
 
+interface Answer {
+  readonly status: number;
+  readonly headers: { get(name: string): string | null };
+  json(): Promise<unknown>;
+}
+
+/** A running instance: that of the tests, or one on its own. */
+export interface Reachable {
+  listen(): Promise<{ url: URL }>;
+  fetch(
+    path: string,
+    asked?: { method?: string; headers?: Record<string, string>; body?: string },
+  ): Promise<Answer>;
+}
+
 export interface Owner {
   readonly origin: string;
+  /** That of the owner's browser. */
+  readonly cookie: () => string;
   /** Reads as the owner does in a browser. */
   readonly get: (path: string) => Promise<unknown>;
   readonly post: (path: string, input: object) => Promise<unknown>;
 }
 
 /** A new studio, with its owner signed in by all that serious steps ask for. */
-export async function openStudio(server: TestHarness): Promise<Owner> {
+export async function openStudio(server: Reachable): Promise<Owner> {
   const { origin } = (await server.listen()).url;
   let presses = 0;
   let cookie = '';
-  const read = async (response: Awaited<ReturnType<TestHarness['fetch']>>): Promise<unknown> => {
+  const read = async (response: Answer): Promise<unknown> => {
     const answer: unknown = await response.json();
     if (response.status !== 200) {
       throw new Error(JSON.stringify(answer));
@@ -69,5 +85,5 @@ export async function openStudio(server: TestHarness): Promise<Owner> {
   });
   const app = await post('/api/v1/auth/authenticator/start', {});
   await post('/api/v1/auth/authenticator/confirm', { code: codeNow(textAt(app, 'secret')) });
-  return { origin, get, post };
+  return { origin, cookie: () => cookie, get, post };
 }

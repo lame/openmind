@@ -5,13 +5,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum JobName {
     /// Makes the sessions of each series far enough ahead.
     MakeSessions,
     /// Marks the sessions that are over.
     FinishSessions,
+    /// Copies the whole database to the bucket.
+    BackUp,
+    /// Restores the newest backup in an empty database, to see that it works.
+    TryBackup,
     /// Ends the holds and offers that ran out, and gives the places to those who wait.
     MoveWaitlists,
     /// Settles who came, a day after the end.
@@ -21,13 +25,24 @@ pub enum JobName {
 }
 
 impl JobName {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
+        Self::MakeSessions,
+        Self::FinishSessions,
+        Self::MoveWaitlists,
+        Self::SettleVisits,
+        Self::EndPasses,
+        Self::BackUp,
+        Self::TryBackup,
+    ];
+    /// Those that need nothing but our own database.
+    pub const INSIDE: [Self; 5] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
         Self::SettleVisits,
         Self::EndPasses,
     ];
+    pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,15 +52,21 @@ pub struct JobRow {
 }
 
 pub trait JobRepo {
-    /// Those whose time has come. One that never ran is due at once.
-    fn due(&self, now: Timestamp) -> Result<Vec<JobRow>, DbFault>;
+    /// Those of these whose time has come. One that never ran is due at once.
+    fn due(&self, among: &[JobName], now: Timestamp) -> Result<Vec<JobRow>, DbFault>;
+    /// Makes one due at once.
+    fn hurry(&self, job: JobName, now: Timestamp) -> Result<(), DbFault>;
+    /// Long work begins. If it is cut short, this stands as its fault, and it is tried again then.
+    fn begin(&self, job: JobName, next: Timestamp) -> Result<(), DbFault>;
+    /// Whether the last try failed. One that runs now has not, unless the one before it did.
+    fn is_failing(&self, job: JobName) -> Result<bool, DbFault>;
     fn went_well(&self, job: JobName, now: Timestamp, next: Timestamp) -> Result<(), DbFault>;
     /// Not later than this.
     fn wake(&self, job: JobName, at: Timestamp) -> Result<(), DbFault>;
-    /// When the next one is due. `None` if one of them never ran.
-    fn next(&self) -> Result<Option<Timestamp>, DbFault>;
+    /// When the next of these is due. `None` if one of them never ran.
+    fn next(&self, among: &[JobName]) -> Result<Option<Timestamp>, DbFault>;
     /// Where it has come to, as JSON of its own.
     fn cursor(&self, job: JobName) -> Result<Option<String>, DbFault>;
     fn set_cursor(&self, job: JobName, cursor: &str, now: Timestamp) -> Result<(), DbFault>;
-    fn failed(&self, job: JobName, fault: &DbFault, next: Timestamp) -> Result<(), DbFault>;
+    fn failed(&self, job: JobName, fault: &str, next: Timestamp) -> Result<(), DbFault>;
 }

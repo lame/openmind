@@ -99,10 +99,14 @@ The owner sees the use and the expected invoice on one page, every day.
 - **Point-in-time recovery** from Cloudflare covers the last 30 days, for mistakes noticed quickly.
 - **Our own backup** goes to R2 nightly, encrypted, and can be opened without Cloudflare's help.
 
-*How it is made:* the object reads all tables in one go, without a pause, so nothing can change in between, and packs them in memory. Then it writes the packed parts to R2. For a database of 100 MB the studio waits a second or two, at its quietest hour. M1 measures this. Because rows are packed as they are read, databases up to about 300 MB should fit in the memory limit; that is an estimate until M1 measures it. Before a company comes near that, a larger method is built: the same read in pages, with changed rows read again at the end. The settings page shows the size.
+*How it is made:* the object reads all tables in one go, without a pause, so nothing can change in between. It packs and seals the rows as it reads them, in parts of 1 MB. Then it writes the parts to R2. For a database of 100 MB the studio waits a few seconds, at three at night. Only the packed parts stand in memory. A copy of more than 64 MB packed is refused, and the settings page says that it failed: the platform gives 128 MB of memory. Before a company comes near that, a larger method is built: the same read in pages, with changed rows read again at the end. The settings page shows the size.
+
+*The form:* a gzip file of lines of JSON, cut into parts. Each part is sealed with a key made from `ROOT_SECRET`, for its backup and its place in it, so a part that is changed, swapped or missing is noticed. `tools/open-backup` opens a downloaded one on any computer. **Without `ROOT_SECRET` no backup opens,** so the recovery sheet of the installer matters.
 
 Cloudflare also has an export of an object's database, new this month. Its page says it is meant for debugging and not for backups, can miss the latest writes, and cannot be loaded back. So we do not use it for this.
 
-Then the copy is checked: hashes, row counts, foreign keys, journal sums. Only then is it called a backup. Each week, one is restored into an empty test object and compared.
+Then the copy is read back from R2: every part must open, and every table must have as many rows as were read. From M3 on the journal sums are compared too. Only then is the manifest written, read back too, and the copy called a backup. Each week one is restored in an empty database: a Durable Object of a class of its own (`TrialDatabase`), which can send nothing and is wiped afterwards. There the foreign keys are checked, and every table must come out with the same hash. A person can ask for both on the settings page.
 
-**Restore** is a preview by default, takes a backup of the present first, runs the erasures again, and holds all effects until a person has seen the list. An old backup must not send old emails or charge old bills.
+An instance without a bucket makes no backups, and the settings page says that the last try failed.
+
+**Restore** is a preview by default, takes a backup of the present first, runs the erasures again, and holds all effects until a person has seen the list. An old backup must not send old emails or charge old bills. *So far:* the preview, which shows how much of each thing a backup holds and how much there is now, and the trial restore. Restoring over the live data comes with upgrades and moving in M5.

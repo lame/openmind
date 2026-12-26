@@ -185,3 +185,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_programs` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
 | `add_program` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `remove_program` | Access | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `list_backups` | Reads | `Can(UpkeepAct, Company)` | only a person | OwnPages |
+| `compare_backup` | Reads | `Can(UpkeepAct, Company)` | only a person | OwnPages |
+| `make_backup` | Change | `Strong(Can(UpkeepAct, Company))` | only a person | OwnPages |
+| `try_backup` | Change | `Strong(Can(UpkeepAct, Company))` | only a person | OwnPages |

@@ -286,7 +286,12 @@ fn the_jobs_come_back_when_an_offer_is_over() {
     desk.wait(FLO, &class);
     desk.cancel(EVE, &made.booking_id);
     let office = &desk.classes.office;
-    let next = crate::jobs::next(&office.studio.store, office.now).unwrap();
+    let next = crate::jobs::next(
+        &office.studio.store,
+        &openmind_ports::repos::jobs::JobName::INSIDE,
+        office.now,
+    )
+    .unwrap();
     assert_eq!(next.to_string(), "2027-01-05T14:20:00Z");
 }
 

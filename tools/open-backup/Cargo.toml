@@ -1,0 +1,15 @@
+[package]
+name = "openmind-open-backup"
+description = "Opens a backup without the platform it was made on"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+openmind-core.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

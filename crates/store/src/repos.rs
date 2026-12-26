@@ -3,6 +3,7 @@
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_ports::effects::EffectRepo;
 use openmind_ports::repos::agents::AgentRepo;
+use openmind_ports::repos::backups::BackupRepo;
 use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::change_sets::ChangeSetRepo;
@@ -26,6 +27,7 @@ use openmind_ports::repos::team::TeamRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
 mod agents;
+mod backups;
 mod bookings;
 mod books;
 pub mod change_sets;
@@ -96,6 +98,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn books(&self) -> &dyn BookRepo {
+        self
+    }
+    fn backups(&self) -> &dyn BackupRepo {
         self
     }
     fn passes(&self) -> &dyn PassRepo {

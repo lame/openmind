@@ -4,6 +4,7 @@
 
 pub mod access;
 pub mod agent;
+pub mod backup;
 pub mod booking;
 pub mod books;
 pub mod busy;

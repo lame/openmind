@@ -3620,6 +3620,86 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/upkeep/backups": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The backups
+         * @description The copies of the company's data, and whether a restore of them was tried.
+         */
+        readonly get: operations["list_backups"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/upkeep/backups/compare": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * A backup beside today
+         * @description How much a backup holds of each thing, and how much there is now.
+         */
+        readonly get: operations["compare_backup"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/upkeep/backups/make": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a backup now
+         * @description Copies all of the company's data now, and not only tonight.
+         */
+        readonly post: operations["make_backup"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/upkeep/backups/try": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Try a backup
+         * @description Restores a backup in an empty database of its own, to see that it works. The company's own data stays as it is.
+         */
+        readonly post: operations["try_backup"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3800,6 +3880,26 @@ export interface components {
             /** @description To type into the app by hand. */
             readonly secret: string;
         };
+        /** @description What a restore would bring back. */
+        readonly BackupComparison: {
+            readonly tables: readonly components["schemas"]["TableThenAndNow"][];
+        };
+        readonly BackupInfo: {
+            readonly backup_id: string;
+            readonly made_at: string;
+            /** Format: uint64 */
+            readonly size_bytes: number;
+            readonly state: components["schemas"]["BackupState"];
+            readonly trial?: components["schemas"]["TrialState"] | null;
+            readonly tried_at?: string | null;
+        };
+        readonly Backups: {
+            /** @description The last try failed. The next one comes by itself. */
+            readonly is_failing: boolean;
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["BackupInfo"][];
+        };
+        readonly BackupState: ("copying" | "failed") | "checked" | "expired";
         readonly BillingInterval: {
             /** Format: uint8 */
             readonly count: number;
@@ -4924,6 +5024,8 @@ export interface components {
              */
             readonly version: number;
         };
+        /** @description Makes a backup now, and not only tonight. */
+        readonly MakeBackup: Record<string, never>;
         /** @description Messages go to it from now on. */
         readonly MakeMainContact: {
             readonly contact_point_id: string;
@@ -5300,7 +5402,7 @@ export interface components {
          */
         readonly PeopleShown: "nobody" | "agreed" | "not_asked_yet";
         /** @description What a role can hold. Each one comes with the first command that needs it. */
-        readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "bookings.edit" | "passes.adjust";
+        readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "upkeep.act" | "bookings.edit" | "passes.adjust";
         readonly PersonCreated: {
             readonly person_id: string;
         };
@@ -6242,6 +6344,14 @@ export interface components {
          *     done.
          */
         readonly StudioStyle: "both" | "classes" | "private";
+        readonly TableThenAndNow: {
+            /** Format: uint64 */
+            readonly rows_now: number;
+            /** Format: uint64 */
+            readonly rows_then: number;
+            /** @description Such as `people`. */
+            readonly table: string;
+        };
         readonly TagCreated: {
             readonly tag_id: string;
         };
@@ -6301,6 +6411,12 @@ export interface components {
             readonly optional: components["schemas"]["TextLimit"];
         } | {
             readonly needed: components["schemas"]["TextLimit"];
+        };
+        /** @description A restore in an empty database of its own. The company's own data stays as it is. */
+        readonly TrialState: "different" | "asked" | "equal";
+        /** @description Restores a backup in an empty database of its own, to see that it works. */
+        readonly TryBackup: {
+            readonly backup_id: string;
         };
         readonly UndoCheckIn: {
             readonly booking_id: string;
@@ -13840,6 +13956,144 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["TakeRole"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_backups: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Backups"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly compare_backup: {
+        readonly parameters: {
+            readonly query: {
+                readonly backup_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["BackupComparison"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly make_backup: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["MakeBackup"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly try_backup: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "backup_id": "bak_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TryBackup"];
             };
         };
         readonly responses: {
