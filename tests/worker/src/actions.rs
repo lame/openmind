@@ -1,20 +1,24 @@
 //! Runs every action's example on the platform's database, with the SQL of the product.
 
-use openmind_app::action::{Ask, Command, Query};
+use openmind_app::action::{Ask, Command, Query, Secrets};
 use openmind_app::actions::{self, Sent, Visit};
 use openmind_core::access::{Actor, Role, RoleAt, Scope, Strength};
-use openmind_core::id::{Id, Kind, Person};
-use openmind_platform::ambient::{IDS, WorkerClock};
+use openmind_core::id::Id;
+use openmind_core::keys::RootKey;
+use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::database::DurableDatabase;
-use openmind_ports::ambient::{Clock, IdSource};
+use openmind_ports::ambient::Clock;
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
+use openmind_testkit::ambient::EXAMPLE_ROOT;
 use schemars::JsonSchema;
 use worker::{DurableObject, Env, Request, Response, Result, State, durable_object, wasm_bindgen};
 
 const COMPANY: &str =
-    "INSERT INTO company VALUES (1, 'com_1', 'Harbour Yoga', 'en', '{}', '{}', 1, 0)";
+    "INSERT INTO company VALUES (1, 'com_1', 'Harbour Yoga', 'en', '{}', '{}', 1, 0);
+     INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+     VALUES ('per_00000000010000000000000000', 'Ana', 'Diaz', 'active', 0, 0);";
 
 #[durable_object]
 #[derive(Debug)]
@@ -44,8 +48,7 @@ impl DurableObject for Actions {
         let database = DurableDatabase::of(&self.state);
         let ready = migrations::migrate(&database, migrations::ALL, WorkerClock.now());
         let filled: std::result::Result<_, DbFault> = database.transact(|tx| tx.script(COMPANY));
-        let owner: std::result::Result<Id<Person>, _> = IDS.next(Person::PREFIX).parse();
-        let (Ok(_), Ok(()), Ok(id)) = (ready, filled, owner) else {
+        let (Ok(_), Ok(()), Ok(root)) = (ready, filled, RootKey::read(EXAMPLE_ROOT)) else {
             return Response::error("could not start", 500);
         };
         let roles = vec![RoleAt {
@@ -53,19 +56,26 @@ impl DurableObject for Actions {
             at: Scope::Company,
         }];
         let actor = Actor::Person {
-            id,
+            id: Id::example(1),
             roles,
             strength: Strength::Strong,
         };
-        Response::ok(run_all(&SqlStore(database), &actor))
+        let secrets = Secrets {
+            root,
+            set_up_code: None,
+        };
+        Response::ok(run_all(&SqlStore(database), &actor, &secrets))
     }
 }
 
-fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor) -> String {
+fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor, secrets: &Secrets) -> String {
     let mut examples = Examples(Vec::new());
     actions::visit(&mut examples);
     let ask = Ask {
         actor,
+        session: None,
+        entropy: &WorkerEntropy,
+        secrets,
         now: WorkerClock.now(),
         ids: &IDS,
     };
@@ -73,11 +83,11 @@ fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor) -> String {
     let lines = lines.map(|(action, input)| {
         let sent = Sent {
             input,
-            idempotency_key: Some("a-key-of-one-press"),
+            idempotency_key: Some(&format!("the-key-of-{}", action.facts.name)),
         };
         match (action.run)(store, &ask, sent) {
-            Ok(answer) => format!("{} {answer}", action.facts.name),
-            Err(failed) => format!("{} failed: {failed:?}", action.facts.name),
+            Ok(answer) => format!("{} {}", action.facts.name, answer.body),
+            Err(failed) => format!("{} failed: {:?}", action.facts.name, failed.problem.code),
         }
     });
     lines.collect::<Vec<_>>().join("\n")

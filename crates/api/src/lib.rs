@@ -1,7 +1,9 @@
 //! The Worker: requests in, actions of `openmind-app`, answers out.
 
+mod caller;
 mod company_store;
 mod routes;
+mod settings;
 
 use openmind_contract::problem::ProblemCode;
 use worker::{Context, Env, Request, Response, Result, event};
@@ -21,8 +23,20 @@ async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
     if length.is_some_and(|length| length > routes::LONGEST_BODY) {
         return routes::problem(ProblemCode::TooLarge);
     }
+    let signs_in = path.starts_with("/api/v1/auth/") || path == "/api/v1/set-up";
+    if signs_in && !within_limit(&request, &env).await? {
+        return routes::problem(ProblemCode::TooManyRequests);
+    }
     env.durable_object("COMPANY_STORE")?
         .get_by_name(COMPANY)?
         .fetch_with_request(request)
         .await
+}
+
+/// Whoever guesses codes from one network is stopped here, before the one object has any work.
+async fn within_limit(request: &Request, env: &Env) -> Result<bool> {
+    let network = request.headers().get("CF-Connecting-IP")?;
+    let limit = env.rate_limiter("SIGN_IN_LIMIT")?;
+    let outcome = limit.limit(network.unwrap_or_default()).await?;
+    Ok(outcome.success)
 }

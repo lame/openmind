@@ -1,0 +1,70 @@
+//! What a person sees and changes about themselves.
+
+use jiff::Timestamp;
+use openmind_core::access::Role;
+use openmind_core::id::{AuthSession, Id, Person, Studio};
+use openmind_core::sign_in::{Client, Proof};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Me {
+    pub person_id: Id<Person>,
+    pub given_name: String,
+    pub family_name: String,
+    /// Empty for a client.
+    pub roles: Vec<HeldRole>,
+    /// Whether they may take serious steps now, such as a refund, without signing in again.
+    pub strong: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct HeldRole {
+    pub role: Role,
+    /// Without one, the role is held in the whole company.
+    pub studio_id: Option<Id<Studio>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateMe {
+    #[schemars(length(min = 1, max = 80))]
+    pub given_name: String,
+    /// May be empty.
+    #[schemars(length(max = 80))]
+    pub family_name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Sessions {
+    pub items: Vec<SessionInfo>,
+}
+
+/// One place where the person is signed in.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionInfo {
+    pub session_id: Id<AuthSession>,
+    pub client: Client,
+    pub proof: Proof,
+    #[schemars(with = "String")]
+    pub created_at: Timestamp,
+    #[schemars(with = "String")]
+    pub last_seen_at: Timestamp,
+    /// The one that asks.
+    pub current: bool,
+}
+
+/// Signs another browser or phone out.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EndSession {
+    pub session_id: Id<AuthSession>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SignOut {}
+
+/// Nothing more to say.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Done {}

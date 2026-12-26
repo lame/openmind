@@ -10,8 +10,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 
-use crate::action::{Ask, Command, Facts, Query, Risk, Stop};
-use crate::actions::{Failed, Outcome, Sent};
+use crate::action::{Ask, Command, Facts, Query, Risk, SessionChange, Stop};
+use crate::actions::{Answer, Failed, Outcome, Sent};
 
 const SHORTEST_KEY: usize = 16;
 const LONGEST_KEY: usize = 128;
@@ -26,7 +26,10 @@ pub fn answer<Q: Query>(store: &dyn Store, ask: &Ask<'_>, sent: Sent<'_>) -> Out
             answer = query.run(repos, ask);
             Ok(())
         })?;
-        json(&answer?)
+        Ok(Answer {
+            body: json(&answer?)?,
+            session: SessionChange::None,
+        })
     };
     ask_it().map_err(|stop| failed(stop, ask))
 }
@@ -38,11 +41,16 @@ pub fn execute<C: Command>(store: &dyn Store, ask: &Ask<'_>, sent: Sent<'_>) -> 
         let once = Once::of(&command, ask.actor, sent.idempotency_key)?;
         change(store, Ending::Keep, |repos| {
             if let Some(answer) = once.answer_from_before(repos)? {
-                return Ok(answer);
+                return Ok(Answer {
+                    body: answer,
+                    session: SessionChange::None,
+                });
             }
-            let answer = json(&permitted(&command, repos, ask)?)?;
-            once.keep(repos, &answer, ask)?;
-            Ok(answer)
+            let done = permitted(&command, repos, ask)?;
+            let body = json(&done)?;
+            once.keep(repos, &body, ask)?;
+            let session = C::session(&done);
+            Ok(Answer { body, session })
         })
     };
     run_it().map_err(|stop| failed(stop, ask))
@@ -53,7 +61,10 @@ pub fn preview<C: Command>(store: &dyn Store, ask: &Ask<'_>, input: &str) -> Out
     let try_it = || {
         let command: C = read(input)?;
         change(store, Ending::Undo, |repos| {
-            json(&permitted(&command, repos, ask)?)
+            Ok(Answer {
+                body: json(&permitted(&command, repos, ask)?)?,
+                session: SessionChange::None,
+            })
         })
     };
     try_it().map_err(|stop| failed(stop, ask))
@@ -62,13 +73,16 @@ pub fn preview<C: Command>(store: &dyn Store, ask: &Ask<'_>, input: &str) -> Out
 fn change(
     store: &dyn Store,
     ending: Ending,
-    work: impl Fn(&dyn Repos) -> Result<String, Stop>,
-) -> Result<String, Stop> {
+    work: impl Fn(&dyn Repos) -> Result<Answer, Stop>,
+) -> Result<Answer, Stop> {
     let mut answer = Err(DbFault::Unavailable.into());
     store.change(&mut |repos| {
         answer = work(repos);
-        // A command that stops leaves nothing behind, whatever it wrote before.
-        Ok(if answer.is_ok() { ending } else { Ending::Undo })
+        Ok(match &answer {
+            Ok(_) | Err(Stop::RefusedAndNoted(_)) => ending,
+            // Nothing stays behind, whatever it wrote before.
+            Err(Stop::Refused(_) | Stop::Db(_)) => Ending::Undo,
+        })
     })?;
     answer
 }
@@ -178,7 +192,7 @@ fn hash(text: &str) -> String {
 
 fn failed(stop: Stop, ask: &Ask<'_>) -> Failed {
     let (refusal, cause) = match stop {
-        Stop::Refused(refusal) => (refusal, None),
+        Stop::Refused(refusal) | Stop::RefusedAndNoted(refusal) => (refusal, None),
         Stop::Db(fault) => (ProblemCode::Unavailable.into(), Some(fault)),
     };
     Failed {

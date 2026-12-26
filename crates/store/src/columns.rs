@@ -1,0 +1,72 @@
+//! From a column to a type of the rules, and back. A value that does not fit is `Corrupt`, never
+//! guessed.
+
+use std::str::FromStr;
+
+use jiff::Timestamp;
+use openmind_ports::database::{DbFault, Row, SqlValue};
+use serde::Serialize;
+use serde::de::{DeserializeOwned, IntoDeserializer, value::StringDeserializer};
+
+type Read<T> = Result<T, DbFault>;
+
+/// An id, a language, a day: anything that reads itself from text.
+pub fn parsed<T: FromStr>(row: &dyn Row, column: &'static str) -> Read<T> {
+    row.text(column)?
+        .parse()
+        .map_err(|_| DbFault::Corrupt { column })
+}
+
+pub fn maybe_parsed<T: FromStr>(row: &dyn Row, column: &'static str) -> Read<Option<T>> {
+    let text = row.maybe_text(column)?;
+    text.map(|text| text.parse())
+        .transpose()
+        .map_err(|_| DbFault::Corrupt { column })
+}
+
+pub fn number<T: TryFrom<i64>>(row: &dyn Row, column: &'static str) -> Read<T> {
+    row.int(column)?
+        .try_into()
+        .map_err(|_| DbFault::Corrupt { column })
+}
+
+fn instant(column: &'static str) -> impl Fn(i64) -> Read<Timestamp> {
+    move |at| Timestamp::from_millisecond(at).map_err(|_| DbFault::Corrupt { column })
+}
+
+pub fn time(row: &dyn Row, column: &'static str) -> Read<Timestamp> {
+    row.int(column).and_then(instant(column))
+}
+
+pub fn maybe_time(row: &dyn Row, column: &'static str) -> Read<Option<Timestamp>> {
+    row.maybe_int(column)?.map(instant(column)).transpose()
+}
+
+pub fn at(time: Timestamp) -> SqlValue {
+    time.as_millisecond().into()
+}
+
+pub fn maybe_at(time: Option<Timestamp>) -> SqlValue {
+    time.map(Timestamp::as_millisecond).into()
+}
+
+pub fn json<T: DeserializeOwned>(row: &dyn Row, column: &'static str) -> Read<T> {
+    serde_json::from_str(&row.text(column)?).map_err(|_| DbFault::Corrupt { column })
+}
+
+/// An enum by the word it has over the wire. A test compares the words with the `CHECK` lists.
+pub fn chosen<T: DeserializeOwned>(row: &dyn Row, column: &'static str) -> Read<T> {
+    let word: StringDeserializer<serde::de::value::Error> = row.text(column)?.into_deserializer();
+    T::deserialize(word).map_err(|_| DbFault::Corrupt { column })
+}
+
+pub fn word<T: Serialize>(chosen: &T) -> Read<SqlValue> {
+    match serde_json::to_value(chosen) {
+        Ok(serde_json::Value::String(word)) => Ok(SqlValue::Text(word)),
+        Ok(_) | Err(_) => Err(DbFault::TooLarge),
+    }
+}
+
+pub fn first<T>(rows: Vec<T>) -> Option<T> {
+    rows.into_iter().next()
+}

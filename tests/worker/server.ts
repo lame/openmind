@@ -1,6 +1,10 @@
 import { dirname, resolve } from 'node:path';
 import { createTestHarness, experimental_readRawConfig, type TestHarness } from 'wrangler';
 
+/** For tests only: 32 zero bytes, and a code from the API description. */
+export const ROOT_SECRET = 'A'.repeat(43);
+export const SETUP_CODE = 'example-set-up-code';
+
 /** Runs a Worker that `build.ts` has compiled, so its own build command is left out. */
 export function serve(config: string): TestHarness {
   const { rawConfig } = experimental_readRawConfig({ config });
@@ -8,6 +12,7 @@ export function serve(config: string): TestHarness {
   if (rawConfig.assets?.directory !== undefined) {
     rawConfig.assets.directory = resolve(dirname(config), rawConfig.assets.directory);
   }
+  rawConfig.vars = { ROOT_SECRET, SETUP_CODE, EMAIL_FROM: 'studio@example.com' };
   delete rawConfig.build;
   delete rawConfig.env;
   return createTestHarness({ workers: [{ config: rawConfig }] });

@@ -18,6 +18,7 @@ serde_json.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
+futures-util = { workspace = true, features = ["std"] }
 openmind-store.workspace = true
 openmind-testkit.workspace = true
 

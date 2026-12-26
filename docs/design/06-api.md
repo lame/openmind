@@ -8,6 +8,7 @@ One HTTPS API under `/api/v1` serves the website, the phone apps, the embeds, ag
 |---|---|
 | Reads | `GET`, with a version tag. Lists use `?after=<cursor>&limit=` and answer `{ "items": [], "next": null }` |
 | Changes | `POST` to a named action, such as `/bookings/{id}/cancel`. We name what the person means, not which field to patch |
+| Ids | Part of the input like any other field: `POST /bookings/cancel` with `{ "booking_id": ... }`, `GET /people/one?person_id=...`. So a request, a query and an agent's tool call have the same input. The table below still writes `/bookings/{id}/cancel`, because it is easier to read |
 | Repeats | Every change needs an `Idempotency-Key` header. The same key and body gives the first answer again. The same key with another body is refused |
 | Two people editing | Changes to an existing thing carry the `version` that was seen. A stale one is refused with `changed_meanwhile` |
 | Times | Instants as `2027-01-05T14:30:00Z`, together with the studio's zone. Days as `2027-01-05` |
@@ -42,8 +43,8 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 
 | Area | Routes |
 |---|---|
-| Instance | `GET /instance` P · `GET /health` P |
-| Sign-in | `POST /auth/email/start` P · `POST /auth/email/finish` P · `POST /auth/passkey/start`, `/finish` P · `POST /auth/passkeys/add` C! · `POST /auth/sign-out` C · `POST /auth/authenticator/add` C! · `GET /auth/sessions` C · `POST /auth/sessions/{id}/end` C |
+| Instance | `GET /instance` P · `GET /health` P · `POST /set-up` P, once, with the installer's code |
+| Sign-in | `POST /auth/email/start` P · `POST /auth/email/finish` P · `POST /auth/passkey/start`, `/finish` P · `POST /auth/password/sign-in`, `/start-reset`, `/finish-reset` P · `POST /auth/password/set` C! · `POST /auth/second-step` P · `GET /auth/outside/{provider}/start`, `/finish` P · `POST /auth/passkeys/add` C! · `POST /auth/sign-out` C · `POST /auth/authenticator/add` C! · `GET /auth/sessions` C · `POST /auth/sessions/{id}/end` C |
 | Me | `GET /me` C · `POST /me/update` C · `GET /me/schedule`, `/me/passes`, `/me/orders`, `/me/messages` C · `POST /me/consents` C · `POST /me/devices` C · `POST /me/export` C! · `POST /me/erase` C! |
 | Schedule | `GET /schedule?studio&from&to&service&instructor` P · `GET /sessions/{id}` P · `GET /sessions/{id}/options` C (can I book, and with what) |
 | Booking | `POST /bookings` C · `POST /bookings/{id}/cancel`, `/accept-offer`, `/decline-offer` C · `POST /course-runs/{id}/enrol` C · `GET /appointments/options`, `/appointments/times` P · `POST /appointments`, `/appointments/requests`, `/bookings/{id}/move` C · `POST /appointments/requests/{id}/answer`, `/standing`, `/standing/{id}/change-from`, `/standing/{id}/end` S schedule.edit or own · `POST /rentals/request` C |
@@ -90,6 +91,12 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | Shifts and time | all | all | studio | own | own | view | |
 
 The table lives in `core::access` as data. A change to it is a reviewed diff.
+
+**Three kinds of people** (Ryan, 2026-12-26):
+
+- **Administrators:** owner and admin, always for the whole company. Only an owner makes another owner, and the last owner stays.
+- **Employees:** the other roles above, each for one studio or for all. When none fits, the company makes its own role: a name and the permissions it picks from the list (`custom_roles`). It can never hold what is only for owners and admins, such as roles, connections and exports. Nobody can give a permission they do not have. An employee can hold several roles, and their powers add up.
+- **Clients:** everyone else. They need no role for their own affairs. A company can have **client levels**, such as "Member" and "Gold", in an order. A level comes from a membership (each product may name one), or is given by staff with an optional last day. When a client has several, the highest counts. A level can open booking earlier, unlock a price, a video collection or a class, and be used in segments. It never gives a staff permission. Levels given by staff come in M1, those that come from a membership in M3.
 
 ## For other software and agents
 

@@ -50,6 +50,16 @@ A commit is refused for a type error, a lint, a function with more than 10 branc
 a secret or a real person's details. Why each gate is there: `docs/design/11-quality-gates.md`. An
 exception to a lint rule needs a row in `docs/lint-exceptions.md`.
 
+To run it yourself, `crates/api/.dev.vars` (never committed) needs two secrets. Make them with:
+
+```bash
+echo "ROOT_SECRET=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')" > crates/api/.dev.vars
+echo "SETUP_CODE=$(openssl rand -hex 12)" >> crates/api/.dev.vars
+echo "EMAIL_FROM=studio@example.com" >> crates/api/.dev.vars
+```
+
+Emails are not sent there: Wrangler writes each to a file and prints its path.
+
 Nothing deploys yet: `crates/api/wrangler.jsonc` has no public address on purpose.
 
 ## License

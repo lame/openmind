@@ -69,6 +69,36 @@
         ],
         "type": "object"
       },
+      "Client": {
+        "description": "The program a person signed in with.",
+        "enum": [
+          "web",
+          "ios",
+          "android"
+        ],
+        "type": "string"
+      },
+      "CodeSent": {
+        "description": "The same for every address, whether somebody has it or not.",
+        "properties": {
+          "challenge_id": {
+            "description": "To send back with the code.",
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "minutes": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "minutes"
+        ],
+        "type": "object"
+      },
       "CompanyChanged": {
         "properties": {
           "version": {
@@ -80,6 +110,24 @@
         },
         "required": [
           "version"
+        ],
+        "type": "object"
+      },
+      "Done": {
+        "description": "Nothing more to say.",
+        "type": "object"
+      },
+      "EndSession": {
+        "additionalProperties": false,
+        "description": "Signs another browser or phone out.",
+        "properties": {
+          "session_id": {
+            "pattern": "^aus_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
         ],
         "type": "object"
       },
@@ -103,6 +151,47 @@
         "required": [
           "field",
           "code"
+        ],
+        "type": "object"
+      },
+      "FinishEmailSignIn": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge_id": {
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "client": {
+            "$ref": "#/components/schemas/Client"
+          },
+          "code": {
+            "description": "The eight digits of the email. Spaces do not matter.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "code",
+          "client"
+        ],
+        "type": "object"
+      },
+      "HeldRole": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "studio_id": {
+            "description": "Without one, the role is held in the whole company.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "role"
         ],
         "type": "object"
       },
@@ -139,6 +228,63 @@
           "languages",
           "api",
           "features"
+        ],
+        "type": "object"
+      },
+      "Me": {
+        "properties": {
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "roles": {
+            "description": "Empty for a client.",
+            "items": {
+              "$ref": "#/components/schemas/HeldRole"
+            },
+            "type": "array"
+          },
+          "strong": {
+            "description": "Whether they may take serious steps now, such as a refund, without signing in again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name",
+          "roles",
+          "strong"
+        ],
+        "type": "object"
+      },
+      "Owner": {
+        "additionalProperties": false,
+        "description": "The person who may do everything. More owners can be added later.",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "family_name": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "given_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "given_name",
+          "family_name",
+          "email"
         ],
         "type": "object"
       },
@@ -205,6 +351,7 @@
               "not_allowed",
               "not_found",
               "changed_meanwhile",
+              "too_many_requests",
               "unavailable"
             ],
             "type": "string"
@@ -220,11 +367,233 @@
             "type": "string"
           },
           {
+            "const": "wrong_code",
+            "description": "The code is not the right one. It can be tried again.",
+            "type": "string"
+          },
+          {
+            "const": "code_over",
+            "description": "The code was used, is too old, or was tried too often. Ask for a new one.",
+            "type": "string"
+          },
+          {
+            "const": "already_set_up",
+            "description": "The set-up was done before, so it is closed for good.",
+            "type": "string"
+          },
+          {
             "const": "not_set_up",
             "description": "The company has not finished its set-up.",
             "type": "string"
           }
         ]
+      },
+      "Proof": {
+        "description": "How a person proved who they are.",
+        "enum": [
+          "email_code",
+          "passkey",
+          "authenticator"
+        ],
+        "type": "string"
+      },
+      "Role": {
+        "enum": [
+          "owner",
+          "admin",
+          "manager",
+          "front_desk",
+          "instructor",
+          "bookkeeper",
+          "marketer"
+        ],
+        "type": "string"
+      },
+      "SessionInfo": {
+        "description": "One place where the person is signed in.",
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/Client"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "current": {
+            "description": "The one that asks.",
+            "type": "boolean"
+          },
+          "last_seen_at": {
+            "type": "string"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Proof"
+          },
+          "session_id": {
+            "pattern": "^aus_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "client",
+          "proof",
+          "created_at",
+          "last_seen_at",
+          "current"
+        ],
+        "type": "object"
+      },
+      "Sessions": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SessionInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SetUp": {
+        "additionalProperties": false,
+        "description": "Everything a new instance needs to know. All of it can be changed later.",
+        "properties": {
+          "code": {
+            "description": "The code the installer showed.",
+            "type": "string"
+          },
+          "company_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          },
+          "language": {
+            "description": "Such as `en` or `es-US`.",
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/Owner"
+          },
+          "studio_name": {
+            "description": "The first studio. Without a name it is called as the company is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio_style": {
+            "$ref": "#/components/schemas/StudioStyle"
+          },
+          "time_zone": {
+            "description": "By its IANA name, such as `America/New_York`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "owner",
+          "company_name",
+          "studio_style",
+          "language",
+          "time_zone",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "SignOut": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "SignedIn": {
+        "properties": {
+          "needs_name": {
+            "description": "Someone new, whose name is not known yet.",
+            "type": "boolean"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "token": {
+            "description": "For phones, to send as `Authorization: Bearer`. A browser gets a cookie in its place.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "person_id",
+          "needs_name"
+        ],
+        "type": "object"
+      },
+      "StartEmailSignIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "language": {
+            "description": "For the email, such as `es`. Without it, the company's language is used.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "StudioStyle": {
+        "description": "How a studio works most of the time. It decides what the first screens show, never what can be\ndone.",
+        "oneOf": [
+          {
+            "enum": [
+              "both"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "classes",
+            "description": "Classes on a timetable.",
+            "type": "string"
+          },
+          {
+            "const": "private",
+            "description": "Private sessions only, with no timetable.",
+            "type": "string"
+          }
+        ]
+      },
+      "UpdateMe": {
+        "additionalProperties": false,
+        "properties": {
+          "family_name": {
+            "description": "May be empty.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "given_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "given_name",
+          "family_name"
+        ],
+        "type": "object"
       }
     }
   },
@@ -261,6 +630,256 @@
           }
         },
         "summary": "About this instance"
+      }
+    },
+    "/api/v1/auth/email/finish": {
+      "post": {
+        "description": "Signs in the person whose email address the code was sent to. Someone new becomes a client.",
+        "operationId": "finish_email_sign_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "challenge_id": "cha_00000000010000000000000000",
+                "client": "web",
+                "code": "0123 4567"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FinishEmailSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign in with a code"
+      }
+    },
+    "/api/v1/auth/email/start": {
+      "post": {
+        "description": "Sends a code to an email address. The answer does not tell whether anyone has that address.",
+        "operationId": "start_email_sign_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "email": "ana@example.com",
+                "language": "en"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartEmailSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSent"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Ask for a sign-in code"
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "description": "The browsers and phones where the person who asks is signed in.",
+        "operationId": "list_sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sessions"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Where I am signed in"
+      }
+    },
+    "/api/v1/auth/sessions/end": {
+      "post": {
+        "description": "Ends one sign-in of the person who asks.",
+        "operationId": "end_session",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "session_id": "aus_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign another device out"
+      }
+    },
+    "/api/v1/auth/sign-out": {
+      "post": {
+        "description": "Ends the sign-in that the request came with.",
+        "operationId": "sign_out",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/SignOut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign out"
       }
     },
     "/api/v1/company/change": {
@@ -321,6 +940,157 @@
           }
         },
         "summary": "Change the company"
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "description": "The name and roles of the person who asks.",
+        "operationId": "get_me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who is signed in"
+      }
+    },
+    "/api/v1/me/update": {
+      "post": {
+        "description": "Replaces the name of the person who asks.",
+        "operationId": "update_me",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "family_name": "Diaz",
+                "given_name": "Ana"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change my name"
+      }
+    },
+    "/api/v1/set-up": {
+      "post": {
+        "description": "Makes the company, its first studio and its owner, and signs the owner in. It works once, with the code the installer showed.",
+        "operationId": "set_up",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "example-set-up-code",
+                "company_name": "Harbour Yoga",
+                "currency": "USD",
+                "language": "en",
+                "owner": {
+                  "email": "ana@example.com",
+                  "family_name": "Diaz",
+                  "given_name": "Ana"
+                },
+                "studio_name": null,
+                "studio_style": "classes",
+                "time_zone": "America/New_York"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetUp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set up a new instance"
       }
     }
   }

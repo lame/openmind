@@ -14,10 +14,16 @@ pub struct Migration {
 }
 
 /// All steps, in order. The first has version 1.
-pub const ALL: &[Migration] = &[Migration {
-    name: "company_people_engine",
-    sql: include_str!("../migrations/0001_company_people_engine.sql"),
-}];
+pub const ALL: &[Migration] = &[
+    Migration {
+        name: "company_people_engine",
+        sql: include_str!("../migrations/0001_company_people_engine.sql"),
+    },
+    Migration {
+        name: "sign_in",
+        sql: include_str!("../migrations/0002_sign_in.sql"),
+    },
+];
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (

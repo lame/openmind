@@ -7,7 +7,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Area | Tables |
 |---|---|
 | Company and places | company, merchants, studios, locations, rooms, tax_rates |
-| People and access | people, contact_points, guardianships, role_grants, auth_challenges, passkeys, authenticators, auth_sessions, devices |
+| People and access | people, contact_points, guardianships, custom_roles, role_grants, auth_challenges, passkeys, authenticators, auth_sessions, devices |
 | Client record | tags, person_tags, notes, forms, form_answers, files |
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests |
 | Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, booking_rules, standing_appointments, appointment_requests, client_places |

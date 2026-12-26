@@ -2,13 +2,16 @@
 //! the agent tools all come from it.
 
 use openmind_contract::company::ChangeCompany;
+use openmind_contract::me::{EndSession, SignOut, UpdateMe};
 use openmind_contract::problem::Problem;
+use openmind_contract::sign_in::{FinishEmailSignIn, SetUp, StartEmailSignIn};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Store;
 use schemars::JsonSchema;
 
-use crate::action::{Ask, Command, Facts, Query};
+use crate::action::{Ask, Command, Facts, Query, SessionChange};
 use crate::company::GetInstance;
+use crate::me::{GetMe, ListSessions};
 use crate::run;
 
 /// Sees each action with its types.
@@ -20,6 +23,14 @@ pub trait Visit {
 /// A new action is added here, and nowhere else.
 pub fn visit(visitor: &mut impl Visit) {
     visitor.query::<GetInstance>();
+    visitor.command::<SetUp>();
+    visitor.command::<StartEmailSignIn>();
+    visitor.command::<FinishEmailSignIn>();
+    visitor.query::<GetMe>();
+    visitor.command::<UpdateMe>();
+    visitor.query::<ListSessions>();
+    visitor.command::<EndSession>();
+    visitor.command::<SignOut>();
     visitor.command::<ChangeCompany>();
 }
 
@@ -31,8 +42,15 @@ pub struct Sent<'a> {
     pub idempotency_key: Option<&'a str>,
 }
 
-/// An answer as JSON, or the problem and what to write in the log.
-pub type Outcome = Result<String, Failed>;
+/// An answer, or the problem and what to write in the log.
+pub type Outcome = Result<Answer, Failed>;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answer {
+    /// JSON.
+    pub body: String,
+    pub session: SessionChange,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failed {

@@ -123,25 +123,36 @@ CREATE TABLE guardianships (
   CHECK (guardian_id <> dependent_id)
 ) STRICT, WITHOUT ROWID;
 
+-- A role the company made itself, with the permissions it chose, such as "Weekend desk".
+CREATE TABLE custom_roles (
+  custom_role_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  permissions_json TEXT NOT NULL,           -- list of Permission; never one that is only for owners and admins
+  version INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  archived_at INTEGER
+) STRICT;
+
 -- A role is held in one scope: the whole company or one studio.
 CREATE TABLE role_grants (
   role_grant_id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL REFERENCES people,
-  role TEXT NOT NULL CHECK (role IN ('owner','admin','manager','front_desk','instructor','bookkeeper','marketer')),
+  role TEXT NOT NULL CHECK (role IN ('owner','admin','manager','front_desk','instructor','bookkeeper','marketer','custom')),
+  custom_role_id TEXT REFERENCES custom_roles,
   studio_id TEXT REFERENCES studios,        -- NULL: the whole company
   granted_by TEXT REFERENCES people,
   granted_at INTEGER NOT NULL,
   revoked_at INTEGER,
-  CHECK (role NOT IN ('owner','admin') OR studio_id IS NULL)
+  CHECK (role NOT IN ('owner','admin') OR studio_id IS NULL),
+  CHECK ((role = 'custom') = (custom_role_id IS NOT NULL))
 ) STRICT;
-CREATE UNIQUE INDEX role_once ON role_grants (person_id, role, coalesce(studio_id, '')) WHERE revoked_at IS NULL;
+CREATE UNIQUE INDEX role_once ON role_grants (person_id, role, coalesce(custom_role_id, ''), coalesce(studio_id, '')) WHERE revoked_at IS NULL;
 
 CREATE TABLE auth_challenges (
   challenge_id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('email_code','passkey_register','passkey_sign_in','oauth_state')),
+  kind TEXT NOT NULL CHECK (kind IN ('set_up','email_code','passkey_register','passkey_sign_in','oauth_state')),
   subject_hash TEXT NOT NULL,
-  secret_hash TEXT NOT NULL,
-  data_json TEXT,                           -- ChallengeData
+  data_json TEXT,                           -- ChallengeData. The code itself is not stored: it is worked out from the id and the root key
   attempts_left INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   used_at INTEGER

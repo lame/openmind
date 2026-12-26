@@ -195,6 +195,7 @@ pub enum Actor {
 }
 pub enum Need {
     Public,
+    SignedIn,                             // anyone, about themselves
     Own(Id<Person>),                      // that person; with the client screens, also a guardian who may act for them
     Can(Permission, Scope),               // a role that has the permission in the scope
     AnyOf(Vec<Need>),
@@ -207,7 +208,14 @@ impl Actor { pub fn meets(&self, need: &Need) -> Result<(), Denied>; }
 An action is one type, what the caller sends, with its facts:
 
 ```rust
-pub struct Ask<'a> { pub actor: &'a Actor, pub now: Timestamp, pub ids: &'a dyn IdSource }
+pub struct Ask<'a> {
+    pub actor: &'a Actor,
+    pub session: Option<&'a Id<AuthSession>>, // the sign-in it came with
+    pub now: Timestamp,
+    pub ids: &'a dyn IdSource,
+    pub entropy: &'a dyn Entropy,
+    pub secrets: &'a Secrets,                 // the root key and the set-up code
+}
 
 pub struct Facts {
     pub name: &'static str,             // also the agent tool's name, so it never changes
@@ -235,7 +243,11 @@ pub trait Command: Serialize + DeserializeOwned {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self::Done, Stop>;
 }
 // Query is the same, without a risk. Its transaction is always undone.
-pub enum Stop { Refused(Refusal), Db(DbFault) }
+pub enum Stop {
+    Refused(Refusal),
+    RefusedAndNoted(Refusal), // what was written before it stays: a wrong code must count
+    Db(DbFault),
+}
 ```
 
 `app::actions::visit` names every action once. The routes, `generated/openapi.json`, `generated/mcp-tools.json`, `generated/permissions.md` and `web/src/api/generated.ts` all come from it. `npm run gen` writes them, and a hook refuses a commit in which one is out of date.

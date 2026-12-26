@@ -3,6 +3,8 @@
 
 pub mod ambient;
 pub mod database;
+pub mod effects;
 pub mod http;
+pub mod messages;
 pub mod repos;
 pub mod service;

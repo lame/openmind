@@ -1,12 +1,12 @@
 //! From a request to an action of `openmind-app`, and back.
 
+use crate::caller::cookie;
 use openmind_app::action::Ask;
 use openmind_app::actions::{Failed, Kind, Outcome, Sent, find};
 use openmind_app::mcp;
 use openmind_contract::problem::{Problem, ProblemCode};
-use openmind_core::access::Actor;
-use openmind_platform::ambient::{IDS, WorkerClock};
-use openmind_ports::ambient::{Clock, IdSource};
+use openmind_platform::ambient::IDS;
+use openmind_ports::ambient::IdSource;
 use openmind_ports::repos::Store;
 use worker::{Headers, Method, Request, Response, Result};
 
@@ -14,7 +14,7 @@ use worker::{Headers, Method, Request, Response, Result};
 pub const LONGEST_BODY: usize = 256 * 1024;
 
 /// Runs the action a request names.
-pub async fn act(store: &dyn Store, mut request: Request) -> Result<Response> {
+pub async fn act(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
     let kind = if request.method() == Method::Post {
         Kind::Command
     } else {
@@ -37,11 +37,11 @@ pub async fn act(store: &dyn Store, mut request: Request) -> Result<Response> {
         input: &input,
         idempotency_key: idempotency_key.as_deref(),
     };
-    respond((action.run)(store, &visitor(), sent))
+    respond((action.run)(store, ask, sent))
 }
 
 /// Answers an agent. A page of another site may not speak to it with the reader's browser.
-pub async fn agent(store: &dyn Store, mut request: Request) -> Result<Response> {
+pub async fn agent(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
     if request.method() != Method::Post {
         return Response::empty().map(|response| response.with_status(405));
     }
@@ -63,19 +63,10 @@ pub async fn agent(store: &dyn Store, mut request: Request) -> Result<Response> 
         name: name.as_deref(),
         body: &body,
     };
-    let reply = mcp::reply(store, &visitor(), post);
+    let reply = mcp::reply(store, ask, post);
     match reply.body {
         None => Ok(Response::empty()?.with_status(reply.status)),
         Some(body) => json(reply.status, body),
-    }
-}
-
-/// Everyone, until people and agents can sign in.
-fn visitor() -> Ask<'static> {
-    Ask {
-        actor: &Actor::Visitor,
-        now: WorkerClock.now(),
-        ids: &IDS,
     }
 }
 
@@ -95,7 +86,13 @@ pub fn problem(code: ProblemCode) -> Result<Response> {
 
 fn respond(outcome: Outcome) -> Result<Response> {
     let (status, body) = match outcome {
-        Ok(answer) => (200, answer),
+        Ok(answer) => {
+            let response = json(200, answer.body)?;
+            if let Some(cookie) = cookie(&answer.session) {
+                response.headers().set("Set-Cookie", &cookie)?;
+            }
+            return Ok(response);
+        }
         Err(Failed { problem, cause }) => {
             if let Some(cause) = cause {
                 worker::console_error!("{}: {cause}", problem.reference);

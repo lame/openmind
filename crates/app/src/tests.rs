@@ -3,18 +3,23 @@ use openmind_contract::company::ChangeCompany;
 use openmind_contract::instance::Instance;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, Role, RoleAt, Scope, Strength};
-use openmind_core::id::{Id, Kind, id_text};
+use openmind_core::id::{Id, Kind};
+use openmind_core::keys::RootKey;
+use openmind_core::secret::Secret;
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
-use openmind_testkit::ambient::CountedIds;
+use openmind_testkit::ambient::{CountedBytes, CountedIds, EXAMPLE_ROOT};
 use openmind_testkit::sqlite::Sqlite;
 use schemars::JsonSchema;
 
-use crate::action::{Ask, Command, Query};
+use crate::action::{Ask, Command, Query, Secrets};
 use crate::actions::{self, Action, Failed, Outcome, Sent, Visit};
 use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
+use crate::sign_in::EXAMPLE_SET_UP_CODE;
+
+mod sign_in;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
@@ -22,8 +27,20 @@ const NOTHING: Sent<'static> = Sent {
     idempotency_key: None,
 };
 
-fn id<K: Kind>(number: u64) -> Id<K> {
-    id_text(K::PREFIX, number, [0; 10]).parse().unwrap()
+fn id<K: Kind>(number: u8) -> Id<K> {
+    Id::example(number)
+}
+
+fn secrets() -> Secrets {
+    Secrets {
+        root: RootKey::read(EXAMPLE_ROOT).unwrap(),
+        set_up_code: Some(Secret::new(EXAMPLE_SET_UP_CODE.to_owned())),
+    }
+}
+
+/// The JSON of an answer.
+fn body(outcome: Outcome) -> Result<String, Failed> {
+    outcome.map(|answer| answer.body)
 }
 
 fn owns_all() -> Vec<RoleAt> {
@@ -33,7 +50,7 @@ fn owns_all() -> Vec<RoleAt> {
     }]
 }
 
-fn owner(number: u64) -> Actor {
+fn owner(number: u8) -> Actor {
     Actor::Person {
         id: id(number),
         roles: owns_all(),
@@ -44,6 +61,8 @@ fn owner(number: u64) -> Actor {
 struct Studio {
     store: SqlStore<Sqlite>,
     ids: CountedIds,
+    bytes: CountedBytes,
+    secrets: Secrets,
 }
 
 impl Studio {
@@ -53,6 +72,8 @@ impl Studio {
         Self {
             store: SqlStore(database),
             ids: CountedIds::default(),
+            bytes: CountedBytes::default(),
+            secrets: secrets(),
         }
     }
 
@@ -65,7 +86,9 @@ impl Studio {
              INSERT INTO studios VALUES
                ('stu_1', 'both', 'mer_1', 'a', 'A', 'America/New_York', 'es-US', '{}', 'open', 0),
                ('stu_2', 'both', 'mer_1', 'b', 'B', 'America/New_York', 'en', '{}', 'open', 0),
-               ('stu_3', 'both', 'mer_1', 'c', 'C', 'America/New_York', 'fr', '{}', 'closed', 0);",
+               ('stu_3', 'both', 'mer_1', 'c', 'C', 'America/New_York', 'fr', '{}', 'closed', 0);
+             INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+             VALUES ('per_00000000010000000000000000', 'Ana', 'Diaz', 'active', 0, 0);",
         );
         studio
     }
@@ -87,6 +110,9 @@ impl Studio {
             actor,
             now: Timestamp::UNIX_EPOCH,
             ids: &self.ids,
+            session: None,
+            entropy: &self.bytes,
+            secrets: &self.secrets,
         }
     }
 
@@ -101,7 +127,7 @@ impl Studio {
 
     fn instance(&self) -> Result<Instance, Failed> {
         let text = answer::<GetInstance>(&self.store, &self.ask(&Actor::Visitor), NOTHING)?;
-        Ok(serde_json::from_str(&text).unwrap())
+        Ok(serde_json::from_str(&text.body).unwrap())
     }
 }
 
@@ -137,7 +163,7 @@ fn before_the_set_up_there_is_nothing_to_show() {
 fn a_change_is_kept_with_its_event() {
     let studio = Studio::set_up();
     let done = studio.send(&owner(1), &named(" Bay Yoga ", 1), Some(KEY));
-    assert_eq!(done.as_deref(), Ok(r#"{"version":2}"#));
+    assert_eq!(body(done).as_deref(), Ok(r#"{"version":2}"#));
     assert_eq!(studio.instance().unwrap().name, "Bay Yoga");
     let events = "SELECT count(*) AS n FROM events
                   WHERE kind = 'CompanyChanged' AND actor_kind = 'person'";
@@ -229,7 +255,7 @@ fn a_preview_answers_and_changes_nothing() {
     let studio = Studio::set_up();
     let input = serde_json::to_string(&named("Bay Yoga", 1)).unwrap();
     let would = preview::<ChangeCompany>(&studio.store, &studio.ask(&owner(1)), &input);
-    assert_eq!(would.as_deref(), Ok(r#"{"version":2}"#));
+    assert_eq!(body(would).as_deref(), Ok(r#"{"version":2}"#));
     assert_eq!(studio.instance().unwrap().name, "Harbour Yoga");
     assert_eq!(studio.count("SELECT count(*) AS n FROM events"), 0);
     let refused = preview::<ChangeCompany>(&studio.store, &studio.ask(&Actor::Visitor), &input);
@@ -282,6 +308,14 @@ fn a_broken_database_is_a_problem_with_a_cause_for_the_log() {
     assert_eq!(failed.cause, Some(DbFault::Corrupt { column }));
 }
 
+/// Examples that name something only a real sign-in makes, or that come too late.
+const REFUSED: &[(&str, ProblemCode)] = &[
+    ("set_up", ProblemCode::AlreadySetUp),
+    ("finish_email_sign_in", ProblemCode::CodeOver),
+    ("end_session", ProblemCode::NotFound),
+    ("sign_out", ProblemCode::NotFound),
+];
+
 struct Examples(Vec<String>);
 
 impl Visit for Examples {
@@ -310,7 +344,13 @@ fn every_action_has_its_own_name_and_path_and_its_example_runs() {
             idempotency_key: Some(KEY),
         };
         let outcome = run(&studio.store, &studio.ask(&owner(1)), sent);
-        assert!(outcome.is_ok(), "{}: {outcome:?}", facts.name);
+        let expected = REFUSED.iter().find(|(name, _)| *name == facts.name);
+        assert_eq!(
+            code(outcome),
+            expected.map(|(_, code)| *code),
+            "{}",
+            facts.name
+        );
     }
 }
 
