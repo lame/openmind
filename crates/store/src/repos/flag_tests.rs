@@ -2,11 +2,13 @@
 
 use jiff::Timestamp;
 use openmind_contract::flag_tests::MetricInfo;
-use openmind_core::id::{FlagTest, Id};
-use openmind_core::measure::Tally;
+use openmind_core::id::{FlagTest, Id, Person};
+use openmind_core::measure::{Had, Tally};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
-use openmind_ports::repos::flag_tests::{Did, FlagTestRepo, FlagTestRow, TestUnit, ValueCount};
+use openmind_ports::repos::flag_tests::{
+    Did, FlagTestRepo, FlagTestRow, OfGroup, SeenBy, TestUnit, ValueCount, VisitorRow,
+};
 
 use super::SqlRepos;
 use crate::columns::{
@@ -52,6 +54,64 @@ fn unit(row: &dyn Row) -> Result<TestUnit, DbFault> {
         variation: row.text("variation")?,
         seen_at: time(row, "seen_at")?,
     })
+}
+
+fn tally(row: &dyn Row) -> Result<Tally, DbFault> {
+    Ok(Tally {
+        times: number(row, "times")?,
+        total: row.int("total")?,
+    })
+}
+
+fn value_count(row: &dyn Row) -> Result<ValueCount, DbFault> {
+    Ok(ValueCount {
+        variation: row.text("variation")?,
+        had: Had {
+            value: row.int("value")?,
+            before: row.int("before")?,
+            visitors: number(row, "visitors")?,
+        },
+    })
+}
+
+/// Where the visitors with one number are counted.
+struct Sum<'a> {
+    test: &'a Id<FlagTest>,
+    metric: &'a str,
+    variation: &'a str,
+    before: i64,
+}
+
+impl Sum<'_> {
+    fn add<S: Sql>(&self, sql: &S, value: i64, visitors: i64) -> Result<(), DbFault> {
+        sql.run(
+            "INSERT INTO flag_test_sums
+               (flag_test_id, metric_key, variation, before, value, visitors)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT DO UPDATE SET visitors = visitors + excluded.visitors",
+            &[
+                self.test.as_str().into(),
+                self.metric.into(),
+                self.variation.into(),
+                self.before.into(),
+                value.into(),
+                visitors.into(),
+            ],
+        )?;
+        Ok(())
+    }
+}
+
+/// What several visitors have in common, with what is counted of them.
+fn of_group<T>(
+    what: impl Fn(&dyn Row) -> Result<T, DbFault>,
+) -> impl Fn(&dyn Row) -> Result<OfGroup<T>, DbFault> {
+    move |row| {
+        Ok(OfGroup {
+            group: row.text("part")?,
+            what: what(row)?,
+        })
+    }
 }
 
 /// What `add` and `change` both write, in the same order.
@@ -209,55 +269,125 @@ impl<S: Sql> FlagTestRepo for SqlRepos<'_, S> {
             "SELECT times, total FROM flag_test_values
              WHERE flag_test_id = ? AND unit_hash = ? AND metric_key = ?",
             &[test.as_str().into(), unit.into(), metric.into()],
-            |row| {
-                Ok(Tally {
-                    times: number(row, "times")?,
-                    total: row.int("total")?,
-                })
-            },
+            tally,
         )?;
         Ok(first(found))
     }
 
     fn set_tally(&self, test: &Id<FlagTest>, did: Did<'_>) -> Result<(), DbFault> {
-        let of: [SqlValue; 3] = [
-            test.as_str().into(),
-            did.unit.hash.as_str().into(),
-            did.metric.into(),
-        ];
-        let [test, unit, metric] = &of;
-        let variation = SqlValue::from(did.unit.variation.as_str());
-        self.0.run(
-            "UPDATE flag_test_sums SET visitors = visitors - 1
-             WHERE flag_test_id = ?1 AND metric_key = ?3 AND variation = ?4 AND value =
-               (SELECT value FROM flag_test_values
-                WHERE flag_test_id = ?1 AND unit_hash = ?2 AND metric_key = ?3)",
-            &[
-                test.clone(),
-                unit.clone(),
-                metric.clone(),
-                variation.clone(),
-            ],
-        )?;
         self.0.run(
             "INSERT INTO flag_test_values (flag_test_id, unit_hash, metric_key, times, total, value)
              VALUES (?, ?, ?, ?, ?, ?)
              ON CONFLICT DO UPDATE
              SET times = excluded.times, total = excluded.total, value = excluded.value",
             &[
-                test.clone(),
-                unit.clone(),
-                metric.clone(),
+                test.as_str().into(),
+                did.unit.hash.as_str().into(),
+                did.metric.into(),
                 i64::from(did.tally.times).into(),
                 did.tally.total.into(),
                 did.value.into(),
             ],
         )?;
+        let before = self.before(test, &did.unit.hash, did.metric)?;
+        let sum = Sum {
+            test,
+            metric: did.metric,
+            variation: &did.unit.variation,
+            before: before.unwrap_or(0),
+        };
+        // Whoever did something before is in the sums with 0 already.
+        if let Some(was) = did.was.or(before.map(|_| 0)) {
+            sum.add(self.0, was, -1)?;
+        }
+        sum.add(self.0, did.value, 1)
+    }
+
+    fn set_before(
+        &self,
+        test: &Id<FlagTest>,
+        unit: &TestUnit,
+        metric: &str,
+        before: i64,
+    ) -> Result<(), DbFault> {
         self.0.run(
-            "INSERT INTO flag_test_sums (flag_test_id, metric_key, variation, value, visitors)
-             VALUES (?, ?, ?, ?, 1)
-             ON CONFLICT DO UPDATE SET visitors = visitors + 1",
-            &[test.clone(), metric.clone(), variation, did.value.into()],
+            "INSERT INTO flag_test_before (flag_test_id, unit_hash, metric_key, value)
+             VALUES (?, ?, ?, ?)",
+            &[
+                test.as_str().into(),
+                unit.hash.as_str().into(),
+                metric.into(),
+                before.into(),
+            ],
+        )?;
+        let sum = Sum {
+            test,
+            metric,
+            variation: &unit.variation,
+            before,
+        };
+        sum.add(self.0, 0, 1)
+    }
+
+    fn before(
+        &self,
+        test: &Id<FlagTest>,
+        unit: &str,
+        metric: &str,
+    ) -> Result<Option<i64>, DbFault> {
+        let found = self.0.rows(
+            "SELECT value FROM flag_test_before
+             WHERE flag_test_id = ? AND unit_hash = ? AND metric_key = ?",
+            &[test.as_str().into(), unit.into(), metric.into()],
+            |row| row.int("value"),
+        )?;
+        Ok(first(found))
+    }
+
+    fn paid_between(
+        &self,
+        person: &Id<Person>,
+        from: Timestamp,
+        until: Timestamp,
+    ) -> Result<Tally, DbFault> {
+        let found = self.0.rows(
+            "SELECT count(*) AS times,
+               coalesce(sum(total_cents - tax_cents - tip_cents), 0) AS total
+             FROM orders WHERE buyer_id = ? AND paid_at >= ? AND paid_at < ?
+               AND channel IN ('web','ios','android','desk')",
+            &[person.as_str().into(), at(from), at(until)],
+            tally,
+        )?;
+        Ok(first(found).unwrap_or_default())
+    }
+
+    fn booked_between(
+        &self,
+        person: &Id<Person>,
+        from: Timestamp,
+        until: Timestamp,
+    ) -> Result<u32, DbFault> {
+        let found = self.0.rows(
+            "SELECT count(*) AS times FROM bookings AS b JOIN sessions AS s USING (session_id)
+             WHERE b.person_id = ? AND b.created_at >= ? AND b.created_at < ?
+               AND b.source = 'client' AND b.state NOT IN ('held','waitlisted','offered')
+               AND s.course_run_id IS NULL",
+            &[person.as_str().into(), at(from), at(until)],
+            |row| number(row, "times"),
+        )?;
+        Ok(first(found).unwrap_or(0))
+    }
+
+    fn note_trait(
+        &self,
+        test: &Id<FlagTest>,
+        unit: &str,
+        (name, value): (&str, &str),
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO flag_test_traits (flag_test_id, unit_hash, trait, value)
+             VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            &[test.as_str().into(), unit.into(), name.into(), value.into()],
         )?;
         Ok(())
     }
@@ -281,14 +411,61 @@ impl<S: Sql> FlagTestRepo for SqlRepos<'_, S> {
 
     fn values(&self, test: &Id<FlagTest>, metric: &str) -> Result<Vec<ValueCount>, DbFault> {
         self.0.rows(
-            "SELECT variation, value, visitors FROM flag_test_sums
+            "SELECT variation, before, value, visitors FROM flag_test_sums
              WHERE flag_test_id = ? AND metric_key = ? AND visitors > 0",
             &[test.as_str().into(), metric.into()],
+            value_count,
+        )
+    }
+
+    fn seen_by(&self, test: &Id<FlagTest>, by: &str) -> Result<Vec<SeenBy>, DbFault> {
+        self.0.rows(
+            "SELECT t.value AS part, u.variation, count(*) AS visitors
+             FROM flag_test_traits AS t JOIN flag_test_units AS u USING (flag_test_id, unit_hash)
+             WHERE t.flag_test_id = ? AND t.trait = ? GROUP BY t.value, u.variation",
+            &[test.as_str().into(), by.into()],
+            of_group(|row| Ok((row.text("variation")?, number(row, "visitors")?))),
+        )
+    }
+
+    fn values_by(
+        &self,
+        test: &Id<FlagTest>,
+        metric: &str,
+        by: &str,
+    ) -> Result<Vec<OfGroup<ValueCount>>, DbFault> {
+        self.0.rows(
+            "SELECT t.value AS part, u.variation, 0 AS before, v.value AS value,
+               count(*) AS visitors
+             FROM flag_test_traits AS t JOIN flag_test_units AS u USING (flag_test_id, unit_hash)
+               JOIN flag_test_values AS v USING (flag_test_id, unit_hash)
+             WHERE t.flag_test_id = ? AND t.trait = ? AND v.metric_key = ?
+             GROUP BY t.value, u.variation, v.value",
+            &[test.as_str().into(), by.into(), metric.into()],
+            of_group(value_count),
+        )
+    }
+
+    fn visitors(
+        &self,
+        test: &Id<FlagTest>,
+        after: &str,
+        most: u32,
+    ) -> Result<Vec<VisitorRow>, DbFault> {
+        self.0.rows(
+            "SELECT u.*,
+               (SELECT json_group_object(trait, value) FROM flag_test_traits AS t
+                WHERE t.flag_test_id = u.flag_test_id AND t.unit_hash = u.unit_hash) AS knows,
+               (SELECT json_group_object(metric_key, value) FROM flag_test_values AS v
+                WHERE v.flag_test_id = u.flag_test_id AND v.unit_hash = u.unit_hash) AS did
+             FROM flag_test_units AS u WHERE flag_test_id = ? AND unit_hash > ?
+             ORDER BY unit_hash LIMIT ?",
+            &[test.as_str().into(), after.into(), i64::from(most).into()],
             |row| {
-                Ok(ValueCount {
-                    variation: row.text("variation")?,
-                    value: row.int("value")?,
-                    visitors: number(row, "visitors")?,
+                Ok(VisitorRow {
+                    unit: unit(row)?,
+                    knows: json(row, "knows")?,
+                    did: json(row, "did")?,
                 })
             },
         )
@@ -301,6 +478,10 @@ impl<S: Sql> FlagTestRepo for SqlRepos<'_, S> {
             "DELETE FROM flag_test_sums WHERE flag_test_id IN
                (SELECT flag_test_id FROM flag_tests WHERE ended_at < ?)",
             "DELETE FROM flag_test_events WHERE flag_test_id IN
+               (SELECT flag_test_id FROM flag_tests WHERE ended_at < ?)",
+            "DELETE FROM flag_test_before WHERE flag_test_id IN
+               (SELECT flag_test_id FROM flag_tests WHERE ended_at < ?)",
+            "DELETE FROM flag_test_traits WHERE flag_test_id IN
                (SELECT flag_test_id FROM flag_tests WHERE ended_at < ?)",
             "DELETE FROM flag_test_seen WHERE flag_test_id IN
                (SELECT flag_test_id FROM flag_tests WHERE ended_at < ?)",

@@ -210,6 +210,7 @@ it("runs every action's example on the platform's database", async () => {
     'change_flag_test failed: NotFound',
     'start_flag_test failed: NotFound',
     'stop_flag_test failed: NotFound',
+    'list_flag_test_visitors failed: NotFound',
     'remove_flag_trigger failed: NotFound',
     'get_board failed: NotFound',
     'get_task failed: NotFound',

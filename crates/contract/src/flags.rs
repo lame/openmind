@@ -428,3 +428,25 @@ pub struct FlagTriggerInfo {
     pub ended_at: Option<Timestamp>,
     pub uses: u32,
 }
+
+/// How often the page showed each variation of each flag since it last said so.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NoteFlagsShown {
+    pub environment: Environment,
+    /// By the key of the flag, and then of the variation. Up to 50 flags.
+    pub shown: BTreeMap<String, BTreeMap<String, u32>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagUse {
+    pub items: Vec<FlagUseDay>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagUseDay {
+    pub on: String,
+    pub variation: String,
+    /// As pages say, so about right.
+    pub times: i64,
+}

@@ -1,28 +1,33 @@
 //! What a test found, and what happens by itself: a flag goes back when a measure gets worse, and
 //! a test ends when what it tests was changed.
 
+use std::cmp::Reverse;
+use std::collections::BTreeMap;
+
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::flag_tests::{
-    FlagTestFound, FlagTestState, MetricFound, WhenWorse, WhyEnded,
+    FlagTestFound, FlagTestState, GroupFound, MetricFound, WhenWorse, WhyEnded,
 };
 use openmind_core::flag::{Clause, FlagStep, Needed, Rule, Serve, Setting, apply};
 use openmind_core::measure::{
-    Arm, Judging, Measure, Measured, Method, Says, Thresholds, Watched, compare, says, shares_fit,
-    went_worse,
+    Arm, Judged, Judging, Measure, Measured, Method, Says, Thresholds, Watched, compare, says,
+    shares_fit, went_worse,
 };
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::flag_tests::FlagTestRow;
+use openmind_ports::repos::flag_tests::{FlagTestRow, ValueCount};
 use openmind_ports::repos::flags::SettingRow;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::setting::change;
-use super::{kept, setting_of};
+use super::{kept, setting_of, using};
 use crate::action::{Ask, Refusal, Stop};
 
 /// How often a test is looked at that does something by itself.
 pub const LOOKED_AT: SignedDuration = SignedDuration::from_mins(5);
+/// Of each thing that is known of them.
+const MOST_GROUPS: usize = 20;
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 /// Of a test on a split, or on a change that is held. Its visitors' marks must go some day.
 pub const MOST_DAYS: u16 = 92;
@@ -53,22 +58,16 @@ fn days(test: &FlagTestRow, now: Timestamp) -> u16 {
 }
 
 /// The visitors of each variation that is compared, for one metric.
-fn arms(
-    test: &FlagTestRow,
-    metric: &str,
-    seen: &[u32],
-    repos: &dyn Repos,
-) -> Result<Vec<Arm>, DbFault> {
-    let values = repos.flag_tests().values(&test.id, metric)?;
+fn arms(test: &FlagTestRow, seen: &[u32], values: &[ValueCount]) -> Vec<Arm> {
     let arms = test.compared.iter().zip(seen).map(|(share, seen)| {
         let own = values.iter().filter(|one| one.variation == share.variation);
         Arm {
             variation: share.variation.clone(),
             seen: *seen,
-            values: own.map(|one| (one.value, one.visitors)).collect(),
+            values: own.map(|one| one.had).collect(),
         }
     });
-    Ok(arms.collect())
+    arms.collect()
 }
 
 /// The metrics of a test in its own order. The first one decides.
@@ -84,12 +83,15 @@ fn measures(test: &FlagTestRow, repos: &dyn Repos) -> Result<Vec<(String, Measur
 
 /// How many saw each variation that is compared.
 fn seen(test: &FlagTestRow, repos: &dyn Repos) -> Result<Vec<u32>, DbFault> {
-    let saw = repos.flag_tests().seen(&test.id)?;
+    Ok(in_order(test, &repos.flag_tests().seen(&test.id)?))
+}
+
+fn in_order(test: &FlagTestRow, saw: &[(String, u32)]) -> Vec<u32> {
     let of = |variation: &str| {
         let found = saw.iter().find(|(name, _)| name == variation);
         found.map_or(0, |(_, visitors)| *visitors)
     };
-    Ok(test.compared.iter().map(|one| of(&one.variation)).collect())
+    test.compared.iter().map(|one| of(&one.variation)).collect()
 }
 
 fn look(test: &FlagTestRow, repos: &dyn Repos, now: Timestamp) -> Result<Found, DbFault> {
@@ -101,7 +103,7 @@ fn look(test: &FlagTestRow, repos: &dyn Repos, now: Timestamp) -> Result<Found, 
         .collect();
     let mut all = Vec::new();
     for (key, measure) in measures(test, repos)? {
-        let arms = arms(test, &key, &seen, repos)?;
+        let arms = arms(test, &seen, &repos.flag_tests().values(&test.id, &key)?);
         all.push((key, measure, arms));
     }
     let measured: Vec<_> = all
@@ -135,22 +137,91 @@ fn look(test: &FlagTestRow, repos: &dyn Repos, now: Timestamp) -> Result<Found, 
     let worse = went_worse(&harmed);
     let (days, shares_fit) = (watched.days, watched.shares_fit);
     let metrics = all.into_iter().zip(judged);
-    let metrics = metrics.map(|((key, _, _), judged)| MetricFound {
-        key,
-        readings: judged.readings,
-        versus: judged.versus,
-    });
+    let metrics = metrics.map(|((key, _, _), judged)| metric_found(key, judged));
     Ok(Found {
         all: FlagTestFound {
             says: says.clone(),
             days,
             shares_fit,
             metrics: metrics.collect(),
+            groups: Vec::new(),
             seen,
         },
         says,
         worse,
     })
+}
+
+fn metric_found(key: String, judged: Judged) -> MetricFound {
+    MetricFound {
+        key,
+        readings: judged.readings,
+        versus: judged.versus,
+    }
+}
+
+/// With what each group did. That reads every visitor, so the timed job leaves it out.
+fn all_found(
+    test: &FlagTestRow,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<FlagTestFound, DbFault> {
+    let mut found = look(test, repos, now)?.all;
+    for by in &test.plan.groups_by {
+        found.groups.extend(groups(test, &by.name(), repos)?);
+    }
+    Ok(found)
+}
+
+/// The largest groups by one thing that is known of them, each with every metric.
+fn groups(test: &FlagTestRow, by: &str, repos: &dyn Repos) -> Result<Vec<GroupFound>, DbFault> {
+    let mut saw: BTreeMap<String, Vec<(String, u32)>> = BTreeMap::new();
+    for one in repos.flag_tests().seen_by(&test.id, by)? {
+        saw.entry(one.group).or_default().push(one.what);
+    }
+    let mut found: Vec<_> = saw
+        .into_iter()
+        .map(|(group, saw)| GroupFound {
+            by: by.to_owned(),
+            group,
+            seen: in_order(test, &saw),
+            metrics: Vec::new(),
+        })
+        .collect();
+    let size = |one: &GroupFound| {
+        one.seen
+            .iter()
+            .fold(0, |sum: u32, n| sum.saturating_add(*n))
+    };
+    found.sort_by_key(|one| Reverse(size(one)));
+    found.truncate(MOST_GROUPS);
+    for (key, measure) in measures(test, repos)? {
+        let mut values: BTreeMap<String, Vec<ValueCount>> = BTreeMap::new();
+        for one in repos.flag_tests().values_by(&test.id, &key, by)? {
+            values.entry(one.group).or_default().push(one.what);
+        }
+        for one in &mut found {
+            let values = values.remove(&one.group).unwrap_or_default();
+            let judged = in_group(test, &measure, &one.seen, &values);
+            one.metrics.push(metric_found(key.clone(), judged));
+        }
+    }
+    Ok(found)
+}
+
+fn in_group(test: &FlagTestRow, measure: &Measure, seen: &[u32], values: &[ValueCount]) -> Judged {
+    let arms = arms(test, seen, values);
+    let measured = [Measured {
+        measure,
+        arms: &arms,
+    }];
+    let plan = &test.plan;
+    let judging = Judging {
+        uses_before: false,
+        ..plan.judging
+    };
+    let mut judged = compare(&measured, &plan.present, judging, plan.visitors);
+    judged.pop().unwrap_or_default()
 }
 
 fn for_harm(judging: Judging) -> Judging {
@@ -166,7 +237,7 @@ pub fn found(
     now: Timestamp,
 ) -> Result<Option<FlagTestFound>, DbFault> {
     match test.state {
-        FlagTestState::Running => Ok(Some(look(test, repos, now)?.all)),
+        FlagTestState::Running => Ok(Some(all_found(test, repos, now)?)),
         FlagTestState::Draft | FlagTestState::Ended | FlagTestState::Cancelled => {
             Ok(test.found.clone())
         }
@@ -188,7 +259,7 @@ pub fn end(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let found = look(&test, repos, ask.now)?.all;
+    let found = all_found(&test, repos, ask.now)?;
     let test = FlagTestRow {
         state: FlagTestState::Ended,
         why_ended: Some(why),
@@ -417,5 +488,6 @@ pub fn watch_all(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault>
     }
     let kept_since = ask.now.saturating_sub(KEPT_AFTER).unwrap_or(ask.now);
     repos.flag_tests().forget_units(kept_since)?;
+    using::forget(repos, ask)?;
     Ok(next)
 }

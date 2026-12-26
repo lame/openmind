@@ -1,13 +1,14 @@
 //! Feature flags, every setting they had, and segments.
 
 use jiff::Timestamp;
-use openmind_contract::flags::{FlagChange, SegmentKey};
+use jiff::civil::Date;
+use openmind_contract::flags::{FlagChange, FlagUseDay, SegmentKey};
 use openmind_core::flag::{Environment, Segment, Setting, Variation, Who};
 use openmind_core::id::Id;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::flags::{
-    Audience, ByKey, FlagRepo, FlagRow, NewSetting, SegmentRow, SettingRow,
+    Audience, ByKey, FlagRepo, FlagRow, NewSetting, SegmentRow, SettingRow, ShownOn,
 };
 
 use super::SqlRepos;
@@ -358,5 +359,52 @@ impl<S: Sql> FlagRepo for SqlRepos<'_, S> {
         // Those out of it come last, so they win in a map.
         all.sort_by_key(|(_, is_in)| !is_in);
         Ok(all)
+    }
+
+    fn note_shown(&self, shown: &ShownOn<'_>, times: u32) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO flag_days (flag_key, environment, on_day, variation, times)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT DO UPDATE SET times = times + excluded.times",
+            &[
+                shown.flag.into(),
+                word(&shown.environment)?,
+                shown.day.to_string().as_str().into(),
+                shown.variation.into(),
+                i64::from(times).into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn shown(
+        &self,
+        flag: &str,
+        environment: Environment,
+        since: Date,
+    ) -> Result<Vec<FlagUseDay>, DbFault> {
+        self.0.rows(
+            "SELECT on_day, variation, times FROM flag_days
+             WHERE flag_key = ? AND environment = ? AND on_day >= ?
+             ORDER BY on_day DESC, variation",
+            &[
+                flag.into(),
+                word(&environment)?,
+                since.to_string().as_str().into(),
+            ],
+            |row| {
+                Ok(FlagUseDay {
+                    on: row.text("on_day")?,
+                    variation: row.text("variation")?,
+                    times: row.int("times")?,
+                })
+            },
+        )
+    }
+
+    fn forget_shown(&self, before: Date) -> Result<(), DbFault> {
+        let sql = "DELETE FROM flag_days WHERE on_day < ?";
+        self.0.run(sql, &[before.to_string().as_str().into()])?;
+        Ok(())
     }
 }

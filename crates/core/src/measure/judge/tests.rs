@@ -28,7 +28,14 @@ fn arm(variation: &str, seen: u32, values: &[(i64, u32)]) -> Arm {
     Arm {
         variation: variation.to_owned(),
         seen,
-        values: values.to_vec(),
+        values: values
+            .iter()
+            .map(|&(value, visitors)| Had {
+                value,
+                before: 0,
+                visitors,
+            })
+            .collect(),
     }
 }
 
@@ -37,6 +44,7 @@ fn judging(method: Method) -> Judging {
         method,
         sure_at_bps: 9_500,
         correction: Correction::None,
+        uses_before: false,
     }
 }
 
@@ -208,7 +216,7 @@ fn a_sequential_test_can_be_looked_at_every_day() {
                 measure: &measure,
                 arms: &arms,
             };
-            let known = known_of(&measured);
+            let known = known_of(&measured, false);
             for (found, method) in found.iter_mut().zip([Method::Sequential, Method::Fixed]) {
                 let raw = against(0, &measured, &known, "off", judging(method));
                 *found |= raw[0].by_chance < 0.05;
@@ -272,4 +280,43 @@ fn shares_can_be_looked_at_all_the_time() {
         wrong += u32::from(least < 0.05);
     }
     assert!(wrong <= 10, "{wrong} of 200");
+}
+
+/// Regulars spend about what they always did. What they spent before explains most of the noise.
+#[test]
+fn what_people_did_before_takes_noise_away() {
+    let had = |more: i64, low: u32| {
+        let regulars = (0..100_i64).map(move |number| Had {
+            value: number * 100 + more + (number % 7) * 10,
+            before: number * 100,
+            visitors: if number < 50 { low } else { 10 - low },
+        });
+        regulars.collect::<Vec<_>>()
+    };
+    // By chance, those who spend little saw the new one more often.
+    let arms = [("off", had(0, 4)), ("on", had(200, 6))];
+    let arms = arms.map(|(variation, values)| Arm {
+        variation: variation.to_owned(),
+        seen: 500,
+        values,
+    });
+    let mut spent = spent(None, true);
+    let found = |spent: &Measure, uses_before| {
+        let judging = Judging {
+            uses_before,
+            ..judging(Method::Fixed)
+        };
+        one(spent, &arms, judging).versus[0].clone()
+    };
+    assert!(found(&spent, true).difference < -500.0, "only of our own");
+    spent.counting = Counting::Amount {
+        event: super::super::ORDER_PAID.to_owned(),
+        of: AmountOf::Total,
+        nothing_is_zero: true,
+        percentile: None,
+    };
+    assert!(found(&spent, false).difference < -500.0);
+    let versus = found(&spent, true);
+    assert!((versus.difference - 200.0).abs() < 5.0, "{versus:?}");
+    assert!(versus.is_better && versus.high - versus.low < 20.0);
 }

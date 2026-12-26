@@ -1,7 +1,9 @@
 //! Metrics, and tests on a flag that compare its variations by them.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
-use openmind_core::flag::{Environment, Share};
+use openmind_core::flag::{By, Environment, Share, Who};
 use openmind_core::id::{FlagTest, Id};
 use openmind_core::measure::{Judging, Measure, Reading, Says, Versus};
 use schemars::JsonSchema;
@@ -83,6 +85,11 @@ pub struct FlagTestPlan {
     /// How many visitors each variation needs before anything is said.
     #[schemars(range(min = 20, max = 1_000_000))]
     pub visitors: u32,
+    /// Up to 3 things to know of each visitor, such as `country` of a `visitor` or `level` of a
+    /// `person`. The result then also says what each group did. Never anything that names someone.
+    #[serde(default)]
+    #[schemars(length(max = 3))]
+    pub groups_by: Vec<By>,
     /// Checked every few minutes while it runs, once there are enough visitors. Only for a gradual
     /// change, where someone approved both what is there today and the new one.
     #[serde(default)]
@@ -196,6 +203,42 @@ pub struct FlagTestFound {
     pub shares_fit: f64,
     pub days: u16,
     pub metrics: Vec<MetricFound>,
+    /// The 20 largest groups of each of `groups_by`. With so many comparisons some differ by
+    /// chance, so take them for ideas and not for proof.
+    #[serde(default)]
+    pub groups: Vec<GroupFound>,
+}
+
+/// The visitors who have something in common.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct GroupFound {
+    /// The kind and the attribute, such as `visitor.country`.
+    pub by: String,
+    /// What they have there, such as `US`.
+    pub group: String,
+    /// In the order of `compared`.
+    pub seen: Vec<u32>,
+    pub metrics: Vec<MetricFound>,
+}
+
+/// One visitor of a test, without a way to tell who it was.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagTestVisitor {
+    /// Another one for the same visitor in each test.
+    pub visitor: String,
+    pub variation: String,
+    /// The day of the first view.
+    pub seen_on: String,
+    pub knows: BTreeMap<String, String>,
+    /// The number for each metric of the test they did something for.
+    pub did: BTreeMap<String, i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagTestVisitors {
+    pub items: Vec<FlagTestVisitor>,
+    /// For the next page.
+    pub next: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -213,7 +256,7 @@ pub struct FlagTestResults {
 }
 
 /// A visitor had on their screen what the flag gave them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NoteFlagSeen {
     /// As it came with the value of the flag.
@@ -223,6 +266,9 @@ pub struct NoteFlagSeen {
     /// where the flag draws by person.
     #[serde(default)]
     pub visitor: Option<String>,
+    /// What the flag was asked with. Only what the test wants to know is kept.
+    #[serde(default)]
+    pub who: Option<Who>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -409,6 +409,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_flag_test", ProblemCode::NotFound),
     ("start_flag_test", ProblemCode::NotFound),
     ("stop_flag_test", ProblemCode::NotFound),
+    ("list_flag_test_visitors", ProblemCode::NotFound),
+    ("get_flag_use", ProblemCode::NotFound),
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
     // Nobody asks from a page of a website here.

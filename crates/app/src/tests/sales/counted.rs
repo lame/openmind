@@ -1,5 +1,6 @@
 //! What someone buys counts in the tests on flags that they saw.
 
+use jiff::ToSpan as _;
 use openmind_contract::flag_tests::{
     CreateFlagTest, CreateMetric, FlagTestCreated, FlagTestResults, NoteFlagSeen, StartFlagTest,
 };
@@ -57,7 +58,9 @@ pub fn bo_sees_a_test(office: &Office, metric: &CreateMetric) -> Id<FlagTest> {
         },
     ));
     does(office.act(ANA, metric));
-    let made: FlagTestCreated = read(office.act(ANA, &CreateFlagTest::example()));
+    let mut test = CreateFlagTest::example();
+    test.plan.judging.uses_before = true;
+    let made: FlagTestCreated = read(office.act(ANA, &test));
     let flag_test_id = made.flag_test_id;
     does(office.act(
         ANA,
@@ -77,6 +80,7 @@ pub fn bo_sees_a_test(office: &Office, metric: &CreateMetric) -> Id<FlagTest> {
         flag_test_id: flag_test_id.clone(),
         variation: given.variation.clone(),
         visitor: Some(VISITOR.to_owned()),
+        who: None,
     };
     does(office.act(BO, &saw));
     flag_test_id
@@ -86,9 +90,10 @@ pub const COUNTED: &str = "SELECT coalesce(sum(value), 0) AS n FROM flag_test_va
 
 #[test]
 fn an_order_counts_for_whoever_saw_the_test_and_signed_in() {
-    let till = Till::open();
-    let office = &till.office;
+    let mut till = Till::open();
     till.sells(vec![line(&till.mat, 1)]);
+    till.office.now = till.office.now.checked_add(1.hours()).unwrap();
+    let office = &till.office;
     let flag_test_id = bo_sees_a_test(office, &revenue());
     till.sells(vec![line(&till.mat, 2)]);
     till.sells(vec![line(&till.mat, 1)]);
@@ -102,6 +107,11 @@ fn an_order_counts_for_whoever_saw_the_test_and_signed_in() {
     assert_eq!(office.studio.count(COUNTED), 9_000);
     let sums = "SELECT sum(value * visitors) AS n FROM flag_test_sums";
     assert_eq!(office.studio.count(sums), 9_000);
+    // What they bought before makes the noise smaller, and they are still one visitor.
+    let one = "SELECT sum(visitors) AS n FROM flag_test_sums WHERE before = 3000";
+    assert_eq!(office.studio.count(one), 1);
+    let all = "SELECT sum(visitors) AS n FROM flag_test_sums";
+    assert_eq!(office.studio.count(all), 1);
 }
 
 #[test]

@@ -2,20 +2,21 @@
 
 use jiff::SignedDuration;
 use openmind_contract::flag_tests::{FlagTestState, MetricInfo, NoteFlagSeen, TrackFlagEvent};
+use openmind_contract::flags::NoteFlagsShown;
 use openmind_contract::me::Done;
 use openmind_core::access::{Actor, Need};
 use openmind_core::experiment::Draw;
-use openmind_core::flag::{PERSON, VISITOR};
+use openmind_core::flag::{PERSON, VISITOR, Who};
 use openmind_core::id::{FlagTest, Id, Person};
 use openmind_core::keys::Purpose;
-use openmind_core::measure::is_own_event;
+use openmind_core::measure::{ORDER_PAID, Tally, is_own_event};
 use openmind_core::sign_in::after;
 use openmind_core::slug::Slug;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::flag_tests::{Did, FlagTestRow, TestUnit};
 
-use super::asking::check_visitor;
+use super::asking::{check_visitor, check_who, person};
 use super::setting_of;
 use super::watching::serve_at;
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
@@ -27,7 +28,11 @@ const EXAMPLE_VISITOR: &str = "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a";
 const LONGEST_ID: usize = 64;
 
 /// Where any page may send what it counts, as it may ask for flags.
-pub const COUNTS: [&str; 2] = [NoteFlagSeen::FACTS.path, TrackFlagEvent::FACTS.path];
+pub const COUNTS: [&str; 3] = [
+    NoteFlagSeen::FACTS.path,
+    TrackFlagEvent::FACTS.path,
+    NoteFlagsShown::FACTS.path,
+];
 
 /// A mark that says nothing to anyone without the root key, and is another one in each test.
 fn mark(test: &Id<FlagTest>, kind: &str, key: &str, ask: &Ask<'_>) -> String {
@@ -101,6 +106,7 @@ impl Command for NoteFlagSeen {
             flag_test_id: Id::example(1),
             variation: "on".to_owned(),
             visitor: Some(EXAMPLE_VISITOR.to_owned()),
+            who: None,
         }
     }
 
@@ -111,6 +117,7 @@ impl Command for NoteFlagSeen {
     /// Says nothing about what it did not count, because the page can do nothing about it.
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         self.visitor.as_deref().map_or(Ok(()), check_visitor)?;
+        self.who.as_ref().map_or(Ok(()), check_who)?;
         let test = repos.flag_tests().test(&self.flag_test_id)?;
         let test = test.filter(|test| test.state == FlagTestState::Running);
         let Some(test) = test else {
@@ -124,7 +131,7 @@ impl Command for NoteFlagSeen {
             return Ok(Done {});
         };
         let before = repos.flag_tests().unit(&test.id, &hash)?;
-        match (before, marks.person) {
+        let unit = match (before, marks.person) {
             (None, person_hash) => {
                 let unit = TestUnit {
                     hash,
@@ -133,14 +140,85 @@ impl Command for NoteFlagSeen {
                     seen_at: ask.now,
                 };
                 repos.flag_tests().add_unit(&test.id, &unit)?;
+                unit
             }
             (Some(unit), Some(person)) if unit.person_hash.is_none() => {
                 repos.flag_tests().is_person(&test.id, &hash, &person)?;
+                unit
             }
-            (Some(_), _) => {}
+            (Some(_), _) => return Ok(Done {}),
+        };
+        note_known(&test, &unit, self.who.as_ref(), repos, ask)?;
+        if let Some(person) = client(ask) {
+            note_before(&test, &unit, person, repos)?;
         }
         Ok(Done {})
     }
+}
+
+/// Keeps what the plan asks to know of a visitor. Of a person only what we know ourselves.
+fn note_known(
+    test: &FlagTestRow,
+    unit: &TestUnit,
+    who: Option<&Who>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let groups_by = &test.plan.groups_by;
+    if groups_by.is_empty() {
+        return Ok(());
+    }
+    let mut who = who.cloned().unwrap_or_default();
+    who.0.remove(PERSON);
+    let asks_person = groups_by.iter().any(|by| by.kind == PERSON);
+    if let Some(id) = client(ask).filter(|_| asks_person) {
+        who.0.insert(PERSON.to_owned(), person(id, repos, ask)?);
+    }
+    for by in groups_by {
+        if let Some(value) = who.says(by) {
+            let known = (by.name(), value);
+            let known = (known.0.as_str(), known.1.as_str());
+            repos.flag_tests().note_trait(&test.id, &unit.hash, known)?;
+        }
+    }
+    Ok(())
+}
+
+/// Keeps what someone did before they saw it, for as long a time as they are watched afterwards.
+fn note_before(
+    test: &FlagTestRow,
+    unit: &TestUnit,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+) -> Result<(), DbFault> {
+    if !test.plan.judging.uses_before {
+        return Ok(());
+    }
+    let mut metrics = repos.flag_tests().metrics()?;
+    metrics
+        .retain(|metric| metric.measure.knows_before() && test.plan.metrics.contains(&metric.key));
+    for metric in metrics {
+        let measure = &metric.measure;
+        let long = SignedDuration::from_hours(measure.hours.into());
+        let from = unit.seen_at.saturating_sub(long).unwrap_or(unit.seen_at);
+        let tally = if measure.events().iter().any(|event| event == ORDER_PAID) {
+            let store = repos.flag_tests();
+            store.paid_between(person, from, unit.seen_at)?
+        } else {
+            let store = repos.flag_tests();
+            Tally {
+                times: store.booked_between(person, from, unit.seen_at)?,
+                total: 0,
+            }
+        };
+        let before = measure.value(tally);
+        if before != 0 {
+            repos
+                .flag_tests()
+                .set_before(&test.id, unit, &metric.key, before)?;
+        }
+    }
+    Ok(())
 }
 
 /// Something that happened, for the metrics that listen to it.
@@ -172,12 +250,14 @@ fn count(
         let before = repos
             .flag_tests()
             .tally(&test.id, &unit.hash, &metric.key)?;
+        let was = before.map(|tally| measure.value(tally));
         let tally = measure.with(before.unwrap_or_default(), what.event, what.amount);
         if let Some(tally) = tally {
             let did = Did {
                 unit,
                 metric: &metric.key,
                 tally,
+                was,
                 value: measure.value(tally),
             };
             repos.flag_tests().set_tally(&test.id, did)?;

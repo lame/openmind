@@ -8764,6 +8764,14 @@
             "minimum": 0,
             "type": "integer"
           },
+          "groups": {
+            "default": [],
+            "description": "The 20 largest groups of each of `groups_by`. With so many comparisons some differ by\nchance, so take them for ideas and not for proof.",
+            "items": {
+              "$ref": "#/components/schemas/GroupFound"
+            },
+            "type": "array"
+          },
           "metrics": {
             "items": {
               "$ref": "#/components/schemas/MetricFound"
@@ -8885,6 +8893,15 @@
             "minimum": 1,
             "type": "integer"
           },
+          "groups_by": {
+            "default": [],
+            "description": "Up to 3 things to know of each visitor, such as `country` of a `visitor` or `level` of a\n`person`. The result then also says what each group did. Never anything that names someone.",
+            "items": {
+              "$ref": "#/components/schemas/By"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
           "hypothesis": {
             "default": "",
             "description": "What we expect, and why. Write it down before the start.",
@@ -8977,6 +8994,65 @@
             "type": "string"
           }
         ]
+      },
+      "FlagTestVisitor": {
+        "description": "One visitor of a test, without a way to tell who it was.",
+        "properties": {
+          "did": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "The number for each metric of the test they did something for.",
+            "type": "object"
+          },
+          "knows": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "seen_on": {
+            "description": "The day of the first view.",
+            "type": "string"
+          },
+          "variation": {
+            "type": "string"
+          },
+          "visitor": {
+            "description": "Another one for the same visitor in each test.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "visitor",
+          "variation",
+          "seen_on",
+          "knows",
+          "did"
+        ],
+        "type": "object"
+      },
+      "FlagTestVisitors": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagTestVisitor"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "For the next page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "FlagTests": {
         "properties": {
@@ -9093,6 +9169,41 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "FlagUse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagUseDay"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "FlagUseDay": {
+        "properties": {
+          "on": {
+            "type": "string"
+          },
+          "times": {
+            "description": "As pages say, so about right.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "variation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "variation",
+          "times"
         ],
         "type": "object"
       },
@@ -10172,6 +10283,41 @@
           }
         ]
       },
+      "GroupFound": {
+        "description": "The visitors who have something in common.",
+        "properties": {
+          "by": {
+            "description": "The kind and the attribute, such as `visitor.country`.",
+            "type": "string"
+          },
+          "group": {
+            "description": "What they have there, such as `US`.",
+            "type": "string"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricFound"
+            },
+            "type": "array"
+          },
+          "seen": {
+            "description": "In the order of `compared`.",
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "by",
+          "group",
+          "seen",
+          "metrics"
+        ],
+        "type": "object"
+      },
       "Guardianship": {
         "properties": {
           "can_book": {
@@ -10559,6 +10705,11 @@
             "maximum": 65535,
             "minimum": 0,
             "type": "integer"
+          },
+          "uses_before": {
+            "default": false,
+            "description": "Makes up for what the same people did before they saw it, so that a difference shows with\nfewer of them (CUPED). Only for averages of `order-paid` and `class-booked`, and only of\nthose who signed in.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -12479,11 +12630,49 @@
               "string",
               "null"
             ]
+          },
+          "who": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Who"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What the flag was asked with. Only what the test wants to know is kept."
           }
         },
         "required": [
           "flag_test_id",
           "variation"
+        ],
+        "type": "object"
+      },
+      "NoteFlagsShown": {
+        "additionalProperties": false,
+        "description": "How often the page showed each variation of each flag since it last said so.",
+        "properties": {
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "shown": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "description": "By the key of the flag, and then of the variation. Up to 50 flags.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "environment",
+          "shown"
         ],
         "type": "object"
       },
@@ -16883,7 +17072,7 @@
             "type": "integer"
           },
           "value": {
-            "description": "Missing with fewer than two visitors, or too few for the percentile.",
+            "description": "Missing with fewer than two visitors, or too few for the percentile. With `uses_before`, what\nit would be if all variations had the same people.",
             "format": "double",
             "type": [
               "number",
@@ -22491,6 +22680,18 @@
         ],
         "type": "object"
       },
+      "Traits": {
+        "additionalProperties": true,
+        "description": "What is known of one thing: a visitor, a person, a device, a studio.",
+        "properties": {
+          "key": {
+            "default": "",
+            "description": "Empty where it is not known, such as for a visitor who did not agree to an id.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "TravelTimeSet": {
         "properties": {
           "not_free": {
@@ -23546,6 +23747,13 @@
             "type": "string"
           }
         ]
+      },
+      "Who": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/Traits"
+        },
+        "description": "Everything known of the one who asks, by kind. Often only a visitor.",
+        "type": "object"
       },
       "WhyEnded": {
         "oneOf": [
@@ -30464,7 +30672,8 @@
               "example": {
                 "flag_test_id": "fts_00000000010000000000000000",
                 "variation": "on",
-                "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+                "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a",
+                "who": null
               },
               "schema": {
                 "$ref": "#/components/schemas/NoteFlagSeen"
@@ -30838,6 +31047,66 @@
         "summary": "Set who gets what from a flag"
       }
     },
+    "/api/v1/flags/shown": {
+      "post": {
+        "description": "Counts which variations a page showed, when the visitor leaves it. Nothing about the visitor is kept. The same request again counts again, so send it once. It decides nothing: it only tells the studio which flags are still in use.",
+        "operationId": "note_flags_shown",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "environment": "live",
+                "shown": {
+                  "new-heading": {
+                    "on": 1
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NoteFlagsShown"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How often a page showed its flags"
+      }
+    },
     "/api/v1/flags/state": {
       "post": {
         "description": "Says whether a flag is in use, not to be used for anything new, or archived, and whether web pages may ask for it. An archived flag decides nothing: pages show what they have. One that another flag needs can't be archived. One that points to what is not there any more comes back only after it was set anew.",
@@ -30963,11 +31232,13 @@
                 "flag_test_id": "fts_00000000010000000000000000",
                 "plan": {
                   "days": 14,
+                  "groups_by": [],
                   "hypothesis": "Naming the free class brings more trials.",
                   "judging": {
                     "correction": "none",
                     "method": "chances",
-                    "sure_at_bps": 9500
+                    "sure_at_bps": 9500,
+                    "uses_before": false
                   },
                   "metrics": [
                     "trial-booked"
@@ -31036,11 +31307,13 @@
                 "key": "new-heading",
                 "plan": {
                   "days": 14,
+                  "groups_by": [],
                   "hypothesis": "Naming the free class brings more trials.",
                   "judging": {
                     "correction": "none",
                     "method": "chances",
-                    "sure_at_bps": 9500
+                    "sure_at_bps": 9500,
+                    "uses_before": false
                   },
                   "metrics": [
                     "trial-booked"
@@ -31235,6 +31508,59 @@
           }
         },
         "summary": "End a test on a flag"
+      }
+    },
+    "/api/v1/flags/tests/visitors": {
+      "get": {
+        "description": "One line for each visitor: what they saw, on which day, what they did for each metric, and what the plan asked to know of them. 500 at a time, for a spreadsheet or for other statistics. Nobody can be told from it. They are deleted 30 days after the end of the test.",
+        "operationId": "list_flag_test_visitors",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "From the page before.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "flag_test_id",
+            "required": true,
+            "schema": {
+              "pattern": "^fts_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTestVisitors"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The visitors of a test on a flag"
       }
     },
     "/api/v1/flags/track": {
@@ -31495,6 +31821,65 @@
           }
         },
         "summary": "Try the flags for someone"
+      }
+    },
+    "/api/v1/flags/use": {
+      "get": {
+        "description": "How often pages showed each variation of a flag on each day, the newest first. Only pages that say so are counted. A flag that nobody showed for weeks can go from the code.",
+        "operationId": "get_flag_use",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": true,
+            "schema": {
+              "description": "How far back, from 1 to 366 days.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Environment"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagUse"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How often a flag is shown"
       }
     },
     "/api/v1/forms/archive": {

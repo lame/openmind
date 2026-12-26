@@ -2640,6 +2640,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/flags/shown": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * How often a page showed its flags
+         * @description Counts which variations a page showed, when the visitor leaves it. Nothing about the visitor is kept. The same request again counts again, so send it once. It decides nothing: it only tells the studio which flags are still in use.
+         */
+        readonly post: operations["note_flags_shown"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/flags/state": {
         readonly parameters: {
             readonly query?: never;
@@ -2780,6 +2800,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/flags/tests/visitors": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The visitors of a test on a flag
+         * @description One line for each visitor: what they saw, on which day, what they did for each metric, and what the plan asked to know of them. 500 at a time, for a spreadsheet or for other statistics. Nobody can be told from it. They are deleted 30 days after the end of the test.
+         */
+        readonly get: operations["list_flag_test_visitors"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/flags/track": {
         readonly parameters: {
             readonly query?: never;
@@ -2872,6 +2912,26 @@ export interface paths {
          * @description What each flag gives the visitor or person that is described, and why. Nobody sees it and nothing is counted.
          */
         readonly get: operations["try_flags"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/use": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * How often a flag is shown
+         * @description How often pages showed each variation of a flag on each day, the newest first. Only pages that say so are counted. A flag that nobody showed for weeks can go from the code.
+         */
+        readonly get: operations["get_flag_use"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -10554,6 +10614,12 @@ export interface components {
         readonly FlagTestFound: {
             /** Format: uint16 */
             readonly days: number;
+            /**
+             * @description The 20 largest groups of each of `groups_by`. With so many comparisons some differ by
+             *     chance, so take them for ideas and not for proof.
+             * @default []
+             */
+            readonly groups: readonly components["schemas"]["GroupFound"][];
             readonly metrics: readonly components["schemas"]["MetricFound"][];
             readonly says: components["schemas"]["Says"];
             /** @description How many saw each variation, in the order of `compared`. */
@@ -10589,6 +10655,12 @@ export interface components {
              */
             readonly days: number;
             /**
+             * @description Up to 3 things to know of each visitor, such as `country` of a `visitor` or `level` of a
+             *     `person`. The result then also says what each group did. Never anything that names someone.
+             * @default []
+             */
+            readonly groups_by: readonly components["schemas"]["By"][];
+            /**
              * @description What we expect, and why. Write it down before the start.
              * @default
              */
@@ -10620,6 +10692,26 @@ export interface components {
             readonly items: readonly components["schemas"]["FlagTestInfo"][];
         };
         readonly FlagTestState: ("draft" | "running" | "ended") | "cancelled";
+        /** @description One visitor of a test, without a way to tell who it was. */
+        readonly FlagTestVisitor: {
+            /** @description The number for each metric of the test they did something for. */
+            readonly did: {
+                readonly [key: string]: number;
+            };
+            readonly knows: {
+                readonly [key: string]: string;
+            };
+            /** @description The day of the first view. */
+            readonly seen_on: string;
+            readonly variation: string;
+            /** @description Another one for the same visitor in each test. */
+            readonly visitor: string;
+        };
+        readonly FlagTestVisitors: {
+            readonly items: readonly components["schemas"]["FlagTestVisitor"][];
+            /** @description For the next page. */
+            readonly next?: string | null;
+        };
         readonly FlagTried: {
             readonly key: string;
             readonly value: unknown;
@@ -10647,6 +10739,18 @@ export interface components {
         };
         readonly FlagTriggers: {
             readonly items: readonly components["schemas"]["FlagTriggerInfo"][];
+        };
+        readonly FlagUse: {
+            readonly items: readonly components["schemas"]["FlagUseDay"][];
+        };
+        readonly FlagUseDay: {
+            readonly on: string;
+            /**
+             * Format: int64
+             * @description As pages say, so about right.
+             */
+            readonly times: number;
+            readonly variation: string;
         };
         readonly FlagValue: {
             /** @description The test that counts this visitor. Tell `note_flag_seen` when the value is on their screen. */
@@ -10934,6 +11038,16 @@ export interface components {
         };
         /** @description Where an account stands in a statement. */
         readonly Group: ("income" | "cost") | "has" | "owes" | "start";
+        /** @description The visitors who have something in common. */
+        readonly GroupFound: {
+            /** @description The kind and the attribute, such as `visitor.country`. */
+            readonly by: string;
+            /** @description What they have there, such as `US`. */
+            readonly group: string;
+            readonly metrics: readonly components["schemas"]["MetricFound"][];
+            /** @description In the order of `compared`. */
+            readonly seen: readonly number[];
+        };
         readonly Guardianship: {
             readonly can_book: boolean;
             readonly can_pay: boolean;
@@ -11059,6 +11173,13 @@ export interface components {
              * @description How sure it must be, in hundredths of a percent. Usually 9,500.
              */
             readonly sure_at_bps: number;
+            /**
+             * @description Makes up for what the same people did before they saw it, so that a difference shows with
+             *     fewer of them (CUPED). Only for averages of `order-paid` and `class-booked`, and only of
+             *     those who signed in.
+             * @default false
+             */
+            readonly uses_before: boolean;
         };
         /** @description The member stays after all. */
         readonly KeepMembership: {
@@ -11592,6 +11713,21 @@ export interface components {
              * @default null
              */
             readonly visitor: string | null;
+            /**
+             * @description What the flag was asked with. Only what the test wants to know is kept.
+             * @default null
+             */
+            readonly who: components["schemas"]["Who"] | null;
+        };
+        /** @description How often the page showed each variation of each flag since it last said so. */
+        readonly NoteFlagsShown: {
+            readonly environment: components["schemas"]["Environment"];
+            /** @description By the key of the flag, and then of the variation. Up to 50 flags. */
+            readonly shown: {
+                readonly [key: string]: {
+                    readonly [key: string]: number;
+                };
+            };
         };
         readonly NoteGoalReached: {
             readonly goal: components["schemas"]["ExperimentGoal"];
@@ -12777,7 +12913,8 @@ export interface components {
             readonly counted: number;
             /**
              * Format: double
-             * @description Missing with fewer than two visitors, or too few for the percentile.
+             * @description Missing with fewer than two visitors, or too few for the percentile. With `uses_before`, what
+             *     it would be if all variations had the same people.
              */
             readonly value?: number | null;
             readonly variation: string;
@@ -14566,6 +14703,16 @@ export interface components {
             /** @default null */
             readonly visitor: string | null;
         };
+        /** @description What is known of one thing: a visitor, a person, a device, a studio. */
+        readonly Traits: {
+            /**
+             * @description Empty where it is not known, such as for a visitor who did not agree to an id.
+             * @default
+             */
+            readonly key: string;
+        } & {
+            readonly [key: string]: unknown;
+        };
         readonly TravelTimeSet: {
             /** @description Days of the next four months on which a standing time there cannot be. */
             readonly not_free: readonly string[];
@@ -14881,6 +15028,10 @@ export interface components {
         readonly WhenFull: ("refuse" | "wait") | "add_place";
         /** @description What happens by itself when a measure gets worse. */
         readonly WhenWorse: "go_back" | "hold";
+        /** @description Everything known of the one who asks, by kind. Often only a visitor. */
+        readonly Who: {
+            readonly [key: string]: components["schemas"]["Traits"];
+        };
         readonly WhyEnded: "stopped" | "got_worse" | "shares_wrong" | "flag_changed" | "finished" | "too_few";
         /** @description Takes a request back, or says no to what the studio offered. */
         readonly WithdrawRequest: {
@@ -20006,7 +20157,8 @@ export interface operations {
                  * @example {
                  *       "flag_test_id": "fts_00000000010000000000000000",
                  *       "variation": "on",
-                 *       "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+                 *       "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a",
+                 *       "who": null
                  *     }
                  */
                 readonly "application/json": components["schemas"]["NoteFlagSeen"];
@@ -20297,6 +20449,52 @@ export interface operations {
             };
         };
     };
+    readonly note_flags_shown: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "environment": "live",
+                 *       "shown": {
+                 *         "new-heading": {
+                 *           "on": 1
+                 *         }
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NoteFlagsShown"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly set_flag_state: {
         readonly parameters: {
             readonly query?: never;
@@ -20389,11 +20587,13 @@ export interface operations {
                  *       "flag_test_id": "fts_00000000010000000000000000",
                  *       "plan": {
                  *         "days": 14,
+                 *         "groups_by": [],
                  *         "hypothesis": "Naming the free class brings more trials.",
                  *         "judging": {
                  *           "correction": "none",
                  *           "method": "chances",
-                 *           "sure_at_bps": 9500
+                 *           "sure_at_bps": 9500,
+                 *           "uses_before": false
                  *         },
                  *         "metrics": [
                  *           "trial-booked"
@@ -20448,11 +20648,13 @@ export interface operations {
                  *       "key": "new-heading",
                  *       "plan": {
                  *         "days": 14,
+                 *         "groups_by": [],
                  *         "hypothesis": "Naming the free class brings more trials.",
                  *         "judging": {
                  *           "correction": "none",
                  *           "method": "chances",
-                 *           "sure_at_bps": 9500
+                 *           "sure_at_bps": 9500,
+                 *           "uses_before": false
                  *         },
                  *         "metrics": [
                  *           "trial-booked"
@@ -20592,6 +20794,38 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_flag_test_visitors: {
+        readonly parameters: {
+            readonly query: {
+                readonly after?: string | null;
+                readonly flag_test_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagTestVisitors"];
                 };
             };
             /** @description A problem */
@@ -20782,6 +21016,39 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["FlagsTried"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_flag_use: {
+        readonly parameters: {
+            readonly query: {
+                readonly days: number;
+                readonly environment: components["schemas"]["Environment"];
+                readonly key: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagUse"];
                 };
             };
             /** @description A problem */

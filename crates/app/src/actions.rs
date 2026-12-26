@@ -165,6 +165,8 @@ use crate::flags::metrics::ListMetrics;
 use crate::flags::plans::ListFlagPlans;
 use crate::flags::segments::ListFlagSegments;
 use crate::flags::triggers::ListFlagTriggers;
+use crate::flags::using::GetFlagUse;
+use crate::flags::visitors::ListFlagTestVisitors;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
@@ -194,6 +196,7 @@ use crate::sites::ListSites;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
 use crate::variables::ListVariables;
+use openmind_contract::flags::NoteFlagsShown;
 
 /// Sees each action with its types.
 pub trait Visit {
@@ -621,6 +624,9 @@ fn flags(visitor: &mut impl Visit) {
     visitor.command::<StopFlagTest>();
     visitor.command::<NoteFlagSeen>();
     visitor.command::<TrackFlagEvent>();
+    visitor.query::<ListFlagTestVisitors>();
+    visitor.command::<NoteFlagsShown>();
+    visitor.query::<GetFlagUse>();
     visitor.query::<ListFlagTriggers>();
     visitor.command::<CreateFlagTrigger>();
     visitor.command::<RemoveFlagTrigger>();

@@ -60,17 +60,27 @@ pub(super) fn check_visitor(visitor: &str) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// As much as an address can hold, so that both ways of saying it have the same limit.
+pub(super) fn check_who(who: &Who) -> Result<(), Refusal> {
+    let long = serde_json::to_string(who).map_or(usize::MAX, |text| text.len());
+    if long > LONGEST_WHO || who.0.len() > MOST_KINDS {
+        return Err(Refusal::wrong("who"));
+    }
+    Ok(())
+}
+
 fn read_who(typed: Option<&str>) -> Result<Who, Refusal> {
     let Some(text) = typed.filter(|text| !text.trim().is_empty()) else {
         return Ok(Who::default());
     };
     let read = serde_json::from_str::<Who>(text).ok();
-    let fits = |who: &Who| text.len() <= LONGEST_WHO && who.0.len() <= MOST_KINDS;
-    read.filter(fits).ok_or_else(|| Refusal::wrong("who"))
+    let who = read.ok_or_else(|| Refusal::wrong("who"))?;
+    check_who(&who)?;
+    Ok(who)
 }
 
 /// What Openmind itself knows of someone who signed in.
-fn person(id: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Traits, Stop> {
+pub(super) fn person(id: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Traits, Stop> {
     let mut known = Map::new();
     if let Some(level) = level_now(repos, id, ask.now)? {
         known.insert("level".to_owned(), level.name.into());

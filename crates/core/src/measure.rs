@@ -13,7 +13,7 @@ mod numbers;
 mod verdict;
 
 pub use judge::{
-    Arm, Correction, Judged, Judging, Measured, Method, Reading, Versus, compare, shares_fit,
+    Arm, Correction, Had, Judged, Judging, Measured, Method, Reading, Versus, compare, shares_fit,
 };
 pub use verdict::{Says, Thresholds, Watched, says, went_worse};
 
@@ -174,6 +174,21 @@ impl Measure {
             Counting::Steps { events } => {
                 i64::from(usize::try_from(tally.times).is_ok_and(|done| done >= events.len()))
             }
+        }
+    }
+
+    /// Whether it can be compared with what the same person did before: only of our own events we
+    /// know that, and only an average can be made up for it.
+    pub fn knows_before(&self) -> bool {
+        match &self.counting {
+            Counting::HowOften { event } => is_own_event(event),
+            Counting::Amount {
+                event,
+                nothing_is_zero,
+                percentile,
+                ..
+            } => is_own_event(event) && *nothing_is_zero && percentile.is_none(),
+            Counting::Happened { .. } | Counting::Steps { .. } => false,
         }
     }
 

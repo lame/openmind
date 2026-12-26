@@ -6,10 +6,15 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::By;
+
 /// A browser, by the random id that a site made for it.
 pub const VISITOR: &str = "visitor";
 /// Someone who signed in. Only Openmind says who that is and what is known of them.
 pub const PERSON: &str = "person";
+
+/// Of what a group of visitors has in common.
+const LONGEST_SAID: usize = 40;
 
 pub(super) fn visitor() -> String {
     VISITOR.to_owned()
@@ -49,6 +54,20 @@ impl Who {
             name => traits.known.get(name),
         };
         found.filter(|value| !value.is_null()).cloned()
+    }
+
+    /// What someone has there in a word or a number, if it is short. Never the key, because that
+    /// names them.
+    pub fn says(&self, by: &By) -> Option<String> {
+        let attribute = by.attribute.as_deref().filter(|name| *name != "key")?;
+        let text = match self.find(&by.kind, attribute)? {
+            Value::String(text) => text,
+            Value::Bool(is) => is.to_string(),
+            Value::Number(number) => number.to_string(),
+            Value::Null | Value::Array(_) | Value::Object(_) => return None,
+        };
+        let length = text.chars().count();
+        (1..=LONGEST_SAID).contains(&length).then_some(text)
     }
 
     /// What decides the draw. Only a text or a whole number stays the same however it is written.

@@ -1,12 +1,14 @@
 //! Metrics, tests on a flag, and what their visitors did.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use openmind_contract::flag_tests::{
     FlagTestFound, FlagTestPlan, FlagTestState, MetricInfo, WhyEnded,
 };
 use openmind_core::flag::{Environment, Share};
-use openmind_core::id::{FlagTest, Id};
-use openmind_core::measure::Tally;
+use openmind_core::id::{FlagTest, Id, Person};
+use openmind_core::measure::{Had, Tally};
 
 use super::Saved;
 use crate::database::DbFault;
@@ -46,8 +48,28 @@ pub struct TestUnit {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValueCount {
     pub variation: String,
-    pub value: i64,
-    pub visitors: u32,
+    pub had: Had,
+}
+
+/// How many of a group saw each variation, or have each number.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OfGroup<T> {
+    /// What they have in common, such as the name of a country.
+    pub group: String,
+    pub what: T,
+}
+
+/// A variation, and how many of the group saw it.
+pub type SeenBy = OfGroup<(String, u32)>;
+
+/// Everything that is kept about one visitor of a test.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VisitorRow {
+    pub unit: TestUnit,
+    /// By trait.
+    pub knows: BTreeMap<String, String>,
+    /// By metric.
+    pub did: BTreeMap<String, i64>,
 }
 
 /// What one visitor did for one metric.
@@ -56,7 +78,9 @@ pub struct Did<'a> {
     pub unit: &'a TestUnit,
     pub metric: &'a str,
     pub tally: Tally,
-    /// The one number that the tally makes.
+    /// The one number that they had until now. `None` if nothing was counted of them.
+    pub was: Option<i64>,
+    /// The one that the tally makes.
     pub value: i64,
 }
 
@@ -90,11 +114,59 @@ pub trait FlagTestRepo {
     ) -> Result<Option<Tally>, DbFault>;
     /// In place of what was there.
     fn set_tally(&self, test: &Id<FlagTest>, did: Did<'_>) -> Result<(), DbFault>;
+    /// What this visitor did in as long a time before, for a metric they did nothing for yet.
+    fn set_before(
+        &self,
+        test: &Id<FlagTest>,
+        unit: &TestUnit,
+        metric: &str,
+        before: i64,
+    ) -> Result<(), DbFault>;
+    /// `None` if nothing was kept.
+    fn before(&self, test: &Id<FlagTest>, unit: &str, metric: &str)
+    -> Result<Option<i64>, DbFault>;
+    /// How many orders this person decided on and paid for from one time until before the other, and
+    /// what they paid without tax and tip.
+    fn paid_between(
+        &self,
+        person: &Id<Person>,
+        from: Timestamp,
+        until: Timestamp,
+    ) -> Result<Tally, DbFault>;
+    /// How often they booked something themselves that is no course.
+    fn booked_between(
+        &self,
+        person: &Id<Person>,
+        from: Timestamp,
+        until: Timestamp,
+    ) -> Result<u32, DbFault>;
+    /// Keeps the first that was said.
+    fn note_trait(
+        &self,
+        test: &Id<FlagTest>,
+        unit: &str,
+        known: (&str, &str),
+    ) -> Result<(), DbFault>;
     /// `false` if this event was there before.
     fn note_event(&self, test: &Id<FlagTest>, hash: &str) -> Result<bool, DbFault>;
     /// How many saw each variation.
     fn seen(&self, test: &Id<FlagTest>) -> Result<Vec<(String, u32)>, DbFault>;
     fn values(&self, test: &Id<FlagTest>, metric: &str) -> Result<Vec<ValueCount>, DbFault>;
+    /// By what they have in common in this trait.
+    fn seen_by(&self, test: &Id<FlagTest>, by: &str) -> Result<Vec<SeenBy>, DbFault>;
+    fn values_by(
+        &self,
+        test: &Id<FlagTest>,
+        metric: &str,
+        by: &str,
+    ) -> Result<Vec<OfGroup<ValueCount>>, DbFault>;
+    /// The visitors by their hashes, after this one.
+    fn visitors(
+        &self,
+        test: &Id<FlagTest>,
+        after: &str,
+        most: u32,
+    ) -> Result<Vec<VisitorRow>, DbFault>;
     /// Deletes the marks of the visitors of all tests that ended before this.
     fn forget_units(&self, ended_before: Timestamp) -> Result<(), DbFault>;
 }

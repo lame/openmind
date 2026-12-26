@@ -29,6 +29,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop}
 use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME};
 
 const MOST_METRICS: usize = 10;
+const MOST_GROUPS: usize = 3;
 const VISITORS: std::ops::RangeInclusive<u32> = 20..=1_000_000;
 /// Each page view and each event looks at all of them.
 const MOST_RUNNING: usize = 30;
@@ -122,6 +123,14 @@ impl Query for GetFlagTestResults {
     }
 }
 
+/// A key names someone, and so would an email address or a phone number.
+fn fits_group(by: &By) -> bool {
+    let name = by.attribute.as_deref().unwrap_or("key");
+    let names_someone = ["key", "name", "email", "phone"].contains(&name);
+    let is_short = by.kind.len() <= LONGEST_NAME && name.len() <= LONGEST_NAME;
+    is_short && !by.kind.is_empty() && !name.is_empty() && !names_someone
+}
+
 /// The plan in its final form. What it says about the flag is checked at the start.
 fn checked(plan: &FlagTestPlan, repos: &dyn Repos) -> Result<FlagTestPlan, Stop> {
     let there = repos.flag_tests().metrics()?;
@@ -141,6 +150,12 @@ fn checked(plan: &FlagTestPlan, repos: &dyn Repos) -> Result<FlagTestPlan, Stop>
     form.check("plan.judging", (8_000..=9_990).contains(&sure_at));
     form.check("plan.days", (1..=MOST_DAYS).contains(&plan.days));
     form.check("plan.visitors", VISITORS.contains(&plan.visitors));
+    let knows: BTreeSet<_> = plan.groups_by.iter().map(By::name).collect();
+    let is_known = knows.len() == plan.groups_by.len() && knows.len() <= MOST_GROUPS;
+    form.check(
+        "plan.groups_by",
+        is_known && plan.groups_by.iter().all(fits_group),
+    );
     form.finish()?;
     Ok(FlagTestPlan {
         name,
@@ -159,9 +174,11 @@ fn example_plan() -> FlagTestPlan {
             method: Method::Chances,
             sure_at_bps: 9_500,
             correction: Correction::None,
+            uses_before: false,
         },
         days: 14,
         visitors: 100,
+        groups_by: Vec::new(),
         when_worse: None,
     }
 }

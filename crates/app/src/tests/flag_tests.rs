@@ -3,11 +3,13 @@
 use jiff::ToSpan as _;
 use openmind_contract::flag_tests::{
     ChangeFlagTest, ChangeMetric, CreateFlagTest, CreateMetric, FlagTestCreated, FlagTestFound,
-    FlagTestInfo, FlagTestPlan, FlagTestResults, FlagTestState, NoteFlagSeen, StartFlagTest,
-    StopFlagTest, TrackFlagEvent, WhenWorse, WhyEnded,
+    FlagTestInfo, FlagTestPlan, FlagTestResults, FlagTestState, FlagTestVisitors, NoteFlagSeen,
+    StartFlagTest, StopFlagTest, TrackFlagEvent, WhenWorse, WhyEnded,
 };
-use openmind_contract::flags::{FlagState, FlagValues, SetFlagState};
-use openmind_core::flag::{Environment, Serve};
+use openmind_contract::flags::{
+    CreateFlag, FlagState, FlagUse, FlagValues, NoteFlagsShown, SetFlag, SetFlagState,
+};
+use openmind_core::flag::{By, Environment, Serve, Who};
 use openmind_core::id::FlagTest;
 use openmind_core::measure::{Counting, Measure, Method, Says};
 use serde_json::{Value, json};
@@ -18,6 +20,8 @@ use super::second_factor::read;
 use super::*;
 use crate::flags::asking::EvaluateFlags;
 use crate::flags::comparing::GetFlagTestResults;
+use crate::flags::using::GetFlagUse;
+use crate::flags::visitors::ListFlagTestVisitors;
 
 const EVENT: &str = "trial-form-sent";
 
@@ -40,6 +44,25 @@ fn plan(change: impl FnOnce(&mut FlagTestPlan)) -> FlagTestPlan {
     plan.visitors = 20;
     change(&mut plan);
     plan
+}
+
+/// The page says where they are, and more than it should.
+fn country_of(visitor: &str) -> Who {
+    let country = if visitor.len().is_multiple_of(2) {
+        "US"
+    } else {
+        "CA"
+    };
+    let who = json!({ "visitor": { "key": visitor, "country": country, "name": "Somebody" },
+        "person": { "key": "x", "level": "Made up" } });
+    serde_json::from_value(who).unwrap()
+}
+
+fn by(kind: &str, attribute: &str) -> By {
+    By {
+        kind: kind.to_owned(),
+        attribute: Some(attribute.to_owned()),
+    }
 }
 
 impl Site {
@@ -106,6 +129,7 @@ impl Site {
             flag_test_id: given.flag_test_id?,
             variation: given.variation.clone(),
             visitor: Some(visitor.to_owned()),
+            who: Some(country_of(visitor)),
         };
         assert!(self.0.act(by, &seen).is_ok());
         if does(&given.variation) {
@@ -414,6 +438,7 @@ fn what_a_page_says_twice_or_wrongly_does_not_count() {
             flag_test_id: test.clone(),
             variation: variation.to_owned(),
             visitor: Some(visitor.to_owned()),
+            who: None,
         };
         assert!(site.0.act(CY, &seen).is_ok());
     }
@@ -429,6 +454,7 @@ fn whoever_works_here_is_not_counted_on_the_website_either() {
         flag_test_id: test.clone(),
         variation: given,
         visitor: Some("a-browser".to_owned()),
+        who: None,
     };
     assert!(site.0.act_on_site(BO, &seen).is_ok());
     assert_eq!(site.found(&test).seen, [0, 0]);
@@ -528,4 +554,158 @@ fn an_agent_plans_and_starts_a_test_but_does_not_pick_the_winner() {
     assert_eq!(stop(None, "an-agent-stops-it"), None);
     assert_eq!(site.flag("new-heading").test.version, 1);
     assert_eq!(site.test(&test).environment, Environment::Live);
+}
+
+#[test]
+fn a_test_says_what_each_group_did() {
+    let mut site = Site::testing(&half());
+    for wrong in [
+        vec![by("visitor", "email")],
+        vec![by("visitor", "country"), by("visitor", "country")],
+        vec![By::default()],
+    ] {
+        let test = CreateFlagTest {
+            plan: plan(|plan| plan.groups_by = wrong),
+            ..CreateFlagTest::example()
+        };
+        assert_eq!(fields(site.0.act(BO, &test)), ["plan.groups_by"]);
+    }
+    let test = site.runs(plan(|plan| {
+        plan.groups_by = vec![by("visitor", "country"), by("person", "has_pass")];
+    }));
+    // visitor-0 to visitor-9 are from one country, and the other 90 from the other.
+    site.crowd(100, "on");
+    let found = site.found(&test);
+    let groups: Vec<_> = found
+        .groups
+        .iter()
+        .map(|one| (&*one.by, &*one.group, one.seen.iter().sum::<u32>()))
+        .collect();
+    let expected = [
+        ("person.has_pass", "false", 100),
+        ("visitor.country", "CA", 10),
+        ("visitor.country", "US", 90),
+    ];
+    let mut groups = groups;
+    groups.sort_unstable();
+    assert_eq!(groups, expected);
+    let largest = found.groups.iter().find(|one| one.group == "US").unwrap();
+    assert_eq!(largest.metrics[0].readings[1].value, Some(1.0));
+    // They stay in the result when the visitors go.
+    let stop = StopFlagTest {
+        flag_test_id: test.clone(),
+        keep: None,
+        version: site.test(&test).version,
+    };
+    assert!(site.0.act(BO, &stop).is_ok());
+    site.passes(60 * 24 * 31);
+    assert_eq!(site.found(&test).groups, found.groups);
+    let traits = "SELECT count(*) AS n FROM flag_test_traits";
+    assert_eq!(site.0.studio.count(traits), 0);
+}
+
+#[test]
+fn the_visitors_of_a_test_can_be_taken_elsewhere() {
+    let site = Site::testing(&half());
+    let test = site.runs(plan(|plan| plan.groups_by = vec![by("visitor", "country")]));
+    site.crowd(510, "on");
+    let page = |after: Option<String>| -> FlagTestVisitors {
+        let query = ListFlagTestVisitors {
+            flag_test_id: test.clone(),
+            after,
+        };
+        read(sent(&query, |sent| {
+            site.0.ask::<ListFlagTestVisitors>(BO, sent)
+        }))
+    };
+    let first = page(None);
+    assert_eq!(first.items.len(), 500);
+    let second = page(first.next);
+    assert_eq!((second.items.len(), second.next), (10, None));
+    for one in first.items.iter().chain(&second.items) {
+        assert_eq!(one.did.contains_key("trial-booked"), one.variation == "on");
+        assert!(one.knows.contains_key("visitor.country") && one.knows.len() == 1);
+        assert!(!one.visitor.contains("visitor-"));
+    }
+}
+
+/// Everyone in a small part gets none of the new things, and a test says what all of them bring.
+#[test]
+fn some_can_be_kept_out_of_everything_new() {
+    let site = Site::testing(&half());
+    let program = CreateFlag {
+        key: "new-things".to_owned(),
+        ..CreateFlag::example()
+    };
+    assert!(site.0.act(ANA, &program).is_ok());
+    let turn_on = json!([{ "type": "turn_on" }, half()]);
+    let on = SetFlag {
+        key: "new-things".to_owned(),
+        ..site.setting(Environment::Live, &turn_on)
+    };
+    let on = SetFlag {
+        version: 1,
+        flag_version: 1,
+        ..on
+    };
+    assert!(site.0.act(ANA, &on).is_ok());
+    let needs = json!([{ "flag": "new-things", "variation": "on" }]);
+    site.set(&json!([{ "type": "set_needs", "needs": needs }]));
+    let test = site.runs(plan(|_| {}));
+    let given = |visitor: &str| -> FlagValues {
+        let query = EvaluateFlags {
+            visitor: Some(visitor.to_owned()),
+            who: None,
+            flags: None,
+            environment: Environment::Live,
+        };
+        read(sent(&query, |sent| site.0.ask::<EvaluateFlags>(CY, sent)))
+    };
+    let mut kept_out = 0;
+    for visitor in 0..100 {
+        let given = given(&format!("visitor-{visitor}")).flags;
+        let heading = &given["new-heading"];
+        if given["new-things"].variation == "off" {
+            kept_out += 1;
+            assert_eq!((&*heading.variation, &heading.flag_test_id), ("off", &None));
+        } else {
+            assert_eq!(heading.flag_test_id.as_ref(), Some(&test));
+        }
+    }
+    assert!((30..70).contains(&kept_out), "{kept_out}");
+}
+
+#[test]
+fn pages_say_how_often_they_showed_a_flag() {
+    let mut site = Site::testing(&half());
+    let says = |site: &Site, by: u8, shown: &Value| {
+        let command = NoteFlagsShown {
+            environment: Environment::Live,
+            shown: serde_json::from_value(shown.clone()).unwrap(),
+        };
+        site.0.act(by, &command)
+    };
+    let shown = json!({ "new-heading": { "on": 2, "off": 1, "blue": 5 }, "nothing": { "on": 1 } });
+    assert!(says(&site, CY, &shown).is_ok());
+    assert!(says(&site, BO, &shown).is_ok(), "staff do not count");
+    let many = json!({ "new-heading": { "on": 1_000_000 } });
+    assert_eq!(fields(says(&site, CY, &many)), ["shown"]);
+    site.0.now = site.0.now.checked_add(24.hours()).unwrap();
+    assert!(says(&site, CY, &json!({ "new-heading": { "on": 4 } })).is_ok());
+    let days = |site: &Site, days: u16| {
+        let query = GetFlagUse {
+            days,
+            ..GetFlagUse::example()
+        };
+        let used: FlagUse = read(sent(&query, |sent| site.0.ask::<GetFlagUse>(BO, sent)));
+        let used = used.items.into_iter();
+        used.map(|one| (one.variation, one.times))
+            .collect::<Vec<_>>()
+    };
+    let on = |times| ("on".to_owned(), times);
+    assert_eq!(days(&site, 1), [on(4)]);
+    assert_eq!(days(&site, 2), [on(4), ("off".to_owned(), 1), on(2)]);
+    site.passes(60 * 24 * 366);
+    let rows = "SELECT count(*) AS n FROM flag_days";
+    assert_eq!(site.0.studio.count(rows), 1, "after a year they go");
 }

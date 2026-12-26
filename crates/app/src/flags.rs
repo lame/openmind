@@ -32,6 +32,8 @@ pub mod plans;
 pub mod segments;
 pub mod setting;
 pub mod triggers;
+pub mod using;
+pub mod visitors;
 pub mod watching;
 
 const MOST_TAGS: usize = 20;

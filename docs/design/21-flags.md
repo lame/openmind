@@ -122,6 +122,21 @@ pub fn went_worse(watched: &Watched<'_>) -> Option<usize>;
 - **The shares are checked**, in a way that is right however often one looks. If chance alone would ever make the numbers of visitors so uneven in less than one of a thousand tests, something counts wrong, and the test says only that.
 - **Few visitors:** nothing is said before each variation has as many as the plan asks for. A metric that leaves out who did nothing, such as the average order, needs that many who did it: two buyers who paid the same would look sure. A percentile near 100 needs some hundred visitors before it has a value. An average of money needs far more visitors than a yes or no, because a few large orders decide it.
 
+**Groups** (`groups_by`). A test can ask to know up to 3 things of each visitor, such as the country the page says or the level of a client. Then the result also says what each of the 20 largest groups did. With so many comparisons some differ by chance, so they give ideas for the next test, not proof. What names someone (key, name, email, phone) is refused, values longer than 40 letters are left out, and nothing about a person comes from the page.
+
+**Less noise** (`uses_before`, known as CUPED). Regulars buy a lot with either variation, and that hides a small difference. For averages of `order-paid` and `class-booked` a test can take away what follows from what the same person did in as long a time before they saw it. The draw does not know the past, so the difference stays true and only gets clearer. It helps with clients who signed in. Of a new visitor there is no past, and nothing changes.
+
+**Kept out of everything new** (a holdout), and **tests that exclude each other**, need no parts of their own. Both are a flag that others need:
+
+- *Holdout*: a flag `new-things` gives 95% `on` and 5% `off`, and every new flag needs its `on`. Whoever got `off` has the `off` variation of all of them and is in none of their tests. A test on `new-things` itself says what everything new brought together. Its page must ask for `new-things` too.
+- *Exclusion*: a text flag `checkout-tests` splits its visitors into `a` and `b`. One flag needs `a`, the other `b`, so nobody is in both tests.
+
+The draw of each flag is its own, so none of this makes the groups of a test uneven.
+
+**Taking it elsewhere** (`list_flag_test_visitors`). One line for each visitor, with what they saw, on which day, what they did and what was asked to know. For a spreadsheet, a warehouse or other statistics. The visitor is a hash that is another one in each test.
+
+**Is it still in use?** A page can say once, when the visitor leaves, how often it showed each variation (`POST /api/v1/flags/shown`). `get_flag_use` tells it by day, for a year. Nothing about the visitor is kept. A flag that no page showed for weeks can go from the code. Whoever wants to could make the numbers up, so they decide nothing.
+
 **Going back by itself** (`when_worse`), for a gradual change. Every five minutes a job (`WatchFlagTests`) looks at the tests that ask for it, always with the `sequential` way, because it looks so often. If a metric got worse, everyone gets the variation of today again (`go_back`), or the change stands still (`hold`). If the shares are wrong, or fewer visitors came than the plan asks for by the time everyone would get it, the change is held too. The history says why. If the job itself came too late for that, the test ends with `too_few`.
 
 This needs no approval, also for a flag that needs two people, because whoever approved the change approved what it starts from, and going back only takes something away. Of a split nobody approved that everyone gets one of its parts, so a test on a split does nothing by itself. Then a person decides (`stop_flag_test` with `keep`).
@@ -143,7 +158,7 @@ A start shows nobody anything new, so it needs no approval. Pages must be able t
 
 1. **Flags**: all of the above. Built.
 2. **Safe releases**: changes planned for a time, changes that a second person approves, and addresses that turn a flag on or off when another service calls them. Built.
-3. **Tests on a flag**: metrics, tests, and releases that go back by themselves, as above. Built. Then groups kept out of every test, tests that exclude each other, less noise from what was known before, results by attribute, export, and webhooks.
+3. **Tests on a flag**: metrics, tests, and releases that go back by themselves, as above. Groups, less noise, holdouts and exclusion, export, and how often a flag is used. Built. Webhooks for changes come with those for everything else ([section 19](19-site-interface.md), step 9).
 4. **Screens** in the marketing hub, and the packages for sites of [section 19](19-site-interface.md), with an answer kept for the next page and a rule set for servers.
 
 ## What is left out, and why
@@ -154,6 +169,7 @@ A start shows nobody anything new, so it needs no approval. Pages must be able t
 | Session replay, error and performance monitoring | A product of its own, and it records what clients do |
 | Configuration and judging of AI models | Openmind calls none. A flag with JSON can hold a prompt or the name of a model |
 | Relay proxy | It spares servers a connection to LaunchDarkly. Here the instance is the studio's own |
+| Shares of a test on a flag that move to the better variation by themselves | Tests of words do that. A flag keeps no visitor on what they saw first, so moving its shares would change what people see in the middle of a test |
 | Migration flags | They move a database between two systems with code on both sides. A text flag can hold the stages |
 | About 30 SDKs | TypeScript packages, the REST API and MCP |
 | Removing old flags from code by itself; finding flags in code | Needs access to the site's code. The studio's agent has that, and `can_go` tells it which |

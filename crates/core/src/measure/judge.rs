@@ -43,6 +43,11 @@ pub struct Judging {
     pub sure_at_bps: u16,
     #[serde(default)]
     pub correction: Correction,
+    /// Makes up for what the same people did before they saw it, so that a difference shows with
+    /// fewer of them (CUPED). Only for averages of `order-paid` and `class-booked`, and only of
+    /// those who signed in.
+    #[serde(default)]
+    pub uses_before: bool,
 }
 
 /// The visitors of one variation, for one measure.
@@ -51,8 +56,17 @@ pub struct Arm {
     pub variation: String,
     /// All who saw it.
     pub seen: u32,
-    /// Each number that someone has, and how many have it. The others did nothing.
-    pub values: Vec<(i64, u32)>,
+    /// Each number that someone has. The others did nothing.
+    pub values: Vec<Had>,
+}
+
+/// So many visitors have this number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Had {
+    pub value: i64,
+    /// And had this one in as long a time before they saw it.
+    pub before: i64,
+    pub visitors: u32,
 }
 
 /// One number of a variation: a part of the visitors, an average, or a percentile.
@@ -61,7 +75,8 @@ pub struct Reading {
     pub variation: String,
     /// 0 while there are too few to say anything of the value.
     pub counted: u32,
-    /// Missing with fewer than two visitors, or too few for the percentile.
+    /// Missing with fewer than two visitors, or too few for the percentile. With `uses_before`, what
+    /// it would be if all variations had the same people.
     pub value: Option<f64>,
     /// How likely it is to be the best of all, in hundredths of a percent.
     pub best_bps: Option<u16>,
@@ -130,7 +145,7 @@ pub fn compare(
     let mut judged: Vec<Judged> = Vec::new();
     let mut raw = Vec::new();
     for (place, one) in measured.iter().enumerate() {
-        let known = known_of(one);
+        let known = known_of(one, judging.uses_before);
         judged.push(Judged {
             readings: readings(one, &known),
             versus: Vec::new(),
@@ -305,8 +320,11 @@ fn readings(one: &Measured<'_>, known: &[Option<Known>]) -> Vec<Reading> {
 
 /// Of each variation. One where all visitors did the same is taken to be as uneven as the others,
 /// or it would look surer than it is. Of a yes or no we know how uneven it can be.
-fn known_of(one: &Measured<'_>) -> Vec<Option<Known>> {
+fn known_of(one: &Measured<'_>, uses_before: bool) -> Vec<Option<Known>> {
     let mut all: Vec<_> = one.arms.iter().map(|arm| known(one.measure, arm)).collect();
+    if uses_before && one.measure.knows_before() {
+        make_up_for_before(one.arms, &mut all);
+    }
     let widest = all.iter().flatten().map(|known| known.spread);
     let widest = widest.fold(0.0, f64::max);
     for known in all.iter_mut().flatten() {
@@ -320,6 +338,60 @@ fn known_of(one: &Measured<'_>) -> Vec<Option<Known>> {
         known.believe(one.measure);
     }
     all
+}
+
+/// What one variation has before (`x`) and after (`y`), and how the two go together.
+struct Joint {
+    count: f64,
+    x: f64,
+    y: f64,
+    xx: f64,
+    xy: f64,
+    yy: f64,
+}
+
+impl Joint {
+    fn of(arm: &Arm) -> Self {
+        let count = f64::from(arm.seen.max(1));
+        let all = || {
+            let all = arm.values.iter();
+            all.map(|had| {
+                let visitors = f64::from(had.visitors);
+                (float(had.before), float(had.value), visitors)
+            })
+        };
+        let sum = |of: &dyn Fn(f64, f64) -> f64| all().map(|(x, y, n)| of(x, y) * n).sum::<f64>();
+        let (x, y) = (sum(&|x, _| x) / count, sum(&|_, y| y) / count);
+        Self {
+            count,
+            x,
+            y,
+            xx: sum(&|x, _| x * x) - count * x * x,
+            xy: sum(&|x, y| x * y) - count * x * y,
+            yy: sum(&|_, y| y * y) - count * y * y,
+        }
+    }
+}
+
+/// Takes away what follows from the past alone. The draw does not know the past, so that changes
+/// no true difference, only how much chance is in it.
+fn make_up_for_before(arms: &[Arm], known: &mut [Option<Known>]) {
+    let joint: Vec<_> = arms.iter().map(Joint::of).collect();
+    let sum = |of: &dyn Fn(&Joint) -> f64| joint.iter().map(of).sum::<f64>();
+    let apart = sum(&|one| one.xx);
+    if apart <= 0.0 {
+        return;
+    }
+    let follows = sum(&|one| one.xy) / apart;
+    let usual = sum(&|one| one.x * one.count) / sum(&|one| one.count);
+    for (known, one) in known.iter_mut().zip(&joint) {
+        let Some(known) = known else {
+            continue;
+        };
+        let left = one.yy - 2.0 * follows * one.xy + follows.powi(2) * one.xx;
+        known.value = one.y - follows * (one.x - usual);
+        known.spread = (left.max(0.0) / (one.count - 1.0).max(1.0)).sqrt();
+    }
 }
 
 impl Known {
@@ -355,7 +427,8 @@ impl Known {
 }
 
 fn known(measure: &Measure, arm: &Arm) -> Option<Known> {
-    let mut values = arm.values.clone();
+    let values = arm.values.iter().map(|had| (had.value, had.visitors));
+    let mut values: Vec<_> = values.collect();
     let have = values.iter().map(|(_, count)| *count);
     let have = have.fold(0_u32, u32::saturating_add);
     let leaves_out = matches!(

@@ -300,6 +300,8 @@ agents: with ReadStudio
   list_metrics
   list_flag_tests
   get_flag_test_results *
+  list_flag_test_visitors *
+  get_flag_use *
   list_flag_triggers
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: nobody
@@ -543,6 +545,7 @@ agents: never
   note_goal_reached
   note_flag_seen
   track_flag_event
+  note_flags_shown
 
 people: anyone
 sign-in: usual
