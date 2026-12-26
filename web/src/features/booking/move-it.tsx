@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct } from '../../api/hooks.ts';
+import { usePlatform } from '../../platform/platform.ts';
+import { dayIn, later } from '../../domain/days.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { OpenForm } from '../../parts/act.tsx';
 import { Failed } from '../../parts/form.tsx';
@@ -28,7 +30,11 @@ export function MoveIt({ visit }: { visit: Schemas['Visit'] }) {
 }
 
 function Times({ visit, onDone }: { visit: Schemas['Visit']; onDone: () => void }) {
-  const [day, setDay] = useState<string | undefined>(visit.when.day);
+  const { now } = usePlatform();
+  const today = dayIn(visit.time_zone, now());
+  // The days around the one it is on now.
+  const before = later(visit.when.day, -3);
+  const [day, setDay] = useState<string | undefined>(before > today ? before : today);
   const moving = useAct('/api/v1/appointments/move');
   const { booking_id, studio_id, time_zone } = visit;
   const move = async (starts_at: string) => {

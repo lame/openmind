@@ -7,6 +7,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
+import { NotLiveYet } from '../../parts/not-live.tsx';
 import { OwnStudio, type Studio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
@@ -31,6 +32,7 @@ export function PrivateDeskPage({
   const me = useMe();
   return (
     <Page title={texts.private}>
+      <NotLiveYet />
       <OwnStudio chosen={chosen} onPick={onStudio}>
         {(studio) => {
           const worksDesk = can(me, 'bookings.edit', studio.studio_id);

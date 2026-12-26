@@ -122,7 +122,8 @@ function Coming({ visit, person }: { visit: Visit; person: string }) {
               </ActButton>
             )}
             {visit.can_move && <MoveIt visit={visit} />}
-            <Cancel visit={visit} />
+            {/* Someone who is checked in already has nothing to cancel. */}
+            {state !== 'attended' && state !== 'no_show' && <Cancel visit={visit} />}
           </>
         )
       }
