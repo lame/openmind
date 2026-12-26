@@ -52,6 +52,7 @@ const device: Platform = {
   },
   kept: keeper(),
   leave: () => undefined,
+  copy: () => Promise.resolve(true),
   timeZone: 'America/New_York',
   now: () => new Date('2027-01-05T14:00:00Z'),
 };

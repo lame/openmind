@@ -68,7 +68,18 @@ async function make(started: Schemas['PasskeyStarted']): Promise<NewPasskey | nu
       };
 }
 
+async function copy(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // The browser asked, and the person said no.
+    return false;
+  }
+}
+
 export const browser: Platform = {
+  copy,
   passkeys: { works: 'PublicKeyCredential' in window, use, make },
   kept: {
     put: (name, text) => {

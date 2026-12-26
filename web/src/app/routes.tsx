@@ -237,6 +237,56 @@ const settingsParts = [
   }),
 ] as const;
 
+const Marketing = lazyRouteComponent(
+  () => import('../features/marketing/marketing-page.tsx'),
+  'MarketingPage',
+);
+const marketing = createRoute({
+  getParentRoute: () => root,
+  path: '/marketing',
+  component: () => (
+    <Marketing>
+      <Outlet />
+    </Marketing>
+  ),
+});
+const Posts = lazyRouteComponent(() => import('../features/marketing/posts-tab.tsx'), 'PostsTab');
+const posts = createRoute({
+  getParentRoute: () => marketing,
+  path: '/',
+  validateSearch: (search: Record<string, unknown>): { day?: string } => {
+    const day = text(search['day']);
+    return isDay(day) ? { day } : {};
+  },
+  component: function PostsRoute() {
+    const navigate = useNavigate();
+    return (
+      <Posts
+        day={posts.useSearch().day}
+        onGo={(day) =>
+          void navigate({ to: '/marketing', search: day === undefined ? {} : { day } })
+        }
+      />
+    );
+  },
+});
+const marketingParts = [
+  posts,
+  createRoute({
+    getParentRoute: () => marketing,
+    path: '/channels',
+    component: lazyRouteComponent(
+      () => import('../features/marketing/channels-tab.tsx'),
+      'ChannelsTab',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => marketing,
+    path: '/media',
+    component: lazyRouteComponent(() => import('../features/marketing/media-tab.tsx'), 'MediaTab'),
+  }),
+] as const;
+
 const setUp = createRoute({
   getParentRoute: () => root,
   path: '/set-up',
@@ -298,6 +348,7 @@ const routeTree = root.addChildren([
   proposal,
   consent,
   settings.addChildren(settingsParts),
+  marketing.addChildren(marketingParts),
   setUp,
   signIn,
   signInReturn,

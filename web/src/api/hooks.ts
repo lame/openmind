@@ -11,6 +11,7 @@ import type {
   ReadPath,
 } from './client.ts';
 import { useApi } from './context.ts';
+import { type FileToSend, sendFile } from './send-file.ts';
 
 export interface Reading<T> {
   /** Missing until the first answer. */
@@ -46,6 +47,29 @@ function needed(outcome: Outcome<unknown>): Confirming | null {
     return 'fresh';
   }
   return code === 'needs_strong_sign_in' ? 'strong' : null;
+}
+
+/** Sends a picture or video, and says how much of it is there. */
+export function useSendFile() {
+  const api = useApi();
+  const queries = useQueryClient();
+  const [state, setState] = useState<{ sent: number | null; failure?: Failure }>({ sent: null });
+
+  async function send(what: FileToSend): Promise<boolean> {
+    setState({ sent: 0 });
+    const onProgress = (sent: number) => {
+      setState({ sent });
+    };
+    const outcome = await sendFile(api, what, { onProgress });
+    if (outcome.type === 'ok') {
+      await queries.invalidateQueries();
+      setState({ sent: null });
+      return true;
+    }
+    setState({ sent: null, failure: outcome });
+    return false;
+  }
+  return { send, sent: state.sent, busy: state.sent !== null, failure: state.failure };
 }
 
 export interface Acting<Path extends ActPath> {

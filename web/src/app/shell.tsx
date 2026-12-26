@@ -24,6 +24,7 @@ function Menu() {
     <>
       {can(me, 'schedule.view') && <Link to="/calendar">{messages.schedulePage.title}</Link>}
       {can(me, 'people.view') && <Link to="/clients">{messages.clientsPage.title}</Link>}
+      {can(me, 'marketing.edit') && <Link to="/marketing">{messages.marketingPage.title}</Link>}
       {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
       {me != null && <ToDecide />}
       {me === null && <Link to="/sign-in">{messages.signIn}</Link>}

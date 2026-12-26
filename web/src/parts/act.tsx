@@ -46,11 +46,13 @@ export function ActForm<Path extends ActPath>({
 export function ActButton<Path extends ActPath>({
   path,
   input,
+  said,
   onDone,
   children,
 }: {
   path: Path;
   input: ActInput<Path>;
+  said?: string;
   onDone?: () => void;
   children: ReactNode;
 }) {
@@ -63,7 +65,7 @@ export function ActButton<Path extends ActPath>({
   };
   return (
     <>
-      <Button quiet busy={acting.busy} onPress={() => void send()}>
+      <Button quiet busy={acting.busy} said={said} onPress={() => void send()}>
         {children}
       </Button>
       <Failed failure={acting.failure} />
