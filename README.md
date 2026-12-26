@@ -44,7 +44,7 @@ npm run format                 # fix the format
 npm run gen                    # after a change to an action: API description, web types, agent tools
 npm run test:worker            # only the tests inside Cloudflare's runtime
 npm run test:hooks             # does the hook refuse bad commits? takes minutes
-npm run load -- 60             # is it fast enough with 100,000 people? after worker-build --release
+npm run load -- 600            # is it fast enough with 100,000 people? after worker-build --release
 cd crates/api && npx wrangler dev
 ```
 

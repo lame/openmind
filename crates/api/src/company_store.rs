@@ -176,8 +176,11 @@ impl CompanyStore {
             let is_last = is_over.get();
             let next = effects::run_due(self.outside(store, secrets)).await;
             self.tell(store);
-            if is_last || next.is_err() {
+            if is_last {
                 return next;
+            }
+            if let Err(fault) = next {
+                worker::console_error!("effects: {fault}");
             }
             Delay::from(BETWEEN).await;
         }

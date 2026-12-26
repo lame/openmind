@@ -142,7 +142,13 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
         })?;
         let went = match job.name {
             JobName::BackUp => back_up(tools, ask).await,
-            JobName::TryBackup => try_one(tools, ask).await,
+            JobName::TryBackup => {
+                if job.faults_in_a_row > 0 {
+                    // If the last trial was cut short, it might be again. So the newest is next.
+                    forget_asked(tools)?;
+                }
+                try_one(tools, ask).await
+            }
             JobName::MakeSessions | JobName::FinishSessions => continue,
         };
         note(tools.store, ask, |repos| match &went {
@@ -334,9 +340,7 @@ fn to_try(rows: Vec<BackupRow>) -> Option<Manifest> {
         .into_iter()
         .filter(|row| row.state == BackupState::Checked)
         .collect();
-    let asked = good
-        .iter()
-        .position(|row| row.trial == Some(TrialState::Asked));
+    let asked = good.iter().position(is_asked);
     let chosen = good.drain(..).nth(asked.unwrap_or(0))?;
     chosen.manifest
 }
@@ -358,6 +362,20 @@ async fn restores(
     Ok(restored.as_ref() == Some(&manifest.tables))
 }
 
+fn is_asked(row: &BackupRow) -> bool {
+    row.state == BackupState::Checked && row.trial == Some(TrialState::Asked)
+}
+
+fn forget_asked(tools: Tools<'_>) -> Result<(), DbFault> {
+    let asked: Vec<_> = all(tools)?.into_iter().filter(is_asked).collect();
+    tools.store.change(&mut |repos| {
+        for row in &asked {
+            repos.backups().set_trial(&row.id, None, None)?;
+        }
+        Ok(Ending::Keep)
+    })
+}
+
 async fn try_one(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
     let Some(manifest) = to_try(all(tools)?) else {
         return Ok(after(ask.now, HOUR));
@@ -377,7 +395,12 @@ async fn try_one(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
     note(tools.store, ask, |repos| {
         repos.backups().set_trial(id, Some(trial), Some(ask.now))
     })?;
-    Ok(after(ask.now, WEEK))
+    let is_more = all(tools)?.iter().any(is_asked);
+    Ok(if is_more {
+        ask.now
+    } else {
+        after(ask.now, WEEK)
+    })
 }
 
 fn need() -> Need {

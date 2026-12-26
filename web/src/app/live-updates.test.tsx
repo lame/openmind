@@ -55,6 +55,31 @@ it('does not let an open form undo what a colleague changed meanwhile', async ()
   });
 });
 
+it('shows what a colleague saved, but not over what someone types', async () => {
+  const told: (() => void)[] = [];
+  const listen = (onChange: () => void) => {
+    told.push(onChange);
+    return () => undefined;
+  };
+  const company = (name: string, version: number) => ({
+    name,
+    default_language: 'en',
+    brand: {},
+    version,
+  });
+  const saved = [company('One', 1), company('Two', 2), company('Three', 3)];
+  const answers = { ...office, '/api/v1/me': manager, '/api/v1/company': saved };
+  open('/settings/company', answers, { listen });
+  expect(await screen.findByDisplayValue('One')).toBeTruthy();
+  told.at(-1)?.();
+  fireEvent.input(await screen.findByDisplayValue('Two'), { target: { value: 'Mine' } });
+  told.at(-1)?.();
+  const again = await screen.findByRole('button', { name: 'Show what it is now' });
+  expect(screen.getByDisplayValue('Mine')).toBeTruthy();
+  fireEvent.click(again);
+  expect(await screen.findByDisplayValue('Three')).toBeTruthy();
+});
+
 it('does not listen for a visitor', async () => {
   const listen = () => {
     throw new Error('a visitor has nothing to hear');

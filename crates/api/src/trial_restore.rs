@@ -1,7 +1,9 @@
 //! An empty database in which a backup is restored, to see that it works. It is a class of its
 //! own, with no way to send anything, so an old backup cannot send old messages from here.
 
+use std::cell::RefCell;
 use std::fmt;
+use std::rc::Rc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -12,9 +14,10 @@ use openmind_platform::archive::BucketArchive;
 use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::Clock;
 use openmind_ports::backups::TrialRestore;
-use openmind_ports::database::{Database, DbFault};
+use openmind_ports::database::{ConstraintName, Database, DbFault};
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
 use openmind_store::backup::{Filling, Reading};
+use openmind_store::migrations::MigrateFault;
 use worker::{
     Delay, DurableObject, Env, Method, ObjectNamespace, Request, RequestInit, Response, Result,
     State, durable_object, wasm_bindgen,
@@ -76,13 +79,33 @@ impl DurableObject for TrialDatabase {
 
 /// Why a restore did not end.
 enum Trouble {
-    /// Nothing was tried yet, so nothing is known about the backup.
+    /// The platform or the bucket failed, so nothing is known about the backup.
     Unreachable(String),
     Broken(String),
 }
 
-fn broken(why: impl fmt::Display) -> Trouble {
-    Trouble::Broken(why.to_string())
+fn trouble(fault: &DbFault) -> Trouble {
+    match fault {
+        DbFault::Unavailable => Trouble::Unreachable(fault.to_string()),
+        DbFault::Constraint(_) | DbFault::Corrupt { .. } | DbFault::TooLarge => {
+            Trouble::Broken(fault.to_string())
+        }
+    }
+}
+
+fn cannot_begin(fault: &MigrateFault) -> Trouble {
+    match fault {
+        MigrateFault::Db(fault) | MigrateFault::Failed { fault, .. } => trouble(fault),
+        MigrateFault::NewerDatabase { .. } | MigrateFault::ChangedStep { .. } => {
+            Trouble::Broken(fault.to_string())
+        }
+    }
+}
+
+/// The rows are checked against each other only when the transaction ends, which fails without a
+/// fault of ours.
+fn at_the_end(error: &worker::Error) -> DbFault {
+    ConstraintName::read(&error.to_string()).map_or(DbFault::Unavailable, DbFault::Constraint)
 }
 
 impl TrialDatabase {
@@ -103,15 +126,25 @@ impl TrialDatabase {
         let parts = parts.map_err(|fault| Trouble::Unreachable(fault.to_string()))?;
         let database = DurableDatabase::of(&self.state);
         let filling = Filling::begin(&database, manifest.schema_version, WorkerClock.now());
-        let filling = filling.map_err(broken)?;
+        let filling = filling.map_err(|fault| cannot_begin(&fault))?;
         let storage = self.state.storage();
+        // The transaction needs an error of the platform's kind, so ours is kept beside it.
+        let why = Rc::new(RefCell::new(None));
+        let kept = Rc::clone(&why);
         let filled = storage.transaction(move |_| async move {
             let filled = fill(&database, filling, &parts).await;
-            filled.map_err(|fault| worker::Error::RustError(fault.to_string()))
+            filled.map_err(|fault| {
+                let error = worker::Error::RustError(fault.to_string());
+                kept.replace(Some(fault));
+                error
+            })
         });
-        filled.await.map_err(broken)?;
+        if let Err(error) = filled.await {
+            let fault = why.take().unwrap_or_else(|| at_the_end(&error));
+            return Err(trouble(&fault));
+        }
         let sums = sum(&DurableDatabase::of(&self.state)).await;
-        sums.map_err(broken)
+        sums.map_err(|fault| trouble(&fault))
     }
 }
 

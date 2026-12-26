@@ -223,6 +223,44 @@ fn a_trial_that_nobody_could_make_is_reported_and_made_with_the_newest() {
     assert_eq!(night.only().trial, Some(TrialState::Equal));
 }
 
+#[test]
+fn what_is_asked_for_twice_is_done_twice() {
+    let mut night = Night::falls();
+    night.work();
+    night.go_to("2027-01-06T08:00:00Z");
+    night.work();
+    for backup in night.list().items {
+        let backup_id = backup.backup_id;
+        night.office.act(ANA, &TryBackup { backup_id }).unwrap();
+    }
+    assert_eq!(night.work(), night.office.now, "one at a time");
+    night.work();
+    let trials: Vec<_> = night.list().items.iter().map(|it| it.trial).collect();
+    assert_eq!(trials, [Some(TrialState::Equal); 2]);
+}
+
+#[test]
+fn what_is_asked_for_while_it_runs_is_done_again() {
+    let night = Night::falls();
+    let (now, later) = (night.office.now, "2027-01-05T14:01:00Z".parse().unwrap());
+    let store = &night.office.studio.store;
+    let mut next = None;
+    let ran = store.change(&mut |repos| {
+        let jobs = repos.jobs();
+        jobs.begin(JobName::BackUp, later)?;
+        jobs.hurry(JobName::BackUp, now)?;
+        jobs.went_well(
+            JobName::BackUp,
+            now,
+            "2027-01-06T08:00:00Z".parse().unwrap(),
+        )?;
+        next = jobs.next_due()?;
+        Ok(Ending::Keep)
+    });
+    ran.unwrap();
+    assert_eq!(next, Some(now));
+}
+
 /// The platform stops what takes too much memory without a word.
 #[test]
 fn a_backup_that_is_cut_short_waits_longer_and_is_reported() {

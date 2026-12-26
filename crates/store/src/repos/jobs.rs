@@ -39,11 +39,13 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
         Ok(due)
     }
 
+    // While it runs, both times are the same, unless someone asked for another run meanwhile.
     fn went_well(&self, job: JobName, now: Timestamp, next: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO jobs (job, next_at, last_ok_at) VALUES (?1, ?2, ?3)
              ON CONFLICT DO UPDATE
-             SET next_at = ?2, last_ok_at = ?3, last_fault_json = NULL, faults_in_a_row = 0,
+             SET next_at = CASE WHEN next_at <> running_until THEN next_at ELSE ?2 END,
+               last_ok_at = ?3, last_fault_json = NULL, faults_in_a_row = 0,
                running_until = NULL",
             &[word(&job)?, at(next), at(now)],
         )?;

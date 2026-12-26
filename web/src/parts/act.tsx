@@ -13,6 +13,7 @@ export function ActForm<Path extends ActPath>({
   read,
   submit,
   onDone,
+  onTyped,
   more,
   children,
 }: {
@@ -25,6 +26,7 @@ export function ActForm<Path extends ActPath>({
   read: (typed: Typed, version: number) => ActInput<Path>;
   submit?: string;
   onDone?: (answer: ActAnswer<Path>) => void;
+  onTyped?: () => void;
   more?: ReactNode;
   children: ReactNode;
 }) {
@@ -42,6 +44,7 @@ export function ActForm<Path extends ActPath>({
       acting={acting}
       submit={submit ?? messages.save}
       onSend={(typed) => void send(read(typed, opened))}
+      onTyped={onTyped}
       more={more}
     >
       {children}

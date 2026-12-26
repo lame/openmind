@@ -7,7 +7,7 @@ import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
-import { Item, List, Note, Section } from '../../ui/page.tsx';
+import { Button, Item, List, Note, Section } from '../../ui/page.tsx';
 import { LANGUAGES } from './languages.ts';
 
 /** What a business looks like that has chosen no colour. */
@@ -20,45 +20,69 @@ const chosen = (color: string | null, before: string | null | undefined): string
 export function CompanySettings() {
   const texts = useMessages().settingsPage;
   const me = useMe();
-  const [saved, setSaved] = useState(0);
   return (
     <>
       <Section title={texts.company}>
         <Shown reading={useRead('/api/v1/company')}>
-          {(company) => (
-            <ActForm
-              // Anew after each save, but not when a colleague saves while someone types here.
-              key={saved}
-              path="/api/v1/company/change"
-              version={company.version}
-              read={(typed, opened) => ({
-                name: typed.text('name'),
-                default_language: typed.text('default_language'),
-                brand: { color: chosen(typed.maybe('brand.color'), company.brand.color) },
-                version: opened,
-              })}
-              onDone={() => {
-                setSaved(saved + 1);
-              }}
-            >
-              <TextField name="name" label={texts.name} value={company.name} />
-              <SelectField
-                name="default_language"
-                label={texts.defaultLanguage}
-                value={company.default_language}
-                choices={LANGUAGES(company.default_language)}
-              />
-              <TextField
-                name="brand.color"
-                type="color"
-                label={texts.color}
-                value={company.brand.color ?? USUAL_COLOR}
-              />
-            </ActForm>
-          )}
+          {(company) => <CompanyForm company={company} />}
         </Shown>
       </Section>
       {can(me, 'connections.edit') && <SignInServices />}
+    </>
+  );
+}
+
+/** Shows what a colleague saves at once, but not over what someone types here. */
+function CompanyForm({ company: newest }: { company: Schemas['CompanyInfo'] }) {
+  const texts = useMessages().settingsPage;
+  const [company, setCompany] = useState(newest);
+  const [isTyped, setIsTyped] = useState(false);
+  const isBehind = company.version !== newest.version;
+  if (isBehind && !isTyped) {
+    setCompany(newest);
+  }
+  const startAgain = () => {
+    setIsTyped(false);
+  };
+  return (
+    <>
+      {isBehind && isTyped && (
+        <>
+          <Note>{texts.changedElsewhere}</Note>
+          <Button quiet onPress={startAgain}>
+            {texts.showNewest}
+          </Button>
+        </>
+      )}
+      <ActForm
+        key={company.version}
+        path="/api/v1/company/change"
+        version={company.version}
+        read={(typed, opened) => ({
+          name: typed.text('name'),
+          default_language: typed.text('default_language'),
+          brand: { color: chosen(typed.maybe('brand.color'), company.brand.color) },
+          version: opened,
+        })}
+        onTyped={() => {
+          setIsTyped(true);
+        }}
+        onDone={startAgain}
+      >
+        <TextField name="name" label={texts.name} value={company.name} />
+        <SelectField
+          name="default_language"
+          label={texts.defaultLanguage}
+          value={company.default_language}
+          choices={LANGUAGES(company.default_language)}
+        />
+        <TextField
+          name="brand.color"
+          type="color"
+          label={texts.color}
+          value={company.brand.color ?? USUAL_COLOR}
+        />
+      </ActForm>
     </>
   );
 }

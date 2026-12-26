@@ -27,12 +27,15 @@ export function Form({
   acting,
   submit,
   onSend,
+  onTyped,
   more,
   children,
 }: {
   acting: Pick<Acting<ActPath>, 'busy' | 'failure'>;
   submit: string;
   onSend: (typed: Typed) => void;
+  /** Someone began to change it. */
+  onTyped?: (() => void) | undefined;
   /** Other things to do, next to the main button. */
   more?: ReactNode;
   children: ReactNode;
@@ -41,6 +44,7 @@ export function Form({
   return (
     <form
       noValidate
+      onInput={onTyped}
       onSubmit={(event) => {
         event.preventDefault();
         onSend(typed(new FormData(event.currentTarget)));

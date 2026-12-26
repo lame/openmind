@@ -225,8 +225,14 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
         self.0.rows(
             "UPDATE auth_sessions SET revoked_at = ?
              WHERE person_id = ? AND revoked_at IS NULL AND auth_session_id IS NOT ?
+               AND expires_at > ?
              RETURNING auth_session_id",
-            &[at(now), person.as_str().into(), keep.map(Id::as_str).into()],
+            &[
+                at(now),
+                person.as_str().into(),
+                keep.map(Id::as_str).into(),
+                at(now),
+            ],
             |row| parsed(row, "auth_session_id"),
         )
     }
