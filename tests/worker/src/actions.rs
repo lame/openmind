@@ -77,6 +77,7 @@ fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor, secrets: &Secrets) 
         entropy: &WorkerEntropy,
         secrets,
         now: WorkerClock.now(),
+        origin: "https://studio.example",
         ids: &IDS,
     };
     let lines = actions::all().into_iter().zip(&examples.0);

@@ -9,6 +9,7 @@ pub mod id;
 pub mod keys;
 pub mod locale;
 pub mod money;
+pub mod passkey;
 pub mod password;
 pub mod secret;
 pub mod sign_in;

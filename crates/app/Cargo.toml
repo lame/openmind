@@ -8,6 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+base64 = "0.23"
 jiff.workspace = true
 openmind-contract.workspace = true
 openmind-core.workspace = true
@@ -15,12 +16,13 @@ openmind-ports.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 
 [dev-dependencies]
+p256 = { version = "0.14", default-features = false, features = ["alloc", "ecdsa", "pkcs8"] }
 futures-util = { workspace = true, features = ["std"] }
 openmind-store.workspace = true
 openmind-testkit.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true

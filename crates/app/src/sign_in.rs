@@ -19,10 +19,13 @@ use crate::action::{Ask, SessionChange, Stop};
 
 pub mod authenticator;
 mod email;
+mod passkey;
 mod password;
+mod recovery;
 pub mod second_step;
 mod set_up;
 
+pub use passkey::ListPasskeys;
 pub use set_up::EXAMPLE_SET_UP_CODE;
 
 /// After that, news of a changed password is old.

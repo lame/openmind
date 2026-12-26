@@ -175,6 +175,7 @@ CREATE TABLE passkeys (
   created_at INTEGER NOT NULL,
   last_used_at INTEGER
 ) STRICT;
+CREATE INDEX passkeys_person ON passkeys (person_id);
 
 CREATE TABLE authenticators (              -- six digits from an app
   person_id TEXT PRIMARY KEY REFERENCES people,

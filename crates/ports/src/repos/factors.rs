@@ -2,6 +2,7 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{Id, Person};
+use openmind_core::passkey::PublicPasskey;
 use openmind_core::password::PasswordHash;
 
 use crate::database::DbFault;
@@ -13,6 +14,16 @@ pub struct Authenticator {
     pub last_step: i64,
     /// `None` until the person has shown that their app works.
     pub confirmed_at: Option<Timestamp>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Passkey {
+    pub key: PublicPasskey,
+    pub person: Id<Person>,
+    /// What the person calls it, such as the name of a phone.
+    pub label: String,
+    pub created_at: Timestamp,
+    pub last_used_at: Option<Timestamp>,
 }
 
 pub trait FactorRepo {
@@ -35,6 +46,18 @@ pub trait FactorRepo {
         at: Timestamp,
     ) -> Result<(), DbFault>;
     fn remove_authenticator(&self, person: &Id<Person>) -> Result<(), DbFault>;
+
+    fn passkey(&self, credential_id: &str) -> Result<Option<Passkey>, DbFault>;
+    fn passkeys_of(&self, person: &Id<Person>) -> Result<Vec<Passkey>, DbFault>;
+    fn add_passkey(&self, new: &Passkey) -> Result<(), DbFault>;
+    fn use_passkey(
+        &self,
+        credential_id: &str,
+        sign_count: u32,
+        at: Timestamp,
+    ) -> Result<(), DbFault>;
+    /// Answers how many: none if it is not theirs.
+    fn remove_passkey(&self, person: &Id<Person>, credential_id: &str) -> Result<u64, DbFault>;
 
     fn recovery_codes_left(&self, person: &Id<Person>) -> Result<u32, DbFault>;
     /// Replaces all of them.

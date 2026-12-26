@@ -31,7 +31,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Confirm my authenticator app
-         * @description Turns the authenticator app on as a second factor, and answers the recovery codes. Every other browser and phone is signed out.
+         * @description Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, and every other browser and phone is signed out.
          */
         readonly post: operations["confirm_authenticator"];
         readonly delete?: never;
@@ -51,7 +51,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Remove my authenticator app
-         * @description Turns the authenticator app off, with its recovery codes. It needs the second factor of the last 10 minutes.
+         * @description Turns the authenticator app off. It needs the second factor of the last 10 minutes.
          */
         readonly post: operations["remove_authenticator"];
         readonly delete?: never;
@@ -114,6 +114,126 @@ export interface paths {
          * @description Sends a code to an email address. The answer does not tell whether anyone has that address.
          */
         readonly post: operations["start_email_sign_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/passkey/finish": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Sign in with a passkey
+         * @description Signs in the person whose passkey was shown. It counts as two factors, so nothing more is asked.
+         */
+        readonly post: operations["finish_passkey_sign_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/passkey/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Begin a sign-in with a passkey
+         * @description Gives what the browser or phone needs to ask for any passkey of this studio.
+         */
+        readonly post: operations["start_passkey_sign_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/passkeys": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My passkeys
+         * @description The passkeys of the person who asks, and when each was last used.
+         */
+        readonly get: operations["list_passkeys"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/passkeys/finish": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a passkey
+         * @description Keeps the passkey that the browser or phone just made. With the first second factor come the recovery codes, and every other browser and phone is signed out.
+         */
+        readonly post: operations["finish_passkey"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/passkeys/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a passkey
+         * @description Ends the use of one passkey. It needs the second factor of the last 10 minutes.
+         */
+        readonly post: operations["remove_passkey"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/passkeys/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Begin to add a passkey
+         * @description Gives what the browser or phone needs to make a passkey, for someone who signed in within the last 10 minutes.
+         */
+        readonly post: operations["start_passkey"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -436,6 +556,20 @@ export interface components {
             /** @description The eight digits of the email. Spaces do not matter. */
             readonly code: string;
         };
+        readonly FinishPasskey: {
+            readonly authenticator_data: string;
+            readonly challenge_id: string;
+            readonly client_data: string;
+            /** @description What to call it, such as the name of the phone. */
+            readonly label: string;
+            /** @description What `getPublicKey()` gives. */
+            readonly public_key: string;
+        };
+        readonly FinishPasskeySignIn: {
+            readonly challenge_id: string;
+            readonly client: components["schemas"]["Client"];
+            readonly passkey: components["schemas"]["PasskeyProof"];
+        };
         readonly FinishSecondStep: {
             readonly challenge_id: string;
             readonly client: components["schemas"]["Client"];
@@ -478,6 +612,51 @@ export interface components {
             readonly given_name: string;
         };
         readonly Param: number | string;
+        /** @description What to ask the browser or phone for. Texts of bytes are base64url, here and in the answers. */
+        readonly PasskeyAsk: {
+            readonly challenge: string;
+            /** @description The passkeys that would do. Empty: any that the person picks. */
+            readonly credential_ids: readonly string[];
+            /** @description The host that the passkeys belong to: the "relying party id". */
+            readonly site: string;
+        };
+        readonly PasskeyInfo: {
+            readonly created_at: string;
+            readonly credential_id: string;
+            readonly label: string;
+            readonly last_used_at?: string | null;
+        };
+        /** @description The use of a passkey, as the browser or phone gives it. */
+        readonly PasskeyProof: {
+            readonly authenticator_data: string;
+            readonly client_data: string;
+            readonly credential_id: string;
+            readonly signature: string;
+        };
+        readonly Passkeys: {
+            readonly items: readonly components["schemas"]["PasskeyInfo"][];
+        };
+        readonly PasskeySignInStarted: {
+            readonly challenge_id: string;
+            readonly passkey: components["schemas"]["PasskeyAsk"];
+        };
+        /** @description What the browser or phone needs to make a passkey. */
+        readonly PasskeyStarted: {
+            /** @description What tells this account from another, such as an email address. */
+            readonly account: string;
+            /** @description COSE numbers, the best first. */
+            readonly algorithms: readonly number[];
+            readonly challenge: string;
+            readonly challenge_id: string;
+            readonly company_name: string;
+            /** @description Passkeys the person has already, so the same device is not added twice. */
+            readonly credential_ids: readonly string[];
+            /** @description The "user id" of the passkey, as text and not as base64url. */
+            readonly person_id: string;
+            readonly person_name: string;
+            /** @description The host that it will belong to: the "relying party id". */
+            readonly site: string;
+        };
         readonly PasswordSignIn: {
             readonly client: components["schemas"]["Client"];
             readonly email: string;
@@ -503,15 +682,28 @@ export interface components {
         readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "already_there" | "already_set_up" | "not_set_up";
         /** @description How a person proved who they are. */
         readonly Proof: ("email_code" | "password" | "passkey" | "authenticator" | "recovery_code") | "outside";
-        /** @description For the day the phone is lost. They are shown once, and each works once. */
+        /**
+         * @description For the day the phone is lost. They are shown once, and each works once. Empty if the person has
+         *     some already, from another second factor.
+         */
         readonly RecoveryCodes: {
             readonly codes: readonly string[];
         };
         readonly RemoveAuthenticator: Record<string, never>;
+        readonly RemovePasskey: {
+            readonly credential_id: string;
+        };
         readonly RenewRecoveryCodes: Record<string, never>;
         /** @enum {string} */
         readonly Role: "owner" | "admin" | "manager" | "front_desk" | "instructor" | "bookkeeper" | "marketer";
         readonly SecondProof: {
+            readonly authenticator_data: string;
+            readonly client_data: string;
+            readonly credential_id: string;
+            readonly signature: string;
+            /** @constant */
+            readonly type: "passkey";
+        } | {
             readonly code: string;
             /** @constant */
             readonly type: "authenticator";
@@ -522,11 +714,13 @@ export interface components {
         };
         readonly SecondStep: {
             readonly challenge_id: string;
+            /** @description What to ask the browser or phone for, if a passkey is one of the ways. */
+            readonly passkey?: components["schemas"]["PasskeyAsk"] | null;
             /** @description Any one of these will do. */
             readonly ways: readonly components["schemas"]["SecondWay"][];
         };
         /** @enum {string} */
-        readonly SecondWay: "authenticator" | "recovery_code";
+        readonly SecondWay: "passkey" | "authenticator" | "recovery_code";
         /** @description One place where the person is signed in. */
         readonly SessionInfo: {
             readonly client: components["schemas"]["Client"];
@@ -579,6 +773,8 @@ export interface components {
             /** @description For the email, such as `es`. Without it, the company's language is used. */
             readonly language?: string | null;
         };
+        readonly StartPasskey: Record<string, never>;
+        readonly StartPasskeySignIn: Record<string, never>;
         /**
          * @description How a studio works most of the time. It decides what the first screens show, never what can be
          *     done.
@@ -814,6 +1010,243 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["CodeSent"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly finish_passkey_sign_in: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "challenge_id": "cha_00000000010000000000000000",
+                 *       "client": "web",
+                 *       "passkey": {
+                 *         "authenticator_data": "AAAA",
+                 *         "client_data": "AAAA",
+                 *         "credential_id": "AAAA",
+                 *         "signature": "AAAA"
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FinishPasskeySignIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SignedIn"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_passkey_sign_in: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["StartPasskeySignIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PasskeySignInStarted"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_passkeys: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Passkeys"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly finish_passkey: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "authenticator_data": "AAAA",
+                 *       "challenge_id": "cha_00000000010000000000000000",
+                 *       "client_data": "AAAA",
+                 *       "label": "Ana's phone",
+                 *       "public_key": "AAAA"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FinishPasskey"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_passkey: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "credential_id": "AAAA"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemovePasskey"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_passkey: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["StartPasskey"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PasskeyStarted"];
                 };
             };
             /** @description A problem */

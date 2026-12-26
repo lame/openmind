@@ -29,6 +29,7 @@ pub enum Purpose {
     SignInAddress,
     AuthenticatorSecret,
     RecoveryCode,
+    PasskeyChallenge,
     /// What a request asked for, which may hold a password.
     Request,
     /// Counts the failed second steps of a person.
@@ -44,6 +45,7 @@ impl Purpose {
             Self::SignInAddress => "sign-in address",
             Self::AuthenticatorSecret => "authenticator secret",
             Self::Request => "request",
+            Self::PasskeyChallenge => "passkey challenge",
             Self::RecoveryCode => "recovery code",
             Self::SecondStep => "second step",
         }

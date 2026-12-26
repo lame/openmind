@@ -31,12 +31,13 @@ Ryan asked for these ways on 2026-12-26: email and password, outside providers, 
 | Emailed code | one factor | Works for everyone from the first minute, with nothing to remember |
 | Email and password | one factor | At least 10 characters, no rules about signs, refused when it is a well-known one or only digits. Kept as Argon2id. A new password ends the other sessions |
 | Google, Apple and others | one factor | OpenID Connect, with a state, a nonce and PKCE. A provider is one row of data: address, keys, name. An address counts only if the provider says it is verified. Then it is the same person as before |
-| Passkey | **two factors** | The device checks the face, finger or PIN |
-| Authenticator app | the second factor | Six digits, each works once. Ten recovery codes, each works once, for a lost phone |
+| Passkey | **two factors** | The device checks the face, finger or PIN, and must say so. It belongs to one address: after a move to another domain, people add it again. We ask for no proof of the device's maker |
+| Authenticator app | the second factor | Six digits, each works once |
+| Recovery code | the second factor | Ten come with the first passkey or app, for a lost phone. Each works once |
 
 **The second step.** Who has a passkey or an authenticator app is asked for it after any way that counts as one. The first step then answers with a challenge that is good for 10 minutes, not with a session. Clients choose whether to have a second factor. Staff who can refund, export, pay, connect or give roles cannot take those steps without one.
 
-**How much a sign-in is worth** wears off after 10 minutes, and the person shows a factor again before a serious step. One factor is enough for a client's own affairs. For staff it is not, because their mailbox may be open on the desk: they need two. To set a password or add a first authenticator app, one factor within the last 10 minutes is enough, since a new member of staff has no second one yet. Every such change is told to the person by email, and a new password or a new app signs their other devices out.
+**How much a sign-in is worth** wears off after 10 minutes, and the person shows a factor again before a serious step. One factor is enough for a client's own affairs. For staff it is not, because their mailbox may be open on the desk: they need two. To set a password or add a first passkey or authenticator app, one factor within the last 10 minutes is enough, since a new member of staff has no second one yet. Every such change is told to the person by email, and a new password or a first second factor signs their other devices out.
 
 **Guessing.** An address gets five emailed codes and ten wrong passwords an hour, and the other ways stay open. A code takes five tries. After three second steps that failed, the next has to wait an hour. A wrong address and a wrong password give the same answer in the same time.
 

@@ -95,6 +95,7 @@ impl CompanyStore {
             Brought::Nothing => None,
             Brought::Token(token) => Some(token),
         };
+        let origin = request.url()?.origin().ascii_serialization();
         let now = WorkerClock.now();
         let who = match caller(store, token.as_deref(), now) {
             Ok(who) => who,
@@ -103,7 +104,7 @@ impl CompanyStore {
                 return routes::problem(ProblemCode::Unavailable);
             }
         };
-        let ask = ask(&who, now, secrets);
+        let ask = ask(&who, now, &origin, secrets);
         let changes = request.method() == Method::Post;
         let response = if request.path() == "/mcp" {
             routes::agent(store, &ask, request).await
@@ -143,11 +144,12 @@ impl CompanyStore {
     }
 }
 
-fn ask<'a>(who: &'a Caller, now: Timestamp, secrets: &'a Secrets) -> Ask<'a> {
+fn ask<'a>(who: &'a Caller, now: Timestamp, origin: &'a str, secrets: &'a Secrets) -> Ask<'a> {
     Ask {
         actor: &who.actor,
         session: who.session.as_ref(),
         now,
+        origin,
         ids: &IDS,
         entropy: &WorkerEntropy,
         secrets,

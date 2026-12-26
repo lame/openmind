@@ -30,6 +30,8 @@ pub struct Ask<'a> {
     /// The sign-in the request came with. An agent has none.
     pub session: Option<&'a Id<AuthSession>>,
     pub now: Timestamp,
+    /// The address the request came to, such as `https://studio.example`.
+    pub origin: &'a str,
     pub ids: &'a dyn IdSource,
     pub entropy: &'a dyn Entropy,
     pub secrets: &'a Secrets,

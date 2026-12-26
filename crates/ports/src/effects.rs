@@ -26,6 +26,8 @@ pub enum Notice {
     PasswordChanged,
     SecondFactorAdded,
     SecondFactorRemoved,
+    PasskeyAdded,
+    PasskeyRemoved,
 }
 
 impl Effect {

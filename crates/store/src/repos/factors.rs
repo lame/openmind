@@ -2,12 +2,27 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{Id, Person};
+use openmind_core::passkey::PublicPasskey;
 use openmind_core::password::PasswordHash;
-use openmind_ports::database::{DbFault, Sql};
-use openmind_ports::repos::factors::{Authenticator, FactorRepo};
+use openmind_ports::database::{DbFault, Row, Sql};
+use openmind_ports::repos::factors::{Authenticator, FactorRepo, Passkey};
 
 use super::SqlRepos;
-use crate::columns::{at, first, maybe_time, number};
+use crate::columns::{at, first, maybe_time, number, parsed, time};
+
+fn passkey(row: &dyn Row) -> Result<Passkey, DbFault> {
+    Ok(Passkey {
+        key: PublicPasskey {
+            credential_id: row.text("credential_id")?,
+            public_key: row.text("public_key")?,
+            sign_count: number(row, "sign_count")?,
+        },
+        person: parsed(row, "person_id")?,
+        label: row.text("label")?,
+        created_at: time(row, "created_at")?,
+        last_used_at: maybe_time(row, "last_used_at")?,
+    })
+}
 
 impl<S: Sql> FactorRepo for SqlRepos<'_, S> {
     fn password(&self, person: &Id<Person>) -> Result<Option<PasswordHash>, DbFault> {
@@ -79,6 +94,60 @@ impl<S: Sql> FactorRepo for SqlRepos<'_, S> {
             &[person.as_str().into()],
         )?;
         Ok(())
+    }
+
+    fn passkey(&self, credential_id: &str) -> Result<Option<Passkey>, DbFault> {
+        let found = self.0.rows(
+            "SELECT * FROM passkeys WHERE credential_id = ?",
+            &[credential_id.into()],
+            |row| passkey(row),
+        )?;
+        Ok(first(found))
+    }
+
+    fn passkeys_of(&self, person: &Id<Person>) -> Result<Vec<Passkey>, DbFault> {
+        self.0.rows(
+            "SELECT * FROM passkeys WHERE person_id = ? ORDER BY created_at, credential_id",
+            &[person.as_str().into()],
+            |row| passkey(row),
+        )
+    }
+
+    fn add_passkey(&self, new: &Passkey) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO passkeys
+               (credential_id, person_id, public_key, sign_count, label, created_at)
+             VALUES (?, ?, ?, ?, ?, ?)",
+            &[
+                new.key.credential_id.as_str().into(),
+                new.person.as_str().into(),
+                new.key.public_key.as_str().into(),
+                i64::from(new.key.sign_count).into(),
+                new.label.as_str().into(),
+                at(new.created_at),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn use_passkey(
+        &self,
+        credential_id: &str,
+        sign_count: u32,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE passkeys SET sign_count = ?, last_used_at = ? WHERE credential_id = ?",
+            &[i64::from(sign_count).into(), at(now), credential_id.into()],
+        )?;
+        Ok(())
+    }
+
+    fn remove_passkey(&self, person: &Id<Person>, credential_id: &str) -> Result<u64, DbFault> {
+        self.0.run(
+            "DELETE FROM passkeys WHERE person_id = ? AND credential_id = ?",
+            &[person.as_str().into(), credential_id.into()],
+        )
     }
 
     fn recovery_codes_left(&self, person: &Id<Person>) -> Result<u32, DbFault> {

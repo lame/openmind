@@ -15,6 +15,8 @@ pub enum ChallengeKind {
     /// Counts wrong passwords.
     Password,
     SecondStep,
+    PasskeyRegister,
+    PasskeySignIn,
 }
 
 /// What is needed to go on.
