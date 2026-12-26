@@ -1,0 +1,37 @@
+//! What we know of each backup. The backups themselves are elsewhere.
+
+use jiff::Timestamp;
+use openmind_contract::upkeep::{BackupState, TrialState};
+use openmind_core::backup::Manifest;
+use openmind_core::id::{Backup, Id};
+
+use crate::database::DbFault;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BackupRow {
+    pub id: Id<Backup>,
+    pub state: BackupState,
+    pub size_bytes: u64,
+    /// Once it is checked.
+    pub manifest: Option<Manifest>,
+    pub trial: Option<TrialState>,
+    pub tried_at: Option<Timestamp>,
+    pub started_at: Timestamp,
+}
+
+pub trait BackupRepo {
+    fn start(&self, id: &Id<Backup>, schema_version: u32, at: Timestamp) -> Result<(), DbFault>;
+    fn set_state(&self, id: &Id<Backup>, state: BackupState) -> Result<(), DbFault>;
+    /// It is complete, and may be relied on.
+    fn checked(&self, manifest: &Manifest, size_bytes: u64) -> Result<(), DbFault>;
+    fn set_trial(
+        &self,
+        id: &Id<Backup>,
+        trial: Option<TrialState>,
+        tried_at: Option<Timestamp>,
+    ) -> Result<(), DbFault>;
+    /// The newest first.
+    fn backups(&self) -> Result<Vec<BackupRow>, DbFault>;
+    /// How many rows each table has now.
+    fn rows_now(&self) -> Result<Vec<(String, u64)>, DbFault>;
+}

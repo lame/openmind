@@ -66,7 +66,7 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Both: whether their terms limit using the API to move away | Use files the studio exports itself | M4 |
 | Workers Cache works inside a namespace | The front door caches | M0 spike |
 | The wasm Worker starts fast enough on Cloudflare | Split the edge part from the object into two Workers | M0 spike |
-| A wait of one or two seconds for the nightly backup of 100 MB | Read in pages, with changed rows read again | M1 |
+| A wait of about two seconds for the nightly backup of 100 MB. Measured on our own machine: 4 to 5 seconds for 223 MB. Not yet at Cloudflare | Read in pages, with changed rows read again | The first real instance |
 | Assistants in use support the newest MCP version and metadata-document clients | The version before, and clients registered by an admin | M1 |
 | Apple: in-person classes by card; online group classes and recorded video need in-app purchase; links out allowed in the US | `sale_route` data changes | M9 |
 | Apple and Google: one app for many studios, with a studio picker | Branded apps come sooner | M9 |

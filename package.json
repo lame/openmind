@@ -16,6 +16,7 @@
     "build:web": "vite build web",
     "test": "vitest run --project unit --project web",
     "test:worker": "vitest run --project worker",
+    "load": "node tests/load/run.ts",
     "test:hooks": "vitest run --project hooks"
   },
   "devDependencies": {
@@ -34,6 +35,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "happy-dom": "21.0.4",
     "lefthook": "2.3.3",
+    "miniflare": "5.20261217.1",
     "openapi-typescript": "7.13.0",
     "secretlint": "15.2.0",
     "typescript": "6.0.3",

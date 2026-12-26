@@ -243,6 +243,14 @@ const settingsParts = [
       'ProgramSettings',
     ),
   }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/backups',
+    component: lazyRouteComponent(
+      () => import('../features/settings/backup-settings.tsx'),
+      'BackupSettings',
+    ),
+  }),
 ] as const;
 
 const Marketing = lazyRouteComponent(

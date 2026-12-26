@@ -1,37 +1,52 @@
 //! The one Durable Object of a company. Its database is the authority for everything.
 
+use std::cell::Cell;
 use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 
+use futures_util::future::join;
 use jiff::Timestamp;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_app::action::{Ask, Secrets};
+use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
 use openmind_app::effects::{self, Outside};
 use openmind_app::jobs;
+use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::sign_in::{Caller, caller};
 use openmind_contract::problem::ProblemCode;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
+use openmind_platform::archive::BucketArchive;
 use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
 use openmind_platform::messages::CloudflareEmail;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
+use openmind_ports::repos::jobs::JobName;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
 use worker::{
-    DurableObject, Env, Method, Request, Response, Result, State, durable_object, wasm_bindgen,
+    Delay, DurableObject, Env, Method, Request, Response, Result, State, WebSocket,
+    WebSocketIncomingMessage, WebSocketPair, durable_object, wasm_bindgen,
 };
 
 use crate::caller::{Brought, read};
 use crate::files;
+use crate::trial_restore::TrialRoom;
 use crate::{routes, settings};
 
 /// After a failure that has no better time.
 const TRY_AGAIN: Duration = Duration::from_secs(60);
+/// Between two looks for something to send, while longer work runs.
+const BETWEEN: Duration = Duration::from_secs(1);
+/// A code of our own for a closed WebSocket: what this page may hear of has changed.
+const COME_AGAIN: u16 = 4000;
+
+/// When to come back.
+type Went = std::result::Result<Timestamp, DbFault>;
 
 #[durable_object]
 pub struct CompanyStore {
@@ -43,6 +58,11 @@ pub struct CompanyStore {
     files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
+    archive: BucketArchive,
+    trial: TrialRoom,
+    /// The last event that the listeners know of. Every change goes through this object, so what
+    /// is there when it wakes was told before it slept.
+    told: Cell<i64>,
 }
 
 impl fmt::Debug for CompanyStore {
@@ -56,7 +76,10 @@ impl DurableObject for CompanyStore {
         let database = DurableDatabase::of(&state);
         let store = migrations::migrate(&database, migrations::ALL, WorkerClock.now())
             .map(|_| SqlStore(database));
+        let newest = store.as_ref().ok().map(|store| live::newest(store));
+        let told = Cell::new(newest.and_then(std::result::Result::ok).unwrap_or(0));
         Self {
+            told,
             state,
             store,
             secrets: settings::secrets(&env),
@@ -64,6 +87,8 @@ impl DurableObject for CompanyStore {
             files: Rc::new(settings::files(&env)),
             outside_sign_in: settings::outside_sign_in(),
             programs: settings::programs(),
+            archive: settings::archive(&env),
+            trial: TrialRoom::of(&env),
         }
     }
 
@@ -92,20 +117,120 @@ impl DurableObject for CompanyStore {
         let (Ok(store), Some(secrets)) = (&self.store, &self.secrets) else {
             return self.wake_in(TRY_AGAIN).await;
         };
-        // Jobs first, because what they wish for can then go out at once.
-        let later = jobs::run_due(store, &ask(&Caller::JOB, WorkerClock.now(), "", secrets));
-        let next = effects::run_due(self.outside(store, secrets)).await;
-        for (part, went) in [("jobs", &later), ("effects", &next)] {
-            if let Err(fault) = went {
+        let ask = ask(&Caller::JOB, WorkerClock.now(), "", secrets);
+        let tools = Tools {
+            store,
+            copier: store,
+            archive: &self.archive,
+            trial: &self.trial,
+        };
+        // Backups take long. A code to sign in with must not wait for them, nor a free place.
+        let is_over = Cell::new(false);
+        let backups = async {
+            let went = backups::run_due(tools, &ask).await;
+            is_over.set(true);
+            went
+        };
+        let (backups, (jobs, effects)) = join(backups, self.work(store, secrets, &is_over)).await;
+        self.tell(store);
+        // Someone may have asked for something meanwhile.
+        let jobs = jobs.and_then(|_| jobs::next(store, &JobName::ALL, WorkerClock.now()));
+        let mut soonest = Ok(Timestamp::MAX);
+        for (part, went) in [("jobs", jobs), ("effects", effects), ("backups", backups)] {
+            if let Err(fault) = &went {
                 worker::console_error!("{part}: {fault}");
             }
+            soonest = soonest.and_then(|soonest| Ok(went?.min(soonest)));
         }
-        self.wake_at(later.and_then(|later| Ok(next?.min(later))))
-            .await
+        self.wake_at(soonest).await
+    }
+
+    /// Nobody has anything to say here. Without this, the platform would log a fault.
+    async fn websocket_message(
+        &self,
+        _socket: WebSocket,
+        _message: WebSocketIncomingMessage,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    async fn websocket_close(
+        &self,
+        _socket: WebSocket,
+        _code: usize,
+        _reason: String,
+        _was_clean: bool,
+    ) -> Result<()> {
+        Ok(())
     }
 }
 
 impl CompanyStore {
+    /// Does the short jobs and sends what waits, and again until the longer work is over.
+    async fn work(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        secrets: &Secrets,
+        is_over: &Cell<bool>,
+    ) -> (Went, Went) {
+        loop {
+            let is_last = is_over.get();
+            // Jobs first, because what they wish for can then go out at once.
+            let jobs = jobs::run_due(store, &ask(&Caller::JOB, WorkerClock.now(), "", secrets));
+            let effects = effects::run_due(self.outside(store, secrets)).await;
+            self.tell(store);
+            if is_last {
+                return (jobs, effects);
+            }
+            for fault in [jobs.err(), effects.err()].into_iter().flatten() {
+                worker::console_error!("while a backup runs: {fault}");
+            }
+            Delay::from(BETWEEN).await;
+        }
+    }
+
+    /// Tells whoever listens that something changed. A listener that is gone hears nothing, and
+    /// reads again when it comes back.
+    fn tell(&self, store: &SqlStore<DurableDatabase>) {
+        let news = match live::news(store, self.told.get()) {
+            Ok(news) => news,
+            Err(fault) => {
+                worker::console_error!("live updates: {fault}");
+                return;
+            }
+        };
+        self.told.set(news.seq);
+        for socket in self.state.get_websockets() {
+            let tags = self.state.get_tags(&socket);
+            if tags.iter().any(|tag| news.close.contains(tag)) {
+                socket.close(Some(COME_AGAIN), Some("come in again")).ok();
+            } else if tags.iter().any(|tag| news.tell.contains(tag)) {
+                socket.send_with_str(news.seq.to_string()).ok();
+            }
+        }
+    }
+
+    /// Lets a page of ours listen. Its first message is where things stand, so a page that comes
+    /// back knows whether it missed something.
+    fn listen(&self, ask: &Ask<'_>, request: &Request, origin: &str) -> Result<Response> {
+        let headers = request.headers();
+        // A page of another site could open this with the reader's cookie.
+        if headers.get("Origin")?.as_deref() != Some(origin) {
+            return routes::problem(ProblemCode::NotAllowed);
+        }
+        let Some(topics) = live::topics(ask.actor, ask.session) else {
+            return routes::problem(ProblemCode::NeedsSignIn);
+        };
+        if headers.get("Upgrade")?.as_deref() != Some("websocket") {
+            return routes::problem(ProblemCode::UnreadableRequest);
+        }
+        let pair = WebSocketPair::new()?;
+        let topics: Vec<_> = topics.iter().map(String::as_str).collect();
+        self.state.accept_websocket_with_tags(&pair.server, &topics);
+        pair.server.send_with_str(self.told.get().to_string())?;
+        Response::from_websocket(pair.client)
+    }
+
     async fn answer(
         &self,
         store: &SqlStore<DurableDatabase>,
@@ -132,6 +257,9 @@ impl CompanyStore {
             }
         };
         let ask = ask(&who, now, &origin, secrets);
+        if request.path() == "/api/v1/live-updates" {
+            return self.listen(&ask, &request, &origin);
+        }
         let changes = request.method() == Method::Post;
         let response = if request.path() == "/mcp" {
             routes::agent(store, &ask, request).await
@@ -145,8 +273,9 @@ impl CompanyStore {
             routes::act(store, services, &ask, request).await
         };
         if changes {
+            self.tell(store);
             let next = effects::due(self.outside(store, secrets));
-            let own = jobs::next(store, WorkerClock.now());
+            let own = jobs::next(store, &JobName::ALL, WorkerClock.now());
             self.wake_at(next.and_then(|next| Ok(own?.min(next))))
                 .await?;
         }

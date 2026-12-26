@@ -11,4 +11,5 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | `crates/platform/src/ambient.rs` | `clippy::expect_used` | Without random bytes, keys could be guessed, so nothing may go on |
 | `web/src/api/client.ts` | `@typescript-eslint/consistent-type-assertions` | The one place where an answer of the server gets its type |
 | `web/src/platform/browser.ts` | `no-restricted-syntax` | The one place where the time of the device comes in |
+| `web/src/platform/browser.ts` | `no-restricted-syntax` | The one place where chance comes in |
 | `tests/worker/src/outbound.rs` | `clippy::disallowed_methods` | Tests `Http::send` itself |

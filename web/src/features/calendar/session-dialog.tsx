@@ -171,12 +171,13 @@ function ChangeOne({ studio, session, service, back, onDone }: Shared) {
   return (
     <ActForm
       path="/api/v1/sessions/change"
-      read={(typed) => ({
+      version={session.version}
+      read={(typed, opened) => ({
         studio_id: studio.studio_id,
         session_id: session.session_id,
         day: typed.text('day'),
         plan: readPlan(typed),
-        version: session.version,
+        version: opened,
       })}
       onDone={onDone}
       more={back}
@@ -221,13 +222,14 @@ function ChangeSeries({
   return (
     <ActForm
       path="/api/v1/series/change"
-      read={(typed) => ({
+      version={series.version}
+      read={(typed, opened) => ({
         studio_id: studio.studio_id,
         series_id: series.series_id,
         from: typed.text('from'),
         repeats: readRepeats(typed, series.repeats.every_weeks),
         plan: readPlan(typed),
-        version: series.version,
+        version: opened,
       })}
       onDone={onDone}
       more={back}
@@ -251,11 +253,12 @@ function EndSeries({ studio, session, today, series, back, onDone }: Shared & { 
     <ActForm
       path="/api/v1/series/end"
       submit={texts.endSeries}
-      read={(typed) => ({
+      version={series.version}
+      read={(typed, opened) => ({
         studio_id: studio.studio_id,
         series_id: series.series_id,
         last_day: typed.text('last_day'),
-        version: series.version,
+        version: opened,
       })}
       onDone={onDone}
       more={back}

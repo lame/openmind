@@ -1,11 +1,15 @@
 //! [`Database`] over rusqlite: the real `SQLite`, with the platform's limits.
 
+use rusqlite::limits::Limit;
 use rusqlite::types::{Assign, Null, ValueRef};
 use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
 
 use openmind_ports::database::{
-    ConstraintName, Database, DbFault, Row, Sql, SqlValue, check_values, is_safe,
+    ConstraintName, Database, DbFault, Page, Row, Sql, SqlValue, Table, check_values, is_safe,
 };
+
+/// The platform takes no longer text or row.
+const LONGEST_TEXT: i32 = 2_000_000;
 
 /// A database in memory. It is gone when this value is dropped.
 #[derive(Debug)]
@@ -27,6 +31,10 @@ impl Sqlite {
     pub fn new() -> Result<Self, DbFault> {
         let connection = Connection::open_in_memory().map_err(|error| fault(&error))?;
         let database = Self(Statements(connection));
+        let connection = &database.0.0;
+        connection
+            .set_limit(Limit::SQLITE_LIMIT_LENGTH, LONGEST_TEXT)
+            .map_err(|error| fault(&error))?;
         database.0.script("PRAGMA foreign_keys = ON")?;
         Ok(database)
     }
@@ -115,6 +123,32 @@ impl Sql for Statements {
 
     fn script(&self, sql: &'static str) -> Result<(), DbFault> {
         self.0.execute_batch(sql).map_err(|error| fault(&error))
+    }
+
+    fn page(
+        &self,
+        table: &Table,
+        after: Option<&str>,
+        at_most: u16,
+    ) -> Result<Option<Page>, DbFault> {
+        let page = self
+            .0
+            .query_row(&table.page(after.is_none()), (after, at_most), |row| {
+                Ok((row.get("rows")?, row.get("last")?))
+            });
+        let (rows, last): (Option<String>, Option<String>) = page.map_err(|error| fault(&error))?;
+        Ok(rows.zip(last).map(|(rows, last)| Page { rows, last }))
+    }
+
+    fn fill(&self, table: &Table, rows: &str) -> Result<(), DbFault> {
+        let filled = self.0.execute(&table.fill(), [rows]);
+        filled.map(drop).map_err(|error| fault(&error))
+    }
+
+    fn count(&self, table: &Table) -> Result<u64, DbFault> {
+        let count = self.0.query_row(&table.count(), [], |row| row.get("n"));
+        let count: i64 = count.map_err(|error| fault(&error))?;
+        u64::try_from(count).map_err(|_| DbFault::Corrupt { column: "n" })
     }
 
     fn aside<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self) -> Result<T, E>) -> Result<T, E> {

@@ -37,14 +37,14 @@ const QUICK_TRIES: u32 = 5;
 pub fn run_due(store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     let mut due = Vec::new();
     store.look(&mut |repos| {
-        due = repos.jobs().due(ask.now)?;
+        due = repos.jobs().due(&JobName::INSIDE, ask.now)?;
         Ok(())
     })?;
     for job in due {
         run(job, store, ask)?;
     }
     // Also of those that were not due, such as an offer that is over in some minutes.
-    Ok(next(store, ask.now)?.min(after(ask.now, HOUR)))
+    Ok(next(store, &JobName::INSIDE, ask.now)?.min(after(ask.now, HOUR)))
 }
 
 /// Its work and its next time are kept together.
@@ -57,6 +57,8 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
             JobName::SettleVisits => {
                 again(settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?, ask)
             }
+            // Not among those asked for: they wait for others, which no transaction may.
+            JobName::BackUp | JobName::TryBackup => after(ask.now, HOUR),
         };
         repos.jobs().went_well(job.name, ask.now, next)?;
         Ok(Ending::Keep)
@@ -66,7 +68,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
     };
     let next = after(ask.now, wait(job.faults_in_a_row));
     store.change(&mut |repos| {
-        repos.jobs().failed(job.name, &fault, next)?;
+        repos.jobs().failed(job.name, &fault.to_string(), next)?;
         Ok(Ending::Keep)
     })
 }
@@ -85,10 +87,10 @@ fn fault(stop: Stop) -> DbFault {
 }
 
 /// When the first of them has to run. Right away if one never did.
-pub fn next(store: &dyn Store, now: Timestamp) -> Result<Timestamp, DbFault> {
+pub fn next(store: &dyn Store, among: &[JobName], now: Timestamp) -> Result<Timestamp, DbFault> {
     let mut next = None;
     store.look(&mut |repos| {
-        next = repos.jobs().next()?;
+        next = repos.jobs().next(among)?;
         Ok(())
     })?;
     Ok(next.unwrap_or(now))
@@ -129,7 +131,7 @@ fn move_waitlists(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault
 }
 
 /// One minute, two, four and so on.
-fn wait(faults_before: u32) -> SignedDuration {
+pub(crate) fn wait(faults_before: u32) -> SignedDuration {
     if faults_before >= QUICK_TRIES {
         return DAY;
     }

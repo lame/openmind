@@ -22,6 +22,7 @@ const MAY_USE: Readonly<Record<string, readonly string[]>> = {
   cloud: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites', 'platform'],
   complexity: [],
   gen: ['core', 'contract', 'app'],
+  'open-backup': ['core'],
   'worker-tests': ['core', 'ports', 'store', 'app', 'platform', 'testkit'],
 };
 
