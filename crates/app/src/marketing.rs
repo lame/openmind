@@ -15,6 +15,7 @@ pub mod choosing;
 pub mod experiments;
 pub mod ideas;
 pub mod links;
+pub mod media;
 pub mod plans;
 pub mod posts;
 pub(crate) mod reminders;

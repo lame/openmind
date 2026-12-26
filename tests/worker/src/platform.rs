@@ -4,7 +4,9 @@ use std::cell::Cell;
 use std::time::Duration;
 
 use openmind_platform::database::DurableDatabase;
+use openmind_platform::files::BucketFiles;
 use openmind_ports::database::{Database, DbFault, Row, Sql};
+use openmind_testkit::files::faults_in;
 use worker::js_sys::{Function, Promise, Reflect};
 use worker::wasm_bindgen::{JsCast, JsValue};
 use worker::wasm_bindgen_futures::JsFuture;
@@ -18,16 +20,18 @@ use worker::{
 pub struct Platform {
     state: State,
     database: DurableDatabase,
+    files: BucketFiles,
     /// How many requests this copy of the object in memory has seen.
     seen: Cell<u32>,
 }
 
 impl DurableObject for Platform {
-    fn new(state: State, _env: Env) -> Self {
+    fn new(state: State, env: Env) -> Self {
         let database = DurableDatabase::of(&state);
         Self {
             state,
             database,
+            files: BucketFiles(env.bucket("FILES").ok()),
             seen: Cell::new(0),
         }
     }
@@ -43,6 +47,7 @@ impl DurableObject for Platform {
             Some("socket") => self.open_socket(),
             Some("slow") => self.slow().await,
             Some("bookmark") => self.bookmark().await,
+            Some("files") => Response::ok(faults_in(&self.files).await),
             Some("panic") => self.fall_over(),
             _ => Response::error("no such test", 404),
         }

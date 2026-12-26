@@ -7,6 +7,7 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Id, Idea, MarketingPlan, SocialPost};
 use openmind_core::posting::PostState;
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::marketing::{ChannelRow, PostFilter, PostRow};
 use schemars::JsonSchema;
@@ -21,10 +22,11 @@ const MOST_DAYS: i32 = 100;
 const MOST_POSTS: u16 = 100;
 
 /// The posts of the channels that the caller may work on.
-fn visible(rows: Vec<PostRow>, channels: &[ChannelRow], ask: &Ask<'_>) -> Vec<PostInfo> {
+fn visible(rows: Vec<PostRow>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<PostInfo>, DbFault> {
+    let channels: Vec<ChannelRow> = repos.marketing().channels()?;
     let shown = |row: PostRow| {
         let channel = channels.iter().find(|channel| channel.id == row.channel)?;
-        may(Permission::MarketingEdit, channel, ask).then(|| info(row, channel.network))
+        may(Permission::MarketingEdit, channel, ask).then(|| info(row, channel.network, repos))
     };
     rows.into_iter().filter_map(shown).collect()
 }
@@ -83,7 +85,7 @@ impl Query for GetMarketingCalendar {
         Ok(MarketingCalendar {
             time_zone: zone.name().to_owned(),
             plans: plans.map(plans::info).collect(),
-            posts: visible(rows, &repos.marketing().channels()?, ask),
+            posts: visible(rows, repos, ask)?,
         })
     }
 }
@@ -138,7 +140,7 @@ impl Query for ListPosts {
         let is_full = rows.len() >= usize::from(MOST_POSTS);
         let next = rows.last().filter(|_| is_full).map(|row| row.id.clone());
         Ok(Posts {
-            items: visible(rows, &repos.marketing().channels()?, ask),
+            items: visible(rows, repos, ask)?,
             next,
         })
     }

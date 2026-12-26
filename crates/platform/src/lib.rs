@@ -2,5 +2,6 @@
 
 pub mod ambient;
 pub mod database;
+pub mod files;
 pub mod http;
 pub mod messages;

@@ -7,6 +7,7 @@ use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
+use openmind_ports::repos::media::MediaRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
@@ -25,6 +26,7 @@ mod factors;
 mod levels;
 mod links;
 mod marketing;
+mod media;
 mod outside;
 mod people;
 mod places;
@@ -93,6 +95,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn marketing(&self) -> &dyn MarketingRepo {
+        self
+    }
+    fn media(&self) -> &dyn MediaRepo {
         self
     }
     fn outside(&self) -> &dyn OutsideRepo {

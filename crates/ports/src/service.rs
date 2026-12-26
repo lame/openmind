@@ -27,6 +27,7 @@ pub enum Service {
     Mindbody,
     Arketa,
     // Parts of the platform. These have no row in `connections`.
+    Files,
     PushRelay,
     Broker,
     Webhook,

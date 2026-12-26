@@ -16,6 +16,10 @@ describe('the platform', () => {
     await expect.poll(async () => (await ask('alarm', 'notes')).text).toBe('1');
   });
 
+  it('keeps files in a bucket, as our tests do in memory', async () => {
+    expect(await ask('files', 'files')).toEqual({ status: 200, text: '' });
+  });
+
   it('keeps a socket and its tags while the object sleeps', async () => {
     const response = await server.fetch('/PLATFORM/socket/socket', {
       headers: { Upgrade: 'websocket' },

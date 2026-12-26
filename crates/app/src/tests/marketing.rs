@@ -14,6 +14,7 @@ use openmind_core::social::{Network, PostKind, PostProblem};
 use futures_util::FutureExt as _;
 use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
+use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
 
 use super::office::{ANA, BO, CY, Office, wrong};
@@ -26,13 +27,13 @@ use crate::marketing::ideas::ListIdeas;
 use crate::marketing::plans::ListMarketingPlans;
 
 /// The office with Bo as a marketer of the whole company.
-fn hub() -> Office {
+pub fn hub() -> Office {
     let office = Office::open();
     assert!(office.give(ANA, BO, Role::Marketer, None).is_ok());
     office
 }
 
-fn at(text: &str) -> PostWhen {
+pub fn at(text: &str) -> PostWhen {
     PostWhen::At {
         at: text.parse().unwrap(),
     }
@@ -42,7 +43,7 @@ fn at(text: &str) -> PostWhen {
 const THURSDAY: &str = "2027-01-07T15:00:00Z";
 
 impl Office {
-    fn channel(&self, network: Network, studio: Option<u8>) -> Id<Channel> {
+    pub fn channel(&self, network: Network, studio: Option<u8>) -> Id<Channel> {
         let create = CreateChannel {
             network,
             studio_id: studio.map(id),
@@ -51,7 +52,7 @@ impl Office {
         read::<ChannelCreated>(self.act(ANA, &create)).channel_id
     }
 
-    fn draft(&self, channel: &Id<Channel>) -> PostInfo {
+    pub fn draft(&self, channel: &Id<Channel>) -> PostInfo {
         let create = CreatePosts {
             channel_ids: vec![channel.clone()],
             ..CreatePosts::example()
@@ -60,7 +61,7 @@ impl Office {
         made.items.into_iter().next().unwrap()
     }
 
-    fn ask_for(&self, post: &PostInfo, when: Option<PostWhen>) -> Outcome {
+    pub fn ask_for(&self, post: &PostInfo, when: Option<PostWhen>) -> Outcome {
         let ask = AskApproval {
             post_id: post.post_id.clone(),
             when,
@@ -69,7 +70,7 @@ impl Office {
         self.act(BO, &ask)
     }
 
-    fn approve(&self, by: u8, post: &PostInfo, when: Option<PostWhen>) -> Outcome {
+    pub fn approve(&self, by: u8, post: &PostInfo, when: Option<PostWhen>) -> Outcome {
         let approve = ApprovePost {
             post_id: post.post_id.clone(),
             when,
@@ -82,7 +83,7 @@ impl Office {
         read(self.approve(ANA, &self.draft(channel), Some(at(when))))
     }
 
-    fn reword(&self, post: &PostInfo, text: &str) -> PostInfo {
+    pub fn reword(&self, post: &PostInfo, text: &str) -> PostInfo {
         let change = ChangePost {
             post_id: post.post_id.clone(),
             body: PostBody {
@@ -461,6 +462,7 @@ fn runs_at(office: &Office, now: &str, mail: &Mailbox) {
         clock: &SetClock::at(now.parse().unwrap()),
         root: &office.studio.secrets.root,
         messages: mail,
+        files: &MemoryFiles::default(),
     };
     run_due(outside).now_or_never().unwrap().unwrap();
 }

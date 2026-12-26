@@ -54,6 +54,8 @@ kinds! {
     MarketingPlan = "mpl",
     Idea = "ide",
     SocialPost = "pst",
+    MediaItem = "med",
+    StoredFile = "fil",
     CustomRole = "cro",
     ClientLevel = "lev",
     PersonLevel = "ple",

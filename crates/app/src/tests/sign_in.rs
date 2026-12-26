@@ -9,6 +9,7 @@ use openmind_core::sign_in::Client;
 use openmind_ports::ambient::Clock;
 use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
+use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
 
 use super::*;
@@ -74,6 +75,7 @@ impl Desk {
             clock: &self.clock,
             root: &self.studio.secrets.root,
             messages: &self.mail,
+            files: &MemoryFiles::default(),
         };
         run_due(outside).now_or_never().unwrap().unwrap()
     }
