@@ -18,7 +18,7 @@ use openmind_core::product::ProductTerms;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource};
 use openmind_ports::repos::courses::{EnrolmentRow, JoinedRow, RunRow};
-use openmind_ports::repos::orders::{OrderLineRow, OrderRow, SoldLine};
+use openmind_ports::repos::orders::{OrderLineRow, OrderRow, SoldLine, SoldThrough};
 use openmind_ports::repos::passes::{NamedPass, NewPass, UseReason, UseRow};
 use openmind_ports::repos::schedule::SessionRow;
 use openmind_ports::repos::{DomainEvent, PassChange, Repos};
@@ -135,6 +135,51 @@ pub fn check_join(
     Ok(sessions)
 }
 
+/// Nobody is in two courses at the same time.
+fn check_apart(sessions: &[SessionRow], others: &[SessionRow]) -> Result<(), Stop> {
+    let meets = |one: &SessionRow, other: &SessionRow| {
+        one.slot.starts_at < other.slot.ends_at && other.slot.starts_at < one.slot.ends_at
+    };
+    let both = |one: &&SessionRow| others.iter().any(|other| meets(one, other));
+    match sessions.iter().find(both) {
+        Some(one) => Err(on_day(ProblemCode::BookedElsewhere, one.slot.day).into()),
+        None => Ok(()),
+    }
+}
+
+/// A course, and someone who is to join it.
+pub type Wanted = (Id<CourseRun>, Id<Person>);
+
+/// Whether all of them can join with one sale, which began then.
+pub fn check_all(
+    wanted: &[Wanted],
+    asked_at: Timestamp,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let mut before: Vec<(&Wanted, Vec<SessionRow>)> = Vec::new();
+    for one in wanted {
+        let (run, person) = one;
+        let ahead = before.iter().filter(|((other, _), _)| other == run);
+        let ahead: Vec<_> = ahead.map(|((_, person), _)| person).collect();
+        let joiner = Joiner {
+            run,
+            person,
+            asked_at,
+            ahead: &ahead,
+        };
+        let sessions = check_join(&joiner, repos, ask)?;
+        for ((other, _), theirs) in before.iter().filter(|((_, who), _)| who == person) {
+            if other == run {
+                return Err(ProblemCode::AlreadyJoined.into());
+            }
+            check_apart(&sessions, theirs)?;
+        }
+        before.push((one, sessions));
+    }
+    Ok(())
+}
+
 /// Whether everyone in a paid order can still join what it is for.
 pub fn check_order(
     order: &OrderRow,
@@ -142,29 +187,14 @@ pub fn check_order(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let mut before: Vec<(Id<CourseRun>, &Id<Person>)> = Vec::new();
+    let mut wanted = Vec::new();
     let courses = lines.iter().map(|one| &one.line);
     for line in courses.filter(|line| line.gives == Fulfilment::Course) {
         let terms = repos.products().terms(&line.product)?;
-        let Some((run, person)) = terms
-            .as_ref()
-            .and_then(run_of)
-            .zip(line.for_person.as_ref())
-        else {
-            continue;
-        };
-        let ahead = before.iter().filter(|(one, _)| one == run);
-        let ahead: Vec<_> = ahead.map(|(_, person)| *person).collect();
-        let joiner = Joiner {
-            run,
-            person,
-            asked_at: order.created_at,
-            ahead: &ahead,
-        };
-        check_join(&joiner, repos, ask)?;
-        before.push((run.clone(), person));
+        let run = terms.as_ref().and_then(run_of).cloned();
+        wanted.extend(run.zip(line.for_person.clone()));
     }
-    Ok(())
+    check_all(&wanted, order.created_at, repos, ask)
 }
 
 /// The run that a product sells.
@@ -193,12 +223,12 @@ fn forgive(row: BookingRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop
 
 fn seat(
     session: SessionRow,
-    person: &Id<Person>,
+    guest: &Guest<'_>,
     pass: &Id<Pass>,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let was_missing = booking(&session, person, repos, ask.now)?;
+    let was_missing = booking(&session, guest.person, repos, ask.now)?;
     let was_missing = was_missing.filter(|row| row.state == BookingState::NoShow);
     let place = Place::of(session, repos)?;
     if let Some(row) = was_missing {
@@ -210,8 +240,7 @@ fn seat(
         pay: PayWish::Pass(Wish::This(pass.clone())),
         if_full: IfFull::Refuse,
     };
-    let source = BookingSource::Staff;
-    book(&place, &Guest { person, source }, &wish, repos, ask)?;
+    book(&place, guest, &wish, repos, ask)?;
     Ok(())
 }
 
@@ -250,18 +279,34 @@ fn lacks(
 
 fn supply(
     lack: Lack,
-    person: &Id<Person>,
+    guest: &Guest<'_>,
     pass: &Id<Pass>,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     let Some(row) = lack.unpaid else {
-        return seat(lack.session, person, pass, repos, ask);
+        return seat(lack.session, guest, pass, repos, ask);
     };
     let place = Place::of(lack.session, repos)?;
     let used = used_for(&row, &place, &Wish::This(pass.clone()), repos)?;
     let used = used.ok_or(ProblemCode::NoUsablePass)?;
     Ok(passes::take(&used, &row.id, repos, ask)?)
+}
+
+/// Someone who joins with this sale. On the web the buyer books, whoever hears first of the money.
+fn joins_through<'a>(person: &'a Id<Person>, order: &'a OrderRow) -> Guest<'a> {
+    match order.through {
+        SoldThrough::Web | SoldThrough::Ios | SoldThrough::Android => Guest {
+            person,
+            source: BookingSource::Client,
+            by: order.buyer.as_ref(),
+        },
+        SoldThrough::Desk | SoldThrough::Billing | SoldThrough::Import => Guest {
+            person,
+            source: BookingSource::Staff,
+            by: None,
+        },
+    }
 }
 
 /// Gives what a paid line of a sale is for: a visit to each session that is left, and a place in
@@ -308,8 +353,9 @@ pub fn join(
         until: Some(pass_until(last)),
     };
     repos.passes().add(&pass, ask.now)?;
+    let guest = joins_through(person, order);
     for lack in lacks {
-        supply(lack, person, &pass.id, repos, ask)?;
+        supply(lack, &guest, &pass.id, repos, ask)?;
     }
     let event = DomainEvent::CourseJoined {
         person: new.person,
@@ -417,7 +463,12 @@ pub fn seat_all(
             continue;
         };
         stretch(&pass, session, repos, ask)?;
-        seat(session.clone(), &one.person, &pass.facts.id, repos, ask)?;
+        let guest = Guest {
+            person: &one.person,
+            source: BookingSource::Staff,
+            by: None,
+        };
+        seat(session.clone(), &guest, &pass.facts.id, repos, ask)?;
         booked = booked.saturating_add(1);
     }
     Ok((booked, not_booked))

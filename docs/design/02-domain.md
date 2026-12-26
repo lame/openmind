@@ -161,7 +161,7 @@ A course or workshop is planned with all of its days, and people join it as a wh
 - In a franchise, each owner sells the courses of their own studios.
 - The pass lasts for 30 days after the last session, also when that one moves to a later day. Nothing makes it shorter. What is still on it then is income, as with any pass.
 
-Joining online comes with the checkout.
+Clients can join on the web and pay by card. Nobody holds a place while they pay. If the place is gone when the money comes, or two courses are at the same time by then, the money goes back.
 
 ### Passes: which one is used
 
@@ -211,12 +211,18 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - Periods come from `anchor_day`. The 31st bills on the last day of a short month, and goes back to the 31st after.
 - A period is billed at most once, by three locks. The key `(membership_id, period_from_on)` is unique, and the database refuses two periods that overlap. Each period has one order. And one order can have only one payment that might still take money.
 - **A new try is a new payment with a new idempotency key, and may start only when the try before is final,** settled by reading from the provider. An `uncertain` try blocks the next one. A declined payment can stay open at Stripe, so a try is `failed` only after it was cancelled there and that was read back.
-- A failed charge is tried again after 1, 3, 5 and 7 days (`RetryPolicy`, data). "Card stolen" and similar final answers stop at once. The person is told each time and gets a link to change the card. After the last try the membership is `past_due`, and policy says whether it still opens doors.
+- **Which card.** A card that pays for a membership in the form is kept, and the page says so. A member can also save one without paying, choose between several, and remove one. Bills go to the card in use, which is the last one they saved unless they chose another. Without a card, a bill waits a week for the desk, or for the member to pay it in the form.
+- A charge that the bank declined is tried again after 1, 2, 2 and 2 days (`RetryPolicy`, data). The days count from the last try, so a delay never brings two tries close together. "Card stolen" and similar final answers end the tries at once, and the member has a week from then on. The person is told each time by email, and also when there is a bill and no card. After the last try, or the week, the membership is `past_due` and its passes stand still.
+- Another card pays a bill that a card had failed for, at once: a new one, one they choose, or the one that is left when they remove a card. That is also so after the membership came to stand still, but not after it ended. It does not pay what no card was ever charged for, because that person may mean to pay at the desk.
+- When the studio's own Stripe account does not work, nothing counts as a try, and no pass stands still for it, for up to 30 days after the bill. After that the bill waits a week like one without a card.
+- Sometimes only a person can find out whether a bill was paid: the account was disconnected while a charge was under way, or the money came and had to go back. Then the membership is held for staff, its member cannot pay that bill by card, and nothing is charged until one of them says that billing goes on.
+- A card that is saved while the merchant is paused, or while the membership is held, pays what failed as soon as that is over.
+- A saved card is not charged while the member has the form for the same bill open.
 - The days of a period never change. The paid days that a freeze takes become a period of $0 after it, and the billing day moves to the day after those. A price is earned over the days the member can really use, so a freeze changes nothing that was earned before. The billing job looks for a period before it adds one.
 - **A period that is over before it was billed is not charged by itself,** such as after a long pause. A person decides, so nobody finds three months on one card statement.
 - An imported membership is never billed for a period that starts before `not_before_on` (section 8).
 
-**Joining.** Someone joins with a sale at the desk that pays the first period. A fee for signing up is a line of its own, with the same tax. A person has a product once at a time. A price for new clients is for the first period. Each later one costs what everyone, or someone with their tag, paid when the sale was started. One sale can begin several memberships, such as for two children.
+**Joining.** Someone joins with a sale at the desk or on the web that pays the first period. A fee for signing up is a line of its own, with the same tax. A person has a product once at a time. A price for new clients is for the first period. Each later one costs what everyone, or someone with their tag, paid when the sale was started. One sale can begin several memberships, such as for two children.
 
 **What a period gives.** One pass for its days, worth $0 by itself. The pass of the next period is made ahead, so a member can book a class after the billing day. Visits that move on are added when the period before is over. When the studio cancels a class, the visit goes back to its period, and the period does not get longer. In a franchise, a visit at another owner's studio is worth $0 too, so nothing is owed for it.
 

@@ -41,7 +41,7 @@ pub use shelf::is_here;
 use shelf::{Picked, Shelf, pick_all, price_later};
 
 /// How long the prices hold while someone looks for their purse.
-const HOLDS: SignedDuration = SignedDuration::from_mins(30);
+pub const HOLDS: SignedDuration = SignedDuration::from_mins(30);
 pub const MOST_LINES: usize = 50;
 const MOST_PAYMENTS: usize = 5;
 

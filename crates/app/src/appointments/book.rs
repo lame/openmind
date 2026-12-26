@@ -180,6 +180,7 @@ impl Command for BookAppointment {
         let guest = Guest {
             person: &person,
             source: BookingSource::Client,
+            by: None,
         };
         let how = (AskedBy::Client, wish(self.pass_id.as_ref()));
         let row = session(&search, taken, ask.new_id()?);
@@ -294,6 +295,7 @@ impl Command for BookAppointmentForClient {
         let guest = Guest {
             person: &self.person_id,
             source: BookingSource::Staff,
+            by: None,
         };
         Ok(made(begin(row, &guest, (AskedBy::Staff, pay), repos, ask)?))
     }

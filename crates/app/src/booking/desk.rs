@@ -89,6 +89,7 @@ impl Command for BookForClient {
         let guest = Guest {
             person: &self.person_id,
             source: BookingSource::Staff,
+            by: None,
         };
         Ok(made(book(&place, &guest, &wish, repos, ask)?))
     }

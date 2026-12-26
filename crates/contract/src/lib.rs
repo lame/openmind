@@ -30,6 +30,7 @@ pub mod problem;
 pub mod products;
 pub mod requests;
 pub mod sales;
+pub mod saved_cards;
 pub mod schedule;
 pub mod services;
 pub mod sign_in;

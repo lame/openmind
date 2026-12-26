@@ -14,8 +14,8 @@ macro_rules! payments {
     ($rest:literal) => {
         concat!(
             "SELECT payment_id, order_id, merchant_id, amount_cents, platform_fee_base_cents, state,
-               provider_ref, attempt, failure, created_at, settled_at
-             FROM payments WHERE tender = 'card' AND ",
+               provider_ref, attempt, failure, created_at, settled_at, payment_method_id
+             FROM payments LEFT JOIN saved_card_payments USING (payment_id) WHERE tender = 'card' AND ",
             $rest
         )
     };
@@ -32,6 +32,7 @@ fn payment(row: &dyn Row) -> Result<CardPaymentRow, DbFault> {
         state: chosen(row, "state")?,
         provider: maybe_parsed(row, "provider_ref")?,
         attempt: number(row, "attempt")?,
+        card: maybe_parsed(row, "payment_method_id")?,
         failure: failure.map(|_| chosen(row, "failure")).transpose()?,
         created_at: time(row, "created_at")?,
         settled_at: maybe_time(row, "settled_at")?,
@@ -63,6 +64,12 @@ impl<S: Sql> CardPaymentRepo for SqlRepos<'_, S> {
                 maybe_at(row.settled_at),
             ],
         )?;
+        if let Some(card) = &row.card {
+            self.0.run(
+                "INSERT INTO saved_card_payments (payment_id, payment_method_id) VALUES (?, ?)",
+                &[row.id.as_str().into(), card.as_str().into()],
+            )?;
+        }
         Ok(())
     }
 

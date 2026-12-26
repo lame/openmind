@@ -85,6 +85,7 @@ fn period(row: &dyn Row) -> Result<PeriodRow, DbFault> {
             .zip(maybe_parsed(row, "order_line_id")?)
             .map(|(order, line)| Bill { order, line }),
         state: chosen(row, "state")?,
+        tries: number(row, "attempt")?,
         next_try_at: maybe_time(row, "next_try_at")?,
     })
 }
@@ -210,8 +211,8 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
     fn add_period(&self, new: &PeriodRow) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO billing_periods (membership_id, period_from_on, period_until_on, number,
-               amount_cents, earned_cents, earned_until_on, order_line_id, state, next_try_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               amount_cents, earned_cents, earned_until_on, order_line_id, state, attempt, next_try_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             &[
                 new.membership.as_str().into(),
                 day(new.days.from),
@@ -222,6 +223,7 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
                 maybe_day(new.earned_until),
                 new.bill.as_ref().map(|bill| bill.line.as_str()).into(),
                 word(&new.state)?,
+                i64::from(new.tries).into(),
                 maybe_at(new.next_try_at),
             ],
         )?;
@@ -231,13 +233,14 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
     fn change_period(&self, row: &PeriodRow) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE billing_periods SET amount_cents = ?, earned_cents = ?, earned_until_on = ?,
-               state = ?, next_try_at = ?
+               state = ?, attempt = ?, next_try_at = ?
              WHERE membership_id = ? AND period_from_on = ?",
             &[
                 row.amount.get().into(),
                 row.earned.get().into(),
                 maybe_day(row.earned_until),
                 word(&row.state)?,
+                i64::from(row.tries).into(),
                 maybe_at(row.next_try_at),
                 row.membership.as_str().into(),
                 day(row.days.from),
@@ -266,6 +269,7 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
             "SELECT DISTINCT membership_id FROM billing_periods AS p
              JOIN memberships USING (membership_id)
              WHERE p.state IN ('due', 'retrying') AND next_try_at <= ? AND merchant_id = ?
+               AND (p.state = 'due' OR billing_hold IS NULL)
              LIMIT ?",
             &[at(now), merchant.as_str().into(), i64::from(most).into()],
             |row| parsed(row, "membership_id"),

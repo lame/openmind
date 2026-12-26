@@ -67,6 +67,8 @@ struct Sale {
     status: Status,
     created: i64,
     card: Option<String>,
+    /// Whose card is kept once it paid.
+    keeps_for: Option<String>,
     ours: Option<String>,
     decline: Option<Value>,
 }
@@ -273,6 +275,8 @@ pub struct FakeStripe {
     /// What the key has no right to.
     closed: RefCell<Vec<String>>,
     webhooks: RefCell<Vec<String>>,
+    /// How every saved card behaves from now on.
+    mood: Cell<Option<&'static str>>,
     slow_refunds: Cell<bool>,
     no_refunds: Cell<bool>,
 }
@@ -291,9 +295,33 @@ impl FakeStripe {
             answers: RefCell::default(),
             closed: RefCell::default(),
             webhooks: RefCell::default(),
+            mood: Cell::default(),
             slow_refunds: Cell::default(),
             no_refunds: Cell::default(),
         }
+    }
+
+    /// From now on every saved card is like this one, such as [`EMPTY_CARD`].
+    pub fn turns(&self, mood: &'static str) {
+        self.mood.set(Some(mood));
+    }
+
+    /// How many cards are saved.
+    pub fn cards(&self) -> usize {
+        let cards = self.cards.borrow();
+        cards.iter().filter(|card| card.customer.is_some()).count()
+    }
+
+    /// Someone took every card away at Stripe itself.
+    pub fn forgets_cards(&self) {
+        for card in self.cards.borrow_mut().iter_mut() {
+            card.customer = None;
+        }
+    }
+
+    /// How many people it knows.
+    pub fn customers(&self) -> usize {
+        self.customers.borrow().len()
     }
 
     /// From now on a refund only begins, and [`FakeStripe::settles`] ends it.
@@ -397,7 +425,14 @@ impl FakeStripe {
 
     /// The person fills in the form with this card. Whether the card was taken.
     pub fn fills_in(&self, payment: &str, card: &str) -> bool {
-        self.charge(payment, |_| Some(card.to_owned())).is_ok()
+        let is_paid = self.charge(payment, |_| Some(card.to_owned())).is_ok();
+        let sales = self.sales.borrow();
+        let sale = sales.iter().find(|sale| sale.id == payment);
+        let customer = sale.and_then(|sale| sale.keeps_for.as_ref());
+        if let Some(customer) = customer.filter(|_| is_paid) {
+            self.saves_card(customer);
+        }
+        is_paid
     }
 
     /// The person saves a card in the form for that. Its number.
@@ -465,34 +500,22 @@ impl FakeStripe {
 
     /// Someone starts to pay for a thing that has nothing to do with us.
     pub fn sells_elsewhere(&self) {
-        self.keep(100, "usd".to_owned(), None, None);
+        let sale = self.new_sale(100, "usd".to_owned());
+        self.sales.borrow_mut().push(sale);
     }
 
-    fn keep(
-        &self,
-        amount: i64,
-        currency: String,
-        card: Option<String>,
-        ours: Option<String>,
-    ) -> Value {
-        let mut sales = self.sales.borrow_mut();
-        let status = match card {
-            Some(_) => Status::NeedsConfirmation,
-            None => Status::NeedsCard,
-        };
-        let sale = Sale {
-            id: numbered("pi", sales.len()),
+    fn new_sale(&self, amount: i64, currency: String) -> Sale {
+        Sale {
+            id: numbered("pi", self.sales.borrow().len()),
             amount,
             currency,
-            status,
+            status: Status::NeedsCard,
             created: self.clock.now().as_second(),
-            card,
-            ours,
+            card: None,
+            keeps_for: None,
+            ours: None,
             decline: None,
-        };
-        let shown = sale.shown();
-        sales.push(sale);
-        shown
+        }
     }
 
     fn with_sale(&self, id: &str, act: impl FnOnce(&mut Sale) -> Outcome) -> Outcome {
@@ -501,19 +524,42 @@ impl FakeStripe {
         act(sale.ok_or_else(missing)?)
     }
 
+    /// A card that was removed, or that is of someone else, cannot be charged.
+    fn check_card(&self, form: &Fields) -> Result<Option<String>, Refusal> {
+        let Some(wanted) = form.get("payment_method") else {
+            return Ok(None);
+        };
+        let cards = self.cards.borrow();
+        let card = cards.iter().find(|card| card.id == wanted);
+        if card.is_some_and(|card| card.customer != form.get("customer")) {
+            return Err(refusal(400, "payment_method_customer_mismatch"));
+        }
+        Ok(Some(wanted))
+    }
+
     fn create(&self, form: &Fields) -> Outcome {
-        Ok(self.keep(
-            form.need("amount")?,
-            form.need("currency")?,
-            form.get("payment_method"),
-            form.get("metadata[openmind_payment]"),
-        ))
+        let customer = form.get("customer");
+        let card = self.check_card(form)?;
+        let sale = Sale {
+            status: match card {
+                Some(_) => Status::NeedsConfirmation,
+                None => Status::NeedsCard,
+            },
+            card,
+            keeps_for: customer.filter(|_| form.get("setup_future_usage").is_some()),
+            ours: form.get("metadata[openmind_payment]"),
+            ..self.new_sale(form.need("amount")?, form.need("currency")?)
+        };
+        let shown = sale.shown();
+        self.sales.borrow_mut().push(sale);
+        Ok(shown)
     }
 
     fn confirm(&self, id: &str) -> Outcome {
         self.charge(id, |sale| {
             let waits = sale.status == Status::NeedsConfirmation;
-            sale.card.clone().filter(|_| waits)
+            let card = sale.card.clone().filter(|_| waits)?;
+            Some(self.mood.get().map_or(card, str::to_owned))
         })
     }
 
@@ -677,9 +723,14 @@ impl FakeStripe {
 
     fn get(&self, steps: &[&str], query: &Fields) -> Outcome {
         match steps {
-            ["payment_intents" | "refunds" | "customers" | "balance_transactions"]
-                if query.get("limit").as_deref() == Some("1") =>
-            {
+            [
+                "payment_intents"
+                | "refunds"
+                | "customers"
+                | "payment_methods"
+                | "setup_intents"
+                | "balance_transactions",
+            ] if query.get("limit").as_deref() == Some("1") => {
                 Ok(json!({ "object": "list", "data": [{}], "has_more": true }))
             }
             ["payment_intents"] => self.list_sales(query),
@@ -700,7 +751,7 @@ impl FakeStripe {
         let address = address.ok_or_else(missing)?;
         let (path, query) = address.split_once('?').unwrap_or((address, ""));
         let steps: Vec<_> = path.split('/').collect();
-        let named = |name: &String| steps.first() == Some(&name.as_str());
+        let named = |name: &String| steps.contains(&name.as_str());
         if self.closed.borrow().iter().any(named) {
             return Err(refusal(403, "more_permissions_required"));
         }

@@ -1,5 +1,6 @@
 //! Memberships after they began: breaks, leaving, and what is owed. One begins with a sale.
 
+pub mod charge;
 pub mod job;
 pub mod lists;
 pub mod period;

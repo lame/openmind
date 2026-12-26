@@ -1,6 +1,5 @@
 //! The periods of a membership: how one begins, is billed, paid, or let go, and which pass it gives.
 
-use jiff::SignedDuration;
 use jiff::civil::Date;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::books::{EntryKind, Sale, SoldAs, SourceKind, sale};
@@ -15,7 +14,6 @@ use openmind_core::order::{
 };
 use openmind_core::pass::{PassSource, PassState};
 use openmind_core::product::{MembershipTerms, ProductTerms, UsesPerPeriod};
-use openmind_core::sign_in::after;
 use openmind_core::tax::rate_on;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::books::MerchantRow;
@@ -26,14 +24,12 @@ use openmind_ports::repos::orders::{OrderLineRow, OrderRow, SoldThrough};
 use openmind_ports::repos::passes::{NewPass, UseReason, UseRow};
 use openmind_ports::repos::{DomainEvent, MembershipChange, Repos, Saved};
 
+use super::charge::charge;
 use super::{Work, earning};
 use crate::action::{Ask, Stop};
 use crate::books::{Happened, call_off, sums, write};
 use crate::prices::versions;
 use crate::sales::{moves, source};
-
-/// How long the money for a period may take. After it, the passes stand still.
-const WAITS_FOR_MONEY: SignedDuration = SignedDuration::from_hours(7 * 24);
 
 pub fn note(
     row: &MembershipRow,
@@ -256,6 +252,7 @@ pub fn period(row: &MembershipRow, number: u32, days: Days, amount: Cents) -> Pe
         earned_until: Some(days.from),
         bill: None,
         state: PeriodState::Paid,
+        tries: 0,
         next_try_at: None,
     }
 }
@@ -332,15 +329,16 @@ pub fn bill(row: &mut MembershipRow, days: Days, work: &Work<'_>) -> Result<(), 
         let (order, line) = order_of(row, seller, repos, ask)?;
         repos.orders().add(&order, std::slice::from_ref(&line))?;
         let goods = line.total.minus(line.tax).map_err(|_| DbFault::TooLarge)?;
-        repos.memberships().add_period(&PeriodRow {
+        let owed = PeriodRow {
             bill: Some(Bill {
                 order: order.id.clone(),
                 line: line.id.clone(),
             }),
             state: PeriodState::Due,
-            next_try_at: Some(after(ask.now, WAITS_FOR_MONEY)),
             ..period(row, number, days, goods)
-        })?;
+        };
+        repos.memberships().add_period(&owed)?;
+        charge(row, owed, repos, ask)?;
         let what = sale_of(&order.id, row, books, ask);
         let owed = Sale {
             goods: vec![(SoldAs::Memberships, goods)],
