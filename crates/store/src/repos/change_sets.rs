@@ -260,4 +260,22 @@ pub const NAMED: &[(&str, &str)] = &[
            || coalesce(json_extract(content_json, '$.link'), '')) AS name
          FROM experiment_versions WHERE experiment_version_id = ?",
     ),
+    (
+        "bkg",
+        "SELECT trim(given_name || ' ' || family_name) || ', '
+           || json_extract(said.value, '$.name') || ', ' || local_on || ' ' || local_time AS name
+         FROM bookings JOIN people USING (person_id) JOIN sessions USING (session_id)
+         JOIN services USING (service_id), json_each(services.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE booking_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
+        "pas",
+        "SELECT trim(given_name || ' ' || family_name) || ', '
+           || json_extract(said.value, '$.name') AS name
+         FROM entitlements JOIN people USING (person_id) JOIN products USING (product_id),
+           json_each(products.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE entitlement_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
 ];

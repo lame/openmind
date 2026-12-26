@@ -1,0 +1,383 @@
+//! Places in a session: what a booking needs to know, and how it is made and ended. The commands
+//! are in the modules below, and all of them go through here.
+
+use std::num::NonZeroU16;
+
+use jiff::Timestamp;
+use openmind_contract::problem::{Param, ProblemCode};
+use openmind_core::access::{Need, Permission, Scope};
+use openmind_core::booking::{
+    Attendance, BookingAsk, BookingEvent, BookingFacts, BookingPlan, BookingRefusal, BookingState,
+    CanWait, Ended, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
+};
+use openmind_core::id::{Id, Person, Session, Studio};
+use openmind_core::merchant::{LiveMerchant, MerchantState};
+use openmind_core::product::SessionToCover;
+use openmind_core::schedule::SessionState;
+use openmind_core::studio::StudioState;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::bookings::{BookingRow, BookingSource};
+use openmind_ports::repos::directory::Presence;
+use openmind_ports::repos::jobs::JobName;
+use openmind_ports::repos::places::{StudioRow, StudioRules};
+use openmind_ports::repos::schedule::SessionRow;
+use openmind_ports::repos::{DomainEvent, Repos};
+
+use crate::action::{Ask, Refusal, Stop};
+use crate::passes;
+use crate::places::kept;
+use crate::run::require;
+
+pub mod cancel;
+pub mod client;
+pub mod desk;
+pub mod lists;
+pub mod options;
+pub mod rules;
+pub mod settle;
+pub mod waitlist;
+
+/// A session, and what its studio decided.
+#[derive(Clone, Debug)]
+pub struct Place {
+    pub session: SessionRow,
+    pub studio: StudioRow,
+    pub rules: StudioRules,
+    pub state: MerchantState,
+    /// Only a live studio moves people by itself, or lets clients book.
+    pub live: Option<LiveMerchant>,
+}
+
+impl Place {
+    /// `NotFound` for a session that is not there.
+    pub fn read(id: &Id<Session>, repos: &dyn Repos) -> Result<Self, Stop> {
+        let session = repos.schedule().session(id)?;
+        Self::of(session.ok_or(ProblemCode::NotFound)?, repos)
+    }
+
+    pub fn of(session: SessionRow, repos: &dyn Repos) -> Result<Self, Stop> {
+        let mut studios = repos.places().studios()?.into_iter();
+        let studio = studios.find(|studio| studio.id == session.studio);
+        let studio = studio.ok_or(ProblemCode::NotFound)?;
+        let rules = repos.places().rules(&studio.id)?;
+        let rules = rules.ok_or(ProblemCode::NotFound)?;
+        let mut merchants = repos.books().merchants()?.into_iter();
+        let merchant = merchants.find(|merchant| merchant.id == rules.merchant);
+        let merchant = merchant.ok_or(DbFault::Corrupt {
+            column: "merchant_id",
+        })?;
+        Ok(Self {
+            session,
+            studio,
+            rules,
+            state: merchant.state,
+            live: LiveMerchant::check(merchant.id, merchant.zone, merchant.state),
+        })
+    }
+
+    /// The same, in one studio only.
+    pub fn in_studio(
+        id: &Id<Session>,
+        studio: &Id<Studio>,
+        repos: &dyn Repos,
+    ) -> Result<Self, Stop> {
+        let place = Self::read(id, repos)?;
+        if place.studio.id == *studio {
+            Ok(place)
+        } else {
+            Err(ProblemCode::NotFound.into())
+        }
+    }
+
+    /// One that a client may know of. Any other is as if it were not there.
+    pub fn for_clients(id: &Id<Session>, repos: &dyn Repos) -> Result<Self, Stop> {
+        let place = Self::read(id, repos)?;
+        let mut services = repos.services().all()?.into_iter();
+        let is_public = place.studio.state == StudioState::Open
+            && place.session.state != SessionState::Draft
+            && services.any(|one| one.id == place.session.service && one.kind.is_planned());
+        if is_public {
+            Ok(place)
+        } else {
+            Err(ProblemCode::NotFound.into())
+        }
+    }
+
+    pub fn facts(&self) -> SessionFacts {
+        let row = &self.session;
+        SessionFacts {
+            state: row.state,
+            starts_at: row.slot.starts_at,
+            ends_at: row.slot.ends_at,
+            places: Places {
+                in_person: row.staging.capacity,
+                online: row.staging.online_capacity,
+            },
+            cover: SessionToCover {
+                service: row.service.clone(),
+                tags: std::collections::BTreeSet::new(),
+                option: None,
+                studio: row.studio.clone(),
+                course: None,
+                local_on: row.slot.day,
+            },
+            uses: NonZeroU16::MIN,
+        }
+    }
+
+    /// In the room, if there is one.
+    pub fn usual_mode(&self) -> Attendance {
+        if self.session.staging.capacity > 0 {
+            Attendance::InPerson
+        } else {
+            Attendance::Online
+        }
+    }
+}
+
+/// A hold or an offer whose time is over is as good as gone.
+fn is_over(row: &BookingRow, now: Timestamp) -> bool {
+    row.runs_out_at.is_some_and(|until| until <= now)
+}
+
+/// The booking this person has now, if any.
+fn current(
+    place: &Place,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<Option<BookingRow>, DbFault> {
+    let row = repos.bookings().live(&place.session.id, person)?;
+    Ok(row.filter(|row| !is_over(row, now)))
+}
+
+fn facts(
+    place: &Place,
+    person: &Id<Person>,
+    current: Option<&BookingRow>,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<BookingFacts, DbFault> {
+    let session = &place.session;
+    let filled = repos.bookings().filled(&session.id, person, now)?;
+    let is_active = repos
+        .directory()
+        .get(person)?
+        .is_some_and(|row| row.presence == Presence::Active);
+    let passes = repos.passes().of(person)?.into_iter();
+    Ok(BookingFacts {
+        session: place.facts(),
+        taken: filled.taken,
+        waiting: filled.waiting,
+        person: if is_active {
+            Standing::Active
+        } else {
+            Standing::Gone
+        },
+        clash: repos
+            .bookings()
+            .clash(person, &session.slot, &session.id, now)?,
+        policy: place.rules.booking,
+        passes: passes.map(|pass| pass.facts).collect(),
+        current: current.map(|row| row.state),
+    })
+}
+
+/// A sentence's worth of why not.
+fn refused(why: &BookingRefusal) -> Refusal {
+    let with = |code: ProblemCode, name: &str, param: Param| {
+        let mut refusal: Refusal = code.into();
+        refusal.params.insert(name.to_owned(), param);
+        refusal
+    };
+    match why {
+        BookingRefusal::NotOpenYet { opens_at } => with(
+            ProblemCode::NotOpenYet,
+            "opens_at",
+            Param::Text(opens_at.to_string()),
+        ),
+        BookingRefusal::Full { can_wait } => with(
+            ProblemCode::SessionFull,
+            "can_wait",
+            Param::Number(i64::from(*can_wait == CanWait::Yes)),
+        ),
+        BookingRefusal::Closed => ProblemCode::BookingClosed.into(),
+        BookingRefusal::SessionCancelled => ProblemCode::NotOpen.into(),
+        BookingRefusal::NotHeldThatWay => Refusal::wrong("attendance"),
+        BookingRefusal::NoUsablePass(_) => ProblemCode::NoUsablePass.into(),
+        BookingRefusal::Clash { .. } => ProblemCode::BookedElsewhere.into(),
+        BookingRefusal::PersonNotActive => ProblemCode::NotFound.into(),
+    }
+}
+
+/// Who gets a place, and who made the booking.
+struct Guest<'a> {
+    person: &'a Id<Person>,
+    source: BookingSource,
+}
+
+/// Books, joins the line or takes an offer. Someone who has a booking keeps it.
+fn book(
+    place: &Place,
+    guest: &Guest<'_>,
+    wish: &BookingAsk,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<BookingRow, Stop> {
+    // Those who wait come first, so a place that is free now is free for anyone.
+    waitlist::fill(place, repos, ask)?;
+    let current = current(place, guest.person, repos, ask.now)?;
+    let facts = facts(place, guest.person, current.as_ref(), repos, ask.now)?;
+    let plan = decide_booking(&facts, wish, ask.now).map_err(|why| refused(&why))?;
+    let (event, pay) = match plan {
+        BookingPlan::Already(_) => return Ok(current.ok_or(ProblemCode::NotFound)?),
+        BookingPlan::JoinWaitlist => (Start::Waits, PayWith::AtDesk),
+        BookingPlan::Confirm { pay } => (Start::HasPlace, pay),
+        BookingPlan::HoldForPayment { until } => (Start::Pays { until }, PayWith::AtDesk),
+    };
+    let row = match current {
+        Some(row) => go_on(row, wish.mode, event, repos, ask)?,
+        None => begin(place, guest, (wish.mode, event), repos, ask)?,
+    };
+    if let PayWith::Pass(used) = pay {
+        passes::take(&used, &row.id, repos, ask)?;
+    }
+    Ok(row)
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Start {
+    HasPlace,
+    Pays { until: Timestamp },
+    Waits,
+}
+
+fn begin(
+    place: &Place,
+    guest: &Guest<'_>,
+    (mode, start): (Attendance, Start),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<BookingRow, Stop> {
+    let session = place.session.id.clone();
+    let (state, runs_out_at, waitlist_order) = match start {
+        Start::HasPlace => (BookingState::Booked, None, None),
+        Start::Pays { until } => (BookingState::Held, Some(until), None),
+        Start::Waits => {
+            let ends = repos.bookings().line_ends(&session)?;
+            let last = ends.map_or(0, |(_, last)| last);
+            (BookingState::Waitlisted, None, Some(last.saturating_add(1)))
+        }
+    };
+    let row = BookingRow {
+        id: ask.new_id()?,
+        session,
+        person: guest.person.clone(),
+        booked_by: ask.person().ok().cloned(),
+        mode,
+        state,
+        source: guest.source,
+        runs_out_at,
+        waitlist_order,
+        cancelled_at: None,
+        checked_in_at: None,
+        created_at: ask.now,
+        version: 1,
+    };
+    repos.bookings().add(&row)?;
+    moved(&row, repos, ask)?;
+    Ok(row)
+}
+
+/// Someone who waited, or got an offer, takes the place.
+fn go_on(
+    row: BookingRow,
+    mode: Attendance,
+    start: Start,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<BookingRow, Stop> {
+    let (event, until) = match start {
+        Start::HasPlace => (BookingEvent::Accepted, None),
+        Start::Pays { until } => (BookingEvent::AcceptedToPay, Some(until)),
+        Start::Waits => return Ok(row),
+    };
+    step(BookingRow { mode, ..row }, event, until, repos, ask)
+}
+
+/// Moves a booking on, and keeps it. `until` is when a hold or an offer is over.
+fn step(
+    row: BookingRow,
+    event: BookingEvent,
+    until: Option<Timestamp>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<BookingRow, Stop> {
+    let state = row.state.next(event).map_err(|_| ProblemCode::NotOpen)?;
+    let row = BookingRow {
+        state,
+        runs_out_at: until,
+        waitlist_order: None,
+        cancelled_at: (!state.is_live()).then_some(row.cancelled_at.unwrap_or(ask.now)),
+        checked_in_at: (state == BookingState::Attended).then_some(ask.now),
+        ..row
+    };
+    kept(repos.bookings().change(&row)?)?;
+    moved(&row, repos, ask)?;
+    Ok(BookingRow {
+        version: row.version.saturating_add(1),
+        ..row
+    })
+}
+
+fn moved(row: &BookingRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    if let Some(until) = row.runs_out_at {
+        repos.jobs().wake(JobName::MoveWaitlists, until)?;
+    }
+    let event = DomainEvent::BookingMoved {
+        booking: row.id.clone(),
+        session: row.session.clone(),
+        to: row.state,
+    };
+    repos.events().add(&event, ask.actor, ask.now)
+}
+
+/// What came of ending a booking.
+struct Over {
+    row: BookingRow,
+    returned: bool,
+}
+
+fn end(row: BookingRow, ended: Ended, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Over, Stop> {
+    let row = step(row, ended.event, None, repos, ask)?;
+    let returned = match ended.uses {
+        Uses::Keep => None,
+        Uses::GiveBack => passes::give_back(&row.id, repos, ask)?,
+    };
+    Ok(Over {
+        row,
+        returned: returned.is_some(),
+    })
+}
+
+/// Books and cancels for clients of this studio.
+fn works_the_desk(studio: &Id<Studio>) -> Need {
+    Need::Can(Permission::BookingsEdit, Scope::Studio(studio.clone()))
+}
+
+/// Whoever works the desk, and whoever may see the schedule: [`leads_it`] then asks for more.
+fn sees_who_comes(studio: &Id<Studio>) -> Need {
+    let at = Scope::Studio(studio.clone());
+    Need::AnyOf(vec![
+        works_the_desk(studio),
+        Need::Can(Permission::ScheduleView, at),
+    ])
+}
+
+/// An instructor sees and checks in the people of their own sessions, not of others.
+fn leads_it(place: &Place, ask: &Ask<'_>) -> Result<(), Stop> {
+    if place.session.staging.instructor.as_ref() == ask.person().ok() {
+        return Ok(());
+    }
+    require(ask.actor, &works_the_desk(&place.studio.id))
+}

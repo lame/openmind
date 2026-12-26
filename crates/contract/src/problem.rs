@@ -101,6 +101,18 @@ pub enum ProblemCode {
     ClockChange,
     /// It is cancelled or over.
     NotOpen,
+    /// Booking has not opened yet. `opens_at` says when it does.
+    NotOpenYet,
+    /// It is too late to book or to cancel this.
+    BookingClosed,
+    /// Every place is taken. `can_wait` is 1 when there is a line to wait in, and 0 when not.
+    SessionFull,
+    /// The person has no pass for this.
+    NoUsablePass,
+    /// The person has something else at that time.
+    BookedElsewhere,
+    /// The studio does not take bookings with Openmind yet, or has paused them.
+    NotLive,
     /// The set-up was done before, so it is closed for good.
     AlreadySetUp,
     /// The company has not finished its set-up.
@@ -132,6 +144,12 @@ impl ProblemCode {
             | Self::RoomTaken
             | Self::InstructorTaken
             | Self::NotOpen
+            | Self::NotOpenYet
+            | Self::BookingClosed
+            | Self::SessionFull
+            | Self::NoUsablePass
+            | Self::BookedElsewhere
+            | Self::NotLive
             | Self::AlreadyThere => 409,
             Self::WrongFields
             | Self::PostNotReady

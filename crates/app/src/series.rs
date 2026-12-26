@@ -16,9 +16,11 @@ use openmind_ports::repos::schedule::{InSeries, SeriesRow, SessionRow, Staging};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use crate::booking::waitlist;
 use crate::form::Form;
 use crate::places::kept;
 use crate::plan::{Setting, check_free, edits, example_plan, read_plan, setting, slot_on};
+use crate::sessions::take_out;
 
 /// How far ahead the sessions are made.
 const DAYS_AHEAD: i32 = 120;
@@ -281,7 +283,7 @@ fn replan(
     let days = days_to_make(new);
     let (mut staying, leaving) = sorted(planned, &days);
     for row in leaving.iter().filter(|row| is_coming(row)) {
-        repos.schedule().remove_session(&row.id)?;
+        take_out(row, repos, ask)?;
     }
     // First all let go, so that none is in the way of another that moves.
     for row in staying.iter().filter(|row| is_coming(row)) {
@@ -294,12 +296,17 @@ fn replan(
             .iter()
             .position(own)
             .map(|at| staying.swap_remove(at));
-        put(old, session, repos)?;
+        put(old, session, repos, ask)?;
     }
     Ok(())
 }
 
-fn put(old: Option<SessionRow>, new: SessionRow, repos: &dyn Repos) -> Result<(), Stop> {
+fn put(
+    old: Option<SessionRow>,
+    new: SessionRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
     let Some(old) = old else {
         check_free(&new, repos)?;
         return Ok(repos.schedule().add_session(&new)?);
@@ -308,7 +315,8 @@ fn put(old: Option<SessionRow>, new: SessionRow, repos: &dyn Repos) -> Result<()
     if is_coming(&row) {
         check_free(&row, repos)?;
     }
-    Ok(kept(repos.schedule().change_session(&row)?)?)
+    kept(repos.schedule().change_session(&row)?)?;
+    waitlist::after_change(&row, repos, ask)
 }
 
 impl Command for ChangeSeries {
@@ -383,7 +391,7 @@ impl Command for EndSeries {
         name: "end_series",
         path: "/api/v1/series/end",
         title: "End what repeats",
-        description: "Takes every time after a last day out of the schedule.",
+        description: "Takes every time after a last day out of the schedule. One that somebody booked is cancelled, and they get the visit back.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSchedule),
     };
@@ -421,7 +429,7 @@ impl Command for EndSeries {
         let after = last_day.saturating_add(1.day());
         let rows = repos.schedule().sessions_of(&row.id, after)?;
         for session in rows.iter().filter(|session| is_coming(session)) {
-            repos.schedule().remove_session(&session.id)?;
+            take_out(session, repos, ask)?;
         }
         note(&DomainEvent::SeriesEnded { series: row.id }, repos, ask)?;
         Ok(Done {})

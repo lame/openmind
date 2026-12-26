@@ -5,11 +5,12 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
+use openmind_core::booking::BookingState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    ApiGrant, AuthSession, ChangeSet, Channel, ClientLevel, Company as CompanyKind, CustomRole,
-    Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Person, PersonLevel, Product,
-    RoleGrant, Series, Service, Session, SocialPost, Studio, Tag,
+    ApiGrant, AuthSession, Booking, ChangeSet, Channel, ClientLevel, Company as CompanyKind,
+    CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Pass, Person,
+    PersonLevel, Product, RoleGrant, Series, Service, Session, SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -26,6 +27,7 @@ use openmind_core::outside::Provider;
 use crate::effects::{EffectRepo, Notice};
 
 pub mod agents;
+pub mod bookings;
 pub mod books;
 pub mod change_sets;
 pub mod directory;
@@ -36,6 +38,7 @@ pub mod levels;
 pub mod marketing;
 pub mod media;
 pub mod outside;
+pub mod passes;
 pub mod people;
 pub mod places;
 pub mod products;
@@ -46,6 +49,7 @@ pub mod tags;
 pub mod team;
 
 use agents::AgentRepo;
+use bookings::BookingRepo;
 use books::BookRepo;
 use change_sets::ChangeSetRepo;
 use directory::DirectoryRepo;
@@ -56,6 +60,7 @@ use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use outside::OutsideRepo;
+use passes::PassRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
 use products::ProductRepo;
@@ -88,6 +93,7 @@ pub trait Store {
 pub trait Repos {
     fn agents(&self) -> &dyn AgentRepo;
     fn change_sets(&self) -> &dyn ChangeSetRepo;
+    fn bookings(&self) -> &dyn BookingRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
     fn directory(&self) -> &dyn DirectoryRepo;
@@ -101,6 +107,7 @@ pub trait Repos {
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
     fn outside(&self) -> &dyn OutsideRepo;
+    fn passes(&self) -> &dyn PassRepo;
     fn people(&self) -> &dyn PeopleRepo;
     fn places(&self) -> &dyn PlaceRepo;
     fn posts(&self) -> &dyn PostRepo;
@@ -272,6 +279,37 @@ pub enum DomainEvent {
     TaxRatesChanged {
         merchant: Id<Merchant>,
     },
+    WentLive {
+        merchant: Id<Merchant>,
+    },
+    /// Also when it is new.
+    BookingMoved {
+        booking: Id<Booking>,
+        session: Id<Session>,
+        to: BookingState,
+    },
+    PassUsed {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    PassUseReturned {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    /// The visit took place or is lost, so what was paid for it is earned.
+    PassUseFinal {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    /// It was final, and is given back after all.
+    PassUseUndone {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    PassExtended {
+        pass: Id<Pass>,
+        until: Date,
+    },
     BooksClosed {
         merchant: Id<Merchant>,
         through: Date,
@@ -331,10 +369,11 @@ pub enum DomainEvent {
     },
 }
 
-impl DomainEvent {
-    /// The kind and id of what the event is about.
-    pub fn subject(&self) -> (&'static str, &str) {
-        match self {
+/// A line for each kind of thing: its name, the field that names it, and the events about it. An
+/// event without a line does not compile.
+macro_rules! subject {
+    ($event:expr, $($kind:literal $field:ident: $($about:ident)+;)+) => {
+        match $event {
             Self::CompanyFounded { .. }
             | Self::CompanyChanged { .. }
             | Self::ClientLevelsChanged
@@ -342,52 +381,36 @@ impl DomainEvent {
             | Self::ProgramsChanged
             | Self::SignInProviderSet { .. }
             | Self::SignInProviderRemoved { .. } => ("company", "company"),
-            Self::CustomRoleSaved { role } | Self::CustomRoleArchived { role } => {
-                ("custom_role", role.as_str())
-            }
-            Self::StudioChanged { studio }
-            | Self::StudioOpened { studio }
-            | Self::StudioClosed { studio } => ("studio", studio.as_str()),
-            Self::ProductChanged { product } => ("product", product.as_str()),
-            Self::BooksClosed { merchant, .. } | Self::TaxRatesChanged { merchant } => {
-                ("merchant", merchant.as_str())
-            }
-            Self::SessionPlanned { session }
-            | Self::SessionChanged { session }
-            | Self::SessionOpened { session }
-            | Self::SessionCancelled { session } => ("session", session.as_str()),
-            Self::SeriesStarted { series }
-            | Self::SeriesEnded { series }
-            | Self::SessionNotMade { series, .. } => ("series", series.as_str()),
-            Self::ChangesProposed { set }
-            | Self::ChangesApplied { set }
-            | Self::ChangesRefused { set } => ("change_set", set.as_str()),
-            Self::ServiceChanged { service } => ("service", service.as_str()),
-            Self::ChannelChanged { channel } => ("channel", channel.as_str()),
-            Self::MarketingPlanChanged { plan } => ("marketing_plan", plan.as_str()),
-            Self::ShortLinkChanged { code } => ("short_link", code),
-            Self::ExperimentChanged { experiment, .. } => ("experiment", experiment.as_str()),
-            Self::MediaChanged { media } => ("media", media.as_str()),
-            Self::IdeaChanged { idea } => ("idea", idea.as_str()),
-            Self::PostChanged { post, .. } => ("post", post.as_str()),
-            Self::PersonJoined { person }
-            | Self::AgentAllowed { person, .. }
-            | Self::AgentStopped { person, .. }
-            | Self::InstructorChanged { person }
-            | Self::PersonArchived { person }
-            | Self::PersonRestored { person }
-            | Self::ContactsChanged { person }
-            | Self::GuardiansChanged { person }
-            | Self::PersonTagged { person, .. }
-            | Self::PersonUntagged { person, .. }
-            | Self::RoleGiven { person, .. }
-            | Self::RoleTaken { person, .. }
-            | Self::ClientLevelGiven { person, .. }
-            | Self::ClientLevelEnded { person, .. }
-            | Self::PersonChanged { person }
-            | Self::SignedIn { person, .. }
-            | Self::SessionEnded { person, .. }
-            | Self::SignInWaysChanged { person, .. } => ("person", person.as_str()),
+            $($(Self::$about { $field, .. })|+ => ($kind, $field.as_str()),)+
+        }
+    };
+}
+
+impl DomainEvent {
+    /// The kind and id of what the event is about.
+    pub fn subject(&self) -> (&'static str, &str) {
+        subject! { self,
+            "custom_role" role: CustomRoleSaved CustomRoleArchived;
+            "studio" studio: StudioChanged StudioOpened StudioClosed;
+            "product" product: ProductChanged;
+            "merchant" merchant: BooksClosed TaxRatesChanged WentLive;
+            "session" session: SessionPlanned SessionChanged SessionOpened SessionCancelled;
+            "booking" booking: BookingMoved;
+            "pass" pass: PassUsed PassUseReturned PassUseFinal PassUseUndone PassExtended;
+            "series" series: SeriesStarted SeriesEnded SessionNotMade;
+            "change_set" set: ChangesProposed ChangesApplied ChangesRefused;
+            "service" service: ServiceChanged;
+            "channel" channel: ChannelChanged;
+            "marketing_plan" plan: MarketingPlanChanged;
+            "short_link" code: ShortLinkChanged;
+            "experiment" experiment: ExperimentChanged;
+            "media" media: MediaChanged;
+            "idea" idea: IdeaChanged;
+            "post" post: PostChanged;
+            "person" person: PersonJoined PersonChanged PersonArchived PersonRestored
+                AgentAllowed AgentStopped InstructorChanged ContactsChanged GuardiansChanged
+                PersonTagged PersonUntagged RoleGiven RoleTaken ClientLevelGiven ClientLevelEnded
+                SignedIn SessionEnded SignInWaysChanged;
         }
     }
 }

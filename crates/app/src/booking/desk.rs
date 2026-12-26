@@ -1,0 +1,306 @@
+//! What the front desk does: booking for a client, and saying who came.
+
+use openmind_contract::bookings::{
+    BookForClient, BookingCancelled, BookingMade, CheckIn, ForgiveBooking, MarkNoShow, UndoCheckIn,
+    UsePass, WhenFull,
+};
+use openmind_contract::me::Done;
+use openmind_contract::problem::ProblemCode;
+use openmind_core::access::{ApiScope, Need};
+use openmind_core::booking::policy::MissedRule;
+use openmind_core::booking::{
+    AskedBy, BookingAsk, BookingEvent, BookingState, Ended, IfFull, PayWish, Uses, can_check_in,
+};
+use openmind_core::id::{Booking, Id, Studio};
+use openmind_core::merchant::MerchantState;
+use openmind_core::pass::{Wish, choose};
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::bookings::{BookingRow, BookingSource, PaidWith};
+
+use super::cancel::found;
+use super::client::{made, wish};
+use super::settle::is_settled;
+use super::{Guest, Place, book, end, leads_it, sees_who_comes, step, waitlist, works_the_desk};
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::passes;
+
+/// While the old system still runs the studio, its bookings are only followed.
+fn check_ours(place: &Place) -> Result<(), Stop> {
+    match place.state {
+        MerchantState::Shadow => Err(ProblemCode::NotLive.into()),
+        MerchantState::Setup | MerchantState::Live | MerchantState::Paused => Ok(()),
+    }
+}
+
+/// A booking in this studio, with its session.
+fn here(
+    id: &Id<Booking>,
+    studio: &Id<Studio>,
+    repos: &dyn Repos,
+) -> Result<(BookingRow, Place), Stop> {
+    let row = found(id, repos)?;
+    let place = Place::in_studio(&row.session, studio, repos)?;
+    check_ours(&place)?;
+    Ok((row, place))
+}
+
+impl Command for BookForClient {
+    type Done = BookingMade;
+    const FACTS: Facts = Facts {
+        name: "book_for_client",
+        path: "/api/v1/desk/book",
+        title: "Book for a client",
+        description: "Books a place for a client, also shortly after the start. It takes the visit from a pass of theirs. Without one they pay at the desk.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::BookForPeople),
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            session_id: Id::example(1),
+            person_id: Id::example(1),
+            attendance: None,
+            pass_id: None,
+            pays_at_desk: false,
+            when_full: WhenFull::Refuse,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        works_the_desk(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingMade, Stop> {
+        let place = Place::in_studio(&self.session_id, &self.studio_id, repos)?;
+        check_ours(&place)?;
+        let wish = BookingAsk {
+            by: AskedBy::Staff,
+            mode: self.attendance.unwrap_or(place.usual_mode()),
+            pay: if self.pays_at_desk {
+                PayWish::AtDesk
+            } else {
+                wish(self.pass_id.as_ref())
+            },
+            if_full: match self.when_full {
+                WhenFull::Refuse => IfFull::Refuse,
+                WhenFull::Wait => IfFull::Wait,
+                WhenFull::AddPlace => IfFull::AddPlace,
+            },
+        };
+        let guest = Guest {
+            person: &self.person_id,
+            source: BookingSource::Staff,
+        };
+        Ok(made(book(&place, &guest, &wish, repos, ask)?))
+    }
+}
+
+impl Command for CheckIn {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "check_in",
+        path: "/api/v1/desk/check-in",
+        title: "Check in",
+        description: "Notes that someone came. Instructors can do it for their own sessions. It is possible from twelve hours before the start.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::BookForPeople),
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            booking_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        sees_who_comes(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let (row, place) = here(&self.booking_id, &self.studio_id, repos)?;
+        leads_it(&place, ask)?;
+        if !can_check_in(&place.facts(), ask.now) {
+            return Err(ProblemCode::NotOpen.into());
+        }
+        if row.state != BookingState::Attended {
+            step(row, BookingEvent::CheckedIn, None, repos, ask)?;
+        }
+        Ok(Done {})
+    }
+}
+
+impl Command for UndoCheckIn {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "undo_check_in",
+        path: "/api/v1/desk/undo-check-in",
+        title: "Undo a check-in",
+        description: "Takes a check-in back, up to a day after the end.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::BookForPeople),
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            booking_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        sees_who_comes(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let (row, place) = here(&self.booking_id, &self.studio_id, repos)?;
+        leads_it(&place, ask)?;
+        if is_settled(&place, repos)? {
+            return Err(ProblemCode::NotOpen.into());
+        }
+        step(row, BookingEvent::CheckInUndone, None, repos, ask)?;
+        Ok(Done {})
+    }
+}
+
+impl Command for MarkNoShow {
+    type Done = BookingCancelled;
+    const FACTS: Facts = Facts {
+        name: "mark_no_show",
+        path: "/api/v1/desk/no-show",
+        title: "Mark as missing",
+        description: "Notes that someone did not come. The studio's rules say whether the visit is used up. A day after the end it happens by itself to whoever was not checked in.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::BookForPeople),
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            booking_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        sees_who_comes(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingCancelled, Stop> {
+        let (row, place) = here(&self.booking_id, &self.studio_id, repos)?;
+        leads_it(&place, ask)?;
+        if ask.now < place.session.slot.starts_at || is_settled(&place, repos)? {
+            return Err(ProblemCode::NotOpen.into());
+        }
+        let ended = Ended {
+            event: BookingEvent::NotSeen,
+            uses: match place.rules.booking.no_show {
+                MissedRule::KeepUse | MissedRule::DoNotMark => Uses::Keep,
+                MissedRule::GiveBack => Uses::GiveBack,
+            },
+        };
+        let over = end(row, ended, repos, ask)?;
+        Ok(BookingCancelled {
+            state: over.row.state,
+            visit_returned: over.returned,
+        })
+    }
+}
+
+impl Command for ForgiveBooking {
+    type Done = BookingCancelled;
+    const FACTS: Facts = Facts {
+        name: "forgive_booking",
+        path: "/api/v1/desk/forgive",
+        title: "Let it pass",
+        description: "Lets a late cancel or a missed visit pass. The visit goes back to the pass it came from.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::BookForPeople),
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            booking_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        works_the_desk(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingCancelled, Stop> {
+        let (row, place) = here(&self.booking_id, &self.studio_id, repos)?;
+        if row.state == BookingState::LateCancelled || is_settled(&place, repos)? {
+            passes::not_earned(&row.id, &place, repos, ask)?;
+        }
+        let ended = Ended {
+            event: BookingEvent::Forgiven,
+            uses: Uses::GiveBack,
+        };
+        let over = end(row, ended, repos, ask)?;
+        waitlist::fill(&place, repos, ask)?;
+        Ok(BookingCancelled {
+            state: over.row.state,
+            visit_returned: over.returned,
+        })
+    }
+}
+
+fn is_paid(row: &BookingRow, repos: &dyn Repos) -> Result<bool, Stop> {
+    let roster = repos.bookings().roster(&row.session)?;
+    let line = roster.into_iter().find(|line| line.booking.id == row.id);
+    Ok(line.is_none_or(|line| line.payment != PaidWith::Nothing))
+}
+
+impl Command for UsePass {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "use_pass",
+        path: "/api/v1/desk/use-pass",
+        title: "Pay with a pass",
+        description: "Takes the visit of a booking that is still to be paid from a pass of the client.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::BookForPeople),
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            booking_id: Id::example(1),
+            pass_id: None,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        works_the_desk(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let (row, place) = here(&self.booking_id, &self.studio_id, repos)?;
+        let has_place = matches!(
+            row.state,
+            BookingState::Booked | BookingState::Attended | BookingState::NoShow
+        );
+        if !has_place || is_paid(&row, repos)? {
+            return Err(ProblemCode::NotOpen.into());
+        }
+        let session = place.facts();
+        let held = repos.passes().of(&row.person)?.into_iter();
+        let held: Vec<_> = held.map(|pass| pass.facts).collect();
+        let wish = self.pass_id.clone().map_or(Wish::Best, Wish::This);
+        let used = choose(&held, &session.cover, session.uses, &wish)
+            .map_err(|_| ProblemCode::NoUsablePass)?;
+        passes::take(&used, &row.id, repos, ask)?;
+        if is_settled(&place, repos)? {
+            passes::earned(&row.id, &place, repos, ask)?;
+        }
+        Ok(Done {})
+    }
+}
