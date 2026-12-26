@@ -253,7 +253,6 @@ fn unused_visits_move_on_up_to_the_limit() {
 
 prop_compose! {
     fn any_pass()(
-        number in 0_u8..20,
         uses in 0_u32..5,
         value in 0_i64..50_000,
         service in prop::option::of(1_u8..3),
@@ -268,14 +267,17 @@ prop_compose! {
                 from: date(2027, 1, from),
                 until: Some(date(2027, 1, from.saturating_add(length))),
             },
-            ..pack(number)
+            ..pack(0)
         }
     }
 }
 
 #[test]
 fn a_chosen_pass_always_fits_and_never_goes_below_zero() {
-    proptest!(|(passes in prop::collection::vec(any_pass(), 0..8), day in 1_i8..31, uses in 1_u16..4)| {
+    proptest!(|(mut passes in prop::collection::vec(any_pass(), 0..8), day in 1_i8..31, uses in 1_u16..4)| {
+        for (number, pass) in (0_u8..).zip(&mut passes) {
+            pass.id = Id::example(number);
+        }
         let session = session(date(2027, 1, day));
         let uses = NonZeroU16::new(uses).unwrap();
         let fits = |pass: &PassFacts| pass.covers[0].covers(&session)
