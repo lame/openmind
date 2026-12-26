@@ -216,7 +216,7 @@ fn a_time_that_the_clock_skips_or_shows_twice_is_not_offered() {
     };
     let long = FreeTimeFacts {
         minutes: 120,
-        ..facts(vec![short])
+        ..facts(vec![short.clone()])
     };
     let march = |day| {
         let mut long = long.clone();
@@ -224,6 +224,15 @@ fn a_time_that_the_clock_skips_or_shows_twice_is_not_offered() {
         free_times(&long, on(date(2027, 3, day)), at(NOW)).len()
     };
     assert_eq!([march(13), march(14)], [2, 1]);
+    // Here the clock skips midnight, and the last hour still ends when the day does.
+    let mut evening = facts(vec![StaffTimes {
+        open: every_day(hours(22, 0)),
+        ..short
+    }]);
+    evening.zone = "America/Santiago".parse().unwrap();
+    evening.staff[0].rules.days_ahead = 365;
+    let last = free_times(&evening, on(date(2027, 9, 4)), at(NOW));
+    assert_eq!(last.len(), 2);
 }
 
 #[test]

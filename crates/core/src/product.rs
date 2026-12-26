@@ -254,12 +254,14 @@ impl Coverage {
         self.service.is_some() || self.tag.is_some() || self.option.is_some()
     }
 
-    /// Whether the other one lets into at least the same sessions.
+    /// Whether the other one lets into at least the same sessions. A line that names nothing is no
+    /// wider than one that may name a private service.
     pub fn is_within(&self, wider: &Self) -> bool {
         fn fits<T: PartialEq>(narrow: Option<&T>, wide: Option<&T>) -> bool {
             wide.is_none() || narrow == wide
         }
-        fits(self.service.as_ref(), wider.service.as_ref())
+        (wider.names_something() || !self.names_something())
+            && fits(self.service.as_ref(), wider.service.as_ref())
             && fits(self.tag.as_ref(), wider.tag.as_ref())
             && fits(self.option.as_ref(), wider.option.as_ref())
             && fits(self.studio.as_ref(), wider.studio.as_ref())
@@ -512,9 +514,16 @@ mod tests {
             service: Some(Id::example(1)),
             ..studio.clone()
         };
+        let service = Coverage {
+            studio: None,
+            ..both.clone()
+        };
         for (narrow, wide, within) in [
-            (&both, &studio, true),
-            (&both, &any, true),
+            // It may name a private service, which the wider ones never pay for.
+            (&both, &studio, false),
+            (&both, &any, false),
+            (&both, &service, true),
+            (&studio, &any, true),
             (&both, &both, true),
             (&studio, &both, false),
             (&any, &studio, false),

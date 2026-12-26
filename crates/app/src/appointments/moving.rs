@@ -4,7 +4,7 @@ use openmind_contract::appointments::{MoveAppointment, MoveAppointmentForClient}
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::appointment::HeldAt;
+use openmind_core::appointment::{HeldAt, Way};
 use openmind_core::booking::BookingState;
 use openmind_core::id::{Id, Person};
 use openmind_core::schedule::{SessionState, Slot};
@@ -30,6 +30,7 @@ fn coming(row: &BookingRow, repos: &dyn Repos) -> Result<(Place, OptionRow), Sto
     if row.state != BookingState::Booked || place.session.state != SessionState::Open {
         return Err(ProblemCode::NotOpen.into());
     }
+    let option = as_booked(option, &place.session);
     Ok((place, option))
 }
 
@@ -39,12 +40,21 @@ fn instructor<'a>(named: Option<&'a Id<Person>>, place: &'a Place) -> Result<&'a
     named.or(now).ok_or_else(|| ProblemCode::NotFound.into())
 }
 
-/// It stays where it was booked to be, whatever the option says by now.
-fn held_at(session: &SessionRow) -> HeldAt {
-    if session.staging.capacity > 0 {
+/// The option for a session that is moved. It stays at the studio or online, as it was booked,
+/// whatever the option says by now.
+fn as_booked(option: OptionRow, session: &SessionRow) -> OptionRow {
+    let held_at = if session.staging.capacity > 0 {
         HeldAt::Studio
     } else {
         HeldAt::Online
+    };
+    if held_at == option.held_at {
+        return option;
+    }
+    OptionRow {
+        held_at,
+        rooms: session.staging.room.clone().into_iter().collect(),
+        ..option
     }
 }
 
@@ -123,6 +133,9 @@ impl Command for MoveAppointment {
         if ask.now > place.rules.booking.cancel_until(old.slot.starts_at) {
             return Err(ProblemCode::BookingClosed.into());
         }
+        if option.way == Way::StaffOnly {
+            return Err(ProblemCode::NotAllowed.into());
+        }
         check_shown(self.instructor_id.as_ref(), repos)?;
         let with = instructor(self.instructor_id.as_ref(), &place)?;
         if old.slot.starts_at == self.starts_at && old.staging.instructor.as_ref() == Some(with) {
@@ -138,7 +151,7 @@ impl Command for MoveAppointment {
         let time = pick(&search, self.starts_at, repos, ask.now)?;
         let new = SessionRow {
             slot: time.slot,
-            staging: staging(held_at(old), time.staff, time.room),
+            staging: staging(option.held_at, time.staff, time.room),
             ..old.clone()
         };
         move_to(new, &row, &place, repos, ask)
@@ -193,7 +206,7 @@ impl Command for MoveAppointmentForClient {
         };
         let new = SessionRow {
             slot: Slot::at(&place.studio.time_zone, self.starts_at, option.minutes),
-            staging: staging(held_at(&place.session), with.clone(), None),
+            staging: staging(option.held_at, with.clone(), None),
             ..place.session.clone()
         };
         if new.slot.ends_at <= ask.now {

@@ -13,7 +13,7 @@ use openmind_contract::instructors::SetInstructor;
 use openmind_contract::problem::Param;
 use openmind_contract::schedule::{CreateSeries, Repeats};
 use openmind_contract::services::{ArchiveService, CreateService, ServiceCreated};
-use openmind_core::appointment::{NewClients, PaidWhen, TimeRules, Way};
+use openmind_core::appointment::{HeldAt, NewClients, PaidWhen, TimeRules, Way};
 use openmind_core::booking::BookingState;
 use openmind_core::id::{AppointmentOption, Booking, Person, Studio as StudioKind};
 use openmind_core::schedule::Day;
@@ -581,6 +581,37 @@ fn a_client_moves_what_staff_booked_though_the_instructor_takes_nobody_new() {
     let made: BookingMade = read(private.desk.act(CY, &private.for_client(EVE, NINE)));
     let moved = private.desk.act(EVE, &to(&made.booking_id, ELEVEN));
     assert!(moved.is_ok());
+    let staff_only = OptionPlan {
+        way: Way::StaffOnly,
+        ..private.plan.clone()
+    };
+    assert!(private.change(staff_only).is_ok());
+    let refused = private.desk.act(EVE, &to(&made.booking_id, NINE));
+    assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
+}
+
+#[test]
+fn what_was_booked_at_the_studio_keeps_a_room_when_it_moves() {
+    let private = Private::open();
+    private.desk.give_pass(EVE, 5);
+    let made: BookingMade = read(private.book(EVE, NINE));
+    let studio = &private.desk.classes.office.studio;
+    studio.script("UPDATE services SET delivery = 'hybrid'");
+    let online = OptionPlan {
+        held_at: HeldAt::Online,
+        room_ids: Vec::new(),
+        ..private.plan.clone()
+    };
+    assert!(private.change(online).is_ok());
+    let moved = private.desk.act(EVE, &to(&made.booking_id, ELEVEN));
+    assert!(moved.is_ok());
+    let sql = "SELECT room_id FROM sessions WHERE appointment_option_id IS NOT NULL
+               AND capacity = 1";
+    let rooms = studio
+        .store
+        .0
+        .transact(|tx| tx.rows(sql, &[], |row| row.maybe_text("room_id")));
+    assert!(matches!(rooms.as_deref(), Ok([Some(_)])));
 }
 
 #[test]

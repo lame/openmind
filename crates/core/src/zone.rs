@@ -52,6 +52,13 @@ impl Zone {
             .to_ambiguous_timestamp(day.to_datetime(Time::midnight()));
         midnight.compatible().ok()
     }
+
+    /// When this clock is past a time of a day. A skipped time is over as soon as the clock jumps
+    /// over it, and one that is shown twice only after the second.
+    pub fn end_at(&self, day: Date, time: Time) -> Option<Timestamp> {
+        let end = self.0.to_ambiguous_timestamp(day.to_datetime(time));
+        end.later().ok()
+    }
 }
 
 /// What a clock on the studio's wall shows: a day and a time.

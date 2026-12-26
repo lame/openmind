@@ -205,7 +205,6 @@ pub fn find(
     let span = Span::read(days, search.studio, repos)?;
     let mut staff = Vec::new();
     let people = staff_here(search, repos)?;
-    let stays = people.iter().any(|person| search.stays_with(person));
     for person in people {
         staff.push(staff_times(&person, search, &span, repos, now)?);
     }
@@ -217,12 +216,7 @@ pub fn find(
     let facts = FreeTimeFacts {
         minutes: search.option.minutes,
         around: search.option.around,
-        // A move needs no new yes.
-        way: if stays {
-            Way::AtOnce
-        } else {
-            search.option.way
-        },
+        way: search.option.way,
         staff,
         rooms: if search.option.rooms.is_empty() {
             RoomNeed::None

@@ -1,9 +1,10 @@
 //! When someone can be booked: the hours of a usual week, and the days that differ.
 
-use jiff::ToSpan;
 use jiff::civil::{Date, Time};
+use jiff::{Timestamp, ToSpan};
 
 use crate::schedule::Day;
+use crate::zone::Zone;
 
 const DAY: u16 = 24 * 60;
 
@@ -44,13 +45,14 @@ impl Hours {
         clock(self.until)
     }
 
-    /// Whether something that begins in these hours on `day` is over when they are, by the clock at
-    /// its end.
-    pub(super) fn hold(self, day: Date, end: (Date, Time)) -> bool {
-        let (end_day, time) = end;
-        let minute = minute(time).unwrap_or(DAY);
-        end_day == day && minute <= self.until
-            || self.until == DAY && minute == 0 && end_day == day.saturating_add(1.days())
+    /// The moment they are over on a day. It is no plain sum when the clock changes.
+    pub(super) fn end_on(self, day: Date, zone: &Zone) -> Option<Timestamp> {
+        let day = if self.until == DAY {
+            day.saturating_add(1.days())
+        } else {
+            day
+        };
+        zone.end_at(day, self.until())
     }
 
     /// Every start that leaves enough time, from the beginning of these hours on.
