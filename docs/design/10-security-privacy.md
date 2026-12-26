@@ -17,8 +17,9 @@
 | A bad package | Lock files, few dependencies, `cargo deny` and `npm audit` in CI, install scripts off, signed releases |
 | Our Stripe platform key is stolen or misused | Only the payment relay has it. It has no public address except signed events, does a closed list of calls, picks the account itself, writes each call down, and alerts on unusual sums. The key can be replaced in minutes |
 | Someone else's page calls as the visitor | Only origins listed in `sites` can sign someone in, and the instance's own cookie counts for no other address (section 16) |
-| A bad script on the studio's website | It has a site session at most: a client's everyday actions on that site, for an hour at a time, or 12 where it can't be renewed. No saved card, form, address, export or staff route. It can see the visitor's classes, and it can show a false card form; only the site itself can prevent that (section 16) |
-| A visitor pays into somebody else's account | The box and the hosted page say whose account it is. Before a card is kept, the visitor types the buyer's email in the box, where no script of the site reaches, or is signed in on the hosted page as the buyer |
+| A bad script on the studio's website | It has a site session at most: a client's everyday actions on that site, for an hour at a time, or 12 where it can't be renewed. No form, address, export or staff route. A saved card only with a code that the visitor gets by email for that one order. It can see the visitor's classes, and it can show a false card form; only the site itself can prevent that (section 16) |
+| A bad script pays with a saved card by asking Stripe directly | A payment that began on a site can be confirmed only by our server, with the secret key (section 5) |
+| A visitor pays into somebody else's account | The box and the hosted page say whose account it is. Before a card is kept, the visitor types the buyer's email, or a code sent to it, in the box, where no script of the site reaches, or is signed in on the hosted page as the buyer |
 | A code typed on a website opens the account | A code asked for by a site opens only a session for that site. The email for the instance itself says where alone it may be typed |
 | An agent does too much | It has less power than its person, daily limits, previews, and approval by a person for serious steps (section 15) |
 | Text written by a stranger steers an agent | Client text is marked as untrusted in tool answers, and serious steps still need a person (section 15) |
@@ -34,7 +35,7 @@ Ryan asked for these ways on 2026-12-26: email and password, outside providers, 
 | Emailed code | one factor | Works for everyone from the first minute, with nothing to remember |
 | Email and password | one factor | At least 10 characters, no rules about signs, refused when it is a well-known one or only digits. Kept as Argon2id. A new password ends the other sessions, and stops every program and key that acts for the person |
 | Google, Apple and others | one factor | OpenID Connect, with a state, a nonce and PKCE. A provider is one row of data: address, keys, name. An address counts only if the provider says it is verified. Then it is the same person as before. Google vouches only for its own mailboxes: another address may have a new owner, so there the emailed code opens what is already here |
-| Passkey | **two factors** | The device checks the face, finger or PIN, and must say so. It belongs to one address: after a move to another domain, people add it again. We ask for no proof of the device's maker |
+| Passkey | **two factors** | The device checks the face, finger or PIN, and must say so. It belongs to one address: after a move to another domain, people add it again. We ask for no proof of the device's maker. We ask for a kind that a quantum computer cannot forge first, see "Cryptography" |
 | Authenticator app | the second factor | Six digits, each works once |
 | Recovery code | the second factor | Ten come with the first passkey or app, for a lost phone. Each works once |
 
@@ -51,6 +52,43 @@ Ryan asked for these ways on 2026-12-26: email and password, outside providers, 
 ## Keys
 
 Each instance has one 256-bit root secret, made at install and held as a Worker secret. Separate keys come from it by HKDF with a purpose: sealing, signed links, address hashes, backups. Sealed values carry a key number, so a new root can be brought in step by step: seal new values with the new key, reseal the old in a job, then drop the old. A purpose or key number that does not match fails to open. The installer prints a recovery sheet, because without the root secret a backup cannot be read. An owner who lost their email or passkey gets back in with the recovery sheet: for a self-hosted instance by setting a new `SETUP_CODE` in Cloudflare, which opens only the page that names a new owner email, and tells the other owners. For managed companies we keep an escrow copy, sealed to an offline key.
+
+## Cryptography
+
+Ryan decided on 2026-12-26 that all cryptography here follows post-quantum standards. Large quantum computers would break the usual pairs of keys (RSA and elliptic curves). They do not break ciphers, hashes and marks with 256-bit keys.
+
+**The standard for all we choose ourselves:**
+
+| For | We use | State |
+|---|---|---|
+| Sealing with our own key: backups, addresses, form answers, secrets of other services | XChaCha20-Poly1305, 256-bit key | in use |
+| Marks, signed links, keys made from the root | HMAC-SHA-256 and HKDF-SHA-256, 256-bit key | in use |
+| Tokens, sums of files and tables | SHA-256; tokens hold 256 random bits | in use |
+| Passwords | Argon2id | in use |
+| Passkeys | ML-DSA-87, 65 or 44 (FIPS 204, RFC 9964), when the device can | in use |
+| Sealing to a key whose other half is elsewhere, such as the escrow copy, and the tokens that the broker hands to an instance | ML-KEM-1024 (FIPS 203) with AES-256-GCM | when it is built |
+| Our signatures that others check: releases, support requests, events passed on by the relay, and what an instance asks of the push relay | ML-DSA-87 | when it is built |
+
+A backup needs no pair of keys, because the instance that seals it also opens it, each night, to prove that it can be restored. ML-KEM there would add a step and no strength.
+
+**What stays outside it,** because someone else sets the rule. Each changes when they do:
+
+| Part | What it uses | Why, and what it means |
+|---|---|---|
+| Passkeys of phones and computers that do not know ML-DSA | ES256, or RS256 on some Windows PCs | At the end of 2026 1Password says it makes ML-DSA passkeys, and we found no announcement for the ones built into Apple, Google and Windows devices. Refusing the older kinds would leave most people without a passkey. A passkey keeps its kind for life. For a better one on the same device, the person removes it and adds it again |
+| Signing in with Apple | ES256 | Apple takes our note to it only so. It lasts an hour |
+| Signing in with Google and Apple | their own signatures | We do not rely on them: the answer comes straight from the service over HTTPS |
+| Authenticator apps | HMAC-SHA-1 | The one kind that all apps know. A quantum computer gives no useful help against it; the six digits are the limit |
+| HTTPS, the exchange of keys | X25519 with ML-KEM-768, where both sides can | Cloudflare does this for every visitor with a browser that can. To Stripe, Google and others it does so if they can. It must not be required for calls out: a service that cannot would stop working |
+| HTTPS, the certificates | RSA or elliptic curves | Browsers trust no post-quantum certificates yet. This matters only once such a computer exists: what is recorded today stays closed wherever the exchange above was used |
+| Webhooks from Stripe and others | HMAC-SHA-256 | Theirs, and good |
+| Push messages and the app stores | whatever Apple and Google ask for | when it is built |
+
+An instance so has two pairs of keys: one to sign (ML-DSA) and one to be sealed for (ML-KEM). No one pair does both.
+
+The ML-DSA code is the `ml-dsa` crate, whose authors say that nobody independent has audited it yet. Only ML-DSA passkeys depend on it.
+
+`check-cryptography` refuses the usual names of the older kinds of key, and packages for them, anywhere else. It stops a slip; a reviewer still looks. A new exception goes into its list and into this table.
 
 ## Personal and health data
 

@@ -990,7 +990,7 @@ CREATE UNIQUE INDEX one_provider_payment ON payments (order_id)
   WHERE tender IN ('card','bank') AND state IN ('starting','needs_client','processing','cancelling','uncertain','succeeded');
 
 -- A try to charge a saved card while the person was not there. Any other payment by card is made in
--- a form.
+-- a form, or in the payment box of a site (box_payments).
 CREATE TABLE saved_card_payments (
   payment_id TEXT PRIMARY KEY REFERENCES payments,
   payment_method_id TEXT NOT NULL REFERENCES payment_methods
@@ -1684,21 +1684,26 @@ CREATE TABLE site_sessions (
 ) STRICT;
 CREATE INDEX site_sessions_person ON site_sessions (person_id);
 
--- A sign-in on a site that has begun. Apart from auth_challenges, so a code of one never fits the other.
+-- A sign-in on a site that has begun, or a code to use a saved card there. Apart from auth_challenges, so a code of one never fits the other.
 CREATE TABLE site_challenges (
   challenge_id TEXT PRIMARY KEY,
   site_id TEXT NOT NULL REFERENCES sites,
   origin TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('email_code','grant')),
+  kind TEXT NOT NULL CHECK (kind IN ('email_code','grant','saved_card')),
   subject_hash TEXT NOT NULL,               -- of the address; for a grant, of its code
-  person_id TEXT REFERENCES people,         -- a grant: who signed in on the hosted page
+  person_id TEXT REFERENCES people,         -- a grant: who signed in on the hosted page. A saved card: the buyer
+  order_id TEXT REFERENCES orders,          -- a saved card: the one order the code is for. Its newest row counts
+  opened_hash TEXT,                         -- a saved card: of the secret that the right code gave
   verifier_challenge TEXT,                  -- a grant: PKCE S256
   attempts_left INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   used_at INTEGER,
-  CHECK ((kind = 'grant') = (verifier_challenge IS NOT NULL AND person_id IS NOT NULL))
+  CHECK ((kind = 'grant') = (verifier_challenge IS NOT NULL)),
+  CHECK ((kind = 'saved_card') = (order_id IS NOT NULL)),
+  CHECK ((kind = 'email_code') = (person_id IS NULL))
 ) STRICT;
 CREATE INDEX site_challenges_expiry ON site_challenges (expires_at);
+CREATE INDEX site_challenges_order ON site_challenges (order_id) WHERE order_id IS NOT NULL;
 
 -- One row, written when the instance is made, only in a try-out studio (section 19). The program
 -- does not start if this and its settings differ.
@@ -1706,6 +1711,16 @@ CREATE TABLE try_out (
   one INTEGER PRIMARY KEY CHECK (one = 1),
   made_at INTEGER NOT NULL
 ) STRICT;
+
+-- What a payment in the box is made with, so that a lost request can be sent again just the same.
+CREATE TABLE box_payments (
+  payment_id TEXT PRIMARY KEY REFERENCES payments,
+  confirmation_token TEXT,                  -- Stripe's name for what was typed. Useless without our key
+  payment_method_id TEXT REFERENCES payment_methods, -- or a saved card
+  keeps_card INTEGER NOT NULL CHECK (keeps_card IN (0,1)),
+  network_hash TEXT NOT NULL,               -- of the box's call. Emptied after a day
+  CHECK ((confirmation_token IS NULL) <> (payment_method_id IS NULL))
+) STRICT, WITHOUT ROWID;
 
 -- Declined cards in the box, to be counted for a person and a network. Deleted after a day.
 CREATE TABLE card_declines (

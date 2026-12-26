@@ -4,7 +4,7 @@ The same signed release runs in both. A test suite runs against both set-ups bef
 
 ## What a release is
 
-`openmind-<version>.tar.gz`: the compiled Worker, the web app, migrations, a manifest (version, schema version, needed bindings, settings with descriptions) and a signature. It is built once, by CI, from a tag. Nobody who installs it needs Rust.
+`openmind-<version>.tar.gz`: the compiled Worker, the web app, migrations, a manifest (version, schema version, needed bindings, settings with descriptions) and a signature (ML-DSA-87, section 10). It is built once, by CI, from a tag. Nobody who installs it needs Rust.
 
 ## Self-hosted
 
@@ -70,7 +70,7 @@ An operation (create, upgrade, roll back, suspend, export, delete) is a list of 
 
 **Not paying:** reminders, then read-only after 21 days, then suspended after 60, with export open the whole time. Deletion only after 90 more days and three notices. Clients' bookings are never held hostage.
 
-**Our access:** operators see health and counts, not client data. To look inside, the owner makes a `support_access` row in their own instance, with an end time. The operator's request is signed by the control plane and names that row. The instance checks the signature, the row and the end time. The control plane cannot make the row. Everything done under it is logged on the company's own audit page.
+**Our access:** operators see health and counts, not client data. To look inside, the owner makes a `support_access` row in their own instance, with an end time. The operator's request is signed by the control plane (ML-DSA-87) and names that row. The instance checks the signature, the row and the end time. The control plane cannot make the row. Everything done under it is logged on the company's own audit page.
 
 ## Moving between them
 

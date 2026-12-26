@@ -57,10 +57,10 @@ An origin check only stops browsers. Any program can write any origin. So it nev
 | On the site, in its own design | Only on the instance's own pages |
 |---|---|
 | Schedule, prices, courses, instructors, free times | Password, passkey, authenticator, sign-in with Google or Apple |
-| Sign-in with an emailed code, for this site only | Saved cards: using, adding, removing |
+| Sign-in with an emailed code, for this site only | Saved cards: the list, adding, removing |
 | Booking, waitlist, moving, cancelling while it is free | Ending or freezing a membership |
 | Choosing what to buy, the order, its tax and total | Email, phone and home address; so also a private session at home |
-| Paying with a new card, Apple Pay or Google Pay, in the payment box | Reading and signing forms and waivers |
+| Paying in the payment box: a new card, Apple Pay, Google Pay, or a saved card with a fresh emailed code | Reading and signing forms and waivers |
 | The person's name, family, classes, passes and orders | Messages, export, erase, connected agents |
 | | Everything for staff |
 
@@ -70,9 +70,10 @@ An origin check only stops browsers. Any program can write any origin. So it nev
 - Book and cancel for them while the page is open. They get the usual email about each. A cancel that would cost a visit or a fee is possible only on the hosted page. A booking it makes can use up a visit if nobody notices in time; staff can give that back.
 - Show another price than the real one around the box. The box shows the true one.
 - **Put a false card form in place of ours.** No frame, ours or Stripe's, can prevent that. Only the site can, with few scripts and a Content-Security-Policy. This is also true of every other shop that takes cards in its page.
-- Ask the server for a sign-in code for the instance itself and beg the visitor to type it. So the two emails differ: one names the website, the other says that the code belongs only on `book.example.com`.
+- **Beg for the code of a saved card** in a false box, for an order of its own making. The email says in its first line what the code pays for and how much, and gift cards can't be paid that way. Who reads neither pays for something that lands in their own account, and the studio can refund it. The script also sees brand, last four digits and end of the saved cards then.
+- Ask the server for a sign-in code for the instance itself and beg the visitor to type it. So these emails differ: one names the website, the other says that the code belongs only on `book.example.com`.
 
-What it cannot do: use a saved card, read a form about someone's health, change an address, take over the account, or reach the office.
+What it cannot do: use a saved card without a code that the visitor types for that order, read a form about someone's health, change an address, take over the account, or reach the office.
 
 A studio that wants less on its site can turn off sign-in or payment for it. Then the site shows and links, and the hosted page does the rest.
 
@@ -113,14 +114,14 @@ The site sets a few things: colours, font size, corners, language. The messages 
 | What must the site's Content-Security-Policy allow? | The instance, in `connect-src` and `frame-src`, and in `script-src` if it loads the SDK from there. Not Stripe |
 | Who may frame the box? | Only the listed origins, by `frame-ancestors`. All other pages of the instance: nobody |
 | Could the visitor pay for somebody else without knowing? | The box names the account. If a card is kept, it also asks for the visitor's email and compares |
-| Can a hidden box take money with one click? | No. A card has to be typed in, and Apple Pay and Google Pay ask in a window of their own. That is why saved cards are not in it |
+| Can a hidden box take money with one click? | No. A card has to be typed in, and Apple Pay and Google Pay ask in a window of their own. A saved card needs a code from an email, typed each time |
 | The bank wants to check (3-D Secure) | It opens inside the box, which grows. If the bank's page does not work in a frame, the person goes on at the hosted page with the same order |
 | Messages between box and page | With the exact origin on both sides, checked both ways, and without personal data |
 | Does the studio have duties for its site? | Yes. Since 2025 the short card-industry questionnaire (SAQ A) asks a shop with an embedded form to confirm that its site is safe from script attacks **[check]** |
 
 Orders begin only after sign-in, at most five open ones for each person, and declined cards are counted (section 19). So the box is a poor tool for trying out stolen cards.
 
-**Saved cards** stay on the hosted page. A script that could charge a saved card could buy itself a gift card. For the same reason, a gift card is never paid with credit or another gift card on a site. Someone who has a pass books on the site without paying. Someone who wants to use a saved card presses "Pay with my saved card", confirms on the hosted page and comes back.
+**Saved cards** can be used in the box, after a fresh code by email each time (Ryan, 2026-12-26). The steps are in section 19. A gift card is never paid with a saved card, credit or another gift card on a site, because a bad script could send it to itself. That takes the hosted page. Someone who has a pass books on the site without paying at all.
 
 ## Sites made with a builder
 

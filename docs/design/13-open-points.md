@@ -13,7 +13,7 @@ None of these stops milestone 0. Each has a default that the plan uses until he 
 | Which networks after Instagram, Facebook and Google Business | TikTok, YouTube, Threads, then Pinterest and LinkedIn. X and Bluesky if a studio asks | M8 |
 | May an owner let an agent send or charge small amounts without asking each time | Yes, off by default, with daily limits the owner sets | M7 |
 | Sell video and online group classes inside the iPhone app | No. On the web only | M10 |
-| May a visitor pay with a saved card without leaving the studio's site | No. On the site: a new card, Apple Pay or Google Pay. A saved card takes one step to the hosted page, because a bad script on the site could use it (section 16) | M6 |
+| May a visitor pay with a saved card without leaving the studio's site | **Decided by Ryan, 2026-12-26: yes,** with a fresh emailed code typed in the payment box each time (section 19) | Done |
 | Signing a waiver on the studio's own site | No. A link to the hosted page, after paying. It is asked for after booking and stops nothing. If a studio may one day demand it before booking, its new clients have to leave the site for that step | M6 |
 | Our payment box, or Stripe's form directly in the site | Our box, with Stripe's form in it. It always shows the true price and terms. Stripe's form alone would give the site more freedom | M6 |
 
@@ -65,6 +65,7 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Stripe's approval of the platform; terms and sales tax on our invoice | Managed studios paste a restricted key, as self-hosted ones do | M5 |
 | Stripe: creating webhook endpoints with a restricted key; that both keys of an account name it in the same place; the adapter, written from the types of Stripe's own library, against a real test account | The person pastes the webhook secret; the adapter is corrected | M3 |
 | Stripe's form in our frame in a studio's page: works without cookies across sites; Apple Pay and Google Pay there (Stripe's pages, by search, ask for `allow="payment"` and for both addresses to be registered, and Apple Pay needs Safari 17); the bank's check in a small frame | Stripe's form goes directly into the site, or the person pays on the hosted page | M6 |
+| Payments from a site: with `confirmation_method: manual` no browser can confirm one, not even with the client secret and the id of a saved card. Stripe's form without a PaymentIntent, its ConfirmationToken made in our frame, and `handleNextAction` there. Read in the notes of Stripe's own libraries, not tried | No saved cards in the box, and no intent with a customer on a site: memberships are then bought on the hosted page | M6, before the box |
 | Registering each origin for Apple Pay and Google Pay: whether a restricted key may, and whether Apple wants a file at the site's address | The box offers cards only on that site | M6 |
 | The renewal cookie of `book.` in Safari: 30 days, or 7 when `book.` points to another company's servers | People sign in again after a week | M6 |
 | Card-industry rules for a site that shows the box: which questionnaire, and what the studio must confirm about scripts | The hosted page is advised for studios that cannot confirm it | M6 |
@@ -75,6 +76,8 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Workers Cache works inside a namespace | The front door caches | M0 spike |
 | The wasm Worker starts fast enough on Cloudflare | Split the edge part from the object into two Workers | M0 spike |
 | A wait of about two seconds for the nightly backup of 100 MB. Measured on our own machine: 4 to 5 seconds for 223 MB. Not yet at Cloudflare | Read in pages, with changed rows read again | The first real instance |
+| ML-DSA passkeys of a real password manager or phone. Tried with the test device in Chromium 159 only; that the built-in ones of Apple, Google and Windows do not make them yet comes from articles, not from the makers | They keep getting the older kinds | When such a device is at hand |
+| Node checks ML-DSA signatures from version 24.7, read in a summary of its release notes. The installer would need it | The installer brings its own check | M12 |
 | Assistants in use support the newest MCP version and metadata-document clients | The version before, and clients registered by an admin | M1 |
 | Apple: in-person classes by card; online group classes and recorded video need in-app purchase; links out allowed in the US | `sale_route` data changes | M9 |
 | Apple and Google: one app for many studios, with a studio picker | Branded apps come sooner | M9 |

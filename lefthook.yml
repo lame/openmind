@@ -9,6 +9,8 @@ pre-commit:
       run: npx --no-install biome format .
     - name: private data
       run: node tools/gates/check-private.ts
+    - name: cryptography
+      run: node tools/gates/check-cryptography.ts
     - name: lint exceptions
       run: node tools/gates/check-exceptions.ts
     - name: secrets

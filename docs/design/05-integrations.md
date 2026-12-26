@@ -48,8 +48,8 @@ This is Stripe Connect with *direct charges*: the sale is made on the studio's a
 - No share of cash, checks, "paid elsewhere", or spending a gift card or credit (it was taken when that was bought). None in `shadow`, because nothing is sold there.
 - The studio sees the share on each payment, in the books (`platform_fees`) and in the month's report.
 - The platform key opens every connected account. So it is only in the payment relay, a Worker of its own with no public address, and each call is written down with its instance. The relay stores no person and no card.
-- Stripe sends events for all accounts to one address of the relay, which passes each to its instance. The relay checks Stripe's signature and signs the forwarded event with the control plane's key, which the instance knows from its release settings. As always, the instance then reads the truth.
-- The checkout page, and the payment box on a studio's site (section 16), get our public key and the studio's account id from `GET /checkout/card-form`, together with the secret.
+- Stripe sends events for all accounts to one address of the relay, which passes each to its instance. The relay checks Stripe's signature and signs the forwarded event with the control plane's key (ML-DSA-87, section 10), which the instance knows from its release settings. As always, the instance then reads the truth.
+- The checkout page gets our public key and the studio's account id from `GET /checkout/card-form`, together with the secret.
 - If a studio disconnects us in its Stripe dashboard, the connection becomes `needs_sign_in`, card sales pause with a clear message, billing waits, and the owner is told at once.
 
 By its price page, Stripe charges the platform nothing extra when Stripe sets the processing price with the studio ("Stripe handles pricing"), and otherwise $2 a month for each account and 0.25% + 25 cents a payout. We use the first. That it can be combined with an application fee on direct charges is a **[check]** in M0 (section 13).
@@ -73,6 +73,17 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 5. In one transaction: payment succeeded, order paid, lines fulfilled, passes given, booking confirmed, journal posted, receipt queued.
 
 **One effect follows a payment until it is over.** Each time, `FollowPayment` asks for what is needed next: start it, look at it, look for it, or cancel it. So a crash, a lost answer and a webhook that never comes are all mended in the same way. While we do not know what became of a request, it asks again after 10 seconds. While it is the turn of the person or of a bank, it asks after 2 minutes. Each wait is twice as long as the last, up to an hour. A webhook and a person who leaves add one more look at once.
+
+**In the payment box on a studio's site** *(M6, section 19)* the same runs in another order, because a bad script there could get hold of the client secret. With that and the public key, a browser may confirm an ordinary PaymentIntent, also with a card saved before, and nobody asks us. So there is nothing at Stripe that a browser could confirm:
+
+1. `StartCheckout` from a site writes the order alone. No payment and no PaymentIntent.
+2. The box shows Stripe's form without a PaymentIntent. When the visitor presses "Pay", Stripe's script turns what was typed into a ConfirmationToken. For a saved card there is none, but the secret of the code.
+3. `PayInBox` (one transaction): writes the payment in `starting`, what it is paid with (`box_payments`), and `FollowPayment`. So `one_open_payment` stops a second press, or a saved card and a new one at once.
+4. The effect makes the PaymentIntent and confirms it in one request with our secret key: `confirmation_method: manual`, never `off_session`, the idempotency key from the payment id. By Stripe's own description, with `manual` every attempt has to be made with the secret key. Before that, the token is read at Stripe. One that names a card already kept for someone, and not a card just typed, is refused, so it is no way around the code. The rest is **[check]** with a real account.
+5. If the bank wants to check, the box gets the client secret for that alone (`handleNextAction`). Then we confirm once more, with our key.
+6. Declined: that payment is cancelled at Stripe, read back, and `failed`. The next press is a new payment with the next `attempt`.
+
+A lost answer, a crash or a closed tab is mended by `FollowPayment` as above: same request with the same key, or a look at Stripe. In the port this is `PayHow::Here { with: Typed(token) | Saved(method), keep, customer }`. A test holds that the adapter sends `manual` for it, and the fake Stripe refuses a browser that tries to confirm.
 
 **When things go wrong**
 
@@ -113,7 +124,7 @@ Delivery news: Cloudflare Email reports through a queue subscription for each se
 
 An iPhone or Android app can only be sent pushes with the app owner's keys. There is one Openmind app in the stores, so the keys are ours, and a self-hosted instance cannot have them. So we run a small **relay**, also free for self-hosters:
 
-- The instance registers once and signs each request with its own key pair.
+- The instance registers once and signs each request with its own key pair (ML-DSA-87, section 10).
 - The phone gives its push token to the relay and gets back a random handle. The instance only knows the handle, bound to that instance.
 - By default the push says only "You have a message from <studio name>", and the app fetches the text from the instance. The relay stores tokens and daily counts, not messages.
 - A company with its own branded app uses its own keys through a direct adapter.
@@ -124,7 +135,7 @@ Writes only in a calendar the app creates. Each event has a hash of its content,
 
 Sign-in: Google wants a registered app. The managed service uses ours through the **broker**. A self-hoster can use the broker, or their own Google app.
 
-**The broker** holds the client secrets of our Google and Meta apps. It runs the sign-in and hands the tokens to the instance, sealed with the instance's public key. It refreshes on request and keeps no tokens. Whether each provider's terms allow this for self-hosted instances is a **[check]**. If not, self-hosters register their own app, with a guide.
+**The broker** holds the client secrets of our Google and Meta apps. It runs the sign-in and hands the tokens to the instance, sealed with the instance's public key for sealing (ML-KEM-1024, section 10). It refreshes on request and keeps no tokens. Whether each provider's terms allow this for self-hosted instances is a **[check]**. If not, self-hosters register their own app, with a guide.
 
 ## Instagram, Facebook and other networks → `SocialChannel`
 
