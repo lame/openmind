@@ -41,6 +41,31 @@ impl Form {
         text.to_owned()
     }
 
+    /// A text of several lines, which may be empty.
+    pub fn lines(&mut self, field: &'static str, typed: &str, longest: usize) -> String {
+        let lines: Vec<_> = typed.lines().map(str::trim_end).collect();
+        let text = lines.join("\n").trim().to_owned();
+        if text.chars().count() > longest {
+            self.0.push((field, FieldCode::TooLong));
+        }
+        let fits = lines.iter().all(|line| !line.contains(char::is_control));
+        self.check(field, fits);
+        text
+    }
+
+    pub fn must_be_there(&mut self, field: &'static str, text: &str) {
+        if text.is_empty() {
+            self.0.push((field, FieldCode::Missing));
+        }
+    }
+
+    /// A page on the web, or nothing. Only `https`, so a link never runs a script.
+    pub fn web_address(&mut self, field: &'static str, typed: Option<&str>) -> Option<String> {
+        let text = typed.map(str::trim).filter(|text| !text.is_empty())?;
+        self.check(field, is_web_address(text));
+        Some(text.to_owned())
+    }
+
     /// Something with a form of its own, such as an address or a language. After
     /// [`Self::finish`] has passed, the answer is never a refusal.
     pub fn read<T: FromStr>(&mut self, field: &'static str, typed: &str) -> Result<T, Refusal> {
@@ -82,4 +107,18 @@ impl Form {
             Err(Refusal::fields(&self.0))
         }
     }
+}
+
+const LONGEST_ADDRESS: usize = 500;
+
+fn is_web_address(text: &str) -> bool {
+    let Some(rest) = text.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let fits = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '.' | ':');
+    text.len() <= LONGEST_ADDRESS
+        && !text.contains(|letter: char| letter.is_whitespace() || letter.is_control())
+        && host.contains('.')
+        && host.chars().all(fits)
 }

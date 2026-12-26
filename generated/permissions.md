@@ -63,3 +63,27 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_service` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `change_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `archive_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `marketing_calendar` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `list_networks` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `list_channels` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_channel` | Draft | `Can(MarketingEdit, Company)` | Draft | OwnPages |
+| `change_channel` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `set_posting_times` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `archive_channel` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `list_marketing_plans` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_marketing_plan` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `change_marketing_plan` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `archive_marketing_plan` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `list_ideas` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_idea` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `change_idea` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `archive_idea` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `list_posts` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_posts` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `change_post` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `ask_post_approval` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `approve_post` | ReachesPeople | `CanSomewhere(MarketingApprove)` | Publish | OwnPages |
+| `send_post_back` | Draft | `CanSomewhere(MarketingApprove)` | Draft | OwnPages |
+| `move_post` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
+| `cancel_post` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `mark_posted` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |

@@ -1247,64 +1247,70 @@ CREATE TABLE calendar_links (
 ) STRICT, WITHOUT ROWID;
 
 ---------------------------------------------------------------- marketing hub (section 14)
--- An idea or a planned piece of content. It becomes one post for each channel it goes to.
-CREATE TABLE content_items (
-  content_item_id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  stage TEXT NOT NULL CHECK (stage IN ('idea','drafting','ready','scheduled','done','dropped')),
-  base_json TEXT NOT NULL,                  -- ContentBase: text by locale, media, link
-  about_kind TEXT CHECK (about_kind IN ('session','course_run','product','video','page','studio')),
-  about_id TEXT,
-  plan_id TEXT REFERENCES marketing_plans,
-  owner_id TEXT REFERENCES people,
-  made_by TEXT NOT NULL CHECK (made_by IN ('person','agent','recipe')),
-  created_at INTEGER NOT NULL,
+-- A page or profile at a network. Until the network lets us post, a person does it by hand.
+CREATE TABLE channels (
+  channel_id TEXT PRIMARY KEY,
+  network TEXT NOT NULL CHECK (network IN ('instagram','facebook','google_business','tiktok','youtube','threads','pinterest','linkedin')),
+  name TEXT NOT NULL,
+  link TEXT,                                -- its public page
+  studio_id TEXT REFERENCES studios,        -- NULL: the whole company. Its clock is the studio's, or the company's
+  archived_at INTEGER,
   version INTEGER NOT NULL
 ) STRICT;
+
+-- The weekly times of a channel. "Next free time" takes the first one that no other post has.
+CREATE TABLE posting_times (
+  channel_id TEXT NOT NULL REFERENCES channels,
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6), -- 0 is Monday
+  local_time TEXT NOT NULL,                 -- 09:30
+  PRIMARY KEY (channel_id, weekday, local_time)
+) STRICT, WITHOUT ROWID;
 
 -- "January launch": posts, emails, pages and offers with one goal, one budget of dates and one result.
 CREATE TABLE marketing_plans (
   plan_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  goal_json TEXT NOT NULL,                  -- PlanGoal: a measure and a target
-  tag TEXT NOT NULL UNIQUE,                 -- the campaign name in every link
+  tag TEXT NOT NULL UNIQUE,                 -- the campaign name in every link; never changes
+  goal_json TEXT,                           -- PlanGoal: a measure and a target
   from_on TEXT NOT NULL,
   until_on TEXT NOT NULL,
-  studio_id TEXT REFERENCES studios,
-  archived_at INTEGER
+  archived_at INTEGER,
+  version INTEGER NOT NULL
+) STRICT;
+
+-- A thought worth keeping. It becomes a post for each channel it goes to.
+CREATE TABLE ideas (
+  idea_id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  note TEXT NOT NULL,
+  plan_id TEXT REFERENCES marketing_plans,
+  author_id TEXT NOT NULL REFERENCES people,
+  created_at INTEGER NOT NULL,
+  archived_at INTEGER,
+  version INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE social_posts (
   social_post_id TEXT PRIMARY KEY,
-  content_item_id TEXT NOT NULL REFERENCES content_items,
-  connection_id TEXT NOT NULL REFERENCES connections,
-  kind TEXT NOT NULL CHECK (kind IN ('text','image','carousel','reel','story','video','offer','event')),
-  body_json TEXT NOT NULL,                  -- PostBody for this channel: text, media with alt text, link, first comment
-  state TEXT NOT NULL CHECK (state IN ('draft','waiting_approval','queued','scheduled','publishing','published','failed','uncertain','cancelled')),
-  publish_at INTEGER,
-  slot_id TEXT REFERENCES posting_slots,
-  approved_by TEXT REFERENCES people,
-  approved_hash TEXT,                       -- hash of what was approved; an edit asks again
-  container_ref TEXT,                       -- Meta: prepared media, not yet public
-  provider_ref TEXT,
-  link TEXT,
-  short_code TEXT UNIQUE,
+  channel_id TEXT NOT NULL REFERENCES channels,
+  idea_id TEXT REFERENCES ideas,
+  plan_id TEXT REFERENCES marketing_plans,
+  kind TEXT NOT NULL CHECK (kind IN ('text','image','carousel','reel','story','video')),
+  body_json TEXT NOT NULL,                  -- PostBody: title, text, first comment
+  state TEXT NOT NULL CHECK (state IN ('draft','waiting_approval','scheduled','reminded','publishing','published','failed','uncertain','cancelled')),
+  publish_at INTEGER,                       -- before approval, the time that is asked for
+  author_id TEXT NOT NULL REFERENCES people,
+  approved_by TEXT REFERENCES people,       -- cleared when the words change, so it asks again
+  approver_note TEXT,                       -- why it was sent back
+  published_at INTEGER,
+  link TEXT,                                -- where it stands
+  created_at INTEGER NOT NULL,
   version INTEGER NOT NULL,
-  CHECK (state NOT IN ('queued','scheduled') OR publish_at IS NOT NULL)
+  CHECK (state NOT IN ('scheduled','reminded') OR (publish_at IS NOT NULL AND approved_by IS NOT NULL))
 ) STRICT;
 CREATE INDEX social_posts_time ON social_posts (publish_at);
-CREATE INDEX social_posts_item ON social_posts (content_item_id);
-
--- The weekly posting times of a channel. The queue fills the next free one.
-CREATE TABLE posting_slots (
-  slot_id TEXT PRIMARY KEY,
-  connection_id TEXT NOT NULL REFERENCES connections,
-  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
-  local_time TEXT NOT NULL,
-  time_zone TEXT NOT NULL,
-  paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0,1)),
-  UNIQUE (connection_id, weekday, local_time)
-) STRICT;
+CREATE INDEX social_posts_channel ON social_posts (channel_id, publish_at);
+CREATE INDEX social_posts_idea ON social_posts (idea_id);
 
 CREATE TABLE social_measures (
   social_post_id TEXT NOT NULL REFERENCES social_posts,

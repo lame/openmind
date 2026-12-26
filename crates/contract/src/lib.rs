@@ -4,6 +4,7 @@
 pub mod company;
 pub mod instance;
 pub mod levels;
+pub mod marketing;
 pub mod me;
 pub mod outside;
 pub mod places;

@@ -20,6 +20,7 @@ use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
 mod levels;
+mod marketing;
 mod office;
 mod outside;
 mod passkeys;
@@ -353,6 +354,21 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("archive_room", ProblemCode::NotFound),
     ("change_service", ProblemCode::NotFound),
     ("archive_service", ProblemCode::NotFound),
+    ("change_channel", ProblemCode::NotFound),
+    ("set_posting_times", ProblemCode::NotFound),
+    ("archive_channel", ProblemCode::NotFound),
+    ("change_marketing_plan", ProblemCode::NotFound),
+    ("archive_marketing_plan", ProblemCode::NotFound),
+    ("change_idea", ProblemCode::NotFound),
+    ("archive_idea", ProblemCode::NotFound),
+    ("create_posts", ProblemCode::NotFound),
+    ("change_post", ProblemCode::NotFound),
+    ("ask_post_approval", ProblemCode::NotFound),
+    ("approve_post", ProblemCode::NotFound),
+    ("send_post_back", ProblemCode::NotFound),
+    ("move_post", ProblemCode::NotFound),
+    ("cancel_post", ProblemCode::NotFound),
+    ("mark_posted", ProblemCode::NotFound),
     ("sign_out", ProblemCode::NotFound),
 ];
 

@@ -83,6 +83,12 @@ pub enum ProblemCode {
     AlreadyThere,
     /// The company would have no owner left.
     LastOwner,
+    /// What was asked for does not fit the state it is in now, such as a post that is already out.
+    WrongMoment,
+    /// The network would refuse the post. Its `problems` say why.
+    PostNotReady,
+    /// The network takes no more posts in 24 hours.
+    DailyLimit,
     /// Someone still has it.
     InUse,
     /// The set-up was done before, so it is closed for good.
@@ -111,9 +117,15 @@ impl ProblemCode {
             | Self::ShownOnce
             | Self::UseEmailCode
             | Self::LastOwner
+            | Self::WrongMoment
             | Self::InUse
             | Self::AlreadyThere => 409,
-            Self::WrongFields | Self::WrongCode | Self::WrongPassword | Self::CodeOver => 422,
+            Self::WrongFields
+            | Self::PostNotReady
+            | Self::DailyLimit
+            | Self::WrongCode
+            | Self::WrongPassword
+            | Self::CodeOver => 422,
             Self::TooManyRequests => 429,
             Self::NotSetUp | Self::Unavailable | Self::ServiceUnavailable => 503,
         }

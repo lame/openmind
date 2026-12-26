@@ -660,6 +660,486 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/marketing/calendar": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The marketing calendar
+         * @description The plans and posts between two days, also posts that wait for approval with a time.
+         */
+        readonly get: operations["marketing_calendar"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/channels": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Channels
+         * @description The pages and profiles where the studio posts, with their weekly posting times.
+         */
+        readonly get: operations["list_channels"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/channels/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a channel
+         * @description Removes a channel that has no posts waiting. What was posted there stays in the history.
+         */
+        readonly post: operations["archive_channel"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/channels/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a channel
+         * @description Replaces the name and the link of a channel.
+         */
+        readonly post: operations["change_channel"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/channels/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a channel
+         * @description Adds a page or profile at a social network. Posts for it can be planned at once; a person posts them by hand until the network is connected.
+         */
+        readonly post: operations["create_channel"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/channels/set-posting-times": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Set the weekly posting times
+         * @description Replaces all weekly times of a channel. Posts that are planned already keep their time.
+         */
+        readonly post: operations["set_posting_times"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/ideas": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Ideas
+         * @description The ideas for posts, the newest first, each with the number of posts made from it.
+         */
+        readonly get: operations["list_ideas"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/ideas/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Put an idea away
+         * @description Takes an idea off the list. Posts made from it stay.
+         */
+        readonly post: operations["archive_idea"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/ideas/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change an idea
+         * @description Replaces the title, note and plan of an idea.
+         */
+        readonly post: operations["change_idea"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/ideas/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Note an idea
+         * @description Notes an idea for a post.
+         */
+        readonly post: operations["create_idea"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/networks": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What each network takes
+         * @description For each social network: the kinds of posts, how long a text may be, how many pictures or seconds of video, and how many posts in a day.
+         */
+        readonly get: operations["list_networks"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/plans": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Marketing plans
+         * @description The plans with their goals and dates, by their first day.
+         */
+        readonly get: operations["list_marketing_plans"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/plans/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Put a marketing plan away
+         * @description Takes a plan off the list. Its posts stay as they are.
+         */
+        readonly post: operations["archive_marketing_plan"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/plans/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a marketing plan
+         * @description Replaces the name, goal and dates of a plan. The tag in its links stays.
+         */
+        readonly post: operations["change_marketing_plan"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/plans/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a marketing plan
+         * @description Makes a plan with a goal and dates, to which posts can belong.
+         */
+        readonly post: operations["create_marketing_plan"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/posts": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Posts
+         * @description The posts, the newest first, also those without a time. They can be narrowed to a state, a plan or an idea.
+         */
+        readonly get: operations["list_posts"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/posts/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve a post
+         * @description Approves the words of a post as they are, and plans it for a time, for the next free one, or for the time that was asked for.
+         */
+        readonly post: operations["approve_post"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/posts/ask-approval": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask for approval of a post
+         * @description Asks someone who may approve to look at a draft, for a time or for the next free one. The time is kept for it.
+         */
+        readonly post: operations["ask_post_approval"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/posts/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel a post
+         * @description Takes a post that is not out yet off the calendar. A change of its words makes it a draft again.
+         */
+        readonly post: operations["cancel_post"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/posts/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a post
+         * @description Replaces the words of a post that is not out yet. If they were approved before, it asks for approval again and keeps its time.
+         */
+        readonly post: operations["change_post"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/posts/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Write a post
+         * @description Writes a draft for each of the channels. The answer says what each network would refuse. Nothing goes out before a person approves it.
+         */
+        readonly post: operations["create_posts"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/posts/mark-posted": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say that a post is out
+         * @description Notes that a person has posted an approved post by hand, and where it stands.
+         */
+        readonly post: operations["mark_posted"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/posts/move": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Move a post
+         * @description Gives another time to a post that waits for approval or for its time. What was approved stays approved.
+         */
+        readonly post: operations["move_post"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/posts/send-back": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Send a post back
+         * @description Gives a post back to its author with a note on what should change.
+         */
+        readonly post: operations["send_post_back"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me": {
         readonly parameters: {
             readonly query?: never;
@@ -1205,14 +1685,36 @@ export interface components {
             /** Format: uint16 */
             readonly oldest: number;
         };
+        /** @description Approves the words as they are, and plans the post. */
+        readonly ApprovePost: {
+            readonly post_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+            /**
+             * @description Leave it out to take the time that was asked for.
+             * @default null
+             */
+            readonly when: components["schemas"]["PostWhen"] | null;
+        };
+        /** @description Refused while posts for it are still planned. */
+        readonly ArchiveChannel: {
+            readonly channel_id: string;
+        };
         /** @description Whoever has the level no longer does. */
         readonly ArchiveClientLevel: {
             readonly client_level_id: string;
+        };
+        readonly ArchiveIdea: {
+            readonly idea_id: string;
         };
         /** @description Its rooms go with it. */
         readonly ArchiveLocation: {
             readonly location_id: string;
             readonly studio_id: string;
+        };
+        /** @description Takes it off the list. Its posts stay. */
+        readonly ArchiveMarketingPlan: {
+            readonly plan_id: string;
         };
         readonly ArchiveRole: {
             readonly custom_role_id: string;
@@ -1225,6 +1727,16 @@ export interface components {
         readonly ArchiveService: {
             readonly service_id: string;
         };
+        readonly AskApproval: {
+            readonly post_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+            /**
+             * @description Leave it out to let the approver pick.
+             * @default null
+             */
+            readonly when: components["schemas"]["PostWhen"] | null;
+        };
         /** @description For the app. It is shown once. */
         readonly AuthenticatorStarted: {
             /** @description To show as a QR code. */
@@ -1236,6 +1748,19 @@ export interface components {
         readonly Brand: {
             /** @description The main colour, such as `#336699`. */
             readonly color?: string | null;
+        };
+        readonly CancelPost: {
+            readonly post_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly ChangeChannel: {
+            readonly channel_id: string;
+            /** @default null */
+            readonly link: string | null;
+            readonly name: string;
+            /** Format: uint32 */
+            readonly version: number;
         };
         /** @description The company's name, language and look, all replaced at once. */
         readonly ChangeCompany: {
@@ -1250,11 +1775,41 @@ export interface components {
              */
             readonly version: number;
         };
+        readonly ChangeIdea: {
+            readonly idea_id: string;
+            /** @default  */
+            readonly note: string;
+            /** @default null */
+            readonly plan_id: string | null;
+            readonly title: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         readonly ChangeLocation: {
             readonly address: components["schemas"]["Address"];
             readonly location_id: string;
             readonly name: string;
             readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly ChangeMarketingPlan: {
+            readonly first_day: string;
+            /** @default null */
+            readonly goal: components["schemas"]["PlanGoal"] | null;
+            readonly last_day: string;
+            readonly name: string;
+            readonly plan_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        /** @description New words for a post. If they were approved before, it asks for approval again. */
+        readonly ChangePost: {
+            readonly body: components["schemas"]["PostBody"];
+            readonly kind: components["schemas"]["PostKind"];
+            /** @default null */
+            readonly plan_id: string | null;
+            readonly post_id: string;
             /** Format: uint32 */
             readonly version: number;
         };
@@ -1305,6 +1860,30 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly ChannelCreated: {
+            readonly channel_id: string;
+        };
+        /** @description A page or profile at a network. */
+        readonly ChannelInfo: {
+            readonly channel_id: string;
+            /** @description Its public page. */
+            readonly link?: string | null;
+            readonly name: string;
+            readonly network: components["schemas"]["Network"];
+            readonly posting_times: readonly components["schemas"]["PostingTime"][];
+            /** @description Missing when it speaks for the whole company. */
+            readonly studio_id?: string | null;
+            /** @description The clock of its posting times. */
+            readonly time_zone: string;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        readonly Channels: {
+            readonly items: readonly components["schemas"]["ChannelInfo"][];
+        };
         /**
          * @description The program a person signed in with.
          * @enum {string}
@@ -1346,14 +1925,56 @@ export interface components {
             /** @description The six digits the app shows now, as proof that it works. */
             readonly code: string;
         };
+        /** @description How a network counts the length of a text. */
+        readonly Counting: ("characters" | "bytes") | "utf16" | "emoji_as_bytes";
+        readonly CreateChannel: {
+            /**
+             * @description Its public page, beginning with `https://`.
+             * @default null
+             */
+            readonly link: string | null;
+            readonly name: string;
+            readonly network: components["schemas"]["Network"];
+            /**
+             * @description Leave it out when the channel speaks for the whole company.
+             * @default null
+             */
+            readonly studio_id: string | null;
+        };
         /** @description Adds a level above all the others. */
         readonly CreateClientLevel: {
             readonly name: string;
+        };
+        readonly CreateIdea: {
+            /** @default  */
+            readonly note: string;
+            /** @default null */
+            readonly plan_id: string | null;
+            readonly title: string;
         };
         readonly CreateLocation: {
             readonly address: components["schemas"]["Address"];
             readonly name: string;
             readonly studio_id: string;
+        };
+        /** @description Something to promote, with a goal and dates. Posts can belong to it. */
+        readonly CreateMarketingPlan: {
+            /** @description Such as `2027-01-04`. */
+            readonly first_day: string;
+            /** @default null */
+            readonly goal: components["schemas"]["PlanGoal"] | null;
+            readonly last_day: string;
+            readonly name: string;
+        };
+        /** @description Writes the same post for several channels. Each can then be changed on its own. */
+        readonly CreatePosts: {
+            readonly body: components["schemas"]["PostBody"];
+            readonly channel_ids: readonly string[];
+            /** @default null */
+            readonly idea_id: string | null;
+            readonly kind: components["schemas"]["PostKind"];
+            /** @default null */
+            readonly plan_id: string | null;
         };
         /** @description Makes a role that the company puts together itself, such as "Weekend desk". */
         readonly CreateRole: {
@@ -1489,6 +2110,27 @@ export interface components {
             /** @description Without one, the role is held in the whole company. */
             readonly studio_id?: string | null;
         };
+        readonly IdeaCreated: {
+            readonly idea_id: string;
+        };
+        readonly IdeaInfo: {
+            readonly author_id: string;
+            readonly idea_id: string;
+            readonly note: string;
+            readonly plan_id?: string | null;
+            /**
+             * Format: uint32
+             * @description How many posts came from it, without the cancelled ones.
+             */
+            readonly posts: number;
+            readonly title: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly Ideas: {
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["IdeaInfo"][];
+        };
         readonly Instance: {
             readonly api: components["schemas"]["ApiVersions"];
             readonly brand: components["schemas"]["Brand"];
@@ -1504,6 +2146,13 @@ export interface components {
             /** @description The other services that people can sign in with. */
             readonly sign_in_with: readonly components["schemas"]["OutsideService"][];
         };
+        readonly KindRule: {
+            readonly kind: components["schemas"]["PostKind"];
+            readonly media: components["schemas"]["MediaRule"];
+            /** @description `None`: the network shows no text beside it. */
+            readonly text?: components["schemas"]["TextLimit"] | null;
+            readonly title: components["schemas"]["TitleRule"];
+        };
         /** @description The level that counts for someone today. */
         readonly LevelNow: {
             readonly client_level_id: string;
@@ -1511,6 +2160,8 @@ export interface components {
             readonly last_day?: string | null;
             readonly name: string;
         };
+        /** @description What happens to an address in the text. */
+        readonly LinkRule: "clickable" | "only_in_profile";
         readonly LocationCreated: {
             readonly location_id: string;
         };
@@ -1522,6 +2173,42 @@ export interface components {
              * Format: uint32
              * @description To send with its next change.
              */
+            readonly version: number;
+        };
+        /** @description Everything between two days. */
+        readonly MarketingCalendar: {
+            readonly plans: readonly components["schemas"]["MarketingPlanInfo"][];
+            /** @description The earliest first. Without the cancelled ones. */
+            readonly posts: readonly components["schemas"]["PostInfo"][];
+            /** @description The clock of the two days. */
+            readonly time_zone: string;
+        };
+        readonly MarketingPlanCreated: {
+            readonly plan_id: string;
+        };
+        readonly MarketingPlanInfo: {
+            readonly first_day: string;
+            readonly goal?: components["schemas"]["PlanGoal"] | null;
+            readonly last_day: string;
+            readonly name: string;
+            readonly plan_id: string;
+            /** @description The campaign name in every link of the plan. */
+            readonly tag: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly MarketingPlans: {
+            readonly items: readonly components["schemas"]["MarketingPlanInfo"][];
+        };
+        /** @description A person has posted it by hand. */
+        readonly MarkPosted: {
+            /**
+             * @description Where it stands, beginning with `https://`.
+             * @default null
+             */
+            readonly link: string | null;
+            readonly post_id: string;
+            /** Format: uint32 */
             readonly version: number;
         };
         readonly Me: {
@@ -1540,9 +2227,56 @@ export interface components {
             /** @description Whether they may take serious steps now, such as a refund, without signing in again. */
             readonly strong: boolean;
         };
+        /** @enum {string} */
+        readonly MediaKinds: "pictures" | "videos" | "either";
+        readonly MediaRule: {
+            readonly kinds: components["schemas"]["MediaKinds"];
+            /** Format: uint8 */
+            readonly least: number;
+            /**
+             * Format: uint32
+             * @description Of each video.
+             */
+            readonly least_seconds: number;
+            /** Format: uint8 */
+            readonly most: number;
+            /** Format: uint32 */
+            readonly most_seconds: number;
+        };
+        /** @description Another time for a post that waits for approval or for its time. The approval stays. */
+        readonly MovePost: {
+            readonly post_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+            readonly when: components["schemas"]["PostWhen"];
+        };
         readonly NamedRole: {
             readonly permissions: readonly components["schemas"]["Permission"][];
             readonly role: components["schemas"]["Role"];
+        };
+        /** @enum {string} */
+        readonly Network: "instagram" | "facebook" | "google_business" | "tiktok" | "youtube" | "threads" | "pinterest" | "linkedin";
+        /** @description What a network takes. */
+        readonly NetworkInfo: {
+            readonly network: components["schemas"]["Network"];
+            readonly rules: components["schemas"]["NetworkRules"];
+        };
+        readonly NetworkRules: {
+            /** @description The network passes a description of each picture on to screen readers. */
+            readonly alt_text: boolean;
+            /** @description The studio's own first comment under the post. */
+            readonly first_comment: boolean;
+            readonly kinds: readonly components["schemas"]["KindRule"][];
+            readonly links: components["schemas"]["LinkRule"];
+            /** Format: uint8 */
+            readonly most_hashtags?: number | null;
+            /** Format: uint8 */
+            readonly most_mentions?: number | null;
+            /** Format: uint16 */
+            readonly posts_in_24h?: number | null;
+        };
+        readonly Networks: {
+            readonly items: readonly components["schemas"]["NetworkInfo"][];
         };
         /** @description Shows a studio to everyone. */
         readonly OpenStudio: {
@@ -1629,10 +2363,172 @@ export interface components {
          * @description What a role can hold. Each one comes with the first command that needs it.
          * @enum {string}
          */
-        readonly Permission: "company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "offer.edit" | "people.view" | "people.edit";
+        readonly Permission: "company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "offer.edit" | "people.view" | "people.edit" | "marketing.edit" | "marketing.approve";
         /** @description Every studio with its rooms, for staff. */
         readonly Places: {
             readonly items: readonly components["schemas"]["StudioPlaces"][];
+        };
+        readonly PlanGoal: {
+            readonly measure: components["schemas"]["PlanMeasure"];
+            /** Format: uint32 */
+            readonly target: number;
+        };
+        /** @enum {string} */
+        readonly PlanMeasure: "visits" | "sign_ups" | "bookings";
+        /** @description The words of a post. */
+        readonly PostBody: {
+            /**
+             * @description The studio's own first comment, where the network allows it.
+             * @default
+             */
+            readonly first_comment: string;
+            /** @default  */
+            readonly text: string;
+            /**
+             * @description Only some networks show one.
+             * @default
+             */
+            readonly title: string;
+        };
+        readonly PostInfo: {
+            readonly approved_by?: string | null;
+            /** @description Why it was sent back. */
+            readonly approver_note?: string | null;
+            readonly author_id: string;
+            readonly body: components["schemas"]["PostBody"];
+            readonly channel_id: string;
+            readonly idea_id?: string | null;
+            readonly kind: components["schemas"]["PostKind"];
+            /** @description Where it stands. */
+            readonly link?: string | null;
+            readonly plan_id?: string | null;
+            readonly post_id: string;
+            /** @description What keeps it from being planned. None: it is ready. */
+            readonly problems: readonly components["schemas"]["PostProblem"][];
+            /** @description Before it is approved, the time that is asked for. */
+            readonly publish_at?: string | null;
+            readonly published_at?: string | null;
+            readonly state: components["schemas"]["PostState"];
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        /** @enum {string} */
+        readonly PostingDay: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+        readonly PostingTime: {
+            /** @description On the channel's clock, such as `09:30`. */
+            readonly time: string;
+            readonly weekday: components["schemas"]["PostingDay"];
+        };
+        readonly PostKind: ("text" | "video") | "image" | "carousel" | "reel" | "story";
+        /** @description What keeps a post from going out. `place` counts the media from 1. */
+        readonly PostProblem: {
+            /** @constant */
+            readonly type: "kind_not_possible";
+        } | {
+            /** @constant */
+            readonly type: "empty";
+        } | {
+            /** @constant */
+            readonly type: "title_missing";
+        } | {
+            /** Format: uint32 */
+            readonly most: number;
+            /** Format: uint32 */
+            readonly now: number;
+            /** @constant */
+            readonly type: "title_too_long";
+        } | {
+            /** @constant */
+            readonly type: "title_not_possible";
+        } | {
+            /** Format: uint32 */
+            readonly most: number;
+            /** Format: uint32 */
+            readonly now: number;
+            /** @constant */
+            readonly type: "text_too_long";
+        } | {
+            /** @constant */
+            readonly type: "text_not_possible";
+        } | {
+            /** @constant */
+            readonly type: "first_comment_not_possible";
+        } | {
+            /** Format: uint32 */
+            readonly most: number;
+            /** Format: uint32 */
+            readonly now: number;
+            /** @constant */
+            readonly type: "too_many_hashtags";
+        } | {
+            /** Format: uint32 */
+            readonly most: number;
+            /** Format: uint32 */
+            readonly now: number;
+            /** @constant */
+            readonly type: "too_many_mentions";
+        } | {
+            /** Format: uint32 */
+            readonly least: number;
+            /** Format: uint32 */
+            readonly now: number;
+            /** @constant */
+            readonly type: "too_few_media";
+        } | {
+            /** Format: uint32 */
+            readonly most: number;
+            /** Format: uint32 */
+            readonly now: number;
+            /** @constant */
+            readonly type: "too_many_media";
+        } | {
+            /** Format: uint32 */
+            readonly place: number;
+            /** @constant */
+            readonly type: "picture_not_possible";
+        } | {
+            /** Format: uint32 */
+            readonly place: number;
+            /** @constant */
+            readonly type: "video_not_possible";
+        } | {
+            /** Format: uint32 */
+            readonly least_seconds: number;
+            /** Format: uint32 */
+            readonly place: number;
+            /** @constant */
+            readonly type: "video_too_short";
+        } | {
+            /** Format: uint32 */
+            readonly most_seconds: number;
+            /** Format: uint32 */
+            readonly place: number;
+            /** @constant */
+            readonly type: "video_too_long";
+        } | {
+            /** Format: uint32 */
+            readonly place: number;
+            /** @constant */
+            readonly type: "alt_text_missing";
+        };
+        readonly Posts: {
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["PostInfo"][];
+            /** @description To send as `after` for the next ones. */
+            readonly next?: string | null;
+        };
+        readonly PostsCreated: {
+            /** @description In the order of the channels. */
+            readonly items: readonly components["schemas"]["PostInfo"][];
+        };
+        readonly PostState: ("draft" | "waiting_approval" | "publishing" | "published" | "failed" | "cancelled") | "scheduled" | "reminded" | "uncertain";
+        readonly PostWhen: {
+            /** @constant */
+            readonly type: "next_free_time";
+        } | {
+            readonly at: string;
+            /** @constant */
+            readonly type: "at";
         };
         readonly Problem: {
             readonly code: components["schemas"]["ProblemCode"];
@@ -1651,7 +2547,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "last_owner" | "in_use" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "already_set_up" | "not_set_up" | "service_unavailable";
         /** @description How a person proved who they are. */
         readonly Proof: ("email_code" | "password" | "passkey" | "authenticator" | "recovery_code") | "outside";
         /**
@@ -1752,6 +2648,13 @@ export interface components {
         };
         /** @enum {string} */
         readonly SecondWay: "passkey" | "authenticator" | "recovery_code";
+        readonly SendPostBack: {
+            /** @description What should change. */
+            readonly note: string;
+            readonly post_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         readonly ServiceCopy: {
             /** @default  */
             readonly description: string;
@@ -1818,6 +2721,11 @@ export interface components {
         readonly SetPassword: {
             /** @description Between 10 and 128 letters. No rules about signs, but not only digits. */
             readonly password: string;
+        };
+        /** @description Replaces all weekly times of a channel. Posts that are planned keep theirs. */
+        readonly SetPostingTimes: {
+            readonly channel_id: string;
+            readonly posting_times: readonly components["schemas"]["PostingTime"][];
         };
         /** @description Turns a service on, or changes our name and secret there. */
         readonly SetSignInProvider: {
@@ -1913,6 +2821,16 @@ export interface components {
             readonly person_id: string;
             /** @description Their powers add up. */
             readonly roles: readonly components["schemas"]["GivenRole"][];
+        };
+        readonly TextLimit: {
+            readonly counting: components["schemas"]["Counting"];
+            /** Format: uint32 */
+            readonly most: number;
+        };
+        readonly TitleRule: "none" | {
+            readonly optional: components["schemas"]["TextLimit"];
+        } | {
+            readonly needed: components["schemas"]["TextLimit"];
         };
         readonly UpdateMe: {
             /** @description May be empty. */
@@ -3247,6 +4165,995 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["LocationCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly marketing_calendar: {
+        readonly parameters: {
+            readonly query: {
+                readonly first_day: string;
+                readonly last_day: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MarketingCalendar"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_channels: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Channels"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_channel: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "channel_id": "chn_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveChannel"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_channel: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "channel_id": "chn_00000000010000000000000000",
+                 *       "link": null,
+                 *       "name": "Harbour Yoga",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeChannel"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_channel: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "link": "https://www.instagram.com/example",
+                 *       "name": "Harbour Yoga",
+                 *       "network": "instagram",
+                 *       "studio_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateChannel"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ChannelCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_posting_times: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "channel_id": "chn_00000000010000000000000000",
+                 *       "posting_times": [
+                 *         {
+                 *           "time": "09:30",
+                 *           "weekday": "tuesday"
+                 *         },
+                 *         {
+                 *           "time": "17:00",
+                 *           "weekday": "friday"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetPostingTimes"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_ideas: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Ideas"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_idea: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "idea_id": "ide_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveIdea"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_idea: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "idea_id": "ide_00000000010000000000000000",
+                 *       "note": "",
+                 *       "plan_id": null,
+                 *       "title": "Show the new props",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeIdea"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_idea: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "note": "A short clip of the shelf before class.",
+                 *       "plan_id": null,
+                 *       "title": "Show the new props"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateIdea"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["IdeaCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_networks: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Networks"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_marketing_plans: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MarketingPlans"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_marketing_plan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "plan_id": "mpl_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveMarketingPlan"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_marketing_plan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "first_day": "2027-01-04",
+                 *       "goal": {
+                 *         "measure": "bookings",
+                 *         "target": 40
+                 *       },
+                 *       "last_day": "2027-02-14",
+                 *       "name": "January launch",
+                 *       "plan_id": "mpl_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeMarketingPlan"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_marketing_plan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "first_day": "2027-01-04",
+                 *       "goal": {
+                 *         "measure": "bookings",
+                 *         "target": 40
+                 *       },
+                 *       "last_day": "2027-01-31",
+                 *       "name": "January launch"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateMarketingPlan"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MarketingPlanCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_posts: {
+        readonly parameters: {
+            readonly query?: {
+                readonly after?: string | null;
+                readonly idea_id?: string | null;
+                readonly plan_id?: string | null;
+                readonly state?: components["schemas"]["PostState"] | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Posts"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly approve_post: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "post_id": "pst_00000000010000000000000000",
+                 *       "version": 1,
+                 *       "when": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ApprovePost"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PostInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly ask_post_approval: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "post_id": "pst_00000000010000000000000000",
+                 *       "version": 1,
+                 *       "when": {
+                 *         "type": "next_free_time"
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AskApproval"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PostInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly cancel_post: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "post_id": "pst_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CancelPost"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PostInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_post: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "body": {
+                 *         "first_comment": "",
+                 *         "text": "Three new morning classes start in January. See you on the mat!",
+                 *         "title": ""
+                 *       },
+                 *       "kind": "text",
+                 *       "plan_id": null,
+                 *       "post_id": "pst_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangePost"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PostInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_posts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "body": {
+                 *         "first_comment": "",
+                 *         "text": "Three new morning classes start in January. See you on the mat!",
+                 *         "title": ""
+                 *       },
+                 *       "channel_ids": [
+                 *         "chn_00000000010000000000000000"
+                 *       ],
+                 *       "idea_id": null,
+                 *       "kind": "text",
+                 *       "plan_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreatePosts"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PostsCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly mark_posted: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "link": "https://www.instagram.com/p/example",
+                 *       "post_id": "pst_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MarkPosted"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PostInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly move_post: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "post_id": "pst_00000000010000000000000000",
+                 *       "version": 1,
+                 *       "when": {
+                 *         "type": "next_free_time"
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MovePost"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PostInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly send_post_back: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "note": "Please add the price.",
+                 *       "post_id": "pst_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SendPostBack"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PostInfo"];
                 };
             };
             /** @description A problem */

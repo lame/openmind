@@ -5,11 +5,12 @@ use jiff::Timestamp;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::id::{
-    AuthSession, ClientLevel, Company as CompanyKind, CustomRole, Id, Merchant, Person,
-    PersonLevel, RoleGrant, Service, Studio,
+    AuthSession, Channel, ClientLevel, Company as CompanyKind, CustomRole, Id, Idea, MarketingPlan,
+    Merchant, Person, PersonLevel, RoleGrant, Service, SocialPost, Studio,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
+use openmind_core::posting::PostState;
 use openmind_core::sign_in::Proof;
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
@@ -23,6 +24,7 @@ use crate::effects::{EffectRepo, Notice};
 
 pub mod factors;
 pub mod levels;
+pub mod marketing;
 pub mod outside;
 pub mod people;
 pub mod places;
@@ -32,6 +34,7 @@ pub mod team;
 
 use factors::FactorRepo;
 use levels::LevelRepo;
+use marketing::{MarketingRepo, PostRepo};
 use outside::OutsideRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
@@ -65,9 +68,11 @@ pub trait Repos {
     fn events(&self) -> &dyn EventRepo;
     fn factors(&self) -> &dyn FactorRepo;
     fn levels(&self) -> &dyn LevelRepo;
+    fn marketing(&self) -> &dyn MarketingRepo;
     fn outside(&self) -> &dyn OutsideRepo;
     fn people(&self) -> &dyn PeopleRepo;
     fn places(&self) -> &dyn PlaceRepo;
+    fn posts(&self) -> &dyn PostRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
     fn services(&self) -> &dyn ServiceRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
@@ -176,6 +181,19 @@ pub enum DomainEvent {
         service: Id<Service>,
     },
     ClientLevelsChanged,
+    ChannelChanged {
+        channel: Id<Channel>,
+    },
+    MarketingPlanChanged {
+        plan: Id<MarketingPlan>,
+    },
+    IdeaChanged {
+        idea: Id<Idea>,
+    },
+    PostChanged {
+        post: Id<SocialPost>,
+        state: PostState,
+    },
     ClientLevelGiven {
         person: Id<Person>,
         level: Id<ClientLevel>,
@@ -206,6 +224,10 @@ impl DomainEvent {
             | Self::StudioOpened { studio }
             | Self::StudioClosed { studio } => ("studio", studio.as_str()),
             Self::ServiceChanged { service } => ("service", service.as_str()),
+            Self::ChannelChanged { channel } => ("channel", channel.as_str()),
+            Self::MarketingPlanChanged { plan } => ("marketing_plan", plan.as_str()),
+            Self::IdeaChanged { idea } => ("idea", idea.as_str()),
+            Self::PostChanged { post, .. } => ("post", post.as_str()),
             Self::PersonJoined { person }
             | Self::RoleGiven { person, .. }
             | Self::RoleTaken { person, .. }

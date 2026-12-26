@@ -47,6 +47,21 @@ A draft can be saved with problems, and can be planned only without any. One rul
 
 All of this is **[check]** at each network's own page (section 13). Where a network does not allow posting, or its review is not done, the hub still plans the post. At the time, it sends a reminder to the phone with the text copied and the picture saved, so the person posts in two taps. So the hub is useful from the first day, for every network.
 
+**A channel** is one page or profile at a network, for one studio or for the whole company. It exists before any connection does, so a studio can plan from the first day and a person posts by hand. When a network's adapter comes, a channel can be tied to a connection; one Meta connection then serves an Instagram and a Facebook channel.
+
+**The states of a post:**
+
+```
+draft ──ask──► waiting_approval ──approve──► scheduled ──its time──► reminded ──a person posts──► published
+  ▲  └────────────approve, by someone who may──────▲   └──its time, connected──► publishing ──► published | failed | uncertain
+  └── sent back with a note        new words: waits for approval again, and keeps its time
+```
+
+- Someone who may only write asks for approval, for a time of their own or for the next free one. That time is kept from then on.
+- An approval is of the words. Moving a post keeps it; new words end it.
+- Whoever works for one studio sees and changes only the channels of that studio. Ideas and plans are shared by everyone in marketing.
+- An assistant can write drafts and ask for approval. It can never approve or move a post by itself.
+
 **Publishing** follows section 5: one effect for each post, sent once, and settled by looking if the answer was lost. A post about a class that has since been cancelled, moved or filled is held, and the owner is asked.
 
 ## The Instagram feed
