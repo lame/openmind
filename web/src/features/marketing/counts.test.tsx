@@ -57,7 +57,8 @@ it('says when a kind of post shows no text or title', () => {
   said.set('body.text', 'Hello');
   said.set('body.title', 'Hi');
   const media = { kinds: 'either', least: 1, most: 1, least_seconds: 0, most_seconds: 0 } as const;
-  const story = { kind: 'story', title: 'none', text: null, media } as const;
+  const look = { letters_shown: null, frame: { type: 'screen', width: 56 } } as const;
+  const story = { kind: 'story', title: 'none', text: null, media, look } as const;
   const network = {
     network: 'instagram',
     rules: { kinds: [story], links: 'only_in_profile', first_comment: false, alt_text: false },

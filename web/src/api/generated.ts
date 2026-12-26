@@ -7138,6 +7138,28 @@ export interface components {
         readonly ForSale: {
             readonly items: readonly components["schemas"]["Offer"][];
         };
+        /** @description The shape that a network shows pictures and videos in. Widths are for a height of 100. */
+        readonly Frame: {
+            /** Format: uint16 */
+            readonly narrowest: number;
+            /** @constant */
+            readonly type: "feed";
+            /**
+             * Format: uint16
+             * @description `None`: however wide it is.
+             */
+            readonly widest?: number | null;
+        } | {
+            /** @constant */
+            readonly type: "screen";
+            /** Format: uint16 */
+            readonly width: number;
+        } | {
+            /** @constant */
+            readonly type: "player";
+            /** Format: uint16 */
+            readonly width: number;
+        };
         readonly FreeTimeInfo: {
             /** @description Who it would be with, if the company shows them. */
             readonly instructor_id?: string | null;
@@ -7346,6 +7368,7 @@ export interface components {
         };
         readonly KindRule: {
             readonly kind: components["schemas"]["PostKind"];
+            readonly look: components["schemas"]["Look"];
             readonly media: components["schemas"]["MediaRule"];
             /** @description `None`: the network shows no text beside it. */
             readonly text?: components["schemas"]["TextLimit"] | null;
@@ -7400,6 +7423,18 @@ export interface components {
              * @description To send with its next change.
              */
             readonly version: number;
+        };
+        /**
+         * @description About how a post looks to those who scroll past it. The networks publish little about this and
+         *     change it often, so nothing is refused because of it.
+         */
+        readonly Look: {
+            readonly frame: components["schemas"]["Frame"];
+            /**
+             * Format: uint16
+             * @description The letters of the text that show before one has to tap "more". `None`: all of them.
+             */
+            readonly letters_shown?: number | null;
         };
         /** @description Makes a backup now, and not only tonight. */
         readonly MakeBackup: Record<string, never>;

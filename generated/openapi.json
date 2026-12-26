@@ -5410,6 +5410,81 @@
         ],
         "type": "object"
       },
+      "Frame": {
+        "description": "The shape that a network shows pictures and videos in. Widths are for a height of 100.",
+        "oneOf": [
+          {
+            "description": "In its own shape. What is taller or wider than this is cut at the edges.",
+            "properties": {
+              "narrowest": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "feed",
+                "type": "string"
+              },
+              "widest": {
+                "description": "`None`: however wide it is.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "narrowest"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Whole, on a dark screen of this width. The words of the post lie over it.",
+            "properties": {
+              "type": {
+                "const": "screen",
+                "type": "string"
+              },
+              "width": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "type",
+              "width"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Whole, with dark bars beside it. The words of the post stand below.",
+            "properties": {
+              "type": {
+                "const": "player",
+                "type": "string"
+              },
+              "width": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "type",
+              "width"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "FreeTimeInfo": {
         "properties": {
           "instructor_id": {
@@ -6160,6 +6235,9 @@
           "kind": {
             "$ref": "#/components/schemas/PostKind"
           },
+          "look": {
+            "$ref": "#/components/schemas/Look"
+          },
           "media": {
             "$ref": "#/components/schemas/MediaRule"
           },
@@ -6181,7 +6259,8 @@
         "required": [
           "kind",
           "title",
-          "media"
+          "media",
+          "look"
         ],
         "type": "object"
       },
@@ -6390,6 +6469,28 @@
           "name",
           "address",
           "version"
+        ],
+        "type": "object"
+      },
+      "Look": {
+        "description": "About how a post looks to those who scroll past it. The networks publish little about this and\nchange it often, so nothing is refused because of it.",
+        "properties": {
+          "frame": {
+            "$ref": "#/components/schemas/Frame"
+          },
+          "letters_shown": {
+            "description": "The letters of the text that show before one has to tap \"more\". `None`: all of them.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "frame"
         ],
         "type": "object"
       },
