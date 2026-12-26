@@ -26,6 +26,9 @@ const MONEY = new Set(['price', 'amount', 'sign_up_fee', 'choices', 'least', 'mo
 /** As every id of ours. */
 const ID = /^[a-z]{3}_[0-9a-z]{26}$/;
 
+/** A time of the day, such as 09:30. */
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -62,7 +65,7 @@ function written(value: string, field: string, { messages, language, names }: Re
   if (isInstant(value)) {
     return instantText(value, language);
   }
-  return field === 'time'
+  return CLOCK.test(value)
     ? timeText(value, language)
     : (nameIn(names, value) ??
         (ID.test(value) ? messages.proposalsPage.nameless : word(value, field, messages)));
@@ -80,6 +83,11 @@ function word(
     delivery: settingsPage.deliveries,
     starts: proposalsPage.starts,
     digital: proposalsPage.digital,
+    weekday: schedulePage.weekdays,
+    way: proposalsPage.ways,
+    paid: proposalsPage.paid,
+    held_at: proposalsPage.heldAt,
+    new_clients: proposalsPage.newClients,
   };
   const list = lists[field];
   return list === undefined ? value : textIn(list, value);
@@ -166,8 +174,21 @@ function forPrices(reader: Reader): Reader {
   return { ...reader, messages: { ...messages, proposalsPage: { ...page, fields, whenNothing } } };
 }
 
+/** Hours of a day, where other actions have days. */
+function forHours(reader: Reader): Reader {
+  const { messages } = reader;
+  const { proposalsPage: page } = messages;
+  const fields = { ...page.fields, ...page.hourFields };
+  return { ...reader, messages: { ...messages, proposalsPage: { ...page, fields } } };
+}
+
+const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
+  set_price: forPrices,
+  set_bookable_hours: forHours,
+};
+
 export function factsOf({ action, input }: Change, asked: Reader): Fact[] {
-  const reader = action === 'set_price' ? forPrices(asked) : asked;
+  const reader = READERS[action]?.(asked) ?? asked;
   const { fields, askedTime } = reader.messages.proposalsPage;
   const facts = inside('', input, reader);
   // Without a time it is the one in the name of the post.

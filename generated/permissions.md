@@ -179,6 +179,19 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_booking_rules` | Reads | `Public` | ReadPublic | StudioSites |
 | `set_booking_rules` | ReachesPeople | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
 | `go_live` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `list_appointment_options` | Reads | `Public` | ReadPublic | StudioSites |
+| `list_free_times` | Reads | `Public` | ReadPublic | StudioSites |
+| `book_appointment` | Change | `SignedIn` | BookForMe | StudioSites |
+| `move_appointment` | Change | `SignedIn` | BookForMe | StudioSites |
+| `book_appointment_for_client` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Own(per_00000000010000000000000000)])` | BookForPeople | OwnPages |
+| `move_appointment_for_client` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
+| `list_office_options` | Reads | `CanSomewhere(ScheduleView)` | ReadStudio | OwnPages |
+| `create_appointment_option` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `change_appointment_option` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `archive_appointment_option` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `get_bookable_hours` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `set_bookable_hours` | ReachesPeople | `AnyOf([Can(ScheduleEdit, Studio(stu_00000000010000000000000000)), Own(per_00000000010000000000000000)])` | EditSchedule | OwnPages |
+| `set_time_rules` | ReachesPeople | `AnyOf([Can(ScheduleEdit, Studio(stu_00000000010000000000000000)), Own(per_00000000010000000000000000)])` | EditSchedule | OwnPages |
 | `propose_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `list_change_sets` | Reads | `SignedIn` | Draft | OwnPages |
 | `get_change_set` | Reads | `SignedIn` | Draft | OwnPages |

@@ -5,7 +5,7 @@ const MAX_BYTES = 500_000;
 /** Lock files are made by tools and hold no data of ours. */
 const GENERATED = new Set(['Cargo.lock', 'package-lock.json']);
 
-/** Grows with every action. The generate check proves that nothing else is in it. */
+/** Grow with every action. The generate check proves that nothing else is in them. */
 const MADE_HERE = ['generated/', 'web/src/api/generated.ts'];
 
 const EMAIL = /[\w.+-]+@([a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,})\b/gi;

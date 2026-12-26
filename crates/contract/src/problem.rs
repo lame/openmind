@@ -99,6 +99,11 @@ pub enum ProblemCode {
     InstructorTaken,
     /// The clocks change on `day`, and this time is skipped or comes twice.
     ClockChange,
+    /// Someone else took that time, or it is not free. `closest` has up to three that are, with a
+    /// space between them.
+    TimeTaken,
+    /// This time can only be asked for.
+    AskFirst,
     /// It is cancelled or over.
     NotOpen,
     /// Booking has not opened yet. `opens_at` says when it does.
@@ -137,6 +142,8 @@ impl ProblemCode {
             Self::TooLarge => 413,
             Self::KeyUsedBefore
             | Self::ChangedMeanwhile
+            | Self::TimeTaken
+            | Self::AskFirst
             | Self::AlreadySetUp
             | Self::ShownOnce
             | Self::UseEmailCode

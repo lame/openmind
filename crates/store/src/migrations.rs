@@ -80,6 +80,10 @@ pub const ALL: &[Migration] = &[
         sql: include_str!("../migrations/0020_waiting_and_earned.sql"),
     },
     Migration {
+        name: "private_sessions",
+        sql: include_str!("../migrations/0021_private_sessions.sql"),
+    },
+    Migration {
         name: "pass_freezes",
         sql: include_str!("../migrations/0022_pass_freezes.sql"),
     },

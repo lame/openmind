@@ -13,7 +13,7 @@ use super::{Guest, Place, book};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::family::on_behalf_of;
 
-pub(super) fn made(row: BookingRow) -> BookingMade {
+pub fn made(row: BookingRow) -> BookingMade {
     BookingMade {
         booking_id: row.id,
         state: row.state,
@@ -21,7 +21,7 @@ pub(super) fn made(row: BookingRow) -> BookingMade {
     }
 }
 
-fn wish(pass: Option<&Id<Pass>>) -> PayWish {
+pub fn wish(pass: Option<&Id<Pass>>) -> PayWish {
     PayWish::Pass(pass.map_or(Wish::Best, |pass| Wish::This(pass.clone())))
 }
 

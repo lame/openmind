@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::booking::{Attendance, BookingState, PayWish, Places};
-use openmind_core::id::{Booking, Id, Person, Session, Studio};
+use openmind_core::id::{AppointmentOption, Booking, Id, Person, Session, Studio};
 use openmind_core::schedule::Slot;
 use serde::{Deserialize, Serialize};
 
@@ -95,6 +95,13 @@ pub trait BookingRepo {
         &self,
         session: &Id<Session>,
         person: Option<&Id<Person>>,
+    ) -> Result<Vec<BookingRow>, DbFault>;
+    /// Private sessions of one person at this time that were cancelled late.
+    fn late_at(
+        &self,
+        option: &Id<AppointmentOption>,
+        starts_at: Timestamp,
+        person: &Id<Person>,
     ) -> Result<Vec<BookingRow>, DbFault>;
     /// All that are live.
     fn live_in(&self, session: &Id<Session>) -> Result<Vec<BookingRow>, DbFault>;

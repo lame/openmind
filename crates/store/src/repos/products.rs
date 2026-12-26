@@ -213,7 +213,10 @@ impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
     fn is_asked_for(&self, product: &Id<Product>) -> Result<bool, DbFault> {
         self.finds(
             "SELECT EXISTS (SELECT 1 FROM appointment_options
-               WHERE product_id = ? AND archived_at IS NULL) AS found",
+               WHERE product_id = ?1 AND archived_at IS NULL
+               UNION ALL SELECT 1 FROM appointment_staff JOIN appointment_options
+                 USING (appointment_option_id)
+               WHERE own_product_id = ?1 AND archived_at IS NULL) AS found",
             &[product.as_str().into()],
         )
     }
