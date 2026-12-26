@@ -1265,6 +1265,22 @@
         ],
         "type": "object"
       },
+      "Bill": {
+        "properties": {
+          "by_card": {
+            "description": "Whether it can be paid by card now. Otherwise at the studio.",
+            "type": "boolean"
+          },
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo"
+          }
+        },
+        "required": [
+          "by_card",
+          "order"
+        ],
+        "type": "object"
+      },
       "BillingInterval": {
         "oneOf": [
           {
@@ -1325,6 +1341,20 @@
             "type": "object"
           }
         ]
+      },
+      "Bills": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Bill"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "BookAppointment": {
         "additionalProperties": false,
@@ -26928,7 +26958,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Orders"
+                  "$ref": "#/components/schemas/Bills"
                 }
               }
             },

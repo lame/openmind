@@ -6626,6 +6626,11 @@ export interface components {
             readonly items: readonly components["schemas"]["BackupInfo"][];
         };
         readonly BackupState: ("copying" | "failed") | "checked" | "expired";
+        readonly Bill: {
+            /** @description Whether it can be paid by card now. Otherwise at the studio. */
+            readonly by_card: boolean;
+            readonly order: components["schemas"]["OrderInfo"];
+        };
         readonly BillingInterval: {
             /** Format: uint8 */
             readonly count: number;
@@ -6641,6 +6646,9 @@ export interface components {
             readonly count: number;
             /** @constant */
             readonly type: "years";
+        };
+        readonly Bills: {
+            readonly items: readonly components["schemas"]["Bill"][];
         };
         readonly BookableHours: {
             readonly hours: readonly components["schemas"]["OpenHours"][];
@@ -18612,7 +18620,7 @@ export interface operations {
                     readonly [name: string]: unknown;
                 };
                 content: {
-                    readonly "application/json": components["schemas"]["Orders"];
+                    readonly "application/json": components["schemas"]["Bills"];
                 };
             };
             /** @description A problem */

@@ -66,6 +66,8 @@ pub enum PaidWith {
     Order,
     /// There is a bill that nobody paid yet.
     Bill,
+    /// There was a bill, and nobody has to pay it any more.
+    LetGo,
     Nothing,
 }
 

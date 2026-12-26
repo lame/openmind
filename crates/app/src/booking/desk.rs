@@ -294,7 +294,7 @@ fn paid_with(row: &BookingRow, repos: &dyn Repos) -> Result<PaidWith, Stop> {
     Ok(line.map_or(PaidWith::Pass, |line| line.payment))
 }
 
-/// Also if there is a bill for it.
+/// Also if there is a bill for it, or was one that was let go.
 pub fn is_paid(row: &BookingRow, repos: &dyn Repos) -> Result<bool, Stop> {
     Ok(paid_with(row, repos)? != PaidWith::Nothing)
 }
@@ -330,7 +330,8 @@ impl Command for UsePass {
             BookingState::Booked | BookingState::Attended | BookingState::NoShow
         );
         let paid = paid_with(&row, repos)?;
-        if !has_place || !matches!(paid, PaidWith::Nothing | PaidWith::Bill) {
+        let is_paid = matches!(paid, PaidWith::Pass | PaidWith::Order);
+        if !has_place || is_paid {
             return Err(ProblemCode::NotOpen.into());
         }
         let wish = self.pass_id.clone().map_or(Wish::Best, Wish::This);

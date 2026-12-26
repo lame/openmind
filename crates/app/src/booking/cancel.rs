@@ -35,7 +35,8 @@ pub fn cancel(
         CannotCancel::TooLate => ProblemCode::BookingClosed,
         CannotCancel::NotBooked => ProblemCode::NotOpen,
     })?;
-    if ended.uses == Uses::Keep {
+    let is_kept = ended.uses == Uses::Keep;
+    if is_kept {
         later::pay_now(&row, place, repos, ask)?;
     }
     let waited = row.state != BookingState::Booked;
@@ -45,8 +46,10 @@ pub fn cancel(
         telling::of_booking(&row, BookingNews::Cancelled, repos, ask)?;
     }
     if row.state == BookingState::LateCancelled {
-        // The desk has a day to let it pass before they hear of a bill.
-        bill(&row, place, after(ask.now, TO_SET_RIGHT), repos, ask)?;
+        if is_kept {
+            // The desk has a day to let it pass before they hear of a bill.
+            bill(&row, place, after(ask.now, TO_SET_RIGHT), repos, ask)?;
+        }
         // Nothing more can come of it, so what is kept is earned now.
         passes::earned(&row.id, place, repos, ask)?;
     }

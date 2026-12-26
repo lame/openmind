@@ -190,6 +190,18 @@ pub struct LetBillGo {
 pub struct ListMyBills {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Bills {
+    pub items: Vec<Bill>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Bill {
+    /// Whether it can be paid by card now. Otherwise at the studio.
+    pub by_card: bool,
+    pub order: OrderInfo,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct OrderInfo {
     /// Sold by staff, and not bought on the web or billed by itself.
     pub at_desk: bool,

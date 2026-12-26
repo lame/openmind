@@ -51,10 +51,10 @@ pub struct FreeTime { pub slot: Slot, pub staff: Id<Person>, pub room: Option<Id
 
 **A deposit** is its own order, and the rest is a second order, made at the same time and due on the day of the session. `booking_orders` ties both to the booking. Each is paid and refunded by the normal rules. Until the session, what was paid is deferred revenue. If the client cancels late or does not come, the option says whether the deposit is kept; then the rest is void. An order with a pay-by day never runs out by itself. Deposits are built later.
 
-**After the session** and **invoice** make a bill, which is an order with a pay-by day. It is made when the visit is settled, a day after the session, if no pass was used and the price is above zero. "After" is to be paid on that same day, an invoice up to 90 days later, as the option says.
+**After the session** and **invoice** make a bill, which is an order with a pay-by day. It is made when the visit is settled, a day after the session, if the price is above zero and no pass can pay. A pass that came after the booking is used first, so nobody who has one gets a bill. "After" is to be paid on that same day, an invoice up to 90 days later, as the option says.
 
 - The bill gives a pass with the session's visits, and the booking uses it at once. So the income, the tax, the instructor's pay and the count of the books follow the same rules as everything else, and what is open is in `receivable`.
-- The price is that of the moment of booking, with the instructor's own if there is one. The desk can take the client's credit for it.
+- The price is that of the moment of booking, with the instructor's own if there is one. If it had no price then, that of the day of the bill counts. The desk can take the client's credit for it.
 - Whoever pays for a child gets the bill. The person who came gets it otherwise.
 - A session that nobody came to, or that was cancelled late, is billed if the studio's rules keep the visit. After a late cancel the first email waits a day, so the desk can let it pass before anybody hears of it.
 - An email goes out with the bill, then one and eight days after its last day, until it is paid. The client pays by card on their own page, or at the desk.

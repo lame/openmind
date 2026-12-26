@@ -137,11 +137,15 @@ const IS_LOST = ['no_show', 'late_cancelled'] as const satisfies readonly Line['
 const IS_OPEN = ['booked', 'waitlisted', 'offered'] as const satisfies readonly Line['state'][];
 const isOne = (all: readonly Line['state'][], state: Line['state']) => all.includes(state);
 
+/** Not after a late cancel: its bill is let go of, or paid. */
+const canUsePass = ({ payment, state, paid_from }: Line): boolean =>
+  (payment === 'bill' && state !== 'late_cancelled') || (payment === 'open' && paid_from == null);
+
 /** What is done less often. */
 function More({ studio, session, line, onDone }: Row1 & { onDone: () => void }) {
   const texts = useMessages().deskPage;
   const { studio_id } = studio;
-  const { booking_id, state, payment } = line;
+  const { booking_id, state } = line;
   const hasBegun = usePlatform().now() >= new Date(session.when.starts_at);
   const input = { studio_id, booking_id };
   return (
@@ -149,7 +153,7 @@ function More({ studio, session, line, onDone }: Row1 & { onDone: () => void }) 
       <Link to="/clients/$person" params={{ person: line.person_id }}>
         {texts.openPerson}
       </Link>
-      {(payment === 'bill' || (payment === 'open' && line.paid_from == null)) && (
+      {canUsePass(line) && (
         <ActButton path="/api/v1/desk/use-pass" input={{ ...input, pass_id: null }} onDone={onDone}>
           {texts.usePass}
         </ActButton>

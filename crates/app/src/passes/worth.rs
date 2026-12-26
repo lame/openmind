@@ -5,7 +5,6 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::{EntryKind, SoldAs, SourceKind, breakage, earned, earned_elsewhere};
 use openmind_core::id::{Id, Pass};
-use openmind_core::merchant::KeepsBooks;
 use openmind_core::pass::{PassFacts, PassSource, PassState, UsesLeft, can_close, is_over};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::books::{LastEntry, Source};
@@ -36,7 +35,7 @@ pub fn visit_is_worth(
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
     let seller = keeper(repos, &held.merchant)?;
-    let host = place.live.as_ref().map(KeepsBooks::from);
+    let host = place.books.clone();
     let pass = repos.passes().get(&held.pass)?;
     // Without one of them, its books are kept elsewhere.
     let Some(((seller, host), pass)) = seller.zip(host).zip(pass) else {

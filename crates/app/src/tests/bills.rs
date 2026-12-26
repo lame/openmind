@@ -6,18 +6,18 @@ use openmind_contract::appointments::OptionPlan;
 use openmind_contract::bookings::{BookingMade, CancelBooking, ForgiveBooking, Payment, UsePass};
 use openmind_contract::checkout::{CheckCheckout, Checkout};
 use openmind_contract::sales::{
-    DeskPayment, DeskTender, LetBillGo, ListMyBills, OrderInfo, Orders, PaySale,
+    Bills, DeskPayment, DeskTender, LetBillGo, ListMyBills, OrderInfo, PaySale,
 };
 use openmind_contract::saved_cards::PayMyBill;
 use openmind_core::appointment::PaidWhen;
-use openmind_core::booking::policy::{BookingPolicy, MissedRule};
+use openmind_core::booking::policy::{BookingPolicy, LateRule, MissedRule};
 use openmind_core::id::Booking;
 use openmind_core::order::OrderState;
 use openmind_ports::messages::OutgoingMessage;
 use openmind_testkit::stripe::GOOD_CARD;
 
 use super::booking::{EVE, FLO, GUS};
-use super::cards::buying::Shop;
+use super::cards::buying::{Shop, minutes};
 use super::office::{ANA, CY, Office};
 use super::private::{NINE, Private};
 use super::products::cents;
@@ -79,7 +79,10 @@ impl Room {
     }
 
     fn bills(&self, person: u8) -> Vec<OrderInfo> {
-        read::<Orders>(self.office().ask::<ListMyBills>(person, pairs(""))).items
+        {
+            let bills: Bills = read(self.office().ask::<ListMyBills>(person, pairs("")));
+            bills.items.into_iter().map(|bill| bill.order).collect()
+        }
     }
 
     fn payment(&self, person: u8) -> Payment {
@@ -306,4 +309,174 @@ fn an_invoice_needs_its_days_and_nothing_else_has_them() {
         let fields = super::office::wrong(private.change(plan));
         assert_eq!(fields[0].0, "option.pay_days");
     }
+}
+
+impl Room {
+    fn script(&self, script: &'static str) {
+        self.office().studio.script(script);
+    }
+
+    fn rules(&self, late_cancel: LateRule) {
+        let rules = BookingPolicy {
+            late_cancel,
+            ..BookingPolicy::default()
+        };
+        assert!(self.private.desk.rules(rules).is_ok());
+    }
+
+    /// An hour before it begins.
+    fn cancels_late(&mut self) {
+        self.private.desk.classes.office.now = "2027-01-08T13:00:00Z".parse().unwrap();
+        let booking_id = self.booking.clone();
+        let cancelled = self.office().act(FLO, &CancelBooking { booking_id });
+        assert!(cancelled.is_ok());
+    }
+}
+
+#[test]
+fn a_late_cancel_that_costs_nothing_is_not_billed() {
+    let mut room = Room::booked(FLO, after());
+    room.rules(LateRule::GiveBack);
+    room.cancels_late();
+    room.comes_to(LATER);
+    assert_eq!((room.bills(FLO), room.books()), (vec![], [0, 0, 0]));
+}
+
+#[test]
+fn who_books_the_same_time_again_owes_it_once() {
+    let mut room = Room::booked(FLO, after());
+    room.script(
+        "INSERT INTO product_coverage (product_id, line, service_id)
+         SELECT product_id, 1, service_id FROM appointment_options;",
+    );
+    room.cancels_late();
+    assert_eq!(room.bills(FLO).len(), 1);
+    let made: BookingMade = read(room.office().act(ANA, &room.private.for_client(FLO, NINE)));
+    room.booking = made.booking_id;
+    assert_eq!(
+        (room.payment(FLO), room.bills(FLO)),
+        (Payment::Open, vec![])
+    );
+    assert_eq!(room.books(), [0, 0, 0]);
+    room.comes_to(NEXT_DAY);
+    assert_eq!(
+        (room.payment(FLO), room.bills(FLO).len()),
+        (Payment::Bill, 1)
+    );
+    assert_eq!(room.books(), [9_000, 0, -9_000]);
+}
+
+#[test]
+fn a_pass_that_came_before_the_bill_is_used_instead_of_it() {
+    let room = Room::booked(FLO, after());
+    room.private.desk.give_pass(FLO, 10);
+    room.comes_to(NEXT_DAY);
+    assert_eq!(
+        (room.payment(FLO), room.bills(FLO)),
+        (Payment::Pass, vec![])
+    );
+    assert_eq!(room.private.desk.left(FLO), Some(9));
+}
+
+#[test]
+fn who_came_and_need_not_pay_has_nothing_open() {
+    let room = Room::booked(FLO, after());
+    room.script("UPDATE bookings SET state = 'attended', checked_in_at = 0;");
+    room.comes_to(NEXT_DAY);
+    let order_id = room.bills(FLO).remove(0).order_id;
+    assert!(room.office().act(ANA, &LetBillGo { order_id }).is_ok());
+    assert_eq!(room.payment(FLO), Payment::NotNeeded);
+}
+
+#[test]
+fn a_pause_of_the_studio_loses_no_bill() {
+    let room = Room::booked(FLO, after());
+    room.script("UPDATE merchants SET state = 'paused';");
+    assert_eq!(room.comes_to(NEXT_DAY), []);
+    assert_eq!(
+        (room.payment(FLO), room.books()),
+        (Payment::Bill, [9_000, 0, -9_000])
+    );
+}
+
+#[test]
+fn a_price_that_came_after_the_booking_is_better_than_none() {
+    let room = Room::booked(FLO, after());
+    room.script("UPDATE prices SET from_at = 1799300000, amount_cents = 7000;");
+    room.comes_to(NEXT_DAY);
+    assert_eq!(room.bills(FLO)[0].total, cents(7_000));
+}
+
+#[test]
+fn an_instructor_has_a_price_of_their_own_and_its_tax_is_no_income() {
+    let room = Room::booked(FLO, after());
+    room.script(
+        "UPDATE merchants SET tax_mode = 'exclusive';
+         INSERT INTO tax_rates (tax_rate_id, merchant_id, name, rate_millionths, from_on)
+         VALUES ('tax_00000000010000000000000000', 'mer_00000000010000000000000000', 'Sales',
+           100000, '2026-01-01');
+         INSERT INTO products SELECT 'prd_00000000090000000000000000', merchant_id, kind, copy_json,
+           terms_json, 'none', NULL, 'tax_00000000010000000000000000', 1, 1, NULL
+         FROM products WHERE product_id = 'prd_00000000020000000000000000';
+         INSERT INTO prices (price_id, product_id, amount_cents, audience, from_at)
+         VALUES ('prc_00000000090000000000000000', 'prd_00000000090000000000000000', 12000,
+           'everyone', 0);
+         UPDATE appointment_staff SET own_product_id = 'prd_00000000090000000000000000';",
+    );
+    room.comes_to(NEXT_DAY);
+    assert_eq!(room.bills(FLO)[0].total, cents(13_200));
+    assert_eq!(room.books(), [13_200, 0, -12_000]);
+}
+
+#[test]
+fn a_guardian_who_is_gone_or_may_not_pay_gets_no_bill() {
+    let room = Room::booked(GUS, after());
+    room.script("UPDATE guardianships SET can_pay = 0;");
+    let mail = room.comes_to(NEXT_DAY);
+    assert_eq!((room.bills(EVE).len(), room.bills(GUS).len()), (0, 1));
+    let bill = mail.iter().find(|one| one.subject.contains("Your bill"));
+    assert!(bill.unwrap().text.contains("You can pay at the studio."));
+}
+
+#[test]
+fn a_paid_bill_that_is_forgiven_leaves_the_visit_for_another_day() {
+    let mut room = Room::booked(FLO, after());
+    room.cancels_late();
+    let bill = room.bills(FLO).remove(0);
+    let paid = PaySale {
+        order_id: bill.order_id.clone(),
+        payments: vec![DeskPayment {
+            with: DeskTender::Cash,
+            amount: bill.total,
+        }],
+    };
+    assert!(room.office().act(ANA, &paid).is_ok());
+    let forgive = ForgiveBooking {
+        studio_id: id(1),
+        booking_id: room.booking.clone(),
+    };
+    assert!(room.office().act(ANA, &forgive).is_ok());
+    assert_eq!(room.private.desk.left(FLO), Some(1));
+    assert_eq!(room.books(), [0, -9_000, 0]);
+}
+
+#[test]
+fn a_bill_that_is_let_go_closes_the_form_for_the_card() {
+    let room = Room::booked(FLO, after());
+    room.comes_to(NEXT_DAY);
+    let order_id = room.bills(FLO).remove(0).order_id;
+    let mut office = room.private.desk.classes.office;
+    office.now = LATER.parse().unwrap();
+    let shop = Shop::of(office, id(2));
+    let pay = PayMyBill {
+        order_id: order_id.clone(),
+    };
+    assert!(shop.till.act(FLO, &pay).is_ok());
+    shop.till.works();
+    assert!(shop.till.act(ANA, &LetBillGo { order_id }).is_ok());
+    shop.waits(minutes(2));
+    assert!(!shop.till.stripe.fills_in("pi_000", GOOD_CARD));
+    let studio = &shop.till.office.studio;
+    let books = ["receivable", "revenue_classes"].map(|account| studio.holds(account));
+    assert_eq!(books, [0, 0]);
 }

@@ -55,7 +55,7 @@ pub(crate) fn plan(
     Ok(())
 }
 
-fn takes_cards(order: &OrderRow, repos: &dyn Repos) -> Result<bool, DbFault> {
+pub(crate) fn takes_cards(order: &OrderRow, repos: &dyn Repos) -> Result<bool, DbFault> {
     let account = account_of(&order.merchant, repos)?;
     Ok(account.is_some_and(|account| account.state.takes_cards()))
 }
@@ -108,11 +108,14 @@ pub(crate) fn letter(
     let lines = repos.orders().lines(&order.id)?;
     let lines = lines.iter().map(|line| sold(line, &paper, &studio));
     let lines: Vec<_> = lines.collect::<Result<_, _>>()?;
+    // Only who pays has it in their account, and not whoever else reads for a child.
+    let is_theirs = order.buyer.as_ref() == Some(&reader.person);
+    let by_card = is_theirs && takes_cards(&order, repos)?;
     let parts = [
         format!("{title}\n{}", paper.head()),
         lines.join("\n"),
         sums(&paper)?.join("\n"),
-        how(&paper, order.pay_by, takes_cards(&order, repos)?),
+        how(&paper, order.pay_by, by_card),
     ];
     let subject = format!("{}: {title}, {}", header.company, paper.price(order.total));
     let letter = header.letter(subject, &parts);

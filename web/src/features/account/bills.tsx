@@ -19,7 +19,7 @@ export function Bills() {
           <Section title={texts.bills}>
             <List>
               {items.map((bill) => (
-                <Bill key={bill.order_id} bill={bill} />
+                <Bill key={bill.order.order_id} bill={bill} />
               ))}
             </List>
           </Section>
@@ -29,17 +29,18 @@ export function Bills() {
   );
 }
 
-function Bill({ bill }: { bill: Schemas['OrderInfo'] }) {
+function Bill({ bill }: { bill: Schemas['Bill'] }) {
   const texts = useMessages().ownedPage;
   const language = useLanguage();
   const nameOf = useLineName();
-  const { order_id, lines, total, currency, session_at, pay_by, time_zone } = bill;
+  const { order_id, lines, total, currency, session_at, pay_by, time_zone } = bill.order;
   const facts = [
     session_at == null ? '' : texts.billOf(momentText(session_at, language, time_zone)),
     pay_by == null ? '' : texts.payBy(dateText(pay_by, language)),
+    bill.by_card ? '' : texts.atStudio,
   ];
   return (
-    <Item actions={<PayNow order={order_id} />}>
+    <Item actions={bill.by_card && <PayNow order={order_id} />}>
       {`${lines.map(nameOf).join(', ')} · ${moneyText(total, currency, language)}`}
       <Note>{facts.filter((fact) => fact !== '').join(' · ')}</Note>
     </Item>

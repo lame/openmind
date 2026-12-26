@@ -35,7 +35,8 @@ fn payment(row: &BookingRow, paid: PaidWith) -> Payment {
         (PaidWith::Nothing, BookingState::Held | BookingState::Booked | BookingState::Attended) => {
             Payment::Open
         }
-        (
+        (PaidWith::LetGo, _)
+        | (
             PaidWith::Nothing,
             BookingState::Waitlisted
             | BookingState::Offered

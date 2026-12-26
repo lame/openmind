@@ -37,6 +37,10 @@ macro_rules! booking_columns {
              THEN 'order'
            WHEN (SELECT sum(uses) FROM entitlement_uses AS u WHERE u.booking_id = b.booking_id) > 0
              THEN 'pass'
+           WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
+             WHERE o.booking_id = b.booking_id AND orders.state = 'void'
+               AND orders.channel = 'billing')
+             THEN 'let_go'
            ELSE 'nothing'
          END AS payment"
     };
@@ -100,6 +104,7 @@ fn payment(row: &dyn Row) -> Result<PaidWith, DbFault> {
         "pass" => Ok(PaidWith::Pass),
         "order" => Ok(PaidWith::Order),
         "bill" => Ok(PaidWith::Bill),
+        "let_go" => Ok(PaidWith::LetGo),
         "nothing" => Ok(PaidWith::Nothing),
         _ => Err(DbFault::Corrupt { column: "payment" }),
     }

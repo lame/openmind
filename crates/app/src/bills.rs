@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
-use openmind_contract::sales::{LetBillGo, ListMyBills, Orders};
+use openmind_contract::sales::{Bill, Bills, LetBillGo, ListMyBills};
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::appointment::PaidWhen;
 use openmind_core::books::{EntryKind, Sale, SoldAs, SourceKind, sale};
@@ -31,9 +31,9 @@ use crate::passes::{give_back, right_of, take};
 use crate::run::require;
 use crate::sales::billing::{Owed, order_of};
 use crate::sales::lists::all;
-use crate::sales::shelf::price_of_visit;
+use crate::sales::shelf::{is_here, price_of_visit};
 use crate::sales::{goods, moves, source};
-use crate::telling::bills::plan;
+use crate::telling::bills::{plan, takes_cards};
 
 const MOST_BILLS: u32 = 50;
 
@@ -57,9 +57,12 @@ fn product_of<'a>(option: &'a OptionRow, place: &Place) -> &'a Id<Product> {
 
 /// Whoever pays for this person, or else they themselves.
 fn payer(person: &Id<Person>, repos: &dyn Repos) -> Result<Id<Person>, DbFault> {
-    let mut guardians = repos.directory().guardians(person)?.into_iter();
-    let payer = guardians.find(|one| one.can_pay);
-    Ok(payer.map_or_else(|| person.clone(), |one| one.guardian))
+    for one in repos.directory().guardians(person)? {
+        if one.can_pay && is_here(&one.guardian, repos)? {
+            return Ok(one.guardian);
+        }
+    }
+    Ok(person.clone())
 }
 
 fn seller_of(
@@ -68,7 +71,7 @@ fn seller_of(
 ) -> Result<Option<(MerchantRow, KeepsBooks)>, DbFault> {
     let mut merchants = repos.books().merchants()?.into_iter();
     let row = merchants.find(|one| one.id == place.rules.merchant);
-    Ok(row.zip(place.live.as_ref().map(KeepsBooks::from)))
+    Ok(row.zip(place.books.clone()))
 }
 
 /// What this visit costs, unless it costs nothing.
@@ -76,8 +79,14 @@ fn price_of(
     row: &BookingRow,
     product: &Id<Product>,
     repos: &dyn Repos,
+    now: Timestamp,
 ) -> Result<Option<Cents>, DbFault> {
-    let price = price_of_visit(product, &row.person, repos, row.created_at)?;
+    let then = price_of_visit(product, &row.person, repos, row.created_at)?;
+    let price = match then {
+        Some(price) => Some(price),
+        // It was not sold yet then, such as when the option costs something else now.
+        None => price_of_visit(product, &row.person, repos, now)?,
+    };
     Ok(price.filter(|price| *price > Cents::ZERO))
 }
 
@@ -116,7 +125,7 @@ fn make(
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     let product = product_of(option, place);
-    let Some(price) = price_of(row, product, repos)? else {
+    let Some(price) = price_of(row, product, repos, ask.now)? else {
         return Ok(());
     };
     let owed = Owed {
@@ -287,7 +296,7 @@ impl Command for LetBillGo {
 }
 
 impl Query for ListMyBills {
-    type Answer = Orders;
+    type Answer = Bills;
     const FACTS: Facts = Facts {
         name: "list_my_bills",
         path: "/api/v1/me/bills",
@@ -305,8 +314,13 @@ impl Query for ListMyBills {
         Need::SignedIn
     }
 
-    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Orders, Stop> {
-        let bills = repos.orders().open_bills(ask.person()?, MOST_BILLS)?;
-        all(bills, repos, ask.now)
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Bills, Stop> {
+        let mut items = Vec::new();
+        for order in repos.orders().open_bills(ask.person()?, MOST_BILLS)? {
+            let by_card = takes_cards(&order, repos)?;
+            let told = all(vec![order], repos, ask.now)?.items;
+            items.extend(told.into_iter().map(|order| Bill { by_card, order }));
+        }
+        Ok(Bills { items })
     }
 }

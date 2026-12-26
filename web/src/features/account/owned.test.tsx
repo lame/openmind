@@ -210,7 +210,7 @@ it('shows the bill of a private session, with a way to pay it', async () => {
   };
   const answers = {
     ...home,
-    '/api/v1/me/bills': { items: [bill] },
+    '/api/v1/me/bills': { items: [{ order: bill, by_card: true }] },
     '/api/v1/me/memberships/pay': {},
   };
   const sent = open('/account', answers, { leave });
@@ -224,4 +224,11 @@ it('shows the bill of a private session, with a way to pay it', async () => {
     expect(leave).toHaveBeenCalledWith('/pay/ord_7');
   });
   expect(sent.at(-1)?.input).toEqual({ order_id: 'ord_7' });
+  cleanup();
+
+  // Where no cards are taken, there is nothing to press.
+  const atStudio = { ...answers, '/api/v1/me/bills': { items: [{ order: bill, by_card: false }] } };
+  open('/account', atStudio);
+  expect(await screen.findByText(/· you can pay it at the studio$/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Pay it now' })).toBeNull();
 });
