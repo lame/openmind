@@ -21,8 +21,8 @@ const HOUR: SignedDuration = SignedDuration::from_hours(1);
 /// How long the old system's words are kept after the move, to look something up.
 const KEPT: SignedDuration = SignedDuration::from_hours(60 * 24);
 const CHECKED_AT_ONCE: u32 = 200;
-const BROUGHT_AT_ONCE: u32 = 100;
-const PAST_AT_ONCE: u32 = 1_000;
+const BROUGHT_AT_ONCE: u32 = 40;
+pub(super) const PAST_AT_ONCE: u32 = 600;
 
 /// What came of a step.
 pub(super) enum Went {
@@ -144,9 +144,13 @@ fn settle_down(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
+    let mut new = new.clone();
+    if new.step.is_none() {
+        new.counts = repos.imports().counts(&new.id)?;
+    }
     // A person may read it again only when something is there to see.
     let is_new_kind = std::mem::discriminant(&before.step) != std::mem::discriminant(&new.step);
-    repos.imports().change(new)?;
+    repos.imports().change(&new)?;
     if is_new_kind {
         note(&new.id, repos, ask)?;
     }
@@ -164,7 +168,8 @@ fn to(round: &Round<'_>, step: Option<Step>) -> Went {
 /// The steps that need nothing but our own database.
 fn inside(step: &Step, round: &Round<'_>) -> Result<Went, DbFault> {
     Ok(match step {
-        Step::Sweep => to(round, Some(reading::sweep(round)?)),
+        Step::Sweep if reading::sweep(round)? => Went::On,
+        Step::Sweep => to(round, Some(Step::Check)),
         Step::Check => check_some(round)?,
         Step::Prepare => {
             round.repos.imports().clear_uses(&round.import.id)?;
@@ -276,7 +281,7 @@ fn apply(store: &dyn Store, import: &ImportRow, ask: &Ask<'_>) -> Result<(), DbF
 
 fn undo_some(round: &Round<'_>) -> Result<Went, DbFault> {
     let (imports, id) = (round.repos.imports(), &round.import.id);
-    if imports.give_up(id)? {
+    if imports.give_up(id, PAST_AT_ONCE)? {
         imports.clear_uses(id)?;
         return Ok(Went::On);
     }

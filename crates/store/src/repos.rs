@@ -22,6 +22,7 @@ use openmind_ports::repos::credit::CreditRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::discounts::DiscountRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
+use openmind_ports::repos::exports::ExportRepo;
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
 use openmind_ports::repos::flag_plans::FlagPlanRepo;
@@ -81,6 +82,7 @@ mod discounts;
 mod effects;
 mod events;
 mod experiments;
+mod exports;
 mod factors;
 mod feeds;
 mod flag_plans;
@@ -172,6 +174,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn homes(&self) -> &dyn HomeRepo {
+        self
+    }
+    fn exports(&self) -> &dyn ExportRepo {
         self
     }
     fn imports(&self) -> &dyn ImportRepo {

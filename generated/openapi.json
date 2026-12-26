@@ -7419,6 +7419,105 @@
         ],
         "type": "object"
       },
+      "ExportInfo": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "by_name": {
+            "type": "string"
+          },
+          "export_id": {
+            "pattern": "^xpt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "export_id",
+          "by_name",
+          "at"
+        ],
+        "type": "object"
+      },
+      "ExportLines": {
+        "properties": {
+          "lines": {
+            "description": "Each a JSON object with the name of its `table` and the `row`, by column.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "type": "object"
+      },
+      "ExportRows": {
+        "properties": {
+          "headers": {
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Missing after the last ones.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "headers",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "ExportStarted": {
+        "properties": {
+          "export_id": {
+            "pattern": "^xpt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "export_id"
+        ],
+        "type": "object"
+      },
+      "Exports": {
+        "properties": {
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/ExportInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Family": {
         "properties": {
           "items": {
@@ -21097,6 +21196,11 @@
         ],
         "type": "object"
       },
+      "StartExport": {
+        "additionalProperties": false,
+        "description": "Begins to take everything along. The files can be read for a day.",
+        "type": "object"
+      },
       "StartImport": {
         "additionalProperties": false,
         "description": "Begins to bring a studio over. A merchant can do it once, before it is live.",
@@ -29855,6 +29959,225 @@
           }
         },
         "summary": "Make a discount code"
+      }
+    },
+    "/api/v1/exports": {
+      "get": {
+        "description": "The last times that someone took everything along, the newest first.",
+        "operationId": "list_exports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exports"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who took everything along"
+      }
+    },
+    "/api/v1/exports/rows": {
+      "get": {
+        "description": "Some rows about one thing, with the columns that an import reads. Ask again with `next` until it is missing.",
+        "operationId": "read_export",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "What the answer before gave as `next`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "pattern": "^xpt_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Needed when the company has several.",
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ImportPart"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportRows"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "One list to take along"
+      }
+    },
+    "/api/v1/exports/start": {
+      "post": {
+        "description": "Lets the one who asks read everything that the studio keeps here for a day: clients, passes, memberships, bookings, visits and sales as another Openmind reads them, and every table. Every owner sees that they did.",
+        "operationId": "start_export",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/StartExport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take everything along"
+      }
+    },
+    "/api/v1/exports/tables": {
+      "get": {
+        "description": "Some rows of every table, one after the other, without what only opens doors, such as passwords and keys. Ask again with `next` until it is missing.",
+        "operationId": "read_all_tables",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "pattern": "^xpt_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "with_sensitive",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "With the answers to forms, and with notes that are marked sensitive.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportLines"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Every table to take along"
       }
     },
     "/api/v1/flags": {

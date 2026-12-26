@@ -119,8 +119,27 @@ Until cut-over, one button removes what the import made, with its files, and put
 
 ## Size and pace
 
-A step reads 512 KiB of a file, or looks at or brings over up to a few hundred rows, then yields, so the studio stays quick. If one row cannot be saved, the step goes through its rows one by one, and that one becomes a problem. Files are sent in parts of 1 MiB and read from R2 in ranges. An import is tested with 100,000 made-up people and 2 million visits.
+A step reads up to 256 KiB of a file, or looks at or brings over up to a few hundred rows, about 50 ms of work. Then it waits as long as that took, and longer the busier the studio is, so the studio stays quick. No step looks at all rows: each finds its next ones by an index. If one row cannot be saved, the step goes through its rows one by one, and that one becomes a problem. Files are sent in parts of 1 MiB and read from R2 in ranges.
+
+`npm run load:import -- 100000 2000000` brings 100,000 made-up clients and 2 million past visits over, while the other studios of the company get 100 requests a second, a tenth of them bookings. Result of 2026-12-26 on one machine that also sent the requests, in milliseconds:
+
+| | 50% | 95% | 99% | Longest |
+|---|---|---|---|---|
+| All reads | 6 | 44 | 81 | 2,003 |
+| All writes | 7 | 45 | 86 | 2,144 |
+| Booking a place | 8 | 47 | 86 | 2,114 |
+| Without an import | 4 | 6 | 12 | 135 |
+
+Reading took 9 minutes and bringing over 7. The database grew from 225 MB to 1,050 MB. The longest answers come from two moments, at the end of each of the two pieces of work, when all rows are counted once. On Cloudflare this was not tried yet.
 
 ## Leaving Openmind
 
-`Export` gives everything as documented CSV files plus the media, at any time, for free, in both hosting modes. The reader named `openmind` can take it back in. It is also how a company moves between self-hosted and managed. A platform people can leave is easier to choose.
+Whoever may edit the company takes everything along at `/settings/export`, at any time, for free, in both hosting modes:
+
+- **Lists**, one CSV file for each thing an import reads, with our own names for the columns. The reader named `openmind` takes them back in. A test does so and compares every list. What was brought here before goes along too.
+- **Every table**, one JSON object in each line with the name of the table and the row. It has what no list holds: settings, rules, forms, messages, the books. No reader takes it in; it is there so that nothing is lost. Passwords, keys, sessions and all else that only opens doors stay out, and so does every new column whose name ends like a secret. Answers to forms and sensitive notes come only in a second file that is asked for by name.
+- **Pictures and videos**, each as its own file.
+
+It asks for the second step of the sign-in again, stays open for a day and only for the one who asked, and is written in the log. Every owner sees on the page who took everything along and when. An email that tells them is not built yet. Nothing is prepared on the server: the page asks for 500 rows at a time and makes a new file after 50,000.
+
+Not in the lists, and so not taken in again: roles of staff, prices, rules and forms, saved cards, series of classes (only their single dates), notes, and what a client owes. It is also how a company moves between self-hosted and managed. A platform people can leave is easier to choose.

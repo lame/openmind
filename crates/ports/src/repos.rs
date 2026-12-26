@@ -15,8 +15,8 @@ use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
     Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Discount,
-    Experiment, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass,
-    Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
+    Experiment, Export, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order,
+    Pass, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
     SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
 };
 use openmind_core::locale::Locale;
@@ -55,6 +55,7 @@ pub mod credit;
 pub mod directory;
 pub mod discounts;
 pub mod experiments;
+pub mod exports;
 pub mod factors;
 pub mod feeds;
 pub mod flag_plans;
@@ -110,6 +111,7 @@ use credit::CreditRepo;
 use directory::DirectoryRepo;
 use discounts::DiscountRepo;
 use experiments::{ExperimentRepo, LinkRepo};
+use exports::ExportRepo;
 use factors::FactorRepo;
 use feeds::FeedRepo;
 use flag_plans::FlagPlanRepo;
@@ -172,6 +174,7 @@ pub trait Repos {
     fn appointments(&self) -> &dyn AppointmentRepo;
     fn courses(&self) -> &dyn CourseRepo;
     fn homes(&self) -> &dyn HomeRepo;
+    fn exports(&self) -> &dyn ExportRepo;
     fn imports(&self) -> &dyn ImportRepo;
     fn forms(&self) -> &dyn FormRepo;
     fn standing(&self) -> &dyn StandingRepo;
@@ -440,6 +443,10 @@ pub enum DomainEvent {
     WentLive {
         merchant: Id<Merchant>,
     },
+    /// Someone takes everything along.
+    ExportStarted {
+        export: Id<Export>,
+    },
     /// Something of it is done, or a person has to look at it.
     ImportMoved {
         import: Id<Import>,
@@ -702,6 +709,7 @@ impl DomainEvent {
             discount discount: DiscountChanged;
             merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | CardAccountMoved;
             import import: ImportMoved;
+            export export: ExportStarted;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
             order order: OrderPaid | OrderSentBack | OrderRefunded | RefundFailed;

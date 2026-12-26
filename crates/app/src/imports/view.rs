@@ -102,7 +102,7 @@ fn info(import: ImportRow, repos: &dyn Repos) -> Result<ImportInfo, Stop> {
     let is_over = matches!(import.state, ImportState::Moved | ImportState::Undone);
     let (mut counts, mut compared) = (Vec::new(), Vec::new());
     if import.step.is_none() {
-        counts = repos.imports().counts(&import.id)?;
+        counts.clone_from(&import.counts);
         counts.sort_by_key(|one| (one.part, one.verdict));
         // After the move, what is here has gone on by itself.
         if !is_over {

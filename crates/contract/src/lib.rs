@@ -18,6 +18,7 @@ pub mod courses;
 pub mod credit;
 pub mod discounts;
 pub mod experiments;
+pub mod exports;
 pub mod feeds;
 pub mod flags;
 pub mod forms;

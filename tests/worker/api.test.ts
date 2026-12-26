@@ -336,6 +336,8 @@ it("runs every action's example on the platform's database", async () => {
     'try_backup failed: NotFound',
     'forget_deployment failed: NotFound',
     'read_test_variables failed: NotAllowed',
+    'read_export failed: NotFound',
+    'read_all_tables failed: NotFound',
     'list_import_rows failed: NotFound',
     'start_import failed: NotFound',
     'start_import_file failed: NotFound',

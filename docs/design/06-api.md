@@ -76,6 +76,7 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | Client levels | `GET /client-levels` S people.view · `POST /client-levels/create`, `/rename`, `/order`, `/archive` S company.edit · `POST /client-levels/give`, `/end` S people.edit |
 | Settings | company S company.edit! · connections: start, finish, test, switch on, remove S connections.edit! · `GET /card-accounts`, `POST /card-accounts/connect`, `/disconnect` S connections.edit! · `GET /variables` S connections.edit; `POST /variables/save`, `/remove`, `/deployments/forget`, `/test-key/make`, `/test-key/remove` S connections.edit!; `/variables/for-test` for a test deployment with its key (section 22) |
 | Import | `GET /imports/one`, `/imports/rows` S company.edit · `POST /imports/start`, `/imports/files/start`, `/imports/files/part`, `/imports/files/set`, `/imports/names`, `/imports/run`, `/imports/cut-over` S company.edit! · `GET /people/past-visits` S people.view |
+| Export | `GET /exports` S company.edit · `GET /exports/rows`, `/exports/tables`, `POST /exports/start` S company.edit! |
 | Upkeep | `GET /upkeep/health`, `/upkeep/effects`, `/upkeep/jobs` S upkeep.view · `POST /upkeep/effects/{id}/settle` S upkeep.act! · `GET /upkeep/backups`, `/upkeep/backups/compare` S upkeep.act · `POST /upkeep/backups/make`, `/upkeep/backups/try` S upkeep.act! |
 | Live updates | `GET /live-updates` (WebSocket) C, S · `POST /live-updates/ticket` C, with the phone apps |
 | Webhooks in | `POST /hooks/{connection_id}` checked by signature, outside `/api/v1` |
@@ -84,7 +85,7 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 
 | Permission group | Owner | Admin | Manager | Front desk | Instructor | Bookkeeper | Marketer |
 |---|---|---|---|---|---|---|---|
-| Company, connections, roles, import, backups | all | all but owners | | | | | |
+| Company, connections, roles, import, export, backups | all | all but owners | | | | | |
 | Schedule and offer | all | all | studio | view | own classes | | view |
 | Clients | all | all | studio | studio, no sensitive notes | people in own classes: name, notes for instructors | names on orders | name, email, tags |
 | Bookings and check-in | all | all | studio | studio | own classes: who comes, check-in | | |

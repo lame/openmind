@@ -1,6 +1,8 @@
 //! What goes wrong between two readings: rows that turn bad, families with one address, classes that
 //! are called off, and passes that staff made here.
 
+use std::fmt::Write as _;
+
 use openmind_contract::bookings::GoLive;
 
 use super::*;
@@ -320,4 +322,43 @@ fn more_of_one_kind_than_anyone_buys_is_a_mistake() {
     let (moving, _) = Moving::with(&files);
     let repeated = (TroubleKind::Repeated, Field::PassId);
     assert!(found(&moving.rows(ImportPart::Passes)).contains(&repeated));
+}
+
+#[test]
+fn a_visit_is_not_lost_when_its_client_cannot_come_over_after_all() {
+    let files = [
+        (ImportPart::People, PEOPLE),
+        (ImportPart::PastVisits, VISITS),
+    ];
+    let (moving, view) = Moving::with(&files);
+    assert!(counted(&view).contains("PastVisits Create 1"));
+    let refused =
+        "UPDATE import_rows SET verdict = 'problem' WHERE part = 'people' AND outside_id = '100'";
+    moving.office.studio.script(refused);
+    let view = moving.does(ImportWork::Apply);
+    assert!(counted(&view).contains("PastVisits Problem 1"), "{view:?}");
+    let why = found(&moving.rows(ImportPart::PastVisits));
+    assert_eq!(why, [(TroubleKind::Unknown, Field::PersonId)]);
+}
+
+#[test]
+fn more_visits_than_fit_in_a_step_come_over_once_and_go_away_again() {
+    let mut visits = "Client ID,Class Name,Visit Date,Booking ID\n".to_owned();
+    for number in 0..1_300 {
+        writeln!(visits, "100,Flow,12/2/2026,{number}").unwrap();
+    }
+    let moving = Moving::begin();
+    let before = moving.all();
+    let kept = "SELECT count(*) AS n FROM past_visits";
+    for _ in 0..2 {
+        moving.brings(ImportPart::People, PEOPLE);
+        moving.brings(ImportPart::PastVisits, &visits);
+        moving.does(ImportWork::Read);
+        let view = moving.does(ImportWork::Apply);
+        assert_eq!(counted(&view), "People Same 3, PastVisits Same 1300");
+        assert_eq!(moving.counts(kept), 1_300);
+    }
+    assert!(moving.does_undo());
+    assert_eq!(moving.counts(kept), 0);
+    assert_eq!(moving.all().get("people"), before.get("people"));
 }

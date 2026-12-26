@@ -120,10 +120,10 @@ export type Confirming = 'fresh' | 'strong';
 /** Asks the person to show again who they are. Answers whether they did. */
 export type Confirm = (needs: Confirming) => Promise<boolean>;
 
-const Confirmation = createContext<Confirm>(() => Promise.resolve(false));
+export const Confirmation = createContext<Confirm>(() => Promise.resolve(false));
 export const ConfirmProvider = Confirmation.Provider;
 
-function needed(outcome: Outcome<unknown>): Confirming | null {
+export function needed(outcome: Outcome<unknown>): Confirming | null {
   if (outcome.type !== 'problem') {
     return null;
   }

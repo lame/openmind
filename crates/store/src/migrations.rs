@@ -219,6 +219,14 @@ pub const ALL: &[Migration] = &[
         name: "imports",
         sql: include_str!("../migrations/0080_imports.sql"),
     },
+    Migration {
+        name: "exports",
+        sql: include_str!("../migrations/0081_exports.sql"),
+    },
+    Migration {
+        name: "import_speed",
+        sql: include_str!("../migrations/0082_import_speed.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "
@@ -449,6 +457,17 @@ mod tests {
         assert!(database.transact(|tx| tx.script(more)).is_err());
     }
 
+    /// Whether a later migration gave this table a column.
+    fn is_added_to(name: &str) -> bool {
+        let added = format!("ALTER TABLE {name} ADD COLUMN");
+        ALL.iter().any(|migration| migration.sql.contains(&added))
+    }
+
+    fn words(sql: &str) -> String {
+        let lines = sql.lines().map(|line| line.split("--").next().unwrap());
+        lines.flat_map(str::split_whitespace).collect()
+    }
+
     #[test]
     fn every_table_so_far_is_the_one_in_the_design() {
         let built = Sqlite::new().unwrap();
@@ -460,6 +479,11 @@ mod tests {
         let design = shape(&design);
         for (name, sql) in shape(&built) {
             let wanted = design.iter().find(|(other, _)| *other == name);
+            // SQLite adds a later column behind the last comment, so then only the words are compared.
+            if wanted.is_some_and(|(_, wanted)| words(wanted) == words(&sql)) && is_added_to(&name)
+            {
+                continue;
+            }
             assert_eq!(wanted.map(|(_, sql)| sql), Some(&sql), "{name}");
         }
         // An index or trigger of a table that exists must come with it.

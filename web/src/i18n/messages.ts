@@ -11,6 +11,7 @@ import { general } from './texts/general.ts';
 import { emailsPage } from './texts/emails.ts';
 import { flagsPage } from './texts/flags.ts';
 import { feedsPage } from './texts/feeds.ts';
+import { exports } from './texts/export.ts';
 import { imports } from './texts/import.ts';
 import { marketing } from './texts/marketing.ts';
 import { options } from './texts/options.ts';
@@ -45,6 +46,7 @@ const inOne = (language: AppLanguage) => ({
   setUpPage: setUp[language],
   accountPage: account[language],
   importPage: imports[language],
+  exportPage: exports[language],
   backupsPage: backups[language],
   programsPage: programs[language],
   websitesPage: websites[language],

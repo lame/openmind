@@ -68,17 +68,21 @@ const ALL: &[(ImportPart, &str)] = &[
 
 mod edges;
 
-struct Moving {
-    office: Office,
+pub(super) struct Moving {
+    pub office: Office,
     files: MemoryFiles,
     import: Id<Import>,
 }
 
 impl Moving {
-    fn begin() -> Self {
+    pub(super) fn begin() -> Self {
+        Self::begin_from(ImportSource::Mindbody)
+    }
+
+    pub fn begin_from(source: ImportSource) -> Self {
         let office = Office::open();
         let start = StartImport {
-            source: ImportSource::Mindbody,
+            source,
             ..StartImport::example()
         };
         let started: ImportStarted = read(office.act(ANA, &start));
@@ -118,7 +122,7 @@ impl Moving {
     }
 
     /// Sends a file and says that it is what it seems to be.
-    fn brings(&self, part: ImportPart, text: &str) {
+    pub fn brings(&self, part: ImportPart, text: &str) {
         let file_id = self.sends(text);
         let file = self.file(&file_id);
         let mut layout = file.likely.unwrap();
@@ -168,7 +172,7 @@ impl Moving {
         panic!("it never ends: {:?}", self.view().busy);
     }
 
-    fn does(&self, work: ImportWork) -> ImportInfo {
+    pub fn does(&self, work: ImportWork) -> ImportInfo {
         let started = self.runs(work);
         assert!(started.is_ok(), "{started:?}");
         self.works();
@@ -178,7 +182,7 @@ impl Moving {
     }
 
     /// Makes what can be made, and takes the first of ours for the rest.
-    fn decides(&self) -> ImportInfo {
+    pub fn decides(&self) -> ImportInfo {
         let names = self.view().names.into_iter();
         let names = names.filter(|name| name.decision == NameDecision::Open);
         let names = names.map(|name| DecidedName {
@@ -246,13 +250,13 @@ fn everything(office: &Office) -> BTreeMap<String, Vec<String>> {
 }
 
 /// Counts by thing and by what becomes of it, in one line.
-fn counted(view: &ImportInfo) -> String {
+pub(super) fn counted(view: &ImportInfo) -> String {
     let counts = view.counts.iter();
     let counts = counts.map(|one| format!("{:?} {:?} {}", one.part, one.verdict, one.rows));
     counts.collect::<Vec<_>>().join(", ")
 }
 
-fn off(view: &ImportInfo) -> Vec<(Measure, i64, i64)> {
+pub(super) fn off(view: &ImportInfo) -> Vec<(Measure, i64, i64)> {
     let off = view.compared.iter().filter(|one| one.is_off());
     off.map(|one| (one.measure, one.theirs, one.ours)).collect()
 }
@@ -360,7 +364,7 @@ fn all_of_it_can_be_undone() {
 }
 
 impl Moving {
-    fn applied() -> Self {
+    pub fn applied() -> Self {
         let (moving, _) = Self::all_read();
         moving.does(ImportWork::Apply);
         moving
@@ -375,7 +379,7 @@ impl Moving {
         self.office.act(ANA, &cut_over)
     }
 
-    fn moves(&self, note: &str) {
+    pub fn moves(&self, note: &str) {
         let moved = self.cuts_over(Some(note), Some("2027-01-05"));
         assert!(moved.is_ok(), "{moved:?}");
         self.works();
@@ -771,7 +775,7 @@ fn private_sessions_need_a_kind_of_ours() {
 }
 
 impl Moving {
-    fn has_private_sessions(&self) {
+    pub(super) fn has_private_sessions(&self) {
         self.office.studio.script(
         r#"INSERT INTO services VALUES ('svc_00000000090000000000000000', 'appointment', 'private',
              '{"en":{"name":"Private","summary":"","description":""}}', 60, 1, 'in_person', NULL,

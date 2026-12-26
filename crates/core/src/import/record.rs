@@ -209,6 +209,10 @@ impl Record {
             });
             return format!("{:08}", AFTER_ALL.saturating_sub(day));
         }
+        // Nothing depends on what is past, and there may be millions of it.
+        if part.is_history() {
+            return String::new();
+        }
         let text = |field| self.text(field).unwrap_or_default();
         format!("{} {}", text(Field::Day), text(Field::Time))
     }

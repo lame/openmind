@@ -10,6 +10,7 @@ pub mod plan;
 pub mod read;
 pub mod record;
 pub mod translate;
+pub mod write;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

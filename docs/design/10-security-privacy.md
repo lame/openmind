@@ -13,7 +13,7 @@
 | Injected script | Strict content security policy with no inline script. Rich text is a small typed format, not HTML |
 | Harmful upload | Type found from the bytes, size limits, served from a separate host with `nosniff` and no cookies |
 | A leaked database copy | Credentials and push tokens are sealed; backups are encrypted |
-| A bad employee | Roles by studio, sensitive notes apart, an audit page the owner sees, exports logged and announced to owners |
+| A bad employee | Roles by studio, sensitive notes apart, an audit page the owner sees, exports logged and shown to every owner |
 | A bad package | Lock files, few dependencies, `cargo deny` and `npm audit` in CI, install scripts off, signed releases |
 | Our Stripe platform key is stolen or misused | Only the payment relay has it. It has no public address except signed events, does a closed list of calls, picks the account itself, writes each call down, and alerts on unusual sums. The key can be replaced in minutes |
 | Someone else's page calls as the visitor | Only origins listed in `sites` can sign someone in, and the instance's own cookie counts for no other address (section 16) |

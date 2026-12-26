@@ -34,6 +34,7 @@ fn import(row: &dyn Row) -> Result<ImportRow, DbFault> {
         started_at: time(row, "started_at")?,
         moved_at: maybe_time(row, "moved_at")?,
         bills_from: maybe_time(row, "bills_from")?,
+        counts: maybe_json(row, "counts_json")?.unwrap_or_default(),
     })
 }
 
@@ -90,7 +91,8 @@ const COMPARED: [(Measure, &str); 7] = [
     (
         Measure::People,
         "SELECT count(*) AS theirs, count(person_id) AS ours
-         FROM import_rows LEFT JOIN people ON person_id = our_id AND people.state = 'active'
+         FROM import_rows LEFT JOIN people ON person_id = our_id
+           AND people.state IN ('active', 'archived')
          WHERE import_id = ? AND part = 'people' AND verdict NOT IN ('over', 'gone')",
     ),
     (
@@ -185,7 +187,7 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
     fn change(&self, row: &ImportRow) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE imports SET future_uses = ?, state = ?, round = ?, step_json = ?, fault = ?,
-               signed_json = ?, moved_at = ?, bills_from = ?
+               signed_json = ?, moved_at = ?, bills_from = ?, counts_json = ?
              WHERE import_id = ?",
             &[
                 word(&row.future_uses)?,
@@ -196,6 +198,7 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                 maybe_as_json(row.signed.as_ref())?,
                 maybe_at(row.moved_at),
                 maybe_at(row.bills_from),
+                as_json(&row.counts)?,
                 row.id.as_str().into(),
             ],
         )?;
@@ -330,8 +333,8 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                 name,
             ),
             Outside::OtherName(name) => (
-                "SELECT * FROM import_rows WHERE import_id = ? AND part = ? AND other_name = ?
-                 LIMIT 2",
+                "SELECT * FROM import_rows INDEXED BY import_rows_other
+                 WHERE import_id = ? AND part = ? AND other_name = ? LIMIT 2",
                 name,
             ),
         };
@@ -341,7 +344,8 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
 
     fn has_of(&self, id: &Id<Import>, part: ImportPart, who: &str) -> Result<bool, DbFault> {
         let found = self.0.rows(
-            "SELECT 1 AS n FROM import_rows WHERE import_id = ? AND part = ? AND who = ?
+            "SELECT 1 AS n FROM import_rows INDEXED BY import_rows_who
+             WHERE import_id = ? AND part = ? AND part NOT IN ('past_visits', 'past_sales') AND who = ?
                AND verdict <> 'gone' LIMIT 1",
             &[id.as_str().into(), word(&part)?, who.into()],
             |row| row.int("n"),
@@ -371,7 +375,8 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         most: u32,
     ) -> Result<Vec<StagedRow>, DbFault> {
         self.0.rows(
-            "SELECT * FROM import_rows WHERE import_id = ? AND part = ? AND outside_id > ?
+            "SELECT * FROM import_rows INDEXED BY import_rows_troubled
+             WHERE import_id = ? AND part = ? AND outside_id > ?
                AND troubles_json <> '[]' ORDER BY outside_id LIMIT ?",
             &[
                 id.as_str().into(),
@@ -383,20 +388,23 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         )
     }
 
-    fn give_up(&self, id: &Id<Import>) -> Result<bool, DbFault> {
-        let about = [id.as_str().into()];
-        let rows = self.0.run(
-            "UPDATE import_rows SET verdict = 'gone'
-             WHERE import_id = ? AND our_id IS NOT NULL AND verdict <> 'gone'",
-            &about,
-        )?;
-        let visits = self
-            .0
-            .run("DELETE FROM past_visits WHERE import_id = ?", &about)?;
-        let sales = self
-            .0
-            .run("DELETE FROM past_sales WHERE import_id = ?", &about)?;
-        Ok(rows.max(visits).max(sales) > 0)
+    fn give_up(&self, id: &Id<Import>, most: u32) -> Result<bool, DbFault> {
+        let about = [id.as_str().into(), i64::from(most).into()];
+        let statements = [
+            "UPDATE import_rows INDEXED BY import_rows_ours SET verdict = 'gone'
+             WHERE our_id IS NOT NULL AND import_id = ?1 AND our_id IN (
+               SELECT our_id FROM import_rows INDEXED BY import_rows_ours
+               WHERE our_id IS NOT NULL AND import_id = ?1 AND verdict <> 'gone' LIMIT ?2)",
+            "DELETE FROM past_visits WHERE import_id = ?1 AND outside_id IN (
+               SELECT outside_id FROM past_visits WHERE import_id = ?1 LIMIT ?2)",
+            "DELETE FROM past_sales WHERE import_id = ?1 AND outside_id IN (
+               SELECT outside_id FROM past_sales WHERE import_id = ?1 LIMIT ?2)",
+        ];
+        let mut found = false;
+        for sql in statements {
+            found |= self.0.run(sql, &about)? > 0;
+        }
+        Ok(found)
     }
 
     fn mark(&self, id: &Id<Import>, row: &StagedRow) -> Result<(), DbFault> {
@@ -431,7 +439,7 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                    AND outside_id = r.outside_id AND r.part = 'past_sales') THEN 'same'
                  WHEN EXISTS (SELECT 1 FROM import_rows WHERE import_id = r.import_id
                    AND part = 'people' AND verdict <> 'problem' AND outside_id = r.who)
-                   OR 1 = (SELECT count(*) FROM (SELECT 1 FROM import_rows
+                   OR 1 = (SELECT count(*) FROM (SELECT 1 FROM import_rows INDEXED BY import_rows_other
                      WHERE import_id = r.import_id AND part = 'people' AND verdict <> 'problem'
                        AND other_name = r.who LIMIT 2))
                  THEN 'create' ELSE 'problem' END,
@@ -449,11 +457,13 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         )?;
         // What is here already is not kept twice.
         self.0.run(
-            "DELETE FROM import_rows WHERE import_id = ? AND part = ? AND verdict = 'same'",
+            "DELETE FROM import_rows INDEXED BY import_rows_verdict
+             WHERE import_id = ? AND part = ? AND verdict = 'same'",
             &[id.as_str().into(), word(&part)?],
         )?;
         self.0.run(
-            "UPDATE import_rows AS r SET troubles_json = iif(EXISTS (SELECT 1 FROM import_rows
+            "UPDATE import_rows AS r INDEXED BY import_rows_unsaid SET troubles_json = iif(EXISTS (SELECT 1 FROM import_rows
+                 INDEXED BY import_rows_other
                WHERE import_id = r.import_id AND part = 'people' AND verdict <> 'problem'
                  AND other_name = r.who), ?4, ?3)
              WHERE import_id = ?1 AND part = ?2 AND verdict = 'problem' AND troubles_json = '[]'",
@@ -470,39 +480,77 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn uncheck(&self, id: &Id<Import>, part: ImportPart, how: Again) -> Result<(), DbFault> {
-        self.0.run(
-            "UPDATE import_rows SET verdict = 'unchecked'
-             WHERE import_id = ? AND part = ?
-               AND (verdict IN ('create', 'link', 'update', 'left_out', 'problem')
-                 OR (? = 1 AND verdict IN ('same', 'over')))",
-            &[
-                id.as_str().into(),
-                word(&part)?,
-                i64::from(how == Again::All).into(),
-            ],
-        )?;
-        Ok(())
+    fn uncheck(
+        &self,
+        id: &Id<Import>,
+        part: ImportPart,
+        how: Again,
+        most: u32,
+    ) -> Result<bool, DbFault> {
+        // A list for each case, because a search by verdict must not read what stays as it is.
+        let sql = match (part.is_history(), how) {
+            (true, _) => {
+                "UPDATE import_rows SET verdict = 'unchecked'
+                 WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
+                   SELECT outside_id FROM import_rows INDEXED BY import_rows_verdict
+                   WHERE import_id = ?1 AND part = ?2 AND verdict = 'problem' LIMIT ?3)"
+            }
+            (false, Again::Open) => {
+                "UPDATE import_rows SET verdict = 'unchecked'
+                 WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
+                   SELECT outside_id FROM import_rows INDEXED BY import_rows_verdict
+                   WHERE import_id = ?1 AND part = ?2
+                     AND verdict IN ('create', 'link', 'update', 'left_out', 'problem') LIMIT ?3)"
+            }
+            (false, Again::All) => {
+                "UPDATE import_rows SET verdict = 'unchecked'
+                 WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
+                   SELECT outside_id FROM import_rows INDEXED BY import_rows_verdict
+                   WHERE import_id = ?1 AND part = ?2 AND verdict IN ('create', 'link', 'update',
+                     'left_out', 'problem', 'same', 'over') LIMIT ?3)"
+            }
+        };
+        let about = [id.as_str().into(), word(&part)?, i64::from(most).into()];
+        Ok(self.0.run(sql, &about)? > 0)
     }
 
-    fn sweep(&self, id: &Id<Import>, part: ImportPart, round: u32) -> Result<(), DbFault> {
-        let about = [id.as_str().into(), word(&part)?, i64::from(round).into()];
-        self.0.run(
-            "DELETE FROM import_rows
-             WHERE import_id = ? AND part = ? AND round < ? AND our_id IS NULL",
-            &about,
-        )?;
-        self.0.run(
-            "UPDATE import_rows SET verdict = 'gone' WHERE import_id = ? AND part = ? AND round < ?",
-            &about,
-        )?;
-        Ok(())
+    fn sweep(
+        &self,
+        id: &Id<Import>,
+        part: ImportPart,
+        round: u32,
+        most: u32,
+    ) -> Result<bool, DbFault> {
+        let about = [
+            id.as_str().into(),
+            word(&part)?,
+            i64::from(round).into(),
+            i64::from(most).into(),
+        ];
+        let statements = [
+            "DELETE FROM import_rows WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
+               SELECT outside_id FROM import_rows WHERE import_id = ?1 AND part = ?2
+                 AND round < ?3 AND our_id IS NULL LIMIT ?4)",
+            "UPDATE import_rows SET verdict = 'gone'
+             WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
+               SELECT outside_id FROM import_rows WHERE import_id = ?1 AND part = ?2
+                 AND round < ?3 AND verdict <> 'gone' LIMIT ?4)",
+        ];
+        let mut found = false;
+        for sql in statements {
+            found |= self.0.run(sql, &about)? > 0;
+        }
+        Ok(found)
     }
 
     fn counts(&self, id: &Id<Import>) -> Result<Vec<Count>, DbFault> {
         self.0.rows(
-            "SELECT part, verdict, count(*) AS n, sum(troubles_json <> '[]') AS troubled
-             FROM import_rows WHERE import_id = ?1 GROUP BY part, verdict
+            "SELECT a.part, a.verdict, a.n, coalesce(t.n, 0) AS troubled FROM (
+               SELECT part, verdict, count(*) AS n FROM import_rows INDEXED BY import_rows_verdict
+               WHERE import_id = ?1 GROUP BY part, verdict) AS a LEFT JOIN (
+               SELECT part, verdict, count(*) AS n FROM import_rows INDEXED BY import_rows_troubled
+               WHERE import_id = ?1 AND troubles_json <> '[]' GROUP BY part, verdict) AS t
+               USING (part, verdict)
              UNION ALL SELECT 'past_visits', 'same', count(*), 0 FROM past_visits
              WHERE import_id = ?1 HAVING count(*) > 0
              UNION ALL SELECT 'past_sales', 'same', count(*), 0 FROM past_sales
@@ -581,37 +629,63 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         let sql = if part == ImportPart::PastVisits {
             "INSERT OR IGNORE INTO past_visits (import_id, outside_id, person_id, service_name,
                instructor_name, on_day, outcome)
-             SELECT r.import_id, r.outside_id, p.our_id, json_extract(r.record_json, '$.service'),
+             SELECT r.import_id, r.outside_id, r.person, json_extract(r.record_json, '$.service'),
                json_extract(r.record_json, '$.staff'), json_extract(r.record_json, '$.day'),
                CASE json_extract(r.record_json, '$.booking_state')
                  WHEN 'attended' THEN 'attended' WHEN 'no_show' THEN 'no_show'
                  WHEN 'late_cancelled' THEN 'late_cancelled' WHEN 'cancelled' THEN 'cancelled'
                  ELSE 'unknown' END
-             FROM (SELECT * FROM import_rows WHERE import_id = ?1 AND part = ?2
-                 AND verdict = 'create' ORDER BY sort, outside_id LIMIT ?3) AS r
-               JOIN import_rows AS p ON p.import_id = r.import_id AND p.part = 'people'
-                 AND p.our_id IS NOT NULL AND (p.outside_id = r.who OR p.other_name = r.who)
-             ORDER BY p.outside_id = r.who DESC, p.sort"
+             FROM (SELECT * FROM (SELECT r.*, coalesce(
+                 (SELECT our_id FROM import_rows WHERE import_id = r.import_id AND part = 'people'
+                    AND outside_id = r.who),
+                 (SELECT our_id FROM import_rows INDEXED BY import_rows_other
+                    WHERE import_id = r.import_id AND part = 'people' AND other_name = r.who AND our_id IS NOT NULL ORDER BY sort LIMIT 1)) AS person
+               FROM import_rows AS r WHERE import_id = ?1 AND part = ?2 AND verdict = 'create'
+               ORDER BY sort, outside_id LIMIT ?3) WHERE person IS NOT NULL) AS r"
         } else {
             "INSERT OR IGNORE INTO past_sales (import_id, outside_id, person_id, on_day, description,
                paid_with, total_cents)
-             SELECT r.import_id, r.outside_id, p.our_id, json_extract(r.record_json, '$.day'),
+             SELECT r.import_id, r.outside_id, r.person, json_extract(r.record_json, '$.day'),
                json_extract(r.record_json, '$.description'),
                json_extract(r.record_json, '$.paid_with'),
                CAST(json_extract(r.record_json, '$.total') AS INTEGER)
-             FROM (SELECT * FROM import_rows WHERE import_id = ?1 AND part = ?2
-                 AND verdict = 'create' ORDER BY sort, outside_id LIMIT ?3) AS r
-               JOIN import_rows AS p ON p.import_id = r.import_id AND p.part = 'people'
-                 AND p.our_id IS NOT NULL AND (p.outside_id = r.who OR p.other_name = r.who)
-             ORDER BY p.outside_id = r.who DESC, p.sort"
+             FROM (SELECT * FROM (SELECT r.*, coalesce(
+                 (SELECT our_id FROM import_rows WHERE import_id = r.import_id AND part = 'people'
+                    AND outside_id = r.who),
+                 (SELECT our_id FROM import_rows INDEXED BY import_rows_other
+                    WHERE import_id = r.import_id AND part = 'people' AND other_name = r.who AND our_id IS NOT NULL ORDER BY sort LIMIT 1)) AS person
+               FROM import_rows AS r WHERE import_id = ?1 AND part = ?2 AND verdict = 'create'
+               ORDER BY sort, outside_id LIMIT ?3) WHERE person IS NOT NULL) AS r"
         };
         self.0.run(sql, &about)?;
-        self.0.run(
+        let kept = self.0.run(
             "DELETE FROM import_rows WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
                SELECT outside_id FROM import_rows WHERE import_id = ?1 AND part = ?2
-                 AND verdict = 'create' ORDER BY sort, outside_id LIMIT ?3)",
+                 AND verdict = 'create' ORDER BY sort, outside_id LIMIT ?3)
+               AND (EXISTS (SELECT 1 FROM past_visits AS v WHERE ?2 = 'past_visits'
+                   AND v.import_id = ?1 AND v.outside_id = import_rows.outside_id)
+                 OR EXISTS (SELECT 1 FROM past_sales AS v WHERE ?2 = 'past_sales'
+                   AND v.import_id = ?1 AND v.outside_id = import_rows.outside_id))",
             &about,
-        )
+        )?;
+        // The others of these are first in line now. Their client did not come over.
+        let left = u64::from(most).saturating_sub(kept);
+        if left == 0 {
+            return Ok(kept);
+        }
+        let lost = self.0.run(
+            "UPDATE import_rows SET verdict = 'problem', troubles_json = ?4
+             WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
+               SELECT outside_id FROM import_rows WHERE import_id = ?1 AND part = ?2
+                 AND verdict = 'create' ORDER BY sort, outside_id LIMIT ?3)",
+            &[
+                id.as_str().into(),
+                word(&part)?,
+                i64::try_from(left).unwrap_or(i64::MAX).into(),
+                as_json(&[Trouble::unknown(Field::PersonId)])?,
+            ],
+        )?;
+        Ok(kept.saturating_add(lost))
     }
 
     fn past_visits(&self, person: &Id<Person>, most: u32) -> Result<Vec<PastVisitRow>, DbFault> {
@@ -632,7 +706,8 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
     fn who_has(&self, email: &Email) -> Result<Vec<Known>, DbFault> {
         self.0.rows(
             "SELECT person_id, given_name, family_name FROM contact_points JOIN people USING (person_id)
-             WHERE kind = 'email' AND value = ? AND state = 'active' ORDER BY person_id",
+             WHERE kind = 'email' AND value = ? AND state IN ('active', 'archived')
+             ORDER BY state, person_id",
             &[email.as_str().into()],
             |row| {
                 let name = PersonName {
@@ -816,18 +891,20 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
 
     fn forget(&self, id: &Id<Import>, most: u32) -> Result<u64, DbFault> {
         self.0.run(
-            "UPDATE import_rows SET record_json = '{}', applied_json = NULL, other_name = NULL,
-               who = NULL, sort = ''
-             WHERE import_id = ?1 AND (part, outside_id) IN (SELECT part, outside_id
-               FROM import_rows WHERE import_id = ?1 AND record_json <> '{}' LIMIT ?2)",
+            "UPDATE import_rows AS r SET record_json = '{}', applied_json = NULL, other_name = NULL,
+               who = NULL, sort = '' FROM (SELECT part, outside_id FROM import_rows
+                 WHERE import_id = ?1 AND record_json <> '{}' LIMIT ?2) AS some
+             WHERE r.import_id = ?1 AND r.part = some.part AND r.outside_id = some.outside_id",
             &[id.as_str().into(), i64::from(most).into()],
         )
     }
 
     fn forget_wholly(&self, id: &Id<Import>, most: u32) -> Result<u64, DbFault> {
         let dropped = self.0.run(
-            "DELETE FROM import_rows WHERE import_id = ?1 AND (part, outside_id) IN (
-               SELECT part, outside_id FROM import_rows WHERE import_id = ?1 LIMIT ?2)",
+            "DELETE FROM import_rows WHERE import_id = ?1
+               AND part = (SELECT part FROM import_rows WHERE import_id = ?1 LIMIT 1)
+               AND outside_id IN (SELECT outside_id FROM import_rows WHERE import_id = ?1
+                 AND part = (SELECT part FROM import_rows WHERE import_id = ?1 LIMIT 1) LIMIT ?2)",
             &[id.as_str().into(), i64::from(most).into()],
         )?;
         if dropped == 0 {

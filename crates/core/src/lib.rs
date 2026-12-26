@@ -21,6 +21,7 @@ pub mod course;
 pub mod credit;
 pub mod discount;
 pub mod experiment;
+pub mod export;
 pub mod feed;
 pub mod flag;
 pub mod form;
