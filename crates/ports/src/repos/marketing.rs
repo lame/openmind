@@ -120,6 +120,8 @@ pub trait PostRepo {
     fn list(&self, filter: &PostFilter) -> Result<Vec<PostRow>, DbFault>;
     /// The earliest first, without the cancelled ones. `until` is not part of it.
     fn between(&self, from: Timestamp, until: Timestamp) -> Result<Vec<PostRow>, DbFault>;
+    /// What went out to a channel, the newest first.
+    fn published(&self, channel: &Id<Channel>, at_most: u16) -> Result<Vec<PostRow>, DbFault>;
     /// The times that posts of a channel have or ask for, from `from` on.
     fn times_taken(
         &self,

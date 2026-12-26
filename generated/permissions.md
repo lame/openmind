@@ -136,6 +136,13 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_short_links` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `create_short_link` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `change_short_link` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
+| `list_feeds` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `list_feed_posts` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_feed` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `change_feed` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
+| `hide_feed_post` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
+| `remove_feed` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
+| `show_feed` | Reads | `Public` | ReadPublic | StudioSites |
 | `list_experiments` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `create_experiment` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `change_experiment` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |

@@ -6,13 +6,15 @@ export interface Medium {
   readonly title: string;
   readonly alt_text: string;
   readonly address: string;
+  /** Of a small copy, for where it is shown small. */
+  readonly small_address?: string | null;
   /** Such as `video/mp4`. */
   readonly media_type: string;
 }
 
 /** A picture, or a video that plays when it is large. */
 export function Thumb({ medium, large = false }: { medium: Medium; large?: boolean }) {
-  const { address, alt_text, title, media_type } = medium;
+  const { address, small_address, alt_text, title, media_type } = medium;
   const look = style[large ? 'large' : 'small'];
   const name = alt_text || title;
   return media_type.startsWith('video/') ? (
@@ -26,7 +28,12 @@ export function Thumb({ medium, large = false }: { medium: Medium; large?: boole
       playsInline
     />
   ) : (
-    <img className={look} src={address} alt={name} loading="lazy" />
+    <img
+      className={look}
+      src={large ? address : (small_address ?? address)}
+      alt={name}
+      loading="lazy"
+    />
   );
 }
 

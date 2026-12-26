@@ -2104,6 +2104,49 @@
         ],
         "type": "object"
       },
+      "ChangeFeed": {
+        "additionalProperties": false,
+        "properties": {
+          "feed_id": {
+            "pattern": "^fed_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "hashtag": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "layout": {
+            "$ref": "#/components/schemas/FeedLayout"
+          },
+          "most": {
+            "format": "uint8",
+            "maximum": 24,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feed_id",
+          "name",
+          "most",
+          "layout",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeForm": {
         "additionalProperties": false,
         "description": "Replaces the name and the draft. What is published stays as it is until the draft is.",
@@ -3943,6 +3986,46 @@
         ],
         "type": "object"
       },
+      "CreateFeed": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "pattern": "^chn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "hashtag": {
+            "default": null,
+            "description": "Only posts with this hashtag.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "layout": {
+            "$ref": "#/components/schemas/FeedLayout"
+          },
+          "most": {
+            "description": "How many posts it shows, the newest first.",
+            "format": "uint8",
+            "maximum": 24,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "description": "For staff. Visitors do not see it.",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_id",
+          "name",
+          "most",
+          "layout"
+        ],
+        "type": "object"
+      },
       "CreateForm": {
         "additionalProperties": false,
         "description": "Makes a form, not yet published and asked of nobody.",
@@ -5025,6 +5108,206 @@
             "description": "Whether the caller may book and pay for them stands with each.",
             "items": {
               "$ref": "#/components/schemas/Guardianship"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "FeedChoice": {
+        "description": "A post that the feed shows, or would show if it were not hidden.",
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          },
+          "medium": {
+            "$ref": "#/components/schemas/MediaInfo",
+            "description": "The picture, as staff load it: that of a hidden post is not public."
+          },
+          "post": {
+            "$ref": "#/components/schemas/FeedPost"
+          }
+        },
+        "required": [
+          "post",
+          "medium",
+          "hidden"
+        ],
+        "type": "object"
+      },
+      "FeedChoices": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedChoice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "FeedCreated": {
+        "properties": {
+          "feed_id": {
+            "pattern": "^fed_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feed_id"
+        ],
+        "type": "object"
+      },
+      "FeedInfo": {
+        "properties": {
+          "channel_id": {
+            "pattern": "^chn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "feed_id": {
+            "pattern": "^fed_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "hashtag": {
+            "description": "Without the sign.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "layout": {
+            "$ref": "#/components/schemas/FeedLayout"
+          },
+          "most": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feed_id",
+          "channel_id",
+          "name",
+          "most",
+          "layout",
+          "version"
+        ],
+        "type": "object"
+      },
+      "FeedLayout": {
+        "oneOf": [
+          {
+            "const": "grid",
+            "description": "As many beside each other as there is room for.",
+            "type": "string"
+          },
+          {
+            "const": "row",
+            "description": "One row that is moved sideways.",
+            "type": "string"
+          }
+        ]
+      },
+      "FeedPost": {
+        "properties": {
+          "alt_text": {
+            "description": "What a screen reader says in place of the picture. May be empty.",
+            "type": "string"
+          },
+          "link": {
+            "description": "The post at the network, or else the page of the channel.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "media": {
+            "description": "How many pictures and clips the post has.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "picture": {
+            "description": "Where anyone can load its first picture from.",
+            "type": "string"
+          },
+          "post_id": {
+            "pattern": "^pst_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "posted_at": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "post_id",
+          "text",
+          "posted_at",
+          "picture",
+          "alt_text",
+          "media"
+        ],
+        "type": "object"
+      },
+      "FeedShown": {
+        "description": "What a website shows.",
+        "properties": {
+          "channel": {
+            "description": "The name of the page or profile.",
+            "type": "string"
+          },
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/FeedPost"
+            },
+            "type": "array"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/FeedLayout"
+          },
+          "link": {
+            "description": "Its page at the network.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "network": {
+            "$ref": "#/components/schemas/Network"
+          }
+        },
+        "required": [
+          "network",
+          "channel",
+          "layout",
+          "items"
+        ],
+        "type": "object"
+      },
+      "Feeds": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedInfo"
             },
             "type": "array"
           }
@@ -6169,6 +6452,29 @@
         ],
         "type": "object"
       },
+      "HideFeedPost": {
+        "additionalProperties": false,
+        "properties": {
+          "feed_id": {
+            "pattern": "^fed_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "hidden": {
+            "description": "`false` shows it again.",
+            "type": "boolean"
+          },
+          "post_id": {
+            "pattern": "^pst_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feed_id",
+          "post_id",
+          "hidden"
+        ],
+        "type": "object"
+      },
       "IdeaCreated": {
         "properties": {
           "idea_id": {
@@ -6911,6 +7217,13 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "small_address": {
+            "description": "The same for the small copy of a picture, if there is one.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -11484,6 +11797,19 @@
         "required": [
           "person_id",
           "contact_point_id"
+        ],
+        "type": "object"
+      },
+      "RemoveFeed": {
+        "additionalProperties": false,
+        "properties": {
+          "feed_id": {
+            "pattern": "^fed_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feed_id"
         ],
         "type": "object"
       },
@@ -22268,6 +22594,306 @@
         "summary": "Start an A/B test"
       }
     },
+    "/api/v1/marketing/feeds": {
+      "get": {
+        "description": "The feeds that show posts of a channel on the studio's own website.",
+        "operationId": "list_feeds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feeds"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Feeds for websites"
+      }
+    },
+    "/api/v1/marketing/feeds/change": {
+      "post": {
+        "description": "Changes what a feed shows and how. Websites that have it follow within minutes.",
+        "operationId": "change_feed",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "feed_id": "fed_00000000010000000000000000",
+                "hashtag": null,
+                "layout": "row",
+                "most": 6,
+                "name": "Home page",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFeed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a feed"
+      }
+    },
+    "/api/v1/marketing/feeds/create": {
+      "post": {
+        "description": "Makes a feed of what was posted to a channel. Nobody sees it before it is put on a website.",
+        "operationId": "create_feed",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "channel_id": "chn_00000000010000000000000000",
+                "hashtag": "prenatalyoga",
+                "layout": "grid",
+                "most": 9,
+                "name": "Home page"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateFeed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a feed for a website"
+      }
+    },
+    "/api/v1/marketing/feeds/hide": {
+      "post": {
+        "description": "Leaves one post out of a feed, or shows it again. The post stays at the network.",
+        "operationId": "hide_feed_post",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "feed_id": "fed_00000000010000000000000000",
+                "hidden": true,
+                "post_id": "pst_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/HideFeedPost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Hide a post in a feed"
+      }
+    },
+    "/api/v1/marketing/feeds/posts": {
+      "get": {
+        "description": "The posts a feed can show, the newest first, also those that are hidden and some more than it has room for.",
+        "operationId": "list_feed_posts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "feed_id",
+            "required": true,
+            "schema": {
+              "pattern": "^fed_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedChoices"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Posts that a feed can show"
+      }
+    },
+    "/api/v1/marketing/feeds/remove": {
+      "post": {
+        "description": "Removes a feed for good. A website that still asks for it shows what it has in its place.",
+        "operationId": "remove_feed",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "feed_id": "fed_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveFeed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a feed"
+      }
+    },
     "/api/v1/marketing/ideas": {
       "get": {
         "description": "The ideas for posts, the newest first, each with the number of posts made from it.",
@@ -22642,7 +23268,7 @@
     },
     "/api/v1/marketing/media/change": {
       "post": {
-        "description": "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown.",
+        "description": "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
         "operationId": "change_media",
         "parameters": [
           {
@@ -27849,6 +28475,46 @@
           }
         },
         "summary": "A tested part was seen"
+      }
+    },
+    "/api/v1/public/feeds/show": {
+      "get": {
+        "description": "The newest posts of a feed with their pictures, for the studio's own website.",
+        "operationId": "show_feed",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "feed_id",
+            "required": true,
+            "schema": {
+              "pattern": "^fed_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedShown"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Posts for a website"
       }
     },
     "/api/v1/roles": {

@@ -32,6 +32,7 @@ use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, NoteGoalReached,
     NoteVersionSeen, PauseExperiment, StartExperiment,
 };
+use openmind_contract::feeds::{ChangeFeed, CreateFeed, HideFeedPost, RemoveFeed};
 use openmind_contract::forms::{
     ArchiveForm, ChangeForm, CreateForm, GetClientForm, GetMyForm, ListClientForms, ListMyForms,
     NotePaperForm, PublishForm, SetFormServices, SignForm,
@@ -122,6 +123,7 @@ use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
 use crate::marketing::channels::{ListChannels, ListNetworks};
 use crate::marketing::choosing::ChooseVersion;
 use crate::marketing::experiments::ListExperiments;
+use crate::marketing::feeds::{ListFeedPosts, ListFeeds, ShowFeed};
 use crate::marketing::ideas::ListIdeas;
 use crate::marketing::links::ListShortLinks;
 use crate::marketing::media::ListMedia;
@@ -417,6 +419,13 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.query::<ListShortLinks>();
     visitor.command::<CreateShortLink>();
     visitor.command::<ChangeShortLink>();
+    visitor.query::<ListFeeds>();
+    visitor.query::<ListFeedPosts>();
+    visitor.command::<CreateFeed>();
+    visitor.command::<ChangeFeed>();
+    visitor.command::<HideFeedPost>();
+    visitor.command::<RemoveFeed>();
+    visitor.query::<ShowFeed>();
     visitor.query::<ListExperiments>();
     visitor.command::<CreateExperiment>();
     visitor.command::<ChangeExperiment>();

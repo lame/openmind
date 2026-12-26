@@ -3,6 +3,7 @@ import { toBytes, toText } from '../domain/bytes.ts';
 import { cardForm } from './card-form.ts';
 import { listen } from './listen.ts';
 import type { Kept, NewPasskey, Platform } from './platform.ts';
+import { shrink } from './shrink.ts';
 
 const known = (ids: readonly string[]): PublicKeyCredentialDescriptor[] =>
   ids.map((id) => ({ type: 'public-key', id: toBytes(id) }));
@@ -114,6 +115,7 @@ export const browser: Platform = {
   },
   listen: (onChange) => listen(onChange, chance),
   chance,
+  shrink,
   // eslint-disable-next-line no-restricted-syntax -- the one place where the time comes in
   now: () => new Date(),
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

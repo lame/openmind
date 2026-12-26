@@ -59,6 +59,7 @@ const device: Platform = {
   chance: () => 0,
   copy: () => Promise.resolve(true),
   cardForm: () => Promise.resolve(null),
+  shrink: () => Promise.resolve(null),
   timeZone: 'America/New_York',
   now: () => new Date('2027-01-05T14:00:00Z'),
 };

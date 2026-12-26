@@ -15,10 +15,11 @@ web/
     features/   booking, shop, me, desk, schedule, clients, money, pay, inbox, video, marketing, site, team, agents, imports, settings
     app/        Routes, shells, providers, start-up
     i18n/       Messages by language, typed keys
+    elements/   What a studio puts on its own website. Built apart, as embed/v1.js
 ```
 ```
 packages/
-  elements/     Web components for a studio's own site. Lit. No React (section 16)
+  elements/     Web components for a studio's own site. No React. The first is in web/src/elements (section 16)
   sdk/          The typed client. web/src/api is built on it
   edge/         A/B choice for sites with a server
 ```

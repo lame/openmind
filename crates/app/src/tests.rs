@@ -31,6 +31,7 @@ mod clips;
 mod courses;
 mod desk;
 mod experiments;
+mod feeds;
 mod forms;
 mod homes;
 mod levels;
@@ -454,6 +455,12 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_media", ProblemCode::NotFound),
     ("remove_media", ProblemCode::NotFound),
     ("change_short_link", ProblemCode::NotFound),
+    ("list_feed_posts", ProblemCode::NotFound),
+    ("create_feed", ProblemCode::NotFound),
+    ("change_feed", ProblemCode::NotFound),
+    ("hide_feed_post", ProblemCode::NotFound),
+    ("remove_feed", ProblemCode::NotFound),
+    ("show_feed", ProblemCode::NotFound),
     ("change_experiment", ProblemCode::NotFound),
     ("start_experiment", ProblemCode::NotFound),
     ("pause_experiment", ProblemCode::NotFound),

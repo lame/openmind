@@ -16,6 +16,7 @@ use openmind_ports::repos::courses::CourseRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
+use openmind_ports::repos::feeds::FeedRepo;
 use openmind_ports::repos::forms::FormRepo;
 use openmind_ports::repos::homes::HomeRepo;
 use openmind_ports::repos::jobs::JobRepo;
@@ -57,6 +58,7 @@ mod effects;
 mod events;
 mod experiments;
 mod factors;
+mod feeds;
 mod forms;
 mod homes;
 mod jobs;
@@ -185,6 +187,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn levels(&self) -> &dyn LevelRepo {
+        self
+    }
+    fn feeds(&self) -> &dyn FeedRepo {
         self
     }
     fn links(&self) -> &dyn LinkRepo {

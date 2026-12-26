@@ -26,6 +26,7 @@ export const mats: Schemas['MediaInfo'] = {
   width: 40,
   height: 30,
   address: '/api/v1/marketing/media/file?media_id=med_1',
+  small_address: null,
   version: 1,
 };
 

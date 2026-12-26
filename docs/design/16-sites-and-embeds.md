@@ -40,7 +40,8 @@ If a studio cannot do that, the schedule still shows in the page, and booking op
 
 - **Real elements, not frames.** They take the site's fonts and colours through CSS variables and `::part()`, are read by screen readers as part of the page, and follow the page's language.
 - **Content first.** What is between the tags stays until the data is there, and stays for good if scripts are off. So a static site can put real, searchable HTML inside.
-- **Small.** 15 KB for the loader, each element loads when it comes near the screen. No framework. Built with Lit.
+- **Small.** 15 KB for the loader, each element loads when it comes near the screen. No framework.
+- **Built so far:** `<openmind-feed feed="fed_...">`, in `web/src/elements`, without a library, as it needs none. The site can set `--openmind-gap`, `--openmind-radius` and `--openmind-post-width`, and style the parts `list`, `post`, `picture`, `channel` and `link`. A site with a Content-Security-Policy has to allow the instance in `script-src`, `connect-src` and `img-src`. Whether Lit comes in is decided with the first element that has states.
 - **Payment is apart.** The checkout opens in a frame from the instance, so scripts on the studio's site cannot read the card form. On a cross-site address it opens as a page.
 - **Events** such as `openmind:booked` and `openmind:bought` come up to the page, so the site's own analytics can hear them. They hold ids and amounts, no names.
 - **Versions.** `v1.js` only gets additions. `v2` would run beside it.

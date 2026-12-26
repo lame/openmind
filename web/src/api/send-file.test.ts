@@ -35,9 +35,14 @@ const clip = () => new Blob(['0123456789'], { type: 'video/mp4' });
 async function sendTo(
   api: Api,
   file = clip(),
+  small: Blob | null = null,
 ): Promise<{ outcome: Outcome<unknown>; seen: number[] }> {
   const seen: number[] = [];
-  const way = { onProgress: (sent: number) => seen.push(sent), pause: () => Promise.resolve() };
+  const way = {
+    onProgress: (sent: number) => seen.push(sent),
+    pause: () => Promise.resolve(),
+    shrink: () => Promise.resolve(small),
+  };
   return { outcome: await sendFile(api, { title: 'Clip', file }, way), seen };
 }
 
@@ -69,4 +74,21 @@ it('goes on where it stopped when the same video is sent again', async () => {
   expect((await sendTo(api, file)).outcome).toEqual({ type: 'offline' });
   expect((await sendTo(api, file)).outcome).toMatchObject({ type: 'ok' });
   expect(got.map((step) => step.split(' ').at(-1))).toEqual(['4567', '89', '']);
+});
+
+it('sends a small copy after a picture, unless there is one or none can be made', async () => {
+  const photo = new Blob(['photo'], { type: 'image/jpeg' });
+  const small = new Blob(['small']);
+  const one = server([]);
+  expect((await sendTo(one.api, photo, small)).outcome.type).toBe('ok');
+  expect(one.got).toEqual(['file?title=Clip photo', 'small?media_id=med_1 small']);
+  const other = server([]);
+  await sendTo(other.api, photo);
+  expect(other.got).toEqual(['file?title=Clip photo']);
+  const known = connect(() =>
+    Promise.resolve(Response.json({ media_id: 'med_1', small_address: '/small' })),
+  );
+  expect((await sendTo(known, photo, small)).outcome).toMatchObject({
+    value: { small_address: '/small' },
+  });
 });

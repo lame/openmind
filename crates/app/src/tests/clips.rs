@@ -59,7 +59,7 @@ impl Office {
         finished.now_or_never().unwrap()
     }
 
-    fn send_clip(&self, files: &dyn Files, bytes: &[u8]) -> (String, Outcome) {
+    pub fn send_clip(&self, files: &dyn Files, bytes: &[u8]) -> (String, Outcome) {
         let upload = self.start(bytes.len());
         for (number, part) in bytes.chunks(1_000).enumerate() {
             assert!(self.part(files, &upload, number, part).is_ok());

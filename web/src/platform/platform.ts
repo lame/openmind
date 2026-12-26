@@ -16,6 +16,8 @@ export interface Platform {
   readonly chance: () => number;
   /** Puts a text where another app can paste it. Answers whether that worked. */
   readonly copy: (text: string) => Promise<boolean>;
+  /** A small copy of a picture. `null` if this device can't make one. */
+  readonly shrink: (picture: Blob) => Promise<Blob | null>;
   readonly timeZone: string;
   /** Puts a form of Stripe in the page. `null` if it cannot be shown. */
   readonly cardForm: (asked: CardFormAsk) => Promise<CardForm | null>;

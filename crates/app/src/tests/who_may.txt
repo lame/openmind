@@ -164,6 +164,9 @@ sign-in: usual
 agents: proposes with Publish
   move_post *
   change_short_link *
+  change_feed *
+  hide_feed_post *
+  remove_feed *
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -186,6 +189,7 @@ agents: with Draft
   remove_media *
   start_clip
   create_short_link
+  create_feed *
   create_experiment
   change_experiment *
   pause_experiment *
@@ -203,6 +207,8 @@ agents: with ReadStudio
   list_media
   plan_result *
   list_short_links
+  list_feeds
+  list_feed_posts *
   list_experiments
 
 people: Owner Admin Manager Marketer; of the studio: nobody; of another: nobody
@@ -390,6 +396,7 @@ agents: with ReadPublic
   list_studios
   list_services
   list_for_sale
+  show_feed *
   choose_version
   list_instructors
   get_schedule
