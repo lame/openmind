@@ -56,7 +56,8 @@ CREATE UNIQUE INDEX role_once ON role_grants (person_id, role, coalesce(custom_r
 
 CREATE TABLE auth_challenges (
   challenge_id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('set_up','email_code','passkey_register','passkey_sign_in','oauth_state')),
+  kind TEXT NOT NULL CHECK (kind IN (
+    'set_up','email_code','password','second_step','passkey_register','passkey_sign_in','outside_sign_in')),
   subject_hash TEXT NOT NULL,
   data_json TEXT,                           -- ChallengeData. The code itself is not stored: it is worked out from the id and the root key
   attempts_left INTEGER NOT NULL,
@@ -65,6 +66,12 @@ CREATE TABLE auth_challenges (
 ) STRICT;
 
 CREATE INDEX auth_challenges_expiry ON auth_challenges (expires_at);
+
+CREATE TABLE passwords (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  hash TEXT NOT NULL,                       -- Argon2id with its cost and salt
+  changed_at INTEGER NOT NULL
+) STRICT;
 
 CREATE TABLE passkeys (
   credential_id TEXT PRIMARY KEY,
@@ -76,19 +83,28 @@ CREATE TABLE passkeys (
   last_used_at INTEGER
 ) STRICT;
 
-CREATE TABLE authenticators (              -- time-based codes, for staff who cannot use a passkey
+CREATE TABLE authenticators (              -- six digits from an app
   person_id TEXT PRIMARY KEY REFERENCES people,
   secret_sealed TEXT NOT NULL,
   last_step INTEGER NOT NULL,               -- a code works once
   confirmed_at INTEGER
 ) STRICT;
 
+-- For someone whose phone is lost. Each works once.
+CREATE TABLE recovery_codes (
+  person_id TEXT NOT NULL REFERENCES people,
+  code_hash TEXT NOT NULL,
+  used_at INTEGER,
+  PRIMARY KEY (person_id, code_hash)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE auth_sessions (
   auth_session_id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL REFERENCES people,
   token_hash TEXT NOT NULL UNIQUE,
   client TEXT NOT NULL CHECK (client IN ('web','ios','android','api')),
-  strength TEXT NOT NULL CHECK (strength IN ('email_code','passkey','authenticator')),
+  strength TEXT NOT NULL CHECK (strength IN (
+    'email_code','password','outside','passkey','authenticator','recovery_code')),
   created_at INTEGER NOT NULL,
   strong_until INTEGER,
   last_seen_at INTEGER NOT NULL,

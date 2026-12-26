@@ -11,6 +11,10 @@ use crate::keys::{Purpose, RootKey, same};
 pub const CODE_LASTS: SignedDuration = SignedDuration::from_mins(10);
 /// Wrong tries for one code.
 pub const TRIES: u8 = 5;
+/// Second steps begun with a right first step and then failed, in [`CODES_WITHIN`].
+pub const MOST_FAILED_STEPS: u32 = 3;
+/// Wrong passwords for one address in [`CODES_WITHIN`]. Other ways to sign in stay open.
+pub const PASSWORD_TRIES: u8 = 10;
 /// Codes sent to one address in [`CODES_WITHIN`].
 pub const MOST_CODES: u32 = 5;
 pub const CODES_WITHIN: SignedDuration = SignedDuration::from_hours(1);
@@ -36,8 +40,19 @@ pub enum Client {
 #[serde(rename_all = "snake_case")]
 pub enum Proof {
     EmailCode,
+    Password,
+    /// Another service, such as Google, said who they are.
+    Outside,
     Passkey,
     Authenticator,
+    RecoveryCode,
+}
+
+/// Whether someone is one of the studio's people or a client.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Works {
+    Here,
+    No,
 }
 
 /// The eight digits of a sign-in. They are worked out from the challenge and the root key, so they
@@ -88,12 +103,21 @@ pub fn check_code(expected: &str, typed: &str, facts: ChallengeFacts, now: Times
     }
 }
 
-/// A strong sign-in wears off, and the usual one stays.
-pub fn strength(strong_until: Option<Timestamp>, now: Timestamp) -> Strength {
-    if strong_until.is_some_and(|until| now < until) {
-        Strength::Strong
-    } else {
-        Strength::Usual
+/// How much a sign-in is worth now. It wears off, and the usual one stays. One factor is enough for
+/// a client's own affairs. Staff need two, because their mailbox may be open on the desk.
+pub fn strength(
+    works: Works,
+    proof: Proof,
+    strong_until: Option<Timestamp>,
+    now: Timestamp,
+) -> Strength {
+    if strong_until.is_none_or(|until| until <= now) {
+        return Strength::Usual;
+    }
+    match (proof, works) {
+        (Proof::Passkey | Proof::Authenticator | Proof::RecoveryCode, _)
+        | (Proof::EmailCode | Proof::Password | Proof::Outside, Works::No) => Strength::Strong,
+        (Proof::EmailCode | Proof::Password | Proof::Outside, Works::Here) => Strength::Fresh,
     }
 }
 
@@ -167,10 +191,20 @@ mod tests {
     }
 
     #[test]
-    fn a_strong_sign_in_wears_off() {
+    fn staff_need_two_factors_and_every_strong_sign_in_wears_off() {
         let until = after(NOW, STRONG_LASTS);
-        assert_eq!(strength(Some(until), NOW), Strength::Strong);
-        assert_eq!(strength(Some(until), until), Strength::Usual);
-        assert_eq!(strength(None, NOW), Strength::Usual);
+        for (works, proof, expected) in [
+            (Works::No, Proof::EmailCode, Strength::Strong),
+            (Works::No, Proof::Password, Strength::Strong),
+            (Works::Here, Proof::EmailCode, Strength::Fresh),
+            (Works::Here, Proof::Password, Strength::Fresh),
+            (Works::Here, Proof::Outside, Strength::Fresh),
+            (Works::Here, Proof::Authenticator, Strength::Strong),
+            (Works::Here, Proof::Passkey, Strength::Strong),
+        ] {
+            assert_eq!(strength(works, proof, Some(until), NOW), expected);
+            assert_eq!(strength(works, proof, Some(until), until), Strength::Usual);
+            assert_eq!(strength(works, proof, None, NOW), Strength::Usual);
+        }
     }
 }

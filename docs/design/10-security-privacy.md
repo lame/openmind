@@ -29,14 +29,18 @@ Ryan asked for these ways on 2026-12-26: email and password, outside providers, 
 | Way | Counts as | Notes |
 |---|---|---|
 | Emailed code | one factor | Works for everyone from the first minute, with nothing to remember |
-| Email and password | one factor | At least 10 characters, no rules about signs, refused when it is a well-known one. Kept as Argon2id. A new password ends the other sessions |
+| Email and password | one factor | At least 10 characters, no rules about signs, refused when it is a well-known one or only digits. Kept as Argon2id. A new password ends the other sessions |
 | Google, Apple and others | one factor | OpenID Connect, with a state, a nonce and PKCE. A provider is one row of data: address, keys, name. An address counts only if the provider says it is verified. Then it is the same person as before |
 | Passkey | **two factors** | The device checks the face, finger or PIN |
 | Authenticator app | the second factor | Six digits, each works once. Ten recovery codes, each works once, for a lost phone |
 
 **The second step.** Who has a passkey or an authenticator app is asked for it after any way that counts as one. The first step then answers with a challenge that is good for 10 minutes, not with a session. Clients choose whether to have a second factor. Staff who can refund, export, pay, connect or give roles cannot take those steps without one.
 
-A code by email makes a client's session strong for 10 minutes. For staff it does not, because their mailbox may be open on the desk. The code itself is stored nowhere: it is worked out from the challenge and the root key. A wrong try is counted even though the request is refused.
+**How much a sign-in is worth** wears off after 10 minutes, and the person shows a factor again before a serious step. One factor is enough for a client's own affairs. For staff it is not, because their mailbox may be open on the desk: they need two. To set a password or add a first authenticator app, one factor within the last 10 minutes is enough, since a new member of staff has no second one yet. Every such change is told to the person by email, and a new password or a new app signs their other devices out.
+
+**Guessing.** An address gets five emailed codes and ten wrong passwords an hour, and the other ways stay open. A code takes five tries. After three second steps that failed, the next has to wait an hour. A wrong address and a wrong password give the same answer in the same time.
+
+**A lost password** has no route of its own: the person signs in with an emailed code and sets another. The code itself is stored nowhere: it is worked out from the challenge and the root key. A wrong try is counted even though the request is refused.
 
 **The first set-up** works once, with the installer's code, and signs the owner in. Five wrong codes close it until a new code is set.
 

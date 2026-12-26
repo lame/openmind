@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, SessionChange, Stop};
 use crate::form::{Form, LONGEST_NAME};
+use crate::sign_in::second_step::ways;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -52,6 +53,8 @@ impl Query for GetMe {
             given_name: name.given,
             family_name: name.family,
             roles: roles.iter().map(held).collect(),
+            has_password: repos.factors().password(person)?.is_some(),
+            second_ways: ways(repos, person)?,
             strong,
         })
     }

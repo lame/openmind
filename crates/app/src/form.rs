@@ -2,12 +2,21 @@
 
 use std::str::FromStr;
 
-use openmind_contract::problem::FieldCode;
+use jiff::SignedDuration;
+use openmind_contract::problem::{FieldCode, Param, ProblemCode};
 
-use crate::action::Refusal;
+use crate::action::{Refusal, Stop};
 
 /// Of a company, a studio, a room or a class.
 pub const LONGEST_NAME: usize = 80;
+
+/// Try again later, `within` at the longest.
+pub fn too_many(within: SignedDuration) -> Stop {
+    let mut refusal: Refusal = ProblemCode::TooManyRequests.into();
+    let minutes = Param::Number(within.as_mins());
+    refusal.params.insert("minutes".to_owned(), minutes);
+    refusal.into()
+}
 
 #[derive(Debug, Default)]
 pub struct Form(Vec<(&'static str, FieldCode)>);

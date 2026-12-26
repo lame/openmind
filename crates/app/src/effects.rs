@@ -2,13 +2,13 @@
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
-use openmind_core::id::{Challenge, Id};
+use openmind_core::id::{Challenge, Id, Person};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
-use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult};
+use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Notice};
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
@@ -93,19 +93,18 @@ fn in_time(result: EffectResult, give_up_at: Timestamp) -> EffectResult {
 }
 
 async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResult, DbFault> {
-    let written = match &claimed.effect {
-        Effect::SendSignInCode(challenge) => {
-            let mut message = None;
-            outside.store.look(&mut |repos| {
-                message = sign_in_code(repos, outside, challenge)?;
-                Ok(())
-            })?;
-            match message {
-                Some(message) => outside.messages.send(&message).await,
-                None => return Ok(EffectResult::Dropped),
-            }
-        }
+    let mut message = None;
+    outside.store.look(&mut |repos| {
+        message = match &claimed.effect {
+            Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge)?,
+            Effect::SendNotice { person, notice } => notice_to(repos, person, *notice)?,
+        };
+        Ok(())
+    })?;
+    let Some(message) = message else {
+        return Ok(EffectResult::Dropped);
     };
+    let written = outside.messages.send(&message).await;
     Ok(result(written, outside.clock.now(), claimed.attempt))
 }
 
@@ -124,15 +123,35 @@ fn sign_in_code(
     if row.facts.used == Used::Yes || row.facts.expires_at <= outside.clock.now() {
         return Ok(None);
     }
-    let to: Email = address(outside.root, row.sealed.as_deref())?;
-    let language: Option<Locale> = row.language.and_then(|language| language.parse().ok());
+    let to: Email = address(outside.root, row.data.sealed.as_deref())?;
+    let language: Option<Locale> = row.data.language.and_then(|language| language.parse().ok());
     let language = language.unwrap_or(company.default_locale);
     let letter = words::sign_in_code(&language, &company.name, &code(outside.root, challenge));
-    Ok(Some(OutgoingMessage {
+    Ok(Some(message(to, letter)))
+}
+
+/// `None` for someone who has no email address any more.
+fn notice_to(
+    repos: &dyn Repos,
+    person: &Id<Person>,
+    notice: Notice,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let (mailbox, company) = (repos.people().mailbox(person)?, repos.company().get()?);
+    Ok(mailbox.zip(company).map(|(mailbox, company)| {
+        let language = mailbox.language.unwrap_or(company.default_locale);
+        message(
+            mailbox.email,
+            words::notice(&language, &company.name, notice),
+        )
+    }))
+}
+
+fn message(to: Email, letter: words::Letter) -> OutgoingMessage {
+    OutgoingMessage {
         to,
         subject: letter.subject,
         text: letter.text,
-    }))
+    }
 }
 
 /// The address a sign-in code goes to.

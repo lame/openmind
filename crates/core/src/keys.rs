@@ -27,6 +27,12 @@ pub enum Purpose {
     SignInCode,
     /// Seals the address that a sign-in code goes to.
     SignInAddress,
+    AuthenticatorSecret,
+    RecoveryCode,
+    /// What a request asked for, which may hold a password.
+    Request,
+    /// Counts the failed second steps of a person.
+    SecondStep,
 }
 
 impl Purpose {
@@ -36,6 +42,10 @@ impl Purpose {
             Self::SetUpCode => "set-up code",
             Self::SignInCode => "sign-in code",
             Self::SignInAddress => "sign-in address",
+            Self::AuthenticatorSecret => "authenticator secret",
+            Self::Request => "request",
+            Self::RecoveryCode => "recovery code",
+            Self::SecondStep => "second step",
         }
     }
 }

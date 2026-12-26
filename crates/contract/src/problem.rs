@@ -38,8 +38,11 @@ pub struct FieldProblem {
 #[serde(rename_all = "snake_case")]
 pub enum FieldCode {
     Missing,
+    TooShort,
     TooLong,
     WrongForm,
+    /// Among the first anyone would guess.
+    WellKnown,
 }
 
 /// New codes may be added. An app that does not know one shows a general sentence.
@@ -53,6 +56,9 @@ pub enum ProblemCode {
     /// The key was used before, for another request.
     KeyUsedBefore,
     NeedsSignIn,
+    /// Sign in again first, because the last time is too long ago.
+    NeedsFreshSignIn,
+    /// A second factor is needed, or the last time is too long ago.
     NeedsStrongSignIn,
     NotAllowed,
     /// An agent asked for something only a person may do.
@@ -64,6 +70,12 @@ pub enum ProblemCode {
     /// The code was used, is too old, or was tried too often. Ask for a new one.
     CodeOver,
     TooManyRequests,
+    /// The address or the password is wrong. It does not say which.
+    WrongPassword,
+    /// The command ran before, and its answer was shown only then.
+    ShownOnce,
+    /// It has to be removed first.
+    AlreadyThere,
     /// The set-up was done before, so it is closed for good.
     AlreadySetUp,
     /// The company has not finished its set-up.
@@ -76,11 +88,18 @@ impl ProblemCode {
         match self {
             Self::UnreadableRequest | Self::NeedsIdempotencyKey => 400,
             Self::NeedsSignIn => 401,
-            Self::NeedsStrongSignIn | Self::NotAllowed | Self::NeedsPerson => 403,
+            Self::NeedsFreshSignIn
+            | Self::NeedsStrongSignIn
+            | Self::NotAllowed
+            | Self::NeedsPerson => 403,
             Self::NotFound => 404,
             Self::TooLarge => 413,
-            Self::KeyUsedBefore | Self::ChangedMeanwhile | Self::AlreadySetUp => 409,
-            Self::WrongFields | Self::WrongCode | Self::CodeOver => 422,
+            Self::KeyUsedBefore
+            | Self::ChangedMeanwhile
+            | Self::AlreadySetUp
+            | Self::ShownOnce
+            | Self::AlreadyThere => 409,
+            Self::WrongFields | Self::WrongCode | Self::WrongPassword | Self::CodeOver => 422,
             Self::TooManyRequests => 429,
             Self::NotSetUp | Self::Unavailable => 503,
         }

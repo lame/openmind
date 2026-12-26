@@ -4,7 +4,10 @@
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::me::{EndSession, SignOut, UpdateMe};
 use openmind_contract::problem::Problem;
-use openmind_contract::sign_in::{FinishEmailSignIn, SetUp, StartEmailSignIn};
+use openmind_contract::sign_in::{
+    ConfirmAuthenticator, FinishEmailSignIn, FinishSecondStep, PasswordSignIn, RemoveAuthenticator,
+    RenewRecoveryCodes, SetPassword, SetUp, StartAuthenticator, StartConfirm, StartEmailSignIn,
+};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Store;
 use schemars::JsonSchema;
@@ -26,6 +29,14 @@ pub fn visit(visitor: &mut impl Visit) {
     visitor.command::<SetUp>();
     visitor.command::<StartEmailSignIn>();
     visitor.command::<FinishEmailSignIn>();
+    visitor.command::<PasswordSignIn>();
+    visitor.command::<StartConfirm>();
+    visitor.command::<FinishSecondStep>();
+    visitor.command::<SetPassword>();
+    visitor.command::<StartAuthenticator>();
+    visitor.command::<ConfirmAuthenticator>();
+    visitor.command::<RenewRecoveryCodes>();
+    visitor.command::<RemoveAuthenticator>();
     visitor.query::<GetMe>();
     visitor.command::<UpdateMe>();
     visitor.query::<ListSessions>();

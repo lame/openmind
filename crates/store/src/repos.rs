@@ -2,6 +2,7 @@
 
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_ports::effects::EffectRepo;
+use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::sign_in::SignInRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
@@ -9,6 +10,7 @@ use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, 
 mod company;
 mod effects;
 mod events;
+mod factors;
 mod people;
 mod receipts;
 mod sign_in;
@@ -55,6 +57,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn events(&self) -> &dyn EventRepo {
+        self
+    }
+    fn factors(&self) -> &dyn FactorRepo {
         self
     }
     fn people(&self) -> &dyn PeopleRepo {

@@ -6,7 +6,9 @@ use openmind_core::contact::Email;
 use openmind_core::id::{Id, Person, RoleGrant};
 use openmind_core::locale::Locale;
 use openmind_ports::database::{DbFault, Sql};
-use openmind_ports::repos::people::{NewEmail, NewPerson, PeopleRepo, PersonName, SignsIn};
+use openmind_ports::repos::people::{
+    Mailbox, NewEmail, NewPerson, PeopleRepo, PersonName, SignsIn,
+};
 
 use super::SqlRepos;
 use crate::columns::{at, chosen, first, maybe_at, maybe_parsed, parsed, word};
@@ -59,6 +61,22 @@ impl<S: Sql> PeopleRepo for SqlRepos<'_, S> {
             ],
         )?;
         Ok(())
+    }
+
+    fn mailbox(&self, person: &Id<Person>) -> Result<Option<Mailbox>, DbFault> {
+        let found = self.0.rows(
+            "SELECT value, locale FROM contact_points JOIN people USING (person_id)
+             WHERE person_id = ? AND kind = 'email' AND state = 'active'
+             ORDER BY is_primary DESC, sign_in DESC LIMIT 1",
+            &[person.as_str().into()],
+            |row| {
+                Ok(Mailbox {
+                    email: parsed(row, "value")?,
+                    language: maybe_parsed(row, "locale")?,
+                })
+            },
+        )?;
+        Ok(first(found))
     }
 
     fn add_email(&self, new: &NewEmail) -> Result<(), DbFault> {

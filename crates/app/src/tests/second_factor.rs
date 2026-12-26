@@ -1,0 +1,346 @@
+//! Passwords, the authenticator app, and what a sign-in is worth.
+
+use openmind_contract::sign_in::{
+    AuthenticatorStarted, ConfirmAuthenticator, FinishSecondStep, PasswordSignIn, RecoveryCodes,
+    RemoveAuthenticator, RenewRecoveryCodes, SecondProof, SecondStep, SecondWay, SetPassword,
+    SetUp, SignInAnswer, StartAuthenticator, StartConfirm, Token,
+};
+use openmind_core::sign_in::Client;
+use openmind_core::totp;
+use openmind_ports::ambient::Clock;
+use serde::de::DeserializeOwned;
+
+use super::sign_in::{Desk, cookie};
+use super::*;
+use crate::action::SessionChange;
+
+const GOOD: &str = "three blue teapots";
+
+fn token(text: &str) -> Token {
+    Token(Secret::new(text.to_owned()))
+}
+
+fn read<T: DeserializeOwned>(outcome: Outcome) -> T {
+    serde_json::from_str(&outcome.unwrap().body).unwrap()
+}
+
+/// The digits an app with this secret shows now.
+fn shown(desk: &Desk, secret: &Token) -> String {
+    totp::shown(&secret.0, desk.clock.now()).unwrap()
+}
+
+impl Desk {
+    fn password(&self, email: &str, password: &str) -> Outcome {
+        let command = PasswordSignIn {
+            email: email.to_owned(),
+            password: token(password),
+            client: Client::Web,
+        };
+        self.act(None, &command)
+    }
+
+    fn set_password(&self, session: &str, password: &str) -> Outcome {
+        let password = token(password);
+        self.act(Some(session), &SetPassword { password })
+    }
+
+    /// Adds an authenticator app, and gives its secret and the recovery codes.
+    fn add_app(&self, session: &str) -> (Token, Vec<Token>) {
+        let app: AuthenticatorStarted = read(self.act(Some(session), &StartAuthenticator {}));
+        let code = shown(self, &app.secret);
+        let codes: RecoveryCodes = read(self.act(Some(session), &ConfirmAuthenticator { code }));
+        (app.secret, codes.codes)
+    }
+
+    /// Signs in with the password up to the second step.
+    fn half_way(&self, email: &str) -> SecondStep {
+        match read(self.password(email, GOOD)) {
+            SignInAnswer::SecondStep(step) => step,
+            SignInAnswer::SignedIn(_) => panic!("one step was enough"),
+        }
+    }
+
+    fn show(&self, session: Option<&str>, step: &SecondStep, proof: SecondProof) -> Outcome {
+        let command = FinishSecondStep {
+            challenge_id: step.challenge_id.clone(),
+            proof,
+            client: Client::Web,
+        };
+        self.act(session, &command)
+    }
+}
+
+fn app_code(code: &str) -> SecondProof {
+    let code = code.to_owned();
+    SecondProof::Authenticator { code }
+}
+
+#[test]
+fn a_password_signs_in_whoever_set_it() {
+    let desk = Desk::open();
+    let first = desk.sign_in("bea@example.com");
+    let other = desk.sign_in("bea@example.com");
+    assert!(desk.set_password(&first, GOOD).is_ok());
+    assert!(desk.me(&first).unwrap().has_password);
+    let ended = code(desk.me(&other));
+    assert_eq!(ended, Some(ProblemCode::NeedsSignIn), "another device");
+    let session = cookie(desk.password(" Bea@example.com", GOOD));
+    let me = desk.me(&session).unwrap();
+    assert_eq!(me.person_id, desk.me(&first).unwrap().person_id);
+}
+
+#[test]
+fn a_wrong_password_and_an_unknown_address_look_the_same() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.sign_in("cleo@example.com");
+    desk.set_password(&session, GOOD).unwrap();
+    for email in ["bea@example.com", "cleo@example.com", "dora@example.com"] {
+        let failed = desk.password(email, "three red teapots").unwrap_err();
+        assert_eq!(failed.problem.code, ProblemCode::WrongPassword);
+        assert!(failed.problem.fields.is_empty() && failed.problem.params.is_empty());
+    }
+}
+
+#[test]
+fn ten_wrong_passwords_close_that_way_for_an_hour() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.set_password(&session, GOOD).unwrap();
+    for email in ["bea@example.com", "dora@example.com"] {
+        for _ in 0..10 {
+            let wrong = desk.password(email, "three red teapots");
+            assert_eq!(code(wrong), Some(ProblemCode::WrongPassword));
+        }
+        let closed = desk.password(email, GOOD);
+        assert_eq!(code(closed), Some(ProblemCode::TooManyRequests), "{email}");
+    }
+    // The emailed code still works.
+    desk.sign_in("bea@example.com");
+    desk.pass(61);
+    assert!(desk.password("bea@example.com", GOOD).is_ok());
+}
+
+#[test]
+fn a_right_password_forgets_the_wrong_ones() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.set_password(&session, GOOD).unwrap();
+    for _ in 0..3 {
+        for _ in 0..9 {
+            assert!(desk.password("bea@example.com", "wrong").is_err());
+        }
+        assert!(desk.password("bea@example.com", GOOD).is_ok());
+    }
+}
+
+#[test]
+fn a_password_is_set_only_soon_after_signing_in_and_only_a_good_one() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    for (password, expected) in [
+        ("short", FieldCode::TooShort),
+        ("Password-123", FieldCode::WellKnown),
+    ] {
+        let failed = desk.set_password(&session, password).unwrap_err();
+        assert_eq!(failed.problem.fields[0].code, expected);
+    }
+    desk.pass(11);
+    let late = desk.set_password(&session, GOOD);
+    assert_eq!(code(late), Some(ProblemCode::NeedsFreshSignIn));
+}
+
+#[test]
+fn staff_are_strong_only_with_a_second_factor() {
+    let desk = Desk::of(Studio::empty());
+    let owner = cookie(desk.act(None, &SetUp::example()));
+    desk.set_password(&owner, GOOD).unwrap();
+    assert!(!desk.me(&owner).unwrap().strong);
+    let (secret, codes) = desk.add_app(&owner);
+    let me = desk.me(&owner).unwrap();
+    assert!(me.strong);
+    let both = [SecondWay::Authenticator, SecondWay::RecoveryCode];
+    assert_eq!((me.second_ways.as_slice(), codes.len()), (&both[..], 10));
+
+    desk.pass(1);
+    let step = desk.half_way("ana@example.com");
+    assert_eq!(step.ways, both);
+    let code = shown(&desk, &secret);
+    let session = cookie(desk.show(None, &step, app_code(&code)));
+    assert!(desk.me(&session).unwrap().strong);
+}
+
+#[test]
+fn the_first_step_alone_signs_nobody_in_whichever_way_it_was() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.set_password(&session, GOOD).unwrap();
+    desk.add_app(&session);
+    let half = desk.password("bea@example.com", GOOD).unwrap();
+    assert_eq!(half.session, SessionChange::None);
+    desk.deliver();
+    let sent = desk.start("bea@example.com").unwrap();
+    let half = desk.finish(&sent, &desk.code(), Client::Ios).unwrap();
+    assert_eq!(half.session, SessionChange::None);
+    let half: SignInAnswer = serde_json::from_str(&half.body).unwrap();
+    assert!(matches!(half, SignInAnswer::SecondStep(_)));
+}
+
+#[test]
+fn a_code_of_the_app_works_once_and_guessing_ends() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.set_password(&session, GOOD).unwrap();
+    let (secret, _) = desk.add_app(&session);
+    let used = shown(&desk, &secret);
+    let step = desk.half_way("bea@example.com");
+    let again = desk.show(None, &step, app_code(&used));
+    assert_eq!(code(again), Some(ProblemCode::WrongCode));
+
+    // Begun before the limit, and still of no use after it.
+    let waiting = desk.half_way("bea@example.com");
+    for _ in 0..2 {
+        let step = desk.half_way("bea@example.com");
+        for _ in 0..5 {
+            let wrong = desk.show(None, &step, app_code("not it"));
+            assert_eq!(code(wrong), Some(ProblemCode::WrongCode));
+        }
+        let over = desk.show(None, &step, app_code("not it"));
+        assert_eq!(code(over), Some(ProblemCode::CodeOver));
+    }
+    desk.pass(1);
+    let right = shown(&desk, &secret);
+    let late = desk.show(None, &waiting, app_code(&right));
+    assert_eq!(code(late), Some(ProblemCode::TooManyRequests));
+    let another = desk.password("bea@example.com", GOOD);
+    assert_eq!(code(another), Some(ProblemCode::TooManyRequests));
+    desk.pass(61);
+    let step = desk.half_way("bea@example.com");
+    let right = shown(&desk, &secret);
+    assert!(desk.show(None, &step, app_code(&right)).is_ok());
+}
+
+#[test]
+fn a_recovery_code_works_once_and_new_ones_end_the_old() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.set_password(&session, GOOD).unwrap();
+    let (_, codes) = desk.add_app(&session);
+    let typed = |code: &Token| SecondProof::RecoveryCode {
+        code: code.0.reveal().to_lowercase().replace(' ', "-"),
+    };
+    let step = desk.half_way("bea@example.com");
+    let session = cookie(desk.show(None, &step, typed(&codes[0])));
+    let step = desk.half_way("bea@example.com");
+    let twice = desk.show(None, &step, typed(&codes[0]));
+    assert_eq!(code(twice), Some(ProblemCode::WrongCode));
+
+    let new: RecoveryCodes = read(desk.act(Some(&session), &RenewRecoveryCodes {}));
+    let old = desk.show(None, &step, typed(&codes[1]));
+    assert_eq!(code(old), Some(ProblemCode::WrongCode));
+    assert!(desk.show(None, &step, typed(&new.codes[1])).is_ok());
+}
+
+#[test]
+fn a_sign_in_is_made_strong_again_only_for_itself() {
+    let desk = Desk::open();
+    let first = desk.sign_in("bea@example.com");
+    desk.set_password(&first, GOOD).unwrap();
+    let (secret, codes) = desk.add_app(&first);
+    let step = desk.half_way("bea@example.com");
+    let code_0 = codes[0].0.reveal().to_owned();
+    let other = SecondProof::RecoveryCode { code: code_0 };
+    let other = cookie(desk.show(None, &step, other));
+    desk.pass(11);
+    let weak = desk.act(Some(&first), &RemoveAuthenticator {});
+    assert_eq!(code(weak), Some(ProblemCode::NeedsStrongSignIn));
+
+    let step: SecondStep = read(desk.act(Some(&first), &StartConfirm {}));
+    let right = shown(&desk, &secret);
+    for elsewhere in [None, Some(other.as_str())] {
+        let stolen = desk.show(elsewhere, &step, app_code(&right));
+        assert_eq!(code(stolen), Some(ProblemCode::CodeOver));
+    }
+    let done = desk.show(Some(&first), &step, app_code(&right)).unwrap();
+    assert_eq!(done.session, SessionChange::None);
+    assert!(desk.me(&first).unwrap().strong);
+    assert!(!desk.me(&other).unwrap().strong);
+
+    assert!(desk.act(Some(&first), &RemoveAuthenticator {}).is_ok());
+    assert_eq!(desk.me(&first).unwrap().second_ways, []);
+    let one_step = desk.password("bea@example.com", GOOD).unwrap();
+    assert_ne!(one_step.session, SessionChange::None);
+}
+
+#[test]
+fn a_second_app_waits_until_the_first_is_removed() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    let old: AuthenticatorStarted = read(desk.act(Some(&session), &StartAuthenticator {}));
+    let old = shown(&desk, &old.secret);
+    // Starting over before the first code is fine, and the old secret is then worth nothing.
+    let app: AuthenticatorStarted = read(desk.act(Some(&session), &StartAuthenticator {}));
+    assert!(
+        app.address
+            .0
+            .reveal()
+            .contains("Harbour%20Yoga:bea%40example.com")
+    );
+    let confirm = |code: String| desk.act(Some(&session), &ConfirmAuthenticator { code });
+    assert_eq!(code(confirm(old)), Some(ProblemCode::WrongCode));
+    assert_eq!(desk.me(&session).unwrap().second_ways, []);
+    assert!(confirm(shown(&desk, &app.secret)).is_ok());
+    let second = desk.act(Some(&session), &StartAuthenticator {});
+    assert_eq!(code(second), Some(ProblemCode::AlreadyThere));
+}
+
+#[test]
+fn every_change_of_how_one_signs_in_is_told_by_email() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.set_password(&session, GOOD).unwrap();
+    desk.add_app(&session);
+    desk.act(Some(&session), &RemoveAuthenticator {}).unwrap();
+    desk.deliver();
+    desk.deliver();
+    let sent = desk.mail.sent.borrow();
+    let subjects: Vec<_> = sent.iter().skip(1).map(|mail| &*mail.subject).collect();
+    let expected = [
+        "Your password was changed at Harbour Yoga",
+        "An authenticator app was added at Harbour Yoga",
+        "Your authenticator app was removed at Harbour Yoga",
+    ];
+    assert_eq!(subjects, expected);
+    assert!(
+        sent.iter()
+            .all(|mail| mail.to.as_str() == "bea@example.com")
+    );
+}
+
+#[test]
+fn what_is_shown_once_is_neither_kept_nor_shown_again() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.set_password(&session, GOOD).unwrap();
+    let send = || {
+        let sent = Sent {
+            input: "{}",
+            idempotency_key: Some(KEY),
+        };
+        desk.with(Some(&session), |ask| {
+            execute::<StartAuthenticator>(&desk.studio.store, ask, sent)
+        })
+    };
+    let app: AuthenticatorStarted = read(send());
+    assert_eq!(code(send()), Some(ProblemCode::ShownOnce));
+    let kept: Result<Vec<String>, DbFault> = desk.studio.store.0.look(|tx| {
+        let sql = "SELECT answer_json AS it FROM command_receipts
+                   UNION ALL SELECT secret_sealed FROM authenticators
+                   UNION ALL SELECT hash FROM passwords
+                   UNION ALL SELECT event_json FROM events";
+        tx.rows(sql, &[], |row| row.text("it"))
+    });
+    let kept = kept.unwrap().concat();
+    assert!(kept.contains("argon2id"));
+    assert!(!kept.contains(app.secret.0.reveal()) && !kept.contains(GOOD));
+}

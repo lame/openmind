@@ -2,7 +2,7 @@
 //! change that needs it, and carried out afterwards. So a crash loses neither.
 
 use jiff::Timestamp;
-use openmind_core::id::{Challenge, EffectRow, Id, Merchant};
+use openmind_core::id::{Challenge, EffectRow, Id, Merchant, Person};
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -10,9 +10,22 @@ use crate::service::ServiceFault;
 
 /// Ids only: the handler reads the facts when it runs, so it acts on what is true then.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", content = "id")]
+#[serde(tag = "kind", content = "about")]
 pub enum Effect {
     SendSignInCode(Id<Challenge>),
+    /// Tells a person that someone, they hope they themselves, changed how they sign in.
+    SendNotice {
+        person: Id<Person>,
+        notice: Notice,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Notice {
+    PasswordChanged,
+    SecondFactorAdded,
+    SecondFactorRemoved,
 }
 
 impl Effect {
@@ -20,6 +33,7 @@ impl Effect {
     pub fn kind(&self) -> &'static str {
         match self {
             Self::SendSignInCode(_) => "SendSignInCode",
+            Self::SendNotice { .. } => "SendNotice",
         }
     }
 }

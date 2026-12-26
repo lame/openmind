@@ -64,6 +64,101 @@ pub struct FinishEmailSignIn {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PasswordSignIn {
+    pub email: String,
+    pub password: Token,
+    pub client: Client,
+}
+
+/// Replaces the password, or sets the first one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetPassword {
+    /// Between 10 and 128 letters. No rules about signs, but not only digits.
+    pub password: Token,
+}
+
+/// What a right first step leads to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SignInAnswer {
+    SignedIn(SignedIn),
+    /// The person has a second factor, and is not signed in before it was shown.
+    SecondStep(SecondStep),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SecondStep {
+    pub challenge_id: Id<Challenge>,
+    /// Any one of these will do.
+    pub ways: Vec<SecondWay>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SecondWay {
+    Authenticator,
+    RecoveryCode,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FinishSecondStep {
+    pub challenge_id: Id<Challenge>,
+    pub proof: SecondProof,
+    pub client: Client,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SecondProof {
+    /// The six digits the app shows now.
+    Authenticator { code: String },
+    /// One of the ten codes that were shown once.
+    RecoveryCode { code: String },
+}
+
+/// Asks someone who is signed in for their second factor again, before a serious step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StartConfirm {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StartAuthenticator {}
+
+/// For the app. It is shown once.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AuthenticatorStarted {
+    /// To type into the app by hand.
+    pub secret: Token,
+    /// To show as a QR code.
+    pub address: Token,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConfirmAuthenticator {
+    /// The six digits the app shows now, as proof that it works.
+    pub code: String,
+}
+
+/// For the day the phone is lost. They are shown once, and each works once.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RecoveryCodes {
+    pub codes: Vec<Token>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RemoveAuthenticator {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RenewRecoveryCodes {}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SignedIn {
     pub person_id: Id<Person>,
     /// Someone new, whose name is not known yet.
@@ -74,7 +169,8 @@ pub struct SignedIn {
     pub cookie: Option<Secret>,
 }
 
-/// A secret that is shown once, in the answer that made it. It is never printed or stored.
+/// A secret on its way: a password, or something shown once in the answer that made it. It is
+/// never printed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Token(pub Secret);
 
