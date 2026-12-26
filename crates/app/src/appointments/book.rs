@@ -45,7 +45,7 @@ pub fn staging(held_at: HeldAt, instructor: Id<Person>, room: Option<Id<Room>>) 
     }
 }
 
-fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> SessionRow {
+pub(super) fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> SessionRow {
     let option = search.option;
     SessionRow {
         id,
@@ -66,7 +66,7 @@ fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> SessionRow {
 }
 
 /// Plans the session, and books its place.
-fn begin(
+pub(super) fn begin(
     row: SessionRow,
     guest: &Guest<'_>,
     (by, pay): (AskedBy, PayWish),
@@ -184,6 +184,7 @@ pub fn at_any_time(
     search: &Search<'_>,
     row: SessionRow,
     repos: &dyn Repos,
+    now: Timestamp,
 ) -> Result<SessionRow, Stop> {
     if staff_here(search, repos)?.is_empty() {
         return Err(Refusal::wrong("instructor_id").into());
@@ -198,14 +199,16 @@ pub fn at_any_time(
         }
         for room in rooms {
             let resource = Resource::Room(&room);
-            let holder = repos.schedule().holder(resource, row.needed(), &row.id)?;
+            let holder = repos
+                .schedule()
+                .holder(resource, row.needed(), &row.id, now)?;
             if holder.is_none() {
                 row.staging.room = Some(room);
                 break;
             }
         }
     }
-    check_free(&row, repos)?;
+    check_free(&row, repos, now)?;
     Ok(row)
 }
 
@@ -256,7 +259,7 @@ impl Command for BookAppointmentForClient {
             room: None,
         };
         let row = session(&search, taken, ask.new_id()?);
-        let row = at_any_time(&search, row, repos)?;
+        let row = at_any_time(&search, row, repos, ask.now)?;
         let pay = match &self.pass_id {
             _ if self.pays_at_desk => PayWish::AtDesk,
             Some(pass) => PayWish::Pass(Wish::This(pass.clone())),

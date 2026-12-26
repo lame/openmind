@@ -174,7 +174,7 @@ fn make(
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
     let planned = on_day(series, day, zone, ask).and_then(|session| {
-        check_free(&session, repos)?;
+        check_free(&session, repos, ask.now)?;
         Ok(session)
     });
     match planned {

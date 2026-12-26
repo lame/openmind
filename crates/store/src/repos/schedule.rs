@@ -378,6 +378,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
         resource: Resource<'_>,
         needed: Interval,
         own: &Id<Session>,
+        now: Timestamp,
     ) -> Result<Option<String>, DbFault> {
         let (kind, id) = named(resource);
         // A calendar elsewhere only warns, so it is left out.
@@ -385,6 +386,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
             "SELECT holder_id FROM allocations
              WHERE resource_kind = ? AND resource_id = ? AND ends_at > ? AND starts_at < ?
                AND holder_id <> ? AND holder_kind <> 'outside_calendar'
+               AND (hold_expires_at IS NULL OR hold_expires_at > ?)
              ORDER BY starts_at LIMIT 1",
             &[
                 kind.into(),
@@ -392,6 +394,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
                 at(needed.start),
                 at(needed.end),
                 own.as_str().into(),
+                at(now),
             ],
             |row| row.text("holder_id"),
         )?;

@@ -132,8 +132,11 @@ fn taken(
     span: &Span,
     own: Option<&Id<Session>>,
     repos: &dyn Repos,
+    now: Timestamp,
 ) -> Result<Vec<Interval>, DbFault> {
-    let mut taken = repos.appointments().taken(resource, span.within, own)?;
+    let mut taken = repos
+        .appointments()
+        .taken(resource, span.within, own, now)?;
     let last = span.days.to.saturating_add(2.days());
     for (series, zone) in &span.series {
         let uses_it = match resource {
@@ -172,7 +175,7 @@ fn staff_times(
         person: person.clone(),
         open: repos.appointments().hours(person, &search.studio.id)?,
         rules: rules.unwrap_or_default(),
-        taken: taken(Resource::Person(person), span, search.own_id(), repos)?,
+        taken: taken(Resource::Person(person), span, search.own_id(), repos, now)?,
         booked: repos
             .appointments()
             .given(person, span.days, search.own_id())?,
@@ -210,7 +213,7 @@ pub fn find(
     }
     let mut rooms = Vec::new();
     for room in rooms_here(search, repos)? {
-        let taken = taken(Resource::Room(&room), &span, search.own_id(), repos)?;
+        let taken = taken(Resource::Room(&room), &span, search.own_id(), repos, now)?;
         rooms.push(RoomTimes { room, taken });
     }
     let facts = FreeTimeFacts {

@@ -38,6 +38,7 @@ mod people;
 mod places;
 mod private;
 mod products;
+mod requests;
 mod roles;
 mod schedule;
 mod second_factor;
@@ -450,6 +451,10 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_bookable_hours", ProblemCode::NotFound),
     ("set_bookable_hours", ProblemCode::NotFound),
     ("set_time_rules", ProblemCode::NotFound),
+    ("request_appointment", ProblemCode::NotFound),
+    ("accept_offer", ProblemCode::NotFound),
+    ("withdraw_request", ProblemCode::NotFound),
+    ("answer_request", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),

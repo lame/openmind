@@ -52,12 +52,14 @@ pub trait AppointmentRepo {
     fn time_rules(&self, person: &Id<Person>) -> Result<Option<TimeRules>, DbFault>;
     fn set_time_rules(&self, person: &Id<Person>, rules: &TimeRules) -> Result<(), DbFault>;
 
-    /// When it is taken in this time, also by a calendar elsewhere, but not by `own`.
+    /// When it is taken in this time, also by a calendar elsewhere, but not by `own`
+    /// or by what was only kept until now.
     fn taken(
         &self,
         resource: Resource<'_>,
         within: Interval,
         own: Option<&Id<Session>>,
+        now: Timestamp,
     ) -> Result<Vec<Interval>, DbFault>;
     /// How many private sessions someone gives on each of these days, without `own`.
     fn given(
