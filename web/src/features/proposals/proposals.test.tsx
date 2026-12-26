@@ -326,6 +326,15 @@ it('says what becomes of a flag', async () => {
   ]);
 });
 
+it('shows the data of a flag as it is', async () => {
+  const value = { type: 'banner', version: 2 };
+  const changes = [change('change_flag', { variations: [{ key: 'big', value }] })];
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes } });
+  await screen.findByRole('button', { name: 'Make these changes' });
+  const facts = screen.getAllByRole('definition').map((fact) => fact.textContent);
+  expect(facts).toEqual(['big', '{"type":"banner","version":2}']);
+});
+
 it('has words for every change that can be proposed', () => {
   const named = Object.keys(messagesIn('en').proposalsPage.actions);
   const own = ['propose_changes', 'apply_changes', 'refuse_changes'];

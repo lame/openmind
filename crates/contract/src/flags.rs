@@ -56,7 +56,7 @@ pub struct ChangeFlag {
     #[serde(default)]
     pub description: String,
     pub purpose: Purpose,
-    /// One that a setting uses can't be taken away.
+    /// Once the flag was set, more can be added, but none taken away or given another value.
     pub variations: Vec<Variation>,
     #[serde(default)]
     pub tags: Vec<String>,
@@ -88,6 +88,8 @@ pub struct SetFlag {
     pub note: String,
     /// The version of the setting that was seen.
     pub version: u32,
+    /// The version of the flag itself that was seen, because its values belong to what is set.
+    pub flag_version: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -113,7 +115,8 @@ pub struct FlagInfo {
     pub version: u32,
     pub live: SettingInfo,
     pub test: SettingInfo,
-    /// It was for a while only, and everyone has had the same for a week or longer. The code can go
+    /// It was for a while only, everyone has had the same for a week or longer, and no other flag
+    /// needs it. The code can go
     /// on without it, and then it can be archived.
     pub can_go: bool,
 }
@@ -121,7 +124,7 @@ pub struct FlagInfo {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct SettingInfo {
     pub setting: Setting,
-    /// The variation that everyone gets, if there is one.
+    /// The variation that everyone gets, if there is one. Not of a flag that was never set.
     pub same_for_all: Option<String>,
     /// To send with the next change of this setting.
     pub version: u32,

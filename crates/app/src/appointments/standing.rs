@@ -86,7 +86,7 @@ fn on_day(
     ask: &Ask<'_>,
 ) -> Result<SessionRow, Stop> {
     let slot = slot_on(&studio.time_zone, day, row.rule.time, option.minutes)?;
-    let home = home(option, row.home.as_ref(), &row.person, repos)?;
+    let home = home(option, row.home.as_ref(), &row.person, (repos, ask))?;
     let planned = |option: &OptionRow| {
         let search = Search {
             option,
@@ -260,7 +260,7 @@ impl Command for StartStandingTime {
         let until = horizon(setting.today);
         let first = rule.from_on;
         let at = self.client_place_id.as_ref();
-        let home = home(&option, at, &self.person_id, repos)?;
+        let home = home(&option, at, &self.person_id, (repos, ask))?;
         let travel = home.map_or(0, |home| home.travel_minutes);
         let row = StandingRow {
             id: ask.new_id()?,

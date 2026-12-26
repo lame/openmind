@@ -49,10 +49,10 @@ async fn answer(request: Request, env: Env) -> Result<Response> {
     let length = request.headers().get("Content-Length")?;
     let length = length.and_then(|length| length.parse::<usize>().ok());
     if length.is_some_and(|length| length > routes::longest_body(&path)) {
-        return routes::problem(ProblemCode::TooLarge);
+        return public::refused(&request, routes::problem(ProblemCode::TooLarge)?);
     }
     if let Some(refusal) = stopped(&request, &env, &origin).await? {
-        return Ok(refusal);
+        return public::refused(&request, refusal);
     }
     if path == "/api/v1/auth/outside/return" && request.method() == Method::Post {
         return routes::come_back(request).await;
@@ -114,11 +114,21 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
     }
 }
 
+/// Each new tab on a website asks this once, and there is nothing to guess.
+const STAYS: &str = "/api/v1/sites/session/renew";
+const LEAVES: &str = "/api/v1/sites/session/end";
+
+/// Each page view asks this, and reads the rules of the flags.
+const FLAGS: &str = "/api/v1/flags/evaluate";
+
 /// The limit of one network, for what anyone may ask without signing in.
 fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     if guesses(path, method) {
         Some("SIGN_IN_LIMIT")
-    } else if [PUBLIC, FOLDER, news::FOLDER]
+    } else if *method == Method::Options {
+        // Only browsers ask first, and each page a few times.
+        Some("PUBLIC_LIMIT")
+    } else if [PUBLIC, FOLDER, news::FOLDER, STAYS, LEAVES, FLAGS]
         .iter()
         .any(|start| path.starts_with(start))
     {
@@ -133,16 +143,18 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
 /// Reading a list of the account page gives nothing to guess, and the page does it often. Reading
 /// what a program asks, or allowing it, makes us call its site.
 fn guesses(path: &str, method: &Method) -> bool {
-    let is_try = *method == Method::Post;
-    path == "/api/v1/agents/asked"
-        || path == "/api/v1/agents/allow"
-        || is_try
-            && (path.starts_with("/api/v1/auth/")
-                || path.starts_with("/oauth/")
-                || path == "/api/v1/checkout/start"
-                || path == "/api/v1/gift-cards/use"
-                || path == "/api/v1/desk/gift-card/use"
-                || path == "/api/v1/set-up")
+    const ASKS: [&str; 2] = ["/api/v1/agents/asked", "/api/v1/agents/allow"];
+    const TRIES: [&str; 6] = [
+        "/api/v1/sites/session/start",
+        "/api/v1/sites/session/finish",
+        "/api/v1/checkout/start",
+        "/api/v1/gift-cards/use",
+        "/api/v1/desk/gift-card/use",
+        "/api/v1/set-up",
+    ];
+    const FOLDERS: [&str; 2] = ["/api/v1/auth/", "/oauth/"];
+    let is_try = TRIES.contains(&path) || FOLDERS.iter().any(|start| path.starts_with(start));
+    ASKS.contains(&path) || *method == Method::Post && is_try
 }
 
 async fn within(env: &Env, limit: &str, whose: String) -> Result<bool> {

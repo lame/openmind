@@ -5,8 +5,7 @@ use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Chosen, Needed, Rule, Serve, Setting, Share};
-use crate::split::Bps;
+use super::{Chosen, Gradual, Needed, Rule, Serve, Setting};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
@@ -132,14 +131,14 @@ fn change_rules(setting: &mut Setting, step: FlagStep, now: Timestamp) -> Result
             let rule = take(setting, &rule_id)?;
             put(setting, rule, place);
         }
-        FlagStep::GoBack { rule_id } => stop(setting, rule_id.as_deref(), Bps::default())?,
-        FlagStep::Hold { rule_id } => {
+        FlagStep::GoBack { rule_id } => {
             let serve = serve(setting, rule_id.as_deref())?;
-            let Serve::Gradual(gradual) = serve else {
-                return Err(NoSuchRule);
-            };
-            let share = gradual.share_at(now);
-            stop(setting, rule_id.as_deref(), share)?;
+            let variation = gradual(serve)?.from.clone();
+            *serve = Serve::One { variation };
+        }
+        FlagStep::Hold { rule_id } => {
+            let gradual = gradual(serve(setting, rule_id.as_deref())?)?;
+            gradual.held_at.get_or_insert(now);
         }
         FlagStep::TurnOn
         | FlagStep::TurnOff
@@ -176,33 +175,9 @@ fn serve<'a>(setting: &'a mut Setting, rule: Option<&str>) -> Result<&'a mut Ser
     }
 }
 
-/// Everyone keeps what they have where the share stays as it is, because the new variation has the
-/// first places of the draw in both.
-fn stop(setting: &mut Setting, rule: Option<&str>, share: Bps) -> Result<(), NoSuchRule> {
-    let serve = serve(setting, rule)?;
-    let Serve::Gradual(gradual) = serve else {
-        return Err(NoSuchRule);
-    };
-    let one = |variation: &String| Serve::One {
-        variation: variation.clone(),
-    };
-    let rest = Bps::WHOLE.get().saturating_sub(share.get());
-    *serve = match (share.get(), Bps::new(rest)) {
-        (0, _) | (_, Err(_)) => one(&gradual.from),
-        (_, Ok(rest)) if rest.get() == 0 => one(&gradual.to),
-        (_, Ok(rest)) => Serve::Split {
-            by: gradual.by.clone(),
-            shares: vec![
-                Share {
-                    variation: gradual.to.clone(),
-                    share,
-                },
-                Share {
-                    variation: gradual.from.clone(),
-                    share: rest,
-                },
-            ],
-        },
-    };
-    Ok(())
+fn gradual(serve: &mut Serve) -> Result<&mut Gradual, NoSuchRule> {
+    match serve {
+        Serve::Gradual(gradual) => Ok(gradual),
+        Serve::One { .. } | Serve::Split { .. } => Err(NoSuchRule),
+    }
 }

@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::second_factor::read;
 use super::*;
+use crate::action::Risk;
 use crate::flags::ListFlags;
 use crate::flags::asking::{EvaluateFlags, TryFlags};
 use crate::flags::segments::ListFlagSegments;
@@ -38,7 +39,7 @@ impl Site {
     fn new() -> Self {
         let site = Self(Office::open());
         assert!(site.0.give(ANA, BO, Role::Marketer, None).is_ok());
-        assert!(site.0.act(BO, &CreateFlag::example()).is_ok());
+        assert!(site.0.act(ANA, &CreateFlag::example()).is_ok());
         site
     }
 
@@ -63,6 +64,7 @@ impl Site {
             steps: steps(changes),
             note: String::new(),
             version: now.version,
+            flag_version: flag.version,
         }
     }
 
@@ -273,6 +275,8 @@ fn what_a_page_says_about_a_person_does_not_count() {
         }}]),
     );
     assert_eq!(site.given(CY, None, &json!({}))["new-heading"], "on");
+    let on_site: FlagValues = read(site.0.ask_on_site::<EvaluateFlags>(CY));
+    assert_eq!(on_site.flags["new-heading"].variation, "on");
     let pretends = json!({ "person": { "key": "x", "tags": [name] } });
     assert_eq!(site.given(BO, None, &pretends)["new-heading"], "off");
 }
@@ -327,31 +331,84 @@ fn the_history_keeps_every_setting_and_leads_back() {
     assert_eq!(site.heading("v", &json!({})).unwrap(), "on");
 }
 
+/// Changes what the variations of the flag are, as Bo.
+fn change(site: &Site, values: &Value) -> Outcome {
+    let change = ChangeFlag {
+        variations: serde_json::from_value(values.clone()).unwrap(),
+        version: site.flag("new-heading").version,
+        ..ChangeFlag::example()
+    };
+    site.0.act(BO, &change)
+}
+
 #[test]
 fn what_visitors_see_does_not_change_under_them() {
     let site = Site::new();
-    let change = |value: bool, last: &str| {
-        let change = ChangeFlag {
-            variations: serde_json::from_value(json!([
-                { "key": "on", "value": value }, { "key": last, "value": false },
-            ]))
-            .unwrap(),
-            version: site.flag("new-heading").version,
-            ..ChangeFlag::example()
-        };
-        site.0.act(BO, &change)
-    };
     let field = |outcome| {
-        wrong(outcome)
-            .into_iter()
-            .map(|(field, _)| field)
-            .collect::<Vec<_>>()
+        let fields = wrong(outcome).into_iter().map(|(field, _)| field);
+        fields.collect::<Vec<_>>()
     };
-    assert_eq!(field(change(true, "no")), ["variations"]);
-    assert!(change(false, "off").is_ok());
-    assert!(change(true, "off").is_ok());
+    let (on, off) = (
+        json!({ "key": "on", "value": true }),
+        json!({ "key": "off", "value": false }),
+    );
+    let (other, more) = (
+        json!({ "key": "on", "value": false }),
+        json!({ "key": "no", "value": false }),
+    );
+    assert_eq!(field(change(&site, &json!([on, more]))), ["variations"]);
+    assert!(change(&site, &json!([other, off, more])).is_ok());
+    assert!(change(&site, &json!([on, off, more])).is_ok());
+    let test = site.setting(Environment::Test, &json!([{ "type": "turn_on" }]));
+    assert!(site.0.act(BO, &test).is_ok());
+    // Nothing uses the third one now, but it could be in the history.
+    assert_eq!(field(change(&site, &json!([on, off]))), ["variations"]);
+    let swapped = change(&site, &json!([other, off, more]));
+    assert_eq!(field(swapped), ["variations.value"]);
+}
+
+#[test]
+fn values_changed_after_someone_looked_are_not_set() {
+    let site = Site::new();
+    let seen = site.setting(Environment::Live, &json!([{ "type": "turn_on" }]));
+    let swapped = json!([{ "key": "on", "value": false }, { "key": "off", "value": true }]);
+    assert!(change(&site, &swapped).is_ok());
+    let refused = code(site.0.act(ANA, &seen));
+    assert_eq!(refused, Some(ProblemCode::ChangedMeanwhile));
+}
+
+#[test]
+fn a_flag_for_sites_is_made_only_with_approval() {
+    let site = Site::new();
+    let flag = |for_sites| CreateFlag {
+        key: "new-footer".to_owned(),
+        for_sites,
+        ..CreateFlag::example()
+    };
+    let refused = code(site.0.act(BO, &flag(true)));
+    assert_eq!(refused, Some(ProblemCode::NotAllowed));
+    assert!(site.0.act(BO, &flag(false)).is_ok());
+    assert_eq!(flag(true).risk(), Risk::ReachesPeople);
+    assert_eq!(flag(false).risk(), Risk::Draft);
+}
+
+#[test]
+fn asking_for_one_flag_reads_the_ones_it_needs() {
+    let site = with_footer();
     site.set(&json!([{ "type": "turn_on" }]));
-    assert_eq!(field(change(false, "off")), ["variations.value"]);
+    let query = EvaluateFlags {
+        flags: Some("new-footer, nothing".to_owned()),
+        ..EvaluateFlags::example()
+    };
+    let values: FlagValues = read(site.evaluate(CY, &query));
+    let given: Vec<_> = values.flags.iter().collect();
+    let [(key, value)] = given.as_slice() else {
+        panic!("one flag");
+    };
+    assert_eq!(
+        (key.as_str(), value.variation.as_str()),
+        ("new-footer", "on")
+    );
 }
 
 /// A second flag, `new-footer`, that needs the first one.
@@ -361,7 +418,7 @@ fn with_footer() -> Site {
         key: "new-footer".to_owned(),
         ..CreateFlag::example()
     };
-    assert!(site.0.act(BO, &other).is_ok());
+    assert!(site.0.act(ANA, &other).is_ok());
     let command = site.setting_of("new-footer", Environment::Live, &needs("new-heading"));
     assert!(site.0.act(ANA, &command).is_ok());
     site
@@ -399,9 +456,19 @@ fn a_flag_that_another_needs_is_not_archived() {
     assert_eq!(archive("new-footer"), None);
     assert_eq!(archive("new-heading"), None);
     assert!(site.given(CY, None, &json!({})).is_empty());
-    let command = site.setting(Environment::Live, &json!([{ "type": "turn_on" }]));
-    let refused = code(site.0.act(ANA, &command));
-    assert_eq!(refused, Some(ProblemCode::WrongMoment));
+    let back = |key: &str| {
+        let command = SetFlagState {
+            key: key.to_owned(),
+            state: FlagState::Active,
+            for_sites: true,
+            version: site.flag(key).version,
+        };
+        code(site.0.act(ANA, &command))
+    };
+    // It needs the other one, which has to come back first.
+    assert_eq!(back("new-footer"), Some(ProblemCode::WrongMoment));
+    assert_eq!(back("new-heading"), None);
+    assert_eq!(back("new-footer"), None);
 }
 
 #[test]
@@ -454,19 +521,27 @@ fn a_flag_that_did_its_work_can_go() {
     assert!(!can_go_after(0));
     assert!(!can_go_after(7 * 24));
     assert!(can_go_after(1));
+    let other = CreateFlag {
+        key: "new-footer".to_owned(),
+        ..CreateFlag::example()
+    };
+    assert!(site.0.act(ANA, &other).is_ok());
+    let command = site.setting_of("new-footer", Environment::Live, &needs("new-heading"));
+    assert!(site.0.act(ANA, &command).is_ok());
+    assert!(!site.flag("new-heading").can_go);
 }
 
 #[test]
 fn a_new_flag_must_make_sense() {
     let site = Site::new();
-    let again = wrong(site.0.act(BO, &CreateFlag::example()));
+    let again = wrong(site.0.act(ANA, &CreateFlag::example()));
     assert_eq!(again, [("key".to_owned(), FieldCode::Taken)]);
     let of_text = CreateFlag {
         key: "Not A Key".to_owned(),
         value_kind: openmind_core::flag::ValueKind::Text,
         ..CreateFlag::example()
     };
-    let fields = wrong(site.0.act(BO, &of_text)).into_iter();
+    let fields = wrong(site.0.act(ANA, &of_text)).into_iter();
     let fields: Vec<_> = fields.map(|(field, _)| field).collect();
     assert_eq!(fields, ["key", "variations"]);
 }

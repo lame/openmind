@@ -9,7 +9,9 @@ use openmind_contract::flags::{
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission};
-use openmind_core::flag::{Environment, Purpose, Setting, ValueKind, Variation, check_variations};
+use openmind_core::flag::{
+    Environment, Purpose, Setting, ValueKind, Variation, check_setting, check_variations,
+};
 use openmind_core::slug::Slug;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::flags::{FlagRow, NewSetting, SettingRow};
@@ -28,8 +30,10 @@ pub mod setting;
 
 const MOST_TAGS: usize = 20;
 const LONGEST_TAG: usize = 40;
-/// Each page view reads them all.
-const MOST_FLAGS: usize = 1_000;
+/// That are not archived. A page can ask for all of them.
+const MOST_FLAGS: usize = 300;
+/// The version of a setting that nobody has set yet.
+const FIRST: u32 = 1;
 /// How long everyone must have had the same before we say that a flag can go.
 const SETTLED: SignedDuration = SignedDuration::from_hours(24 * 7);
 
@@ -88,9 +92,14 @@ fn wrong(fields: &[&'static str]) -> Result<(), Refusal> {
 #[serde(deny_unknown_fields)]
 pub struct ListFlags {}
 
+fn same_for_all(row: &SettingRow, now: Timestamp) -> Option<&str> {
+    let was_set = row.version > FIRST;
+    row.setting.same_for_all(now).filter(|_| was_set)
+}
+
 fn setting_info(row: SettingRow, now: Timestamp) -> SettingInfo {
     SettingInfo {
-        same_for_all: row.setting.same_for_all(now).map(str::to_owned),
+        same_for_all: same_for_all(&row, now).map(str::to_owned),
         setting: row.setting,
         version: row.version,
         changed_at: row.changed_at,
@@ -104,7 +113,7 @@ fn can_go(flag: &FlagRow, live: &SettingRow, now: Timestamp) -> bool {
         && flag.state != FlagState::Archived
         && live.setting.is_on
         && live.changed_at <= then
-        && live.setting.same_for_all(then).is_some()
+        && same_for_all(live, then).is_some()
 }
 
 fn info(flag: FlagRow, live: SettingRow, test: SettingRow, now: Timestamp) -> FlagInfo {
@@ -148,8 +157,10 @@ impl Query for ListFlags {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Flags, Stop> {
         let mut settings = repos.flags().settings(None)?;
+        let flags = repos.flags().flags()?;
+        let needed = needed(&flags, &settings);
         let mut items = Vec::new();
-        for flag in repos.flags().flags()? {
+        for flag in flags {
             let mut of = |environment| {
                 let place = settings
                     .iter()
@@ -158,7 +169,9 @@ impl Query for ListFlags {
                 Ok::<_, DbFault>(settings.swap_remove(place))
             };
             let (live, test) = (of(Environment::Live)?, of(Environment::Test)?);
-            items.push(info(flag, live, test, ask.now));
+            let mut info = info(flag, live, test, ask.now);
+            info.can_go &= !needed.contains(&info.key);
+            items.push(info);
         }
         Ok(Flags { items })
     }
@@ -217,11 +230,11 @@ impl Command for CreateFlag {
         name: "create_flag",
         path: "/api/v1/flags/create",
         title: "Make a feature flag",
-        description: "Makes a flag that decides which variation of something each visitor gets. Until it is set for the first time it decides nothing, and pages show what they have.",
+        description: "Makes a flag that decides which variation of something each visitor gets. Until it is set for the first time it decides nothing, and pages show what they have. One that web pages may ask for can be read by anyone, so it needs approval.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSite),
     };
-    const RISK: Risk = Risk::Draft;
+    const RISK: Risk = Risk::ReachesPeople;
 
     fn example() -> Self {
         Self {
@@ -237,7 +250,16 @@ impl Command for CreateFlag {
     }
 
     fn needs(&self) -> Need {
-        makes()
+        if self.for_sites { approves() } else { makes() }
+    }
+
+    /// Anyone can read a flag that is for sites, also in the test environment.
+    fn risk(&self) -> Risk {
+        if self.for_sites {
+            Self::RISK
+        } else {
+            Risk::Draft
+        }
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FlagCreated, Stop> {
@@ -262,7 +284,10 @@ impl Command for CreateFlag {
         if flags.iter().any(|flag| flag.key == key) {
             return Err(Refusal::fields(&[("key", FieldCode::Taken)]).into());
         }
-        if flags.len() >= MOST_FLAGS {
+        let in_use = flags
+            .iter()
+            .filter(|flag| flag.state != FlagState::Archived);
+        if in_use.count() >= MOST_FLAGS {
             return Err(ProblemCode::WrongMoment.into());
         }
         let row = FlagRow {
@@ -303,36 +328,29 @@ fn first_settings(flag: &FlagRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<()
     Ok(())
 }
 
-/// Whether visitors can get this variation now. A setting that was never changed decides nothing.
-fn is_seen(row: &SettingRow, name: &str) -> bool {
-    let setting = &row.setting;
-    let is_given = setting.is_on || setting.off == name;
-    row.environment == Environment::Live && row.version > 1 && is_given
-}
-
-/// A variation that a setting uses stays, and one that visitors can get now stays as it is. So the
-/// history tells what people saw, and going back brings it back.
+/// Once a flag was set anywhere, what its variations are stays. So the history tells what people
+/// saw, going back brings it back, and nothing changes under a page. What another flag needs stays
+/// too.
 fn check_used(row: &FlagRow, new: &[Variation], repos: &dyn Repos) -> Result<(), Stop> {
-    let value = |list: &[Variation], name: &str| {
-        let found = list.iter().find(|one| one.key == name);
-        found.map(|one| one.value.clone())
-    };
-    for setting in repos.flags().settings(None)? {
-        let needs = setting.setting.needs.iter();
-        let mut needed = needs.filter(|need| need.flag == row.key);
-        if needed.any(|need| value(new, &need.variation).is_none()) {
-            return Err(Refusal::wrong("variations").into());
-        }
-        if setting.flag != row.key {
-            continue;
-        }
-        for name in setting.setting.names() {
-            let after = value(new, name).ok_or_else(|| Refusal::wrong("variations"))?;
-            let is_same = value(&row.variations, name) == Some(after);
-            if !is_same && is_seen(&setting, name) {
+    let value = |name: &str| new.iter().find(|one| one.key == name).map(|one| &one.value);
+    let settings = repos.flags().settings(None)?;
+    let was_set = |setting: &SettingRow| setting.flag == row.key && setting.version > FIRST;
+    let needs = settings.iter().flat_map(|setting| &setting.setting.needs);
+    let mut needed = needs.filter(|need| need.flag == row.key);
+    if needed.any(|need| value(&need.variation).is_none()) {
+        return Err(Refusal::wrong("variations").into());
+    }
+    if settings.iter().any(was_set) {
+        for before in &row.variations {
+            let after = value(&before.key).ok_or_else(|| Refusal::wrong("variations"))?;
+            if *after != before.value {
                 return Err(Refusal::wrong("variations.value").into());
             }
         }
+    }
+    let mut own = settings.iter().filter(|setting| setting.flag == row.key);
+    if own.any(|own| own.setting.names().iter().any(|name| value(name).is_none())) {
+        return Err(Refusal::wrong("variations").into());
     }
     Ok(())
 }
@@ -343,7 +361,7 @@ impl Command for ChangeFlag {
         name: "change_flag",
         path: "/api/v1/flags/change",
         title: "Change a feature flag",
-        description: "Changes the name, the purpose and the variations of a flag, not who gets what. A variation that visitors can get now keeps its value: add another one and set it.",
+        description: "Changes the name, the purpose and the variations of a flag, not who gets what. Once the flag was set, a variation keeps its value: add another one and set it.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSite),
     };
@@ -402,7 +420,7 @@ impl Command for SetFlagState {
         name: "set_flag_state",
         path: "/api/v1/flags/state",
         title: "Archive a feature flag, or bring it back",
-        description: "Says whether a flag is in use, not to be used for anything new, or archived, and whether web pages may ask for it. An archived flag decides nothing: pages show what they have. One that another flag needs can't be archived.",
+        description: "Says whether a flag is in use, not to be used for anything new, or archived, and whether web pages may ask for it. An archived flag decides nothing: pages show what they have. One that another flag needs can't be archived. One that points to what is not there any more comes back only after it was set anew.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSite),
     };
@@ -423,8 +441,13 @@ impl Command for SetFlagState {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut row = seen(&self.key, self.version, repos)?;
-        if self.state == FlagState::Archived && is_needed(&self.key, repos)? {
-            return Err(ProblemCode::InUse.into());
+        if self.state == FlagState::Archived {
+            let needed = needed(&repos.flags().flags()?, &repos.flags().settings(None)?);
+            if needed.contains(&self.key) {
+                return Err(ProblemCode::InUse.into());
+            }
+        } else if row.state == FlagState::Archived && !still_fits(&row, repos)? {
+            return Err(ProblemCode::WrongMoment.into());
         }
         row.state = self.state;
         row.for_sites = self.for_sites;
@@ -433,18 +456,25 @@ impl Command for SetFlagState {
     }
 }
 
-/// By a flag that is not archived itself.
-fn is_needed(key: &str, repos: &dyn Repos) -> Result<bool, DbFault> {
-    let archived: BTreeSet<_> = repos
-        .flags()
-        .flags()?
-        .into_iter()
-        .filter(|flag| flag.state == FlagState::Archived)
-        .map(|flag| flag.key)
-        .collect();
-    let settings = repos.flags().settings(None)?;
-    Ok(settings.iter().any(|row| {
-        let mut needs = row.setting.needs.iter();
-        !archived.contains(&row.flag) && needs.any(|need| need.flag == key)
-    }))
+/// The flags that one needs that is not archived itself.
+fn needed(flags: &[FlagRow], settings: &[SettingRow]) -> BTreeSet<String> {
+    let archived = flags
+        .iter()
+        .filter(|flag| flag.state == FlagState::Archived);
+    let archived: BTreeSet<_> = archived.map(|flag| &flag.key).collect();
+    let settings = settings.iter().filter(|row| !archived.contains(&row.flag));
+    let needs = settings.flat_map(|row| &row.setting.needs);
+    needs.map(|need| need.flag.clone()).collect()
+}
+
+/// While a flag was archived, what it points to may have gone, or come to need the flag itself.
+fn still_fits(row: &FlagRow, repos: &dyn Repos) -> Result<bool, DbFault> {
+    for setting in settings_of(&row.key, repos)? {
+        let others = known::others(setting.environment, repos)?;
+        let has = row.variations.iter().map(|one| one.key.clone()).collect();
+        if !check_setting(&row.key, &has, &setting.setting, &others).is_empty() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }

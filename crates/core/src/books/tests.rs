@@ -229,9 +229,9 @@ fn what_belongs_in_a_closed_month_is_dated_today() {
 }
 
 #[test]
-fn a_check_names_the_account_and_the_difference() {
+fn a_check_names_the_part_and_the_difference() {
     let check = |books, counted| Check {
-        account: Account::DeferredRevenue,
+        part: CheckedPart::DeferredRevenue,
         books: cents(books),
         counted: cents(counted),
     };

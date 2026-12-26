@@ -1,6 +1,6 @@
 //! How a flag decides in one environment, and every way it did before.
 
-use openmind_contract::flags::{FlagHistory, FlagState, GetFlagHistory, SetFlag};
+use openmind_contract::flags::{FlagHistory, GetFlagHistory, SetFlag};
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
@@ -57,7 +57,7 @@ impl Command for SetFlag {
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSite),
     };
-    const RISK: Risk = Risk::Change;
+    const RISK: Risk = Risk::ReachesPeople;
 
     fn example() -> Self {
         Self {
@@ -66,6 +66,7 @@ impl Command for SetFlag {
             steps: vec![FlagStep::TurnOn],
             note: "The front desk has seen it.".to_owned(),
             version: 1,
+            flag_version: 2,
         }
     }
 
@@ -79,21 +80,19 @@ impl Command for SetFlag {
 
     fn risk(&self) -> Risk {
         match self.environment {
-            Environment::Live => Risk::ReachesPeople,
-            Environment::Test => Self::RISK,
+            Environment::Live => Self::RISK,
+            Environment::Test => Risk::Change,
         }
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let flag = repos.flags().flag(&self.key)?;
         let flag = flag.ok_or(ProblemCode::NotFound)?;
-        if flag.state == FlagState::Archived {
-            return Err(ProblemCode::WrongMoment.into());
-        }
         let mut rows = settings_of(&self.key, repos)?.into_iter();
         let row = rows.find(|row| row.environment == self.environment);
         let row = row.ok_or(ProblemCode::NotFound)?;
-        if row.version != self.version {
+        // The values could have changed since someone looked at what this does.
+        if row.version != self.version || flag.version != self.flag_version {
             return Err(ProblemCode::ChangedMeanwhile.into());
         }
         let mut form = Form::default();

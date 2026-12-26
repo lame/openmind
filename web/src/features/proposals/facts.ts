@@ -18,7 +18,7 @@ export interface Reader {
 export type Fact = readonly [label: string, value: string];
 
 /** Of use to the server, not to a person who decides. */
-const LEFT_OUT = new Set(['version', 'position', 'type']);
+const LEFT_OUT = new Set(['version', 'flag_version', 'position', 'type']);
 
 /** In the smallest unit of the currency. */
 const MONEY = new Set(['price', 'amount', 'sign_up_fee', 'choices', 'least', 'most']);
@@ -125,7 +125,8 @@ function read(field: string, value: unknown, reader: Reader, more = ''): Fact[] 
   const texts = reader.messages.proposalsPage;
   const label = `${textIn(texts.fields, field)}${more}`;
   if (isObject(value)) {
-    const made = madeText(value, reader);
+    // What a flag gives is for a page to read, so nothing of it is ours to put in words.
+    const made = field === 'value' ? JSON.stringify(value) : madeText(value, reader);
     return made === undefined ? inside(field, value, reader, more) : [[label, made]];
   }
   if (Array.isArray(value) && value.some((one) => isPart(one, reader))) {
@@ -218,7 +219,9 @@ function forFlags(reader: Reader): Reader {
   const { proposalsPage: page, flagsPage } = messages;
   const fields = { ...page.fields, ...flagsPage.proposed.fields };
   const kinds = { ...page.kinds, ...flagsPage.proposed.kinds };
-  return { ...reader, messages: { ...messages, proposalsPage: { ...page, fields, kinds } } };
+  const whenNothing = { ...page.whenNothing, ...flagsPage.proposed.whenNothing };
+  const proposalsPage = { ...page, fields, kinds, whenNothing };
+  return { ...reader, messages: { ...messages, proposalsPage } };
 }
 
 const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
@@ -231,6 +234,7 @@ const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
   set_flag_state: forFlags,
   set_flag: forFlags,
   save_flag_segment: forFlags,
+  remove_flag_segment: forFlags,
   list_in_segment: forFlags,
 };
 

@@ -389,6 +389,19 @@
         ],
         "type": "object"
       },
+      "AllowSiteSignIn": {
+        "additionalProperties": false,
+        "description": "The person's yes.",
+        "properties": {
+          "asked": {
+            "$ref": "#/components/schemas/GetSiteSignInAsked"
+          }
+        },
+        "required": [
+          "asked"
+        ],
+        "type": "object"
+      },
       "Answer": {
         "oneOf": [
           {
@@ -1766,6 +1779,26 @@
         ],
         "type": "object"
       },
+      "BooksCheck": {
+        "description": "Each night the books are counted a second time, from orders, passes, gift cards and credit.",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "off": {
+            "description": "Where the two counts differ. Empty: all is well. It is a mistake in Openmind, and is never\nput right by itself.",
+            "items": {
+              "$ref": "#/components/schemas/Mismatch"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "off"
+        ],
+        "type": "object"
+      },
       "Brand": {
         "description": "How the company looks. Everything may be missing: the app has its own look.",
         "properties": {
@@ -2697,7 +2730,7 @@
             "type": "array"
           },
           "variations": {
-            "description": "One that a setting uses can't be taken away.",
+            "description": "Once the flag was set, more can be added, but none taken away or given another value.",
             "items": {
               "$ref": "#/components/schemas/Variation"
             },
@@ -3458,6 +3491,52 @@
         ],
         "type": "object"
       },
+      "ChangeSite": {
+        "additionalProperties": false,
+        "description": "Replaces everything but the studio.",
+        "properties": {
+          "allows": {
+            "$ref": "#/components/schemas/SiteAllows"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "origins": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "returns": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "origins",
+          "allows",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeStudio": {
         "additionalProperties": false,
         "description": "Replaces what is said about a studio. Its address on the web stays.",
@@ -3682,6 +3761,36 @@
         ],
         "type": "object"
       },
+      "CheckedPart": {
+        "description": "What of the books is counted a second time each night.",
+        "oneOf": [
+          {
+            "const": "entries",
+            "description": "Both sides of each entry are equal.",
+            "type": "string"
+          },
+          {
+            "const": "receivable",
+            "description": "What clients owe, by the bills that are open.",
+            "type": "string"
+          },
+          {
+            "const": "deferred_revenue",
+            "description": "What clients still have to get, by their passes and memberships.",
+            "type": "string"
+          },
+          {
+            "const": "gift_card_liability",
+            "description": "By the gift cards that nobody used.",
+            "type": "string"
+          },
+          {
+            "const": "client_credit",
+            "description": "By what each client has to spend.",
+            "type": "string"
+          }
+        ]
+      },
       "Checkout": {
         "properties": {
           "order": {
@@ -3785,7 +3894,7 @@
             "type": "boolean"
           },
           "values": {
-            "description": "One of them is enough.",
+            "description": "One of them is enough. Up to 500, or 5 patterns.",
             "items": true,
             "type": "array"
           }
@@ -5377,6 +5486,51 @@
         ],
         "type": "object"
       },
+      "CreateSite": {
+        "additionalProperties": false,
+        "properties": {
+          "allows": {
+            "$ref": "#/components/schemas/SiteAllows"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "origins": {
+            "description": "Where its pages are, each a whole `https` address without a path, such as\n`https://www.example.com`. No address that many people share, and none that another website\nhere has. `www.` and the name without it are two.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "returns": {
+            "default": [],
+            "description": "Whole addresses that our pages may send someone back to. They give no power to call us.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "studio_id": {
+            "default": null,
+            "description": "`None`: for the whole company.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "origins",
+          "allows"
+        ],
+        "type": "object"
+      },
       "CreateStudio": {
         "additionalProperties": false,
         "description": "Adds a studio. Only staff see it until it is opened.",
@@ -5910,6 +6064,20 @@
         ],
         "type": "object"
       },
+      "EndMySiteSession": {
+        "additionalProperties": false,
+        "description": "Signs the person who asks out on one website.",
+        "properties": {
+          "site_session_id": {
+            "pattern": "^sis_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_session_id"
+        ],
+        "type": "object"
+      },
       "EndPass": {
         "additionalProperties": false,
         "description": "Takes a pass away for good, without paying anything back.",
@@ -5980,6 +6148,11 @@
         "required": [
           "session_id"
         ],
+        "type": "object"
+      },
+      "EndSiteSession": {
+        "additionalProperties": false,
+        "description": "Signs the visitor out on this website.",
         "type": "object"
       },
       "EndStandingTime": {
@@ -6578,6 +6751,11 @@
             "const": "taken",
             "description": "Another one has the same name.",
             "type": "string"
+          },
+          {
+            "const": "shared_address",
+            "description": "A web address where pages of many people stand, so anyone could speak for the studio.",
+            "type": "string"
           }
         ]
       },
@@ -6773,6 +6951,57 @@
         ],
         "type": "object"
       },
+      "FinishSiteSignIn": {
+        "description": "What the visitor shows.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "The code from the email.",
+            "properties": {
+              "challenge_id": {
+                "pattern": "^cha_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "type": {
+                "const": "code",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "challenge_id",
+              "code"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What our page put into the address when the person came back from it.",
+            "properties": {
+              "grant_code": {
+                "type": "string"
+              },
+              "type": {
+                "const": "grant",
+                "type": "string"
+              },
+              "verifier": {
+                "description": "The text whose `code_challenge` the person was sent with (RFC 7636).",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "grant_code",
+              "verifier"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "FlagChange": {
         "properties": {
           "changed_at": {
@@ -6841,7 +7070,7 @@
       "FlagInfo": {
         "properties": {
           "can_go": {
-            "description": "It was for a while only, and everyone has had the same for a week or longer. The code can go\non without it, and then it can be archived.",
+            "description": "It was for a while only, everyone has had the same for a week or longer, and no other flag\nneeds it. The code can go\non without it, and then it can be archived.",
             "type": "boolean"
           },
           "created_at": {
@@ -8053,6 +8282,42 @@
         "required": [
           "client_id",
           "redirect_uri"
+        ],
+        "type": "object"
+      },
+      "GetSiteSignInAsked": {
+        "additionalProperties": false,
+        "description": "What the website put into the address of our page.",
+        "properties": {
+          "code_challenge": {
+            "type": "string"
+          },
+          "code_challenge_method": {
+            "description": "`S256`",
+            "type": "string"
+          },
+          "return_to": {
+            "description": "The page to go back to, at one of the addresses of the website.",
+            "type": "string"
+          },
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "default": null,
+            "description": "Given back as it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "site_id",
+          "return_to",
+          "code_challenge",
+          "code_challenge_method"
         ],
         "type": "object"
       },
@@ -9650,6 +9915,24 @@
           }
         ]
       },
+      "Mismatch": {
+        "properties": {
+          "over": {
+            "description": "How much more the books say. A debt counts as below zero.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "part": {
+            "$ref": "#/components/schemas/CheckedPart"
+          }
+        },
+        "required": [
+          "part",
+          "over"
+        ],
+        "type": "object"
+      },
       "MissedRule": {
         "description": "When someone does not come.",
         "oneOf": [
@@ -9714,6 +9997,17 @@
       },
       "MoneyStatement": {
         "properties": {
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BooksCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the last check found. Nothing before the first one."
+          },
           "closed_through": {
             "description": "The last day of the last closed month.",
             "type": [
@@ -13021,6 +13315,21 @@
             "type": "string"
           },
           {
+            "const": "on_our_pages_only",
+            "description": "A website of the studio asked for something that is done on our own pages. `url` says where.",
+            "type": "string"
+          },
+          {
+            "const": "origin_not_listed",
+            "description": "The page has another address than the ones that the studio wrote down. For its builder.",
+            "type": "string"
+          },
+          {
+            "const": "turned_off_here",
+            "description": "The studio does not let visitors do this on that website. For its builder.",
+            "type": "string"
+          },
+          {
             "const": "wrong_code",
             "description": "The code is not the right one. It can be tried again.",
             "type": "string"
@@ -14316,6 +14625,19 @@
         ],
         "type": "object"
       },
+      "RemoveSite": {
+        "additionalProperties": false,
+        "properties": {
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
       "RenameClientLevel": {
         "additionalProperties": false,
         "properties": {
@@ -14337,6 +14659,11 @@
       },
       "RenewRecoveryCodes": {
         "additionalProperties": false,
+        "type": "object"
+      },
+      "RenewSiteSession": {
+        "additionalProperties": false,
+        "description": "Brings the next token. The browser adds what it needs, if the page asks with\n`credentials: 'include'`.",
         "type": "object"
       },
       "Repeats": {
@@ -15714,6 +16041,14 @@
               "from": {
                 "type": "string"
               },
+              "held_at": {
+                "default": null,
+                "description": "It stands still from then on, with the share it had.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "starts_at": {
                 "description": "Before it, everyone gets `from`.",
                 "type": "string"
@@ -15994,10 +16329,18 @@
               "$ref": "#/components/schemas/SessionInfo"
             },
             "type": "array"
+          },
+          "sites": {
+            "description": "Apart from those: the studio's websites.",
+            "items": {
+              "$ref": "#/components/schemas/SiteSessionInfo"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "items"
+          "items",
+          "sites"
         ],
         "type": "object"
       },
@@ -16065,6 +16408,12 @@
           "environment": {
             "$ref": "#/components/schemas/Environment"
           },
+          "flag_version": {
+            "description": "The version of the flag itself that was seen, because its values belong to what is set.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "key": {
             "type": "string"
           },
@@ -16091,7 +16440,8 @@
           "key",
           "environment",
           "steps",
-          "version"
+          "version",
+          "flag_version"
         ],
         "type": "object"
       },
@@ -16557,7 +16907,7 @@
             "type": "string"
           },
           "same_for_all": {
-            "description": "The variation that everyone gets, if there is one.",
+            "description": "The variation that everyone gets, if there is one. Not of a flag that was never set.",
             "type": [
               "string",
               "null"
@@ -16844,6 +17194,308 @@
         "required": [
           "person_id",
           "needs_name"
+        ],
+        "type": "object"
+      },
+      "SignedInOnSite": {
+        "properties": {
+          "ends_at": {
+            "type": "string"
+          },
+          "new_here": {
+            "description": "We have no name yet. Ask for it, and send it to `/me/update`.",
+            "type": "boolean"
+          },
+          "renews": {
+            "description": "Whether another one can be had after that, without asking the visitor.",
+            "type": "boolean"
+          },
+          "token": {
+            "description": "To send as `Authorization: Bearer`. Keep it in `sessionStorage`, never in an address.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "ends_at",
+          "renews",
+          "new_here"
+        ],
+        "type": "object"
+      },
+      "SiteAllows": {
+        "additionalProperties": false,
+        "description": "What the studio lets visitors do on the website itself. The rest happens on our pages.",
+        "properties": {
+          "payment": {
+            "description": "Buy there. It needs the sign-in.",
+            "type": "boolean"
+          },
+          "sign_in": {
+            "description": "Sign in there, see their own classes and passes, and book.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sign_in",
+          "payment"
+        ],
+        "type": "object"
+      },
+      "SiteCreated": {
+        "properties": {
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
+      "SiteHere": {
+        "description": "What we see of the page that asks, so that whoever builds it can find out why it may not.",
+        "properties": {
+          "allows": {
+            "$ref": "#/components/schemas/SiteAllows"
+          },
+          "keeps_sign_in": {
+            "description": "Whether visitors stay signed in for weeks there.",
+            "type": "boolean"
+          },
+          "listed": {
+            "description": "Whether it is an address of a website that the studio wrote down.",
+            "type": "boolean"
+          },
+          "origin": {
+            "description": "`None` if the browser did not say.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "listed",
+          "allows",
+          "keeps_sign_in"
+        ],
+        "type": "object"
+      },
+      "SiteInfo": {
+        "properties": {
+          "allows": {
+            "$ref": "#/components/schemas/SiteAllows"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origins": {
+            "items": {
+              "$ref": "#/components/schemas/SiteOrigin"
+            },
+            "type": "array"
+          },
+          "returns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "origins",
+          "returns",
+          "allows",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SiteOrigin": {
+        "properties": {
+          "keeps_sign_in": {
+            "description": "Visitors stay signed in for weeks there, because this instance is under the same name. If\nnot, their sign-in lasts for a day at most.",
+            "type": "boolean"
+          },
+          "origin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "origin",
+          "keeps_sign_in"
+        ],
+        "type": "object"
+      },
+      "SiteSessionInfo": {
+        "description": "One website where the person is signed in.",
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "Unless it is used again before.",
+            "type": "string"
+          },
+          "host": {
+            "description": "Such as `www.example.com`.",
+            "type": "string"
+          },
+          "site_session_id": {
+            "pattern": "^sis_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_session_id",
+          "host",
+          "created_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "SiteSessionOver": {
+        "type": "object"
+      },
+      "SiteSignIn": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignedInOnSite"
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "signed_in",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "description": "The person has a second factor. Send them to this page, with `site_id`, `return_to`,\n`state`, `code_challenge` and `code_challenge_method=S256` in the address.",
+            "properties": {
+              "type": {
+                "const": "continue",
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "url"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SiteSignInAllowed": {
+        "properties": {
+          "address": {
+            "description": "Where the browser goes now.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
+      "SiteSignInAsked": {
+        "properties": {
+          "host": {
+            "description": "Such as `www.example.com`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "What the studio calls the website.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "host"
+        ],
+        "type": "object"
+      },
+      "SiteVisitor": {
+        "description": "Who is signed in on the website.",
+        "properties": {
+          "family_name": {
+            "type": "string"
+          },
+          "forms_to_sign": {
+            "description": "Forms to fill in before what they have booked. That is done on our own pages.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LevelNow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "given_name",
+          "family_name",
+          "forms_to_sign"
+        ],
+        "type": "object"
+      },
+      "Sites": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SiteInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -17223,6 +17875,27 @@
         "required": [
           "studio_id",
           "lines"
+        ],
+        "type": "object"
+      },
+      "StartSiteSignIn": {
+        "additionalProperties": false,
+        "description": "Sends a code to an email address. It opens this website only.",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "language": {
+            "default": null,
+            "description": "Of the email with the code. Without one, that of the company.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "email"
         ],
         "type": "object"
       },
@@ -21608,6 +22281,61 @@
         "summary": "Sign another device out"
       }
     },
+    "/api/v1/auth/sessions/end-on-site": {
+      "post": {
+        "description": "Ends one sign-in of the person who asks on a website of the studio.",
+        "operationId": "end_my_site_session",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "site_session_id": "sis_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndMySiteSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign out on another website"
+      }
+    },
     "/api/v1/auth/sign-out": {
       "post": {
         "description": "Ends the sign-in that the request came with.",
@@ -24501,7 +25229,7 @@
     },
     "/api/v1/flags/change": {
       "post": {
-        "description": "Changes the name, the purpose and the variations of a flag, not who gets what. A variation that visitors can get now keeps its value: add another one and set it.",
+        "description": "Changes the name, the purpose and the variations of a flag, not who gets what. Once the flag was set, a variation keeps its value: add another one and set it.",
         "operationId": "change_flag",
         "parameters": [
           {
@@ -24574,7 +25302,7 @@
     },
     "/api/v1/flags/create": {
       "post": {
-        "description": "Makes a flag that decides which variation of something each visitor gets. Until it is set for the first time it decides nothing, and pages show what they have.",
+        "description": "Makes a flag that decides which variation of something each visitor gets. Until it is set for the first time it decides nothing, and pages show what they have. One that web pages may ask for can be read by anyone, so it needs approval.",
         "operationId": "create_flag",
         "parameters": [
           {
@@ -24634,6 +25362,85 @@
           }
         },
         "summary": "Make a feature flag"
+      }
+    },
+    "/api/v1/flags/evaluate": {
+      "get": {
+        "description": "The variation and value of each flag for one visitor. Only flags that web pages may ask for. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.",
+        "operationId": "evaluate_flags",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "environment",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Environment",
+              "default": "live"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flags",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The keys of the flags that are asked for, with commas between them. Without it, all.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "visitor",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "A random id that the site made for this browser. Leave it out for someone who did not agree\nto such an id: whatever is drawn then gives them the first or the old variation.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "who",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "More about them, as JSON by kind, such as `{\"visitor\":{\"country\":\"US\"}}`. It stands in the\naddress, so nothing personal. What we know of someone who signed in we add ourselves.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagValues"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What the flags give a visitor"
       }
     },
     "/api/v1/flags/history": {
@@ -24996,6 +25803,7 @@
             "application/json": {
               "example": {
                 "environment": "live",
+                "flag_version": 2,
                 "key": "new-heading",
                 "note": "The front desk has seen it.",
                 "steps": [
@@ -25039,7 +25847,7 @@
     },
     "/api/v1/flags/state": {
       "post": {
-        "description": "Says whether a flag is in use, not to be used for anything new, or archived, and whether web pages may ask for it. An archived flag decides nothing: pages show what they have. One that another flag needs can't be archived.",
+        "description": "Says whether a flag is in use, not to be used for anything new, or archived, and whether web pages may ask for it. An archived flag decides nothing: pages show what they have. One that another flag needs can't be archived. One that points to what is not there any more comes back only after it was set anew.",
         "operationId": "set_flag_state",
         "parameters": [
           {
@@ -33531,66 +34339,16 @@
         "summary": "Posts for a website"
       }
     },
-    "/api/v1/public/flags/evaluate": {
+    "/api/v1/public/sites/here": {
       "get": {
-        "description": "The variation and value of each flag for one visitor. Only flags that web pages may ask for. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.",
-        "operationId": "evaluate_flags",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "environment",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/Environment",
-              "default": "live"
-            }
-          },
-          {
-            "in": "query",
-            "name": "flags",
-            "required": false,
-            "schema": {
-              "default": null,
-              "description": "The keys of the flags that are asked for, with commas between them. Without it, all.",
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "in": "query",
-            "name": "visitor",
-            "required": false,
-            "schema": {
-              "default": null,
-              "description": "A random id that the site made for this browser. Leave it out for someone who did not agree\nto such an id: whatever is drawn then gives them the first or the old variation.",
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "in": "query",
-            "name": "who",
-            "required": false,
-            "schema": {
-              "default": null,
-              "description": "More about them, as JSON by kind, such as `{\"visitor\":{\"country\":\"US\"}}`. It stands in the\naddress, so nothing personal. What we know of someone who signed in we add ourselves.",
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          }
-        ],
+        "description": "Says which address the page that asks has for us, whether the studio wrote it down as its website, and what visitors may do there. Ask it when a call from a page fails without an answer.",
+        "operationId": "get_site_here",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FlagValues"
+                  "$ref": "#/components/schemas/SiteHere"
                 }
               }
             },
@@ -33607,7 +34365,7 @@
             "description": "A problem"
           }
         },
-        "summary": "What the flags give a visitor"
+        "summary": "What this page may do"
       }
     },
     "/api/v1/roles": {
@@ -35040,6 +35798,611 @@
           }
         },
         "summary": "Turn on a service to sign in with"
+      }
+    },
+    "/api/v1/sites": {
+      "get": {
+        "description": "The studio's own websites that use Openmind: at which addresses, and what a visitor may do there.",
+        "operationId": "list_sites",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sites"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The studio's websites"
+      }
+    },
+    "/api/v1/sites/change": {
+      "post": {
+        "description": "Replaces the name and the addresses of a website, and what a visitor may do there. Whoever is signed in at an address that is taken away is signed out there.",
+        "operationId": "change_site",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "allows": {
+                  "payment": true,
+                  "sign_in": true
+                },
+                "name": "Our website",
+                "origins": [
+                  "https://www.example.com"
+                ],
+                "returns": [
+                  "https://www.example.com/thank-you"
+                ],
+                "site_id": "sit_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a website"
+      }
+    },
+    "/api/v1/sites/create": {
+      "post": {
+        "description": "Lets the pages at some web addresses speak for the studio: sign visitors in with an emailed code, book, and take payments in our payment box. Any script on those pages can do the same for a visitor who is signed in there.",
+        "operationId": "create_site",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "allows": {
+                  "payment": true,
+                  "sign_in": true
+                },
+                "name": "Our website",
+                "origins": [
+                  "https://www.example.com"
+                ],
+                "returns": [
+                  "https://www.example.com/thank-you"
+                ],
+                "studio_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateSite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a website"
+      }
+    },
+    "/api/v1/sites/remove": {
+      "post": {
+        "description": "Its pages can show what anyone may see, and no longer sign in, book or sell. Whoever is signed in there is signed out. The website itself stays as it is.",
+        "operationId": "remove_site",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "site_id": "sit_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveSite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a website"
+      }
+    },
+    "/api/v1/sites/session/allow": {
+      "post": {
+        "description": "The person who is signed in here also signs in on the website that sent them. The answer is the address to go back to, with a code in it that only that page can use, once and for two minutes.",
+        "operationId": "allow_site_sign_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "asked": {
+                  "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                  "code_challenge_method": "S256",
+                  "return_to": "https://www.example.com/book",
+                  "site_id": "sit_00000000010000000000000000",
+                  "state": "made-up-by-the-page"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AllowSiteSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSignInAllowed"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign in on a website"
+      }
+    },
+    "/api/v1/sites/session/asked": {
+      "get": {
+        "description": "Names the website that sent the person to our page to sign in there.",
+        "operationId": "get_site_sign_in_asked",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code_challenge",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code_challenge_method",
+            "required": true,
+            "schema": {
+              "description": "`S256`",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "return_to",
+            "required": true,
+            "schema": {
+              "description": "The page to go back to, at one of the addresses of the website.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "pattern": "^sit_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Given back as it is.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSignInAsked"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Which website asks for a sign-in"
+      }
+    },
+    "/api/v1/sites/session/end": {
+      "post": {
+        "description": "Ends the sign-in of the visitor on the website that asks, and what this browser keeps of it.",
+        "operationId": "end_site_session",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/EndSiteSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSessionOver"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign out on a website"
+      }
+    },
+    "/api/v1/sites/session/finish": {
+      "post": {
+        "description": "Signs a visitor in on the website that asks, with the emailed code or with what our page gave them. It opens only what a website may do for a client. Someone with a second factor is sent to our page.",
+        "operationId": "finish_site_sign_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "challenge_id": "cha_00000000010000000000000000",
+                "code": "0123 4567",
+                "type": "code"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FinishSiteSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSignIn"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign in on a website"
+      }
+    },
+    "/api/v1/sites/session/renew": {
+      "post": {
+        "description": "Gives the page the next token, if this browser is still signed in on the website. It has to be asked with the browser's credentials, and works only where the website and this address are under the same name.",
+        "operationId": "renew_site_session",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/RenewSiteSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedInOnSite"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stay signed in on a website"
+      }
+    },
+    "/api/v1/sites/session/start": {
+      "post": {
+        "description": "Sends a code to an email address, with which its owner signs in on the website that asks. The answer does not tell whether anyone has that address.",
+        "operationId": "start_site_sign_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "email": "ana@example.com",
+                "language": "en"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartSiteSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSent"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Ask for a code on a website"
+      }
+    },
+    "/api/v1/sites/session/who": {
+      "get": {
+        "description": "The name and level of the visitor who is signed in on the website, and how many forms they still have to fill in on our own pages.",
+        "operationId": "get_site_visitor",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteVisitor"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who is signed in on a website"
       }
     },
     "/api/v1/studios": {

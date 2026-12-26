@@ -168,6 +168,7 @@ fn write(
 ) -> Result<Option<OutgoingMessage>, DbFault> {
     match &claimed.effect {
         Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge),
+        Effect::SendSiteCode(challenge) => site_code(repos, outside, challenge),
         Effect::SendNotice { person, notice } => notice_to(repos, person, *notice),
         Effect::SendLastNotice {
             person,
@@ -196,6 +197,9 @@ fn write(
             request,
             version,
         } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
+        Effect::SendReceipt { order, refund } => {
+            telling::receipts::letter(repos, order, refund.as_ref(), outside.clock.now())
+        }
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
@@ -213,10 +217,12 @@ fn write(
 /// It waited so long, such as for a merchant that was paused, that it helps no one any more.
 fn is_news(effect: &Effect) -> bool {
     match effect {
-        Effect::TellOfBookings(_) | Effect::RemindOfVisit { .. } | Effect::TellOfRequest { .. } => {
-            true
-        }
+        Effect::TellOfBookings(_)
+        | Effect::RemindOfVisit { .. }
+        | Effect::TellOfRequest { .. }
+        | Effect::SendReceipt { .. } => true,
         Effect::SendSignInCode(_)
+        | Effect::SendSiteCode(_)
         | Effect::SendNotice { .. }
         | Effect::SendLastNotice { .. }
         | Effect::DeleteFile { .. }
@@ -267,11 +273,13 @@ async fn act_outside(
         Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
         Effect::SendSignInCode(_)
+        | Effect::SendSiteCode(_)
         | Effect::SendNotice { .. }
         | Effect::SendLastNotice { .. }
         | Effect::TellOfBookings(_)
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
+        | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
         | Effect::SendCampaign { .. }
         | Effect::ForgetVisitors(_) => return Ok(None),
@@ -310,7 +318,30 @@ fn sign_in_code(
     let language = language.unwrap_or(company.default_locale);
     let letter = words::sign_in_code(
         &language,
-        &company.name,
+        (&company.name, row.data.typed_at.as_deref()),
+        &code(&outside.secrets.root, challenge),
+    );
+    Ok(Some(message(to, letter)))
+}
+
+/// The same for a website of the studio, which it names.
+fn site_code(
+    repos: &dyn Repos,
+    outside: Outside<'_>,
+    challenge: &Id<Challenge>,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let row = repos.site_sessions().code(challenge)?;
+    let (Some(row), Some(company)) = (row, repos.company().get()?) else {
+        return Ok(None);
+    };
+    if row.facts.used == Used::Yes || row.facts.expires_at <= outside.clock.now() {
+        return Ok(None);
+    }
+    let to = address(&outside.secrets.root, Some(&row.address_sealed))?;
+    let language: Option<Locale> = row.language.and_then(|language| language.parse().ok());
+    let letter = words::sign_in_code(
+        &language.unwrap_or(company.default_locale),
+        (&company.name, Some(row.place.origin.as_str())),
         &code(&outside.secrets.root, challenge),
     );
     Ok(Some(message(to, letter)))

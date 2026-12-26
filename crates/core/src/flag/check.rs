@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::Serialize;
 use serde_json::Value;
 
 use super::clause::can_compare;
@@ -10,11 +11,18 @@ use crate::slug::Slug;
 use crate::split::Bps;
 
 const MOST_VARIATIONS: usize = 20;
-const LARGEST_VALUE: usize = 20_000;
+/// Of all variations together, because a page may ask for all flags at once.
+const LARGEST_VALUES: usize = 40_000;
+/// Of a whole setting or segment, as JSON. Each question to the flags reads it.
+const LARGEST_SETTING: usize = 100_000;
+/// How many flags or segments can stand one behind the other.
+const LONGEST_CHAIN: usize = 20;
 const MOST_CHOSEN: usize = 1_000;
 const MOST_RULES: usize = 50;
 const MOST_CLAUSES: usize = 20;
 const MOST_VALUES: usize = 500;
+/// A pattern takes much longer than a comparison.
+const MOST_PATTERNS: usize = 5;
 const MOST_STEPS: usize = 20;
 const MOST_NEEDS: usize = 10;
 const LONGEST_KEY: usize = 200;
@@ -45,22 +53,23 @@ fn wrong(checks: &[(&'static str, bool)]) -> Fields {
 pub fn check_variations(kind: ValueKind, variations: &[Variation]) -> Fields {
     let keys: BTreeSet<_> = variations.iter().map(|one| &one.key).collect();
     let number = (2..=MOST_VARIATIONS).contains(&variations.len());
-    let value_fits = |one: &Variation| {
-        let is_of_kind = match kind {
-            ValueKind::Switch => one.value.is_boolean(),
-            ValueKind::Text => one.value.is_string(),
-            ValueKind::Number => one.value.is_number(),
-            ValueKind::Data => true,
-        };
-        is_of_kind && one.value.to_string().len() <= LARGEST_VALUE
+    let value_fits = |one: &Variation| match kind {
+        ValueKind::Switch => one.value.is_boolean(),
+        ValueKind::Text => one.value.is_string(),
+        ValueKind::Number => one.value.is_number(),
+        ValueKind::Data => true,
     };
+    let sizes = variations.iter().map(|one| one.value.to_string().len());
     wrong(&[
         ("variations", number && keys.len() == variations.len()),
         (
             "variations.key",
             variations.iter().all(|one| is_slug(&one.key)),
         ),
-        ("variations.value", variations.iter().all(value_fits)),
+        (
+            "variations.value",
+            variations.iter().all(value_fits) && sizes.sum::<usize>() <= LARGEST_VALUES,
+        ),
     ])
 }
 
@@ -72,7 +81,8 @@ pub fn check_setting(
     others: &Others,
 ) -> Fields {
     let ids: BTreeSet<_> = setting.rules.iter().map(|rule| &rule.id).collect();
-    let rules_fit = setting.rules.len() <= MOST_RULES && ids.len() == setting.rules.len();
+    let rules_fit =
+        setting.rules.len() <= MOST_RULES && ids.len() == setting.rules.len() && is_small(setting);
     let chosen = || setting.chosen.iter();
     let named: BTreeSet<_> = chosen().map(|one| (&one.kind, &one.key)).collect();
     let chosen_fit = setting.chosen.len() <= MOST_CHOSEN
@@ -112,29 +122,31 @@ fn needs_fit(flag: &str, setting: &Setting, others: &Others) -> bool {
         let other = others.flags.get(&needed.flag);
         other.is_some_and(|(variations, _)| variations.contains(&needed.variation))
     };
-    let next = |flag: &str| {
-        let other = others.flags.get(flag);
-        other.map_or(&[][..], |(_, needs)| needs.as_slice())
-    };
+    let all = others.flags.iter();
+    let all = all.map(|(flag, (_, needs))| (flag.as_str(), needs.as_slice()));
     let first: Vec<_> = setting.needs.iter().map(|need| need.flag.clone()).collect();
     setting.needs.len() <= MOST_NEEDS
         && setting.needs.iter().all(is_there)
-        && !leads_to(flag, &first, next)
+        && chains_end(flag, &first, all.collect())
 }
 
-/// Whether one of these points back to where it began, directly or over others.
-fn leads_to<'a>(start: &str, first: &'a [String], next: impl Fn(&str) -> &'a [String]) -> bool {
-    let mut seen = BTreeSet::new();
-    let mut open: Vec<&'a String> = first.iter().collect();
-    while let Some(one) = open.pop() {
-        if one == start {
-            return true;
-        }
-        if seen.insert(one) {
-            open.extend(next(one));
-        }
+fn is_small(setting: &impl Serialize) -> bool {
+    serde_json::to_string(setting).is_ok_and(|text| text.len() <= LARGEST_SETTING)
+}
+
+/// Whether nothing leads round in a circle or over too many others, once `name` points to `first`.
+fn chains_end<'a>(
+    name: &'a str,
+    first: &'a [String],
+    mut open: BTreeMap<&'a str, &'a [String]>,
+) -> bool {
+    open.insert(name, first);
+    // Each round takes away those that point to nothing that is left.
+    for _ in 0..LONGEST_CHAIN {
+        let left: BTreeSet<_> = open.keys().copied().collect();
+        open.retain(|_, points| points.iter().any(|one| left.contains(one.as_str())));
     }
-    false
+    open.is_empty()
 }
 
 fn serve_fits(serve: &Serve, has: &BTreeSet<String>) -> bool {
@@ -182,7 +194,12 @@ fn clause_fits(clause: &Clause, others: &Others) -> bool {
         segment.is_some_and(|segment| others.segments.contains_key(segment))
     };
     let mut values = clause.values.iter();
-    let values_fit = (1..=MOST_VALUES).contains(&clause.values.len())
+    let most = if clause.is == Test::Matches {
+        MOST_PATTERNS
+    } else {
+        MOST_VALUES
+    };
+    let values_fit = (1..=most).contains(&clause.values.len())
         && values.all(|value| can_compare(clause.is, value));
     let asks_fit = if clause.is == Test::InSegment {
         clause.values.iter().all(is_there)
@@ -200,13 +217,16 @@ pub(super) fn asked<'a>(clauses: impl Iterator<Item = &'a Clause>) -> Vec<String
 }
 
 pub fn check_segment(name: &str, segment: &Segment, others: &Others) -> Fields {
-    let next = |name: &str| others.segments.get(name).map_or(&[][..], Vec::as_slice);
+    let all = others.segments.iter();
+    let all = all.map(|(name, asks)| (name.as_str(), asks.as_slice()));
     let first = segment.asks();
     let mut rules = segment.rules.iter();
     wrong(&[
         (
             "rules",
-            segment.rules.len() <= MOST_RULES && !leads_to(name, &first, next),
+            segment.rules.len() <= MOST_RULES
+                && is_small(segment)
+                && chains_end(name, &first, all.collect()),
         ),
         (
             "rules.all",

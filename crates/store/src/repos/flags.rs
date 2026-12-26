@@ -2,11 +2,13 @@
 
 use jiff::Timestamp;
 use openmind_contract::flags::{FlagChange, SegmentKey};
-use openmind_core::flag::{Environment, Who};
+use openmind_core::flag::{Environment, Segment, Setting, Variation, Who};
 use openmind_core::id::Id;
-use openmind_ports::database::{DbFault, Row, Sql};
+use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
-use openmind_ports::repos::flags::{FlagRepo, FlagRow, NewSetting, SegmentRow, SettingRow};
+use openmind_ports::repos::flags::{
+    Audience, ByKey, FlagRepo, FlagRow, NewSetting, SegmentRow, SettingRow,
+};
 
 use super::SqlRepos;
 use crate::columns::{
@@ -72,6 +74,11 @@ fn listed(row: &dyn Row) -> Result<SegmentKey, DbFault> {
     })
 }
 
+/// As a JSON list, or nothing for all.
+fn only_these(keys: Option<&[String]>) -> Result<SqlValue, DbFault> {
+    keys.map_or_else(|| Ok(None::<&str>.into()), as_json)
+}
+
 impl<S: Sql> FlagRepo for SqlRepos<'_, S> {
     fn flags(&self) -> Result<Vec<FlagRow>, DbFault> {
         self.0
@@ -134,11 +141,8 @@ impl<S: Sql> FlagRepo for SqlRepos<'_, S> {
             None => None::<&str>.into(),
         };
         self.0.rows(
-            "SELECT * FROM flag_settings JOIN (
-               SELECT flag_key, environment, max(version) AS version FROM flag_settings
-               GROUP BY flag_key, environment
-             ) USING (flag_key, environment, version)
-             WHERE environment = coalesce(?, environment) ORDER BY flag_key",
+            "SELECT * FROM flag_settings
+             WHERE is_now = 1 AND environment = coalesce(?, environment) ORDER BY flag_key",
             &[environment],
             setting,
         )
@@ -146,9 +150,14 @@ impl<S: Sql> FlagRepo for SqlRepos<'_, S> {
 
     fn add_setting(&self, new: &NewSetting<'_>, when: Timestamp) -> Result<(), DbFault> {
         self.0.run(
+            "UPDATE flag_settings SET is_now = 0
+             WHERE flag_key = ? AND environment = ? AND is_now = 1",
+            &[new.flag.into(), word(&new.environment)?],
+        )?;
+        self.0.run(
             "INSERT INTO flag_settings
-               (flag_key, environment, version, setting_json, note, changed_by, changed_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
+               (flag_key, environment, version, setting_json, note, changed_by, changed_at, is_now)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
             &[
                 new.flag.into(),
                 word(&new.environment)?,
@@ -181,6 +190,46 @@ impl<S: Sql> FlagRepo for SqlRepos<'_, S> {
                 i64::from(most).into(),
             ],
             change,
+        )
+    }
+
+    fn deciding(
+        &self,
+        environment: Environment,
+        only: Option<&[String]>,
+    ) -> Result<ByKey<Setting>, DbFault> {
+        let only = only_these(only)?;
+        self.0.rows(
+            "SELECT s.flag_key, s.setting_json FROM flag_settings s JOIN flags f USING (flag_key)
+             WHERE s.is_now = 1 AND s.environment = ? AND s.version > 1 AND f.state <> 'archived'
+               AND (? IS NULL OR s.flag_key IN (SELECT value FROM json_each(?)))",
+            &[word(&environment)?, only.clone(), only],
+            |row| Ok((row.text("flag_key")?, json(row, "setting_json")?)),
+        )
+    }
+
+    fn variations(
+        &self,
+        audience: Audience,
+        only: Option<&[String]>,
+    ) -> Result<ByKey<Vec<Variation>>, DbFault> {
+        let only = only_these(only)?;
+        let least = i64::from(audience == Audience::Sites);
+        self.0.rows(
+            "SELECT flag_key, variations_json FROM flags
+             WHERE state <> 'archived' AND for_sites >= ?
+               AND (? IS NULL OR flag_key IN (SELECT value FROM json_each(?)))
+             ORDER BY flag_key",
+            &[least.into(), only.clone(), only],
+            |row| Ok((row.text("flag_key")?, json(row, "variations_json")?)),
+        )
+    }
+
+    fn segment_rules(&self) -> Result<ByKey<Segment>, DbFault> {
+        self.0.rows(
+            "SELECT segment_key, rules_json FROM flag_segments",
+            &[],
+            |row| Ok((row.text("segment_key")?, json(row, "rules_json")?)),
         )
     }
 

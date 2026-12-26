@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::books::{BalancedEntry, EntryKind, Line, SourceKind};
+use openmind_core::books::{BalancedEntry, Check, EntryKind, Line, Mismatch, SourceKind};
 use openmind_core::id::{CashCount, Id, JournalEntry, Merchant, Person, Studio};
 use openmind_core::merchant::MerchantState;
 use openmind_core::money::{Cents, Currency};
@@ -72,7 +72,22 @@ pub struct CashCountRow {
     pub at: Timestamp,
 }
 
+/// What the last check of the books found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Checked {
+    pub at: Timestamp,
+    /// Empty: all is well.
+    pub off: Vec<Mismatch>,
+}
+
 pub trait BookRepo {
+    /// Each part of the books next to what it should be, counted from orders, passes, periods,
+    /// gift cards and credit. It reads all of them.
+    fn compare(&self, merchant: &Id<Merchant>) -> Result<Vec<Check>, DbFault>;
+    /// Forgets the check before.
+    fn keep_check(&self, merchant: &Id<Merchant>, checked: &Checked) -> Result<(), DbFault>;
+    /// `None`: there was none yet.
+    fn last_check(&self, merchant: &Id<Merchant>) -> Result<Option<Checked>, DbFault>;
     /// What should be in the drawer of a studio.
     fn cash_in(&self, studio: &Id<Studio>) -> Result<Cents, DbFault>;
     fn add_cash_count(&self, row: &CashCountRow) -> Result<(), DbFault>;

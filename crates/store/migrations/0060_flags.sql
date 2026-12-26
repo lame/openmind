@@ -24,8 +24,10 @@ CREATE TABLE flag_settings (
   note TEXT NOT NULL,                       -- why, in the words of whoever changed it
   changed_by TEXT REFERENCES people,        -- empty when Openmind did it
   changed_at INTEGER NOT NULL,
+  is_now INTEGER NOT NULL CHECK (is_now IN (0,1)), -- the newest one
   PRIMARY KEY (flag_key, environment, version)
 ) STRICT, WITHOUT ROWID;
+CREATE UNIQUE INDEX flag_settings_now ON flag_settings (environment, flag_key) WHERE is_now = 1;
 
 CREATE TABLE flag_segments (
   segment_key TEXT PRIMARY KEY,

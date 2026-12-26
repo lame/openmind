@@ -6,12 +6,12 @@ use openmind_contract::flags::{FlagReason, FlagTried, FlagValue, FlagValues, Fla
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Actor, ApiScope, Need, Permission};
 use openmind_core::flag::{
-    Decision, Environment, PERSON, Traits, VISITOR, Who, Why, decide, is_in_segment,
+    Deciding, Decision, Environment, PERSON, Traits, VISITOR, Variation, Who, Why,
 };
 use openmind_core::id::{Id, Person};
-use openmind_core::pass::PassState;
+use openmind_core::pass::{PassState, UsesLeft};
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::flags::FlagRow;
+use openmind_ports::repos::flags::Audience;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -20,6 +20,7 @@ use super::known::Read;
 use super::makes;
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
 use crate::levels::level_now;
+use crate::passes::worth::{earliest_today, state_shown};
 use crate::run::require;
 
 const LONGEST_WHO: usize = 4_000;
@@ -69,8 +70,11 @@ fn person(id: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Traits, S
     let tags = tags.filter(|tag| has.contains(&tag.id)).map(|tag| tag.name);
     known.insert("tags".to_owned(), tags.collect::<Vec<_>>().into());
     let passes = repos.passes().of(id)?;
-    let mut states = passes.iter().map(|pass| pass.facts.state);
-    let has_pass = states.any(|state| state == PassState::Active);
+    let today = earliest_today(repos, ask.now)?;
+    let has_pass = passes.iter().any(|pass| {
+        let is_active = state_shown(&pass.facts, today) == PassState::Active;
+        is_active && pass.facts.left != UsesLeft::Count(0)
+    });
     known.insert("has_pass".to_owned(), has_pass.into());
     let is_staff = !repos.people().roles(id)?.is_empty();
     known.insert("is_staff".to_owned(), is_staff.into());
@@ -80,13 +84,19 @@ fn person(id: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Traits, S
     })
 }
 
-fn is_asked(flag: &FlagRow, asked: Option<&str>) -> bool {
-    asked.is_none_or(|asked| asked.split(',').any(|key| key.trim() == flag.key))
+/// The keys between the commas.
+fn listed(asked: Option<&str>) -> Option<Vec<String>> {
+    asked.map(|asked| {
+        let keys = asked.split(',').map(str::trim);
+        keys.filter(|key| !key.is_empty())
+            .map(str::to_owned)
+            .collect()
+    })
 }
 
-fn value(flag: &FlagRow, variation: &str) -> Option<Value> {
-    let mut variations = flag.variations.iter();
-    let found = variations.find(|one| one.key == variation)?;
+fn value(variations: &[Variation], wanted: &str) -> Option<Value> {
+    let mut variations = variations.iter();
+    let found = variations.find(|one| one.key == wanted)?;
     Some(found.value.clone())
 }
 
@@ -94,7 +104,7 @@ impl Query for EvaluateFlags {
     type Answer = FlagValues;
     const FACTS: Facts = Facts {
         name: "evaluate_flags",
-        path: "/api/v1/public/flags/evaluate",
+        path: "/api/v1/flags/evaluate",
         title: "What the flags give a visitor",
         description: "The variation and value of each flag for one visitor. Only flags that web pages may ask for. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.",
         from: CalledFrom::StudioSites,
@@ -125,23 +135,25 @@ impl Query for EvaluateFlags {
             let traits = who.0.entry(VISITOR.to_owned()).or_default();
             traits.key.clone_from(visitor);
         }
-        if let Actor::Person { id, .. } = ask.actor {
+        // Not an agent, because a page asks for the one who looks at it.
+        if let Actor::Person { id, .. } | Actor::OnSite { person: id, .. } = ask.actor {
             who.0.insert(PERSON.to_owned(), person(id, repos, ask)?);
         }
-        let read = Read::all(self.environment, &who, repos, ask)?;
-        let asked = self.flags.as_deref();
-        let flags = read
-            .flags
-            .iter()
-            .filter(|flag| flag.for_sites && is_asked(flag, asked));
-        let given = flags.filter_map(|flag| {
-            let variation = decide(&flag.key, &who, &read)?.variation.to_owned();
-            let value = value(flag, &variation)?;
-            Some((flag.key.clone(), FlagValue { variation, value }))
-        });
-        Ok(FlagValues {
-            flags: given.collect::<BTreeMap<_, _>>(),
-        })
+        let only = listed(self.flags.as_deref());
+        let read = Read::of(self.environment, only.as_deref(), &who, repos, ask)?;
+        let flags = repos.flags().variations(Audience::Sites, only.as_deref())?;
+        let mut deciding = Deciding::new(&who, &read);
+        let mut given = BTreeMap::new();
+        for (key, variations) in &flags {
+            let Some(decision) = deciding.decide(key) else {
+                continue;
+            };
+            let variation = decision.variation.to_owned();
+            if let Some(value) = value(variations, &variation) {
+                given.insert(key.clone(), FlagValue { variation, value });
+            }
+        }
+        Ok(FlagValues { flags: given })
     }
 }
 
@@ -169,11 +181,11 @@ fn reason(why: Why<'_>) -> FlagReason {
     }
 }
 
-fn tried(flag: &FlagRow, decision: Decision<'_>) -> Option<FlagTried> {
+fn tried(key: &str, variations: &[Variation], decision: Decision<'_>) -> Option<FlagTried> {
     Some(FlagTried {
-        key: flag.key.clone(),
+        key: key.to_owned(),
         variation: decision.variation.to_owned(),
-        value: value(flag, decision.variation)?,
+        value: value(variations, decision.variation)?,
         why: reason(decision.why),
     })
 }
@@ -210,15 +222,20 @@ impl Query for TryFlags {
             repos.people().name(&id)?.ok_or(ProblemCode::NotFound)?;
             who.0.insert(PERSON.to_owned(), person(&id, repos, ask)?);
         }
-        let read = Read::all(self.environment, &who, repos, ask)?;
-        let asked = self.flags.as_deref();
-        let flags = read.flags.iter().filter(|flag| is_asked(flag, asked));
-        let items = flags.filter_map(|flag| tried(flag, decide(&flag.key, &who, &read)?));
+        let only = listed(self.flags.as_deref());
+        let read = Read::of(self.environment, only.as_deref(), &who, repos, ask)?;
+        let flags = repos.flags().variations(Audience::Staff, only.as_deref())?;
+        let mut deciding = Deciding::new(&who, &read);
+        let items = flags.iter().filter_map(|(key, variations)| {
+            let decision = deciding.decide(key)?;
+            tried(key, variations, decision)
+        });
+        let items = items.collect();
         let segments = read.segments.keys();
         Ok(FlagsTried {
-            items: items.collect(),
+            items,
             segments: segments
-                .filter(|segment| is_in_segment(segment, &who, &read))
+                .filter(|segment| deciding.is_in(segment))
                 .cloned()
                 .collect(),
         })

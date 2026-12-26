@@ -23,6 +23,7 @@ use crate::sign_in::EXAMPLE_SET_UP_CODE;
 mod agents;
 mod arrivals;
 mod backups;
+mod book_checks;
 mod booking;
 mod books;
 mod campaigns;
@@ -46,6 +47,7 @@ mod live;
 mod marketing;
 mod media;
 mod office;
+mod on_site;
 mod outside;
 mod passes;
 mod passkeys;
@@ -62,6 +64,7 @@ mod second_factor;
 mod series;
 mod services;
 mod sign_in;
+mod sites;
 mod sold;
 mod standing;
 mod tax_rates;
@@ -109,6 +112,8 @@ struct Studio {
     ids: CountedIds,
     bytes: CountedBytes,
     secrets: Secrets,
+    /// Its books are wrong on purpose.
+    is_spoiled: std::cell::Cell<bool>,
 }
 
 impl Studio {
@@ -135,6 +140,7 @@ impl Studio {
             ids: CountedIds::default(),
             bytes: CountedBytes::default(),
             secrets: secrets(),
+            is_spoiled: std::cell::Cell::default(),
         }
     }
 
@@ -173,6 +179,7 @@ impl Studio {
     fn ask<'a>(&'a self, actor: &'a Actor) -> Ask<'a> {
         Ask {
             actor,
+            page: None,
             now: Timestamp::UNIX_EPOCH,
             origin: "https://studio.example",
             ids: &self.ids,
@@ -386,6 +393,14 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("cancel_campaign", ProblemCode::NotFound),
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
+    // Nobody asks from a page of a website here.
+    ("start_site_sign_in", ProblemCode::OriginNotListed),
+    ("finish_site_sign_in", ProblemCode::OriginNotListed),
+    ("renew_site_session", ProblemCode::OriginNotListed),
+    ("end_site_session", ProblemCode::OriginNotListed),
+    ("get_site_sign_in_asked", ProblemCode::OriginNotListed),
+    ("allow_site_sign_in", ProblemCode::OriginNotListed),
+    ("end_my_site_session", ProblemCode::NotFound),
     ("sign_in_with_password", ProblemCode::WrongPassword),
     ("finish_passkey_sign_in", ProblemCode::CodeOver),
     ("finish_passkey", ProblemCode::CodeOver),
@@ -475,6 +490,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_feed", ProblemCode::NotFound),
     ("change_feed", ProblemCode::NotFound),
     ("hide_feed_post", ProblemCode::NotFound),
+    ("change_site", ProblemCode::NotFound),
+    ("remove_site", ProblemCode::NotFound),
     ("remove_feed", ProblemCode::NotFound),
     ("show_feed", ProblemCode::NotFound),
     ("change_experiment", ProblemCode::NotFound),

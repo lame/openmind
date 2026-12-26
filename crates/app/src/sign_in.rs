@@ -20,11 +20,12 @@ use openmind_ports::repos::sign_in::{
 };
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
-use crate::action::{Ask, SessionChange, Stop};
+use crate::action::{Ask, Page, SessionChange, Stop};
 use crate::agents;
 
 pub mod authenticator;
 mod email;
+pub mod on_site;
 mod outside;
 mod passkey;
 mod password;
@@ -158,8 +159,12 @@ fn first_step_done(
     }
 }
 
-/// Ends all sign-ins of the person but this one, also where they still listen for changes.
+/// Ends all sign-ins of the person but this one, also where they still listen for changes, and on
+/// the studio's websites.
 fn end_others(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    repos
+        .site_sessions()
+        .end_site_sessions_of(person, ask.now)?;
     let ended = repos
         .sign_in()
         .end_other_sessions(person, ask.session, ask.now)?;
@@ -257,17 +262,20 @@ fn started(done: &SignedIn) -> SessionChange {
 pub struct Caller {
     pub actor: Actor,
     pub session: Option<Id<AuthSession>>,
+    pub page: Option<Page>,
 }
 
 impl Caller {
     pub const VISITOR: Self = Self {
         actor: Actor::Visitor,
         session: None,
+        page: None,
     };
     /// Our own timed work.
     pub const JOB: Self = Self {
         actor: Actor::Job(OwnWork::TimedJobs),
         session: None,
+        page: None,
     };
 }
 
@@ -320,5 +328,6 @@ fn person_of(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, D
             roles,
         },
         session: Some(session.id),
+        page: None,
     })
 }

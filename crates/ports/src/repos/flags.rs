@@ -56,6 +56,16 @@ pub struct SegmentRow {
     pub version: u32,
 }
 
+/// Each with the key of its flag or segment.
+pub type ByKey<T> = Vec<(String, T)>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Audience {
+    /// Only the flags that web pages may ask for.
+    Sites,
+    Staff,
+}
+
 pub trait FlagRepo {
     /// By key.
     fn flags(&self) -> Result<Vec<FlagRow>, DbFault>;
@@ -67,6 +77,19 @@ pub trait FlagRepo {
 
     /// The newest of each flag, of one environment or of all.
     fn settings(&self, environment: Option<Environment>) -> Result<Vec<SettingRow>, DbFault>;
+    /// What decides now: without the flags that are archived and those that were never set. All, or
+    /// only these.
+    fn deciding(
+        &self,
+        environment: Environment,
+        only: Option<&[String]>,
+    ) -> Result<ByKey<Setting>, DbFault>;
+    /// Of the flags that are not archived, by key. All, or only of these.
+    fn variations(
+        &self,
+        audience: Audience,
+        only: Option<&[String]>,
+    ) -> Result<ByKey<Vec<Variation>>, DbFault>;
     /// Those before stay as they are.
     fn add_setting(&self, setting: &NewSetting<'_>, at: Timestamp) -> Result<(), DbFault>;
     /// The newest first.
@@ -78,6 +101,8 @@ pub trait FlagRepo {
         most: u32,
     ) -> Result<Vec<FlagChange>, DbFault>;
 
+    /// Without counting whom they name, which takes long in a large one.
+    fn segment_rules(&self) -> Result<ByKey<Segment>, DbFault>;
     /// By key.
     fn segments(&self) -> Result<Vec<SegmentRow>, DbFault>;
     fn add_segment(&self, segment: &SegmentRow) -> Result<(), DbFault>;

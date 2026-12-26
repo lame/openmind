@@ -24,6 +24,7 @@ use crate::run::require;
 
 const MOST_SEGMENTS: usize = 200;
 const MOST_AT_ONCE: usize = 1_000;
+const MOST_NAMED: u32 = 100_000;
 const LONGEST_KEY: usize = 200;
 const PAGE: u32 = 200;
 
@@ -269,6 +270,8 @@ impl Command for ListInSegment {
         let mut form = Form::default();
         form.check("kind", self.kind.parse::<Slug>().is_ok());
         form.check("keys", (1..=MOST_AT_ONCE).contains(&self.keys.len()));
+        let is_full = row.included.saturating_add(row.excluded) >= MOST_NAMED;
+        form.check("segment", !is_full || self.place == SegmentPlace::ByRules);
         form.check("until", self.until.is_none_or(|until| until > ask.now));
         for key in &self.keys {
             form.text("keys", key, LONGEST_KEY);

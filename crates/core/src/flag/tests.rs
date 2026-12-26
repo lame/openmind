@@ -34,7 +34,7 @@ impl Studio {
 
     fn says(&self, who: &Value) -> (String, String) {
         let who = serde_json::from_value(who.clone()).unwrap();
-        let decision = decide("heading", &who, self).unwrap();
+        let decision = Deciding::new(&who, self).decide("heading").unwrap();
         (decision.variation.to_owned(), format!("{:?}", decision.why))
     }
 
@@ -83,6 +83,47 @@ fn heading() -> Value {
         "id": "miami", "serve": one("new"),
         "all": [{ "attribute": "city", "is": "one_of", "values": ["Miami"] }],
     }] })
+}
+
+/// Eighteen layers of ten, each of which needs all of the next layer.
+#[test]
+fn what_many_need_is_decided_once() {
+    let mut flags = serde_json::Map::new();
+    for layer in 0..18 {
+        let next =
+            (0..10).map(|n| json!({ "flag": format!("f{}-{n}", layer + 1), "variation": "old" }));
+        let next = if layer == 17 {
+            json!([])
+        } else {
+            next.collect()
+        };
+        for number in 0..10 {
+            flags.insert(format!("f{layer}-{number}"), with("needs", next.clone()));
+        }
+    }
+    let studio = Studio::new(&flags.into());
+    let who = Who::default();
+    let decision = Deciding::new(&who, &studio).decide("f0-0").unwrap();
+    assert_eq!(decision.why, Why::Otherwise);
+}
+
+#[test]
+fn chains_that_are_too_long_are_not_kept() {
+    let chain = |length: usize| {
+        let mut others = others();
+        for number in 1..length {
+            let next = format!("c{}", number + 1);
+            others
+                .flags
+                .insert(format!("c{number}"), (has(), vec![next]));
+        }
+        let first = json!([{ "flag": "c1", "variation": "new" }]);
+        let setting = serde_json::from_value(with("needs", first)).unwrap();
+        // `other` needs this one, which makes it one more.
+        check_setting("heading", &has(), &setting, &others)
+    };
+    assert_eq!(chain(19), [""; 0]);
+    assert_eq!(chain(20), ["needs"]);
 }
 
 fn has() -> BTreeSet<String> {
@@ -138,7 +179,8 @@ fn the_first_thing_that_fits_decides() {
         off.says(&visitor("ana")),
         ("old".to_owned(), "Off".to_owned())
     );
-    assert_eq!(decide("nothing", &Who::default(), &off), None);
+    let who = Who::default();
+    assert_eq!(Deciding::new(&who, &off).decide("nothing"), None);
 }
 
 #[test]
@@ -244,6 +286,12 @@ fn holding_a_change_moves_nobody_and_going_back_moves_all() {
         let who = visitor(&format!("v-{number}"));
         assert_eq!(held.gives(&who), studio.gives(&who));
     }
+    assert_eq!(held.gives(&json!({})), "old", "nobody to draw");
+    let later = Studio {
+        now: held.now + SignedDuration::from_hours(9),
+        ..after(FlagStep::Hold { rule_id: None })
+    };
+    assert_eq!(later.count("new"), studio.count("new"));
     let back = after(FlagStep::GoBack { rule_id: None });
     assert_eq!(back.count("new"), 0);
     let not_gradual = &back.flags["heading"];

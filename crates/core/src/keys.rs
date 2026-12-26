@@ -60,6 +60,10 @@ pub enum Purpose {
     OldAddress,
     /// Shows that a link to stop marketing emails is ours.
     StopMarketing,
+    /// What a page of the studio's website sends for a visitor who is signed in there.
+    SiteToken,
+    /// What the browser brings to get the next one.
+    SiteRenewal,
 }
 
 impl Purpose {
@@ -88,6 +92,8 @@ impl Purpose {
             Self::FormAnswers => "form answers",
             Self::OldAddress => "old address",
             Self::StopMarketing => "stop marketing",
+            Self::SiteToken => "site token",
+            Self::SiteRenewal => "site renewal",
         }
     }
 }

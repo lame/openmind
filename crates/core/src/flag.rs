@@ -19,7 +19,7 @@ mod step;
 mod who;
 
 pub use check::{Others, check_segment, check_setting, check_variations};
-pub use decide::{Decision, Known, Why, decide, is_in_segment};
+pub use decide::{Deciding, Decision, Known, Why};
 pub use rollout::Gradual;
 pub use step::{FlagStep, NoSuchRule, apply};
 pub use who::{PERSON, Traits, VISITOR, Who};
@@ -138,7 +138,7 @@ impl Setting {
         }
         match &self.otherwise {
             Serve::One { variation } => Some(variation),
-            Serve::Gradual(gradual) if gradual.ends_at() <= now => Some(&gradual.to),
+            Serve::Gradual(gradual) if gradual.is_over(now) => Some(&gradual.to),
             Serve::Split { .. } | Serve::Gradual(_) => None,
         }
     }
@@ -217,7 +217,7 @@ pub struct Clause {
     #[serde(default)]
     pub attribute: String,
     pub is: Test,
-    /// One of them is enough.
+    /// One of them is enough. Up to 500, or 5 patterns.
     pub values: Vec<Value>,
     /// Turns the answer around. Someone without the attribute never fits, either way.
     #[serde(default)]

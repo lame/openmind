@@ -5,10 +5,11 @@ use std::fmt;
 
 use jiff::Timestamp;
 use openmind_contract::problem::{FieldCode, FieldProblem, Param, ProblemCode};
+use openmind_contract::site_sessions::SiteCookie;
 use openmind_core::access::{Actor, ApiScope, Need};
 use openmind_core::agent::Program;
 use openmind_core::card_account::AccountKeys;
-use openmind_core::id::{AuthSession, Id, Kind, Person};
+use openmind_core::id::{AuthSession, Id, Kind, Person, Site};
 use openmind_core::keys::RootKey;
 use openmind_core::outside::Identity;
 use openmind_core::secret::Secret;
@@ -16,6 +17,7 @@ use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
 use openmind_ports::payments::{MethodSeen, PaymentSeen};
 use openmind_ports::repos::Repos;
+use openmind_ports::repos::sites::SiteRow;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -44,10 +46,23 @@ pub enum Said {
     Cards(Vec<MethodSeen>),
 }
 
+/// A web page with another address than ours, from which something was asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Page {
+    /// As the browser says it, and only a browser says it truly.
+    pub origin: String,
+    /// The website, if the studio wrote this address down.
+    pub site: Option<SiteRow>,
+    /// What the browser keeps for us there. It helps only to renew a sign-in and to end it.
+    pub cookie: Option<Secret>,
+}
+
 /// Who asks, and when.
 #[derive(Clone, Copy)]
 pub struct Ask<'a> {
     pub actor: &'a Actor,
+    /// `None` for our own pages, and for whoever is no page.
+    pub page: Option<&'a Page>,
     /// The sign-in the request came with. An agent has none.
     pub session: Option<&'a Id<AuthSession>>,
     pub now: Timestamp,
@@ -78,8 +93,35 @@ impl Ask<'_> {
     pub fn person(&self) -> Result<&Id<Person>, Stop> {
         match self.actor {
             Actor::Visitor | Actor::Job(_) => Err(ProblemCode::NeedsSignIn.into()),
-            Actor::Person { id, .. } | Actor::Agent { person: id, .. } => Ok(id),
+            Actor::Person { id, .. }
+            | Actor::Agent { person: id, .. }
+            | Actor::OnSite { person: id, .. } => Ok(id),
         }
+    }
+
+    /// Whether a website of the studio asks, or any other page.
+    pub fn is_from_elsewhere(&self) -> bool {
+        self.page.is_some() || matches!(self.actor, Actor::OnSite { .. })
+    }
+
+    /// A website asks for what is done on this page of ours.
+    pub fn on_our_pages(&self, path: &str) -> Stop {
+        let url = Param::Text(format!("{}{path}", self.origin));
+        Refusal {
+            params: BTreeMap::from([("url".to_owned(), url)]),
+            ..ProblemCode::OnOurPagesOnly.into()
+        }
+        .into()
+    }
+
+    /// Refuses a website where the studio lets nobody pay.
+    pub fn check_may_pay_here(&self) -> Result<(), Stop> {
+        let Some(page) = self.page else {
+            return Ok(());
+        };
+        let may = page.site.as_ref().is_some_and(|site| site.allows.payment);
+        may.then_some(())
+            .ok_or_else(|| ProblemCode::TurnedOffHere.into())
     }
 }
 
@@ -198,6 +240,9 @@ pub enum SessionChange {
     /// The browser gets it as a cookie that scripts cannot read.
     Start(Secret),
     End,
+    /// The same for a website of the studio, beside that of our own pages.
+    StartOnSite(SiteCookie),
+    EndOnSite(Id<Site>),
 }
 
 /// Changes something. The type is what the caller sends.
@@ -212,7 +257,7 @@ pub trait Command: Serialize + DeserializeOwned {
     fn example() -> Self;
     /// Asked before `run`. There is no default, so a command that forgets it does not compile.
     fn needs(&self) -> Need;
-    /// For a command whose risk depends on what it is given.
+    /// For a command whose risk depends on what it is given. `RISK` is then the highest.
     fn risk(&self) -> Risk {
         Self::RISK
     }

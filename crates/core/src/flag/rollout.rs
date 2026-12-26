@@ -20,6 +20,10 @@ pub struct Gradual {
     pub starts_at: Timestamp,
     /// One after the other. After the last one, everyone gets `to`.
     pub steps: Vec<Step>,
+    /// It stands still from then on, with the share it had.
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub held_at: Option<Timestamp>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -35,6 +39,7 @@ pub struct Step {
 impl Gradual {
     /// The part that gets the new variation at this moment.
     pub fn share_at(&self, now: Timestamp) -> Bps {
+        let now = self.reached(now);
         if now < self.starts_at {
             return Bps::default();
         }
@@ -49,8 +54,16 @@ impl Gradual {
         Bps::WHOLE
     }
 
-    /// When everyone has the new variation.
-    pub fn ends_at(&self) -> Timestamp {
+    /// Whether everyone has the new variation.
+    pub fn is_over(&self, now: Timestamp) -> bool {
+        self.reached(now) >= self.ends_at()
+    }
+
+    fn reached(&self, now: Timestamp) -> Timestamp {
+        self.held_at.map_or(now, |held| held.min(now))
+    }
+
+    fn ends_at(&self) -> Timestamp {
         let minutes = self.steps.iter().map(|step| i64::from(step.minutes));
         let takes = SignedDuration::from_mins(minutes.fold(0, i64::saturating_add));
         self.starts_at.checked_add(takes).unwrap_or(Timestamp::MAX)

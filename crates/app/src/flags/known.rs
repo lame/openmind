@@ -1,6 +1,6 @@
 //! Everything a decision looks up, read before it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use openmind_contract::flags::FlagState;
@@ -9,13 +9,10 @@ use openmind_core::flag::{Environment, Known, Others, Segment, Setting, Who};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::flags::FlagRow;
 
 use crate::action::Ask;
 
 pub(super) struct Read<'a> {
-    /// Without the archived ones.
-    pub flags: Vec<FlagRow>,
     settings: BTreeMap<String, Setting>,
     pub segments: BTreeMap<String, Segment>,
     listed: BTreeMap<String, bool>,
@@ -24,30 +21,46 @@ pub(super) struct Read<'a> {
 }
 
 impl<'a> Read<'a> {
-    pub fn all(
+    /// With `only`, just those flags and the ones they need.
+    pub fn of(
         environment: Environment,
+        only: Option<&[String]>,
         who: &Who,
         repos: &dyn Repos,
         ask: &'a Ask<'_>,
     ) -> Result<Self, DbFault> {
-        let mut flags = repos.flags().flags()?;
-        flags.retain(|flag| flag.state != FlagState::Archived);
-        // Until it is set for the first time it decides nothing, so making a flag shows nobody
-        // anything new.
-        let settings = repos.flags().settings(Some(environment))?.into_iter();
-        let settings = settings.filter(|row| row.version > 1);
-        let mut settings: BTreeMap<_, _> = settings.map(|row| (row.flag, row.setting)).collect();
-        settings.retain(|key, _| flags.iter().any(|flag| flag.key == *key));
-        let segments = repos.flags().segments()?.into_iter();
+        let segments = repos.flags().segment_rules()?.into_iter().collect();
         Ok(Self {
-            flags,
-            settings,
-            segments: segments.map(|row| (row.key, row.segment)).collect(),
+            settings: settings(environment, only, repos)?,
+            segments,
             listed: repos.flags().naming(who, ask.now)?.into_iter().collect(),
             root: &ask.secrets.root,
             now: ask.now,
         })
     }
+}
+
+fn settings(
+    environment: Environment,
+    only: Option<&[String]>,
+    repos: &dyn Repos,
+) -> Result<BTreeMap<String, Setting>, DbFault> {
+    let Some(only) = only else {
+        let all = repos.flags().deciding(environment, None)?;
+        return Ok(all.into_iter().collect());
+    };
+    let mut found = BTreeMap::new();
+    let mut looked_for: BTreeSet<_> = only.iter().cloned().collect();
+    let mut next = only.to_vec();
+    while !next.is_empty() {
+        let rows = repos.flags().deciding(environment, Some(&next))?;
+        let needs = rows.iter().flat_map(|(_, setting)| &setting.needs);
+        let needs: BTreeSet<_> = needs.map(|need| need.flag.clone()).collect();
+        next = needs.difference(&looked_for).cloned().collect();
+        looked_for.extend(needs);
+        found.extend(rows);
+    }
+    Ok(found)
 }
 
 impl Known for Read<'_> {

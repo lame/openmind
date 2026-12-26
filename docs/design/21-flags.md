@@ -25,25 +25,30 @@ The first of these that applies:
 5. The first rule whose questions are all true. A question compares an attribute (one of, starts with, ends with, contains, pattern, numbers, times, version numbers) or asks for a segment, and can be turned around. Someone without the attribute never fits, either way.
 6. Everyone else.
 
-Points 5 and 6 give one variation, a split by shares, or a **gradual** change: from one variation to another in steps, such as 1% for a day, 10% for three days, then everyone. The share follows from the clock, so no job has to run, and `hold` or `go_back` ends it at once.
+Points 5 and 6 give one variation, a split by shares, or a **gradual** change: from one variation to another in steps, such as 1% for a day, 10% for three days, then everyone. The share follows from the clock, so no job has to run, and `hold` stops it where it is or `go_back` ends it, at once.
 
 The draw is a keyed hash of the flag, the kind and the key, or of an attribute, so that a family or a device gets the same. Whoever has the new variation keeps it while the share grows. A visitor without an id gets the first variation of a split, and the old one during a gradual change.
 
 ```rust
 /// Everything is read before, so that deciding never waits. `None` for a flag that is not there.
-pub fn decide<'a>(flag: &'a str, who: &Who, known: &'a dyn Known) -> Option<Decision<'a>>;
+/// Each flag and each segment is looked at once, however many ask for it.
+impl<'a> Deciding<'a> {
+    pub fn new(who: &'a Who, known: &'a dyn Known) -> Self;
+    pub fn decide(&mut self, flag: &'a str) -> Option<Decision<'a>>;
+    pub fn is_in(&mut self, segment: &'a str) -> bool;
+}
 /// What a person changes, one meaning each: turn on, add a rule, name a visitor, go back, ...
 pub fn apply(setting: &Setting, steps: &[FlagStep], now: Timestamp) -> Result<Setting, NoSuchRule>;
 ```
 
-A change is a list of steps with the version that was seen. All are made or none. Going back to an earlier setting, and copying from the other environment, is the step `replace`.
+A change is a list of steps, with the versions of the setting and of the flag that were seen. So what a person approved is what is set, also if someone changed a value meanwhile. All steps are made or none. Going back to an earlier setting, and copying from the other environment, is the step `replace`.
 
 ## Asking from a site
 
-`GET /api/v1/public/flags/evaluate?visitor=…&who=…&flags=…&environment=…` answers the variation and the value of each flag. It works from a static page, needs no key, and any site may read it. A page treats a slow, broken or missing answer as "use what I have".
+`GET /api/v1/flags/evaluate?visitor=…&who=…&flags=…&environment=…` answers the variation and the value of each flag. It works from a static page and needs no key. Any page may read it, and with a sign-in only a listed website of the studio. A page treats a slow, broken or missing answer as "use what I have". It names the flags it wants, because every answer reads the flags that are asked for and those they need.
 
-- **Only flags marked for sites** are answered. Anyone can read what they say, so a flag hides nothing by itself. What must stay secret is decided on a server.
-- **What a page says of a visitor is only that**: it can say anything. The kind `person` is the exception. We fill it from the sign-in and drop what the page sent: `level`, `tags`, `has_pass` and `is_staff`. So a rule on members can be trusted, with no signature by the site (LaunchDarkly's secure mode).
+- **Only flags marked for sites** are answered. Anyone can read what they say, in the test environment too, so a flag hides nothing by itself. What must stay secret is decided on a server.
+- **What a page says of a visitor is only that**: it can say anything. The kind `person` is the exception. We fill it from the sign-in and drop what the page sent: `level`, `tags`, `has_pass` and `is_staff`. So a rule on members can be trusted, with no signature by the site (LaunchDarkly's secure mode). It works for someone who signed in on the studio's own site ([section 19](19-site-interface.md)), whose page then sends the token of the site session, and on the instance's own pages. `has_pass` means a pass that can be used today.
 - **The reason is never sent to a page**, because it could tell a client which tag staff gave them. The variation itself can hint at it: do not write a rule on a tag whose effect its bearer should not see.
 - **Nothing is stored** about a visitor by asking.
 - `who` stands in the address, so it is for coarse things such as a country, never for names or addresses of people.
@@ -52,15 +57,17 @@ A change is a list of steps with the version that was seen. All are made or none
 
 | | Person | Their agent |
 |---|---|---|
-| Make a flag; change its name, its texts, its variations | `marketing.edit` | Does it alone |
+| Make a flag that no site may ask for; change the name, texts and variations of any | `marketing.edit` | Does it alone |
+| Make a flag for sites | `marketing.approve` | Proposes it |
 | Set it in `test` | `marketing.edit` | Does it alone |
 | Turn it off in `live` | `marketing.edit`, because that must be quick | Proposes it |
 | Anything else in `live`; archive; show it to sites | `marketing.approve` | Proposes it |
 | A segment | `marketing.edit`, and `marketing.approve` once a live flag uses it | Proposes it |
 | Try it for a client, by their id | also `people.view` | The same |
 
-A new flag decides nothing until someone sets it, so making one never changes a page. A variation that visitors can get now keeps its value. One that a setting uses, or that another flag needs, can't be taken away. A flag that an active one needs can't be archived, and a segment in use can't be removed.
+A new flag decides nothing until someone sets it, so making one never changes a page. Once it was set in either environment, its variations keep their values and none can be taken away, only added. So the history tells what people saw. One that another flag needs stays too. A flag that an active one needs can't be archived, and a segment in use can't be removed. An archived flag can still be set, so that it lets go of a segment or fits again before it comes back.
 
+**Limits**, because each page view reads them: 300 flags in use, 40 kB for the values of a flag, 100 kB for a setting or a segment, 100,000 names in a segment, 5 patterns in a question, and 20 flags or segments one behind the other. Of a list that is known of a visitor the first 100 count.
 `can_go` says that a flag was for a while only and everyone has had the same for a week. Then the code can go on without it.
 
 ## Order of work

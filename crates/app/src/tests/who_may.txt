@@ -223,7 +223,6 @@ agents: with Draft
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
 agents: with EditSite
-  create_flag
   change_flag *
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
@@ -287,6 +286,7 @@ agents: proposes with EditPeople
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
 agents: proposes with EditSite
+  create_flag
   set_flag *
   set_flag_state *
 
@@ -381,6 +381,9 @@ agents: never
   disconnect_card_account *
   set_sign_in_provider
   remove_sign_in_provider *
+  create_site
+  change_site *
+  remove_site *
   create_role
   change_role *
   archive_role *
@@ -430,6 +433,7 @@ people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadStudio
   get_company
+  list_sites
 
 people: Owner; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
@@ -448,6 +452,12 @@ agents: never
   start_outside_sign_in *
   finish_outside_sign_in
   finish_second_step
+  start_site_sign_in
+  finish_site_sign_in
+  renew_site_session
+  end_site_session
+  get_site_here
+  get_site_sign_in_asked
   stop_marketing *
   note_version_seen
   note_goal_reached
@@ -496,6 +506,9 @@ agents: never
   list_sessions
   end_session *
   sign_out *
+  get_site_visitor *
+  allow_site_sign_in
+  end_my_site_session *
   get_my_consents
   set_my_consents
   note_arrival

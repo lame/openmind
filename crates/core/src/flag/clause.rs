@@ -9,19 +9,27 @@ use super::{Clause, Test, Who};
 
 /// Bytes that one regular expression may take once it is read.
 const LARGEST_PATTERN: usize = 100_000;
+/// Of a list that is known of someone, only the first ones count. A page can send any list.
+const MOST_LISTED: usize = 100;
 
 /// Every question but `in_segment`, which needs the segments.
 pub(super) fn fits(clause: &Clause, who: &Who) -> bool {
     let Some(found) = who.find(&clause.kind, &clause.attribute) else {
         return false;
     };
-    let one_fits = |found: &Value| {
-        let mut values = clause.values.iter();
-        values.any(|value| compare(clause.is, found, value))
+    let list = match found.as_array() {
+        Some(list) => list.get(..MOST_LISTED).unwrap_or(list),
+        None => std::slice::from_ref(&found),
     };
-    let answer = match found.as_array() {
-        Some(list) => list.iter().any(one_fits),
-        None => one_fits(&found),
+    // Reading a pattern takes longest, so each is read once.
+    let answer = if clause.is == Test::Matches {
+        let patterns = clause.values.iter().filter_map(text).filter_map(pattern);
+        let patterns: Vec<_> = patterns.collect();
+        let mut texts = list.iter().filter_map(text);
+        texts.any(|text| patterns.iter().any(|pattern| pattern.is_match(text)))
+    } else {
+        let mut values = clause.values.iter();
+        values.any(|value| list.iter().any(|found| compare(clause.is, found, value)))
     };
     answer != clause.not
 }
@@ -34,7 +42,7 @@ fn compare(test: Test, found: &Value, value: &Value) -> bool {
                     one.total_cmp(&other).is_eq()
                 })
         }
-        Test::StartsWith | Test::EndsWith | Test::Contains | Test::Matches => {
+        Test::StartsWith | Test::EndsWith | Test::Contains => {
             both(text, found, value, |found, value| {
                 compare_text(test, found, value)
             })
@@ -48,7 +56,7 @@ fn compare(test: Test, found: &Value, value: &Value) -> bool {
         Test::VersionIs => both(version, found, value, |found, value| found == value),
         Test::VersionBelow => both(version, found, value, |found, value| found < value),
         Test::VersionAbove => both(version, found, value, |found, value| found > value),
-        Test::InSegment => false,
+        Test::Matches | Test::InSegment => false,
     }
 }
 
@@ -67,9 +75,9 @@ fn compare_text(test: Test, found: &str, value: &str) -> bool {
     match test {
         Test::StartsWith => found.starts_with(value),
         Test::EndsWith => found.ends_with(value),
-        Test::Matches => pattern(value).is_some_and(|pattern| pattern.is_match(found)),
         Test::Contains => found.contains(value),
         Test::OneOf
+        | Test::Matches
         | Test::Less
         | Test::AtMost
         | Test::Greater

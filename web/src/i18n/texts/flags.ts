@@ -6,7 +6,7 @@ export const flagsPage = both(
     /** What a proposed change says. */
     proposed: {
       fields: {
-        key: 'Its name in code',
+        key: 'Key',
         purpose: 'What it is for',
         value_kind: 'Its values are',
         variations: 'Variation',
@@ -38,6 +38,8 @@ export const flagsPage = both(
         from: 'From',
         to: 'To',
         minutes: 'For minutes',
+        starts_at: 'Begins',
+        held_at: 'Stands still since',
         setting: 'Setting',
         is_on: 'On',
         off: 'While it is off',
@@ -67,6 +69,8 @@ export const flagsPage = both(
         split: 'A split',
         gradual: 'More and more people, step by step',
       },
+      /** What a field without a value means. */
+      whenNothing: { attribute: 'Each one alone', until: 'No end', held_at: 'No', place: 'Last' },
       words: {
         environment: { live: 'On the live site', test: 'In the test environment' },
         purpose: {
@@ -111,7 +115,7 @@ export const flagsPage = both(
   {
     proposed: {
       fields: {
-        key: 'Su nombre en el código',
+        key: 'Clave',
         purpose: 'Para qué es',
         value_kind: 'Sus valores son',
         variations: 'Variación',
@@ -140,9 +144,11 @@ export const flagsPage = both(
         by: 'Quedan juntos',
         shares: 'Parte',
         share_bps: 'Cuántos',
-        from: 'Desde',
-        to: 'Hacia',
+        from: 'De',
+        to: 'A',
         minutes: 'Durante, en minutos',
+        starts_at: 'Empieza',
+        held_at: 'Detenido desde',
         setting: 'Configuración',
         is_on: 'Encendido',
         off: 'Mientras está apagado',
@@ -172,6 +178,12 @@ export const flagsPage = both(
         split: 'Un reparto',
         gradual: 'Cada vez más personas, paso a paso',
       },
+      whenNothing: {
+        attribute: 'Cada uno por separado',
+        until: 'Sin fin',
+        held_at: 'No',
+        place: 'Al final',
+      },
       words: {
         environment: { live: 'En el sitio publicado', test: 'En el entorno de prueba' },
         purpose: {
@@ -198,9 +210,9 @@ export const flagsPage = both(
           ends_with: 'Termina con',
           contains: 'Contiene',
           matches: 'Cumple el patrón',
-          less: 'Es menos de',
+          less: 'Es menor que',
           at_most: 'Es como máximo',
-          greater: 'Es más de',
+          greater: 'Es mayor que',
           at_least: 'Es como mínimo',
           before: 'Es antes de',
           after: 'Es después de',

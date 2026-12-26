@@ -8,7 +8,7 @@ use openmind_ports::repos::{Ending, Receipt, ReceiptKey, Repos, Store};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::action::{Ask, Command, Facts, Query, Risk, SessionChange, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, SessionChange, Stop};
 use crate::actions::{Answer, Failed, Input, Outcome, Sent};
 
 const SHORTEST_KEY: usize = 16;
@@ -23,7 +23,7 @@ pub fn answer<Q: Query>(store: &dyn Store, ask: &Ask<'_>, sent: Sent<'_>) -> Out
     look(store, ask, &|repos| {
         let query = query.as_ref().map_err(|code| Stop::from(*code))?;
         match repos {
-            None => allow(ask.actor, &Q::FACTS, &query.needs()).map(|()| String::new()),
+            None => allow(ask, &Q::FACTS, &query.needs()).map(|()| String::new()),
             Some(repos) => json(&query.run(repos, ask)?),
         }
     })
@@ -182,7 +182,7 @@ fn change(store: &dyn Store, ending: Ending, work: &ChangeWork<'_>) -> Result<An
 
 fn permitted(command: &dyn Ready, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Answer, Stop> {
     let about = command.about();
-    allow(ask.actor, &about.facts, &command.needs())?;
+    allow(ask, &about.facts, &command.needs())?;
     if matches!(ask.actor, Actor::Agent { .. }) && reaches_people(&about) {
         // It can propose it, for a person to look at.
         return Err(ProblemCode::NeedsPerson.into());
@@ -190,13 +190,23 @@ fn permitted(command: &dyn Ready, repos: &dyn Repos, ask: &Ask<'_>) -> Result<An
     command.run(repos, ask)
 }
 
+/// A page with another address than ours may only ask for what is marked for it.
+pub fn check_page(ask: &Ask<'_>, facts: &Facts) -> Result<(), Stop> {
+    match facts.from {
+        CalledFrom::OwnPages if ask.is_from_elsewhere() => Err(ask.on_our_pages("/")),
+        CalledFrom::OwnPages | CalledFrom::StudioSites => Ok(()),
+    }
+}
+
 /// An agent also needs the grant, on top of what its person may do.
-pub(crate) fn allow(actor: &Actor, facts: &Facts, need: &Need) -> Result<(), Stop> {
+pub(crate) fn allow(ask: &Ask<'_>, facts: &Facts, need: &Need) -> Result<(), Stop> {
+    check_page(ask, facts)?;
+    let actor = ask.actor;
     let granted = match (actor, facts.scope) {
         (Actor::Agent { scopes, .. }, Some(scope)) if scopes.contains(&scope) => Ok(()),
         (Actor::Agent { .. }, Some(_)) => Err(Denied::NotAllowed),
         (Actor::Agent { .. }, None) => Err(Denied::PersonOnly),
-        (Actor::Visitor | Actor::Person { .. } | Actor::Job(_), _) => Ok(()),
+        (Actor::Visitor | Actor::Person { .. } | Actor::OnSite { .. } | Actor::Job(_), _) => Ok(()),
     };
     permit(actor.meets(need).and(granted))
 }
@@ -235,8 +245,11 @@ impl Once {
             .ok_or(ProblemCode::NeedsIdempotencyKey)?;
         let actor = match ask.actor {
             Actor::Visitor | Actor::Job(_) => None,
-            Actor::Person { id, .. } => Some(id.as_str()),
-            Actor::Agent { grant, .. } => Some(grant.as_str()),
+            Actor::Person { id, .. } => Some(id.to_string()),
+            Actor::Agent { grant, .. } => Some(grant.to_string()),
+            // Apart from the person's own, which may hold what no website should read. The same
+            // after signing in again, so that nothing is bought twice.
+            Actor::OnSite { person, site, .. } => Some(format!("{site}:{person}")),
         };
         let about = command.about();
         Ok(Self {
@@ -249,7 +262,7 @@ impl Once {
                 .mark_text(Purpose::Request, &command.understood()?),
             is_secret: about.is_secret,
             key: actor.map(|actor| ReceiptKey {
-                actor: actor.to_owned(),
+                actor,
                 idempotency_key: key.to_owned(),
             }),
         })
@@ -308,7 +321,7 @@ fn json(value: &impl Serialize) -> Result<String, Stop> {
     serde_json::to_string(value).map_err(|_| DbFault::TooLarge.into())
 }
 
-pub(crate) fn failed(stop: Stop, ask: &Ask<'_>) -> Failed {
+pub fn failed(stop: Stop, ask: &Ask<'_>) -> Failed {
     let (refusal, cause) = match stop {
         Stop::Refused(refusal) | Stop::RefusedAndNoted(refusal) => (refusal, None),
         Stop::Db(fault) => (ProblemCode::Unavailable.into(), Some(fault)),

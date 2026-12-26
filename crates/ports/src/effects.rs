@@ -4,7 +4,7 @@
 use jiff::Timestamp;
 use openmind_core::id::{
     AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, Id,
-    Merchant, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
+    Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +16,8 @@ use crate::service::ServiceFault;
 #[serde(tag = "kind", content = "about")]
 pub enum Effect {
     SendSignInCode(Id<Challenge>),
+    /// The same for a website of the studio.
+    SendSiteCode(Id<Challenge>),
     /// Tells a person that someone, they hope they themselves, changed how they sign in.
     SendNotice {
         person: Id<Person>,
@@ -65,6 +67,11 @@ pub enum Effect {
         request: Id<AppointmentRequest>,
         /// Of the answer. Empty for a request that waits for one, however it changed since then.
         version: Option<u32>,
+    },
+    /// Sends the buyer the receipt of an order, or tells them of money that went back.
+    SendReceipt {
+        order: Id<Order>,
+        refund: Option<Id<Refund>>,
     },
     /// Asks a provider to send its news of payments to this address of ours.
     SetUpCardAccount {
@@ -134,6 +141,7 @@ impl Effect {
     pub fn kind(&self) -> &'static str {
         match self {
             Self::SendSignInCode(_) => "SendSignInCode",
+            Self::SendSiteCode(_) => "SendSiteCode",
             Self::SendNotice { .. } => "SendNotice",
             Self::SendLastNotice { .. } => "SendLastNotice",
             Self::DeleteFile { .. } => "DeleteFile",
@@ -144,6 +152,7 @@ impl Effect {
             Self::TellOfBookings(_) => "TellOfBookings",
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",
+            Self::SendReceipt { .. } => "SendReceipt",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",
