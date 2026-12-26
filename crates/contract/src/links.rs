@@ -1,6 +1,6 @@
 //! Short links for posts, emails and printed codes.
 
-use openmind_core::id::{Id, MarketingPlan};
+use openmind_core::id::{Discount, Id, MarketingPlan};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +15,9 @@ pub struct CreateShortLink {
     pub medium: String,
     #[serde(default)]
     pub plan_id: Option<Id<MarketingPlan>>,
+    /// A discount code to bring along, as `discount` in the address. The page of prices fills it in.
+    #[serde(default)]
+    pub discount_id: Option<Id<Discount>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -26,6 +29,8 @@ pub struct ShortLinkInfo {
     pub source: String,
     pub medium: String,
     pub plan_id: Option<Id<MarketingPlan>>,
+    /// The discount code that it brings along.
+    pub discount_code: Option<String>,
     /// How often it was opened, by people and by programs that look ahead.
     pub clicks: u32,
 }

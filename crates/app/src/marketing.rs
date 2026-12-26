@@ -14,6 +14,7 @@ pub mod campaigns;
 pub mod channels;
 pub mod choosing;
 pub mod clips;
+pub mod codes;
 pub mod experiments;
 pub mod feeds;
 pub mod ideas;
@@ -37,6 +38,16 @@ fn makes() -> Need {
 
 fn scope(studio: Option<&Id<Studio>>) -> Scope {
     studio.map_or(Scope::Company, |studio| Scope::Studio(studio.clone()))
+}
+
+/// Those where the caller does marketing.
+fn own_studios(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<Id<Studio>>, Stop> {
+    let studios = repos.places().studios()?.into_iter().map(|row| row.id);
+    let is_own = |id: &Id<Studio>| {
+        let need = Need::Can(Permission::MarketingEdit, scope(Some(id)));
+        ask.actor.meets(&need).is_ok()
+    };
+    Ok(studios.filter(is_own).collect())
 }
 
 /// Whether the caller may do this for the studio of the channel.

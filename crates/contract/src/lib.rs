@@ -11,6 +11,7 @@ pub mod campaigns;
 pub mod card_accounts;
 pub mod change_sets;
 pub mod checkout;
+pub mod codes;
 pub mod company;
 pub mod consents;
 pub mod courses;

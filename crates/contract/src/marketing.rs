@@ -117,6 +117,8 @@ pub enum PlanMeasure {
     Visits,
     SignUps,
     Bookings,
+    Sales,
+    NewClients,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
