@@ -94,6 +94,9 @@ function Paying({ form, again }: { form: CardForm; again: () => void }) {
       keepCode(kept, '');
     }
   }, [stage, kept]);
+  if (form.pays_at === 'desk') {
+    return <AtDesk />;
+  }
   if (stage !== 'fill_in' || secret === null || form.public_key == null) {
     return <Became stage={stage} form={form} />;
   }
@@ -108,6 +111,11 @@ function Paying({ form, again }: { form: CardForm; again: () => void }) {
       }}
     />
   );
+}
+
+/** The card reader at the desk asks for a card, so there is nothing to fill in here. */
+function AtDesk() {
+  return <p role="status">{useMessages().payPage.atDesk}</p>;
 }
 
 function FillIn({

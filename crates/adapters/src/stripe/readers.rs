@@ -2,9 +2,10 @@
 //! them.
 
 use openmind_core::id::{Id, Payment};
+use openmind_core::payment::Shown;
 use openmind_ports::http::Method;
 use openmind_ports::payments::{
-    OnReader, PaymentSeen, ProviderPayment, ProviderReader, ReaderSeen, WaitsFor,
+    OnReader, PaymentSeen, Payments, ProviderPayment, ProviderReader, ReaderSeen, WaitsFor,
 };
 use openmind_ports::service::{
     FaultKind, IdempotencyKey, Resend, SafeCode, ServiceFault, Step, Written,
@@ -55,10 +56,14 @@ impl Reader {
             .filter(|action| action.status == "in_progress")
     }
 
+    /// The payment that it asks a card for.
+    fn payment(&self) -> Option<&str> {
+        let processed = self.at_work()?.process_payment_intent.as_ref()?;
+        Some(&processed.payment_intent)
+    }
+
     pub fn asks_for(&self, payment: &ProviderPayment) -> bool {
-        self.at_work()
-            .and_then(|action| action.process_payment_intent.as_ref())
-            .is_some_and(|processed| processed.payment_intent == payment.as_str())
+        self.payment() == Some(payment.as_str())
     }
 
     fn seen(self) -> Option<ReaderSeen> {
@@ -137,12 +142,9 @@ impl Stripe {
         if before.asks_for(payment) {
             return Written::Done(OnReader::Shown);
         }
-        // What another program shows there is not taken off.
-        if before.at_work().is_some() {
+        // Whether it is on is not asked before: Stripe advises against it, and says so by itself.
+        if before.at_work().is_some() && !self.frees(reader, &before).await {
             return Written::Done(OnReader::Busy);
-        }
-        if !before.is_online() {
-            return Written::Done(OnReader::Off);
         }
         let url = self.address.clone().step("terminal").step("readers");
         let url = url.step(reader.as_str()).step("process_payment_intent");
@@ -150,9 +152,25 @@ impl Stripe {
         let request = self.request(Method::Post, url).form(&[
             ("payment_intent", payment.as_str()),
             ("process_config[skip_tipping]", "true"),
+            ("process_config[enable_customer_cancellation]", "true"),
         ]);
         let key = Resend::WithKey(IdempotencyKey(format!("{ours}-reader")));
         answer(self.client.write(SHOW, request, key).await)
+    }
+
+    /// Takes off a payment of ours that is over, such as when the reader could not be cleared then.
+    /// What another program shows there stays. Whether the reader is free now.
+    async fn frees(&self, reader: &ProviderReader, now: &Reader) -> bool {
+        let Some(payment) = now.payment().and_then(|id| id.parse().ok()) else {
+            return false;
+        };
+        let is_over = self.look(&payment).await.is_ok_and(|seen| {
+            seen.ours.is_some() && matches!(seen.shown, Shown::Succeeded | Shown::Closed(_))
+        });
+        if is_over {
+            self.clear_reader(reader, &payment).await;
+        }
+        is_over
     }
 
     pub(super) async fn clear_reader(&self, reader: &ProviderReader, payment: &ProviderPayment) {

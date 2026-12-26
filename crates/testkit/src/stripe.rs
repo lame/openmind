@@ -87,6 +87,8 @@ struct Reader {
     is_online: bool,
     /// The payment it asks a card for, and how that goes.
     does: Option<(String, &'static str)>,
+    /// It has a key to stop it.
+    can_be_stopped: bool,
 }
 
 impl Reader {
@@ -322,6 +324,15 @@ fn webhook_secret(number: usize) -> String {
     format!("whsec_example_{number}")
 }
 
+/// What happens before an answer comes.
+struct Meanwhile(Box<dyn FnOnce()>);
+
+impl std::fmt::Debug for Meanwhile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Meanwhile")
+    }
+}
+
 #[derive(Debug)]
 pub struct FakeStripe {
     clock: Rc<SetClock>,
@@ -339,6 +350,7 @@ pub struct FakeStripe {
     /// How every saved card behaves from now on.
     mood: Cell<Option<&'static str>>,
     slow_refunds: Cell<bool>,
+    meanwhile: RefCell<Option<Meanwhile>>,
     no_refunds: Cell<bool>,
 }
 
@@ -354,6 +366,7 @@ impl FakeStripe {
             customers: RefCell::default(),
             cards: RefCell::default(),
             readers: RefCell::default(),
+            meanwhile: RefCell::default(),
             answers: RefCell::default(),
             closed: RefCell::default(),
             webhooks: RefCell::default(),
@@ -515,12 +528,35 @@ impl FakeStripe {
             name: name.to_owned(),
             is_online: true,
             does: None,
+            can_be_stopped: false,
         });
         id
     }
 
     pub fn turns_reader(&self, id: &str, is_online: bool) {
         self.at_reader(id, |reader| reader.is_online = is_online);
+    }
+
+    /// The next reader that is told to ask for a card does so, but says too late that it did. This
+    /// happens before.
+    pub fn answers_after(&self, happens: impl FnOnce() + 'static) {
+        self.meanwhile.replace(Some(Meanwhile(Box::new(happens))));
+    }
+
+    /// The payment that it asked for last is on it again, as if it was never cleared.
+    pub fn sticks(&self, id: &str, payment: &str) {
+        let stuck = (payment.to_owned(), "in_progress");
+        self.at_reader(id, |reader| reader.does = Some(stuck));
+    }
+
+    /// The bank refuses a tap, and the reader asks for the chip.
+    pub fn wants_chip(&self, id: &str) {
+        let payment = self.on_reader(id).unwrap_or_default();
+        self.with_sale(&payment, |sale| {
+            sale.decline = Some(json!({ "code": "card_declined" }));
+            Ok(Value::Null)
+        })
+        .ok();
     }
 
     /// Someone uses the reader from elsewhere, such as from Stripe's own pages.
@@ -552,7 +588,7 @@ impl FakeStripe {
     /// The person presses the red key of the reader.
     pub fn stops_reader(&self, id: &str) {
         self.at_reader(id, |reader| {
-            if let Some((_, status)) = &mut reader.does {
+            if let Some((_, status)) = reader.does.as_mut().filter(|_| reader.can_be_stopped) {
                 *status = "failed";
             }
         });
@@ -579,7 +615,7 @@ impl FakeStripe {
         if !sale.is_at_counter || sale.status != Status::NeedsCard {
             return Err(refusal(400, "payment_intent_unexpected_state"));
         }
-        self.with_reader(id, |reader| {
+        let shown = self.with_reader(id, |reader| {
             if !reader.is_online {
                 return Err(refusal(400, "terminal_reader_offline"));
             }
@@ -587,8 +623,18 @@ impl FakeStripe {
                 return Err(refusal(400, "terminal_reader_busy"));
             }
             reader.does = Some((payment, "in_progress"));
+            reader.can_be_stopped = form
+                .get("process_config[enable_customer_cancellation]")
+                .is_some();
             Ok(reader.shown())
-        })
+        })?;
+        drop(sales);
+        let meanwhile = self.meanwhile.take();
+        if let Some(Meanwhile(happens)) = meanwhile {
+            happens();
+            return Err(refusal(400, "terminal_reader_timeout"));
+        }
+        Ok(shown)
     }
 
     fn list_readers(&self) -> Value {
@@ -956,9 +1002,11 @@ impl FakeStripe {
             ["customers"] => &["metadata[openmind_person]"],
             ["setup_intents"] => &["customer", "usage", "allowed_payment_method_types[]"],
             ["webhook_endpoints"] => &["url", "api_version", "enabled_events[]"],
-            ["terminal", "readers", _, "process_payment_intent"] => {
-                &["payment_intent", "process_config[skip_tipping]"]
-            }
+            ["terminal", "readers", _, "process_payment_intent"] => &[
+                "payment_intent",
+                "process_config[skip_tipping]",
+                "process_config[enable_customer_cancellation]",
+            ],
             _ => &[],
         })?;
         match steps {

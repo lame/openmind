@@ -138,6 +138,14 @@ pub struct NoteMoneyReturned {
     pub reason: String,
 }
 
+/// Where the card for an order is asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PaysAt {
+    Here,
+    Desk,
+}
+
 /// What a page needs to show the card form of Stripe.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CardForm {
@@ -147,6 +155,8 @@ pub struct CardForm {
     pub by_card: Cents,
     /// A bill of a membership. It is still owed when this payment comes to nothing.
     pub is_bill: bool,
+    /// At the desk while the card reader there asks for a card for it. Nobody pays it here then.
+    pub pays_at: PaysAt,
     /// An order that is paid has succeeded, also if it cost nothing.
     pub state: PaymentState,
     pub failure: Option<PaymentFailure>,

@@ -26,10 +26,11 @@ function useAtReader(order: Order, onPaid: (order: Order) => void) {
   const [wasSent, setWasSent] = useState(false);
   const { order_id } = order;
   const key = [CHECK, order_id];
+  // Also when the page was opened again while the reader waits.
+  const asks = wasSent || order.state === 'awaiting_payment';
   const { data } = useQuery({
     queryKey: key,
-    // Also when the page was opened again while the reader waits.
-    enabled: wasSent || order.state === 'awaiting_payment',
+    enabled: asks,
     queryFn: async () => {
       const outcome = await api.act(CHECK, { order_id }, crypto.randomUUID());
       if (outcome.type !== 'ok') {
@@ -38,7 +39,8 @@ function useAtReader(order: Order, onPaid: (order: Order) => void) {
       }
       return outcome.value;
     },
-    refetchInterval: ({ state }) => (isAsking(state.data) ? EVERY : false),
+    refetchInterval: ({ state }) =>
+      state.data === undefined || isAsking(state.data) ? EVERY : false,
   });
   const latest = useRef(onPaid);
   useEffect(() => {
@@ -55,7 +57,7 @@ function useAtReader(order: Order, onPaid: (order: Order) => void) {
     queries.setQueryData(key, at);
     setWasSent(true);
   };
-  return { last: data?.payment ?? undefined, hears };
+  return { last: data?.payment ?? undefined, isUnknown: asks && data === undefined, hears };
 }
 
 /** The card reader of the desk, and below it every other way to pay, unless it asks for a card now. */
@@ -68,7 +70,12 @@ export function WithReader({
   onPaid: (order: Order) => void;
   children: ReactNode;
 }) {
-  const { last, hears } = useAtReader(order, onPaid);
+  const { last, isUnknown, hears } = useAtReader(order, onPaid);
+  const texts = useMessages().readerPage;
+  if (isUnknown) {
+    // A card may be on its way, so no other way to pay is offered yet.
+    return <Note>{texts.looks}</Note>;
+  }
   if (last?.is_open === true) {
     return <Asking order={order} last={last} onStopped={hears} />;
   }
@@ -91,21 +98,25 @@ function Asking({
 }) {
   const texts = useMessages().readerPage;
   const price = moneyText(total, currency, useLanguage());
-  if (state === 'cancelling') {
-    return (
-      <Section title={texts.title}>
-        <p role="status">
-          {failure == null ? texts.stopping : `${texts.failures[failure]} ${texts.stopping}`}
-        </p>
-      </Section>
-    );
-  }
+  const says: Readonly<Record<Try['state'], string>> = {
+    starting: texts.begins(reader_name),
+    needs_client: texts.asks(price, reader_name),
+    cancelling: failure == null ? texts.stopping : `${texts.failures[failure]} ${texts.stopping}`,
+    processing: texts.looks,
+    uncertain: texts.looks,
+    succeeded: texts.looks,
+    failed: texts.looks,
+    cancelled: texts.looks,
+  };
+  const canStop = state === 'starting' || state === 'needs_client';
   return (
     <Section title={texts.title}>
-      <p role="status">{texts.asks(price, reader_name)}</p>
-      <ActButton path="/api/v1/desk/reader/stop" input={{ order_id }} onDone={onStopped}>
-        {texts.stop}
-      </ActButton>
+      <p role="status">{says[state]}</p>
+      {canStop && (
+        <ActButton path="/api/v1/desk/reader/stop" input={{ order_id }} onDone={onStopped}>
+          {texts.stop}
+        </ActButton>
+      )}
     </Section>
   );
 }

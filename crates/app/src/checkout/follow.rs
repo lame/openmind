@@ -36,6 +36,9 @@ use crate::saved_cards::customer;
 /// How long someone at the payment box or a reader waits until a card is asked for. Then they are told
 /// that nothing was taken, rather than be charged when they no longer expect it.
 const WAITS_FOR: SignedDuration = SignedDuration::from_mins(2);
+/// How often a payment at a reader is looked at, and for how long so often.
+const SOON: SignedDuration = SignedDuration::from_secs(15);
+const SOON_FOR: SignedDuration = SignedDuration::from_mins(45);
 const GIVE_UP: SignedDuration = SignedDuration::from_hours(14 * 24);
 
 /// Plans a question to the provider. The lane is what it is about.
@@ -365,12 +368,16 @@ async fn show_on(facts: &Facts, known_as: &ProviderPayment, reader: &ProviderRea
     }
 }
 
-/// Nobody can pay it any more. The reader is cleared first, so that the next one can use it.
+/// Nobody can pay it any more. The reader is cleared before that, because a payment cannot be
+/// cancelled under it, and after, in case it was asked in between.
 async fn cancel(facts: &Facts, known_as: &ProviderPayment) -> Heard {
-    if let From::Reader(reader) = &facts.from {
-        facts.account.take_off(reader, known_as).await;
-    }
-    Heard::written(facts.account.cancel(known_as).await)
+    let From::Reader(reader) = &facts.from else {
+        return Heard::written(facts.account.cancel(known_as).await);
+    };
+    facts.account.take_off(reader, known_as).await;
+    let cancelled = facts.account.cancel(known_as).await;
+    facts.account.take_off(reader, known_as).await;
+    Heard::written(cancelled)
 }
 
 /// What the provider shows, and then our own part, where it waits for us.
@@ -405,7 +412,7 @@ async fn go(
     if !is_wanted || has_waited(&facts.row, now) {
         return Heard {
             why: is_wanted.then_some(PaymentFailure::NotTaken),
-            ..Heard::written(facts.account.cancel(known_as).await)
+            ..cancel(facts, known_as).await
         };
     }
     match &facts.from {
@@ -588,10 +595,17 @@ fn change(
             let order = repos.orders().get(&row.order)?;
             let until = order.and_then(|order| closes_at(&row, &order));
             let at = until.map_or(at, |until| at.min(in_time(until, ask.now)));
+            let at = at_counter(&row, ask.now).map_or(at, |soon| at.min(soon));
             follow(&row, asked.saturating_add(1), at, repos, &ask)?;
         }
         Ok(Ending::Keep)
     })
+}
+
+/// The next sale waits for the reader, and Stripe has no news of one that has let go of a payment.
+fn at_counter(row: &CardPaymentRow, now: Timestamp) -> Option<Timestamp> {
+    let is_soon = row.reader.is_some() && now < after(row.created_at, SOON_FOR);
+    is_soon.then(|| after(now, SOON))
 }
 
 /// The form must not take money for longer than the prices hold. If it could not be closed at the

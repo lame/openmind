@@ -100,6 +100,32 @@ it('goes on asking when an answer does not come', async () => {
   expect(await screen.findByText('The card was declined.')).toBeTruthy();
 });
 
+it('offers no other way to pay before it knows what the reader did', async () => {
+  const sent = open('/sales/ord_1', {
+    ...desk,
+    '/api/v1/desk/sale': waiting,
+    [CHECK]: [refused('service_unavailable'), over('declined')],
+  });
+  await waitFor(() => {
+    expect(sent.some(({ path }) => path === CHECK)).toBe(true);
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(screen.getByText(/we ask what became of the card/)).toBeTruthy();
+  expect(screen.queryByText('They paid $50.00')).toBeNull();
+  expect(await screen.findByText('The card was declined.')).toBeTruthy();
+  expect(await screen.findByText('They paid $50.00')).toBeTruthy();
+});
+
+it('can be stopped only while that is possible', async () => {
+  open('/sales/ord_1', {
+    ...desk,
+    '/api/v1/desk/sale': waiting,
+    [CHECK]: { order: waiting, payment: { ...card('processing'), is_open: true } },
+  });
+  expect(await screen.findByText(/we ask what became of the card/)).toBeTruthy();
+  expect(screen.queryByText('Stop asking for a card')).toBeNull();
+});
+
 it('lets the desk choose among several readers, and shows none where there is none', async () => {
   const back = { reader_id: 'rdr_2', name: 'Back room' };
   const sent = open('/sales/ord_1', {

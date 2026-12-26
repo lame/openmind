@@ -2737,6 +2737,10 @@
             "$ref": "#/components/schemas/OrderInfo",
             "description": "What is paid for, so that the page can say how much before the card is filled in."
           },
+          "pays_at": {
+            "$ref": "#/components/schemas/PaysAt",
+            "description": "At the desk while the card reader there asks for a card for it. Nobody pays it here then."
+          },
           "place": {
             "anyOf": [
               {
@@ -2764,6 +2768,7 @@
           "order",
           "by_card",
           "is_bill",
+          "pays_at",
           "state",
           "declined",
           "keeps_card"
@@ -14856,6 +14861,11 @@
             "const": "reader_busy",
             "description": "The card reader is at work for something else.",
             "type": "string"
+          },
+          {
+            "const": "not_known",
+            "description": "We could not ask about a card at a reader any more. Whether it was taken shows only at the\nprovider.",
+            "type": "string"
           }
         ]
       },
@@ -15022,6 +15032,14 @@
           "to_look_at"
         ],
         "type": "object"
+      },
+      "PaysAt": {
+        "description": "Where the card for an order is asked for.",
+        "enum": [
+          "here",
+          "desk"
+        ],
+        "type": "string"
       },
       "People": {
         "properties": {

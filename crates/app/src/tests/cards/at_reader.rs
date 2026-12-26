@@ -1,5 +1,7 @@
 //! Cards that are held to a reader on the counter.
 
+use std::rc::Rc;
+
 use openmind_contract::card_readers::{
     AtReader, CardReaders, CheckReader, DeskReaders, GetCardReaders, ListDeskReaders, NoReaders,
     PayAtReader, PlaceCardReader, ReaderPlace, RemoveCardReader, StopReader,
@@ -294,6 +296,62 @@ fn a_look_from_before_the_reader_asked_stops_nothing() {
     assert_eq!(stands(&asked), waits(PaymentState::NeedsClient, None));
     assert!(counter.till().stripe.taps(HERE, GOOD_CARD));
     assert_eq!(stands(&counter.checks(&order_id)), PAID);
+}
+
+#[test]
+fn an_answer_that_comes_after_the_card_takes_nothing_back() {
+    let counter = Rc::new(Counter::open());
+    let order = counter.sale().order_id;
+    counter.sends(&order).unwrap();
+    let meanwhile = (Rc::clone(&counter), order.clone());
+    counter.till().stripe.answers_after(move || {
+        let (counter, order) = meanwhile;
+        assert!(counter.till().stripe.taps(HERE, GOOD_CARD));
+        assert_eq!(stands(&counter.checks(&order)), PAID);
+    });
+    counter.till().works();
+    counter.shop.waits(minutes(5));
+    assert_eq!(stands(&counter.checks(&order)), PAID);
+    assert_eq!(counter.till().stripe.refunded(), 0);
+    assert_eq!(counter.shop.passes(), 1);
+    assert_eq!(counter.holds("receivable"), 0);
+}
+
+#[test]
+fn a_reader_that_kept_an_old_payment_takes_the_next_card() {
+    let counter = Counter::open();
+    let old = counter.asks();
+    let known_as = counter.till().stripe.on_reader(HERE).unwrap();
+    counter.stops(&old).unwrap();
+    counter.till().works();
+    counter.till().stripe.sticks(HERE, &known_as);
+    let next = counter.asks();
+    assert!(counter.till().stripe.taps(HERE, GOOD_CARD));
+    assert_eq!(stands(&counter.checks(&next)), PAID);
+    assert_eq!(counter.till().stripe.paid(), 1);
+}
+
+#[test]
+fn a_tap_that_is_refused_can_be_followed_by_the_chip() {
+    let counter = Counter::open();
+    let order = counter.asks();
+    counter.till().stripe.wants_chip(HERE);
+    assert_eq!(
+        stands(&counter.checks(&order)),
+        waits(PaymentState::NeedsClient, None)
+    );
+    assert!(counter.till().stripe.taps(HERE, GOOD_CARD));
+    assert_eq!(stands(&counter.checks(&order)), PAID);
+}
+
+#[test]
+fn a_reader_is_free_soon_though_nobody_looks_at_the_first_sale() {
+    let counter = Counter::open();
+    counter.asks();
+    counter.till().stripe.stops_reader(HERE);
+    counter.shop.waits(minutes(1));
+    let next = counter.sale().order_id;
+    assert!(counter.sends(&next).is_ok());
 }
 
 #[test]

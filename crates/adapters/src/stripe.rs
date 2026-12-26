@@ -337,7 +337,14 @@ impl Payments for Stripe {
             Err(fault) => return Err(fault),
         };
         let seen = self.look(payment).await?;
-        Ok(if is_shown || seen.decline.is_some() {
+        Ok(if is_shown {
+            // A bank can refuse a tap and ask for the chip. The reader goes on by itself then, so
+            // a refusal counts only once it has let go.
+            PaymentSeen {
+                decline: None,
+                ..seen
+            }
+        } else if seen.decline.is_some() {
             seen
         } else {
             readers::not_shown(seen)

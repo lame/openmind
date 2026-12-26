@@ -118,7 +118,8 @@ pub fn takes_another(
             PaymentFailure::GivenUp
             | PaymentFailure::SentBack
             | PaymentFailure::ReaderOff
-            | PaymentFailure::ReaderBusy,
+            | PaymentFailure::ReaderBusy
+            | PaymentFailure::NotKnown,
         )
         | None => false,
     };

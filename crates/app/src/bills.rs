@@ -26,6 +26,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::booking::Place;
 use crate::booking::desk::is_paid;
 use crate::books::{Happened, call_off, keeper, sums, write};
+use crate::checkout::off_the_reader;
 use crate::deposits::come_back;
 use crate::passes::worth::{bring_up_to_date, earliest_today};
 use crate::passes::{give_back, right_of, take};
@@ -250,6 +251,7 @@ pub fn use_up(
 /// Nobody has to pay it any more, so it is no income, and the visit is as if nothing paid for it.
 pub fn let_go(mut order: OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     moves(&mut order, OrderEvent::GivenUp, repos)?;
+    off_the_reader(&order.id, repos, ask)?;
     let visit = repos.orders().visit_of(&order.id)?;
     if let Some(visit) =
         visit.filter(|visit| !matches!(visit.part, BookingPart::Rest | BookingPart::Fee))

@@ -37,6 +37,7 @@ const form = {
   client_secret: 'secret_1',
   declined: false,
   keeps_card: false,
+  pays_at: 'here',
   by_card: 9_630,
 };
 const FORM = '/api/v1/checkout/card-form';
@@ -113,6 +114,12 @@ it('keeps what was typed when Stripe does not answer once', async () => {
   expect(screen.getByText('Try again.')).toBeTruthy();
   expect(screen.getByText('The form of Stripe')).toBeTruthy();
   expect(close.mock.calls.length).toBe(closed);
+});
+
+it('says that the desk takes the card', async () => {
+  const atDesk = { ...form, client_secret: null, pays_at: 'desk' };
+  open('/pay/ord_1', { ...buying, [FORM]: atDesk });
+  expect(await screen.findByText(/This is being paid at the desk now/)).toBeTruthy();
 });
 
 it('tells joining from the membership, and tax that is in the price', async () => {

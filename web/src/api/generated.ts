@@ -8871,6 +8871,8 @@ export interface components {
             readonly keeps_card: boolean;
             /** @description What is paid for, so that the page can say how much before the card is filled in. */
             readonly order: components["schemas"]["OrderInfo"];
+            /** @description At the desk while the card reader there asks for a card for it. Nobody pays it here then. */
+            readonly pays_at: components["schemas"]["PaysAt"];
             /** @description The place that the order is for, if there is one. */
             readonly place?: components["schemas"]["PaidPlace"] | null;
             /** @description Names the studio's account to Stripe. Missing if there is none any more. */
@@ -12331,7 +12333,7 @@ export interface components {
         };
         readonly Payment: ("pass" | "order") | "deposit" | "bill" | "open" | "not_needed";
         /** @description Why no money came. */
-        readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back" | "reader_off" | "reader_busy";
+        readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back" | "reader_off" | "reader_busy" | "not_known";
         readonly PaymentInfo: {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
@@ -12390,6 +12392,11 @@ export interface components {
             readonly order_id: string;
             readonly payments: readonly components["schemas"]["DeskPayment"][];
         };
+        /**
+         * @description Where the card for an order is asked for.
+         * @enum {string}
+         */
+        readonly PaysAt: "here" | "desk";
         readonly People: {
             readonly items: readonly components["schemas"]["PersonLine"][];
             /** @description Asks for the page that follows, if there is one. */

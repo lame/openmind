@@ -96,13 +96,17 @@ fn is_declined_while_leaving(row: &CardPaymentRow, seen: &PaymentSeen) -> bool {
         && seen.decline.is_some()
 }
 
-/// Ends a try. The provider cancels it, and then the next one can begin.
+/// Ends a try. The provider cancels it, and then the next one can begin. One that was paid or given
+/// up while we asked stays as it is.
 pub fn stop(
     mut row: CardPaymentRow,
     why: PaymentFailure,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
+    if !row.state.is_open() || row.state == PaymentState::Cancelling {
+        return Ok(());
+    }
     row.failure = Some(why);
     row.state = PaymentState::Cancelling;
     repos.card_payments().change(&row)?;
@@ -208,7 +212,13 @@ pub fn ends(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result
 pub fn let_go(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let was_declined = row.card.is_some() && row.state == PaymentState::NeedsClient;
     row.state = PaymentState::Failed;
-    row.failure = row.failure.or(Some(PaymentFailure::NotTaken));
+    let why = if row.reader.is_some() {
+        // The reader may still ask for a card.
+        PaymentFailure::NotKnown
+    } else {
+        PaymentFailure::NotTaken
+    };
+    row.failure = row.failure.or(Some(why));
     let order = order_of(&row, repos)?;
     let is_open_bill =
         order.through == SoldThrough::Billing && order.state == OrderState::AwaitingPayment;

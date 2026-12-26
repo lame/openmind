@@ -160,6 +160,7 @@ pub fn over(failure: PaymentFailure) -> (OrderState, PaymentState, Option<Paymen
         | PaymentFailure::NeedsPerson
         | PaymentFailure::Declined
         | PaymentFailure::NotTaken
+        | PaymentFailure::NotKnown
         | PaymentFailure::SentBack => PaymentState::Failed,
     };
     (OrderState::Void, state, Some(failure))

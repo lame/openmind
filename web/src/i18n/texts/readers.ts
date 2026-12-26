@@ -7,6 +7,8 @@ export const readers = both(
     send: (price: string) => `Ask for a card, ${price}`,
     asks: (price: string, reader: string) =>
       `${reader} asks for a card for ${price}. The sale is paid once the card was taken.`,
+    begins: (reader: string) => `One moment, ${reader} is told to ask for a card.`,
+    looks: 'One moment, we ask what became of the card.',
     stop: 'Stop asking for a card',
     stopping: 'One moment, the reader is stopped.',
     failures: {
@@ -19,6 +21,8 @@ export const readers = both(
         'The card was taken, but what was sold can no longer be given. The money goes back to it.',
       reader_off: 'The reader is off, or has no network. No money was taken.',
       reader_busy: 'The reader is at work for something else. No money was taken.',
+      not_known:
+        'We could not see what became of the card. Look in Stripe before you take money another way.',
     },
     readers: 'Card readers',
     readersWhy:
@@ -45,6 +49,8 @@ export const readers = both(
     send: (price) => `Pedir la tarjeta, ${price}`,
     asks: (price, reader) =>
       `${reader} pide una tarjeta para ${price}. La venta queda pagada cuando la acepte.`,
+    begins: (reader) => `Un momento, le estamos diciendo a ${reader} que pida una tarjeta.`,
+    looks: 'Un momento, estamos viendo qué pasó con la tarjeta.',
     stop: 'Dejar de pedir la tarjeta',
     stopping: 'Un momento, el lector se está deteniendo.',
     failures: {
@@ -57,6 +63,8 @@ export const readers = both(
         'Se cobró la tarjeta, pero lo que se vendió ya no se puede entregar. El dinero vuelve a ella.',
       reader_off: 'El lector está apagado o no tiene red. No se cobró nada.',
       reader_busy: 'El lector está ocupado con otra cosa. No se cobró nada.',
+      not_known:
+        'No pudimos ver qué pasó con la tarjeta. Míralo en Stripe antes de cobrar de otra forma.',
     },
     readers: 'Lectores de tarjetas',
     readersWhy:

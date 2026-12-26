@@ -19,6 +19,7 @@ use super::{check_no_card, check_people, moves, own, seller, sells_at, till_of};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
 use crate::card_accounts::takes_cards;
 use crate::checkout::{With, begin, call_off, settle};
+use crate::courses::joining::check_order;
 use crate::sales::lists::info;
 
 impl Query for ListDeskReaders {
@@ -124,7 +125,8 @@ fn check_can_be_paid(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Resu
         return Err(ProblemCode::NoCards.into());
     }
     let lines = repos.orders().lines(&order.id)?;
-    check_people(order, &lines, repos)
+    check_people(order, &lines, repos)?;
+    check_order(order, &lines, repos, ask)
 }
 
 impl Command for PayAtReader {

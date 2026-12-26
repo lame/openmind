@@ -13,7 +13,8 @@ pub mod unused;
 use std::collections::BTreeMap;
 
 use openmind_contract::checkout::{
-    CardForm, CardPayment, CheckCheckout, Checkout, GetCardForm, LeaveCheckout, StartCheckout,
+    CardForm, CardPayment, CheckCheckout, Checkout, GetCardForm, LeaveCheckout, PaysAt,
+    StartCheckout,
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::{SaleDiscount, SaleLine, StartSale};
@@ -361,6 +362,17 @@ pub fn call_off(
     Ok(next.is_ok())
 }
 
+/// The order is over, so the reader on the counter must not ask for a card for it any more.
+pub fn off_the_reader(order: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let last = repos.card_payments().last_of(order)?;
+    let at_reader = last.filter(|row| row.reader.is_some() && row.state.is_open());
+    if let Some(row) = at_reader {
+        look_once(&row, repos, ask)?;
+        call_off(row, repos, ask)?;
+    }
+    Ok(())
+}
+
 /// The place it is for, once what they want pays for it. Without lines, we say what is due.
 fn kept(
     asked: &StartCheckout,
@@ -570,9 +582,14 @@ impl Query for GetCardForm {
             Some(payment) if !is_paid => fill_in(payment, &order, repos, ask)?,
             Some(_) | None => FillIn::default(),
         };
+        let at_desk = payment
+            .as_ref()
+            .is_some_and(|row| row.reader.is_some() && row.state.is_open());
+        let pays_at = if at_desk { PaysAt::Desk } else { PaysAt::Here };
         let by_card = payment.as_ref().map_or(Cents::ZERO, |row| row.amount);
         Ok(CardForm {
             by_card,
+            pays_at,
             is_bill: order.through == SoldThrough::Billing,
             state,
             failure: payment.filter(|_| !is_paid).and_then(|row| row.failure),

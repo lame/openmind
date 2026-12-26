@@ -216,6 +216,9 @@ pub enum PaymentFailure {
     ReaderOff,
     /// The card reader is at work for something else.
     ReaderBusy,
+    /// We could not ask about a card at a reader any more. Whether it was taken shows only at the
+    /// provider.
+    NotKnown,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

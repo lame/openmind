@@ -165,7 +165,8 @@ fn decline(failure: Option<PaymentFailure>) -> Option<(ChargeFailure, CardNews)>
         | PaymentFailure::GivenUp
         | PaymentFailure::SentBack
         | PaymentFailure::ReaderOff
-        | PaymentFailure::ReaderBusy => None,
+        | PaymentFailure::ReaderBusy
+        | PaymentFailure::NotKnown => None,
     }
 }
 
