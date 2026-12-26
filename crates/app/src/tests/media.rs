@@ -123,6 +123,36 @@ fn files_in_memory_are_kept_as_every_keeper_must() {
 }
 
 #[test]
+fn tags_are_kept_and_replaced_with_the_rest() {
+    let (office, files) = (hub(), MemoryFiles::default());
+    let one: MediaInfo = read(office.send(&files, BO, "Mats", &picture(1)));
+    read::<MediaInfo>(office.send(&files, BO, "Door", &picture(2)));
+    let tag = |tags: &[&str], version| {
+        let change = ChangeMedia {
+            media_id: one.media_id.clone(),
+            tags: tags.iter().map(|&tag| tag.to_owned()).collect(),
+            version,
+            ..ChangeMedia::example()
+        };
+        office.act(BO, &change)
+    };
+    let tags = || office.pictures().pop().unwrap().tags;
+    assert!(tag(&["Studio", "props", "PROPS "], 1).is_ok());
+    assert_eq!(tags(), ["props", "studio"]);
+    assert_eq!(
+        wrong(tag(&["a,b"], 2)),
+        [("tags".to_owned(), FieldCode::WrongForm)]
+    );
+    // Someone else changed it meanwhile.
+    assert!(tag(&["late"], 1).is_err());
+    assert_eq!(tags(), ["props", "studio"]);
+    assert!(tag(&["new"], 2).is_ok());
+    assert_eq!(tags(), ["new"]);
+    let other = &office.pictures()[0].tags;
+    assert_eq!(other, &Vec::<String>::new());
+}
+
+#[test]
 fn a_picture_is_kept_once_and_without_what_was_hidden_in_it() {
     let (office, files) = (hub(), MemoryFiles::default());
     let first: MediaInfo = read(office.send(&files, BO, " Morning ", &picture(1)));

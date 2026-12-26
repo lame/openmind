@@ -44,7 +44,16 @@ function Field({ facts, children }: { facts: FieldFacts; children: (ids: Ids) =>
 }
 
 export interface InputFacts extends FieldFacts {
-  readonly type?: 'text' | 'email' | 'tel' | 'password' | 'number' | 'date' | 'time' | 'color';
+  readonly type?:
+    | 'text'
+    | 'email'
+    | 'tel'
+    | 'password'
+    | 'number'
+    | 'date'
+    | 'time'
+    | 'color'
+    | 'search';
   readonly value?: string | number | undefined;
   readonly autoComplete?: HTMLInputAutoCompleteAttribute;
   readonly inputMode?: 'numeric' | 'text';
@@ -81,6 +90,12 @@ export function Input({
             required={required}
             list={suggestions === undefined ? undefined : list}
             onChange={(event) => onType?.(event.target.value)}
+            onKeyDown={(event) => {
+              // What it finds is there already, so Enter must not send the form around it.
+              if (type === 'search' && event.key === 'Enter') {
+                event.preventDefault();
+              }
+            }}
           />
           {suggestions !== undefined && (
             <datalist id={list}>

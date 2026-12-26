@@ -3029,7 +3029,7 @@ export interface paths {
         };
         /**
          * Pictures and clips
-         * @description The pictures and clips for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.
+         * @description The pictures and clips for posts, the newest first, with their descriptions, tags and whether the people in them agreed to be shown.
          */
         readonly get: operations["list_media"];
         readonly put?: never;
@@ -3051,7 +3051,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Describe a picture or clip
-         * @description Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.
+         * @description Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.
          */
         readonly post: operations["change_media"];
         readonly delete?: never;
@@ -6959,6 +6959,11 @@ export interface components {
             readonly credit: string;
             readonly media_id: string;
             readonly people: components["schemas"]["PeopleShown"];
+            /**
+             * @description Words to find it by, without commas and up to 40 letters each. They become small letters.
+             * @default []
+             */
+            readonly tags: readonly string[];
             readonly title: string;
             /** Format: uint32 */
             readonly version: number;
@@ -8558,6 +8563,8 @@ export interface components {
             readonly seconds?: number | null;
             /** @description The same for the small copy of a picture, if there is one. */
             readonly small_address?: string | null;
+            /** @description Words to find it by, in small letters. */
+            readonly tags: readonly string[];
             readonly title: string;
             /**
              * Format: uint32
@@ -17334,6 +17341,9 @@ export interface operations {
                  *       "credit": "",
                  *       "media_id": "med_00000000010000000000000000",
                  *       "people": "nobody",
+                 *       "tags": [
+                 *         "morning light"
+                 *       ],
                  *       "title": "Morning light",
                  *       "version": 1
                  *     }

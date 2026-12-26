@@ -2770,6 +2770,15 @@
           "people": {
             "$ref": "#/components/schemas/PeopleShown"
           },
+          "tags": {
+            "default": [],
+            "description": "Words to find it by, without commas and up to 40 letters each. They become small letters.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "title": {
             "maxLength": 80,
             "minLength": 1,
@@ -8142,6 +8151,13 @@
               "null"
             ]
           },
+          "tags": {
+            "description": "Words to find it by, in small letters.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "title": {
             "type": "string"
           },
@@ -8163,6 +8179,7 @@
           "alt_text",
           "people",
           "credit",
+          "tags",
           "media_type",
           "width",
           "height",
@@ -25085,7 +25102,7 @@
     },
     "/api/v1/marketing/media": {
       "get": {
-        "description": "The pictures and clips for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
+        "description": "The pictures and clips for posts, the newest first, with their descriptions, tags and whether the people in them agreed to be shown.",
         "operationId": "list_media",
         "responses": {
           "200": {
@@ -25114,7 +25131,7 @@
     },
     "/api/v1/marketing/media/change": {
       "post": {
-        "description": "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
+        "description": "Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
         "operationId": "change_media",
         "parameters": [
           {
@@ -25137,6 +25154,9 @@
                 "credit": "",
                 "media_id": "med_00000000010000000000000000",
                 "people": "nobody",
+                "tags": [
+                  "morning light"
+                ],
                 "title": "Morning light",
                 "version": 1
               },
