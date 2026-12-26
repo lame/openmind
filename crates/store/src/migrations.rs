@@ -83,6 +83,14 @@ pub const ALL: &[Migration] = &[
         name: "private_sessions",
         sql: include_str!("../migrations/0021_private_sessions.sql"),
     },
+    Migration {
+        name: "pass_freezes",
+        sql: include_str!("../migrations/0022_pass_freezes.sql"),
+    },
+    Migration {
+        name: "payments",
+        sql: include_str!("../migrations/0023_payments.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "

@@ -6,9 +6,11 @@ use openmind_contract::books::{CloseMonth, MoneyStatement, StatementLine};
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::books::{BalancedEntry, Group, Line, SourceKind, entry_day};
+use openmind_core::books::{
+    BalancedEntry, BooksError, EntryKind, Group, Line, SourceKind, entry_day,
+};
 use openmind_core::id::{Id, Merchant, Studio};
-use openmind_core::merchant::LiveMerchant;
+use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::books::{EntryRow, LastEntry, MerchantRow, Source, Standing};
@@ -22,8 +24,8 @@ use crate::form::Form;
 /// Something that happened to money.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Happened<'a> {
-    /// The proof that this merchant runs on Openmind. Before that, its books are elsewhere.
-    pub merchant: &'a LiveMerchant,
+    /// The proof that its books are kept here. Before a merchant goes live, they are elsewhere.
+    pub merchant: &'a KeepsBooks,
     pub studio: Option<&'a Id<Studio>>,
     pub at: Timestamp,
     pub source: Source,
@@ -35,6 +37,17 @@ pub fn write(
     repos: &dyn Repos,
     ask: &Ask<'_>,
     what: &Happened<'_>,
+    entry: Option<BalancedEntry>,
+) -> Result<(), DbFault> {
+    let day = what.merchant.zone().day(what.at);
+    write_on(repos, ask, what, day, entry)
+}
+
+fn write_on(
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+    what: &Happened<'_>,
+    day: Date,
     entry: Option<BalancedEntry>,
 ) -> Result<(), DbFault> {
     let Some(entry) = entry else {
@@ -53,7 +66,7 @@ pub fn write(
         id: ask.new_id()?,
         merchant: what.merchant.id().clone(),
         studio: what.studio.cloned(),
-        on_day: open_day(repos, ask, what.merchant, what.merchant.zone().day(what.at))?,
+        on_day: open_day(repos, ask, what.merchant, day)?,
         source: what.source.clone(),
         revision,
         reverses: None,
@@ -63,7 +76,8 @@ pub fn write(
 }
 
 /// Takes the last entry about this back and writes the right one. Both are kept, and in a closed
-/// month neither changes what was there.
+/// month neither changes what was there. The right one stands on the day of the wrong one, so income
+/// does not move to another month because its amount was corrected.
 pub fn correct(
     repos: &dyn Repos,
     ask: &Ask<'_>,
@@ -85,14 +99,48 @@ pub fn correct(
         entry: wrong.entry.reversed(),
     };
     repos.books().write(&back, ask.now)?;
-    write(repos, ask, what, right)
+    write_on(repos, ask, what, wrong.on_day, right)
+}
+
+/// Brings what the books say about this to what is right now, whatever they said before.
+pub fn settle(
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+    what: &Happened<'_>,
+    kind: EntryKind,
+    right: Option<BalancedEntry>,
+) -> Result<(), DbFault> {
+    match repos.books().last(kind, &what.source)? {
+        Some(LastEntry {
+            row,
+            standing: Standing::Counts,
+        }) => {
+            if right.as_ref() == Some(&row.entry) {
+                return Ok(());
+            }
+            correct(repos, ask, what, &row, right)
+        }
+        Some(_) | None => write(repos, ask, what, right),
+    }
+}
+
+/// The proof that the books of this merchant are kept here, or `None`.
+pub fn keeper(repos: &dyn Repos, id: &Id<Merchant>) -> Result<Option<KeepsBooks>, DbFault> {
+    let mut all = repos.books().merchants()?.into_iter();
+    let row = all.find(|row| row.id == *id);
+    Ok(row.and_then(|row| KeepsBooks::check(row.id, row.zone, row.state)))
+}
+
+/// A posting that is no longer a sum of its lines is a fault of ours.
+pub fn sums<T>(made: Result<T, BooksError>) -> Result<T, DbFault> {
+    made.map_err(|_| DbFault::TooLarge)
 }
 
 /// The day to write something on: its own, or today when that month is closed.
 fn open_day(
     repos: &dyn Repos,
     ask: &Ask<'_>,
-    merchant: &LiveMerchant,
+    merchant: &KeepsBooks,
     day: Date,
 ) -> Result<Date, DbFault> {
     let closed = repos.books().closed_through(merchant.id())?;
@@ -100,7 +148,10 @@ fn open_day(
 }
 
 /// The merchant that was named, or the only one there is.
-pub fn merchant(repos: &dyn Repos, named: Option<&Id<Merchant>>) -> Result<MerchantRow, Stop> {
+pub(crate) fn merchant(
+    repos: &dyn Repos,
+    named: Option<&Id<Merchant>>,
+) -> Result<MerchantRow, Stop> {
     let mut all = repos.books().merchants()?;
     match named {
         Some(id) => all.retain(|row| row.id == *id),

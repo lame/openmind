@@ -477,7 +477,7 @@ impl Command for ChangeProduct {
             ..before.clone()
         };
         let after = checked(after, Some(&before), repos, ask.now)?;
-        if !keeps_its_word(&before, &after) && repos.products().is_sold(&before.id)? {
+        if !keeps_its_word(&before, &after) && repos.products().is_sold(&before.id, ask.now)? {
             return Err(ProblemCode::InUse.into());
         }
         if repos.products().change(&after)? == Saved::SomeoneElseChangedIt {

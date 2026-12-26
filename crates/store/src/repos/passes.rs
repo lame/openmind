@@ -7,10 +7,10 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::id::{Booking, Id, Pass, PassUse, Person};
 use openmind_core::money::Cents;
-use openmind_core::pass::{PassFacts, UsedDays, UsesLeft, Window};
+use openmind_core::pass::{PassFacts, PassState, UsedDays, UsesLeft, Window};
 use openmind_core::product::{Coverage, Lasts, ProductTerms};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
-use openmind_ports::repos::passes::{HeldUse, NamedPass, PassRepo, UseRow};
+use openmind_ports::repos::passes::{HeldUse, NamedPass, NewPass, PassRepo, UseRow};
 use serde::Deserialize;
 
 use super::SqlRepos;
@@ -20,7 +20,7 @@ use crate::columns::{at, chosen, first, json, maybe_parsed, number, parsed, time
 macro_rules! passes {
     ($rest:literal) => {
         concat!(
-            "SELECT e.entitlement_id, e.product_id, e.source, e.state, e.uses_granted,
+            "SELECT e.entitlement_id, e.person_id, e.merchant_id, e.product_id, e.source, e.state, e.uses_granted,
                e.value_cents, e.starts_on, e.expires_on, e.created_at, p.terms_json, p.copy_json,
                (SELECT coalesce(sum(u.uses), 0) FROM entitlement_uses AS u
                 WHERE u.entitlement_id = e.entitlement_id) AS used,
@@ -38,6 +38,10 @@ macro_rules! passes {
             $rest
         )
     };
+}
+
+fn maybe_day(day: Option<Date>) -> SqlValue {
+    day.map(|day| day.to_string()).as_deref().into()
 }
 
 /// The part of a product's text that a pass needs.
@@ -93,6 +97,8 @@ fn pass(row: &dyn Row) -> Result<NamedPass, DbFault> {
     });
     let value_left = cents(row, "value_cents")?.minus(cents(row, "value_used")?);
     Ok(NamedPass {
+        person: parsed(row, "person_id")?,
+        merchant: parsed(row, "merchant_id")?,
         facts: PassFacts {
             id: parsed(row, "entitlement_id")?,
             state: chosen(row, "state")?,
@@ -233,6 +239,102 @@ impl<S: Sql> PassRepo for SqlRepos<'_, S> {
             ],
         )?;
         Ok(())
+    }
+
+    fn add(&self, new: &NewPass, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO entitlements (entitlement_id, person_id, product_id, merchant_id, source,
+               source_id, uses_granted, value_cents, starts_on, expires_on, state, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)",
+            &[
+                new.id.as_str().into(),
+                new.person.as_str().into(),
+                new.product.as_str().into(),
+                new.merchant.as_str().into(),
+                word(&new.source)?,
+                new.source_id.as_deref().into(),
+                new.uses.map(i64::from).into(),
+                new.value.get().into(),
+                maybe_day(new.from),
+                maybe_day(new.until),
+                at(now),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn lower_value(&self, pass: &Id<Pass>, by: Cents) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE entitlements SET value_cents = value_cents - ? WHERE entitlement_id = ?",
+            &[by.get().into(), pass.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn set_state(&self, pass: &Id<Pass>, state: PassState) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE entitlements SET state = ? WHERE entitlement_id = ?",
+            &[word(&state)?, pass.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn is_held(&self, pass: &Id<Pass>, now: Timestamp) -> Result<bool, DbFault> {
+        let held = self.0.rows(
+            "SELECT 1 AS n FROM entitlement_uses AS u
+             JOIN bookings USING (booking_id) JOIN sessions AS s USING (session_id)
+             WHERE u.entitlement_id = ? AND s.ends_at > ?
+               AND bookings.state IN ('held', 'offered', 'booked', 'attended')
+             GROUP BY booking_id HAVING sum(u.uses) > 0 LIMIT 1",
+            &[pass.as_str().into(), at(now)],
+            |row| row.int("n"),
+        )?;
+        Ok(!held.is_empty())
+    }
+
+    fn freeze(&self, pass: &Id<Pass>, from: Date) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO entitlement_freezes (entitlement_id, from_on) VALUES (?, ?)
+             ON CONFLICT DO UPDATE SET until_on = NULL",
+            &[pass.as_str().into(), SqlValue::Text(from.to_string())],
+        )?;
+        Ok(())
+    }
+
+    fn unfreeze(&self, pass: &Id<Pass>, until: Date) -> Result<Option<Date>, DbFault> {
+        let began = self.0.rows(
+            "SELECT from_on FROM entitlement_freezes WHERE entitlement_id = ? AND until_on IS NULL",
+            &[pass.as_str().into()],
+            |row| parsed(row, "from_on"),
+        )?;
+        self.0.run(
+            "UPDATE entitlement_freezes SET until_on = ?
+             WHERE entitlement_id = ? AND until_on IS NULL",
+            &[SqlValue::Text(until.to_string()), pass.as_str().into()],
+        )?;
+        Ok(first(began))
+    }
+
+    fn may_be_over(
+        &self,
+        today: Date,
+        after: Option<&Id<Pass>>,
+        most: u32,
+    ) -> Result<Vec<Id<Pass>>, DbFault> {
+        self.0.rows(
+            "SELECT entitlement_id FROM entitlements AS e JOIN merchants AS m USING (merchant_id)
+             WHERE e.state = 'active' AND m.state IN ('setup', 'live')
+               AND entitlement_id > coalesce(?, '')
+               AND (e.expires_on < ? OR (e.starts_on IS NULL AND EXISTS
+                 (SELECT 1 FROM entitlement_uses AS u WHERE u.entitlement_id = e.entitlement_id)))
+             ORDER BY entitlement_id LIMIT ?",
+            &[
+                after.map(Id::as_str).into(),
+                SqlValue::Text(today.to_string()),
+                i64::from(most).into(),
+            ],
+            |row| parsed(row, "entitlement_id"),
+        )
     }
 
     fn set_days(&self, pass: &Id<Pass>, from: Date, until: Date) -> Result<(), DbFault> {

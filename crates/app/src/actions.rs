@@ -39,6 +39,9 @@ use openmind_contract::media::{ChangeMedia, RemoveMedia, StartClip};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
+use openmind_contract::passes::{
+    ChangeVisits, EndPass, FreezePass, GivePass, SetPassEnd, UnfreezePass,
+};
 use openmind_contract::people::{
     AddContact, ArchivePerson, ChangePerson, CreatePerson, GetPerson, ListPeople, MakeMainContact,
     RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
@@ -50,6 +53,9 @@ use openmind_contract::places::{
 use openmind_contract::problem::Problem;
 use openmind_contract::products::{
     AddTaxRate, ArchiveProduct, ChangeProduct, CreateProduct, EndPrice, EndTaxRate, SetPrice,
+};
+use openmind_contract::sales::{
+    DropSale, GetOrder, ListClientOrders, ListMyOrders, ListSales, PaySale, RefundOrder, StartSale,
 };
 use openmind_contract::schedule::{
     CancelSession, ChangeSeries, ChangeSession, CreateSeries, CreateSession, EndSeries,
@@ -151,6 +157,20 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.command::<UsePass>();
     visitor.query::<ListClientBookings>();
     visitor.query::<ListClientPasses>();
+    visitor.command::<GivePass>();
+    visitor.command::<ChangeVisits>();
+    visitor.command::<SetPassEnd>();
+    visitor.command::<FreezePass>();
+    visitor.command::<UnfreezePass>();
+    visitor.command::<EndPass>();
+    visitor.query::<ListMyOrders>();
+    visitor.query::<ListSales>();
+    visitor.query::<GetOrder>();
+    visitor.query::<ListClientOrders>();
+    visitor.command::<StartSale>();
+    visitor.command::<PaySale>();
+    visitor.command::<DropSale>();
+    visitor.command::<RefundOrder>();
     visitor.query::<GetBookingRules>();
     visitor.command::<SetBookingRules>();
     visitor.command::<GoLive>();

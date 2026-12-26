@@ -1,0 +1,227 @@
+//! What was sold, for the desk, for the books and for the client.
+
+use openmind_contract::problem::ProblemCode;
+use openmind_contract::sales::{
+    GetOrder, ListClientOrders, ListMyOrders, ListSales, OrderInfo, OrderLineInfo, Orders,
+    PaymentInfo,
+};
+use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::id::{Id, Studio};
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::orders::{OrderRow, PaymentRow, SoldLine};
+
+use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::family::on_behalf_of;
+use crate::run::require;
+
+/// Of a page, or of a person.
+const MOST: u32 = 50;
+
+fn sees_sales(studio: &Id<Studio>) -> Need {
+    let there = |permission| Need::Can(permission, Scope::Studio(studio.clone()));
+    Need::AnyOf(vec![
+        there(Permission::SalesCreate),
+        there(Permission::MoneyView),
+        there(Permission::MoneyRefund),
+    ])
+}
+
+fn sees_some_sales() -> Need {
+    Need::AnyOf(vec![
+        Need::CanSomewhere(Permission::SalesCreate),
+        Need::CanSomewhere(Permission::MoneyView),
+        Need::CanSomewhere(Permission::MoneyRefund),
+    ])
+}
+
+fn line(sold: SoldLine) -> OrderLineInfo {
+    OrderLineInfo {
+        order_line_id: sold.line.id,
+        product_id: sold.line.product,
+        name: sold.name,
+        for_person_id: sold.line.for_person,
+        quantity: sold.line.quantity,
+        unit: sold.line.unit,
+        discount: sold.line.discount,
+        tax: sold.line.tax,
+        total: sold.line.total,
+        refunded: sold.refunded,
+        pass_id: sold.pass,
+    }
+}
+
+fn payment(row: PaymentRow) -> PaymentInfo {
+    PaymentInfo {
+        payment_id: row.id,
+        with: row.tender,
+        amount: row.amount,
+        refunded: row.refunded,
+    }
+}
+
+pub fn info(order: OrderRow, repos: &dyn Repos) -> Result<OrderInfo, Stop> {
+    let lines = repos.orders().lines(&order.id)?;
+    let payments = repos.orders().payments(&order.id)?;
+    let buyer = match &order.buyer {
+        Some(buyer) => repos.directory().get(buyer)?,
+        None => None,
+    };
+    let name = buyer.map(|buyer| {
+        let name = buyer.details.name;
+        format!("{} {}", name.given, name.family).trim().to_owned()
+    });
+    Ok(OrderInfo {
+        tip_refunded: repos.orders().tip_refunded(&order.id)?,
+        order_id: order.id,
+        number: order.number,
+        studio_id: order.studio,
+        state: order.state,
+        buyer_id: order.buyer,
+        buyer_name: name,
+        currency: order.currency.to_string(),
+        subtotal: order.subtotal,
+        discount: order.discount,
+        tax: order.tax,
+        tip: order.tip,
+        total: order.total,
+        created_at: order.created_at,
+        paid_at: order.paid_at,
+        lines: lines.into_iter().map(line).collect(),
+        payments: payments.into_iter().map(payment).collect(),
+    })
+}
+
+fn all(rows: Vec<OrderRow>, repos: &dyn Repos) -> Result<Orders, Stop> {
+    let items = rows.into_iter().map(|order| info(order, repos));
+    Ok(Orders {
+        items: items.collect::<Result<_, _>>()?,
+    })
+}
+
+impl Query for ListSales {
+    type Answer = Orders;
+    const FACTS: Facts = Facts {
+        name: "list_sales",
+        path: "/api/v1/desk/sales",
+        title: "The sales of a studio",
+        description: "What a studio sold, the newest first, 50 at a time. Give the lowest number of a page as `below` to see the next one.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadMoney),
+    };
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            below: None,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        sees_sales(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Orders, Stop> {
+        let rows = repos
+            .orders()
+            .of_studio(&self.studio_id, self.below, MOST)?;
+        all(rows, repos)
+    }
+}
+
+impl Query for GetOrder {
+    type Answer = OrderInfo;
+    const FACTS: Facts = Facts {
+        name: "get_order",
+        path: "/api/v1/desk/sale",
+        title: "One sale",
+        description: "What was sold, how it was paid and what went back.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadMoney),
+    };
+
+    fn example() -> Self {
+        Self {
+            order_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        sees_some_sales()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderInfo, Stop> {
+        let order = repos.orders().get(&self.order_id)?;
+        let order = order.ok_or(ProblemCode::NotFound)?;
+        require(ask.actor, &sees_sales(&order.studio))?;
+        info(order, repos)
+    }
+}
+
+impl Query for ListClientOrders {
+    type Answer = Orders;
+    const FACTS: Facts = Facts {
+        name: "list_client_orders",
+        path: "/api/v1/people/orders",
+        title: "What a client bought",
+        description: "The last 50 orders that a person paid for, or got something from.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadMoney),
+    };
+
+    fn example() -> Self {
+        Self {
+            person_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        sees_some_sales()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Orders, Stop> {
+        // In another studio they may be none of the caller's business.
+        let studios = repos.places().studios()?.into_iter().map(|one| one.id);
+        let studios = studios.filter(|id| require(ask.actor, &sees_sales(id)).is_ok());
+        let studios: Vec<_> = studios.collect();
+        let rows = repos.orders().of_person(&self.person_id, &studios, MOST)?;
+        all(rows, repos)
+    }
+}
+
+impl Query for ListMyOrders {
+    type Answer = Orders;
+    const FACTS: Facts = Facts {
+        name: "list_my_orders",
+        path: "/api/v1/me/orders",
+        title: "What I bought",
+        description: "The last 50 orders of the person who asks, or of someone they look after.",
+        from: CalledFrom::StudioSites,
+        // No consent text of a program names what someone paid.
+        scope: None,
+    };
+
+    fn example() -> Self {
+        Self::default()
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Orders, Stop> {
+        let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
+        let rows = repos.orders().bought_by(&person, MOST)?;
+        all(rows, repos)
+    }
+}
+
+/// The payment with this id.
+pub fn paid_with(
+    order: &OrderRow,
+    id: &Id<openmind_core::id::Payment>,
+    repos: &dyn Repos,
+) -> Result<Option<PaymentRow>, DbFault> {
+    let mut payments = repos.orders().payments(&order.id)?.into_iter();
+    Ok(payments.find(|one| one.id == *id))
+}
