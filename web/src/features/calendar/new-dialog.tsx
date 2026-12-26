@@ -16,7 +16,7 @@ import {
   readPlan,
   readRepeats,
   usualPlan,
-} from './plan-fields.tsx';
+} from '../../parts/plan-fields.tsx';
 
 const OFTEN = { once: 0, weekly: 1, second: 2 } as const;
 type Often = keyof typeof OFTEN;

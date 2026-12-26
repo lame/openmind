@@ -8408,6 +8408,8 @@ export interface components {
         };
         readonly Products: {
             readonly items: readonly components["schemas"]["ProductInfo"][];
+            /** @description Who can sell something new. */
+            readonly sellers: readonly components["schemas"]["Seller"][];
         };
         /**
          * @description What the buyer gets. An agreement is copied when it is made, so a later change of the product
@@ -8969,6 +8971,12 @@ export interface components {
         };
         /** @enum {string} */
         readonly SecondWay: "passkey" | "authenticator" | "recovery_code";
+        readonly Seller: {
+            /** @description Three letters, such as `USD`. All that they sell is in it. */
+            readonly currency: string;
+            readonly merchant_id: string;
+            readonly name: string;
+        };
         readonly SendPostBack: {
             /** @description What should change. */
             readonly note: string;

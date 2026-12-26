@@ -13,6 +13,7 @@ import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Tick } from '../../ui/field.tsx';
 import { Item, List, Note, Page, Row, Section } from '../../ui/page.tsx';
+import { Hours } from './hours.tsx';
 import { PrivateFor } from './private-fields.tsx';
 import { StandingTimes } from './standing-times.tsx';
 
@@ -42,6 +43,7 @@ export function PrivateDeskPage({
               )}
               <Requests studio={studio} worksDesk={worksDesk} />
               <StandingTimes studio={studio} worksDesk={worksDesk} />
+              <Hours studio={studio} />
             </div>
           );
         }}

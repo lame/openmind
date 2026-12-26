@@ -1,43 +1,25 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
-import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
-import { type Service, useOffer, useOwnLanguage } from '../../parts/company.ts';
+import { type Service, useOffer } from '../../parts/company.ts';
 import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
-import { useMe } from '../../parts/me.ts';
+import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
+import { InLanguages, readCopies, useCopyLanguages } from './copy-fields.tsx';
 
 const KINDS = ['class', 'course', 'workshop', 'appointment', 'rental'] as const;
 const DELIVERIES = ['in_person', 'hybrid', 'online_group', 'online_one_to_one'] as const;
 
-type Copies = Service['copy'];
-
-/** The languages a text is asked for in: the company's own, then the reader's, then those it has. */
-function useCopyLanguages(now: Copies): string[] {
-  const own = useOwnLanguage();
-  const language = useLanguage();
-  const others = own.startsWith(language) ? [] : [language];
-  return [...new Set([own, ...others, ...Object.keys(now)])];
-}
-
-/** The first language has the names that the server uses, so its mistakes are shown there. */
-const fieldsOf = (tag: string, at: number): string => (at === 0 ? 'copy' : tag);
-
-function readCopy(typed: Typed, languages: readonly string[]): Copies {
-  const said = languages.map((tag, at) => {
-    const fields = fieldsOf(tag, at);
-    const copy = {
-      name: typed.text(`${fields}.name`),
-      summary: typed.text(`${fields}.summary`),
-      description: typed.text(`${fields}.description`),
-    };
-    return [tag, copy] as const;
-  });
-  // Another language may stay empty. The first one is needed.
-  return Object.fromEntries(said.filter(([, { name }], at) => at === 0 || name !== ''));
-}
+const COPY = 'copy';
+const readCopy = (typed: Typed, languages: readonly string[]) =>
+  readCopies(typed, { path: COPY, languages, title: 'name' }, (text) => ({
+    name: text('name'),
+    summary: text('summary'),
+    description: text('description'),
+  }));
 
 const readFacts = (typed: Typed) => ({
   minutes: typed.number('minutes'),
@@ -53,19 +35,13 @@ function ServiceFields({
   now: Pick<Service, 'copy' | 'minutes' | 'default_capacity' | 'delivery'>;
 }) {
   const texts = useMessages().settingsPage;
-  const names = new Intl.DisplayNames([useLanguage()], { type: 'language' });
-  const labelled = (label: string, tag: string) =>
-    languages.length > 1 ? `${label} · ${names.of(tag) ?? tag}` : label;
   return (
     <>
-      {languages.map((tag, at) => (
-        <CopyFields
-          key={tag}
-          fields={fieldsOf(tag, at)}
-          now={now.copy[tag]}
-          label={(label) => labelled(label, tag)}
-        />
-      ))}
+      <InLanguages path={COPY} languages={languages}>
+        {({ tag, fields, label }) => (
+          <CopyFields fields={fields} now={now.copy[tag]} label={label} />
+        )}
+      </InLanguages>
       <SelectField
         name="delivery"
         label={texts.delivery}
@@ -108,11 +84,7 @@ function CopyFields({
 
 export function OfferSettings() {
   const texts = useMessages().settingsPage;
-  const me = useMe();
-  // What is offered belongs to the whole company, so a manager of one studio only reads it.
-  const canEdit = me?.permissions.some(
-    ({ permission, studio_id }) => permission === 'offer.edit' && studio_id == null,
-  );
+  const canEdit = canFor(useMe(), 'offer.edit', null);
   return (
     <Section title={texts.offer}>
       <Shown reading={useRead('/api/v1/services')}>
@@ -121,13 +93,13 @@ export function OfferSettings() {
             {items.length === 0 && <Note>{texts.nothing}</Note>}
             <List>
               {items.map((service) => (
-                <OneService key={service.service_id} service={service} canEdit={canEdit === true} />
+                <OneService key={service.service_id} service={service} canEdit={canEdit} />
               ))}
             </List>
           </>
         )}
       </Shown>
-      {canEdit === true && <NewService />}
+      {canEdit && <NewService />}
     </Section>
   );
 }

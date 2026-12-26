@@ -1,21 +1,35 @@
 import { type ReactNode, useState } from 'react';
-import type { ActAnswer, ActInput, ActPath, Failure } from '../api/client.ts';
+import type { ActAnswer, ActInput, ActPath, Failure, Schemas } from '../api/client.ts';
 import { useAct } from '../api/hooks.ts';
 import type { Typed } from '../domain/typed.ts';
 import { useMessages } from '../i18n/context.ts';
 import { Button, Dialog } from '../ui/page.tsx';
 import { Failed, Form } from './form.tsx';
 
+type Wrong = readonly Schemas['FieldProblem'][];
+
 /** The same as the server would say it. */
-const missing = (names: readonly string[]): Failure => ({
+const wrongIn = (fields: Wrong): Failure => ({
   type: 'problem',
   problem: {
     code: 'wrong_fields',
     status: 422,
     reference: '',
-    fields: names.map((field) => ({ field, code: 'missing' })),
+    fields,
   },
 });
+
+const isWhole = (text: string): boolean => /^\d{1,9}$/.test(text);
+
+const wrongOnes = (typed: Typed, needs: readonly string[], misfits: readonly string[]): Wrong => {
+  const missing = needs.filter((field) => typed.text(field) === '');
+  return [
+    ...missing.map((field) => ({ field, code: 'missing' }) as const),
+    ...misfits
+      .filter((field) => !missing.includes(field))
+      .map((field) => ({ field, code: 'wrong_form' }) as const),
+  ];
+};
 
 /** A form that is one action, and nothing more. */
 export function ActForm<Path extends ActPath>({
@@ -23,6 +37,8 @@ export function ActForm<Path extends ActPath>({
   version = 0,
   read,
   needs,
+  wholes = [],
+  misfits = () => [],
   marks,
   submit,
   onDone,
@@ -39,6 +55,13 @@ export function ActForm<Path extends ActPath>({
   read: (typed: Typed, version: number) => ActInput<Path>;
   /** The names of the fields that may not stay empty. Without them, nothing is sent. */
   needs?: (typed: Typed) => readonly string[];
+  /**
+   * Fields that need a whole number, which may be 0. A number that is no such thing is read as 0, and
+   * nobody would say so.
+   */
+  wholes?: readonly string[];
+  /** The names of filled fields that hold what the server could not even read. */
+  misfits?: (typed: Typed) => readonly string[];
   /** Where to show what the server says about a field that is asked for under other names. */
   marks?: Readonly<Record<string, readonly string[]>>;
   submit?: string;
@@ -50,7 +73,7 @@ export function ActForm<Path extends ActPath>({
   const messages = useMessages();
   const [opened] = useState(version);
   const acting = useAct(path);
-  const [empty, setEmpty] = useState<readonly string[]>([]);
+  const [wrong, setWrong] = useState<Wrong>([]);
   const send = async (input: ActInput<Path>) => {
     const outcome = await acting.act(input);
     if (outcome.type === 'ok') {
@@ -59,13 +82,17 @@ export function ActForm<Path extends ActPath>({
   };
   return (
     <Form
-      acting={empty.length > 0 ? { busy: false, failure: missing(empty) } : acting}
+      acting={wrong.length > 0 ? { busy: false, failure: wrongIn(wrong) } : acting}
       submit={submit ?? messages.save}
       marks={marks}
       onSend={(typed) => {
-        const left = (needs?.(typed) ?? []).filter((name) => typed.text(name) === '');
-        setEmpty(left);
-        if (left.length === 0) {
+        const found = wrongOnes(
+          typed,
+          needs?.(typed) ?? [],
+          misfits(typed).concat(wholes.filter((name) => !isWhole(typed.text(name)))),
+        );
+        setWrong(found);
+        if (found.length === 0) {
           void send(read(typed, opened));
         }
       }}

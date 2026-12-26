@@ -10608,10 +10608,18 @@
               "$ref": "#/components/schemas/ProductInfo"
             },
             "type": "array"
+          },
+          "sellers": {
+            "description": "Who can sell something new.",
+            "items": {
+              "$ref": "#/components/schemas/Seller"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "items"
+          "items",
+          "sellers"
         ],
         "type": "object"
       },
@@ -12215,6 +12223,27 @@
           "recovery_code"
         ],
         "type": "string"
+      },
+      "Seller": {
+        "properties": {
+          "currency": {
+            "description": "Three letters, such as `USD`. All that they sell is in it.",
+            "type": "string"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "name",
+          "currency"
+        ],
+        "type": "object"
       },
       "SendPostBack": {
         "additionalProperties": false,

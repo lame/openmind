@@ -382,3 +382,56 @@ it('starts a standing time, says which days were not free, and ends one', async 
     { input: { standing_id: 'std_1', last_day: '2027-01-05', version: 4 } },
   ]);
 });
+
+it('sets the hours in which someone can be booked, and keeps the others', async () => {
+  const monday = {
+    on: { type: 'every', weekday: 'monday' },
+    from: '09:00',
+    until: '12:00',
+    open: true,
+  };
+  const over = {
+    on: { type: 'only', day: '2026-12-01' },
+    from: '09:00',
+    until: '10:00',
+    open: false,
+  };
+  const SET = '/api/v1/appointments/hours/set';
+  const sent = open('/private', {
+    ...answers,
+    '/api/v1/me': { ...ana, person_id: 'per_2', permissions: [{ permission: 'schedule.view' }] },
+    '/api/v1/appointments/hours': {
+      hours: [monday, over],
+      rules: {
+        notice_minutes: 720,
+        days_ahead: 60,
+        start_every_minutes: 30,
+        most_a_day: null,
+        gap_minutes: 0,
+        new_clients: 'at_once',
+      },
+    },
+    [SET]: {},
+    '/api/v1/appointments/rules/set': {},
+  });
+  await press('Add hours');
+  await press('Save');
+  expect(await screen.findByText('This is missing.')).toBeTruthy();
+  fireEvent.click(await screen.findByLabelText('Friday'));
+  await press('Save');
+  await press('Add hours');
+  await pick('When', 'once');
+  await type('Day', '2027-01-11');
+  await pick('What it means', 'no');
+  await press('Save');
+  await press('How they are booked');
+  await type('How many days ahead', '30');
+  await press('Save');
+  fireEvent.click(await screen.findByRole('button', { name: /^Remove: Every Monday/ }));
+  expect(sent.map(({ input }) => input)).toMatchObject([
+    { hours: [monday, { on: { weekday: 'friday' }, from: '09:00', until: '17:00', open: true }] },
+    { hours: [monday, { on: { type: 'only', day: '2027-01-11' }, open: false }] },
+    { person_id: 'per_2', rules: { days_ahead: 30, notice_minutes: 720, most_a_day: null } },
+    { hours: [over] },
+  ]);
+});

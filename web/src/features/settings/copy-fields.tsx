@@ -1,0 +1,54 @@
+import { Fragment, type ReactNode } from 'react';
+import type { Typed } from '../../domain/typed.ts';
+import { useLanguage } from '../../i18n/context.ts';
+import { useOwnLanguage } from '../../parts/company.ts';
+
+/** The languages a text is asked for in: the company's own, then the reader's, then those it has. */
+export function useCopyLanguages(now: Readonly<Record<string, unknown>>): string[] {
+  const own = useOwnLanguage();
+  const language = useLanguage();
+  const others = own.startsWith(language) ? [] : [language];
+  return [...new Set([own, ...others, ...Object.keys(now)])];
+}
+
+/** The first language has the names that the server uses, so its mistakes are shown there. */
+const fieldsOf = (path: string, tag: string, at: number): string =>
+  at === 0 ? path : `${path}.${tag}`;
+
+/** What was typed, by language. Another language may stay empty. The first one is needed. */
+export function readCopies<Copy>(
+  typed: Typed,
+  { path, languages, title }: { path: string; languages: readonly string[]; title: string },
+  read: (text: (field: string) => string) => Copy,
+): Record<string, Copy> {
+  const said = languages.map((tag, at) => {
+    const fields = fieldsOf(path, tag, at);
+    const text = (field: string): string => typed.text(`${fields}.${field}`);
+    return { tag, isKept: at === 0 || text(title) !== '', copy: read(text) };
+  });
+  return Object.fromEntries(
+    said.filter(({ isKept }) => isKept).map(({ tag, copy }) => [tag, copy]),
+  );
+}
+
+/** The same fields once for each language. */
+export function InLanguages({
+  path,
+  languages,
+  children,
+}: {
+  path: string;
+  languages: readonly string[];
+  children: (one: { tag: string; fields: string; label: (label: string) => string }) => ReactNode;
+}) {
+  const names = new Intl.DisplayNames([useLanguage()], { type: 'language' });
+  return languages.map((tag, at) => (
+    <Fragment key={tag}>
+      {children({
+        tag,
+        fields: fieldsOf(path, tag, at),
+        label: (label) => (languages.length > 1 ? `${label} · ${names.of(tag) ?? tag}` : label),
+      })}
+    </Fragment>
+  ));
+}

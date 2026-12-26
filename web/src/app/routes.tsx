@@ -140,6 +140,24 @@ const privateDesk = createRoute({
     );
   },
 });
+const Courses = lazyRouteComponent(
+  () => import('../features/courses/courses-page.tsx'),
+  'CoursesPage',
+);
+const courses = createRoute({
+  getParentRoute: () => root,
+  path: '/courses',
+  validateSearch: readPlace,
+  component: function CoursesRoute() {
+    const navigate = useNavigate();
+    return (
+      <Courses
+        studio={courses.useSearch().studio}
+        onStudio={(studio) => void navigate({ to: '/courses', search: { studio } })}
+      />
+    );
+  },
+});
 const Calendar = lazyRouteComponent(
   () => import('../features/calendar/calendar-page.tsx'),
   'CalendarPage',
@@ -290,6 +308,30 @@ const settingsParts = [
     component: lazyRouteComponent(
       () => import('../features/settings/offer-settings.tsx'),
       'OfferSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/private',
+    component: lazyRouteComponent(
+      () => import('../features/settings/private-settings.tsx'),
+      'PrivateSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/rules',
+    component: lazyRouteComponent(
+      () => import('../features/settings/rules-settings.tsx'),
+      'RulesSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/forms',
+    component: lazyRouteComponent(
+      () => import('../features/settings/forms-settings.tsx'),
+      'FormsSettings',
     ),
   }),
   createRoute({
@@ -460,6 +502,7 @@ const routeTree = root.addChildren([
   book,
   today,
   privateDesk,
+  courses,
   calendar,
   clients,
   client,

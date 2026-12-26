@@ -5,6 +5,7 @@ import type { Entry } from '../../parts/known.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import type { Place } from '../../parts/week-of-studio.tsx';
 import { Note, Page } from '../../ui/page.tsx';
+import { PublicCourses } from './public-courses.tsx';
 import { PublicWeek } from './public-week.tsx';
 
 /** Who this instance belongs to. A new one points to its set-up. */
@@ -32,6 +33,7 @@ export function HomePage({
     <Page title={outcome.value.name}>
       <ToPrivate />
       <PublicWeek place={place} entry={entry} onGo={onGo} />
+      <PublicCourses />
     </Page>
   ) : (
     <Page>
