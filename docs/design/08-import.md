@@ -7,7 +7,7 @@ The goal: a studio changes system over one evening. No client loses a class, a c
 | | Mindbody | Arketa |
 |---|---|---|
 | **API** | Public API v6. Needs our developer key and the studio's approval of our app, plus a staff sign-in. Lists of at most 200 rows | Partner API. The studio makes its own key under Settings → Integrations. Covers locations, rooms, classes, clients, purchases, referrals and reservations. No support and no test site, says Arketa |
-| **Cost and limits** | Charged per call above a monthly allowance ($0.002 above 5,000 in Mat & Maternity's notes). Another source reports 1,000 calls a day **[check]** | 25 requests a second, by Arketa's FAQ |
+| **Cost and limits** | Charged per call above a monthly allowance ($0.002 above 5,000, not read at the source **[check]**). Another source reports 1,000 calls a day **[check]** | 25 requests a second, by Arketa's FAQ |
 | **Files** | Reports as spreadsheets. Also a paid full export: a ZIP of CSV files, reported at about $500 and offered until 30 days after cancelling **[check]** | Reports as CSV: clients, visits, subscriptions by state, credit balances, gift cards |
 | **Not in the API, by reports** | Card numbers | Account credit and gift cards, by one community report **[check]** |
 | **Saved cards** | Only through Mindbody's formal export, sent straight to the new payment company | Not documented. Depends on who controls the Stripe account behind it **[check]** |

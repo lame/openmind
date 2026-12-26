@@ -13,10 +13,7 @@ CREATE TABLE accounts (
 CREATE TABLE plans (
   plan_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  minimum_cents INTEGER NOT NULL CHECK (minimum_cents >= 0),
-  fixed_share_cents INTEGER NOT NULL CHECK (fixed_share_cents >= 0),
-  margin_bps INTEGER NOT NULL CHECK (margin_bps BETWEEN 0 AND 10000), -- on top of cost; 3000 is 30%
-  fee_bps INTEGER NOT NULL CHECK (fee_bps BETWEEN 0 AND 500), -- share of card and bank sales; 0 by default
+  terms_json TEXT NOT NULL,                 -- PlanTerms: what the plan charges, as data
   limits_json TEXT NOT NULL,                -- PlanLimits
   on_sale INTEGER NOT NULL CHECK (on_sale IN (0,1))
 ) STRICT;
@@ -137,8 +134,8 @@ CREATE TABLE invoices (
   month TEXT NOT NULL,
   part INTEGER NOT NULL CHECK (part > 0),   -- 2 and up: large use paid before the month ended
   cost_cents INTEGER NOT NULL CHECK (cost_cents >= 0),
-  amount_cents INTEGER NOT NULL CHECK (amount_cents >= cost_cents), -- never below cost
-  lines_json TEXT NOT NULL,                 -- list of InvoiceLine: meter, amount, unit cost, margin
+  amount_cents INTEGER NOT NULL CHECK (amount_cents >= cost_cents),
+  lines_json TEXT NOT NULL,                 -- list of InvoiceLine: meter, amount, price
   provider_ref TEXT UNIQUE,
   state TEXT NOT NULL CHECK (state IN ('draft','held','sent','paid','failed','void')),
   UNIQUE (account_id, month, part)
