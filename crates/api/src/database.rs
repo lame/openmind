@@ -1,0 +1,168 @@
+//! [`Database`] over the Durable Object's own `SQLite`. `tests/worker` runs the same tests on it
+//! as on rusqlite.
+
+use openmind_ports::database::{
+    ConstraintName, Database, DbFault, Row, Sql, SqlValue, check_values,
+};
+use worker::{SqlCursor, SqlStorage, SqlStorageValue, State, Storage};
+
+#[derive(Debug)]
+pub struct DurableDatabase {
+    storage: Storage,
+    statements: Statements,
+}
+
+#[derive(Debug)]
+pub struct Statements(SqlStorage);
+
+fn fault(error: &worker::Error) -> DbFault {
+    ConstraintName::read(&error.to_string()).map_or(DbFault::Unavailable, DbFault::Constraint)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Keep {
+    Changes,
+    Nothing,
+}
+
+impl DurableDatabase {
+    pub fn of(state: &State) -> Self {
+        let storage = state.storage();
+        let statements = Statements(storage.sql());
+        Self {
+            storage,
+            statements,
+        }
+    }
+
+    /// The platform undoes a transaction whose closure answers an error. So the real answer is
+    /// kept beside it, and the error is only the signal to undo.
+    fn within<T, E: From<DbFault>>(
+        &self,
+        work: impl FnOnce(&Statements) -> Result<T, E>,
+        keep: Keep,
+    ) -> Result<T, E> {
+        let mut answer = None;
+        let closed = self.storage.transaction_sync(|| {
+            let result = work(&self.statements);
+            let commit = keep == Keep::Changes && result.is_ok();
+            answer = Some(result);
+            if commit {
+                return Ok(());
+            }
+            Err(worker::Error::RustError("undo".to_owned()))
+        });
+        let answer = answer.unwrap_or(Err(DbFault::Unavailable.into()))?;
+        match (keep, closed) {
+            (Keep::Changes, Err(error)) => Err(fault(&error).into()),
+            (Keep::Changes, Ok(())) | (Keep::Nothing, _) => Ok(answer),
+        }
+    }
+}
+
+impl Database for DurableDatabase {
+    type Tx = Statements;
+
+    fn transact<T, E: From<DbFault>>(
+        &self,
+        work: impl FnOnce(&Self::Tx) -> Result<T, E>,
+    ) -> Result<T, E> {
+        self.within(work, Keep::Changes)
+    }
+
+    fn look<T, E: From<DbFault>>(
+        &self,
+        work: impl FnOnce(&Self::Tx) -> Result<T, E>,
+    ) -> Result<T, E> {
+        self.within(work, Keep::Nothing)
+    }
+}
+
+impl Statements {
+    fn start(&self, sql: &'static str, values: &[SqlValue]) -> Result<SqlCursor, DbFault> {
+        check_values(values)?;
+        let values: Vec<SqlStorageValue> = values.iter().map(bound).collect();
+        self.0.exec(sql, values).map_err(|error| fault(&error))
+    }
+}
+
+fn bound(value: &SqlValue) -> SqlStorageValue {
+    match value {
+        SqlValue::Null => SqlStorageValue::Null,
+        SqlValue::Int(int) => SqlStorageValue::Integer(*int),
+        SqlValue::Text(text) => SqlStorageValue::String(text.clone()),
+    }
+}
+
+impl Sql for Statements {
+    fn run(&self, sql: &'static str, values: &[SqlValue]) -> Result<u64, DbFault> {
+        self.start(sql, values)?;
+        // The cursor's own count includes the entries of each index.
+        let counts = self.rows("SELECT changes() AS n", &[], |row| row.int("n"))?;
+        let count = counts.first().ok_or(DbFault::Unavailable)?;
+        u64::try_from(*count).map_err(|_| DbFault::Corrupt { column: "n" })
+    }
+
+    fn rows<T>(
+        &self,
+        sql: &'static str,
+        values: &[SqlValue],
+        read: impl Fn(&dyn Row) -> Result<T, DbFault>,
+    ) -> Result<Vec<T>, DbFault> {
+        let cursor = self.start(sql, values)?;
+        let columns = cursor.column_names();
+        cursor
+            .raw()
+            .map(|row| {
+                let values = row.map_err(|error| fault(&error))?;
+                read(&Found {
+                    columns: &columns,
+                    values: &values,
+                })
+            })
+            .collect()
+    }
+
+    fn script(&self, sql: &'static str) -> Result<(), DbFault> {
+        self.start(sql, &[]).map(drop)
+    }
+}
+
+struct Found<'a> {
+    columns: &'a [String],
+    values: &'a [SqlStorageValue],
+}
+
+impl Found<'_> {
+    fn value(&self, column: &'static str) -> Result<&SqlStorageValue, DbFault> {
+        self.columns
+            .iter()
+            .zip(self.values)
+            .find_map(|(name, value)| (name == column).then_some(value))
+            .ok_or(DbFault::Corrupt { column })
+    }
+}
+
+impl Row for Found<'_> {
+    fn maybe_int(&self, column: &'static str) -> Result<Option<i64>, DbFault> {
+        match self.value(column)? {
+            SqlStorageValue::Null => Ok(None),
+            SqlStorageValue::Integer(int) => Ok(Some(*int)),
+            SqlStorageValue::Boolean(_)
+            | SqlStorageValue::Float(_)
+            | SqlStorageValue::String(_)
+            | SqlStorageValue::Blob(_) => Err(DbFault::Corrupt { column }),
+        }
+    }
+
+    fn maybe_text(&self, column: &'static str) -> Result<Option<String>, DbFault> {
+        match self.value(column)? {
+            SqlStorageValue::Null => Ok(None),
+            SqlStorageValue::String(text) => Ok(Some(text.clone())),
+            SqlStorageValue::Boolean(_)
+            | SqlStorageValue::Float(_)
+            | SqlStorageValue::Integer(_)
+            | SqlStorageValue::Blob(_) => Err(DbFault::Corrupt { column }),
+        }
+    }
+}

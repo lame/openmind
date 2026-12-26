@@ -131,12 +131,14 @@ pub trait Sql {
     fn run(&self, sql: &'static str, values: &[SqlValue]) -> Result<u64, DbFault>;
     fn rows<T>(&self, sql: &'static str, values: &[SqlValue],
                read: impl Fn(&dyn Row) -> Result<T, DbFault>) -> Result<Vec<T>, DbFault>;
+    fn script(&self, sql: &'static str) -> Result<(), DbFault>; // the statements of a migration
 }
 
 pub trait Database {
     type Tx: Sql;
     /// All or nothing. `work` is not async, so nothing can wait inside a transaction.
     fn transact<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self::Tx) -> Result<T, E>) -> Result<T, E>;
+    /// Whatever `work` writes is undone. For questions, and for `app::preview`.
     fn look<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self::Tx) -> Result<T, E>) -> Result<T, E>;
 }
 ```

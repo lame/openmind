@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/api", "tools/complexity"]
-default-members = ["crates/core", "tools/complexity"]
+members = ["crates/*", "tests/worker", "tools/complexity"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,6 +8,15 @@ edition = "2024"
 rust-version = "1.91"
 publish = false
 license = "Elastic-2.0"
+
+[workspace.dependencies]
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+openmind-core = { path = "crates/core" }
+openmind-ports = { path = "crates/ports" }
+openmind-store = { path = "crates/store" }
+openmind-testkit = { path = "crates/testkit" }
+sha2 = "0.11"
+worker = "0.10"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -18,9 +26,10 @@ unused_must_use = "deny"
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
-# Two pedantic rules that ask for text, not for safer code. An error is a named enum here.
+# These ask for text, not for safer code. An error is a named enum here.
 must_use_candidate = "allow"
 missing_errors_doc = "allow"
+unused_async_trait_impl = "allow"   # the trait decides what is async
 cognitive_complexity = "deny"
 too_many_lines = "deny"
 too_many_arguments = "deny"

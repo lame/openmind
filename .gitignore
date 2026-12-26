@@ -28,3 +28,4 @@ node_modules
 .wrangler
 .dev.vars*
 .env*
+/tests/worker/build

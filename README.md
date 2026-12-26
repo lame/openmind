@@ -12,7 +12,11 @@ Android apps; it is not started yet.
 | Path | What it is |
 |---|---|
 | `crates/core` | The rules: ids, money, shares, studio time, signed links, busy feeds. No network, storage or clock |
-| `crates/api` | The Cloudflare Worker. Today it answers only `/api/health` |
+| `crates/ports` | What is needed from the outside, as traits |
+| `crates/store` | The database: migrations, and later the SQL |
+| `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
+| `crates/api` | The Cloudflare Worker and the company's one Durable Object. Today it answers only `/api/health` |
+| `tests/worker` | Tests inside Cloudflare's runtime, on your own machine |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
 | `tools/gates` | The checks of our own that run before a commit |
 | `tools/hooks` | Tests that bad commits are refused |
@@ -26,8 +30,10 @@ You need [rustup](https://rustup.rs) and Node 22.18 or newer. The Rust version i
 
 ```bash
 npm install
+cargo install worker-build@0.10.0 --locked   # compiles Rust for Cloudflare
 npm run gate                   # everything a commit must pass
 npm run format                 # fix the format
+npm run test:worker            # only the tests inside Cloudflare's runtime
 npm run test:hooks             # does the hook refuse bad commits? takes minutes
 cd crates/api && npx wrangler@4 dev
 ```

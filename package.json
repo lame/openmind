@@ -13,6 +13,7 @@
     "types": "tsc -b",
     "lint": "eslint --max-warnings 0 .",
     "test": "vitest run --project unit",
+    "test:worker": "vitest run --project worker",
     "test:hooks": "vitest run --project hooks"
   },
   "devDependencies": {
@@ -24,6 +25,7 @@
     "secretlint": "15.2.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
   }
 }

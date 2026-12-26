@@ -41,3 +41,6 @@ pre-commit:
             run: cargo clippy --locked -p openmind-api --target wasm32-unknown-unknown -- -D warnings
           - name: tests rust
             run: cargo test --locked -q
+          - name: tests in the Workers runtime
+            glob: ["**/*.{rs,toml,sql}", "Cargo.lock", "tests/worker/**", "**/wrangler.jsonc"]
+            run: npx --no-install vitest run --project worker

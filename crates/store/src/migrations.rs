@@ -1,0 +1,248 @@
+//! Numbered, once-only steps that bring a database to the shape this release expects.
+
+use std::fmt::{self, Write};
+
+use jiff::Timestamp;
+use openmind_ports::database::{Database, DbFault, Sql};
+use sha2::{Digest, Sha256};
+
+/// One step. Its text never changes after a release, which its hash proves.
+#[derive(Clone, Copy, Debug)]
+pub struct Migration {
+    pub name: &'static str,
+    pub sql: &'static str,
+}
+
+/// All steps, in order. The first has version 1.
+pub const ALL: &[Migration] = &[Migration {
+    name: "company_people_engine",
+    sql: include_str!("../migrations/0001_company_people_engine.sql"),
+}];
+
+const STEPS_TABLE: &str = "
+CREATE TABLE IF NOT EXISTS schema_steps (
+  version INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  applied_at INTEGER NOT NULL
+) STRICT;
+";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MigrateFault {
+    /// The database was written by a newer release than this one.
+    NewerDatabase {
+        version: i64,
+    },
+    /// A step that ran here is not the one in this release.
+    ChangedStep {
+        version: i64,
+    },
+    /// A step failed. The database is as it was before the first one.
+    Failed {
+        version: i64,
+        fault: DbFault,
+    },
+    Db(DbFault),
+}
+
+impl fmt::Display for MigrateFault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NewerDatabase { version } => {
+                write!(
+                    f,
+                    "the database has step {version}, which this release lacks"
+                )
+            }
+            Self::ChangedStep { version } => write!(f, "step {version} is not the one that ran"),
+            Self::Failed { version, fault } => write!(f, "step {version} failed: {fault}"),
+            Self::Db(fault) => fault.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for MigrateFault {}
+
+impl From<DbFault> for MigrateFault {
+    fn from(fault: DbFault) -> Self {
+        Self::Db(fault)
+    }
+}
+
+/// Runs the steps this database lacks, all in one transaction. Answers how many ran.
+pub fn migrate(
+    database: &impl Database,
+    steps: &[Migration],
+    now: Timestamp,
+) -> Result<usize, MigrateFault> {
+    database.transact(|tx| {
+        tx.script(STEPS_TABLE)?;
+        let done = applied(tx)?;
+        let mut ran = 0_usize;
+        for (version, step) in (1_i64..).zip(steps) {
+            let hash = hash(step.sql);
+            match done.get(ran_before(version)) {
+                Some(before) if *before == hash => {}
+                Some(_) => return Err(MigrateFault::ChangedStep { version }),
+                None => {
+                    run(tx, version, step, &hash, now)?;
+                    ran = ran.saturating_add(1);
+                }
+            }
+        }
+        if done.len() > steps.len() {
+            let version = i64::try_from(done.len()).unwrap_or(i64::MAX);
+            return Err(MigrateFault::NewerDatabase { version });
+        }
+        Ok(ran)
+    })
+}
+
+/// Where the hash of a step is in the list of those that ran.
+fn ran_before(version: i64) -> usize {
+    usize::try_from(version.saturating_sub(1)).unwrap_or(usize::MAX)
+}
+
+fn applied(tx: &impl Sql) -> Result<Vec<String>, DbFault> {
+    let steps = tx.rows(
+        "SELECT version, sha256 FROM schema_steps ORDER BY version",
+        &[],
+        |row| Ok((row.int("version")?, row.text("sha256")?)),
+    )?;
+    let in_order = (1_i64..)
+        .zip(&steps)
+        .all(|(wanted, (found, _))| wanted == *found);
+    if !in_order {
+        return Err(DbFault::Corrupt { column: "version" });
+    }
+    Ok(steps.into_iter().map(|(_, hash)| hash).collect())
+}
+
+fn run(
+    tx: &impl Sql,
+    version: i64,
+    step: &Migration,
+    hash: &str,
+    now: Timestamp,
+) -> Result<(), MigrateFault> {
+    tx.script(step.sql)
+        .map_err(|fault| MigrateFault::Failed { version, fault })?;
+    tx.run(
+        "INSERT INTO schema_steps (version, name, sha256, applied_at) VALUES (?, ?, ?, ?)",
+        &[
+            version.into(),
+            step.name.into(),
+            hash.into(),
+            now.as_millisecond().into(),
+        ],
+    )?;
+    Ok(())
+}
+
+fn hash(sql: &str) -> String {
+    let mut text = String::new();
+    for byte in Sha256::digest(sql.as_bytes()) {
+        // Writing to a String cannot fail.
+        write!(text, "{byte:02x}").ok();
+    }
+    text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openmind_testkit::sqlite::Sqlite;
+
+    const ONE: Migration = Migration {
+        name: "one",
+        sql: "CREATE TABLE one (a INTEGER) STRICT;",
+    };
+    const TWO: Migration = Migration {
+        name: "two",
+        sql: "CREATE TABLE two (a INTEGER) STRICT;",
+    };
+    const BROKEN: Migration = Migration {
+        name: "broken",
+        sql: "CREATE TABLE three (a INTEGER) STRICT; CREATE TABLE one (a INTEGER) STRICT;",
+    };
+    const NOW: Timestamp = Timestamp::UNIX_EPOCH;
+
+    /// The name and text of everything the schema holds.
+    fn shape(database: &Sqlite) -> Vec<(String, String)> {
+        database
+            .look(|tx| {
+                tx.rows(
+                    "SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name",
+                    &[],
+                    |row| Ok((row.text("name")?, row.text("sql")?)),
+                )
+            })
+            .unwrap()
+    }
+
+    fn names(database: &Sqlite) -> Vec<String> {
+        shape(database).into_iter().map(|(name, _)| name).collect()
+    }
+
+    #[test]
+    fn runs_each_step_once() {
+        let database = Sqlite::new().unwrap();
+        assert_eq!(migrate(&database, &[ONE], NOW), Ok(1));
+        assert_eq!(migrate(&database, &[ONE], NOW), Ok(0));
+        assert_eq!(migrate(&database, &[ONE, TWO], NOW), Ok(1));
+        assert_eq!(names(&database), ["one", "schema_steps", "two"]);
+    }
+
+    #[test]
+    fn a_failed_step_leaves_the_database_as_it_was() {
+        let database = Sqlite::new().unwrap();
+        migrate(&database, &[ONE], NOW).unwrap();
+        let before = shape(&database);
+        assert_eq!(
+            migrate(&database, &[ONE, TWO, BROKEN], NOW),
+            Err(MigrateFault::Failed {
+                version: 3,
+                fault: DbFault::Unavailable
+            })
+        );
+        assert_eq!(shape(&database), before);
+    }
+
+    #[test]
+    fn a_changed_step_or_a_newer_database_is_refused() {
+        let database = Sqlite::new().unwrap();
+        migrate(&database, &[ONE, TWO], NOW).unwrap();
+        assert_eq!(
+            migrate(&database, &[TWO, TWO], NOW),
+            Err(MigrateFault::ChangedStep { version: 1 })
+        );
+        assert_eq!(
+            migrate(&database, &[ONE], NOW),
+            Err(MigrateFault::NewerDatabase { version: 2 })
+        );
+    }
+
+    #[test]
+    fn every_table_so_far_is_the_one_in_the_design() {
+        let built = Sqlite::new().unwrap();
+        migrate(&built, ALL, NOW).unwrap();
+        let design = Sqlite::new().unwrap();
+        design
+            .transact(|tx| tx.script(include_str!("../../../docs/design/schema.sql")))
+            .unwrap();
+        let design = shape(&design);
+        for (name, sql) in shape(&built) {
+            let wanted = design.iter().find(|(other, _)| *other == name);
+            assert_eq!(wanted.map(|(_, sql)| sql), Some(&sql), "{name}");
+        }
+        // An index or trigger of a table that exists must come with it.
+        let built = names(&built);
+        for (name, sql) in &design {
+            let of_ours = built.iter().any(|table| {
+                sql.contains(&format!(" ON {table}(")) || sql.contains(&format!(" ON {table} "))
+            });
+            assert!(!of_ours || built.contains(name), "{name} is missing");
+        }
+    }
+}

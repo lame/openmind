@@ -20,8 +20,9 @@ ${branches((n) => `    if n == ${n} {\n        return ${n + 1};\n    }`)}
 }
 `;
 
+// Added to the real crate, so the crates that use it still build.
 const inCore = (name: string, text: string) => ({
-  'crates/core/src/lib.rs': `//! Test.\n\npub mod ${name};\n`,
+  'crates/core/src/lib.rs': `${readFileSync('crates/core/src/lib.rs', 'utf8')}\npub mod ${name};\n`,
   [`crates/core/src/${name}.rs`]: text,
 });
 

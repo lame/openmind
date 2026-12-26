@@ -1,0 +1,167 @@
+//! [`Database`] over rusqlite: the real `SQLite`, with the platform's limits.
+
+use rusqlite::types::{Assign, Null, ValueRef};
+use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
+
+use openmind_ports::database::{
+    ConstraintName, Database, DbFault, Row, Sql, SqlValue, check_values, is_safe,
+};
+
+/// A database in memory. It is gone when this value is dropped.
+#[derive(Debug)]
+pub struct Sqlite(Statements);
+
+#[derive(Debug)]
+pub struct Statements(Connection);
+
+fn fault(error: &rusqlite::Error) -> DbFault {
+    let refused = error.sqlite_error_code() == Some(ErrorCode::ConstraintViolation);
+    let rule = ConstraintName::read(&error.to_string());
+    match rule {
+        Some(rule) if refused => DbFault::Constraint(rule),
+        _ => DbFault::Unavailable,
+    }
+}
+
+impl Sqlite {
+    pub fn new() -> Result<Self, DbFault> {
+        let connection = Connection::open_in_memory().map_err(|error| fault(&error))?;
+        let database = Self(Statements(connection));
+        database.0.script("PRAGMA foreign_keys = ON")?;
+        Ok(database)
+    }
+
+    fn within<T, E: From<DbFault>>(
+        &self,
+        work: impl FnOnce(&Statements) -> Result<T, E>,
+        keep: Keep,
+    ) -> Result<T, E> {
+        let connection = &self.0.0;
+        let open = connection
+            .unchecked_transaction()
+            .map_err(|error| fault(&error))?;
+        // Leaving early drops `open`, which undoes everything.
+        let answer = work(&self.0)?;
+        if matches!(keep, Keep::Changes) {
+            open.commit().map_err(|error| fault(&error))?;
+        }
+        Ok(answer)
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Keep {
+    Changes,
+    Nothing,
+}
+
+impl Database for Sqlite {
+    type Tx = Statements;
+
+    fn transact<T, E: From<DbFault>>(
+        &self,
+        work: impl FnOnce(&Self::Tx) -> Result<T, E>,
+    ) -> Result<T, E> {
+        self.within(work, Keep::Changes)
+    }
+
+    fn look<T, E: From<DbFault>>(
+        &self,
+        work: impl FnOnce(&Self::Tx) -> Result<T, E>,
+    ) -> Result<T, E> {
+        self.within(work, Keep::Nothing)
+    }
+}
+
+struct Bound<'a>(&'a SqlValue);
+
+impl ToSql for Bound<'_> {
+    fn to_sql(&self, to: Assign<'_>) -> rusqlite::Result<()> {
+        match self.0 {
+            SqlValue::Null => Null.to_sql(to),
+            SqlValue::Int(int) => int.to_sql(to),
+            SqlValue::Text(text) => text.to_sql(to),
+        }
+    }
+}
+
+impl Sql for Statements {
+    fn run(&self, sql: &'static str, values: &[SqlValue]) -> Result<u64, DbFault> {
+        check_values(values)?;
+        let changed = self
+            .0
+            .execute(sql, params_from_iter(values.iter().map(Bound)))
+            .map_err(|error| fault(&error))?;
+        u64::try_from(changed).map_err(|_| DbFault::TooLarge)
+    }
+
+    fn rows<T>(
+        &self,
+        sql: &'static str,
+        values: &[SqlValue],
+        read: impl Fn(&dyn Row) -> Result<T, DbFault>,
+    ) -> Result<Vec<T>, DbFault> {
+        check_values(values)?;
+        let mut statement = self.0.prepare(sql).map_err(|error| fault(&error))?;
+        let mut found = statement
+            .query(params_from_iter(values.iter().map(Bound)))
+            .map_err(|error| fault(&error))?;
+        let mut answers = Vec::new();
+        while let Some(row) = found.next().map_err(|error| fault(&error))? {
+            answers.push(read(&Found(row))?);
+        }
+        Ok(answers)
+    }
+
+    fn script(&self, sql: &'static str) -> Result<(), DbFault> {
+        self.0.execute_batch(sql).map_err(|error| fault(&error))
+    }
+}
+
+struct Found<'a>(&'a rusqlite::Row<'a>);
+
+impl Found<'_> {
+    fn value(&self, column: &'static str) -> Result<ValueRef<'_>, DbFault> {
+        self.0
+            .get_ref(column)
+            .map_err(|_| DbFault::Corrupt { column })
+    }
+}
+
+impl Row for Found<'_> {
+    fn maybe_int(&self, column: &'static str) -> Result<Option<i64>, DbFault> {
+        match self.value(column)? {
+            ValueRef::Null => Ok(None),
+            ValueRef::Integer(int) if is_safe(int) => Ok(Some(int)),
+            ValueRef::Integer(_) | ValueRef::Real(_) | ValueRef::Text(_) | ValueRef::Blob(_) => {
+                Err(DbFault::Corrupt { column })
+            }
+        }
+    }
+
+    fn maybe_text(&self, column: &'static str) -> Result<Option<String>, DbFault> {
+        match self.value(column)? {
+            ValueRef::Null => Ok(None),
+            ValueRef::Text(text) => std::str::from_utf8(text)
+                .map(|text| Some(text.to_owned()))
+                .map_err(|_| DbFault::Corrupt { column }),
+            ValueRef::Integer(_) | ValueRef::Real(_) | ValueRef::Blob(_) => {
+                Err(DbFault::Corrupt { column })
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database_suite;
+
+    #[test]
+    fn passes_the_suite() {
+        for (name, case) in database_suite::cases() {
+            let outcome = case(&Sqlite::new().unwrap());
+            assert_eq!(outcome, Ok(()), "{name}");
+        }
+    }
+}

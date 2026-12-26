@@ -30,7 +30,7 @@ const sameEachTime = {
 };
 
 export default defineConfig(
-  globalIgnores(['target', 'crates/*/build', '**/.wrangler']),
+  globalIgnores(['target', 'crates/*/build', 'tests/worker/build', '**/.wrangler']),
   comments.recommended,
   {
     files: ['**/*.ts', '**/*.tsx'],

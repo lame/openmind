@@ -1,0 +1,20 @@
+[package]
+name = "openmind-testkit"
+description = "Fakes for the ports, and the tests every version of a port must pass"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+jiff.workspace = true
+openmind-core.workspace = true
+openmind-ports.workspace = true
+
+# A worker cannot hold it: SQLite is written in C.
+[target."cfg(not(target_arch = \"wasm32\"))".dependencies]
+rusqlite = { version = "0.44", features = ["bundled"] }
+
+[lints]
+workspace = true
