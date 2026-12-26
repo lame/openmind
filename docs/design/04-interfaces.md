@@ -278,7 +278,6 @@ pub enum Effect {
     FollowRefund { refund: Id<Refund>, asked: Option<u32> },
     ReadCards { person: Id<Person>, merchant: Id<Merchant> },
     RemoveCard(Id<PaymentMethod>),
-    BeginSaveMethod { person: Id<Person>, merchant: Id<Merchant> }, RemovePaymentMethod(Id<PaymentMethod>),
     SetUpConnection(Id<Connection>), RenewConnection(Id<Connection>), // webhook addresses, our calendar, tokens
     SendMessage(Id<Message>), SyncAudience { connection: Id<Connection>, person: Id<Person> },
     PutCalendarEvent { connection: Id<Connection>, session: Id<Session> },
