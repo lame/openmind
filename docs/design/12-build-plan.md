@@ -64,7 +64,7 @@ The board, projects and time cards ([section 20](20-board-and-time.md)) are buil
 
 ## M8. Marketing hub (large)
 
-Plans, ideas, composer, queue, approval, media, inbox, results. Instagram and Facebook first, reminders for the rest. The feed. A/B tests on outside sites and in emails. Campaigns, segments, recipes, short links, Mailchimp. Then the other networks as their reviews pass.
+Plans, ideas, composer, queue, approval, media, inbox, results. Instagram and Facebook first, reminders for the rest. The feed. A/B tests on outside sites and in emails, feature flags (section 21). Campaigns, segments, recipes, short links, Mailchimp. Then the other networks as their reviews pass.
 
 **Done when:** a month can be planned, approved and published from one calendar; a post is published once when the answer is lost; a test on a site with the instance switched off shows the present version within 400 ms; `judge` agrees with known results; a marketing message without consent cannot be sent by any route; the pilot studio no longer needs Buffer or its feed service.
 

@@ -15,6 +15,7 @@ use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
 use openmind_app::checkout::news;
 use openmind_app::effects::{self, Outside};
+use openmind_app::flags::triggers::PULLED_AT;
 use openmind_app::jobs;
 use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
@@ -118,6 +119,9 @@ impl DurableObject for CompanyStore {
             Err(code) => return routes::problem(code),
         };
         let path = request.path();
+        if let Some(secret) = path.strip_prefix(PULLED_AT) {
+            return self.pull(store, &with, (secret, &request.method()));
+        }
         if let Some(token) = path.strip_prefix(STOP_AT_ONCE) {
             return self.stop_marketing(store, &with, token);
         }
@@ -266,6 +270,23 @@ impl CompanyStore {
     ) -> Result<Response> {
         let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
         let response = routes::stop_marketing(store, &ask, token);
+        self.tell(store);
+        response
+    }
+
+    /// Another service turns a flag on or off. It is known by the secret in the address.
+    fn pull(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        with: &Loaded,
+        (secret, method): (&str, &Method),
+    ) -> Result<Response> {
+        // Some services open an address to look at it, and that must change nothing.
+        if *method != Method::Post {
+            return routes::problem(ProblemCode::NotFound);
+        }
+        let ask = with.ask(&Caller::TRIGGER, WorkerClock.now(), "");
+        let response = routes::pull(store, &ask, secret);
         self.tell(store);
         response
     }

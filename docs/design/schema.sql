@@ -1708,6 +1708,93 @@ CREATE TABLE plan_arrivals (
 CREATE INDEX plan_arrivals_plan ON plan_arrivals (plan_id);
 CREATE INDEX plan_arrivals_age ON plan_arrivals (arrived_at);
 
+---------------------------------------------------------------- flags
+CREATE TABLE flags (
+  flag_key TEXT PRIMARY KEY,                -- its name in code, such as new-heading
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  purpose TEXT NOT NULL CHECK (purpose IN ('release','kill_switch','experiment','access','other')),
+  value_kind TEXT NOT NULL CHECK (value_kind IN ('switch','text','number','data')),
+  variations_json TEXT NOT NULL,            -- list of Variation
+  for_sites INTEGER NOT NULL CHECK (for_sites IN (0,1)), -- whether a web page may ask for it
+  tags_json TEXT NOT NULL,
+  keeper_id TEXT REFERENCES people,         -- whom to ask about it
+  state TEXT NOT NULL CHECK (state IN ('active','deprecated','archived')),
+  created_at INTEGER NOT NULL,
+  version INTEGER NOT NULL
+) STRICT;
+
+-- Every setting a flag ever had. The newest one of each environment counts.
+CREATE TABLE flag_settings (
+  flag_key TEXT NOT NULL REFERENCES flags,
+  environment TEXT NOT NULL CHECK (environment IN ('live','test')),
+  version INTEGER NOT NULL,
+  setting_json TEXT NOT NULL,               -- Setting
+  note TEXT NOT NULL,                       -- why, in the words of whoever changed it
+  changed_by TEXT REFERENCES people,        -- empty when Openmind did it
+  changed_at INTEGER NOT NULL,
+  is_now INTEGER NOT NULL CHECK (is_now IN (0,1)), -- the newest one
+  PRIMARY KEY (flag_key, environment, version)
+) STRICT, WITHOUT ROWID;
+CREATE UNIQUE INDEX flag_settings_now ON flag_settings (environment, flag_key) WHERE is_now = 1;
+
+CREATE TABLE flag_segments (
+  segment_key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  rules_json TEXT NOT NULL,                 -- Segment
+  version INTEGER NOT NULL
+) STRICT;
+
+-- Those whom a segment names, whatever its rules say.
+CREATE TABLE flag_segment_keys (
+  segment_key TEXT NOT NULL REFERENCES flag_segments,
+  kind TEXT NOT NULL,                       -- visitor, person, or a kind of the site's own
+  key TEXT NOT NULL,
+  is_in INTEGER NOT NULL CHECK (is_in IN (0,1)),
+  until INTEGER,                            -- from then on only the rules count
+  PRIMARY KEY (segment_key, kind, key)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX flag_segments_of ON flag_segment_keys (kind, key);
+
+-- The flags whose live setting only changes with a second person.
+CREATE TABLE flag_two_people (
+  flag_key TEXT PRIMARY KEY REFERENCES flags
+) STRICT, WITHOUT ROWID;
+
+-- Changes that wait for a time or a second person.
+CREATE TABLE flag_plans (
+  flag_plan_id TEXT PRIMARY KEY,
+  flag_key TEXT NOT NULL REFERENCES flags,
+  environment TEXT NOT NULL CHECK (environment IN ('live','test')),
+  steps_json TEXT NOT NULL,                 -- list of FlagStep
+  variations_json TEXT NOT NULL,            -- as they were when it was planned
+  note TEXT NOT NULL,
+  due_at INTEGER,                           -- empty for as soon as it is approved
+  state TEXT NOT NULL CHECK (state IN ('asked','planned','done','failed','cancelled')),
+  made_by TEXT NOT NULL REFERENCES people,
+  made_at INTEGER NOT NULL,
+  decided_by TEXT REFERENCES people,        -- who approved or cancelled it
+  ended_at INTEGER                          -- when it was done, failed or was cancelled
+) STRICT;
+CREATE INDEX flag_plans_waiting ON flag_plans (due_at) WHERE state = 'planned';
+CREATE INDEX flag_plans_of ON flag_plans (flag_key, made_at);
+
+-- Another service turns a flag on or off by calling an address that holds a secret.
+CREATE TABLE flag_triggers (
+  flag_trigger_id TEXT PRIMARY KEY,
+  flag_key TEXT NOT NULL REFERENCES flags,
+  environment TEXT NOT NULL CHECK (environment IN ('live','test')),
+  turns_on INTEGER NOT NULL CHECK (turns_on IN (0,1)),
+  token_hash TEXT NOT NULL UNIQUE,
+  made_by TEXT NOT NULL REFERENCES people,
+  made_at INTEGER NOT NULL,
+  used_at INTEGER,
+  uses INTEGER NOT NULL,
+  ended_at INTEGER                          -- it does nothing any more, but the history names it
+) STRICT;
+CREATE INDEX flag_triggers_of ON flag_triggers (flag_key);
+
 ---------------------------------------------------------------- experiments
 CREATE TABLE experiments (
   experiment_id TEXT PRIMARY KEY,

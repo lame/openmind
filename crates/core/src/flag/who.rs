@@ -1,0 +1,70 @@
+//! For whom a flag is asked.
+
+use std::collections::BTreeMap;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+/// A browser, by the random id that a site made for it.
+pub const VISITOR: &str = "visitor";
+/// Someone who signed in. Only Openmind says who that is and what is known of them.
+pub const PERSON: &str = "person";
+
+pub(super) fn visitor() -> String {
+    VISITOR.to_owned()
+}
+
+/// What is known of one thing: a visitor, a person, a device, a studio.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Traits {
+    /// Empty where it is not known, such as for a visitor who did not agree to an id.
+    #[serde(default)]
+    pub key: String,
+    #[serde(flatten)]
+    pub known: Map<String, Value>,
+}
+
+/// Everything known of the one who asks, by kind. Often only a visitor.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(transparent)]
+pub struct Who(pub BTreeMap<String, Traits>);
+
+impl Who {
+    pub fn key(&self, kind: &str) -> Option<&str> {
+        let key = self.0.get(kind).map(|traits| traits.key.as_str());
+        key.filter(|key| !key.is_empty())
+    }
+
+    /// `None` where it is not known. An attribute that begins with `/` goes inside.
+    pub(super) fn find(&self, kind: &str, attribute: &str) -> Option<Value> {
+        let traits = self.0.get(kind)?;
+        let found = match attribute {
+            "key" => return self.key(kind).map(Value::from),
+            "anonymous" => {
+                let said = traits.known.get(attribute).cloned();
+                return Some(said.unwrap_or(Value::Bool(false)));
+            }
+            path if path.starts_with('/') => inside(&traits.known, path),
+            name => traits.known.get(name),
+        };
+        found.filter(|value| !value.is_null()).cloned()
+    }
+
+    /// What decides the draw. Only a text or a whole number stays the same however it is written.
+    pub(super) fn drawn_by(&self, kind: &str, attribute: Option<&str>) -> Option<String> {
+        let found = self.find(kind, attribute.unwrap_or("key"))?;
+        let is_whole = found.is_i64() || found.is_u64();
+        let text = found.as_str().filter(|text| !text.is_empty());
+        text.map(str::to_owned)
+            .or_else(|| is_whole.then(|| found.to_string()))
+    }
+}
+
+fn inside<'a>(known: &'a Map<String, Value>, path: &str) -> Option<&'a Value> {
+    let (first, rest) = match path.trim_start_matches('/').split_once('/') {
+        Some((first, rest)) => (first, format!("/{rest}")),
+        None => (path.trim_start_matches('/'), String::new()),
+    };
+    known.get(first)?.pointer(&rest)
+}

@@ -10,6 +10,7 @@ mod trial_restore;
 mod variables;
 
 use openmind_app::checkout::news;
+use openmind_app::flags::triggers::PULLED_AT;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
 use openmind_app::variables::FOR_TEST;
@@ -87,7 +88,7 @@ async fn stop_marketing(token: &str, request: Request, env: &Env) -> Result<Resp
 /// The rest is the web app, which the platform serves by itself.
 fn is_ours(path: &str) -> bool {
     path == "/mcp"
-        || ["/api/", "/oauth/", FOLDER, news::FOLDER]
+        || ["/api/", "/oauth/", FOLDER, PULLED_AT, news::FOLDER]
             .iter()
             .any(|start| path.starts_with(start))
 }
@@ -119,6 +120,9 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
 const STAYS: &str = "/api/v1/sites/session/renew";
 const LEAVES: &str = "/api/v1/sites/session/end";
 
+/// Each page view asks this, and reads the rules of the flags.
+const FLAGS: &str = "/api/v1/flags/evaluate";
+
 /// The limit of one network, for what anyone may ask without signing in.
 fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     if guesses(path, method) {
@@ -126,9 +130,18 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     } else if *method == Method::Options {
         // Only browsers ask first, and each page a few times.
         Some("PUBLIC_LIMIT")
-    } else if [PUBLIC, FOLDER, news::FOLDER, STAYS, LEAVES, FOR_TEST]
-        .iter()
-        .any(|start| path.starts_with(start))
+    } else if [
+        PUBLIC,
+        FOLDER,
+        PULLED_AT,
+        news::FOLDER,
+        STAYS,
+        LEAVES,
+        FLAGS,
+        FOR_TEST,
+    ]
+    .iter()
+    .any(|start| path.starts_with(start))
     {
         Some("PUBLIC_LIMIT")
     } else {

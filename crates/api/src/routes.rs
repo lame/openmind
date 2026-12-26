@@ -7,6 +7,7 @@ use openmind_app::agents::oauth;
 use openmind_app::before::{Services, before};
 use openmind_app::checkout::news::{News, hear_news};
 use openmind_app::consents;
+use openmind_app::flags::triggers;
 use openmind_app::marketing::{clips, feeds, links, media, small};
 use openmind_app::mcp;
 use openmind_app::run::{check_page, failed};
@@ -225,6 +226,14 @@ pub fn stop_marketing(store: &dyn Store, ask: &Ask<'_>, token: &str) -> Result<R
             worker::console_error!("stop emails: {fault}");
             problem(ProblemCode::Unavailable)
         }
+    }
+}
+
+/// Turns a flag on or off for a service that called the address for it.
+pub fn pull(store: &dyn Store, ask: &Ask<'_>, secret: &str) -> Result<Response> {
+    match triggers::pull_at(store, ask, secret) {
+        Ok(()) => Response::empty(),
+        Err(stop) => respond(Err(failed(stop, ask))),
     }
 }
 
