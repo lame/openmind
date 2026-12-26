@@ -8293,7 +8293,10 @@ export interface components {
             readonly by_service: readonly components["schemas"]["AttendanceOf"][];
             /** @description Classes only, from Monday on. */
             readonly by_time: readonly components["schemas"]["AttendanceAt"][];
+            readonly from: string;
             readonly total: components["schemas"]["AttendanceSum"];
+            /** @description Not after today, on the clock of the studio. */
+            readonly until: string;
         };
         readonly AttendanceSum: {
             readonly counts: components["schemas"]["AttendanceCounts"];
@@ -12342,7 +12345,7 @@ export interface components {
             readonly next?: string | null;
         };
         /** @description A number of a report that has people behind it. */
-        readonly PeopleBehind: ("no_shows" | "late_cancels" | "new_clients" | "came_back" | "members_joined" | "members_left") | "visits" | "did_not_come_back" | "still_open" | "pass_ended";
+        readonly PeopleBehind: ("class_visits" | "private_visits" | "no_shows" | "late_cancels" | "new_clients" | "came_back" | "members_joined" | "members_left") | "visits" | "did_not_come_back" | "still_open" | "pass_ended";
         /**
          * @description Whether those who can be recognised said yes to being shown.
          * @enum {string}
@@ -13256,7 +13259,17 @@ export interface components {
             readonly by_instructor: readonly components["schemas"]["FirstVisitsOf"][];
             /** @description New clients by the service of their first visit. */
             readonly by_service: readonly components["schemas"]["FirstVisitsOf"][];
+            readonly from: string;
+            /**
+             * Format: uint32
+             * @description Clients whose last pass was over in these days, with no pass or membership that lasted
+             *     longer. The days before have no such number: it would always be lower, because those
+             *     clients had longer to buy another.
+             */
+            readonly passes_ended: number;
             readonly total: components["schemas"]["RetentionSum"];
+            /** @description Not after today, on the clock of the studio. */
+            readonly until: string;
         };
         readonly RetentionSum: {
             readonly first_visits: components["schemas"]["FirstVisits"];
@@ -13272,14 +13285,9 @@ export interface components {
             readonly members_joined: number;
             /**
              * Format: uint32
-             * @description Clients whose membership ended with no other after it.
+             * @description Clients whose membership ended, and who had no other the day after.
              */
             readonly members_left: number;
-            /**
-             * Format: uint32
-             * @description Clients whose last pass was over in these days, and who have had no pass or membership since.
-             */
-            readonly passes_ended: number;
         };
         readonly ReturnPlace: {
             readonly host: string;

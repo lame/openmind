@@ -23,6 +23,11 @@ pub struct GetAttendance {
 /// Only sessions that are over count.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AttendanceReport {
+    #[schemars(with = "String")]
+    pub from: Date,
+    /// Not after today, on the clock of the studio.
+    #[schemars(with = "String")]
+    pub until: Date,
     pub total: AttendanceSum,
     pub before: AttendanceBefore,
     pub by_service: Vec<AttendanceOf>,
@@ -103,7 +108,16 @@ pub struct GetRetention {
 /// Which clients stay.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RetentionReport {
+    #[schemars(with = "String")]
+    pub from: Date,
+    /// Not after today, on the clock of the studio.
+    #[schemars(with = "String")]
+    pub until: Date,
     pub total: RetentionSum,
+    /// Clients whose last pass was over in these days, with no pass or membership that lasted
+    /// longer. The days before have no such number: it would always be lower, because those
+    /// clients had longer to buy another.
+    pub passes_ended: u32,
     pub before: RetentionBefore,
     /// New clients by the service of their first visit.
     pub by_service: Vec<FirstVisitsOf>,
@@ -119,12 +133,10 @@ pub struct RetentionSum {
     pub first_visits: FirstVisits,
     /// Clients who became a member and were none the day before.
     pub members_joined: u32,
-    /// Clients whose membership ended with no other after it.
+    /// Clients whose membership ended, and who had no other the day after.
     pub members_left: u32,
     /// Members on the last of these days, those on a break too.
     pub members_at_end: u32,
-    /// Clients whose last pass was over in these days, and who have had no pass or membership since.
-    pub passes_ended: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

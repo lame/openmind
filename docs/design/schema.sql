@@ -867,14 +867,6 @@ CREATE INDEX entitlements_product ON entitlements (product_id);
 CREATE INDEX entitlements_person ON entitlements (person_id, state);
 CREATE INDEX entitlements_expiry ON entitlements (expires_on) WHERE state = 'active';
 
--- When a pass was over: its last good day, or the day of its last visit. No row: it can still be used,
--- or it was taken away. Kept because the last day of some passes only follows from their first visit.
-CREATE TABLE pass_ends (
-  entitlement_id TEXT PRIMARY KEY REFERENCES entitlements ON DELETE CASCADE,
-  on_day TEXT NOT NULL
-) STRICT, WITHOUT ROWID;
-CREATE INDEX pass_ends_day ON pass_ends (on_day);
-
 -- Append-only. Uses left = uses_granted - sum(uses).
 CREATE TABLE entitlement_uses (
   use_id TEXT PRIMARY KEY,

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { attendance, eve, reporting, retention } from '../../testing/harbour-reports.ts';
-import { open, press, refused, type } from '../../testing/screen.tsx';
+import { ana, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -52,6 +52,7 @@ it('opens the people behind a number, and goes back', async () => {
   expect(within(line).getByRole('link').getAttribute('href')).toBe('/clients/per_7');
   await follow('Back to the report');
   expect(await figure('Came back')).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Reports' }));
 });
 
 it('goes on where a long list stopped', async () => {
@@ -60,13 +61,17 @@ it('goes on where a long list stopped', async () => {
   open('/reports?who=visits', {
     ...reporting(),
     [people]: { items: [eve], has_more: true },
-    [`${people}&after_day=2027-01-04&after_person_id=per_7`]: { items: [flo], has_more: false },
+    [`${people}&after_day=2027-01-04&after_person_id=per_7`]: {
+      items: [flo],
+      has_more: false,
+    },
   });
   expect((await screen.findByRole('listitem')).textContent).toBe(
     'Eve Moss 3 times, last on January 4, 2027',
   );
   await press('Show more');
-  expect(await screen.findByText('Flo Moss')).toBeTruthy();
+  const added = await screen.findByRole('link', { name: 'Flo Moss' });
+  expect(document.activeElement).toBe(added);
   expect(screen.getAllByRole('listitem')).toHaveLength(2);
 });
 
@@ -74,7 +79,7 @@ it('says how many came back, of those of whom it is known', async () => {
   open('/reports?view=stay', reporting());
   const back = await figure('Came back');
   expect(back.textContent).toContain('50%');
-  expect(back.textContent).toContain('Before: None yet');
+  expect(back.textContent).toContain('Before: None');
   expect((await figure('Did not come back')).textContent).toMatch(/^Did not come back2/);
   expect(
     screen.getByText(/^1 of the new clients had their first visit in the system/),
@@ -101,14 +106,44 @@ it('asks for one studio, also one that has closed, and for all', async () => {
   });
   await pick('Studio', 'stu_2');
   expect(await screen.findByText('No session was over in these days.')).toBeTruthy();
-  expect((await figure('Places used')).textContent).toContain('None yet');
+  expect((await figure('Places used')).textContent).toContain('None');
   await pick('Studio', '');
   expect(await screen.findByRole('row', { name: /Slow Flow/ })).toBeTruthy();
 });
 
+it('says when a link names a studio that is not for the reader', async () => {
+  open('/reports?studio=stu_9', reporting());
+  expect(
+    await screen.findByText(/^You may not see the reports of the studio in this/),
+  ).toBeTruthy();
+});
+
+it('says when a list can miss clients of some studios', async () => {
+  open('/reports?who=class_visits', {
+    ...reporting(),
+    '/api/v1/me': {
+      ...ana,
+      permissions: [
+        { permission: 'reports.view' },
+        { permission: 'people.view', studio_id: 'stu_2' },
+      ],
+    },
+  });
+  expect(await screen.findByRole('heading', { name: 'Who came to classes' })).toBeTruthy();
+  expect(screen.getByText(/^You may not see the clients of every studio/)).toBeTruthy();
+});
+
 it('takes days of one’s own, once they can be right', async () => {
   const own = '/api/v1/reports/attendance?from=2026-01-01&until=2026-12-31';
-  open('/reports', { ...reporting(), [own]: { ...attendance, by_service: [] } });
+  open('/reports', {
+    ...reporting(),
+    [own]: {
+      ...attendance,
+      from: '2026-01-01',
+      until: '2026-12-30',
+      by_service: [],
+    },
+  });
   await pick('Days', 'own');
   await type('From', '2027-02-01');
   await press('Show');
@@ -117,13 +152,13 @@ it('takes days of one’s own, once they can be right', async () => {
   await type('From', '2026-01-01');
   await type('To', '2026-12-31');
   await press('Show');
-  expect(await screen.findByText('January 1, 2026 to December 31, 2026')).toBeTruthy();
+  expect(await screen.findByText('January 1, 2026 to December 30, 2026')).toBeTruthy();
   expect(await screen.findByText('No session was over in these days.')).toBeTruthy();
 });
 
 it.each([
   ['attendance', 'attendance', ["By class or service,'=Slow Flow,4,30,0,0,2,1,0,0,75"]],
-  ['stay', 'clients-who-stay', ['The days before,,0,0,0,0,,0,0,18,0', ',Slow Flow,5,2,2,1,50']],
+  ['stay', 'clients-who-stay', ['The days before,,0,0,0,0,,0,0,18', ',Slow Flow,5,2,2,1,50']],
   ['instructors', 'instructors', ['Bo Lin,4,30,0,0,75,5,2,1,50']],
 ])('makes a file of %s', async (view, name, lines) => {
   const files: string[][] = [];

@@ -105,33 +105,11 @@ pub fn state_shown(pass: &PassFacts, today: Date) -> PassState {
     }
 }
 
-/// The day a pass was over: that of the visit that used it up, or its last good one. One that was
-/// taken away did not end by itself.
-fn ended_on(
-    pass: &PassFacts,
-    state: PassState,
-    last_used: Option<Date>,
-    today: Date,
-) -> Option<Date> {
-    if state == PassState::Void {
-        return None;
-    }
-    if pass.left == UsesLeft::Count(0) {
-        return Some(last_used.unwrap_or(today));
-    }
-    (state == PassState::Expired)
-        .then(|| pass.window.until())
-        .flatten()
-}
-
 /// Ends a pass that ran out, wakes one that got more days, and writes what is left on a pass that
 /// nobody can use any more. To be called after anything that changes its days, state or visits.
 pub fn bring_up_to_date(id: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     let Some(NamedPass {
-        facts,
-        merchant,
-        last_used,
-        ..
+        facts, merchant, ..
     }) = repos.passes().get(id)?
     else {
         return Ok(());
@@ -153,10 +131,6 @@ pub fn bring_up_to_date(id: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Resu
         let event = DomainEvent::PassChanged { pass, what };
         repos.events().add(&event, ask.actor, ask.now)?;
     }
-    let own_today = earliest_today(repos, ask.now)?;
-    repos
-        .passes()
-        .set_end(id, ended_on(&facts, state, last_used, own_today))?;
     let Some(merchant) = keeper(repos, &merchant)? else {
         return Ok(());
     };

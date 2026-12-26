@@ -166,8 +166,10 @@ impl FirstVisitCounts {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PeopleBehind {
-    /// Those who came.
+    /// Those who came to a class or a private session.
     Visits,
+    ClassVisits,
+    PrivateVisits,
     NoShows,
     LateCancels,
     NewClients,
@@ -178,7 +180,7 @@ pub enum PeopleBehind {
     StillOpen,
     MembersJoined,
     MembersLeft,
-    /// Whose last pass ended, and who has none now.
+    /// Whose last pass ended, with nothing that lasted longer.
     PassEnded,
 }
 

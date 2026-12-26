@@ -12,6 +12,8 @@ export type Period = (typeof PERIODS)[number];
 export type Behind = ReadInput<'/api/v1/reports/people'>[0]['number'];
 export const BEHIND = [
   'visits',
+  'class_visits',
+  'private_visits',
   'no_shows',
   'late_cancels',
   'new_clients',

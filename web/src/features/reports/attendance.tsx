@@ -30,7 +30,7 @@ export function AttendanceReport({ around }: { around: Around }) {
     <Shown reading={useRead('/api/v1/reports/attendance', around.asked)}>
       {(report) => (
         <>
-          <Compared days={around.days} before={report.before} />
+          <Compared days={report} before={report.before} />
           <Sums report={report} around={around} />
           {report.brought.visits > 0 && (
             <Note>{texts.broughtVisits(count(report.brought.visits))}</Note>
@@ -40,11 +40,7 @@ export function AttendanceReport({ around }: { around: Around }) {
           ) : (
             <Parts report={report} around={around} />
           )}
-          <Download
-            view="attendance"
-            days={around.days}
-            rows={() => fileOf(report, texts, names)}
-          />
+          <Download view="attendance" days={report} rows={() => fileOf(report, texts, names)} />
         </>
       )}
     </Shown>
@@ -83,10 +79,10 @@ function Sums({ report: { total, before }, around }: { report: Attendance; aroun
       around={around}
       numbers={[
         ...one('classes'),
-        ...one('class_visits', 'visits'),
+        ...one('class_visits', 'class_visits'),
         filled,
         ...one('private_sessions'),
-        ...one('private_visits', 'visits'),
+        ...one('private_visits', 'private_visits'),
         ...one('no_shows', 'no_shows'),
         ...one('late_cancels', 'late_cancels'),
         ...one('called_off'),

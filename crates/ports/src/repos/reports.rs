@@ -16,6 +16,8 @@ pub struct Asked<'a> {
     pub now: Timestamp,
     /// The day it is, for those who can still come back.
     pub today: Date,
+    /// How far its clock is ahead of UTC now, in milliseconds.
+    pub ahead_ms: i64,
 }
 
 /// Sessions of one kind, by one instructor, at the same time of the week.
@@ -82,7 +84,7 @@ pub trait ReportRepo {
     fn brought(&self, asked: Asked<'_>) -> Result<Brought, DbFault>;
     fn first_visits(&self, asked: Asked<'_>) -> Result<Vec<FirstVisitRow>, DbFault>;
     fn members(&self, asked: Asked<'_>) -> Result<Members, DbFault>;
-    /// Clients whose last pass was over in these days, and who have had none since.
+    /// Clients whose last pass was over in these days, with nothing that lasted longer.
     fn without_a_pass(&self, asked: Asked<'_>) -> Result<u32, DbFault>;
     /// The latest day first.
     fn people(&self, asked: Asked<'_>, behind: Behind<'_>) -> Result<Vec<BehindRow>, DbFault>;

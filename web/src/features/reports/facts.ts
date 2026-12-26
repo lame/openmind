@@ -10,6 +10,8 @@ export interface Around {
   readonly asked: Days & { readonly studio_id?: string };
   /** The reader may see who is behind a number. */
   readonly seesNames: boolean;
+  /** But not in all the studios of the report. */
+  readonly missesSome: boolean;
 }
 
 export type Counts = Schemas['AttendanceCounts'];

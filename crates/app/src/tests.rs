@@ -406,6 +406,10 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("cancel_campaign", ProblemCode::NotFound),
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
+    // The clock here stands at 1970, and those days are still to come.
+    ("attendance_report", ProblemCode::WrongFields),
+    ("retention_report", ProblemCode::WrongFields),
+    ("report_people", ProblemCode::WrongFields),
     // Nobody asks from a page of a website here.
     ("start_site_sign_in", ProblemCode::OriginNotListed),
     ("finish_site_sign_in", ProblemCode::OriginNotListed),

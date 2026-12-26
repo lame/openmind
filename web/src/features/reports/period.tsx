@@ -1,6 +1,7 @@
 import { type SubmitEvent, useState } from 'react';
-import { later } from '../../domain/days.ts';
+import { dayIn, later } from '../../domain/days.ts';
 import { useMessages } from '../../i18n/context.ts';
+import { usePlatform } from '../../platform/platform.ts';
 import { Input, Select } from '../../ui/field.tsx';
 import { Button, Row } from '../../ui/page.tsx';
 import { type Days, PERIODS, type ReportsPlace } from './place.ts';
@@ -37,10 +38,12 @@ export function PeriodChoice({
   );
 }
 
-const canBe = ({ from, until }: Days): boolean => from <= until && until <= later(from, 365);
+const canBe = ({ from, until }: Days, today: string): boolean =>
+  from <= until && until <= later(from, 365) && from <= today;
 
 function OwnDays({ days, onPick }: { days: Days; onPick: (chosen: ReportsPlace) => void }) {
   const texts = useMessages().reportsPage;
+  const { now, timeZone } = usePlatform();
   const [isWrong, setIsWrong] = useState(false);
   const show = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -51,7 +54,8 @@ function OwnDays({ days, onPick }: { days: Days; onPick: (chosen: ReportsPlace) 
       return typeof value === 'string' ? value : '';
     };
     const chosen = { from: day('from'), until: day('until') };
-    const isRight = chosen.from !== '' && chosen.until !== '' && canBe(chosen);
+    const isRight =
+      chosen.from !== '' && chosen.until !== '' && canBe(chosen, dayIn(timeZone, now()));
     setIsWrong(!isRight);
     if (isRight) {
       onPick({ period: 'own', ...chosen });

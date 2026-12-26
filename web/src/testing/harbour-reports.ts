@@ -15,9 +15,11 @@ const counts: Schemas['AttendanceCounts'] = {
   not_marked: 0,
   called_off: 0,
 };
+const days = { from: '2026-12-07', until: '2027-01-05' };
 const before = { from: '2026-11-07', until: '2026-12-06' };
 
 export const attendance: Schemas['AttendanceReport'] = {
+  ...days,
   total: { counts, filled_percent: 75 },
   before: {
     ...before,
@@ -28,7 +30,10 @@ export const attendance: Schemas['AttendanceReport'] = {
   by_time: [{ weekday: 1, time: '09:30', sum: { counts, filled_percent: 75 } }],
   by_month: [
     { month: '2026-12', sum: { counts, filled_percent: 75 } },
-    { month: '2027-01', sum: { counts: { ...counts, places: 0 }, filled_percent: null } },
+    {
+      month: '2027-01',
+      sum: { counts: { ...counts, places: 0 }, filled_percent: null },
+    },
   ],
   brought: { visits: 12, no_shows: 0, late_cancels: 0 },
 };
@@ -36,13 +41,9 @@ export const attendance: Schemas['AttendanceReport'] = {
 const news = { counts: { new_clients: 5, came_back: 2, still_open: 1 }, came_back_percent: 50 };
 
 export const retention: Schemas['RetentionReport'] = {
-  total: {
-    first_visits: news,
-    members_joined: 3,
-    members_left: 1,
-    members_at_end: 20,
-    passes_ended: 4,
-  },
+  ...days,
+  total: { first_visits: news, members_joined: 3, members_left: 1, members_at_end: 20 },
+  passes_ended: 4,
   before: {
     ...before,
     sum: {
@@ -53,7 +54,6 @@ export const retention: Schemas['RetentionReport'] = {
       members_joined: 0,
       members_left: 0,
       members_at_end: 18,
-      passes_ended: 0,
     },
   },
   by_service: [{ id: 'svc_1', name: 'Slow Flow', sum: news }],
@@ -79,7 +79,10 @@ const pier: Schemas['StudioPlaces'] = {
 export const reporting = (
   permissions: readonly Schemas['Permission'][] = ['reports.view', 'people.view'],
 ): Answers => ({
-  '/api/v1/me': { ...ana, permissions: permissions.map((permission) => ({ permission })) },
+  '/api/v1/me': {
+    ...ana,
+    permissions: permissions.map((permission) => ({ permission })),
+  },
   '/api/v1/places': { items: [bay, pier] },
   '/api/v1/reports/attendance': attendance,
   '/api/v1/reports/retention': retention,

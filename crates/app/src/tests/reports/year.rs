@@ -10,9 +10,14 @@ use openmind_ports::database::SqlValue;
 
 use super::*;
 
+mod packs;
+
+use packs::{Pack, made_up_packs, write_packs};
+
 /// Written down, 33 is "11".
 const STUDIOS: [u8; 2] = [1, 33];
-const CLIENTS: u64 = 60;
+/// More than fit on one page.
+const CLIENTS: u64 = 130;
 const TODAY: Date = date(2028, 1, 5);
 
 /// Numbers that look like chance and are the same each time.
@@ -51,6 +56,8 @@ enum Held {
     Took,
     Private,
     CalledOff,
+    /// A private session that nobody is left in.
+    Dropped,
 }
 
 struct Lesson {
@@ -81,7 +88,11 @@ impl Lesson {
         match self.held {
             Held::CalledOff => AttendanceCounts {
                 called_off: 1,
-                ..missed
+                ..AttendanceCounts::default()
+            },
+            Held::Dropped => AttendanceCounts {
+                late_cancels: missed.late_cancels,
+                ..AttendanceCounts::default()
             },
             Held::Private => AttendanceCounts {
                 private_sessions: 1,
@@ -107,8 +118,6 @@ struct Visit {
     moment: String,
     day: Date,
     studio: u8,
-    /// Not so where the old system did not say whether they came.
-    is_sure: bool,
 }
 
 /// What became of a new client.
@@ -123,7 +132,7 @@ impl Story {
     fn of(visits: &[Visit]) -> Self {
         let first = visits[0].day;
         let last = first.checked_add(30.days()).unwrap();
-        let is_return = |one: &Visit| one.is_sure && one.day > first && one.day <= last;
+        let is_return = |one: &Visit| one.day > first && one.day <= last;
         if visits.iter().any(is_return) {
             Self::CameBack
         } else if last >= TODAY {
@@ -148,15 +157,30 @@ struct Member {
     is_pending: bool,
 }
 
+/// Where a client belongs, if anyone said so.
+fn home(person: u64) -> Option<u8> {
+    match person % 6 {
+        0 => Some(STUDIOS[0]),
+        3 => Some(STUDIOS[1]),
+        _ => None,
+    }
+}
+
 struct Year {
     lessons: Vec<Lesson>,
     old: Vec<Old>,
     members: Vec<Member>,
+    packs: Vec<Pack>,
+}
+
+fn is_off(held: Held) -> bool {
+    matches!(held, Held::CalledOff | Held::Dropped)
 }
 
 fn lesson(dice: &mut Dice) -> Lesson {
-    let held = match dice.below(10) {
+    let held = match dice.below(11) {
         0 => Held::CalledOff,
+        3 => Held::Dropped,
         1 | 2 => Held::Private,
         _ => Held::Took,
     };
@@ -171,7 +195,8 @@ fn lesson(dice: &mut Dice) -> Lesson {
             "cancelled",
             "booked",
         ]);
-        let state = if held == Held::CalledOff {
+        // Whoever cancelled late before, stays so.
+        let state = if is_off(held) && state != "late_cancelled" {
             "cancelled"
         } else {
             state
@@ -196,8 +221,8 @@ const CLIENTS_FROM: u64 = 1_000;
 fn made_up() -> Year {
     let mut dice = Dice(7);
     let dice = &mut dice;
-    Year {
-        lessons: (0..500).map(|_| lesson(dice)).collect(),
+    let mut year = Year {
+        lessons: (0..900).map(|_| lesson(dice)).collect(),
         old: (0..25)
             .map(|_| Old {
                 person: dice.client(CLIENTS),
@@ -219,7 +244,10 @@ fn made_up() -> Year {
                 }
             })
             .collect(),
-    }
+        packs: Vec::new(),
+    };
+    year.packs = made_up_packs(dice, &year.lessons);
+    year
 }
 
 fn text(text: &str) -> SqlValue {
@@ -237,8 +265,8 @@ fn write_lesson(tx: &impl Sql, number: u64, lesson: &Lesson) -> Result<(), DbFau
         .end_at(lesson.day, jiff::civil::time(lesson.hour, 0, 0, 0))
         .unwrap();
     let ends = begins.checked_add(1.hour()).unwrap();
-    let option = (lesson.held == Held::Private).then_some("opt_1");
-    let state = if lesson.held == Held::CalledOff {
+    let option = matches!(lesson.held, Held::Private | Held::Dropped).then_some("opt_1");
+    let state = if is_off(lesson.held) {
         "cancelled"
     } else {
         "finished"
@@ -347,15 +375,23 @@ impl Year {
         let written: Result<(), DbFault> = office.studio.store.0.transact(|tx| {
             for person in (0..CLIENTS).map(|nth| CLIENTS_FROM.saturating_add(nth)) {
                 tx.run(
-                    "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
-                     VALUES (?, 'Client', ?, 'active', 0, 0)",
-                    &[text(numbered::<Person>(person).as_str()), text(&person.to_string())],
+                    "INSERT INTO people (person_id, given_name, family_name, home_studio_id, state, created_at, updated_at)
+                     VALUES (?, 'Client', ?, ?, 'active', 0, 0)",
+                    &[
+                        text(numbered::<Person>(person).as_str()),
+                        text(&person.to_string()),
+                        home(person)
+                            .map(|studio| id::<openmind_core::id::Studio>(studio).to_string())
+                            .as_deref()
+                            .into(),
+                    ],
                 )?;
             }
             for (number, lesson) in (1_u64..).zip(&self.lessons) {
                 write_lesson(tx, number, lesson)?;
             }
-            write_rest(tx, self)
+            write_rest(tx, self)?;
+            write_packs(tx, self)
         });
         written.unwrap();
         office.now = "2028-01-05T17:00:00Z".parse().unwrap();
@@ -379,7 +415,6 @@ impl Year {
                     moment: format!("{}{:02}:00", lesson.day, lesson.hour),
                     day: lesson.day,
                     studio: lesson.studio,
-                    is_sure: true,
                 };
                 (*person, visit)
             })
@@ -391,7 +426,6 @@ impl Year {
                 moment: old.day.to_string(),
                 day: old.day,
                 studio: 1,
-                is_sure: old.outcome == "attended",
             };
             (old.person, visit)
         });
@@ -512,15 +546,21 @@ fn check_attendance(year: &Year, office: &Office, studios: &[u8], days: Days) {
     );
     let before = year.counts(studios, days.before().unwrap());
     assert_eq!(shown.before.sum.counts, before, "before {asked}");
-    let visits = expected.class_visits.checked_add(expected.private_visits);
-    assert_eq!(Some(times(&everyone(office, "visits", &asked))), visits);
-    let missed = everyone(office, "no_shows", &asked);
-    assert_eq!(times(&missed), expected.no_shows);
+    for (number, expected) in [
+        ("class_visits", expected.class_visits),
+        ("private_visits", expected.private_visits),
+        ("no_shows", expected.no_shows),
+        ("late_cancels", expected.late_cancels),
+    ] {
+        let found = everyone(office, number, &asked);
+        assert_eq!(times(&found), expected, "{number} {asked}");
+    }
 }
 
 fn check_retention(year: &Year, office: &Office, studios: &[u8], days: Days) {
     let asked = asked_of(studios, days);
-    let stay = retention(office, &asked).total;
+    let shown = retention(office, &asked);
+    let stay = shown.total;
     let news = year.new_clients(studios, days);
     assert_eq!(stay.first_visits.counts, news, "{asked}");
     let (joined, left) = year.joined_and_left(studios, days);
@@ -528,6 +568,12 @@ fn check_retention(year: &Year, office: &Office, studios: &[u8], days: Days) {
     let members = [stay.members_joined, stay.members_left, stay.members_at_end];
     let members = members.map(|n| usize::try_from(n).unwrap());
     assert_eq!(members, [joined, left, at_end], "{asked}");
+    let lost = year.lost(studios, days);
+    assert_eq!(
+        usize::try_from(shown.passes_ended).unwrap(),
+        lost.len(),
+        "{asked}"
+    );
     let known = news.came_back.checked_add(news.still_open).unwrap();
     for (number, expected) in [
         ("new_clients", news.new_clients),
@@ -536,6 +582,7 @@ fn check_retention(year: &Year, office: &Office, studios: &[u8], days: Days) {
         ("did_not_come_back", news.new_clients.abs_diff(known)),
         ("members_joined", stay.members_joined),
         ("members_left", stay.members_left),
+        ("pass_ended", shown.passes_ended),
     ] {
         let found = everyone(office, number, &asked);
         let names: BTreeSet<_> = found.iter().map(|line| &line.0).collect();
@@ -603,5 +650,22 @@ fn a_list_can_be_narrowed_down_and_goes_on_where_it_stopped() {
         read(office.ask::<ListReportPeople>(ANA, pairs(&format!("number=visits&{days}"))));
     let after = format!("number=visits&{days}{}", after_line(&first.items[3]));
     let rest: ReportPeople = read(office.ask::<ListReportPeople>(ANA, pairs(&after)));
-    assert_eq!(rest.items, first.items[4..]);
+    // The page after begins four lines later, so it also has four that the first one has not.
+    let both = first.items.len().abs_diff(4);
+    assert!(first.has_more && rest.items[..both] == first.items[4..]);
+}
+
+#[test]
+fn a_manager_of_one_studio_who_asks_for_all_gets_that_one() {
+    let year = made_up();
+    let office = year.office();
+    assert!(office.give(ANA, BO, Role::Manager, Some(1)).is_ok());
+    let days = Days::new(date(2027, 1, 1), date(2027, 12, 31)).unwrap();
+    let asked = asked_of(&STUDIOS, days);
+    let own: AttendanceReport = read(office.ask::<GetAttendance>(BO, pairs(&asked)));
+    assert_eq!(own.total.counts, year.counts(&STUDIOS[..1], days));
+    assert_ne!(own.total.counts, year.counts(&STUDIOS, days));
+    let own: RetentionReport = read(office.ask::<GetRetention>(BO, pairs(&asked)));
+    let lost = year.lost(&STUDIOS[..1], days).len();
+    assert_eq!(usize::try_from(own.passes_ended).unwrap(), lost);
 }

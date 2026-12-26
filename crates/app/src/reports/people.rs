@@ -18,6 +18,8 @@ const PAGE: u32 = 100;
 fn is_about_sessions(number: PeopleBehind) -> bool {
     match number {
         PeopleBehind::Visits
+        | PeopleBehind::ClassVisits
+        | PeopleBehind::PrivateVisits
         | PeopleBehind::NoShows
         | PeopleBehind::LateCancels
         | PeopleBehind::NewClients
@@ -75,8 +77,8 @@ impl Query for ListReportPeople {
         Self {
             number: PeopleBehind::DidNotComeBack,
             studio_id: None,
-            from: Date::constant(2027, 1, 1),
-            until: Date::constant(2027, 1, 31),
+            from: Date::constant(2026, 1, 1),
+            until: Date::constant(2026, 1, 31),
             service_id: None,
             instructor_id: None,
             after_day: None,

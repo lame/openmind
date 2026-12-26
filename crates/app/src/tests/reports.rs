@@ -186,8 +186,6 @@ fn a_new_client_came_back_only_on_a_later_day() {
     assert_eq!(february.before.sum.first_visits, sum, "January, whole");
 }
 
-const ENDED: &str = "SELECT count(*) AS n FROM pass_ends";
-
 #[test]
 fn a_pass_is_over_with_its_last_visit_or_its_last_day() {
     let mut desk = Desk::open();
@@ -195,11 +193,6 @@ fn a_pass_is_over_with_its_last_visit_or_its_last_day() {
     desk.give_pass(FLO, 5);
     let class = desk.class("2027-01-05", 4);
     let [eve, flo] = [EVE, FLO].map(|person| desk.has(person, &class));
-    assert_eq!(
-        desk.office().studio.count(ENDED),
-        1,
-        "its one visit is taken"
-    );
     desk.at("2027-01-05T23:10:00Z");
     desk.came(eve);
     desk.came(flo);
@@ -212,7 +205,7 @@ fn a_pass_is_over_with_its_last_visit_or_its_last_day() {
     desk.classes.work();
     let expected = [line("Flo", 1, "2027-01-31"), line("Eve", 1, "2027-01-05")];
     assert_eq!(over(&desk), expected);
-    assert_eq!(retention(desk.office(), &month).total.passes_ended, 2);
+    assert_eq!(retention(desk.office(), &month).passes_ended, 2);
 
     let gift = GivePass {
         person_id: id(EVE),
@@ -227,17 +220,19 @@ fn a_pass_is_over_with_its_last_visit_or_its_last_day() {
 }
 
 #[test]
-fn a_visit_that_is_given_back_opens_the_pass_again_and_one_taken_away_did_not_end() {
-    let desk = Desk::open();
+fn a_visit_that_is_given_back_does_not_end_the_pass_and_one_taken_away_did_not_end() {
+    let mut desk = Desk::open();
     desk.give_pass(EVE, 1);
     let class = desk.class("2027-01-08", 4);
     let made: BookingMade = read(desk.book(EVE, &class));
-    assert_eq!(desk.office().studio.count(ENDED), 1);
     desk.cancel(EVE, &made.booking_id);
-    assert_eq!(desk.office().studio.count(ENDED), 0);
+    desk.at("2027-02-04T14:00:00Z");
+    let month = asked("2027-01-01", "2027-01-31");
+    let over = |desk: &Desk| behind(desk.office(), "pass_ended", &month);
+    assert_eq!(over(&desk), [line("Eve", 1, "2027-01-31")]);
     let end = EndPass { pass_id: id(EVE) };
     assert_eq!(code(desk.act(ANA, &end)), None);
-    assert_eq!(desk.office().studio.count(ENDED), 0);
+    assert_eq!(over(&desk), []);
 }
 
 #[test]
@@ -286,6 +281,8 @@ fn a_report_is_about_a_day_to_a_year() {
         let refused = office.ask::<GetAttendance>(ANA, pairs(&asked(from, until)));
         assert_eq!(wrong(refused)[0].0, "until");
     }
+    let refused = office.ask::<GetAttendance>(ANA, pairs(&asked("2027-01-06", "2027-01-31")));
+    assert_eq!(wrong(refused)[0].0, "from", "it has not come yet");
     let month = asked("2027-01-01", "2027-01-31");
     for (more, field) in [
         (
@@ -299,7 +296,9 @@ fn a_report_is_about_a_day_to_a_year() {
         assert_eq!(wrong(refused)[0].0, field);
     }
     // Of a month that has begun, as many days of the one before.
-    let before = attendance(&office, &month).before;
+    let report = attendance(&office, &month);
+    assert_eq!(report.until.to_string(), "2027-01-05");
+    let before = report.before;
     let days = [before.from, before.until].map(|day| day.to_string());
     assert_eq!(days, ["2026-12-01", "2026-12-05"]);
 }

@@ -13,6 +13,7 @@ import {
   visitsOf,
 } from './facts.ts';
 import { Download, ToPeople, useSpan } from './parts.tsx';
+import type { Days } from './place.ts';
 
 interface Line {
   readonly id: string;
@@ -28,11 +29,12 @@ export function InstructorsReport({ around }: { around: Around }) {
   const retention = useRead('/api/v1/reports/retention', around.asked);
   return (
     <Shown reading={attendance}>
-      {({ by_instructor: taught }) => (
+      {({ by_instructor: taught, from, until }) => (
         <Shown reading={retention}>
           {({ by_instructor: first }) => (
             <Lines
               around={around}
+              days={{ from, until }}
               lines={taught.map(({ id, name, sum }) => ({
                 id,
                 name,
@@ -47,26 +49,31 @@ export function InstructorsReport({ around }: { around: Around }) {
   );
 }
 
-function Lines({ lines, around }: { lines: readonly Line[]; around: Around }) {
+interface Facts {
+  readonly lines: readonly Line[];
+  readonly around: Around;
+}
+
+function Lines({ lines, around, days }: Facts & { days: Days }) {
   const texts = useMessages().reportsPage;
   const span = useSpan();
   return (
     <>
-      <h2>{span(around.days)}</h2>
+      <h2>{span(days)}</h2>
       {lines.length === 0 ? (
         <Note>{texts.noInstructors}</Note>
       ) : (
         <>
           <Note>{texts.instructorsWhy}</Note>
           <Rows lines={lines} around={around} />
-          <File lines={lines} around={around} />
+          <File lines={lines} days={days} />
         </>
       )}
     </>
   );
 }
 
-function Rows({ lines, around }: { lines: readonly Line[]; around: Around }) {
+function Rows({ lines, around }: Facts) {
   const texts = useMessages().reportsPage;
   const { count, percent } = useNumbers();
   const share = (part: number | null | undefined) =>
@@ -108,13 +115,13 @@ function Rows({ lines, around }: { lines: readonly Line[]; around: Around }) {
   );
 }
 
-function File({ lines, around }: { lines: readonly Line[]; around: Around }) {
+function File({ lines, days }: { lines: readonly Line[]; days: Days }) {
   const texts = useMessages().reportsPage;
   const { names } = texts;
   return (
     <Download
       view="instructors"
-      days={around.days}
+      days={days}
       rows={() => [
         [
           texts.instructor,

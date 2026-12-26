@@ -26,8 +26,8 @@ export function StayReport({ around }: { around: Around }) {
     <Shown reading={useRead('/api/v1/reports/retention', around.asked)}>
       {(report) => (
         <>
-          <Compared days={around.days} before={report.before} />
-          <Sums now={report.total} then={report.before.sum} around={around} />
+          <Compared days={report} before={report.before} />
+          <Sums report={report} around={around} />
           {report.brought.counts.new_clients > 0 && (
             <Note>{texts.broughtClients(count(report.brought.counts.new_clients))}</Note>
           )}
@@ -38,14 +38,16 @@ export function StayReport({ around }: { around: Around }) {
               <ByService lines={report.by_service} around={around} />
             )}
           </Section>
-          <Download view="stay" days={around.days} rows={() => fileOf(report, texts)} />
+          <Download view="stay" days={report} rows={() => fileOf(report, texts)} />
         </>
       )}
     </Shown>
   );
 }
 
-function Sums({ now, then, around }: { now: Sum; then: Sum; around: Around }) {
+function Sums({ report, around }: { report: Retention; around: Around }) {
+  const { total: now, before } = report;
+  const then = before.sum;
   const { count, percent } = useNumbers();
   const compared = (name: OneNumber['name'], of: (sum: Sum) => number): OneNumber => ({
     name,
@@ -76,7 +78,7 @@ function Sums({ now, then, around }: { now: Sum; then: Sum; around: Around }) {
         { ...compared('members_joined', (sum) => sum.members_joined), who: 'members_joined' },
         { ...compared('members_left', (sum) => sum.members_left), who: 'members_left' },
         compared('members_at_end', (sum) => sum.members_at_end),
-        { ...compared('pass_ended', (sum) => sum.passes_ended), who: 'pass_ended' },
+        { name: 'pass_ended', now: count(report.passes_ended), who: 'pass_ended' },
       ]}
     />
   );
@@ -117,7 +119,6 @@ function fileOf(report: Retention, texts: Messages['reportsPage']) {
     sum.members_joined,
     sum.members_left,
     sum.members_at_end,
-    sum.passes_ended,
   ];
   const { names } = texts;
   return [
@@ -134,7 +135,7 @@ function fileOf(report: Retention, texts: Messages['reportsPage']) {
       names.members_at_end,
       names.pass_ended,
     ],
-    all(texts.allTogether, report.total),
+    [...all(texts.allTogether, report.total), report.passes_ended],
     all(texts.theDaysBefore, report.before.sum),
     ...report.by_service.map(({ name, sum }) => [texts.newByService, name, ...visits(sum)]),
   ];

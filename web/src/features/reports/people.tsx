@@ -26,7 +26,12 @@ export function People({ around, who }: { around: Around; who: Behind }) {
     <>
       <Link
         to="/reports"
-        search={tidy({ ...place, who: undefined, service: undefined, instructor: undefined })}
+        search={tidy({
+          ...place,
+          who: undefined,
+          service: undefined,
+          instructor: undefined,
+        })}
       >
         {texts.back}
       </Link>
@@ -34,6 +39,7 @@ export function People({ around, who }: { around: Around; who: Behind }) {
         {texts.who[who]}
       </h2>
       <Note>{span(days)}</Note>
+      {around.missesSome && <Note>{texts.missesSome}</Note>}
       {service !== undefined && <OnlyOf id={service} from="by_service" around={around} />}
       {instructor !== undefined && <OnlyOf id={instructor} from="by_instructor" around={around} />}
       <Lines
@@ -69,10 +75,11 @@ function OnlyOf({
   );
 }
 
+type Person = Schemas['ReportPerson'];
 type Asked = ReadInput<'/api/v1/reports/people'>[0];
 
 /** One page of the list, and below it those that were asked for. */
-function Lines({ asked }: { asked: Asked }) {
+function Lines({ asked, isNext = false }: { asked: Asked; isNext?: boolean }) {
   const texts = useMessages().reportsPage;
   const [isLonger, setIsLonger] = useState(false);
   return (
@@ -83,11 +90,7 @@ function Lines({ asked }: { asked: Asked }) {
         return (
           <>
             {last === undefined && <Note>{texts.nobody}</Note>}
-            <List>
-              {items.map((line) => (
-                <Line key={line.person_id} line={line} />
-              ))}
-            </List>
+            <Names lines={items} isNext={isNext} />
             {next !== undefined && !isLonger && (
               <Button
                 quiet
@@ -100,7 +103,12 @@ function Lines({ asked }: { asked: Asked }) {
             )}
             {next !== undefined && isLonger && (
               <Lines
-                asked={{ ...asked, after_day: next.on_day, after_person_id: next.person_id }}
+                isNext
+                asked={{
+                  ...asked,
+                  after_day: next.on_day,
+                  after_person_id: next.person_id,
+                }}
               />
             )}
           </>
@@ -110,7 +118,26 @@ function Lines({ asked }: { asked: Asked }) {
   );
 }
 
-function Line({ line }: { line: Schemas['ReportPerson'] }) {
+function Names({ lines, isNext }: { lines: readonly Person[]; isNext: boolean }) {
+  const list = useRef<HTMLDivElement>(null);
+  // The button that asked for more is gone, and with it the place of the keyboard.
+  useEffect(() => {
+    if (isNext) {
+      list.current?.querySelector('a')?.focus();
+    }
+  }, [isNext]);
+  return (
+    <div ref={list}>
+      <List>
+        {lines.map((line) => (
+          <Line key={line.person_id} line={line} />
+        ))}
+      </List>
+    </div>
+  );
+}
+
+function Line({ line }: { line: Person }) {
   const texts = useMessages().reportsPage;
   const day = dateText(line.on_day, useLanguage());
   return (

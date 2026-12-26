@@ -7,13 +7,13 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::id::{Id, Studio};
 use openmind_core::report::Days;
+use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::reports::Asked;
 
 use crate::action::{Ask, Refusal, Stop};
 use crate::form::Form;
-use crate::passes::worth::earliest_today;
 
 pub mod attendance;
 pub mod people;
@@ -29,6 +29,7 @@ struct Wanted {
     studios: Vec<Id<Studio>>,
     days: Days,
     today: Date,
+    ahead_ms: i64,
 }
 
 impl Wanted {
@@ -41,21 +42,26 @@ impl Wanted {
         repos: &dyn Repos,
         ask: &Ask<'_>,
     ) -> Result<Self, Stop> {
+        let studios = studios(studio, needed, repos, ask)?;
+        let days_there = studios
+            .iter()
+            .map(|here| (here.zone.day(ask.now), &here.zone));
+        let latest = days_there.clone().map(|(day, _)| day).max();
+        // Nothing has run out while it is still the day before somewhere.
+        let earliest = days_there.min_by_key(|(day, _)| *day);
+        let Some((latest, (today, zone))) = latest.zip(earliest) else {
+            return Err(ProblemCode::NotFound.into());
+        };
         let mut form = Form::default();
+        form.check("from", from <= latest);
         form.check("until", Days::new(from, until).is_some());
         form.finish()?;
-        let today = earliest_today(repos, ask.now)?;
-        let until = if from <= today {
-            until.min(today)
-        } else {
-            until
-        };
-        let days = Days::new(from, until).ok_or_else(|| Refusal::wrong("until"))?;
-        let studios = studios(studio, needed, repos, ask)?;
+        let days = Days::new(from, until.min(latest)).ok_or_else(|| Refusal::wrong("until"))?;
         Ok(Self {
-            studios,
             days,
             today,
+            ahead_ms: zone.ahead_ms(ask.now),
+            studios: studios.iter().map(|here| here.id.clone()).collect(),
         })
     }
 
@@ -65,6 +71,7 @@ impl Wanted {
             days,
             now: ask.now,
             today: self.today,
+            ahead_ms: self.ahead_ms,
         }
     }
 
@@ -75,21 +82,31 @@ impl Wanted {
     }
 }
 
+/// A studio that a report is about, and its clock.
+struct Here {
+    id: Id<Studio>,
+    zone: Zone,
+}
+
 /// Also those that have closed, because what happened there still counts.
 fn studios(
     named: Option<&Id<Studio>>,
     needed: &[Permission],
     repos: &dyn Repos,
     ask: &Ask<'_>,
-) -> Result<Vec<Id<Studio>>, Stop> {
-    let all = repos.places().studios()?.into_iter().map(|row| row.id);
+) -> Result<Vec<Here>, Stop> {
+    let all = repos.places().studios()?.into_iter();
+    let all = all.map(|row| Here {
+        id: row.id,
+        zone: row.time_zone,
+    });
     let mut wanted: Vec<_> = all
-        .filter(|id| named.is_none_or(|named| named == id))
+        .filter(|here| named.is_none_or(|named| *named == here.id))
         .collect();
     if wanted.is_empty() {
         return Err(ProblemCode::NotFound.into());
     }
-    wanted.retain(|id| {
+    wanted.retain(|Here { id, .. }| {
         let may = |permission: &Permission| {
             let need = Need::Can(*permission, Scope::Studio(id.clone()));
             ask.actor.meets(&need).is_ok()

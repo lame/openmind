@@ -1253,11 +1253,20 @@
             },
             "type": "array"
           },
+          "from": {
+            "type": "string"
+          },
           "total": {
             "$ref": "#/components/schemas/AttendanceSum"
+          },
+          "until": {
+            "description": "Not after today, on the clock of the studio.",
+            "type": "string"
           }
         },
         "required": [
+          "from",
+          "until",
           "total",
           "before",
           "by_service",
@@ -15042,6 +15051,8 @@
         "oneOf": [
           {
             "enum": [
+              "class_visits",
+              "private_visits",
               "no_shows",
               "late_cancels",
               "new_clients",
@@ -15053,7 +15064,7 @@
           },
           {
             "const": "visits",
-            "description": "Those who came.",
+            "description": "Those who came to a class or a private session.",
             "type": "string"
           },
           {
@@ -15068,7 +15079,7 @@
           },
           {
             "const": "pass_ended",
-            "description": "Whose last pass ended, and who has none now.",
+            "description": "Whose last pass ended, with nothing that lasted longer.",
             "type": "string"
           }
         ]
@@ -18420,12 +18431,28 @@
             },
             "type": "array"
           },
+          "from": {
+            "type": "string"
+          },
+          "passes_ended": {
+            "description": "Clients whose last pass was over in these days, with no pass or membership that lasted\nlonger. The days before have no such number: it would always be lower, because those\nclients had longer to buy another.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "total": {
             "$ref": "#/components/schemas/RetentionSum"
+          },
+          "until": {
+            "description": "Not after today, on the clock of the studio.",
+            "type": "string"
           }
         },
         "required": [
+          "from",
+          "until",
           "total",
+          "passes_ended",
           "before",
           "by_service",
           "by_instructor",
@@ -18451,13 +18478,7 @@
             "type": "integer"
           },
           "members_left": {
-            "description": "Clients whose membership ended with no other after it.",
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "passes_ended": {
-            "description": "Clients whose last pass was over in these days, and who have had no pass or membership since.",
+            "description": "Clients whose membership ended, and who had no other the day after.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -18467,8 +18488,7 @@
           "first_visits",
           "members_joined",
           "members_left",
-          "members_at_end",
-          "passes_ended"
+          "members_at_end"
         ],
         "type": "object"
       },

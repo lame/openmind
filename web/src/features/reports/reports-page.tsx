@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRead } from '../../api/hooks.ts';
 import { dayIn } from '../../domain/days.ts';
 import { useMessages } from '../../i18n/context.ts';
@@ -58,7 +58,9 @@ function OfStudios({
   studios,
   place,
   onGo,
-}: Facts & { studios: readonly { readonly studio_id: string; readonly name: string }[] }) {
+}: Facts & {
+  studios: readonly { readonly studio_id: string; readonly name: string }[];
+}) {
   const texts = useMessages().reportsPage;
   const me = useMe();
   const { now, timeZone } = usePlatform();
@@ -69,12 +71,24 @@ function OfStudios({
     days,
     asked: { ...days, ...(chosen !== undefined && { studio_id: chosen }) },
     seesNames: can(me, 'people.view', chosen),
+    missesSome:
+      chosen === undefined && !studios.every(({ studio_id }) => can(me, 'people.view', studio_id)),
   };
+  const report = useRef<HTMLDivElement>(null);
+  const listed = useRef(place.who);
+  // Whoever comes back from a list left the link there, and with it the place of the keyboard.
+  useEffect(() => {
+    if (listed.current !== undefined && place.who === undefined) {
+      report.current?.focus();
+    }
+    listed.current = place.who;
+  }, [place.who]);
   if (place.who !== undefined) {
     return <People key={place.who} around={around} who={place.who} />;
   }
   return (
-    <>
+    <div ref={report} role="group" aria-label={texts.title} tabIndex={-1}>
+      {place.studio !== undefined && chosen === undefined && <Note>{texts.otherStudio}</Note>}
       <Row>
         {studios.length > 1 && (
           <Select
@@ -100,7 +114,7 @@ function OfStudios({
         />
       </Row>
       <Report around={around} />
-    </>
+    </div>
   );
 }
 

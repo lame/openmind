@@ -4,10 +4,16 @@ export const reports = both(
   {
     title: 'Reports',
     which: 'Which report',
-    views: { attendance: 'Attendance', stay: 'Clients who stay', instructors: 'Instructors' },
+    views: {
+      attendance: 'Attendance',
+      stay: 'Clients who stay',
+      instructors: 'Instructors',
+    },
     studio: 'Studio',
     allStudios: 'All studios',
     noStudio: 'There is no studio whose reports you may see.',
+    otherStudio:
+      'You may not see the reports of the studio in this link. These are for all the studios you may see.',
     period: 'Days',
     periods: {
       30: 'The last 30 days',
@@ -20,13 +26,16 @@ export const reports = both(
     from: 'From',
     until: 'To',
     show: 'Show',
-    wrongDays: 'Choose a first day that is not after the last one, and at most a year in all.',
+    wrongDays:
+      'Choose a first day that is not after the last one or today, and at most a year in all.',
     span: (from: string, until: string) => `${from} to ${until}`,
     comparedWith: (from: string, until: string) => `Compared with ${from} to ${until}.`,
     before: (value: string) => `Before: ${value}`,
-    none: 'None yet',
+    none: 'None',
     who: {
       visits: 'Who came',
+      class_visits: 'Who came to classes',
+      private_visits: 'Who came to private sessions',
       no_shows: 'Who did not come',
       late_cancels: 'Who cancelled late',
       new_clients: 'Who is new',
@@ -73,7 +82,7 @@ export const reports = both(
       did_not_come_back: 'New clients who did not come again within 30 days.',
       still_open: 'New clients who have not come again, and whose 30 days are not over.',
       members_joined: 'Clients who became a member, and were not one the day before.',
-      members_left: 'Clients whose membership ended, with no other one after it.',
+      members_left: 'Clients whose membership ended, and who had no other one the day after.',
       members_at_end: 'Clients who were a member on the last of these days, on a break or not.',
       pass_ended: 'Clients whose last pass was used up or ran out, and who have had none since.',
     },
@@ -99,7 +108,11 @@ export const reports = both(
     broughtClients: (clients: string) =>
       `${clients} of the new clients had their first visit in the system you used before. They count above, and in no line below.`,
     download: 'Download as a file',
-    fileNames: { attendance: 'attendance', stay: 'clients-who-stay', instructors: 'instructors' },
+    fileNames: {
+      attendance: 'attendance',
+      stay: 'clients-who-stay',
+      instructors: 'instructors',
+    },
     part: 'Part',
     name: 'Name',
     allTogether: 'All together',
@@ -107,6 +120,8 @@ export const reports = both(
     percent: (name: string) => `${name}, in percent`,
     back: 'Back to the report',
     onlyOf: (name: string) => `Only ${name}`,
+    missesSome:
+      'You may not see the clients of every studio, so there can be fewer here than in the report.',
     nobody: 'Nobody.',
     times: (times: number) => (times === 1 ? 'once' : `${times} times`),
     lastOn: (day: string) => `last on ${day}`,
@@ -124,6 +139,8 @@ export const reports = both(
     studio: 'Estudio',
     allStudios: 'Todos los estudios',
     noStudio: 'No hay ningún estudio cuyos informes puedas ver.',
+    otherStudio:
+      'No puedes ver los informes del estudio de este enlace. Estos son de todos los estudios que puedes ver.',
     period: 'Días',
     periods: {
       30: 'Los últimos 30 días',
@@ -136,14 +153,17 @@ export const reports = both(
     from: 'Desde',
     until: 'Hasta',
     show: 'Mostrar',
-    wrongDays: 'Elige un primer día que no sea posterior al último, y como máximo un año en total.',
+    wrongDays:
+      'Elige un primer día que no sea posterior al último ni a hoy, y como máximo un año en total.',
     span: (from: string, until: string) => `Del ${from} al ${until}`,
     comparedWith: (from: string, until: string) =>
       `Comparado con los días del ${from} al ${until}.`,
     before: (value: string) => `Antes: ${value}`,
-    none: 'Todavía nada',
+    none: 'Nada',
     who: {
       visits: 'Quién vino',
+      class_visits: 'Quién vino a clases',
+      private_visits: 'Quién vino a sesiones privadas',
       no_shows: 'Quién no vino',
       late_cancels: 'Quién canceló tarde',
       new_clients: 'Quién es nuevo',
@@ -190,7 +210,7 @@ export const reports = both(
       did_not_come_back: 'Clientes nuevos que no volvieron en 30 días.',
       still_open: 'Clientes nuevos que no han vuelto y cuyos 30 días no han pasado.',
       members_joined: 'Clientes que se hicieron miembros y no lo eran el día anterior.',
-      members_left: 'Clientes cuya membresía terminó, sin otra después.',
+      members_left: 'Clientes cuya membresía terminó y que no tenían otra al día siguiente.',
       members_at_end: 'Clientes que eran miembros el último de estos días, en pausa o no.',
       pass_ended:
         'Clientes cuyo último pase se agotó o venció, y que no han tenido otro desde entonces.',
@@ -229,6 +249,8 @@ export const reports = both(
     percent: (name: string) => `${name}, en porcentaje`,
     back: 'Volver al informe',
     onlyOf: (name: string) => `Solo ${name}`,
+    missesSome:
+      'No puedes ver los clientes de todos los estudios, así que aquí puede haber menos que en el informe.',
     nobody: 'Nadie.',
     times: (times: number) => (times === 1 ? 'una vez' : `${times} veces`),
     lastOn: (day: string) => `la última, el ${day}`,

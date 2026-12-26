@@ -46,7 +46,6 @@ fn sum(
         members_joined: members.joined,
         members_left: members.left,
         members_at_end: members.at_end,
-        passes_ended: repos.reports().without_a_pass(asked)?,
     })
 }
 
@@ -64,8 +63,8 @@ impl Query for GetRetention {
     fn example() -> Self {
         Self {
             studio_id: None,
-            from: Date::constant(2027, 1, 1),
-            until: Date::constant(2027, 1, 31),
+            from: Date::constant(2026, 1, 1),
+            until: Date::constant(2026, 1, 31),
         }
     }
 
@@ -92,7 +91,10 @@ impl Query for GetRetention {
             }
         }
         Ok(RetentionReport {
+            from: wanted.days.from(),
+            until: wanted.days.until(),
             total: sum(&rows, now, repos)?,
+            passes_ended: repos.reports().without_a_pass(now)?,
             before: RetentionBefore {
                 from: before.from(),
                 until: before.until(),

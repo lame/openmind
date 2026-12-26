@@ -12,7 +12,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests |
 | Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, appointment_bills, booking_rules, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
-| Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes, pass_ends |
+| Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
 | Money | orders, order_lines, payments, refunds, refund_parts, balance_lines, balance_reads, payouts, payment_customers, payment_methods, gift_cards, credit_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, book_checks, cash_counts, cash_banked, expenses, pay_agreements, pay_statements, pay_lines |
 | Messages | consents, suppressions, message_wishes, templates, campaigns, campaign_people, messages, threads, thread_posts |
@@ -98,19 +98,19 @@ Backups made earlier keep the details until they expire. The screen tells the pe
 
 Reports are counted from the bookings, passes and memberships each time someone asks. No sums are kept, so a correction shows at once, and nothing has to be rebuilt.
 
-This was measured before it was chosen, in SQLite on a machine with 4 cores. For a studio with 63,000 bookings in two years, a year of attendance takes 9 ms and a year of new clients 17 ms. For 20 studios with 1.3 million bookings together, 221 ms and 379 ms. A report covers at most a year. If a company outgrows that, sums by day can be kept without changing what the reports answer.
+This was measured in SQLite on a machine with 4 cores. For a studio with 63,000 bookings in two years, a year of attendance takes 19 ms, a year of new clients 43 ms and the passes that ended 0.2 seconds, also with 2 million visits brought over from the system used before. For 20 studios with 1.3 million bookings and 117,000 passes together, it is 0.5, 1 and 3.5 seconds. Bookings wait for that long, so a company of that size needs sums by day. They can be kept without changing what the reports answer. A report covers at most a year.
 
-One thing is kept: `pass_ends` says when a pass was over, because the last day of some passes only follows from their first visit.
+When a pass was over is counted too, because the last day of some passes only follows from their first visit. For that, this one statement reads from `terms_json` how long a pass lasts. If that value gets a new shape, the statement changes with it.
 
 What each number means:
 
-- **A visit** is a booking marked as attended. In a studio that marks nobody, whoever booked counts as there a day after the session. Until then the booking counts as not marked.
-- **Only sessions that are over count.** Classes that were called off are counted on their own. Private sessions have no share of places used.
+- **A visit** is a booking marked as attended. In a studio that marks nobody, whoever booked counts as there a day after the session. Until then the booking counts as not marked. Days that are still to come are left out, and the answer says which days it is about.
+- **Only sessions that are over count.** Classes that were called off are counted on their own. Private sessions have no share of places used. When a client cancels one late, it is called off, and still counts as a late cancel.
 - **A new client** had the first visit ever, at any studio of the company or in the system used before, in these days. They **came back** if they had a visit on a later day, at most 30 days after. Those who still have time to are left out of the share.
 - **A member who joined** was none the day before, in the studios that are looked at. One who **left** has none the day after.
-- **A pass ended for good** if it was the client's last, and they have had neither a pass nor a membership since. Single visits do not count as passes.
+- **A pass ended for good** if no other pass or membership of the client lasted longer. Single visits do not count as passes. It counts for the studio of its last visit. One that was never used counts for the studio that sold it, brought it over, or is the client's own. It is not held against earlier days, because those clients had longer to buy another.
 - **Held against:** the same days as many months earlier if the first day is the first of a month, so a month is held against the month before. Otherwise as many days right before.
-- **Imported visits** decide who is new and who came back. They are in no number about sessions, because the old class is not here. The page says how many there were.
+- **Imported visits** decide who is new and who came back. They are in no number about sessions, because the old class is not here. One whose outcome the old system did not say counts as a visit. The page says how many there were.
 
 Each number has one sentence of explanation on the page. A made-up year is counted a second time by a test, with nothing but lists, and both must agree.
 

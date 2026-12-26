@@ -81,8 +81,8 @@ impl Query for GetAttendance {
     fn example() -> Self {
         Self {
             studio_id: None,
-            from: Date::constant(2027, 1, 1),
-            until: Date::constant(2027, 1, 31),
+            from: Date::constant(2026, 1, 1),
+            until: Date::constant(2026, 1, 31),
         }
     }
 
@@ -102,6 +102,8 @@ impl Query for GetAttendance {
         let by_time = ways.time.into_iter();
         let by_month = ways.month.into_iter();
         Ok(AttendanceReport {
+            from: wanted.days.from(),
+            until: wanted.days.until(),
             total: total(&rows),
             before: AttendanceBefore {
                 from: before.from(),
