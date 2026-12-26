@@ -154,7 +154,7 @@ pub struct VersionInfo {
     pub goals: u32,
 }
 
-/// How long a test will take. What is left out is taken from an earlier test of the same part.
+/// How long a test will take while its shares stay. One whose shares move can take longer. What is left out is taken from an earlier test of the same part.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ForeseeExperiment {
@@ -174,6 +174,8 @@ pub struct ExperimentOutlook {
     /// What it was worked out with. Missing when nobody said it and no earlier test knows.
     pub visitors_a_week: Option<u32>,
     pub rate_bps: Option<u16>,
+    /// Whether an earlier test of the same part filled in one of them.
+    pub is_from_earlier: bool,
     /// The smallest change of the rate that would be found, as a part of it.
     pub lift_bps: u16,
     /// Missing when a number is, or when it would never show.
@@ -228,6 +230,10 @@ pub struct ChosenVersion {
 #[serde(deny_unknown_fields)]
 pub struct NoteVersionSeen {
     pub experiment_id: Id<Experiment>,
+    /// The one that was shown. The shares may have moved since it was chosen, so without it a
+    /// visitor can be counted for another one.
+    #[serde(default)]
+    pub version_id: Option<Id<ExperimentVersion>>,
     /// A random id that the site made for this browser, of 16 to 64 letters, digits and dashes.
     pub visitor: String,
 }

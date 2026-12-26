@@ -50,7 +50,7 @@ fn chance(chance: Chance) -> VersionChance {
 }
 
 /// How long it has run, or ran. Missing before the first start.
-pub(super) fn days_of(row: &ExperimentRow, ask: &Ask<'_>) -> Option<u16> {
+fn days_of(row: &ExperimentRow, ask: &Ask<'_>) -> Option<u16> {
     let ended = row.ended_at.unwrap_or(ask.now);
     let days = ended.duration_since(row.started_at?).as_hours() / 24;
     Some(u16::try_from(days).unwrap_or(u16::MAX))

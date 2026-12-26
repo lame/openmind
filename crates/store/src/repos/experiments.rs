@@ -286,6 +286,17 @@ impl<S: Sql> ExperimentRepo for SqlRepos<'_, S> {
         self.count(version, when, (0, 1))
     }
 
+    fn days_seen(&self, experiment: &Id<Experiment>) -> Result<u32, DbFault> {
+        let found = self.0.rows(
+            "SELECT count(DISTINCT on_day) AS days
+             FROM experiment_versions JOIN experiment_days USING (experiment_version_id)
+             WHERE experiment_id = ? AND seen > 0",
+            &[experiment.as_str().into()],
+            |row| number(row, "days"),
+        )?;
+        Ok(first(found).unwrap_or(0))
+    }
+
     fn forget_units(&self, experiment: &Id<Experiment>) -> Result<(), DbFault> {
         self.0.run(
             "DELETE FROM experiment_units WHERE experiment_id = ?",

@@ -9,7 +9,7 @@ import { Failed, Form } from './form.tsx';
 type Wrong = readonly Schemas['FieldProblem'][];
 
 /** The same as the server would say it. */
-const wrongIn = (fields: Wrong): Failure => ({
+export const wrongIn = (fields: Wrong): Failure => ({
   type: 'problem',
   problem: {
     code: 'wrong_fields',

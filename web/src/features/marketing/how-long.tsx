@@ -4,9 +4,10 @@ import { useRead } from '../../api/hooks.ts';
 import { toBps } from '../../domain/percent.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
-import { Form, TextField } from '../../parts/form.tsx';
+import { wrongIn } from '../../parts/act.tsx';
+import { Failed, Form, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
-import { Button } from '../../ui/page.tsx';
+import { Button, Note } from '../../ui/page.tsx';
 
 type Outlook = Schemas['ExperimentOutlook'];
 /** What someone knows better than an earlier test. */
@@ -16,12 +17,22 @@ interface Said {
 }
 
 const PATH = '/api/v1/marketing/experiments/foresee';
-/** More than any studio has, and still a number that the server can read. */
-const MOST = 1_000_000;
+/** After that the number of weeks says nothing any more. */
+const TWO_YEARS = 104;
+
+/** The names of the fields that hold what can't be. An empty one is no fault. */
+function misfits(typed: Typed): readonly string[] {
+  const visitors = typed.text('visitors_a_week');
+  const rate = Number(typed.text('rate'));
+  return [
+    ...(/^\d{0,7}$/.test(visitors) ? [] : ['visitors_a_week']),
+    ...(rate >= 0 && rate <= 100 ? [] : ['rate']),
+  ];
+}
 
 const readSaid = (typed: Typed): Said => ({
   ...(typed.text('visitors_a_week') !== '' && {
-    visitors_a_week: Math.min(Math.max(typed.number('visitors_a_week'), 0), MOST),
+    visitors_a_week: typed.number('visitors_a_week'),
   }),
   ...(typed.text('rate') !== '' && { rate_bps: toBps(typed.text('rate')) }),
 });
@@ -36,16 +47,28 @@ export function HowLong({ test, close }: { test: Schemas['ExperimentInfo']; clos
   const messages = useMessages();
   const texts = messages.testsPage;
   const [said, setSaid] = useState<Said>({});
-  const answer = useAsked(test, said);
+  const [wrong, setWrong] = useState<readonly string[]>([]);
+  const { outcome } = useAsked(test, said);
+  const answer = outcome?.type === 'ok' ? outcome.value : undefined;
   return (
     <Shown reading={useAsked(test, {})}>
-      {({ visitors_a_week, rate_bps }) => (
+      {({ visitors_a_week, rate_bps, is_from_earlier }) => (
         <>
           <Form
-            acting={{ busy: false, failure: undefined }}
+            acting={{
+              busy: false,
+              failure:
+                wrong.length === 0
+                  ? undefined
+                  : wrongIn(wrong.map((field) => ({ field, code: 'wrong_form' }))),
+            }}
             submit={texts.reckon}
             onSend={(typed) => {
-              setSaid(readSaid(typed));
+              const found = misfits(typed);
+              setWrong(found);
+              if (found.length === 0) {
+                setSaid(readSaid(typed));
+              }
             }}
             more={
               <Button quiet onPress={close}>
@@ -53,6 +76,7 @@ export function HowLong({ test, close }: { test: Schemas['ExperimentInfo']; clos
               </Button>
             }
           >
+            {is_from_earlier && <Note>{texts.fromEarlier}</Note>}
             <TextField
               name="visitors_a_week"
               type="number"
@@ -68,16 +92,36 @@ export function HowLong({ test, close }: { test: Schemas['ExperimentInfo']; clos
               value={typeof rate_bps === 'number' ? rate_bps / 100 : undefined}
             />
           </Form>
-          <Shown reading={answer}>{(outlook) => <Answer outlook={outlook} />}</Shown>
+          <Answer outlook={wrong.length === 0 ? answer : undefined} moves={test.moves} />
+          <Failed failure={outcome?.type === 'ok' ? undefined : outcome} />
         </>
       )}
     </Shown>
   );
 }
 
-function Answer({ outlook: { days, is_worth_it } }: { outlook: Outlook }) {
+/** It stays while its words change, so a screen reader says the new ones. */
+function Answer({ outlook, moves }: { outlook: Outlook | undefined; moves: boolean }) {
   const texts = useMessages().testsPage;
-  const weeks = Math.ceil((days ?? 0) / 7);
-  const says = is_worth_it ? texts.takes(weeks) : texts.takesTooLong(weeks);
-  return <p role="status">{typeof days === 'number' ? says : texts.cannotTell}</p>;
+  const says = useAnswer(outlook);
+  const isTime = typeof outlook?.days === 'number';
+  return (
+    <p role="status">{[says, isTime && moves && texts.movesTake].filter(Boolean).join(' ')}</p>
+  );
+}
+
+function useAnswer(outlook: Outlook | undefined): string | undefined {
+  const texts = useMessages().testsPage;
+  if (outlook === undefined) {
+    return undefined;
+  }
+  const { days, visitors_a_week, rate_bps, is_worth_it } = outlook;
+  if (typeof days !== 'number') {
+    return visitors_a_week === 0 || rate_bps === 0 ? texts.neverShows : texts.cannotTell;
+  }
+  const weeks = Math.ceil(days / 7);
+  if (is_worth_it) {
+    return texts.takes(weeks);
+  }
+  return texts.takesTooLong(weeks > TWO_YEARS ? texts.overTwoYears : texts.aboutWeeks(weeks));
 }

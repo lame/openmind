@@ -2489,7 +2489,7 @@ export interface paths {
         };
         /**
          * How long an A/B test will take
-         * @description Says how many days a test needs to find a change of a fifth, from the visitors a week and how many of them reach the goal. Advise against one that is not worth it.
+         * @description Says how many days a test needs to find a change of a fifth, from the visitors a week and how many of them reach the goal. A test whose shares move can take longer. Advise against one that is not worth it.
          */
         readonly get: operations["foresee_experiment"];
         readonly put?: never;
@@ -4729,7 +4729,7 @@ export interface paths {
         };
         /**
          * Which version to show
-         * @description The version of a part of the site that this visitor sees, always the same one. Nothing is chosen where no test was made; the page then shows what it has.
+         * @description The version of a part of the site that this visitor sees. Once it was seen, always the same one. Nothing is chosen where no test was made; the page then shows what it has.
          */
         readonly get: operations["choose_version"];
         readonly put?: never;
@@ -4771,7 +4771,7 @@ export interface paths {
         readonly put?: never;
         /**
          * A tested part was seen
-         * @description Counts a visitor once, when the tested part was on their screen.
+         * @description Counts a visitor once, when the tested part was on their screen. Say which version was shown.
          */
         readonly post: operations["note_version_seen"];
         readonly delete?: never;
@@ -7278,6 +7278,8 @@ export interface components {
              * @description Missing when a number is, or when it would never show.
              */
             readonly days?: number | null;
+            /** @description Whether an earlier test of the same part filled in one of them. */
+            readonly is_from_earlier: boolean;
             /** @description Whether it ends within three months. Longer than that it is not worth it. */
             readonly is_worth_it: boolean;
             /**
@@ -8099,6 +8101,12 @@ export interface components {
         /** @description A visitor had the tested part on their screen. */
         readonly NoteVersionSeen: {
             readonly experiment_id: string;
+            /**
+             * @description The one that was shown. The shares may have moved since it was chosen, so without it a
+             *     visitor can be counted for another one.
+             * @default null
+             */
+            readonly version_id: string | null;
             /** @description A random id that the site made for this browser, of 16 to 64 letters, digits and dashes. */
             readonly visitor: string;
         };
@@ -19924,6 +19932,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "experiment_id": "exp_00000000010000000000000000",
+                 *       "version_id": "exv_00000000010000000000000000",
                  *       "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
                  *     }
                  */

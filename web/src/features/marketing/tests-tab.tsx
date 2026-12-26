@@ -247,6 +247,9 @@ function withoutFront(
   return verdict?.says === 'no_real_difference' ? texts.noDifference : undefined;
 }
 
+/** Where the shares move, or will. */
+const MOVING: readonly Test['state'][] = ['draft', 'running'];
+
 function Facts({ test }: { test: Test }) {
   const texts = useMessages().testsPage;
   const language = useLanguage();
@@ -258,7 +261,7 @@ function Facts({ test }: { test: Test }) {
       <strong>{test.name}</strong>
       <Note>{[texts.states[test.state], test.slot, texts.goals[test.goal]].join(' · ')}</Note>
       {said !== undefined && <p>{said}</p>}
-      {test.moves && <Note>{texts.moving}</Note>}
+      {test.moves && MOVING.includes(test.state) && <Note>{texts.moving}</Note>}
       <WordsOf test={test} />
       <Table
         heads={[texts.version, texts.shareShort, texts.seen, texts.reached, texts.rate]}

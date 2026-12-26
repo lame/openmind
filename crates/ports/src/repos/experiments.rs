@@ -95,6 +95,8 @@ pub trait ExperimentRepo {
         version: &Id<ExperimentVersion>,
         when: Moment,
     ) -> Result<(), DbFault>;
+    /// The days on which anyone saw it. A pause has none.
+    fn days_seen(&self, experiment: &Id<Experiment>) -> Result<u32, DbFault>;
     /// The daily counts stay.
     fn forget_units(&self, experiment: &Id<Experiment>) -> Result<(), DbFault>;
 }
