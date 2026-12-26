@@ -16,9 +16,9 @@ impl<S: Sql> EventRepo for SqlRepos<'_, S> {
         let (subject_kind, subject) = event.subject();
         let (actor_kind, actor_id) = match by {
             Actor::Visitor => ("visitor", None),
-            Actor::Job => ("job", None),
             Actor::Person { id, .. } => ("person", Some(id.as_str())),
             Actor::Agent { grant, .. } => ("agent", Some(grant.as_str())),
+            Actor::Job(name) => ("job", Some(name.as_str())),
         };
         self.0.run(
             "INSERT INTO events (kind, subject_kind, subject_id, actor_kind, actor_id, event_json, at)

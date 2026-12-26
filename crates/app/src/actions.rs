@@ -2,10 +2,20 @@
 //! the agent tools all come from it.
 
 use openmind_contract::company::ChangeCompany;
+use openmind_contract::experiments::{
+    CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, NoteGoalReached,
+    NoteVersionSeen, PauseExperiment, StartExperiment,
+};
 use openmind_contract::instructors::{ListStaff, SetInstructor};
 use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
     RenameClientLevel,
+};
+use openmind_contract::links::{ChangeShortLink, CreateShortLink};
+use openmind_contract::marketing::{
+    ApprovePost, ArchiveChannel, ArchiveIdea, ArchiveMarketingPlan, AskApproval, CancelPost,
+    ChangeChannel, ChangeIdea, ChangeMarketingPlan, ChangePost, CreateChannel, CreateIdea,
+    CreateMarketingPlan, CreatePosts, MarkPosted, MovePost, SendPostBack, SetPostingTimes,
 };
 use openmind_contract::me::{EndSession, SignOut, UpdateMe};
 use openmind_contract::outside::{
@@ -40,6 +50,13 @@ use crate::action::{Ask, Command, Facts, Query, SessionChange};
 use crate::company::GetInstance;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
+use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
+use crate::marketing::channels::{ListChannels, ListNetworks};
+use crate::marketing::choosing::ChooseVersion;
+use crate::marketing::experiments::ListExperiments;
+use crate::marketing::ideas::ListIdeas;
+use crate::marketing::links::ListShortLinks;
+use crate::marketing::plans::ListMarketingPlans;
 use crate::me::{GetMe, ListSessions};
 use crate::places::{ListPlaces, ListStudios};
 use crate::run;
@@ -60,6 +77,7 @@ pub fn visit(visitor: &mut impl Visit) {
     roles(visitor);
     offer(visitor);
     people(visitor);
+    visit_marketing(visitor);
     schedule(visitor);
 }
 
@@ -129,6 +147,46 @@ fn offer(visitor: &mut impl Visit) {
     visitor.command::<CreateService>();
     visitor.command::<ChangeService>();
     visitor.command::<ArchiveService>();
+}
+
+fn visit_marketing(visitor: &mut impl Visit) {
+    visitor.query::<GetMarketingCalendar>();
+    visitor.query::<ListNetworks>();
+    visitor.query::<ListChannels>();
+    visitor.command::<CreateChannel>();
+    visitor.command::<ChangeChannel>();
+    visitor.command::<SetPostingTimes>();
+    visitor.command::<ArchiveChannel>();
+    visitor.query::<ListMarketingPlans>();
+    visitor.command::<CreateMarketingPlan>();
+    visitor.command::<ChangeMarketingPlan>();
+    visitor.command::<ArchiveMarketingPlan>();
+    visitor.query::<ListIdeas>();
+    visitor.command::<CreateIdea>();
+    visitor.command::<ChangeIdea>();
+    visitor.command::<ArchiveIdea>();
+    visitor.query::<ListPosts>();
+    visitor.command::<CreatePosts>();
+    visitor.command::<ChangePost>();
+    visitor.command::<AskApproval>();
+    visitor.command::<ApprovePost>();
+    visitor.command::<SendPostBack>();
+    visitor.command::<MovePost>();
+    visitor.command::<CancelPost>();
+    visitor.command::<MarkPosted>();
+    visitor.query::<ListShortLinks>();
+    visitor.command::<CreateShortLink>();
+    visitor.command::<ChangeShortLink>();
+    visitor.query::<ListExperiments>();
+    visitor.command::<CreateExperiment>();
+    visitor.command::<ChangeExperiment>();
+    visitor.command::<StartExperiment>();
+    visitor.command::<PauseExperiment>();
+    visitor.command::<DecideExperiment>();
+    visitor.command::<CancelExperiment>();
+    visitor.query::<ChooseVersion>();
+    visitor.command::<NoteVersionSeen>();
+    visitor.command::<NoteGoalReached>();
 }
 
 fn people(visitor: &mut impl Visit) {

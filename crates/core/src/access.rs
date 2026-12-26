@@ -63,8 +63,24 @@ pub enum Actor {
         grant: Id<ApiGrant>,
         scopes: Vec<ApiScope>,
     },
-    /// Our own timed work. It runs no command, so it meets no need but that of the public.
-    Job,
+    /// Openmind itself, when a time has come. It runs no commands.
+    Job(OwnWork),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OwnWork {
+    RemindToPost,
+    /// What `openmind_app::jobs` runs.
+    TimedJobs,
+}
+
+impl OwnWork {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::RemindToPost => "remind_to_post",
+            Self::TimedJobs => "timed_jobs",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -119,7 +135,7 @@ impl Actor {
     fn when(&self, fits: impl Fn(&Id<Person>, &[RoleAt]) -> bool) -> Result<(), Denied> {
         match self {
             Self::Visitor => Err(Denied::SignIn),
-            Self::Job => Err(Denied::NotAllowed),
+            Self::Job(_) => Err(Denied::NotAllowed),
             Self::Person { id, roles, .. }
             | Self::Agent {
                 person: id, roles, ..
@@ -144,7 +160,7 @@ impl Actor {
     fn is_at_least(&self, least: Strength, denied: Denied) -> Result<(), Denied> {
         match self {
             Self::Visitor => Err(Denied::SignIn),
-            Self::Agent { .. } | Self::Job => Err(Denied::PersonOnly),
+            Self::Agent { .. } | Self::Job(_) => Err(Denied::PersonOnly),
             Self::Person { strength, .. } if *strength >= least => Ok(()),
             Self::Person { .. } => Err(denied),
         }
@@ -253,6 +269,14 @@ mod tests {
             agent.meets(&Need::Strong(Box::new(edit(Scope::Company)))),
             Err(Denied::PersonOnly)
         );
+    }
+
+    #[test]
+    fn a_job_meets_no_need_but_a_public_one() {
+        let job = Actor::Job(OwnWork::RemindToPost);
+        assert_eq!(job.meets(&Need::Public), Ok(()));
+        assert_eq!(job.meets(&Need::SignedIn), Err(Denied::NotAllowed));
+        assert_eq!(job.meets(&edit(Scope::Company)), Err(Denied::NotAllowed));
     }
 
     #[test]

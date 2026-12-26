@@ -39,10 +39,14 @@ pub enum Permission {
     PeopleView,
     #[serde(rename = "people.edit")]
     PeopleEdit,
+    #[serde(rename = "marketing.edit")]
+    MarketingEdit,
+    #[serde(rename = "marketing.approve")]
+    MarketingApprove,
 }
 
 impl Permission {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::CompanyEdit,
         Self::ConnectionsEdit,
         Self::RolesEdit,
@@ -51,6 +55,8 @@ impl Permission {
         Self::OfferEdit,
         Self::PeopleView,
         Self::PeopleEdit,
+        Self::MarketingEdit,
+        Self::MarketingApprove,
     ];
 
     /// Only for owners and admins, because whoever holds it could soon hold all the others.
@@ -61,7 +67,9 @@ impl Permission {
             | Self::ScheduleEdit
             | Self::OfferEdit
             | Self::PeopleView
-            | Self::PeopleEdit => false,
+            | Self::PeopleEdit
+            | Self::MarketingEdit
+            | Self::MarketingApprove => false,
         }
     }
 }
@@ -84,7 +92,10 @@ impl Role {
                 self.is_administrator()
             }
             Permission::ScheduleView => !matches!(self, Self::Bookkeeper),
-            Permission::ScheduleEdit | Permission::OfferEdit => {
+            Permission::MarketingEdit => {
+                self.is_administrator() || matches!(self, Self::Manager | Self::Marketer)
+            }
+            Permission::ScheduleEdit | Permission::OfferEdit | Permission::MarketingApprove => {
                 self.is_administrator() || self == Self::Manager
             }
             Permission::PeopleView | Permission::PeopleEdit => {

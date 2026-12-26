@@ -3,9 +3,11 @@
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_ports::effects::EffectRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
+use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::levels::LevelRepo;
+use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
@@ -20,12 +22,16 @@ mod company;
 mod directory;
 mod effects;
 mod events;
+mod experiments;
 mod factors;
 mod jobs;
 mod levels;
+mod links;
+mod marketing;
 mod outside;
 mod people;
 mod places;
+mod posts;
 mod receipts;
 mod schedule;
 mod services;
@@ -78,16 +84,28 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn events(&self) -> &dyn EventRepo {
         self
     }
+    fn experiments(&self) -> &dyn ExperimentRepo {
+        self
+    }
     fn factors(&self) -> &dyn FactorRepo {
         self
     }
     fn levels(&self) -> &dyn LevelRepo {
         self
     }
+    fn links(&self) -> &dyn LinkRepo {
+        self
+    }
+    fn marketing(&self) -> &dyn MarketingRepo {
+        self
+    }
     fn outside(&self) -> &dyn OutsideRepo {
         self
     }
     fn people(&self) -> &dyn PeopleRepo {
+        self
+    }
+    fn posts(&self) -> &dyn PostRepo {
         self
     }
     fn receipts(&self) -> &dyn ReceiptRepo {

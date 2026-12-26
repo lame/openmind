@@ -8,6 +8,7 @@ use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::effects::{self, Outside};
 use openmind_app::jobs;
+use openmind_app::marketing::links::FOLDER;
 use openmind_app::sign_in::{Caller, caller};
 use openmind_contract::problem::ProblemCode;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
@@ -67,6 +68,9 @@ impl DurableObject for CompanyStore {
         };
         if request.path() == "/api/health" {
             return Response::ok("ok");
+        }
+        if let Some(code) = request.path().strip_prefix(FOLDER) {
+            return routes::follow(store, code, &request);
         }
         match &self.secrets {
             Some(secrets) => self.answer(store, secrets, request).await,

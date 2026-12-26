@@ -307,7 +307,7 @@ fn chosen(command: &GiveRole, repos: &dyn Repos) -> Result<RoleAt, Stop> {
 /// Refuses unless who asks may give this role, which is also what taking it away needs.
 fn check_may_give(role: &RoleAt, ask: &Ask<'_>) -> Result<(), Refusal> {
     let own: &[RoleAt] = match ask.actor {
-        Actor::Visitor | Actor::Job => &[],
+        Actor::Visitor | Actor::Job(_) => &[],
         Actor::Person { roles, .. } | Actor::Agent { roles, .. } => roles,
     };
     may_give(own, role).map_err(|cannot| match cannot {

@@ -5,6 +5,7 @@ use openmind_contract::schedule::{
     CancelSession, ChangeSeries, ChangeSession, CreateSeries, CreateSession, EndSeries, ListSeries,
     OfficeSession, Plan, Repeats, SeriesCreated, SeriesList,
 };
+use openmind_core::access::OwnWork;
 use openmind_core::id::{Series, Studio as StudioKind};
 use openmind_core::schedule::{Day, SessionState};
 
@@ -63,7 +64,7 @@ impl Classes {
         let studio = &self.office.studio;
         let ask = Ask {
             now: self.office.now,
-            ..studio.ask(&Actor::Job)
+            ..studio.ask(&Actor::Job(OwnWork::TimedJobs))
         };
         run_due(&studio.store, &ask).unwrap()
     }

@@ -10,6 +10,7 @@ mod form;
 pub mod instructors;
 pub mod jobs;
 pub mod levels;
+pub mod marketing;
 pub mod mcp;
 pub mod me;
 pub mod people;

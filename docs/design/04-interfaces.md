@@ -274,6 +274,8 @@ pub enum Effect {
     IngestVideo(Id<Video>), RemoveVideo(Id<Video>),
     OpenLiveRoom(Id<LiveRoom>), CloseLiveRoom(Id<LiveRoom>), ForgetLiveRoom(Id<LiveRoom>),
     AdmitToRoom { room: Id<LiveRoom>, person: Id<Person> },
+    ForgetVisitors(Id<Experiment>),
+    RemindToPost { post: Id<SocialPost>, at: Timestamp },
     PublishPost(Id<SocialPost>), ReplyToComment(Id<SocialReply>), RefreshFeed(Id<SocialFeed>),
     CallWebhook { target: Id<WebhookTarget>, seq: u64 }, RebuildSite(Id<Site>),
     ForgetOutside { connection: Id<Connection>, person: Id<Person> },
