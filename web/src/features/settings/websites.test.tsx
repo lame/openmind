@@ -1,0 +1,116 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import type { Schemas } from '../../api/client.ts';
+import { ana, open, press, type } from '../../testing/screen.tsx';
+
+afterEach(cleanup);
+
+const site: Schemas['SiteInfo'] = {
+  site_id: 'sit_1',
+  studio_id: null,
+  name: 'Our website',
+  origins: [{ origin: 'https://www.example.com', keeps_sign_in: false }],
+  returns: [],
+  allows: { sign_in: true, payment: true },
+  version: 3,
+};
+const studios = [
+  { studio_id: 'stu_1', name: 'Harbour' },
+  { studio_id: 'stu_2', name: 'Hill' },
+];
+const CREATE = '/api/v1/sites/create';
+const office = {
+  '/api/v1/me': { ...ana, permissions: [{ permission: 'company.edit', studio_id: null }] },
+  '/api/v1/studios': { items: studios },
+  '/api/v1/sites': { items: [] },
+  [CREATE]: { site_id: 'sit_1' },
+};
+const LINK =
+  '/settings/websites?name=New%20site&origin=https%3A%2F%2Fwww.example.com&sign_in=1&payment=0';
+
+it('adds a website with its addresses', async () => {
+  const sent = open('/settings/websites', office);
+  expect(await screen.findByText('No website stands here yet.')).toBeTruthy();
+  await press('Add a website');
+  await type('Name', 'Our website');
+  await type('Addresses of the website', 'https://www.example.com/\nhttps://example.com');
+  fireEvent.change(await screen.findByLabelText('For which studio'), {
+    target: { value: 'stu_2' },
+  });
+  fireEvent.submit((await screen.findByRole('dialog')).querySelector('form') ?? document.body);
+  await waitFor(() => {
+    expect(sent.at(-1)).toMatchObject({
+      path: CREATE,
+      input: {
+        studio_id: 'stu_2',
+        name: 'Our website',
+        origins: ['https://www.example.com', 'https://example.com'],
+        returns: [],
+        allows: { sign_in: true, payment: true },
+      },
+    });
+  });
+});
+
+it('fills in what a link asks for, and adds nothing by itself', async () => {
+  const sent = open(LINK, office);
+  expect(await screen.findByText(/Nothing has been added yet/)).toBeTruthy();
+  expect(sent).toEqual([]);
+  expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('New site');
+  const [add] = await screen.findAllByRole('button', { name: 'Add a website' });
+  fireEvent.submit(add?.closest('form') ?? document.body);
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({
+      studio_id: null,
+      origins: ['https://www.example.com'],
+      allows: { sign_in: true, payment: false },
+    });
+  });
+  await waitFor(() => {
+    expect(screen.queryByText(/Nothing has been added yet/)).toBeNull();
+  });
+});
+
+it('says so when what a link asks for is there already, or not wanted', async () => {
+  open(LINK, { ...office, '/api/v1/sites': { items: [site] } });
+  expect(await screen.findByText(/stands here already, under "Our website"/)).toBeTruthy();
+  cleanup();
+  const sent = open(LINK, office);
+  await press('Do not add it');
+  await waitFor(() => {
+    expect(screen.queryByText(/Someone asks you/)).toBeNull();
+  });
+  expect(sent).toEqual([]);
+});
+
+it('says what visitors may do, changes it and removes it', async () => {
+  const sent = open('/settings/websites', {
+    ...office,
+    '/api/v1/sites': { items: [site] },
+    '/api/v1/sites/change': {},
+    '/api/v1/sites/remove': {},
+  });
+  expect(await screen.findByText(/Sign in and book · Buy · Visitors sign in again/)).toBeTruthy();
+  await press('Change Our website');
+  fireEvent.click(await screen.findByLabelText('Visitors can buy there'));
+  fireEvent.submit((await screen.findByRole('dialog')).querySelector('form') ?? document.body);
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toEqual({
+      site_id: 'sit_1',
+      version: 3,
+      name: 'Our website',
+      origins: ['https://www.example.com'],
+      returns: [],
+      allows: { sign_in: true, payment: false },
+    });
+  });
+  await press('Remove Our website');
+  fireEvent.submit((await screen.findByRole('dialog')).querySelector('form') ?? document.body);
+  await waitFor(() => {
+    expect(sent.at(-1)).toMatchObject({
+      path: '/api/v1/sites/remove',
+      input: { site_id: 'sit_1' },
+    });
+  });
+});

@@ -74,8 +74,13 @@ pub fn check_fits(
 /// The order is paid, so the place that it was for is booked. The passes are there already.
 pub fn paid(order: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     for row in repos.bookings().paid_with(order)? {
+        let is_held = row.state == BookingState::Held;
+        // Any other place was not waiting for this money.
+        if !is_held && row.state != BookingState::Cancelled {
+            continue;
+        }
         let place = Place::read(&row.session, repos)?;
-        if row.state == BookingState::Held && !is_over(&row, ask.now) {
+        if is_held && !is_over(&row, ask.now) {
             confirm(row, &place, repos, ask)?;
         } else {
             come_late(&row, &place, repos, ask)?;

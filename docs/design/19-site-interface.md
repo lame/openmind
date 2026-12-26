@@ -308,7 +308,7 @@ A page from an origin that is not listed can't read our answer, because the brow
 1. Reads the guide and `studio.json`. No account is needed for that.
 2. Builds against a **try-out studio**, below. No secret of the real studio is ever in its hands.
 3. Runs `npx openmind check-site`, corrects, and runs it again.
-4. Asks the owner to list the site's origin. It gives a link that shows the origin, the site and what will be allowed, and the owner presses the button. No agent can do that (`Access`).
+4. Asks the owner to list the site's origin. It gives a link, `/settings/websites?name=…&origin=https://www.example.com&sign_in=1&payment=1` (`origin` and `return` as often as needed), that shows the origin, the site and what will be allowed, and the owner presses the button. No agent can do that (`Access`).
 5. Changes the address from the try-out studio to the real one, and checks again without buying.
 
 **The try-out studio** is the same release with everything outside made up. It exists so that an agent can go the whole way alone.
@@ -346,7 +346,7 @@ They can be mixed on one page, and going deeper never means starting again. What
 Each is one pull request with its tests, in this order. Nothing is reachable from a site before step 3 is whole.
 
 1. **Marks.** *Built.* Correct the `CalledFrom` marks. The list "What a site may call" is checked in, and a test compares it with the registry.
-2. **Sites.** *Built, without its screen.* Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
+2. **Sites.** *Built.* Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
 3. **Site sessions.** *Built, without the server key.* The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for every call from another page in the one place where permissions are checked. The bad script of R7 tries every action there is, which proves the marks; tests of their own cover what a marked action leaves out. Besides the marks, `/bookings/cancel`, `/appointments/…` and requests refuse what costs something or is at a client's home, and `/me/memberships` leaves the saved card out. Still open: an instance with two addresses takes the one it is called at for its own.
 4. **Kept places in the checkout.** *Built, for classes.* `booking_id`, with the hold of section 2, and `site_data`. Our own booking page uses it too. Until step 5, `start` still begins the payment itself.
 5. **The payment box,** with its ticket, saved cards by code, messages, policy and limits; `continue_outside`; the bad script tries to have a visitor pay into another account; the hosted page's links with `back`.
