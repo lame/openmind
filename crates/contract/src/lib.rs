@@ -3,6 +3,7 @@
 
 pub mod agents;
 pub mod appointments;
+pub mod arrivals;
 pub mod bookings;
 pub mod books;
 pub mod change_sets;

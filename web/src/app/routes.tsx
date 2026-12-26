@@ -286,8 +286,18 @@ const posts = createRoute({
     );
   },
 });
+const Plan = lazyRouteComponent(() => import('../features/marketing/plan-page.tsx'), 'PlanPage');
+const plan = createRoute({
+  getParentRoute: () => marketing,
+  path: '/plans/$plan',
+  component: function PlanRoute() {
+    const { plan: id } = plan.useParams();
+    return <Plan key={id} planId={id} />;
+  },
+});
 const marketingParts = [
   posts,
+  plan,
   createRoute({
     getParentRoute: () => marketing,
     path: '/plans',

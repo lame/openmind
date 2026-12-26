@@ -640,6 +640,7 @@ CREATE UNIQUE INDEX booking_once ON bookings (session_id, person_id)
   WHERE state IN ('held','waitlisted','offered','booked','attended','no_show');
 CREATE INDEX bookings_person ON bookings (person_id, created_at);
 CREATE INDEX bookings_session ON bookings (session_id, state);
+CREATE INDEX bookings_by ON bookings (booked_by, created_at) WHERE booked_by IS NOT NULL;
 CREATE INDEX bookings_waiting ON bookings (session_id) WHERE state = 'waitlisted';
 CREATE INDEX bookings_holds ON bookings (hold_expires_at) WHERE hold_expires_at IS NOT NULL;
 
@@ -1534,6 +1535,20 @@ CREATE TABLE short_links (
   clicks INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 ) STRICT, WITHOUT ROWID;
+
+-- The plan whose link brought someone, as their own browser said after they signed in. Nobody who
+-- did not sign in is stored. A booking counts for the last arrival before it.
+CREATE TABLE plan_arrivals (
+  person_id TEXT NOT NULL REFERENCES people,
+  arrived_at INTEGER NOT NULL,
+  plan_id TEXT NOT NULL REFERENCES marketing_plans,
+  source TEXT NOT NULL,
+  medium TEXT NOT NULL,
+  is_new INTEGER NOT NULL CHECK (is_new IN (0,1)), -- it led to a new account
+  PRIMARY KEY (person_id, arrived_at)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX plan_arrivals_plan ON plan_arrivals (plan_id);
+CREATE INDEX plan_arrivals_age ON plan_arrivals (arrived_at);
 
 ---------------------------------------------------------------- experiments
 CREATE TABLE experiments (

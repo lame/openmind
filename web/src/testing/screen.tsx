@@ -53,6 +53,7 @@ const device: Platform = {
     make: () => Promise.resolve(null),
   },
   kept: keeper(),
+  origin: 'https://studio.example',
   leave: () => undefined,
   listen: () => () => undefined,
   chance: () => 0,

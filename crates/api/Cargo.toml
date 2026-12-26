@@ -26,3 +26,8 @@ worker.workspace = true
 
 [lints]
 workspace = true
+
+# Leaves out the names of functions, a tenth of what is sent. A stack trace then shows numbers, but a
+# panic still says its file and line. `strip` in the profile would take more than later tools can miss.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-O"]
