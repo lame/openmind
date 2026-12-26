@@ -6,6 +6,7 @@ import { useMessages } from '../../i18n/context.ts';
 import { LongTextField, SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
 import { PickThumb, Thumbs } from '../../ui/media.tsx';
 import { Alert, Note } from '../../ui/page.tsx';
+import { CodeToTell } from './code-to-tell.tsx';
 import { Counts } from './counts.tsx';
 import { type Channel, useMedia } from './facts.ts';
 import { FindMedia } from './find-media.tsx';
@@ -45,6 +46,7 @@ export function PostFields({
       />
       <LongTextField name="body.text" label={texts.text} value={body.text ?? ''} />
       <Counts channels={channels} isNew={isNew} />
+      <CodeToTell />
       <MediaPicker picked={picked} onPick={setPicked} />
       <TextField
         name="body.title"

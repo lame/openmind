@@ -111,7 +111,7 @@ impl DurableObject for CompanyStore {
             return Response::ok("ok");
         }
         if let Some(code) = request.path().strip_prefix(FOLDER) {
-            return routes::follow(store, code, &request);
+            return routes::follow(store, code, WorkerClock.now(), &request);
         }
         if let Some(token) = request.path().strip_prefix(STOP_AT_ONCE) {
             return self.stop_marketing(store, token);
