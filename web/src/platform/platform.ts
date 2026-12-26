@@ -1,0 +1,43 @@
+import { createContext, useContext } from 'react';
+import type { Schemas } from '../api/client.ts';
+
+/** What differs by device, and what a test must be able to replace. */
+export interface Platform {
+  readonly passkeys: Passkeys;
+  /** For one thing that must outlast a visit to another site, in this tab alone. */
+  readonly kept: Kept;
+  /** Goes to a page of another site. */
+  readonly leave: (address: string) => void;
+  readonly timeZone: string;
+  readonly now: () => Date;
+}
+
+export interface Passkeys {
+  readonly works: boolean;
+  /** `null` when the person closed it, or has none that fits. */
+  use(ask: Schemas['PasskeyAsk']): Promise<Schemas['PasskeyProof'] | null>;
+  make(started: Schemas['PasskeyStarted']): Promise<NewPasskey | null>;
+}
+
+export type NewPasskey = Pick<
+  Schemas['FinishPasskey'],
+  'client_data' | 'authenticator_data' | 'public_key'
+>;
+
+export interface Kept {
+  put(name: string, text: string): void;
+  /** It can be taken once. */
+  take(name: string): string | null;
+}
+
+const Device = createContext<Platform | null>(null);
+
+export const PlatformProvider = Device.Provider;
+
+export function usePlatform(): Platform {
+  const platform = useContext(Device);
+  if (platform === null) {
+    throw new Error('usePlatform outside of PlatformProvider');
+  }
+  return platform;
+}

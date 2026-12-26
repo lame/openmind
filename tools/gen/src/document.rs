@@ -4,7 +4,8 @@ use openmind_app::action::{Command, Facts, Query};
 use openmind_app::actions::Visit;
 use openmind_contract::problem::Problem;
 use schemars::generate::SchemaSettings;
-use schemars::{JsonSchema, SchemaGenerator};
+use schemars::transform::RecursiveTransform;
+use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde_json::{Map, Value, json};
 
 pub struct Document {
@@ -16,12 +17,29 @@ fn content(schema: &impl serde::Serialize) -> Value {
     json!({ "application/json": { "schema": schema } })
 }
 
+/// Says "this and that" for a choice that points to another type and adds the word that tells it
+/// apart. It means the same, and the makers of types from this description overlook the short form.
+fn both_parts(schema: &mut Schema) {
+    let Some(object) = schema.as_object_mut() else {
+        return;
+    };
+    if !(object.contains_key("$ref") && object.contains_key("properties")) {
+        return;
+    }
+    let target = object.remove("$ref");
+    let own = ["type", "properties", "required"];
+    let own = own.map(|key| (key.to_owned(), object.remove(key).unwrap_or_default()));
+    let own: Map<String, Value> = own.into_iter().collect();
+    object.insert("allOf".to_owned(), json!([{ "$ref": target }, own]));
+}
+
 impl Document {
     pub fn new() -> Self {
         let settings = SchemaSettings::draft2020_12().with(|settings| {
             settings.definitions_path = "/components/schemas".into();
             settings.meta_schema = None;
         });
+        let settings = settings.with_transform(RecursiveTransform(both_parts));
         Self {
             schemas: settings.into_generator(),
             paths: Map::new(),

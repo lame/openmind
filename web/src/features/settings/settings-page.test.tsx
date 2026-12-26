@@ -1,0 +1,217 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import { manager, office } from '../../testing/harbour-week.ts';
+import { ana, harbour, open, press, type } from '../../testing/screen.tsx';
+
+afterEach(cleanup);
+
+const isClosed = () =>
+  waitFor(() => {
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+  });
+
+it('opens the first part that someone may change', async () => {
+  const me = { ...ana, permissions: [{ permission: 'offer.edit', studio_id: 'stu_1' }] };
+  open('/settings', { ...office, '/api/v1/me': me });
+  expect(await screen.findByRole('heading', { name: 'Bay' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Team' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Close the studio' })).toBeNull();
+});
+
+it('changes the company, and shows its colour', async () => {
+  const company = {
+    name: 'Harbour Yoga',
+    default_language: 'en',
+    brand: { color: '#884422' },
+    version: 7,
+  };
+  const sent = open('/settings/company', {
+    ...office,
+    '/api/instance': { ...harbour, brand: { color: '#884422' } },
+    '/api/v1/company': company,
+    '/api/v1/company/change': {},
+  });
+  await type('Name', 'Harbour');
+  const button = screen.getByRole('button', { name: 'Save' });
+  expect(button.closest('div[style]')?.getAttribute('style')).toContain('#884422');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toEqual({ ...company, name: 'Harbour' });
+  });
+});
+
+it('does not choose a colour that nobody chose', async () => {
+  const company = { name: 'Harbour', default_language: 'en', brand: {}, version: 7 };
+  const sent = open('/settings/company', {
+    ...office,
+    '/api/v1/company': company,
+    '/api/v1/company/change': {},
+  });
+  await type('Name', 'Harbour Yoga');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ name: 'Harbour Yoga', brand: { color: null } });
+  });
+});
+
+it('sets up a sign-in service with its key', async () => {
+  const apple = { provider: 'apple', name: 'Apple', return_address: 'https://x.example/back' };
+  const sent = open('/settings/company', {
+    ...office,
+    '/api/v1/me': {
+      ...manager,
+      permissions: [{ permission: 'company.edit' }, { permission: 'connections.edit' }],
+    },
+    '/api/v1/sign-in-providers': { items: [apple] },
+    '/api/v1/sign-in-providers/set': {},
+  });
+  await press('Turn it on');
+  expect(await screen.findByText('https://x.example/back')).toBeTruthy();
+  for (const [label, text] of [
+    [/^Client/, 'com.example'],
+    [/^Team/, 'T1'],
+    [/^Key/, 'K1'],
+    [/p8 file/, 'made-up key'],
+  ] as const) {
+    fireEvent.change(await screen.findByLabelText(label), { target: { value: text } });
+  }
+  await press('Save');
+  await isClosed();
+  expect(sent.at(-1)?.input).toEqual({
+    provider: 'apple',
+    client_id: 'com.example',
+    secret: { type: 'apple_key', team_id: 'T1', key_id: 'K1', private_key: 'made-up key' },
+  });
+});
+
+it('adds an address and a room', async () => {
+  const answers = { '/api/v1/locations/create': {}, '/api/v1/rooms/create': {} };
+  const sent = open('/settings/studios', { ...office, ...answers });
+  await press('Add an address');
+  await type('Name', 'Second');
+  await type('Street and number', '2 Example Street\nFloor 3\n');
+  await type('City', 'Miami');
+  await type('State or region', 'FL');
+  await type('Postal code', '33100');
+  await type('Country, two letters', 'us');
+  await press('Save');
+  await isClosed();
+  await press('Add a room');
+  await type('Name', 'Red room');
+  await type('How many people fit', '6');
+  await press('Save');
+  await isClosed();
+  expect(sent.map(({ input }) => input)).toMatchObject([
+    {
+      studio_id: 'stu_1',
+      name: 'Second',
+      address: { country: 'US', lines: ['2 Example Street', 'Floor 3'] },
+    },
+    { studio_id: 'stu_1', location_id: 'loc_1', name: 'Red room', capacity: 6 },
+  ]);
+});
+
+it('writes an offer in two languages, and leaves out one without a name', async () => {
+  const sent = open(
+    '/settings/offer',
+    { ...office, '/api/v1/services/change': {}, '/api/v1/services/create': {} },
+    { language: 'es' },
+  );
+  await press('Cambiar');
+  await type('Nombre · español', 'Flujo lento');
+  await press('Guardar');
+  await isClosed();
+  await press('Agregar algo que ofreces');
+  await type('Nombre · inglés', 'Private hour');
+  await press('Guardar');
+  await isClosed();
+  const [changed, made] = sent.map(({ input }) => input);
+  expect(changed).toMatchObject({
+    service_id: 'svc_1',
+    version: 2,
+    copy: { en: { name: 'Slow Flow' }, es: { name: 'Flujo lento' } },
+  });
+  expect(made).toMatchObject({ kind: 'class', minutes: 60 });
+  expect(made).toHaveProperty('copy', {
+    en: { name: 'Private hour', summary: '', description: '' },
+  });
+});
+
+const roles = {
+  named: [
+    { role: 'instructor', permissions: ['schedule.view'] },
+    { role: 'manager', permissions: ['schedule.view', 'schedule.edit'] },
+  ],
+  custom: [],
+  can_pick: ['schedule.view', 'people.view'],
+};
+const team = {
+  items: [
+    {
+      person_id: 'per_2',
+      given_name: 'Bo',
+      family_name: 'Lee',
+      roles: [
+        {
+          role_grant_id: 'rgr_1',
+          held: { role: { type: 'named', role: 'instructor' }, studio_id: 'stu_1' },
+        },
+      ],
+    },
+  ],
+};
+const forTeam = { ...office, '/api/v1/roles': roles, '/api/v1/team': team };
+
+it('finds someone and gives them a role in one studio', async () => {
+  const cy = { person_id: 'per_3', given_name: 'Cy', family_name: '', email: 'cy@example.com' };
+  const sent = open('/settings/team', {
+    ...forTeam,
+    '/api/v1/people': { items: [cy] },
+    '/api/v1/team/give-role': {},
+  });
+  await press('Give someone a role');
+  await type('Name or email', 'cy');
+  await press('Search');
+  await press('Choose');
+  await type('Role', 'manager');
+  await type('Where', 'stu_1');
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Give someone a role' }));
+  await isClosed();
+  expect(sent.at(-1)?.input).toEqual({
+    person_id: 'per_3',
+    role: { type: 'named', role: 'manager' },
+    studio_id: 'stu_1',
+  });
+});
+
+it('makes a role, takes one away and says what clients read', async () => {
+  const sent = open('/settings/team', {
+    ...forTeam,
+    '/api/v1/roles/create': {},
+    '/api/v1/team/take-role': {},
+    '/api/v1/instructors/set': {},
+  });
+  await press('Make a role');
+  await type('Name', 'Helper');
+  fireEvent.click(await screen.findByLabelText('See clients'));
+  await press('Save');
+  await isClosed();
+  await press('Take it away');
+  await press('Change');
+  await type('In one or two sentences', 'Teaches slowly.');
+  fireEvent.click(await screen.findByLabelText('Clients see this'));
+  await press('Save');
+  await isClosed();
+  expect(sent.map(({ input }) => input)).toEqual([
+    { name: 'Helper', permissions: ['people.view'] },
+    { role_grant_id: 'rgr_1' },
+    {
+      person_id: 'per_2',
+      position: 0,
+      published: true,
+      copy: { en: { name: 'Bo', summary: 'Teaches slowly.', description: '' } },
+    },
+  ]);
+});

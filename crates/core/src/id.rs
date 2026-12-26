@@ -52,6 +52,7 @@ kinds! {
     Refund = "rfd",
     JournalEntry = "jrn",
     EffectRow = "eff",
+    ApiClient = "apc",
     ApiGrant = "grt",
     AuthSession = "aus",
     Challenge = "cha",
@@ -73,6 +74,7 @@ kinds! {
     Room = "roo",
     Service = "svc",
     Series = "ser",
+    ChangeSet = "chg",
 }
 
 /// Letters and digits without i, l, o and u, in the order of their ASCII codes. So ids sort by the

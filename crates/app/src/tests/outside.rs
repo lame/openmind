@@ -10,17 +10,21 @@ use openmind_contract::outside::{
     SignInProviders, StartOutsideSignIn,
 };
 use openmind_contract::sign_in::{SetUp, SignInAnswer, Token};
+use openmind_core::agent::Program;
 use openmind_core::outside::{Provider, code_challenge};
 use openmind_core::sign_in::{CODE_LASTS, Client, after};
 use openmind_ports::ambient::Clock;
+use openmind_ports::http::Url;
 use openmind_ports::outside_sign_in::{CodeExchange, OutsideSignIn};
+use openmind_ports::programs::Programs;
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
 use serde_json::{Value, json};
 
 use super::second_factor::read;
 use super::sign_in::{Desk, cookie};
 use super::*;
-use crate::sign_in::{ListSignInProviders, before};
+use crate::before::{Services, before};
+use crate::sign_in::ListSignInProviders;
 
 /// Answers with these claims, or with a fault, and keeps what it was asked.
 struct Elsewhere {
@@ -42,6 +46,15 @@ impl OutsideSignIn for Elsewhere {
         })?;
         let claims = URL_SAFE_NO_PAD.encode(claims.to_string());
         Ok(Secret::new(format!("e30.{claims}.c2ln")))
+    }
+}
+
+struct NoPrograms;
+
+#[async_trait(?Send)]
+impl Programs for NoPrograms {
+    async fn describe(&self, _address: Url) -> Result<Program, ServiceFault> {
+        unreachable!("no program takes part in a sign-in")
     }
 }
 
@@ -102,7 +115,11 @@ impl Desk {
         let input = serde_json::to_string(finish).unwrap();
         self.with(None, |ask| {
             let path = FinishOutsideSignIn::FACTS.path;
-            let said = before(elsewhere, &self.studio.store, ask, (path, &input));
+            let services = Services {
+                sign_in: elsewhere,
+                programs: &NoPrograms,
+            };
+            let said = before(services, &self.studio.store, ask, (path, &input));
             let said = said.now_or_never().unwrap()?;
             let ask = Ask {
                 outside: said.as_ref(),

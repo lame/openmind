@@ -17,6 +17,7 @@ use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind, ChallengeRow,
 use super::email::address_hash;
 use super::{first_step_done, started_by, ways_changed};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, SessionChange, Stop};
+use crate::agents::stop_all;
 use crate::form::{Form, too_many};
 
 fn example_password() -> Token {
@@ -127,7 +128,7 @@ impl Command for SetPassword {
         name: "set_password",
         path: "/api/v1/auth/password/set",
         title: "Set my password",
-        description: "Sets or replaces the password of the person who asks, who must have signed in within the last 10 minutes. Every other browser and phone is signed out.",
+        description: "Sets or replaces the password of the person who asks, who must have signed in within the last 10 minutes. Every other browser and phone is signed out, and every program that acts for this person is stopped.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -153,6 +154,8 @@ impl Command for SetPassword {
         repos
             .sign_in()
             .end_other_sessions(person, ask.session, ask.now)?;
+        // Whoever knew the old one may have connected a program.
+        stop_all(Some(person), repos, ask)?;
         ways_changed(repos, ask, person, Notice::PasswordChanged)?;
         Ok(Done {})
     }

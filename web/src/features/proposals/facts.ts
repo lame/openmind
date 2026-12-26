@@ -1,0 +1,180 @@
+import type { Schemas } from '../../api/client.ts';
+import { dateText, instantText, isDay, isInstant, timeText } from '../../domain/days.ts';
+import { moneyText } from '../../domain/money.ts';
+import type { AppLanguage, Messages } from '../../i18n/messages.ts';
+
+type Change = Schemas['ChangePreview'];
+type Names = Schemas['ChangeSetInfo']['names'];
+
+export interface Reader {
+  readonly messages: Messages;
+  readonly language: AppLanguage;
+  readonly names: Names;
+  /** Of every amount. Missing when the company uses several. */
+  readonly currency: string | null;
+}
+
+/** One line of what a change says, such as "Room: Blue room". */
+export type Fact = readonly [label: string, value: string];
+
+/** Of use to the server, not to a person who decides. */
+const LEFT_OUT = new Set(['version', 'position', 'type']);
+
+/** In the smallest unit of the currency. */
+const MONEY = new Set(['price', 'amount', 'sign_up_fee', 'choices', 'least', 'most']);
+
+/** As every id of ours. */
+const ID = /^[a-z]{3}_[0-9a-z]{26}$/;
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const textIn = (texts: Readonly<Record<string, string>>, key: string): string =>
+  Object.hasOwn(texts, key) ? (texts[key] ?? key) : key.replaceAll('_', ' ');
+
+const nameIn = (names: Names, key: string): string | undefined =>
+  Object.hasOwn(names, key) ? names[key] : undefined;
+
+export const actionText = (action: string, { messages }: Reader): string =>
+  textIn(messages.proposalsPage.actions, action);
+
+/** What a plain value means to a person. An id is shown as the name of its thing. */
+function plain(value: unknown, field: string, reader: Reader): string {
+  const { messages, language, currency } = reader;
+  const texts = messages.proposalsPage;
+  if (typeof value === 'boolean') {
+    return value ? texts.yes : texts.no;
+  }
+  if (typeof value === 'number') {
+    return MONEY.has(field) ? moneyText(value, currency, language) : String(value);
+  }
+  if (typeof value === 'string') {
+    return written(value, field, reader);
+  }
+  return Object.hasOwn(texts.whenNothing, field) ? textIn(texts.whenNothing, field) : '';
+}
+
+/** A day, a time, the name of a thing, or a word. */
+function written(value: string, field: string, { messages, language, names }: Reader): string {
+  if (isDay(value)) {
+    return dateText(value, language);
+  }
+  if (isInstant(value)) {
+    return instantText(value, language);
+  }
+  return field === 'time'
+    ? timeText(value, language)
+    : (nameIn(names, value) ??
+        (ID.test(value) ? messages.proposalsPage.nameless : word(value, field, messages)));
+}
+
+/** A word from one of our own lists, in the reader's language. */
+function word(
+  value: string,
+  field: string,
+  { proposalsPage, schedulePage, settingsPage }: Messages,
+): string {
+  const lists: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    days: schedulePage.weekdays,
+    kind: settingsPage.kinds,
+    delivery: settingsPage.deliveries,
+    starts: proposalsPage.starts,
+    digital: proposalsPage.digital,
+  };
+  const list = lists[field];
+  return list === undefined ? value : textIn(list, value);
+}
+
+/** What an earlier change makes, instead of an id. */
+function madeText(value: Record<string, unknown>, { messages, names }: Reader): string | undefined {
+  const { made_by: number, field } = value;
+  // The server sees it so too: with anything more it is something else.
+  return Object.keys(value).length === 2 && typeof number === 'number' && typeof field === 'string'
+    ? (nameIn(names, `${String(number)}.${field}`) ?? messages.proposalsPage.madeBy(number))
+    : undefined;
+}
+
+/** One value as text. An object is what an earlier change makes. */
+const said = (value: unknown, field: string, reader: Reader): string =>
+  (isObject(value) ? madeText(value, reader) : undefined) ?? plain(value, field, reader);
+
+function read(field: string, value: unknown, reader: Reader, more = ''): Fact[] {
+  if (LEFT_OUT.has(field)) {
+    return [];
+  }
+  const texts = reader.messages.proposalsPage;
+  const label = `${textIn(texts.fields, field)}${more}`;
+  if (isObject(value)) {
+    const made = madeText(value, reader);
+    return made === undefined ? inside(field, value, reader, more) : [[label, made]];
+  }
+  if (Array.isArray(value) && value.some((one) => isPart(one, reader))) {
+    return value.flatMap((one, at) => read(field, one, reader, ` (${String(at + 1)})`));
+  }
+  const text = Array.isArray(value)
+    ? value.map((one) => said(one, field, reader)).join(', ')
+    : plain(value, field, reader);
+  // Said too, because a change may take something away.
+  return [[label, text === '' ? texts.nothing : text]];
+}
+
+const isPart = (value: unknown, reader: Reader): boolean =>
+  isObject(value) && madeText(value, reader) === undefined;
+
+/** The fields of a part. Texts in several languages say which one they are in. */
+function inside(field: string, part: Record<string, unknown>, reader: Reader, more = ''): Fact[] {
+  const texts = reader.messages.proposalsPage;
+  if (part['type'] === 'next_free_time') {
+    return [[textIn(texts.fields, field), texts.nextFreeTime]];
+  }
+  const kind = kindText(part, reader);
+  const first: Fact[] = kind === undefined ? [] : [[`${textIn(texts.fields, field)}${more}`, kind]];
+  const others = Object.entries(part).flatMap(([name, value]): Fact[] => {
+    if (kind !== undefined && name === 'count') {
+      return [];
+    }
+    if (field === 'coverage' && value === null) {
+      return [[`${textIn(texts.fields, name)}${more}`, texts.any]];
+    }
+    if (field === 'copy' && isObject(value)) {
+      return Object.entries(value).flatMap(([key, text]) => read(key, text, reader, ` (${name})`));
+    }
+    return read(name, value, reader, more);
+  });
+  return [...first, ...others];
+}
+
+/** Which one it is of a few kinds, such as "6 months" or "New clients". */
+function kindText(
+  { type, count }: Record<string, unknown>,
+  { messages }: Reader,
+): string | undefined {
+  const { kinds, counted } = messages.proposalsPage;
+  if (typeof type !== 'string') {
+    return undefined;
+  }
+  const say = Object.entries(counted).find(([name]) => name === type)?.[1];
+  return typeof count === 'number' && say !== undefined ? say(count) : textIn(kinds, type);
+}
+
+/** The dates of a price are moments, and its end is the first one without it. */
+function forPrices(reader: Reader): Reader {
+  const { messages } = reader;
+  const { proposalsPage: page } = messages;
+  const fields = { ...page.fields, ...page.priceFields };
+  const whenNothing = { ...page.whenNothing, from: page.now };
+  return { ...reader, messages: { ...messages, proposalsPage: { ...page, fields, whenNothing } } };
+}
+
+export function factsOf({ action, input }: Change, asked: Reader): Fact[] {
+  const reader = action === 'set_price' ? forPrices(asked) : asked;
+  const { fields, askedTime } = reader.messages.proposalsPage;
+  const facts = inside('', input, reader);
+  // Without a time it is the one in the name of the post.
+  return action === 'approve_post' && input['when'] == null
+    ? [
+        ...facts.filter(([label]) => label !== textIn(fields, 'when')),
+        [textIn(fields, 'when'), askedTime],
+      ]
+    : facts;
+}

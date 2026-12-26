@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use openmind_adapters::client::Outside;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
+use openmind_adapters::programs::DescribedPrograms;
 use openmind_app::action::Secrets;
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
@@ -35,14 +36,22 @@ impl ServiceWatch for Log {
     }
 }
 
-pub fn outside_sign_in() -> OpenIdConnect {
-    OpenIdConnect::new(Outside {
+fn outside() -> Outside {
+    Outside {
         http: Rc::new(WorkerHttp),
         clock: Rc::new(WorkerClock),
         pause: Rc::new(WorkerPause),
         entropy: Rc::new(WorkerEntropy),
         watch: Rc::new(Log),
-    })
+    }
+}
+
+pub fn outside_sign_in() -> OpenIdConnect {
+    OpenIdConnect::new(outside())
+}
+
+pub fn programs() -> DescribedPrograms {
+    DescribedPrograms::new(outside())
 }
 
 /// Pictures need the bucket. Everything else works without it.

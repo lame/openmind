@@ -20,6 +20,186 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/agents/allow": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Let a program act for me
+         * @description Gives a program some of what it asked for, until a day. It never gets more than the person may do themselves.
+         */
+        readonly post: operations["allow_agent"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/agents/asked": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What a program asks for
+         * @description Reads the address that a program sent the person here with, for the page that asks them.
+         */
+        readonly get: operations["get_access_asked"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/agents/grants": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Programs that may act for someone
+         * @description Which programs act for the caller or, for who runs the company, for anyone.
+         */
+        readonly get: operations["list_grants"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/agents/grants/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Stop a program
+         * @description The program can do nothing more from now on.
+         */
+        readonly post: operations["end_grant"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/agents/grants/stop-all": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Stop all programs
+         * @description Ends every grant and every API key: one's own, or those of everyone.
+         */
+        readonly post: operations["stop_agents"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/agents/keys/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make an API key
+         * @description For a server that acts without anyone at a browser. It acts for the person who made it, and is shown once.
+         */
+        readonly post: operations["create_api_key"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/agents/programs": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Programs written down here
+         * @description Those that do not describe themselves at an address of their own.
+         */
+        readonly get: operations["list_programs"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/agents/programs/add": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Write a program down
+         * @description Lets a program that does not describe itself ask people for access. Each person still decides.
+         */
+        readonly post: operations["add_program"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/agents/programs/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a program
+         * @description It can ask nobody any more, and all that people let it do ends.
+         */
+        readonly post: operations["remove_program"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/auth/authenticator/confirm": {
         readonly parameters: {
             readonly query?: never;
@@ -291,7 +471,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Set my password
-         * @description Sets or replaces the password of the person who asks, who must have signed in within the last 10 minutes. Every other browser and phone is signed out.
+         * @description Sets or replaces the password of the person who asks, who must have signed in within the last 10 minutes. Every other browser and phone is signed out, and every program that acts for this person is stopped.
          */
         readonly post: operations["set_password"];
         readonly delete?: never;
@@ -440,6 +620,106 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/change-sets": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Proposed changes
+         * @description What was proposed: by the program itself, by the person who asks or, for who runs the company, by anyone. The newest hundred.
+         */
+        readonly get: operations["list_change_sets"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/change-sets/apply": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make the proposed changes
+         * @description Makes all the changes of a set, or none. Those that reach clients, or need a new sign-in, only a person can apply: give them the `address` of the set.
+         */
+        readonly post: operations["apply_changes"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/change-sets/one": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * One set of proposed changes
+         * @description What each change would do now, or did when it was applied. Send its `preview_hash` to apply them.
+         */
+        readonly get: operations["get_change_set"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/change-sets/propose": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Propose changes
+         * @description Checks up to 50 changes together and keeps them for someone to look at. It answers what they would do. Nothing happens until they are applied.
+         */
+        readonly post: operations["propose_changes"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/change-sets/refuse": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Drop the proposed changes
+         * @description Closes a set of changes without making any of them.
+         */
+        readonly post: operations["refuse_changes"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/client-levels": {
         readonly parameters: {
             readonly query?: never;
@@ -574,6 +854,26 @@ export interface paths {
          * @description Changes the name of a level. Whoever has it keeps it.
          */
         readonly post: operations["rename_client_level"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/company": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The company
+         * @description The company's name, default language and look, with the version that its next change needs.
+         */
+        readonly get: operations["get_company"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -2844,9 +3144,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        readonly AccessAsked: (components["schemas"]["AccessInfo"] & {
+            /** @constant */
+            readonly type: "ask";
+        }) | {
+            readonly address: string;
+            /** @constant */
+            readonly type: "back";
+        };
+        readonly AccessInfo: {
+            /** @description The name the program gives itself. Nobody checked it. */
+            readonly program: string;
+            /** @description Where to send the person if they say no. */
+            readonly refuse_address: string;
+            readonly returns_to: components["schemas"]["ReturnPlace"];
+            /** @description What it asks for, and what is of use for this person. */
+            readonly scopes: readonly components["schemas"]["ApiScope"][];
+            /** @description The site that describes it. `None` for one that the company wrote down. */
+            readonly site?: string | null;
+        };
         readonly AddContact: {
             readonly address: components["schemas"]["ContactAddress"];
             readonly person_id: string;
+        };
+        /** @description For a program that does not describe itself at an address of its own. */
+        readonly AddProgram: {
+            readonly name: string;
+            readonly redirect_uris: readonly string[];
         };
         readonly Address: {
             readonly city: string;
@@ -2875,12 +3199,40 @@ export interface components {
             /** Format: uint32 */
             readonly rate_millionths: number;
         };
+        readonly AgentAllowed: {
+            /** @description Where to send the person now. It holds a code that works once. */
+            readonly address: string;
+        };
+        /** @description The person says yes. */
+        readonly AllowAgent: {
+            readonly asked: components["schemas"]["GetAccessAsked"];
+            /** Format: uint16 */
+            readonly days: number;
+            /** @description Some of those that were asked for. */
+            readonly scopes: readonly components["schemas"]["ApiScope"][];
+        };
+        readonly ApiKeyMade: {
+            readonly api_grant_id: string;
+            /** @description Shown only now. Sent as `Authorization: Bearer ...`. */
+            readonly key: string;
+        };
+        /**
+         * @description What a person can grant to an agent.
+         * @enum {string}
+         */
+        readonly ApiScope: "read_public" | "read_studio" | "read_people" | "read_sensitive" | "read_money" | "draft" | "edit_site" | "edit_offer" | "edit_schedule" | "edit_people" | "book_for_people" | "publish" | "send_messages" | "move_money" | "my_schedule" | "book_for_me";
         /** @description The versions of the API this instance answers, both included. */
         readonly ApiVersions: {
             /** Format: uint16 */
             readonly newest: number;
             /** Format: uint16 */
             readonly oldest: number;
+        };
+        /** @description Makes all the changes, or none if one of them is no longer what was looked at. */
+        readonly ApplyChanges: {
+            readonly change_set_id: string;
+            /** @description From what was looked at. */
+            readonly preview_hash: string;
         };
         /** @description Approves the words as they are, and plans the post. */
         readonly ApprovePost: {
@@ -3090,6 +3442,23 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly ChangePreview: {
+            readonly action: string;
+            /** @description How often each thing happens, by the kind of event. */
+            readonly happens: {
+                readonly [key: string]: number;
+            };
+            readonly input: {
+                readonly [key: string]: unknown;
+            };
+            /** @description Why it cannot be made. The changes after it were not tried. */
+            readonly problem?: components["schemas"]["Problem"] | null;
+            /**
+             * Format: int32
+             * @description How many planned sessions it adds, or takes away.
+             */
+            readonly sessions: number;
+        };
         /**
          * @description Replaces what a product is. The kind stays. Once someone has it, the terms and the level it
          *     gives stay too, and what it covers can only grow.
@@ -3132,6 +3501,10 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly ChangesApplied: {
+            /** @description The answer of each change, in order. */
+            readonly answers: readonly unknown[];
+        };
         /** @description Changes a series from a day on. What was before keeps its shape. */
         readonly ChangeSeries: {
             /** @description A day after today. */
@@ -3169,6 +3542,53 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly ChangeSetInfo: {
+            /** @description Where a person looks at it and decides. */
+            readonly address: string;
+            readonly change_set_id: string;
+            /** @description What each change would do now, or did. */
+            readonly changes: readonly components["schemas"]["ChangePreview"][];
+            /** @description What the amounts are in, such as `USD`. It is missing when the company uses several. */
+            readonly currency?: string | null;
+            readonly expires_at: string;
+            /**
+             * @description The names of the things that the changes are about, by id. What a change makes has a key
+             *     such as `1.service_id`.
+             */
+            readonly names: {
+                readonly [key: string]: string;
+            };
+            /** @description An agent cannot apply it. A person has to. */
+            readonly needs_person: boolean;
+            /** @description Who proposed it, or for whom an agent did. */
+            readonly person_id: string;
+            readonly person_name: string;
+            /** @description To send when applying. It is missing when the changes cannot be made as they stand. */
+            readonly preview_hash?: string | null;
+            /** @description The program that proposed it, if one did. */
+            readonly program?: string | null;
+            readonly proposed_at: string;
+            readonly state: components["schemas"]["ChangeSetState"];
+            readonly title: string;
+        };
+        readonly ChangeSetLine: {
+            readonly change_set_id: string;
+            readonly expires_at: string;
+            /** @description An agent cannot apply it. A person has to. */
+            readonly needs_person: boolean;
+            /** @description Who proposed it, or for whom an agent did. */
+            readonly person_id: string;
+            readonly person_name: string;
+            /** @description The program that proposed it, if one did. */
+            readonly program?: string | null;
+            readonly proposed_at: string;
+            readonly state: components["schemas"]["ChangeSetState"];
+            readonly title: string;
+        };
+        readonly ChangeSets: {
+            readonly items: readonly components["schemas"]["ChangeSetLine"][];
+        };
+        readonly ChangeSetState: ("open" | "applied" | "refused") | "expired";
         readonly ChangeShortLink: {
             readonly code: string;
             /** @description The new page. What is already printed or posted leads there too. */
@@ -3279,6 +3699,17 @@ export interface components {
              */
             readonly version: number;
         };
+        /** @description What the company says about itself, for whoever may change it. */
+        readonly CompanyInfo: {
+            readonly brand: components["schemas"]["Brand"];
+            readonly default_language: string;
+            readonly name: string;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
         readonly ConfirmAuthenticator: {
             /** @description The six digits the app shows now, as proof that it works. */
             readonly code: string;
@@ -3326,6 +3757,12 @@ export interface components {
             readonly service_tag_id: string | null;
             /** @default null */
             readonly studio_id: string | null;
+        };
+        readonly CreateApiKey: {
+            /** Format: uint16 */
+            readonly days: number;
+            readonly name: string;
+            readonly scopes: readonly components["schemas"]["ApiScope"][];
         };
         readonly CreateChannel: {
             /**
@@ -3544,6 +3981,9 @@ export interface components {
         readonly EndClientLevel: {
             readonly person_level_id: string;
         };
+        readonly EndGrant: {
+            readonly api_grant_id: string;
+        };
         /** @description Ends a price now, or never lets it begin. */
         readonly EndPrice: {
             readonly price_id: string;
@@ -3672,6 +4112,17 @@ export interface components {
             /** @constant */
             readonly type: "days_in_a_year";
         };
+        /** @description What a program sent the person here with, as it stands in the address (OAuth 2.1). */
+        readonly GetAccessAsked: {
+            readonly client_id: string;
+            readonly code_challenge?: string | null;
+            readonly code_challenge_method?: string | null;
+            readonly redirect_uri: string;
+            readonly resource?: string | null;
+            readonly response_type?: string | null;
+            readonly scope?: string | null;
+            readonly state?: string | null;
+        };
         /** @description Gives a client a level by hand. It takes the place of the same level given before. */
         readonly GiveClientLevel: {
             readonly client_level_id: string;
@@ -3695,6 +4146,26 @@ export interface components {
              * @default null
              */
             readonly studio_id: string | null;
+        };
+        readonly GrantInfo: {
+            readonly api_grant_id: string;
+            readonly expires_at: string;
+            readonly granted_at: string;
+            /** @description It has a key, and no person takes part when it signs in. */
+            readonly is_key: boolean;
+            /** @description To the hour. */
+            readonly last_used_at?: string | null;
+            readonly person_id: string;
+            readonly person_name: string;
+            readonly program: string;
+            readonly scopes: readonly components["schemas"]["ApiScope"][];
+        };
+        readonly Grants: {
+            /** @description What an assistant is given to connect: our MCP server. */
+            readonly address: string;
+            readonly items: readonly components["schemas"]["GrantInfo"][];
+            /** @description What an API key can be allowed. */
+            readonly scopes: readonly components["schemas"]["ApiScope"][];
         };
         /** @description Where an account stands in a statement. */
         readonly Group: ("income" | "cost") | "has" | "owes" | "start";
@@ -4419,7 +4890,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "not_open" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "not_open" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -4513,8 +4984,35 @@ export interface components {
             /** @constant */
             readonly type: "rental";
         };
+        readonly ProgramInfo: {
+            /** @description What the program sends as `client_id`. */
+            readonly client_id: string;
+            readonly name: string;
+            readonly redirect_uris: readonly string[];
+        };
+        readonly Programs: {
+            readonly items: readonly components["schemas"]["ProgramInfo"][];
+        };
         /** @description How a person proved who they are. */
         readonly Proof: ("email_code" | "password" | "passkey" | "authenticator" | "recovery_code") | "outside";
+        /** @description Proposes up to 50 changes. Nothing happens until they are applied. */
+        readonly ProposeChanges: {
+            readonly changes: readonly components["schemas"]["ProposedChange"][];
+            /** @description What they are for, in the words of the person, such as `Classes for January`. */
+            readonly title: string;
+        };
+        readonly ProposedChange: {
+            /** @description The name of the action, such as `create_series`. */
+            readonly action: string;
+            /**
+             * @description What the action takes. In place of an id that an earlier change makes, write
+             *     `{ "made_by": 1, "field": "service_id" }`: the field `service_id` in the answer of the
+             *     first change.
+             */
+            readonly input: {
+                readonly [key: string]: unknown;
+            };
+        };
         /**
          * @description A new one is a line here, and what it is in [`Provider::facts`].
          * @enum {string}
@@ -4528,12 +5026,27 @@ export interface components {
             /** @description To enter at the service as the place where people come back. */
             readonly return_address: string;
         };
+        /** @description One time as everyone sees it. */
+        readonly PublicSession: {
+            /** @description Shown, so nobody comes for nothing. */
+            readonly cancelled: boolean;
+            /** @description Missing while nobody was chosen, or when they do not want to be public. */
+            readonly instructor_id?: string | null;
+            readonly online: boolean;
+            readonly room?: string | null;
+            readonly service_id: string;
+            readonly session_id: string;
+            readonly when: components["schemas"]["When"];
+        };
         /**
          * @description For the day the phone is lost. They are shown once, and each works once. Empty if the person has
          *     some already, from another second factor.
          */
         readonly RecoveryCodes: {
             readonly codes: readonly string[];
+        };
+        readonly RefuseChanges: {
+            readonly change_set_id: string;
         };
         readonly RemoveAuthenticator: Record<string, never>;
         readonly RemoveContact: {
@@ -4549,6 +5062,9 @@ export interface components {
         };
         readonly RemovePasskey: {
             readonly credential_id: string;
+        };
+        readonly RemoveProgram: {
+            readonly client_id: string;
         };
         readonly RemoveSignInProvider: {
             readonly provider: components["schemas"]["Provider"];
@@ -4574,6 +5090,18 @@ export interface components {
         };
         readonly RestorePerson: {
             readonly person_id: string;
+        };
+        readonly ReturnPlace: {
+            readonly host: string;
+            /** @constant */
+            readonly type: "site";
+        } | {
+            /** @constant */
+            readonly type: "this_computer";
+        } | {
+            readonly scheme: string;
+            /** @constant */
+            readonly type: "app";
         };
         /** @enum {string} */
         readonly Role: "owner" | "admin" | "manager" | "front_desk" | "instructor" | "bookkeeper" | "marketer";
@@ -4617,7 +5145,7 @@ export interface components {
             readonly version: number;
         };
         readonly Schedule: {
-            readonly items: readonly components["schemas"]["SessionInfo2"][];
+            readonly items: readonly components["schemas"]["PublicSession"][];
             /** @description The studio's clock, which `day` and `time` are of. */
             readonly time_zone: string;
         };
@@ -4738,18 +5266,6 @@ export interface components {
             readonly proof: components["schemas"]["Proof"];
             readonly session_id: string;
         };
-        /** @description One time as everyone sees it. */
-        readonly SessionInfo2: {
-            /** @description Shown, so nobody comes for nothing. */
-            readonly cancelled: boolean;
-            /** @description Missing while nobody was chosen, or when they do not want to be public. */
-            readonly instructor_id?: string | null;
-            readonly online: boolean;
-            readonly room?: string | null;
-            readonly service_id: string;
-            readonly session_id: string;
-            readonly when: components["schemas"]["When"];
-        };
         readonly Sessions: {
             readonly items: readonly components["schemas"]["SessionInfo"][];
         };
@@ -4858,7 +5374,13 @@ export interface components {
             readonly token?: string | null;
         };
         /** @description What a right first step leads to. */
-        readonly SignInAnswer: components["schemas"]["SignedIn"] | components["schemas"]["SecondStep"];
+        readonly SignInAnswer: (components["schemas"]["SignedIn"] & {
+            /** @constant */
+            readonly type: "signed_in";
+        }) | (components["schemas"]["SecondStep"] & {
+            /** @constant */
+            readonly type: "second_step";
+        });
         readonly SignInProviders: {
             /** @description Every service there could be. */
             readonly items: readonly components["schemas"]["ProviderInfo"][];
@@ -4915,6 +5437,11 @@ export interface components {
             readonly group: components["schemas"]["Group"];
             /** @description Another merchant of the franchise, when this is owed by it, or to it when below zero. */
             readonly other_merchant_id?: string | null;
+        };
+        /** @description Ends all grants at once. */
+        readonly StopAgents: {
+            /** @description Those of everyone, not only one's own. */
+            readonly everyone: boolean;
         };
         readonly StudioCreated: {
             readonly studio_id: string;
@@ -5129,6 +5656,369 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Instance"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly allow_agent: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "asked": {
+                 *         "client_id": "apc_00000000010000000000000000",
+                 *         "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                 *         "code_challenge_method": "S256",
+                 *         "redirect_uri": "http://127.0.0.1:4711/back",
+                 *         "resource": null,
+                 *         "response_type": "code",
+                 *         "scope": "read_studio draft",
+                 *         "state": "abc"
+                 *       },
+                 *       "days": 90,
+                 *       "scopes": [
+                 *         "read_studio",
+                 *         "draft"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AllowAgent"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AgentAllowed"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_access_asked: {
+        readonly parameters: {
+            readonly query: {
+                readonly client_id: string;
+                readonly code_challenge?: string | null;
+                readonly code_challenge_method?: string | null;
+                readonly redirect_uri: string;
+                readonly resource?: string | null;
+                readonly response_type?: string | null;
+                readonly scope?: string | null;
+                readonly state?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AccessAsked"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_grants: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Grants"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_grant: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "api_grant_id": "grt_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndGrant"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly stop_agents: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "everyone": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StopAgents"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_api_key: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "days": 365,
+                 *       "name": "Our own website",
+                 *       "scopes": [
+                 *         "read_public"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateApiKey"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiKeyMade"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_programs: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Programs"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly add_program: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Our assistant",
+                 *       "redirect_uris": [
+                 *         "https://assistant.example/back"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AddProgram"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ProgramInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_program: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_id": "apc_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveProgram"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */
@@ -5975,6 +6865,199 @@ export interface operations {
             };
         };
     };
+    readonly list_change_sets: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ChangeSets"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly apply_changes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "change_set_id": "chg_00000000010000000000000000",
+                 *       "preview_hash": "the-hash-of-what-was-seen"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ApplyChanges"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ChangesApplied"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_change_set: {
+        readonly parameters: {
+            readonly query: {
+                readonly change_set_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ChangeSetInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly propose_changes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "changes": [
+                 *         {
+                 *           "action": "create_tag",
+                 *           "input": {
+                 *             "color": "#336699",
+                 *             "name": "Regulars"
+                 *           }
+                 *         }
+                 *       ],
+                 *       "title": "A tag for regulars"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ProposeChanges"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ChangeSetInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly refuse_changes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "change_set_id": "chg_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RefuseChanges"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_client_levels: {
         readonly parameters: {
             readonly query?: never;
@@ -6240,6 +7323,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_company: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CompanyInfo"];
                 };
             };
             /** @description A problem */

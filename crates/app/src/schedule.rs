@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use jiff::civil::Date;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::schedule::{
-    GetOfficeSchedule, GetSchedule, ListSeries, OfficeSchedule, OfficeSession, Repeats, Schedule,
-    SeriesInfo, SeriesList, SessionInfo,
+    GetOfficeSchedule, GetSchedule, ListSeries, OfficeSchedule, OfficeSession, PublicSession,
+    Repeats, Schedule, SeriesInfo, SeriesList,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Room, Service};
@@ -62,14 +62,14 @@ impl Public {
     }
 
     /// `None` for what is no business of the public.
-    fn tell(&self, row: SessionRow) -> Option<SessionInfo> {
+    fn tell(&self, row: SessionRow) -> Option<PublicSession> {
         let is_public = matches!(row.state, SessionState::Open | SessionState::Cancelled);
         if !is_public || !self.planned.contains(&row.service) {
             return None;
         }
         let instructor = row.staging.instructor;
         let room = row.staging.room.and_then(|room| self.rooms.get(&room));
-        Some(SessionInfo {
+        Some(PublicSession {
             session_id: row.id,
             service_id: row.service,
             when: when(&row.slot),

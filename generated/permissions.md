@@ -29,6 +29,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_sessions` | Reads | `SignedIn` | only a person | OwnPages |
 | `end_session` | Access | `SignedIn` | only a person | OwnPages |
 | `sign_out` | Change | `SignedIn` | only a person | StudioSites |
+| `get_company` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
 | `change_company` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `list_sign_in_providers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
@@ -146,3 +147,17 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `change_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `end_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `propose_changes` | Draft | `SignedIn` | Draft | OwnPages |
+| `list_change_sets` | Reads | `SignedIn` | Draft | OwnPages |
+| `get_change_set` | Reads | `SignedIn` | Draft | OwnPages |
+| `apply_changes` | Draft | `SignedIn` | Draft | OwnPages |
+| `refuse_changes` | Draft | `SignedIn` | Draft | OwnPages |
+| `get_access_asked` | Reads | `SignedIn` | only a person | OwnPages |
+| `allow_agent` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
+| `list_grants` | Reads | `SignedIn` | only a person | OwnPages |
+| `end_grant` | Access | `SignedIn` | only a person | OwnPages |
+| `stop_agents` | Access | `SignedIn` | only a person | OwnPages |
+| `create_api_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `list_programs` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `add_program` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `remove_program` | Access | `Can(CompanyEdit, Company)` | only a person | OwnPages |

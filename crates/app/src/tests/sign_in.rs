@@ -41,7 +41,12 @@ impl Desk {
     }
 
     pub fn with<T>(&self, token: Option<&str>, work: impl FnOnce(&Ask<'_>) -> T) -> T {
-        let caller = caller(&self.studio.store, token, self.clock.now()).unwrap();
+        let caller = caller(
+            &self.studio.store,
+            token,
+            (self.clock.now(), "https://studio.example"),
+        )
+        .unwrap();
         let ask = Ask {
             session: caller.session.as_ref(),
             now: self.clock.now(),

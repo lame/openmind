@@ -3,6 +3,7 @@
 //! Nothing here reads a clock, a network or a database: the caller passes the time in.
 
 pub mod access;
+pub mod agent;
 pub mod books;
 pub mod busy;
 pub mod clip;

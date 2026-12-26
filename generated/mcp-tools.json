@@ -110,6 +110,59 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
+    "description": "The company's name, default language and look, with the version that its next change needs.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "GetCompany",
+      "type": "object"
+    },
+    "name": "get_company",
+    "outputSchema": {
+      "description": "What the company says about itself, for whoever may change it.",
+      "properties": {
+        "brand": {
+          "description": "How the company looks. Everything may be missing: the app has its own look.",
+          "properties": {
+            "color": {
+              "description": "The main colour, such as `#336699`.",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "default_language": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "description": "To send with the next change.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "default_language",
+        "brand",
+        "version"
+      ],
+      "title": "CompanyInfo",
+      "type": "object"
+    },
+    "title": "The company"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
     "description": "The levels a client can have, the lowest first.",
     "inputSchema": {
       "additionalProperties": false,
@@ -15638,5 +15691,933 @@
       "type": "object"
     },
     "title": "End what repeats"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Checks up to 50 changes together and keeps them for someone to look at. It answers what they would do. Nothing happens until they are applied.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Proposes up to 50 changes. Nothing happens until they are applied.",
+      "properties": {
+        "changes": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "description": "The name of the action, such as `create_series`.",
+                "type": "string"
+              },
+              "input": {
+                "additionalProperties": true,
+                "description": "What the action takes. In place of an id that an earlier change makes, write\n`{ \"made_by\": 1, \"field\": \"service_id\" }`: the field `service_id` in the answer of the\nfirst change.",
+                "type": "object"
+              }
+            },
+            "required": [
+              "action",
+              "input"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array"
+        },
+        "title": {
+          "description": "What they are for, in the words of the person, such as `Classes for January`.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "changes"
+      ],
+      "title": "ProposeChanges",
+      "type": "object"
+    },
+    "name": "propose_changes",
+    "outputSchema": {
+      "properties": {
+        "address": {
+          "description": "Where a person looks at it and decides.",
+          "type": "string"
+        },
+        "change_set_id": {
+          "pattern": "^chg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "changes": {
+          "description": "What each change would do now, or did.",
+          "items": {
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "happens": {
+                "additionalProperties": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "How often each thing happens, by the kind of event.",
+                "type": "object"
+              },
+              "input": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "problem": {
+                "description": "Why it cannot be made. The changes after it were not tried.",
+                "properties": {
+                  "code": {
+                    "description": "New codes may be added. An app that does not know one shows a general sentence.",
+                    "oneOf": [
+                      {
+                        "enum": [
+                          "unreadable_request",
+                          "too_large",
+                          "wrong_fields",
+                          "needs_idempotency_key",
+                          "needs_sign_in",
+                          "not_allowed",
+                          "not_found",
+                          "changed_meanwhile",
+                          "too_many_requests",
+                          "unavailable"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "const": "key_used_before",
+                        "description": "The key was used before, for another request.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_fresh_sign_in",
+                        "description": "Sign in again first, because the last time is too long ago.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_strong_sign_in",
+                        "description": "A second factor is needed, or the last time is too long ago.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_person",
+                        "description": "An agent asked for something only a person may do.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "wrong_code",
+                        "description": "The code is not the right one. It can be tried again.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "code_over",
+                        "description": "The code was used, is too old, or was tried too often. Ask for a new one.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "wrong_password",
+                        "description": "The address or the password is wrong. It does not say which.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "shown_once",
+                        "description": "The command ran before, and its answer was shown only then.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "use_email_code",
+                        "description": "Another service said who they are, but is not sure enough to open what this address has\nhere. A code by email is.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "already_there",
+                        "description": "It has to be removed first.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unknown_program",
+                        "description": "A program does not say who it is, or would send the person to an address it did not name.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "last_owner",
+                        "description": "The company would have no owner left.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "wrong_moment",
+                        "description": "What was asked for does not fit the state it is in now, such as a post that is already out.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "post_not_ready",
+                        "description": "The network would refuse the post. Its `problems` say why.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "daily_limit",
+                        "description": "The network takes no more posts in 24 hours.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "in_use",
+                        "description": "Someone still has it, or something is still planned with it.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "room_taken",
+                        "description": "Something else is in the room then. `day` says when.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "instructor_taken",
+                        "description": "The instructor does something else then. `day` says when.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "clock_change",
+                        "description": "The clocks change on `day`, and this time is skipped or comes twice.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_open",
+                        "description": "It is cancelled or over.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "already_set_up",
+                        "description": "The set-up was done before, so it is closed for good.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_set_up",
+                        "description": "The company has not finished its set-up.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "service_unavailable",
+                        "description": "Another service that this needs did not answer as it should.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "fields": {
+                    "description": "For a form: which fields are wrong, and why.",
+                    "items": {
+                      "properties": {
+                        "code": {
+                          "oneOf": [
+                            {
+                              "enum": [
+                                "missing",
+                                "too_short",
+                                "too_long",
+                                "wrong_form"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "const": "well_known",
+                              "description": "Among the first anyone would guess.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "taken",
+                              "description": "Another one has the same name.",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "field": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "field",
+                        "code"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "params": {
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "Facts for the sentence, such as numbers, days and ids.",
+                    "type": "object"
+                  },
+                  "reference": {
+                    "description": "Names this failure in the logs.",
+                    "type": "string"
+                  },
+                  "status": {
+                    "description": "The HTTP status of this answer.",
+                    "format": "uint16",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "code",
+                  "status",
+                  "reference"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "sessions": {
+                "description": "How many planned sessions it adds, or takes away.",
+                "format": "int32",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "action",
+              "input",
+              "happens",
+              "sessions"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "currency": {
+          "description": "What the amounts are in, such as `USD`. It is missing when the company uses several.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expires_at": {
+          "type": "string"
+        },
+        "names": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The names of the things that the changes are about, by id. What a change makes has a key\nsuch as `1.service_id`.",
+          "type": "object"
+        },
+        "needs_person": {
+          "description": "An agent cannot apply it. A person has to.",
+          "type": "boolean"
+        },
+        "person_id": {
+          "description": "Who proposed it, or for whom an agent did.",
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "person_name": {
+          "type": "string"
+        },
+        "preview_hash": {
+          "description": "To send when applying. It is missing when the changes cannot be made as they stand.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "program": {
+          "description": "The program that proposed it, if one did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "proposed_at": {
+          "type": "string"
+        },
+        "state": {
+          "oneOf": [
+            {
+              "enum": [
+                "open",
+                "applied",
+                "refused"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "expired",
+              "description": "Nobody decided in time.",
+              "type": "string"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "change_set_id",
+        "title",
+        "state",
+        "needs_person",
+        "person_id",
+        "person_name",
+        "proposed_at",
+        "expires_at",
+        "address",
+        "changes",
+        "names"
+      ],
+      "title": "ChangeSetInfo",
+      "type": "object"
+    },
+    "title": "Propose changes"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "What was proposed: by the program itself, by the person who asks or, for who runs the company, by anyone. The newest hundred.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Those of the caller, or of everyone for who runs the company. The newest first.",
+      "title": "ListChangeSets",
+      "type": "object"
+    },
+    "name": "list_change_sets",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "change_set_id": {
+                "pattern": "^chg_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string"
+              },
+              "needs_person": {
+                "description": "An agent cannot apply it. A person has to.",
+                "type": "boolean"
+              },
+              "person_id": {
+                "description": "Who proposed it, or for whom an agent did.",
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "person_name": {
+                "type": "string"
+              },
+              "program": {
+                "description": "The program that proposed it, if one did.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "proposed_at": {
+                "type": "string"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "open",
+                      "applied",
+                      "refused"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "expired",
+                    "description": "Nobody decided in time.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change_set_id",
+              "title",
+              "state",
+              "needs_person",
+              "person_id",
+              "person_name",
+              "proposed_at",
+              "expires_at"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "ChangeSets",
+      "type": "object"
+    },
+    "title": "Proposed changes"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "What each change would do now, or did when it was applied. Send its `preview_hash` to apply them.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "change_set_id": {
+          "pattern": "^chg_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "change_set_id"
+      ],
+      "title": "GetChangeSet",
+      "type": "object"
+    },
+    "name": "get_change_set",
+    "outputSchema": {
+      "properties": {
+        "address": {
+          "description": "Where a person looks at it and decides.",
+          "type": "string"
+        },
+        "change_set_id": {
+          "pattern": "^chg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "changes": {
+          "description": "What each change would do now, or did.",
+          "items": {
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "happens": {
+                "additionalProperties": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "How often each thing happens, by the kind of event.",
+                "type": "object"
+              },
+              "input": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "problem": {
+                "description": "Why it cannot be made. The changes after it were not tried.",
+                "properties": {
+                  "code": {
+                    "description": "New codes may be added. An app that does not know one shows a general sentence.",
+                    "oneOf": [
+                      {
+                        "enum": [
+                          "unreadable_request",
+                          "too_large",
+                          "wrong_fields",
+                          "needs_idempotency_key",
+                          "needs_sign_in",
+                          "not_allowed",
+                          "not_found",
+                          "changed_meanwhile",
+                          "too_many_requests",
+                          "unavailable"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "const": "key_used_before",
+                        "description": "The key was used before, for another request.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_fresh_sign_in",
+                        "description": "Sign in again first, because the last time is too long ago.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_strong_sign_in",
+                        "description": "A second factor is needed, or the last time is too long ago.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_person",
+                        "description": "An agent asked for something only a person may do.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "wrong_code",
+                        "description": "The code is not the right one. It can be tried again.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "code_over",
+                        "description": "The code was used, is too old, or was tried too often. Ask for a new one.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "wrong_password",
+                        "description": "The address or the password is wrong. It does not say which.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "shown_once",
+                        "description": "The command ran before, and its answer was shown only then.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "use_email_code",
+                        "description": "Another service said who they are, but is not sure enough to open what this address has\nhere. A code by email is.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "already_there",
+                        "description": "It has to be removed first.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unknown_program",
+                        "description": "A program does not say who it is, or would send the person to an address it did not name.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "last_owner",
+                        "description": "The company would have no owner left.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "wrong_moment",
+                        "description": "What was asked for does not fit the state it is in now, such as a post that is already out.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "post_not_ready",
+                        "description": "The network would refuse the post. Its `problems` say why.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "daily_limit",
+                        "description": "The network takes no more posts in 24 hours.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "in_use",
+                        "description": "Someone still has it, or something is still planned with it.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "room_taken",
+                        "description": "Something else is in the room then. `day` says when.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "instructor_taken",
+                        "description": "The instructor does something else then. `day` says when.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "clock_change",
+                        "description": "The clocks change on `day`, and this time is skipped or comes twice.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_open",
+                        "description": "It is cancelled or over.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "already_set_up",
+                        "description": "The set-up was done before, so it is closed for good.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_set_up",
+                        "description": "The company has not finished its set-up.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "service_unavailable",
+                        "description": "Another service that this needs did not answer as it should.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "fields": {
+                    "description": "For a form: which fields are wrong, and why.",
+                    "items": {
+                      "properties": {
+                        "code": {
+                          "oneOf": [
+                            {
+                              "enum": [
+                                "missing",
+                                "too_short",
+                                "too_long",
+                                "wrong_form"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "const": "well_known",
+                              "description": "Among the first anyone would guess.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "taken",
+                              "description": "Another one has the same name.",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "field": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "field",
+                        "code"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "params": {
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "Facts for the sentence, such as numbers, days and ids.",
+                    "type": "object"
+                  },
+                  "reference": {
+                    "description": "Names this failure in the logs.",
+                    "type": "string"
+                  },
+                  "status": {
+                    "description": "The HTTP status of this answer.",
+                    "format": "uint16",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "code",
+                  "status",
+                  "reference"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "sessions": {
+                "description": "How many planned sessions it adds, or takes away.",
+                "format": "int32",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "action",
+              "input",
+              "happens",
+              "sessions"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "currency": {
+          "description": "What the amounts are in, such as `USD`. It is missing when the company uses several.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expires_at": {
+          "type": "string"
+        },
+        "names": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The names of the things that the changes are about, by id. What a change makes has a key\nsuch as `1.service_id`.",
+          "type": "object"
+        },
+        "needs_person": {
+          "description": "An agent cannot apply it. A person has to.",
+          "type": "boolean"
+        },
+        "person_id": {
+          "description": "Who proposed it, or for whom an agent did.",
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "person_name": {
+          "type": "string"
+        },
+        "preview_hash": {
+          "description": "To send when applying. It is missing when the changes cannot be made as they stand.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "program": {
+          "description": "The program that proposed it, if one did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "proposed_at": {
+          "type": "string"
+        },
+        "state": {
+          "oneOf": [
+            {
+              "enum": [
+                "open",
+                "applied",
+                "refused"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "expired",
+              "description": "Nobody decided in time.",
+              "type": "string"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "change_set_id",
+        "title",
+        "state",
+        "needs_person",
+        "person_id",
+        "person_name",
+        "proposed_at",
+        "expires_at",
+        "address",
+        "changes",
+        "names"
+      ],
+      "title": "ChangeSetInfo",
+      "type": "object"
+    },
+    "title": "One set of proposed changes"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Makes all the changes of a set, or none. Those that reach clients, or need a new sign-in, only a person can apply: give them the `address` of the set.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Makes all the changes, or none if one of them is no longer what was looked at.",
+      "properties": {
+        "change_set_id": {
+          "pattern": "^chg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "preview_hash": {
+          "description": "From what was looked at.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "change_set_id",
+        "preview_hash"
+      ],
+      "title": "ApplyChanges",
+      "type": "object"
+    },
+    "name": "apply_changes",
+    "outputSchema": {
+      "properties": {
+        "answers": {
+          "description": "The answer of each change, in order.",
+          "items": true,
+          "type": "array"
+        }
+      },
+      "required": [
+        "answers"
+      ],
+      "title": "ChangesApplied",
+      "type": "object"
+    },
+    "title": "Make the proposed changes"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Closes a set of changes without making any of them.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "change_set_id": {
+          "pattern": "^chg_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "change_set_id"
+      ],
+      "title": "RefuseChanges",
+      "type": "object"
+    },
+    "name": "refuse_changes",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Drop the proposed changes"
   }
 ]

@@ -1,17 +1,46 @@
 import { execFile } from 'node:child_process';
+import { createServer, request } from 'node:http';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { serve } from './server.ts';
+import { openStudio, textAt } from './studio.ts';
 
 const server = serve('crates/api/wrangler.jsonc');
-let url = '';
-beforeAll(async () => {
-  url = new URL('/mcp', (await server.listen()).url).href;
+let origin = '';
+let key = '';
+/** The official tests cannot sign in, so this puts the key on each of their requests. */
+const withKey = createServer((asked, answer) => {
+  const { method, headers, url } = asked;
+  const { host, hostname, port } = new URL(origin);
+  // The key is good only at the address it was made for.
+  const own = { ...headers, host, authorization: `Bearer ${key}` };
+  const options = { hostname, port, path: url, method, headers: own };
+  const passed = request(options, (response) => {
+    answer.writeHead(response.statusCode ?? 500, response.headers);
+    response.pipe(answer);
+  });
+  asked.pipe(passed);
 });
-afterAll(() => server.close());
+beforeAll(async () => {
+  const owner = await openStudio(server);
+  origin = owner.origin;
+  const wanted = { name: 'Tests', scopes: ['read_public'], days: 1 };
+  key = textAt(await owner.post('/api/v1/agents/keys/create', wanted), 'key');
+  await new Promise<void>((ready) => withKey.listen(0, '127.0.0.1', ready));
+});
+afterAll(async () => {
+  withKey.close();
+  await server.close();
+});
 
 /** Runs one scenario of the official tests, and gives the names of the checks that failed. */
 function failures(scenario: string, version: string): Promise<string[]> {
-  const asked = ['server', '--url', url, '--scenario', scenario, '--spec-version', version];
+  const bound = withKey.address();
+  const port = typeof bound === 'object' && bound ? bound.port : 0;
+  const url = `http://127.0.0.1:${String(port)}/mcp`;
+  return run(['server', '--url', url, '--scenario', scenario, '--spec-version', version]);
+}
+
+function run(asked: readonly string[]): Promise<string[]> {
   return new Promise((resolve, reject) => {
     execFile('npx', ['--no-install', 'conformance', ...asked], (_, printed) => {
       if (/Passed: \d+\/\d+/.test(printed)) {
@@ -53,8 +82,13 @@ it.concurrent.each([
   expect(await failures(scenario, version)).toEqual(expected);
 });
 
+it('passes the official tests of a server that gives out tokens', async () => {
+  const scenario = 'authorization-server-metadata-endpoint';
+  expect(await run(['authorization', '--url', origin, '--scenario', scenario])).toEqual([]);
+});
+
 it('refuses a page of another site', async () => {
-  const headers = { Origin: 'https://elsewhere.example' };
+  const headers = { Origin: 'https://elsewhere.example', Authorization: `Bearer ${key}` };
   const response = await server.fetch('/mcp', { method: 'POST', headers, body: '{}' });
   expect(response.status).toBe(403);
 });

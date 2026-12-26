@@ -1,29 +1,32 @@
-const en = {
-  loading: 'One moment…',
-  notSetUp: 'This studio is not set up yet.',
-  offline: 'There is no connection. Your studio is still there.',
-  problem: (reference: string) =>
-    `Something went wrong. If you ask for help, mention ${reference}.`,
-  tryAgain: 'Try again',
-  languages: 'Languages',
-  version: 'Version',
-};
-
-/** A text that is missing in another language does not compile. */
-export type Messages = typeof en;
-
-const es: Messages = {
-  loading: 'Un momento…',
-  notSetUp: 'Este estudio todavía no está configurado.',
-  offline: 'No hay conexión. Tu estudio sigue ahí.',
-  problem: (reference) => `Algo salió mal. Si pides ayuda, menciona ${reference}.`,
-  tryAgain: 'Intentar de nuevo',
-  languages: 'Idiomas',
-  version: 'Versión',
-};
+import { account } from './texts/account.ts';
+import { clients } from './texts/clients.ts';
+import { general } from './texts/general.ts';
+import { problems, wrongFields } from './texts/problems.ts';
+import { programs } from './texts/programs.ts';
+import { proposals } from './texts/proposals.ts';
+import { schedule } from './texts/schedule.ts';
+import { setUp } from './texts/set-up.ts';
+import { settings } from './texts/settings.ts';
+import { signIn } from './texts/sign-in.ts';
 
 export type AppLanguage = 'en' | 'es';
-const MESSAGES: Readonly<Record<AppLanguage, Messages>> = { en, es };
+
+const inOne = (language: AppLanguage) => ({
+  ...general[language],
+  problems: problems[language],
+  wrongFields: wrongFields[language],
+  signInPage: signIn[language],
+  setUpPage: setUp[language],
+  accountPage: account[language],
+  programsPage: programs[language],
+  proposalsPage: proposals[language],
+  schedulePage: schedule[language],
+  settingsPage: settings[language],
+  clientsPage: clients[language],
+});
+
+export type Messages = ReturnType<typeof inOne>;
+const MESSAGES: Readonly<Record<AppLanguage, Messages>> = { en: inOne('en'), es: inOne('es') };
 
 export const messagesIn = (language: AppLanguage): Messages => MESSAGES[language];
 

@@ -68,6 +68,31 @@ pub fn preview<C: Command>(store: &dyn Store, ask: &Ask<'_>, input: &str) -> Out
     try_it().map_err(|stop| failed(stop, ask))
 }
 
+/// What one command of several did.
+#[derive(Clone, Debug)]
+pub struct Stepped {
+    /// JSON.
+    pub answer: String,
+    /// What was understood, as JSON: with what was left out, and without what means nothing.
+    pub understood: String,
+    /// An agent may not make it alone.
+    pub needs_person: bool,
+}
+
+/// Runs a command inside a transaction that others share. It keeps no receipt of its own.
+pub fn step<C: Command>(repos: &dyn Repos, ask: &Ask<'_>, input: &str) -> Result<Stepped, Stop> {
+    let command: C = read(Input::Json(input))?;
+    Ok(Stepped {
+        answer: json(&permitted(&command, repos, ask)?)?,
+        understood: json(&command)?,
+        needs_person: reaches_people::<C>() || command.needs().asks_for_a_sign_in(),
+    })
+}
+
+fn reaches_people<C: Command>() -> bool {
+    C::RISK >= Risk::ReachesPeople
+}
+
 fn change(
     store: &dyn Store,
     ending: Ending,
@@ -87,8 +112,8 @@ fn change(
 
 fn permitted<C: Command>(command: &C, repos: &dyn Repos, ask: &Ask<'_>) -> Result<C::Done, Stop> {
     allow(ask.actor, &C::FACTS, &command.needs())?;
-    if matches!(ask.actor, Actor::Agent { .. }) && C::RISK >= Risk::ReachesPeople {
-        // Until an agent can propose it for a person to approve.
+    if matches!(ask.actor, Actor::Agent { .. }) && reaches_people::<C>() {
+        // It can propose it, for a person to look at.
         return Err(ProblemCode::NeedsPerson.into());
     }
     command.run(repos, ask)

@@ -3,7 +3,10 @@
 
 pub mod action;
 pub mod actions;
+pub mod agents;
+pub mod before;
 pub mod books;
+pub mod change_sets;
 pub mod company;
 pub mod contacts;
 pub mod effects;
@@ -19,6 +22,7 @@ pub mod places;
 mod plan;
 pub mod prices;
 pub mod products;
+mod proposal;
 pub mod run;
 pub mod schedule;
 pub mod series;

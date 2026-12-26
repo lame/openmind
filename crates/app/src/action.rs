@@ -6,6 +6,7 @@ use std::fmt;
 use jiff::Timestamp;
 use openmind_contract::problem::{FieldCode, FieldProblem, Param, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, Need};
+use openmind_core::agent::Program;
 use openmind_core::id::{AuthSession, Id, Kind, Person};
 use openmind_core::keys::RootKey;
 use openmind_core::outside::Identity;
@@ -24,6 +25,15 @@ pub struct Secrets {
     pub set_up_code: Option<Secret>,
 }
 
+/// What another service said, asked before the change began.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Said {
+    /// Who signs in.
+    Identity(Identity),
+    /// What a program is.
+    Program(Program),
+}
+
 /// Who asks, and when.
 #[derive(Clone, Copy)]
 pub struct Ask<'a> {
@@ -37,7 +47,7 @@ pub struct Ask<'a> {
     pub entropy: &'a dyn Entropy,
     pub secrets: &'a Secrets,
     /// What another service said, asked before the change began.
-    pub outside: Option<&'a Identity>,
+    pub outside: Option<&'a Said>,
 }
 
 impl Ask<'_> {
@@ -125,6 +135,11 @@ impl From<ProblemCode> for Refusal {
 }
 
 impl Refusal {
+    /// One field that cannot be read.
+    pub fn wrong(field: &str) -> Self {
+        Self::fields(&[(field, FieldCode::WrongForm)])
+    }
+
     pub fn fields(wrong: &[(&str, FieldCode)]) -> Self {
         let fields = wrong.iter().map(|(field, code)| FieldProblem {
             field: (*field).to_owned(),

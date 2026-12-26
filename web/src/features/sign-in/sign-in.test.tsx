@@ -1,0 +1,188 @@
+// @vitest-environment happy-dom
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { Schemas } from '../../api/client.ts';
+import {
+  alertText,
+  ana,
+  harbour,
+  keeper,
+  LOST,
+  open,
+  press,
+  refused,
+  type,
+} from '../../testing/screen.tsx';
+import { KEPT } from './sign-in.tsx';
+
+afterEach(cleanup);
+
+const signedIn = { type: 'signed_in', person_id: 'per_1', needs_name: false };
+const ask: Schemas['PasskeyAsk'] = { challenge: 'AAAA', site: 'x.example', credential_ids: [] };
+const second = {
+  type: 'second_step',
+  challenge_id: 'cha_2',
+  ways: ['authenticator', 'recovery_code'],
+};
+const proof = { credential_id: 'a', client_data: 'b', authenticator_data: 'c', signature: 'd' };
+const owner: Schemas['Me'] = { ...ana, roles: [{ role: { type: 'named', role: 'owner' } }] };
+
+const atHome = () => screen.findByRole('heading', { name: 'Harbour Yoga' });
+
+it('signs in with a code by email', async () => {
+  const sent = open('/sign-in', {
+    '/api/v1/auth/email/start': { challenge_id: 'cha_1', minutes: 10 },
+    '/api/v1/auth/email/finish': [refused('wrong_code'), signedIn],
+  });
+  await type('Email', 'ana@example.com');
+  await press('Email me a code');
+  expect((await screen.findByRole('status')).textContent).toContain('10 minutes');
+  await type('Code', '1234 5678');
+  await press('Continue');
+  expect(await alertText()).toBe('That is not the right code.');
+  await press('Continue');
+  await atHome();
+  expect(sent.map(({ input }) => input)[0]).toEqual({ email: 'ana@example.com', language: 'en' });
+  expect(sent[1]?.input).toEqual({ challenge_id: 'cha_1', code: '1234 5678', client: 'web' });
+  // Another press is another request.
+  expect(sent[1]?.key).not.toBe(sent[2]?.key);
+});
+
+it('asks someone new for their name', async () => {
+  const sent = open('/sign-in', {
+    '/api/v1/auth/password/sign-in': { ...signedIn, needs_name: true },
+    '/api/v1/me/update': {},
+  });
+  await press('Use a password');
+  await type('Email', 'ana@example.com');
+  await type('Password', ' two words ');
+  await press('Continue');
+  await type('First name', 'Ana');
+  await press('Continue');
+  await atHome();
+  expect(sent[0]?.input).toMatchObject({ password: ' two words ' });
+  expect(sent[1]?.input).toEqual({ given_name: 'Ana', family_name: '' });
+});
+
+it('asks for the second step, by app or by recovery code', async () => {
+  const sent = open('/sign-in', {
+    '/api/v1/auth/password/sign-in': second,
+    '/api/v1/auth/second-step/finish': signedIn,
+  });
+  await press('Use a password');
+  await press('Continue');
+  expect(await screen.findByLabelText('Code from your authenticator app')).toBeTruthy();
+  await press('I do not have it here');
+  await type('Recovery code', 'abcd-efgh');
+  await press('Continue');
+  await atHome();
+  expect(sent[1]?.input).toEqual({
+    challenge_id: 'cha_2',
+    proof: { type: 'recovery_code', code: 'abcd-efgh' },
+    client: 'web',
+  });
+});
+
+it('signs in with a passkey, and says so when it was closed', async () => {
+  const use = vi.fn().mockResolvedValueOnce(null).mockResolvedValue(proof);
+  const passkeys = { works: true, use, make: () => Promise.resolve(null) };
+  const answers = {
+    '/api/v1/auth/passkey/start': { challenge_id: 'cha_3', passkey: ask },
+    '/api/v1/auth/passkey/finish': { person_id: 'per_1', needs_name: false },
+  };
+  const sent = open('/sign-in', answers, { passkeys });
+  await press('Use a passkey');
+  expect(await alertText()).toContain('No passkey was used');
+  await press('Use a passkey');
+  await atHome();
+  expect(sent.at(-1)?.input).toEqual({ challenge_id: 'cha_3', passkey: proof, client: 'web' });
+});
+
+it('goes to another service and comes back', async () => {
+  const kept = keeper();
+  const leave = vi.fn();
+  const start = {
+    challenge_id: 'cha_4',
+    address: 'https://accounts.example/go',
+    browser_secret: 'hidden',
+  };
+  const instance = { ...harbour, sign_in_with: [{ provider: 'google', name: 'Google' }] };
+  const answers = {
+    '/api/instance': instance,
+    '/api/v1/auth/outside/start': start,
+    '/api/v1/auth/outside/finish': signedIn,
+  };
+  open('/sign-in', answers, { kept, leave });
+  await press('Continue with Google');
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('https://accounts.example/go');
+  });
+  cleanup();
+  const sent = open('/sign-in/return#state=cha_4&code=123', answers, { kept });
+  await atHome();
+  expect(sent.map(({ input }) => input)).toEqual([
+    { challenge_id: 'cha_4', browser_secret: 'hidden', code: '123', client: 'web' },
+  ]);
+});
+
+it('asks for the name of someone who comes back from outside for the first time', async () => {
+  const kept = keeper();
+  kept.put(KEPT, 'hidden');
+  open(
+    '/sign-in/return#state=cha_4&code=123',
+    { '/api/v1/auth/outside/finish': { ...signedIn, needs_name: true } },
+    { kept },
+  );
+  expect(await screen.findByLabelText('First name')).toBeTruthy();
+});
+
+it('does not finish a sign-in that this browser did not begin', async () => {
+  const sent = open('/sign-in/return#state=cha_4&code=123', {});
+  expect(await alertText()).toBe('That did not work. Please start again.');
+  expect(sent).toEqual([]);
+});
+
+it('sends the same key again after a lost connection', async () => {
+  const sent = open('/sign-in', {
+    '/api/v1/auth/email/start': [LOST, { challenge_id: 'cha_1', minutes: 10 }],
+  });
+  await type('Email', 'ana@example.com');
+  await press('Email me a code');
+  expect(await alertText()).toContain('no connection');
+  await press('Email me a code');
+  await screen.findByLabelText('Code');
+  expect(sent[0]?.key).toBe(sent[1]?.key);
+});
+
+it('asks who someone is before a serious step, then goes on with it', async () => {
+  const sent = open('/account', {
+    '/api/v1/me': owner,
+    '/api/v1/auth/password/set': [refused('needs_fresh_sign_in'), {}],
+    '/api/v1/auth/second-step/start': { challenge_id: 'cha_5', ways: ['authenticator'] },
+    '/api/v1/auth/second-step/finish': signedIn,
+  });
+  await type('New password', 'a short sentence');
+  await press('Set a password');
+  await type('Code from your authenticator app', '123456');
+  await press('Continue');
+  expect(await screen.findByText('Saved.')).toBeTruthy();
+  expect(sent.map(({ path }) => path.replace('/api/v1/auth/', ''))).toEqual([
+    'password/set',
+    'second-step/start',
+    'second-step/finish',
+    'password/set',
+  ]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('tells staff to add a second step when they have none', async () => {
+  open('/account', {
+    '/api/v1/me': owner,
+    '/api/v1/auth/password/set': refused('needs_strong_sign_in'),
+    '/api/v1/auth/second-step/start': refused('not_found'),
+  });
+  await press('Set a password');
+  expect(await screen.findByText(/Staff need a second step/)).toBeTruthy();
+  await press('Cancel');
+  expect(await alertText()).toContain('You can add one in your account');
+});

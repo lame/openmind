@@ -142,5 +142,12 @@ it("runs every action's example on the platform's database", async () => {
     'create_series failed: NotFound',
     'change_series failed: NotFound',
     'end_series failed: NotFound',
+    'get_change_set failed: NotFound',
+    'apply_changes failed: NotFound',
+    'refuse_changes failed: NotFound',
+    'get_access_asked failed: UnknownProgram',
+    'allow_agent failed: UnknownProgram',
+    'end_grant failed: NotFound',
+    'remove_program failed: NotFound',
   ]);
 });

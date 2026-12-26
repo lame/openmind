@@ -1,14 +1,13 @@
 import type { components, paths } from './generated.ts';
 
-type Schemas = components['schemas'];
+export type Schemas = components['schemas'];
 export type Problem = Schemas['Problem'];
 export type Instance = Schemas['Instance'];
 
 /** The answer to every call. Nothing throws for a failure we expect. */
-export type Outcome<T> =
-  | { readonly type: 'ok'; readonly value: T }
-  | { readonly type: 'problem'; readonly problem: Problem }
-  | { readonly type: 'offline' };
+export type Outcome<T> = { readonly type: 'ok'; readonly value: T } | Failure;
+export type Failure =
+  { readonly type: 'problem'; readonly problem: Problem } | { readonly type: 'offline' };
 
 type PathsWith<Method extends 'get' | 'post'> = {
   [Path in keyof paths]: paths[Path][Method] extends undefined ? never : Path;

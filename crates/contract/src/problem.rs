@@ -81,6 +81,8 @@ pub enum ProblemCode {
     UseEmailCode,
     /// It has to be removed first.
     AlreadyThere,
+    /// A program does not say who it is, or would send the person to an address it did not name.
+    UnknownProgram,
     /// The company would have no owner left.
     LastOwner,
     /// What was asked for does not fit the state it is in now, such as a post that is already out.
@@ -137,6 +139,7 @@ impl ProblemCode {
             | Self::ClockChange
             | Self::WrongCode
             | Self::WrongPassword
+            | Self::UnknownProgram
             | Self::CodeOver => 422,
             Self::TooManyRequests => 429,
             Self::NotSetUp | Self::Unavailable | Self::ServiceUnavailable => 503,

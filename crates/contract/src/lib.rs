@@ -1,7 +1,9 @@
 //! What goes over the wire. The API description, the web types and the agent tools are all made
 //! from these types, so a doc comment here is text that others read.
 
+pub mod agents;
 pub mod books;
+pub mod change_sets;
 pub mod company;
 pub mod experiments;
 pub mod instance;
