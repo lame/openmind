@@ -3,6 +3,7 @@ import { both } from '../both.ts';
 export const general = both(
   {
     loading: 'One moment…',
+    outOfDate: 'There is no connection. What you see may be out of date.',
     offline: 'There is no connection. Your studio is still there.',
     tryAgain: 'Try again',
     save: 'Save',
@@ -20,6 +21,7 @@ export const general = both(
   },
   {
     loading: 'Un momento…',
+    outOfDate: 'No hay conexión. Lo que ves puede no estar al día.',
     offline: 'No hay conexión. Tu estudio sigue ahí.',
     tryAgain: 'Intentar de nuevo',
     save: 'Guardar',

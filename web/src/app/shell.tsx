@@ -24,6 +24,7 @@ function Menu() {
     <>
       {can(me, 'schedule.view') && <Link to="/calendar">{messages.schedulePage.title}</Link>}
       {can(me, 'people.view') && <Link to="/clients">{messages.clientsPage.title}</Link>}
+      {can(me, 'marketing.edit') && <Link to="/marketing">{messages.marketingPage.title}</Link>}
       {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
       {me != null && <ToDecide />}
       {me === null && <Link to="/sign-in">{messages.signIn}</Link>}
@@ -36,7 +37,8 @@ function Menu() {
 export function Shell() {
   const messages = useMessages();
   const navigate = useNavigate();
-  const { outcome } = useRead('/api/instance');
+  // It is read again with everything else, so it speaks for all.
+  const { outcome, isOld } = useRead('/api/instance');
   return (
     <Branded color={outcome?.type === 'ok' ? outcome.value.brand.color : undefined}>
       <AskAgain toAccount={() => void navigate({ to: '/account' })}>
@@ -48,6 +50,7 @@ export function Shell() {
             <Menu />
           </nav>
         )}
+        {isOld && <p role="status">{messages.outOfDate}</p>}
         <Outlet />
       </AskAgain>
     </Branded>

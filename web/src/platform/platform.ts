@@ -8,6 +8,8 @@ export interface Platform {
   readonly kept: Kept;
   /** Goes to a page of another site. */
   readonly leave: (address: string) => void;
+  /** Puts a text where another app can paste it. Answers whether that worked. */
+  readonly copy: (text: string) => Promise<boolean>;
   readonly timeZone: string;
   readonly now: () => Date;
 }
