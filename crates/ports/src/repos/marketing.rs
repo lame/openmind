@@ -59,11 +59,13 @@ pub trait MarketingRepo {
     fn archive_channel(&self, channel: &Id<Channel>, at: Timestamp) -> Result<(), DbFault>;
     /// From Monday on.
     fn posting_times(&self, channel: &Id<Channel>) -> Result<Vec<(Weekday, Time)>, DbFault>;
+    /// Counts as a change of the channel, so `version` has to be the one it has.
     fn set_posting_times(
         &self,
         channel: &Id<Channel>,
         times: &[(Weekday, Time)],
-    ) -> Result<(), DbFault>;
+        version: u32,
+    ) -> Result<Saved, DbFault>;
 
     /// By their first day, without the archived ones.
     fn plans(&self) -> Result<Vec<PlanRow>, DbFault>;
@@ -127,6 +129,8 @@ pub trait PostRepo {
     ) -> Result<Vec<Timestamp>, DbFault>;
     /// Whether posts of a channel still wait for something.
     fn is_channel_in_use(&self, channel: &Id<Channel>) -> Result<bool, DbFault>;
+    /// Cancels what was never planned for a channel, or did not go out there. Answers which.
+    fn cancel_leftovers(&self, channel: &Id<Channel>) -> Result<Vec<Id<SocialPost>>, DbFault>;
     fn add(&self, post: &PostRow, at: Timestamp) -> Result<(), DbFault>;
     /// Everything but the channel, the idea and the author. Writes only if the version is still
     /// that of the row, and adds one to it.

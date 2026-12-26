@@ -293,18 +293,20 @@ impl<S: Sql> AppointmentRepo for SqlRepos<'_, S> {
         resource: Resource<'_>,
         within: Interval,
         own: Option<&Id<Session>>,
+        now: Timestamp,
     ) -> Result<Vec<Interval>, DbFault> {
         let (kind, id) = named(resource);
         self.0.rows(
             "SELECT starts_at, ends_at FROM allocations
              WHERE resource_kind = ? AND resource_id = ? AND ends_at > ? AND starts_at < ?
-               AND holder_id <> ?",
+               AND holder_id <> ? AND (hold_expires_at IS NULL OR hold_expires_at > ?)",
             &[
                 kind.into(),
                 id.into(),
                 at(within.start),
                 at(within.end),
                 own.map_or("", Id::as_str).into(),
+                at(now),
             ],
             |row| {
                 Ok(Interval {

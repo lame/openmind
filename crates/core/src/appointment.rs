@@ -13,6 +13,7 @@ use crate::schedule::{Slot, slot};
 use crate::zone::Zone;
 
 pub mod hours;
+pub mod request;
 #[cfg(test)]
 mod tests;
 

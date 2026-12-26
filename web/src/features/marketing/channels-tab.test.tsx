@@ -27,7 +27,7 @@ it('adds a channel for one studio', async () => {
 
 it('adds posting times to those that are there, and takes one away', async () => {
   const sent = open('/marketing/channels', { ...hub([]), [at('set-posting-times')]: {} });
-  await press('Add posting times');
+  await press('Add posting times: Instagram · harbouryoga');
   fireEvent.click(await screen.findByLabelText('Monday'));
   fireEvent.click(await screen.findByLabelText('Friday'));
   await type('Time', '09:30');
@@ -44,8 +44,9 @@ it('adds posting times to those that are there, and takes one away', async () =>
           { weekday: 'monday', time: '09:30' },
           { weekday: 'friday', time: '09:30' },
         ],
+        version: 3,
       },
-      { channel_id: 'cha_1', posting_times: [] },
+      { channel_id: 'cha_1', posting_times: [], version: 3 },
     ]);
   });
 });
@@ -56,9 +57,11 @@ it('changes and removes a channel', async () => {
     [at('change')]: {},
     [at('archive')]: {},
   });
-  await press('Change');
+  await press('Change: Instagram · harbouryoga');
   await type('Name', 'harbour');
   await press('Save');
+  await press('Remove the channel: Instagram · harbouryoga');
+  expect(await screen.findByText(/Its drafts, and posts/)).toBeTruthy();
   await press('Remove the channel');
   await waitFor(() => {
     expect(sent.map(({ input }) => input)).toEqual([
@@ -83,7 +86,7 @@ it('offers a marketer of one studio only that studio', async () => {
 
 it('takes posting times for every day where none is picked', async () => {
   const sent = open('/marketing/channels', { ...hub([]), [at('set-posting-times')]: {} });
-  await press('Add posting times');
+  await press('Add posting times: Instagram · harbouryoga');
   await type('Time', '18:00');
   await press('Save');
   await waitFor(() => {
@@ -110,6 +113,9 @@ it('does not bring back a posting time when the channel can not be read again', 
   });
   fireEvent.click(await screen.findByRole('button', { name: /Remove Tuesday/ }));
   await waitFor(() => {
-    expect(sent.at(-1)?.input).toMatchObject({ posting_times: [{ weekday: 'friday' }] });
+    expect(sent.at(-1)?.input).toMatchObject({
+      posting_times: [{ weekday: 'friday' }],
+      version: 4,
+    });
   });
 });

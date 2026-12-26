@@ -190,6 +190,11 @@ fn the_next_free_time_is_one_that_no_other_post_has_or_asks_for() {
     let no_times = office.approve(ANA, &office.draft(&channel), Some(PostWhen::NextFreeTime));
     assert_eq!(wrong(no_times), [("when".to_owned(), FieldCode::WrongForm)]);
     assert!(office.act(BO, &times).is_ok());
+    // Someone who still sees the channel as it was before.
+    assert_eq!(
+        code(office.act(BO, &times)),
+        Some(ProblemCode::ChangedMeanwhile)
+    );
     let next = |post: Outcome| read::<PostInfo>(post).publish_at.unwrap().to_string();
     let free = Some(PostWhen::NextFreeTime);
     let first = office.ask_for(&office.draft(&channel), free);
@@ -343,6 +348,31 @@ fn a_channel_goes_only_when_nothing_waits_for_it() {
     assert!(office.act(BO, &cancel).is_ok());
     assert!(office.act(BO, &archive).is_ok());
     assert_eq!(code(office.act(BO, &archive)), Some(ProblemCode::NotFound));
+}
+
+#[test]
+fn what_is_left_over_goes_with_its_channel() {
+    let office = hub();
+    let channel_id = office.channel(Network::Facebook, None);
+    let elsewhere = office.channel(Network::Facebook, None);
+    let kept = office.draft(&elsewhere);
+    for _ in 0..3 {
+        office.draft(&channel_id);
+    }
+    // One did not go out, and one is out already.
+    office.studio.script(
+        "UPDATE social_posts SET state = 'failed' WHERE social_post_id =
+           (SELECT max(social_post_id) FROM social_posts);
+         UPDATE social_posts SET state = 'published' WHERE social_post_id =
+           (SELECT max(social_post_id) FROM social_posts WHERE state = 'draft')",
+    );
+    assert!(office.act(BO, &ArchiveChannel { channel_id }).is_ok());
+    assert_eq!(office.posts(BO, Some(PostState::Draft)), [kept.post_id]);
+    let told = "SELECT count(*) AS n FROM events
+                WHERE kind = 'PostChanged' AND event_json LIKE '%cancelled%'";
+    assert_eq!(office.studio.count(told), 2);
+    let out = "SELECT count(*) AS n FROM social_posts WHERE state = 'published'";
+    assert_eq!(office.studio.count(out), 1);
 }
 
 #[test]

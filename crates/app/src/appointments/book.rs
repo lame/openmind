@@ -16,12 +16,12 @@ use openmind_ports::repos::schedule::{Private, Resource, SessionRow, Staging};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::option;
-use super::times::{Search, check_shown, open_studio, pick, rooms_here, staff_here};
+use super::times::{Later, Search, check_shown, open_studio, pick, rooms_here, staff_here};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::booking::client::{made, wish};
 use crate::booking::{Guest, Place, book, works_the_desk};
 use crate::family::on_behalf_of;
-use crate::plan::{check_free, setting};
+use crate::plan::{check_free, on_day, setting};
 
 /// The time, and what it takes.
 #[derive(Clone, Debug)]
@@ -45,7 +45,7 @@ pub fn staging(held_at: HeldAt, instructor: Id<Person>, room: Option<Id<Room>>) 
     }
 }
 
-fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> SessionRow {
+pub(super) fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> SessionRow {
     let option = search.option;
     SessionRow {
         id,
@@ -66,7 +66,7 @@ fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> SessionRow {
 }
 
 /// Plans the session, and books its place.
-fn begin(
+pub(super) fn begin(
     row: SessionRow,
     guest: &Guest<'_>,
     (by, pay): (AskedBy, PayWish),
@@ -184,11 +184,13 @@ pub fn at_any_time(
     search: &Search<'_>,
     row: SessionRow,
     repos: &dyn Repos,
+    now: Timestamp,
 ) -> Result<SessionRow, Stop> {
     if staff_here(search, repos)?.is_empty() {
         return Err(Refusal::wrong("instructor_id").into());
     }
     let mut row = row;
+    let later = Later::around(&row, search.studio, repos)?;
     if !search.option.rooms.is_empty() {
         let rooms = rooms_here(search, repos)?;
         // The last one, if none is free. The check below then says so.
@@ -198,14 +200,24 @@ pub fn at_any_time(
         }
         for room in rooms {
             let resource = Resource::Room(&room);
-            let holder = repos.schedule().holder(resource, row.needed(), &row.id)?;
-            if holder.is_none() {
+            let holder = repos
+                .schedule()
+                .holder(resource, row.needed(), &row.id, now)?;
+            if holder.is_none() && !later.needs(resource, row.needed()) {
                 row.staging.room = Some(room);
                 break;
             }
         }
     }
-    check_free(&row, repos)?;
+    check_free(&row, repos, now)?;
+    let room = row.staging.room.as_ref().map(Resource::Room);
+    if room.is_some_and(|room| later.needs(room, row.needed())) {
+        return Err(on_day(ProblemCode::RoomTaken, row.slot.day).into());
+    }
+    let person = row.staging.instructor.as_ref().map(Resource::Person);
+    if person.is_some_and(|person| later.needs(person, row.needed())) {
+        return Err(on_day(ProblemCode::InstructorTaken, row.slot.day).into());
+    }
     Ok(row)
 }
 
@@ -256,7 +268,7 @@ impl Command for BookAppointmentForClient {
             room: None,
         };
         let row = session(&search, taken, ask.new_id()?);
-        let row = at_any_time(&search, row, repos)?;
+        let row = at_any_time(&search, row, repos, ask.now)?;
         let pay = match &self.pass_id {
             _ if self.pays_at_desk => PayWish::AtDesk,
             Some(pass) => PayWish::Pass(Wish::This(pass.clone())),

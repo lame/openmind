@@ -45,6 +45,7 @@ people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner 
 sign-in: usual
 agents: proposes with BookForPeople
   move_appointment_for_client *
+  answer_request *
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
@@ -57,6 +58,7 @@ people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner 
 sign-in: usual
 agents: with ReadPeople
   get_roster *
+  list_open_requests
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
@@ -396,6 +398,9 @@ agents: with BookForMe
   cancel_booking *
   book_appointment *
   move_appointment *
+  request_appointment *
+  accept_offer *
+  withdraw_request *
 
 people: anyone signed in
 sign-in: usual
@@ -411,4 +416,5 @@ agents: with MySchedule
   get_booking_options *
   list_my_bookings
   list_my_passes
+  list_my_requests
 

@@ -22,6 +22,7 @@ use openmind_ports::repos::passes::PassRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
 use openmind_ports::repos::products::ProductRepo;
+use openmind_ports::repos::requests::RequestRepo;
 use openmind_ports::repos::schedule::ScheduleRepo;
 use openmind_ports::repos::services::ServiceRepo;
 use openmind_ports::repos::sign_in::SignInRepo;
@@ -55,6 +56,7 @@ mod places;
 mod posts;
 mod products;
 mod receipts;
+mod requests;
 mod schedule;
 mod services;
 mod sign_in;
@@ -101,6 +103,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn appointments(&self) -> &dyn AppointmentRepo {
+        self
+    }
+    fn requests(&self) -> &dyn RequestRepo {
         self
     }
     fn bookings(&self) -> &dyn BookingRepo {

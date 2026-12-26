@@ -4,13 +4,14 @@ import { useAct, useRead } from '../../api/hooks.ts';
 import { timeText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { NETWORKS } from '../../i18n/texts/marketing.ts';
-import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
+import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { ChoicesField, Failed, SelectField, TextField } from '../../parts/form.tsx';
 import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import type { Choice } from '../../ui/field.tsx';
-import { Button, Item, List, Note, Section } from '../../ui/page.tsx';
+import { Button, Note, Section } from '../../ui/page.tsx';
 import { type Channel, channelName } from './facts.ts';
+import { type RowForm, Rows } from './rows.tsx';
 
 type Time = Schemas['PostingTime'];
 const DAYS = [
@@ -28,19 +29,28 @@ const NAMES = Object.keys(NETWORKS).filter(isNetwork);
 
 export function ChannelsTab() {
   const texts = useMessages().marketingPage;
+  const forms = useForms();
+  const me = useMe();
+  const canEdit = ({ studio_id }: Channel) => canFor(me, 'marketing.edit', studio_id);
   return (
     <Section title={texts.channels}>
       <Note>{texts.byHand}</Note>
       <Shown reading={useRead('/api/v1/marketing/channels')}>
         {({ items }) => (
-          <>
-            {items.length === 0 && <p>{texts.noChannelsYet}</p>}
-            <List>
-              {items.map((channel) => (
-                <OneChannel key={channel.channel_id} channel={channel} />
-              ))}
-            </List>
-          </>
+          <Rows
+            rows={items}
+            idOf={({ channel_id }) => channel_id}
+            nameOf={channelName}
+            empty={texts.noChannelsYet}
+            forms={(channel) => (canEdit(channel) ? forms : [])}
+          >
+            {(channel) => (
+              <>
+                <strong>{channelName(channel)}</strong>
+                <Times channel={channel} canEdit={canEdit(channel)} />
+              </>
+            )}
+          </Rows>
         )}
       </Shown>
       <AddChannel />
@@ -111,29 +121,36 @@ function NameFields({ channel }: { channel?: Channel }) {
   );
 }
 
-function OneChannel({ channel }: { channel: Channel }) {
+function useForms(): readonly RowForm<Channel>[] {
   const texts = useMessages().marketingPage;
-  const canEdit = canFor(useMe(), 'marketing.edit', channel.studio_id);
-  const { channel_id } = channel;
-  const actions: ReactNode = canEdit && (
-    <>
-      <OpenForm label={texts.changeChannel} title={channelName(channel)}>
-        {(close, cancel) => <ChangeChannel channel={channel} close={close} cancel={cancel} />}
-      </OpenForm>
-      <OpenForm label={texts.addTimes}>
-        {(close, cancel) => <AddTimes channel={channel} close={close} cancel={cancel} />}
-      </OpenForm>
-      <ActButton path="/api/v1/marketing/channels/archive" input={{ channel_id }}>
-        {texts.removeChannel}
-      </ActButton>
-    </>
-  );
-  return (
-    <Item actions={actions}>
-      <strong>{channelName(channel)}</strong>
-      <Times channel={channel} canEdit={canEdit} />
-    </Item>
-  );
+  return [
+    {
+      label: texts.change,
+      show: (channel, close, cancel) => (
+        <ChangeChannel channel={channel} close={close} cancel={cancel} />
+      ),
+    },
+    {
+      label: texts.addTimes,
+      show: (channel, close, cancel) => (
+        <AddTimes channel={channel} close={close} cancel={cancel} />
+      ),
+    },
+    {
+      label: texts.removeChannel,
+      show: ({ channel_id }, close, cancel) => (
+        <ActForm
+          path="/api/v1/marketing/channels/archive"
+          submit={texts.removeChannel}
+          read={() => ({ channel_id })}
+          onDone={close}
+          more={cancel}
+        >
+          <p>{texts.removesChannel}</p>
+        </ActForm>
+      ),
+    },
+  ];
 }
 
 interface FormFacts {
@@ -142,9 +159,7 @@ interface FormFacts {
   readonly cancel: ReactNode;
 }
 
-function ChangeChannel({ channel: given, close, cancel }: FormFacts) {
-  // What a colleague saves meanwhile must not pass for something this person saw.
-  const [channel] = useState(given);
+function ChangeChannel({ channel, close, cancel }: FormFacts) {
   return (
     <ActForm
       path="/api/v1/marketing/channels/change"
@@ -171,14 +186,15 @@ function Times({ channel, canEdit }: { channel: Channel; canEdit: boolean }) {
   const language = useLanguage();
   const { channel_id } = channel;
   // What was last sent counts until the channel is read again, which may fail.
-  const [left, setLeft] = useState<{ after: Channel; times: readonly Time[] }>();
-  const times = left?.after === channel ? left.times : channel.posting_times;
+  const [left, setLeft] = useState<{ after: Channel; times: readonly Time[]; version: number }>();
+  const { times, version } =
+    left?.after === channel ? left : { times: channel.posting_times, version: channel.version };
   // One for all, as each sends every time that stays.
   const removing = useAct('/api/v1/marketing/channels/set-posting-times');
   const leave = async (others: readonly Time[]) => {
-    const outcome = await removing.act({ channel_id, posting_times: others });
+    const outcome = await removing.act({ channel_id, posting_times: others, version });
     if (outcome.type === 'ok') {
-      setLeft({ after: channel, times: others });
+      setLeft({ after: channel, times: others, version: version + 1 });
     }
   };
   if (times.length === 0) {
@@ -223,7 +239,7 @@ function Times({ channel, canEdit }: { channel: Channel; canEdit: boolean }) {
 function AddTimes({ channel, close, cancel }: FormFacts) {
   const messages = useMessages();
   const texts = messages.marketingPage;
-  const { channel_id, posting_times: times } = channel;
+  const { channel_id, posting_times: times, version } = channel;
   return (
     <ActForm
       path="/api/v1/marketing/channels/set-posting-times"
@@ -237,7 +253,7 @@ function AddTimes({ channel, close, cancel }: FormFacts) {
           }),
         );
         const known = times.filter((one) => !added.some((other) => isSame(one, other)));
-        return { channel_id, posting_times: [...known, ...added] };
+        return { channel_id, posting_times: [...known, ...added], version };
       }}
       onDone={close}
       more={cancel}

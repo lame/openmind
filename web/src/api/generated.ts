@@ -420,6 +420,106 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/appointments/requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Requests to answer
+         * @description What clients of a studio asked for in the last 30 days and is not settled. Instructors see what is for them, or for anyone who gives that session.
+         */
+        readonly get: operations["list_open_requests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/requests/accept": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take the offered time
+         * @description Books the time that the studio offered, and takes the visit from a pass.
+         */
+        readonly post: operations["accept_offer"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/requests/answer": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Answer a request
+         * @description Offers a client the time for a private session, or says that there is none. Only the desk can say no to a request that is for anyone. The time is kept for a day, and the client's yes books it. A new answer replaces the last one. Instructors can offer their own times.
+         */
+        readonly post: operations["answer_request"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/requests/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask for a private session
+         * @description Asks the studio for a time, for the person who asks or for someone they look after. It holds nothing. The studio answers with a time that is kept for a day. Asking again for the same thing replaces what was asked before.
+         */
+        readonly post: operations["request_appointment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/requests/withdraw": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take a request back
+         * @description Takes back what was asked for, or says no to the time that the studio offered.
+         */
+        readonly post: operations["withdraw_request"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/appointments/rules/set": {
         readonly parameters: {
             readonly query?: never;
@@ -1691,7 +1791,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Remove a channel
-         * @description Removes a channel that has no posts waiting. What was posted there stays in the history.
+         * @description Removes a channel that has no posts waiting, and cancels its drafts and what did not go out. What was posted there stays in the history.
          */
         readonly post: operations["archive_channel"];
         readonly delete?: never;
@@ -2572,6 +2672,26 @@ export interface paths {
          * @description The passes of the person who asks, or of someone they look after, with the visits that are left.
          */
         readonly get: operations["list_my_passes"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What I asked for
+         * @description The private sessions that the person who asks, or someone they look after, asked for, with what the studio offers.
+         */
+        readonly get: operations["list_my_requests"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -4384,6 +4504,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description Takes the time that the studio offered. It is booked like any other. If the studio changed the
+         *     offer meanwhile it is refused, so nobody says yes to a time they did not see.
+         */
+        readonly AcceptOffer: {
+            /**
+             * @description Without it, the best one.
+             * @default null
+             */
+            readonly pass_id: string | null;
+            readonly request_id: string;
+            /**
+             * Format: uint32
+             * @description Of the request, as it was read.
+             */
+            readonly version: number;
+        };
         readonly AccessAsked: (components["schemas"]["AccessInfo"] & {
             /** @constant */
             readonly type: "ask";
@@ -4453,6 +4590,17 @@ export interface components {
             /** @description Some of those that were asked for. */
             readonly scopes: readonly components["schemas"]["ApiScope"][];
         };
+        /** @description Answers a request. A new answer replaces the last one, until the client has taken it. */
+        readonly AnswerRequest: {
+            readonly answer: components["schemas"]["RequestAnswer"];
+            /**
+             * @description The client reads it with the answer.
+             * @default
+             */
+            readonly note: string;
+            readonly request_id: string;
+            readonly studio_id: string;
+        };
         readonly ApiKeyMade: {
             readonly api_grant_id: string;
             /** @description Shown only now. Sent as `Authorization: Bearer ...`. */
@@ -4507,6 +4655,11 @@ export interface components {
         /** @description What clients can book or ask for. */
         readonly AppointmentOptions: {
             readonly items: readonly components["schemas"]["AppointmentOptionInfo"][];
+        };
+        readonly AppointmentRequested: {
+            /** @description How long the studio has to answer. */
+            readonly expires_at: string;
+            readonly request_id: string;
         };
         /** @description Approves the words as they are, and plans the post. */
         readonly ApprovePost: {
@@ -6118,6 +6271,14 @@ export interface components {
             readonly tax_rate_millionths: number;
             readonly terms: components["schemas"]["ProductTerms"];
         };
+        /** @description A time that the studio keeps for the client. */
+        readonly OfferedTime: {
+            /** @description Who it would be with, if the company shows them. */
+            readonly instructor_id?: string | null;
+            /** @description The studio's clock, which `when` is of. */
+            readonly time_zone: string;
+            readonly when: components["schemas"]["When"];
+        };
         readonly OfficeOption: {
             readonly appointment_option_id: string;
             readonly option: components["schemas"]["OptionPlan"];
@@ -6174,6 +6335,16 @@ export interface components {
             readonly open: boolean;
             /** @description `00:00` is the end of the day. */
             readonly until: string;
+        };
+        readonly OpenRequest: {
+            readonly family_name: string;
+            readonly given_name: string;
+            readonly person_id: string;
+            readonly request: components["schemas"]["RequestInfo"];
+        };
+        readonly OpenRequests: {
+            /** @description The one that waits the longest first. */
+            readonly items: readonly components["schemas"]["OpenRequest"][];
         };
         /** @description Shows a draft to everyone. */
         readonly OpenSession: {
@@ -6981,6 +7152,70 @@ export interface components {
              */
             readonly until: string | null;
         };
+        readonly RequestAnswer: {
+            readonly instructor_id: string;
+            readonly starts_at: string;
+            /** @constant */
+            readonly type: "offer";
+        } | {
+            /** @constant */
+            readonly type: "decline";
+        };
+        /**
+         * @description Asks the studio for a time. It holds nothing until the studio answers. Asking again for the same
+         *     thing replaces what was asked before.
+         */
+        readonly RequestAppointment: {
+            readonly appointment_option_id: string;
+            /**
+             * @description Nothing means anyone.
+             * @default null
+             */
+            readonly instructor_id: string | null;
+            /**
+             * @description Such as "Tuesday mornings are best".
+             * @default
+             */
+            readonly message: string;
+            /**
+             * @description Someone the caller looks after. Without it, the caller.
+             * @default null
+             */
+            readonly person_id: string | null;
+            readonly studio_id: string;
+            /**
+             * @description When it could begin. Without any, the message must say it.
+             * @default []
+             */
+            readonly times: readonly string[];
+        };
+        readonly RequestInfo: {
+            readonly appointment_option_id: string;
+            readonly asked_at: string;
+            /** @description Until when the one whose turn it is can answer. */
+            readonly expires_at: string;
+            /** @description Whom the client asked for. Nothing means anyone. */
+            readonly instructor_id?: string | null;
+            readonly message: string;
+            /** @description What the studio wrote with its answer. */
+            readonly note: string;
+            readonly offer?: components["schemas"]["OfferedTime"] | null;
+            readonly request_id: string;
+            readonly state: components["schemas"]["RequestState"];
+            readonly studio_id: string;
+            readonly times: readonly string[];
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly Requests: {
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["RequestInfo"][];
+        };
+        /**
+         * @description How far a request has come. That its time ran out is never stored, so no clockwork has to run
+         *     for it: see [`RequestState::by`].
+         */
+        readonly RequestState: "new" | "offered" | "agreed" | "declined" | "withdrawn" | "expired";
         readonly RestorePerson: {
             readonly person_id: string;
         };
@@ -7299,6 +7534,11 @@ export interface components {
         readonly SetPostingTimes: {
             readonly channel_id: string;
             readonly posting_times: readonly components["schemas"]["PostingTime"][];
+            /**
+             * Format: uint32
+             * @description Of the channel, as it was read.
+             */
+            readonly version: number;
         };
         /**
          * @description Adds a price. A buyer always gets the lowest one that is for them. A price without an end takes
@@ -7753,6 +7993,10 @@ export interface components {
         };
         /** @description What staff want when there is no place left. */
         readonly WhenFull: ("refuse" | "wait") | "add_place";
+        /** @description Takes a request back, or says no to what the studio offered. */
+        readonly WithdrawRequest: {
+            readonly request_id: string;
+        };
         /** @description When a client has no pass for what they want to book. */
         readonly WithoutPass: "refuse" | "at_desk" | "pay_online";
     };
@@ -8640,6 +8884,217 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["OfficeOptions"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_open_requests: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["OpenRequests"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly accept_offer: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "pass_id": null,
+                 *       "request_id": "req_00000000010000000000000000",
+                 *       "version": 2
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AcceptOffer"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["BookingMade"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly answer_request: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "answer": {
+                 *         "instructor_id": "per_00000000010000000000000000",
+                 *         "starts_at": "2027-01-05T15:00:00Z",
+                 *         "type": "offer"
+                 *       },
+                 *       "note": "",
+                 *       "request_id": "req_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AnswerRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly request_appointment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "instructor_id": null,
+                 *       "message": "",
+                 *       "person_id": null,
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "times": [
+                 *         "2027-01-05T15:00:00Z"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RequestAppointment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AppointmentRequested"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly withdraw_request: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "request_id": "req_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["WithdrawRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */
@@ -11314,7 +11769,8 @@ export interface operations {
                  *           "time": "17:00",
                  *           "weekday": "friday"
                  *         }
-                 *       ]
+                 *       ],
+                 *       "version": 1
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SetPostingTimes"];
@@ -13006,6 +13462,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Passes"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_my_requests: {
+        readonly parameters: {
+            readonly query?: {
+                readonly person_id?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Requests"];
                 };
             };
             /** @description A problem */

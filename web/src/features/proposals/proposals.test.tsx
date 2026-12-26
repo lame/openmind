@@ -96,7 +96,7 @@ it('says everything a change holds, also what has no name', async () => {
     ...change('change_series', {}),
     happens: { SessionChanged: 3, SessionNotMade: 2 },
   };
-  changes.push(moved);
+  changes.push(moved, { ...change('archive_channel', {}), happens: { PostChanged: 2 } });
   const names = { per_1: 'Bo', con_1: 'bo@example.com' };
   open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes, names } });
   await screen.findByRole('button', { name: 'Make these changes' });
@@ -111,6 +111,7 @@ it('says everything a change holds, also what has no name', async () => {
   expect(others.slice(0, 4)).toEqual(['None', 'None', 'First', 'Second']);
   expect(others).toHaveLength(5);
   expect(screen.getByText('Changes 3 planned times')).toBeTruthy();
+  expect(screen.getByText(/^Cancels 2 posts/)).toBeTruthy();
   expect(screen.getByText(/^Leaves out 2 days/)).toBeTruthy();
 });
 

@@ -42,7 +42,7 @@ pub struct FreeTime { pub slot: Slot, pub staff: Id<Person>, pub room: Option<Id
 - For a client, an outside calendar's busy time removes the time. For staff it is only a warning.
 - With anyone, the session goes to someone who can be booked at once, then to who the client had before, then to who gives the fewest private sessions that day.
 - An instructor whom the company does not show is never named to clients. They can still get a session that anyone may give.
-- Staff can book any time at which the person and a room are not taken, also outside opening hours, without notice and over the daily limit.
+- Staff can book any time at which the person and a room are not taken, and that no series will need, also outside opening hours, without notice and over the daily limit.
 - Changing the clocks follows the rule of section 2: a time that does not exist is not offered.
 
 **Booking** is one transaction: work out the free times again, write the session, the booking and the allocations. Two clients who tap the same time get one yes and one "just taken, these are close". Tapping twice books once. When its client cancels, the session is cancelled too and the time is free again. A hold for payment works as for classes, and when it ends, the session is cancelled and the time is free again. If money still arrives after that, the session is booked when the time is still free. Otherwise the payment is refunded by itself, and the client gets the closest free times.
@@ -57,7 +57,11 @@ A client moves a session to another free time by themselves, up to the studio's 
 
 ## Requests
 
-A request holds nothing until the studio answers. The answer offers one time, which is held for a day. The client's yes makes the booking. Requests are in the one inbox. An assistant can suggest an answer, and a person sends it.
+A client asks for up to five times, or says in a sentence when it would suit. A request holds nothing until the studio answers, and there is one for each option at a time: asking again replaces it. The answer offers one time, at which the instructor and a room are free, or says that there is none. An offer is held in `allocations` for a day, or until the session would begin. The offer keeps the length the option had, and the client's yes names the version it was read in, so nobody says yes to a time they did not see. The yes books it like any other session, so it needs a pass or a payment too. A new answer replaces the last one, also after the offer ran out. That a request or an offer is over is worked out from `expires_at`, so nothing has to run at that moment, and what was held is free from then on.
+
+Whoever works the desk answers all requests. An instructor sees those for them, and those for anyone who gives that session. While a time is offered, the request is for whoever it is offered with. An instructor answers what they see, and can offer only their own times. Only the desk says no to a request for anyone, because another instructor may have a time.
+
+Later: requests are in the one inbox. An assistant can suggest an answer, and a person sends it.
 
 ## Working alone
 
@@ -68,7 +72,7 @@ Many of these businesses are one person. When there is one member of staff, the 
 ## On a website, by agents, at import
 
 - `<openmind-times option="...">` shows free times in the page, and `<openmind-book>` takes an option as well as a class. "Request a time" is a form.
-- Routes: `GET /appointments/options` and `/appointments/times` P · `POST /appointments/book`, `/move` C · `POST /appointments/book-for-client`, `/move-for-client` S bookings.edit or own · `GET /appointments/options/office` S schedule.view · `POST /appointments/options/create`, `/change`, `/archive` S offer.edit · `GET /appointments/hours` S schedule.view · `POST /appointments/hours/set`, `/rules/set` S schedule.edit or own · later: `POST /appointments/requests` C · `POST /appointments/requests/{id}/answer`, `/standing`, `/standing/{id}/change-from`, `/standing/{id}/end` S schedule.edit or own.
+- Routes: `GET /appointments/options` and `/appointments/times` P · `POST /appointments/book`, `/move` C · `POST /appointments/book-for-client`, `/move-for-client` S bookings.edit or own · `GET /appointments/options/office` S schedule.view · `POST /appointments/options/create`, `/change`, `/archive` S offer.edit · `GET /appointments/hours` S schedule.view · `POST /appointments/hours/set`, `/rules/set` S schedule.edit or own · `POST /appointments/requests/create`, `/accept`, `/withdraw` and `GET /me/requests` C · `GET /appointments/requests` and `POST /appointments/requests/answer` S bookings.edit or own · later: `POST /appointments/standing`, `/standing/{id}/change-from`, `/standing/{id}/end` S schedule.edit or own.
 - Agent tools: `list_free_times`, `book_appointment_for_client` and, with requests, `answer_request`. "Find Ana an hour next week, mornings, at her usual place" is one request.
 - Import reads appointments, staff hours and private packs from Mindbody and Arketa where they give them **[check]**. For others there is a CSV.
 

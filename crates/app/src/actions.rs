@@ -59,6 +59,10 @@ use openmind_contract::problem::Problem;
 use openmind_contract::products::{
     AddTaxRate, ArchiveProduct, ChangeProduct, CreateProduct, EndPrice, EndTaxRate, SetPrice,
 };
+use openmind_contract::requests::{
+    AcceptOffer, AnswerRequest, ListMyRequests, ListOpenRequests, RequestAppointment,
+    WithdrawRequest,
+};
 use openmind_contract::sales::{
     DropSale, GetOrder, ListClientOrders, ListMyOrders, ListSales, PaySale, RefundOrder, StartSale,
 };
@@ -208,6 +212,12 @@ fn appointments(visitor: &mut impl Visit) {
     visitor.query::<GetBookableHours>();
     visitor.command::<SetBookableHours>();
     visitor.command::<SetTimeRules>();
+    visitor.command::<RequestAppointment>();
+    visitor.query::<ListMyRequests>();
+    visitor.command::<AcceptOffer>();
+    visitor.command::<WithdrawRequest>();
+    visitor.query::<ListOpenRequests>();
+    visitor.command::<AnswerRequest>();
 }
 
 fn change_sets(visitor: &mut impl Visit) {
