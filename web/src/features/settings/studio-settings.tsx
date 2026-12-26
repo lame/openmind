@@ -4,7 +4,7 @@ import { useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
-import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
+import { ChoicesField, LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
@@ -137,7 +137,11 @@ function OneStudio({ place, canRun }: { place: Studio; canRun: boolean }) {
 const readLocation = (typed: Typed) => ({
   name: typed.text('name'),
   address: {
-    lines: [typed.text('address.lines')],
+    lines: typed
+      .text('address.lines')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== ''),
     city: typed.text('address.city'),
     region: typed.text('address.region'),
     postal_code: typed.text('address.postal_code'),
@@ -151,12 +155,7 @@ function LocationFields({ now }: { now?: Location }) {
   return (
     <>
       <TextField name="name" label={texts.name} value={now?.name} />
-      <TextField
-        name="address.lines"
-        label={texts.street}
-        value={address?.lines.join(', ')}
-        autoComplete="street-address"
-      />
+      <LongTextField name="address.lines" label={texts.street} value={address?.lines.join('\n')} />
       <TextField name="address.city" label={texts.city} value={address?.city} />
       <TextField name="address.region" label={texts.region} value={address?.region} />
       <TextField name="address.postal_code" label={texts.postalCode} value={address?.postal_code} />

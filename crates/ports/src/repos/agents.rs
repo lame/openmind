@@ -86,6 +86,8 @@ pub trait AgentRepo {
     /// Those in use, the newest first: of one person, or all.
     fn grants(&self, of: Option<&Id<Person>>, now: Timestamp) -> Result<Vec<GrantRow>, DbFault>;
     fn end_grant(&self, id: &Id<ApiGrant>, at: Timestamp) -> Result<(), DbFault>;
+    /// Those of one person, or of everyone.
+    fn end_grants(&self, of: Option<&Id<Person>>, now: Timestamp) -> Result<(), DbFault>;
     fn set_refresh(&self, id: &Id<ApiGrant>, number: u32, at: Timestamp) -> Result<(), DbFault>;
     fn used(&self, id: &Id<ApiGrant>, at: Timestamp) -> Result<(), DbFault>;
 

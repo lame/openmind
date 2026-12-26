@@ -6,9 +6,11 @@ import {
   lazyRouteComponent,
   Outlet,
   type RouterHistory,
+  useLocation,
   useNavigate,
   useRouter,
 } from '@tanstack/react-router';
+import { useState } from 'react';
 import { isDay } from '../domain/days.ts';
 import { AccountPage } from '../features/account/account-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
@@ -161,7 +163,7 @@ const consent = createRoute({
     };
   },
   component: function ConsentRoute() {
-    return <Consent asked={consent.useSearch()} signIn={<SignIn onDone={() => undefined} />} />;
+    return <Consent asked={consent.useSearch()} signIn={(onDone) => <SignIn onDone={onDone} />} />;
   },
 });
 
@@ -263,14 +265,20 @@ const signIn = createRoute({
 const signInReturn = createRoute({
   getParentRoute: () => root,
   path: '/sign-in/return',
-  validateSearch: (search) => ({ state: text(search['state']), code: text(search['code']) }),
   component: function ReturnRoute() {
     const navigate = useNavigate();
+    // They come after the #, so no server and no log ever sees them.
+    const { hash } = useLocation();
+    const [back] = useState(() => new URLSearchParams(hash));
     const { history } = useRouter();
     const { kept } = usePlatform();
     return (
       <ReturnPage
-        {...signInReturn.useSearch()}
+        state={back.get('state') ?? ''}
+        code={back.get('code') ?? ''}
+        onRead={() => {
+          history.replace('/sign-in/return');
+        }}
         onDone={() => {
           history.replace(kept.take(GO_ON) ?? '/');
         }}

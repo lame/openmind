@@ -10,7 +10,7 @@ use openmind_contract::problem::{Param, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, Need, Permission, Scope};
 use openmind_core::id::{ChangeSet, Id};
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::change_sets::{ChangeSetRow, Decision, NewChangeSet};
+use openmind_ports::repos::change_sets::{ChangeSetRow, Decision, NewChangeSet, Whose};
 use openmind_ports::repos::{DomainEvent, Repos};
 use serde_json::Map;
 
@@ -28,10 +28,21 @@ fn sees_all(ask: &Ask<'_>) -> bool {
     ask.actor.meets(&need).is_ok()
 }
 
-/// One that this person may see. Another is as if it were not there.
+/// An agent sees only what it proposed itself. What people propose can hold more than the agent was
+/// ever allowed to read.
+fn may_see(row: &ChangeSetRow, ask: &Ask<'_>) -> bool {
+    match ask.actor {
+        Actor::Agent { grant, .. } => row.set.grant.as_ref() == Some(grant),
+        Actor::Visitor | Actor::Job(_) | Actor::Person { .. } => {
+            ask.person() == Ok(&row.set.person) || sees_all(ask)
+        }
+    }
+}
+
+/// One that the caller may see. Another is as if it were not there.
 fn visible(id: &Id<ChangeSet>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ChangeSetRow, Stop> {
     let found = repos.change_sets().change_set(id)?;
-    let found = found.filter(|row| ask.person() == Ok(&row.set.person) || sees_all(ask));
+    let found = found.filter(|row| may_see(row, ask));
     Ok(found.ok_or(ProblemCode::NotFound)?)
 }
 
@@ -67,11 +78,24 @@ fn line(row: &ChangeSetRow, ask: &Ask<'_>) -> ChangeSetLine {
     }
 }
 
-fn info(row: &ChangeSetRow, tried: Tried, ask: &Ask<'_>) -> Result<ChangeSetInfo, Stop> {
+/// People have names, addresses and levels, which an agent reads only if it may read about people.
+fn is_about_people(key: &str) -> bool {
+    ["per_", "cnt_", "ple_"]
+        .iter()
+        .any(|kind| key.starts_with(kind))
+}
+
+fn info(row: &ChangeSetRow, mut tried: Tried, ask: &Ask<'_>) -> Result<ChangeSetInfo, Stop> {
+    let preview_hash = tried.hash(ask)?;
+    if let Actor::Agent { scopes, .. } = ask.actor
+        && !scopes.contains(&ApiScope::ReadPeople)
+    {
+        tried.names.retain(|key, _| !is_about_people(key));
+    }
     Ok(ChangeSetInfo {
         about: line(row, ask),
         address: format!("{}/proposals/{}", ask.origin, row.set.id),
-        preview_hash: tried.hash(ask)?,
+        preview_hash,
         changes: tried.previews,
         names: tried.names,
     })
@@ -79,17 +103,37 @@ fn info(row: &ChangeSetRow, tried: Tried, ask: &Ask<'_>) -> Result<ChangeSetInfo
 
 /// What the changes would do now. Nothing of it stays.
 fn try_out(changes: &[ProposedChange], repos: &dyn Repos, ask: &Ask<'_>) -> Result<Tried, DbFault> {
-    let actor = at_their_best(ask.actor);
+    try_as(&at_their_best(ask.actor), changes, repos, ask)
+}
+
+fn try_as(
+    actor: &Actor,
+    changes: &[ProposedChange],
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Tried, DbFault> {
     let mut tried = Tried::default();
     repos.aside(&mut |repos| {
-        let ask = Ask {
-            actor: &actor,
-            ..*ask
-        };
+        let ask = Ask { actor, ..*ask };
         tried = proposal::make(changes, repos, &ask)?;
         Ok(())
     })?;
     Ok(tried)
+}
+
+/// Some needs show only once a change runs, so the agent tries it as itself too.
+fn is_beyond_an_agent(
+    changes: &[ProposedChange],
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<bool, DbFault> {
+    if !matches!(ask.actor, Actor::Agent { .. }) {
+        return Ok(false);
+    }
+    let tried = try_as(ask.actor, changes, repos, ask)?;
+    Ok(tried
+        .refused
+        .is_some_and(|(_, refusal)| refusal.code == ProblemCode::NeedsPerson))
 }
 
 /// The refusal of one change, with its number.
@@ -169,7 +213,7 @@ impl Command for ProposeChanges {
             person: ask.person()?.clone(),
             changes: self.changes.clone(),
             previews: tried.previews.clone(),
-            needs_person: tried.needs_person,
+            needs_person: tried.needs_person || is_beyond_an_agent(&self.changes, repos, ask)?,
             proposed_at: ask.now,
             expires_at: ask.now.saturating_add(WAITS).unwrap_or(ask.now),
         };
@@ -186,8 +230,8 @@ impl Query for ListChangeSets {
         name: "list_change_sets",
         path: "/api/v1/change-sets",
         title: "Proposed changes",
-        description: "What was proposed, by the caller or, for who runs the company, by anyone. \
-                      The newest hundred.",
+        description: "What was proposed: by the program itself, by the person who asks or, for \
+                      who runs the company, by anyone. The newest hundred.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };
@@ -201,10 +245,10 @@ impl Query for ListChangeSets {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ChangeSets, Stop> {
-        let of = if sees_all(ask) {
-            None
-        } else {
-            Some(ask.person()?)
+        let of = match ask.actor {
+            Actor::Agent { grant, .. } => Whose::Grant(grant),
+            _ if sees_all(ask) => Whose::Everyone,
+            Actor::Visitor | Actor::Job(_) | Actor::Person { .. } => Whose::Person(ask.person()?),
         };
         let rows = repos.change_sets().change_sets(of)?;
         Ok(ChangeSets {

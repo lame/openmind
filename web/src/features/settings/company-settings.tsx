@@ -12,6 +12,10 @@ import { LANGUAGES } from './languages.ts';
 /** What a business looks like that has chosen no colour. */
 const USUAL_COLOR = '#2b5f5a';
 
+/** A field for a colour always holds one, also when nobody chose it. */
+const chosen = (color: string | null, before: string | null | undefined): string | null =>
+  before == null && color === USUAL_COLOR ? null : color;
+
 export function CompanySettings() {
   const texts = useMessages().settingsPage;
   const me = useMe();
@@ -26,7 +30,7 @@ export function CompanySettings() {
               read={(typed) => ({
                 name: typed.text('name'),
                 default_language: typed.text('default_language'),
-                brand: { color: typed.maybe('brand.color') },
+                brand: { color: chosen(typed.maybe('brand.color'), company.brand.color) },
                 version: company.version,
               })}
             >

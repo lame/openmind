@@ -24,7 +24,7 @@ use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, 
 
 mod agents;
 mod books;
-mod change_sets;
+pub mod change_sets;
 mod company;
 mod directory;
 mod effects;

@@ -94,6 +94,19 @@ fn stop(grant: &GrantRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFaul
     repos.events().add(&event, ask.actor, ask.now)
 }
 
+/// Every program and every key of one person, or of everyone.
+pub(crate) fn stop_all(
+    whose: Option<&Id<Person>>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    for grant in repos.agents().grants(whose, ask.now)? {
+        stop(&grant, repos, ask)?;
+    }
+    // Also those whose program has not come for its first token yet.
+    repos.agents().end_grants(whose, ask.now)
+}
+
 fn runs_the_company() -> Need {
     Need::Can(Permission::CompanyEdit, Scope::Company)
 }
@@ -346,9 +359,7 @@ impl Command for StopAgents {
         } else {
             Some(ask.person()?)
         };
-        for grant in repos.agents().grants(whose, ask.now)? {
-            stop(&grant, repos, ask)?;
-        }
+        stop_all(whose, repos, ask)?;
         Ok(Done {})
     }
 }

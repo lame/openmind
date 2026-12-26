@@ -41,6 +41,20 @@ it('changes the company, and shows its colour', async () => {
   });
 });
 
+it('does not choose a colour that nobody chose', async () => {
+  const company = { name: 'Harbour', default_language: 'en', brand: {}, version: 7 };
+  const sent = open('/settings/company', {
+    ...office,
+    '/api/v1/company': company,
+    '/api/v1/company/change': {},
+  });
+  await type('Name', 'Harbour Yoga');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ name: 'Harbour Yoga', brand: { color: null } });
+  });
+});
+
 it('sets up a sign-in service with its key', async () => {
   const apple = { provider: 'apple', name: 'Apple', return_address: 'https://x.example/back' };
   const sent = open('/settings/company', {
@@ -76,7 +90,7 @@ it('adds an address and a room', async () => {
   const sent = open('/settings/studios', { ...office, ...answers });
   await press('Add an address');
   await type('Name', 'Second');
-  await type('Street and number', '2 Example Street');
+  await type('Street and number', '2 Example Street\nFloor 3\n');
   await type('City', 'Miami');
   await type('State or region', 'FL');
   await type('Postal code', '33100');
@@ -89,7 +103,11 @@ it('adds an address and a room', async () => {
   await press('Save');
   await isClosed();
   expect(sent.map(({ input }) => input)).toMatchObject([
-    { studio_id: 'stu_1', name: 'Second', address: { country: 'US', city: 'Miami' } },
+    {
+      studio_id: 'stu_1',
+      name: 'Second',
+      address: { country: 'US', lines: ['2 Example Street', 'Floor 3'] },
+    },
     { studio_id: 'stu_1', location_id: 'loc_1', name: 'Red room', capacity: 6 },
   ]);
 });
