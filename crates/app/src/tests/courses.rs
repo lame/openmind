@@ -101,7 +101,7 @@ impl Course {
         self.desk.act(ANA, &PaySale { order_id, payments })
     }
 
-    fn joins(&self, person: u8) -> OrderInfo {
+    pub fn joins(&self, person: u8) -> OrderInfo {
         read(self.pays(&read(self.starts(person))))
     }
 
@@ -124,7 +124,7 @@ impl Course {
         self.desk.act(ANA, &command)
     }
 
-    fn cancels(&self) -> Outcome {
+    pub fn cancels(&self) -> Outcome {
         let command = CancelCourseRun {
             course_run_id: self.run.clone(),
             reason: "Ana is ill".to_owned(),
@@ -160,7 +160,7 @@ impl Course {
     }
 
     /// How many sessions of anything they have a place in.
-    fn has(&self, person: u8) -> usize {
+    pub fn has(&self, person: u8) -> usize {
         let coming = self.desk.bookings(person).coming.into_iter();
         coming
             .filter(|one| one.state == BookingState::Booked)

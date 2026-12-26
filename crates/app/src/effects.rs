@@ -21,6 +21,7 @@ use crate::card_accounts;
 use crate::checkout::{follow, give_back};
 use crate::marketing::clips;
 use crate::marketing::reminders;
+use crate::telling::{self, sending};
 use crate::words;
 
 /// How long one try may take before another copy of the runner may start it again.
@@ -110,32 +111,91 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
             result(written, now, claimed.attempt)
         }));
     }
+    if is_news(&claimed.effect) && claimed.give_up_at <= outside.clock.now() {
+        return Ok(EffectResult::Dropped);
+    }
+    if let Effect::ForgetVisitors(experiment) = &claimed.effect {
+        outside.store.change(&mut |repos| {
+            repos.experiments().forget_units(experiment)?;
+            Ok(Ending::Keep)
+        })?;
+        return Ok(EffectResult::Done);
+    }
     let mut message = None;
-    // What it came to when there is nothing to send.
-    let mut without = EffectResult::Dropped;
     outside.store.change(&mut |repos| {
-        message = match &claimed.effect {
-            Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge)?,
-            Effect::SendNotice { person, notice } => notice_to(repos, person, *notice)?,
-            Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at)?,
-            Effect::DeleteFile { .. }
-            | Effect::GiveUpClip(_)
-            | Effect::SetUpCardAccount { .. }
-            | Effect::FollowPayment { .. }
-            | Effect::FollowRefund { .. } => None,
-            Effect::ForgetVisitors(experiment) => {
-                repos.experiments().forget_units(experiment)?;
-                without = EffectResult::Done;
-                None
-            }
-        };
+        message = write(repos, outside, claimed)?;
         Ok(Ending::Keep)
     })?;
     let Some(message) = message else {
-        return Ok(without);
+        return Ok(EffectResult::Dropped);
     };
     let written = outside.messages.send(&message).await;
     Ok(result(written, outside.clock.now(), claimed.attempt))
+}
+
+/// The message, from what is true now. `None` when there is nothing to say.
+fn write(
+    repos: &dyn Repos,
+    outside: Outside<'_>,
+    claimed: &ClaimedEffect,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    match &claimed.effect {
+        Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge),
+        Effect::SendNotice { person, notice } => notice_to(repos, person, *notice),
+        Effect::SendLastNotice {
+            person,
+            address,
+            language,
+            notice,
+        } => last_notice(
+            repos,
+            outside,
+            (person, address),
+            (language.as_deref(), *notice),
+        ),
+        Effect::TellOfBookings(person) => {
+            sending::news(repos, person, &claimed.id, outside.clock.now())
+        }
+        Effect::RemindOfVisit {
+            booking,
+            starts_at,
+            at,
+        } => {
+            let now = outside.clock.now();
+            sending::reminder(repos, booking, (*starts_at, *at), now)
+        }
+        Effect::TellOfRequest {
+            person,
+            request,
+            version,
+        } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
+        Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
+        Effect::DeleteFile { .. }
+        | Effect::GiveUpClip(_)
+        | Effect::ForgetVisitors(_)
+        | Effect::SetUpCardAccount { .. }
+        | Effect::FollowPayment { .. }
+        | Effect::FollowRefund { .. } => Ok(None),
+    }
+}
+
+/// It waited so long, such as for a merchant that was paused, that it helps no one any more.
+fn is_news(effect: &Effect) -> bool {
+    match effect {
+        Effect::TellOfBookings(_) | Effect::RemindOfVisit { .. } | Effect::TellOfRequest { .. } => {
+            true
+        }
+        Effect::SendSignInCode(_)
+        | Effect::SendNotice { .. }
+        | Effect::SendLastNotice { .. }
+        | Effect::DeleteFile { .. }
+        | Effect::GiveUpClip(_)
+        | Effect::ForgetVisitors(_)
+        | Effect::SetUpCardAccount { .. }
+        | Effect::FollowPayment { .. }
+        | Effect::FollowRefund { .. }
+        | Effect::RemindToPost { .. } => false,
+    }
 }
 
 /// What is more than a message. `None` for a message, and `Some(None)` when there is nothing to do
@@ -164,6 +224,10 @@ async fn act_outside(
         }
         Effect::SendSignInCode(_)
         | Effect::SendNotice { .. }
+        | Effect::SendLastNotice { .. }
+        | Effect::TellOfBookings(_)
+        | Effect::RemindOfVisit { .. }
+        | Effect::TellOfRequest { .. }
         | Effect::RemindToPost { .. }
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))
@@ -223,6 +287,30 @@ fn notice_to(
     }))
 }
 
+/// To the address that was theirs. Whoever reads it may be the only one who knows that this is wrong.
+fn last_notice(
+    repos: &dyn Repos,
+    outside: Outside<'_>,
+    (person, sealed): (&Id<Person>, &str),
+    (language, notice): (Option<&str>, Notice),
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let Some(company) = repos.company().get()? else {
+        return Ok(None);
+    };
+    let fault = DbFault::Corrupt {
+        column: "effect_json",
+    };
+    let opened = outside
+        .secrets
+        .root
+        .open(Purpose::OldAddress, person.as_str(), sealed);
+    let to: Option<Email> = opened.ok().and_then(|to| to.reveal().parse().ok());
+    let language = language.and_then(|language| language.parse().ok());
+    let language = language.unwrap_or(company.default_locale);
+    let letter = words::notice(&language, &company.name, notice);
+    Ok(Some(message(to.ok_or(fault)?, letter)))
+}
+
 /// `None` when the post has another time by now, or nobody works on it any more.
 fn time_to_post(
     repos: &dyn Repos,
@@ -242,6 +330,7 @@ fn message(to: Email, letter: words::Letter) -> OutgoingMessage {
         to,
         subject: letter.subject,
         text: letter.text,
+        calendar: None,
     }
 }
 

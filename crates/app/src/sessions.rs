@@ -21,6 +21,7 @@ use crate::places::kept;
 use crate::plan::{
     Planned, Setting, check_free_for_class, edits, example_plan, read_plan, setting, slot_on,
 };
+use crate::telling::of_session;
 
 pub const LONGEST_REASON: usize = 300;
 
@@ -193,6 +194,7 @@ impl Command for ChangeSession {
         session_moved(&was, &row, repos, ask)?;
         // There may be more places now.
         waitlist::after_change(&row, repos, ask)?;
+        of_session(&was, &row, repos, ask)?;
         note(&DomainEvent::SessionChanged { session: row.id }, repos, ask)
     }
 }

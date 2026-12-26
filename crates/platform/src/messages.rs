@@ -3,9 +3,9 @@
 use async_trait::async_trait;
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
 use openmind_ports::service::{FaultKind, SafeCode, Service, ServiceFault, Step, Written};
-use worker::js_sys::Reflect;
+use worker::js_sys::{Reflect, Uint8Array};
 use worker::wasm_bindgen::JsValue;
-use worker::{SendEmail, SendEmailBuilder};
+use worker::{EmailAttachment, SendEmail, SendEmailBuilder};
 
 const SEND: Step = Step("cloudflare_email.send");
 
@@ -56,6 +56,14 @@ impl MessageSender for CloudflareEmail {
         };
         let email = SendEmailBuilder::new(from, message.to.as_str(), &message.subject);
         email.set_text(&message.text);
+        if let Some(calendar) = &message.calendar {
+            // As bytes: the service takes a string for Base64.
+            let bytes = Uint8Array::from(calendar.as_bytes());
+            let kind = "text/calendar; charset=utf-8";
+            let file =
+                EmailAttachment::new_attachment_with_typed_array("booking.ics", kind, &bytes);
+            email.set_attachments(&[file]);
+        }
         match service.send_with_builder(&email).await {
             Ok(_) => Written::Done(()),
             Err(error) => failed(&error),

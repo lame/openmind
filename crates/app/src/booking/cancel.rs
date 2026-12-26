@@ -9,6 +9,7 @@ use openmind_core::booking::{
 use openmind_core::id::{Booking, Id};
 use openmind_core::pass::PassSource;
 use openmind_core::schedule::SessionState;
+use openmind_core::telling::BookingNews;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::schedule::{SessionRow, Staging};
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -18,6 +19,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::family::on_behalf_of;
 use crate::passes;
 use crate::places::kept;
+use crate::telling;
 
 pub fn cancel(
     row: BookingRow,
@@ -34,7 +36,12 @@ pub fn cancel(
     if ended.uses == Uses::Keep {
         later::pay_now(&row, place, repos, ask)?;
     }
+    let waited = row.state != BookingState::Booked;
     let Over { row, returned } = end(row, ended, repos, ask)?;
+    if waited && by != CancelledBy::Client {
+        // They still count on the place that they wait for, or that is kept for them.
+        telling::of_booking(&row, BookingNews::Cancelled, repos, ask)?;
+    }
     if row.state == BookingState::LateCancelled {
         // Nothing more can come of it, so what is kept is earned now.
         passes::earned(&row.id, place, repos, ask)?;

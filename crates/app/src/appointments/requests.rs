@@ -38,6 +38,7 @@ use crate::homes::home;
 use crate::instructors::shown_instructors;
 use crate::plan::{check_free, setting, when};
 use crate::run::require;
+use crate::telling;
 
 const MOST_TIMES: usize = 5;
 const LONGEST_MESSAGE: usize = 1000;
@@ -60,10 +61,11 @@ fn keep(row: RequestRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let row = RequestRow { version, ..row };
     repos.requests().keep(&row)?;
     let event = DomainEvent::RequestMoved {
-        request: row.id,
+        request: row.id.clone(),
         to: row.state,
     };
-    Ok(repos.events().add(&event, ask.actor, ask.now)?)
+    repos.events().add(&event, ask.actor, ask.now)?;
+    telling::requests::of_request(&row, repos, ask)
 }
 
 /// What the infos are told with.

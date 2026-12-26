@@ -6,7 +6,8 @@ use openmind_contract::sign_in::{SignInAnswer, SignedIn, Token};
 use openmind_core::access::{Actor, OwnWork};
 use openmind_core::contact::Email;
 use openmind_core::id::{AuthSession, Challenge, ContactPoint, Id, Person};
-use openmind_core::keys::{token, token_hash};
+use openmind_core::keys::{Purpose, token, token_hash};
+use openmind_core::secret::Secret;
 use openmind_core::sign_in::{
     CODE_LASTS, CODES_WITHIN, Client, Proof, SEEN_EVERY, SESSION_LASTS, STRONG_LASTS, TRIES, Used,
     Works, after, strength,
@@ -182,14 +183,40 @@ fn ways_changed(
         notice,
     };
     repos.events().add(&event, ask.actor, ask.now)?;
+    let effect = Effect::SendNotice {
+        person: person.clone(),
+        notice,
+    };
+    send(effect, person, repos, ask)
+}
+
+/// Tells the address that someone had until now that staff changed how they are reached.
+pub(crate) fn tell_at(
+    address: &Email,
+    (person, notice): (&Id<Person>, Notice),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let plain = Secret::new(address.as_str().to_owned());
+    let (root, about) = (&ask.secrets.root, person.as_str());
+    let sealed = root.seal(Purpose::OldAddress, about, &plain, ask.random());
+    let mailbox = repos.people().mailbox(person)?;
+    let language = mailbox.and_then(|mailbox| mailbox.language);
+    let effect = Effect::SendLastNotice {
+        language: language.map(|language| language.as_str().to_owned()),
+        person: person.clone(),
+        address: sealed.map_err(|_| DbFault::TooLarge)?,
+        notice,
+    };
+    send(effect, person, repos, ask)
+}
+
+fn send(effect: Effect, person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let id = ask.new_id()?;
     let effect = NewEffect {
         once_key: format!("notice:{id}"),
         lane: format!("person:{person}"),
-        effect: Effect::SendNotice {
-            person: person.clone(),
-            notice,
-        },
+        effect,
         merchant: None,
         run_after: ask.now,
         give_up_at: after(ask.now, NOTICE_HELPS),

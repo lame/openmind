@@ -11451,6 +11451,21 @@
         ],
         "type": "object"
       },
+      "Reminders": {
+        "properties": {
+          "hours_before": {
+            "description": "0 is never. Missing for someone who left it to the studio.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "RemoveAuthenticator": {
         "additionalProperties": false,
         "type": "object"
@@ -12245,6 +12260,14 @@
             "minimum": 0,
             "type": "integer"
           },
+          "remind_hours": {
+            "default": 24,
+            "description": "How many hours before the start clients are reminded by email, unless they chose for\nthemselves. 0 is never.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
           "waitlist": {
             "$ref": "#/components/schemas/WaitlistRule"
           },
@@ -12977,6 +13000,32 @@
           "position",
           "published"
         ],
+        "type": "object"
+      },
+      "SetMyReminders": {
+        "additionalProperties": false,
+        "properties": {
+          "hours_before": {
+            "default": null,
+            "description": "0 is never. If it is left out, the studio decides. A week at the most.",
+            "format": "uint16",
+            "maximum": 168,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "person_id": {
+            "default": null,
+            "description": "Someone they look after. If it is left out, it is about the caller.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "SetPassEnd": {
@@ -24505,6 +24554,107 @@
         "summary": "Remove a place of mine"
       }
     },
+    "/api/v1/me/reminders": {
+      "get": {
+        "description": "How many hours before a visit the person who asks, or someone they look after, wants to be reminded by email.",
+        "operationId": "get_my_reminders",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Someone they look after. If it is left out, it is about the caller.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reminders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "When I am reminded"
+      }
+    },
+    "/api/v1/me/reminders/set": {
+      "post": {
+        "description": "Sets how many hours before a visit the person who asks, or someone they look after, is reminded by email. Without a number, the studio decides.",
+        "operationId": "set_my_reminders",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "hours_before": 2,
+                "person_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetMyReminders"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose when I am reminded"
+      }
+    },
     "/api/v1/me/requests": {
       "get": {
         "description": "The private sessions that the person who asks, or someone they look after, asked for, with what the studio offers.",
@@ -29055,6 +29205,7 @@
                   "offer_minutes": 60,
                   "opens_days": 60,
                   "quiet_minutes": 120,
+                  "remind_hours": 24,
                   "waitlist": "book_them",
                   "waitlist_most": 20,
                   "without_pass": "refuse"

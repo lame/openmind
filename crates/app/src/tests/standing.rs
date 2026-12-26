@@ -36,7 +36,7 @@ impl Private {
         }
     }
 
-    fn start(&self, person: u8) -> StandingTimeStarted {
+    pub fn start(&self, person: u8) -> StandingTimeStarted {
         read(self.desk.act(CY, &self.fridays(person)))
     }
 

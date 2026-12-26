@@ -45,5 +45,6 @@ pub mod social;
 pub mod split;
 pub mod studio;
 pub mod tax;
+pub mod telling;
 pub mod totp;
 pub mod zone;

@@ -3,8 +3,8 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{
-    Challenge, Connection, EffectRow, Experiment, Id, Merchant, Payment, Person, Refund,
-    SocialPost, StoredFile,
+    AppointmentRequest, Booking, Challenge, Connection, EffectRow, Experiment, Id, Merchant,
+    Payment, Person, Refund, SocialPost, StoredFile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +21,14 @@ pub enum Effect {
         person: Id<Person>,
         notice: Notice,
     },
+    /// The same to the address from before, sealed.
+    SendLastNotice {
+        person: Id<Person>,
+        address: String,
+        /// Read when it was still theirs.
+        language: Option<String>,
+        notice: Notice,
+    },
     /// Deletes the bytes of a file that nothing shows any more.
     DeleteFile {
         file: Id<StoredFile>,
@@ -34,6 +42,22 @@ pub enum Effect {
     RemindToPost {
         post: Id<SocialPost>,
         at: Timestamp,
+    },
+    /// Tells a person all the news about bookings that waits for them.
+    TellOfBookings(Id<Person>),
+    /// Reminds of a visit, if it still begins then.
+    RemindOfVisit {
+        booking: Id<Booking>,
+        starts_at: Timestamp,
+        /// When they wanted it. If they want another time by now, that is another reminder.
+        at: Timestamp,
+    },
+    /// Tells someone what became of a request for a private session, if it is still so.
+    TellOfRequest {
+        person: Id<Person>,
+        request: Id<AppointmentRequest>,
+        /// Of the answer. Empty for a request that waits for one, however it changed since then.
+        version: Option<u32>,
     },
     /// Asks a provider to send its news of payments to this address of ours.
     SetUpCardAccount {
@@ -61,6 +85,12 @@ pub enum Notice {
     SecondFactorRemoved,
     PasskeyAdded,
     PasskeyRemoved,
+    /// Written down by staff.
+    EmailAdded,
+    /// By staff too.
+    EmailRemoved,
+    /// Staff chose another one for all that is sent.
+    MainEmailChanged,
 }
 
 impl Effect {
@@ -69,10 +99,14 @@ impl Effect {
         match self {
             Self::SendSignInCode(_) => "SendSignInCode",
             Self::SendNotice { .. } => "SendNotice",
+            Self::SendLastNotice { .. } => "SendLastNotice",
             Self::DeleteFile { .. } => "DeleteFile",
             Self::GiveUpClip(_) => "GiveUpClip",
             Self::ForgetVisitors(_) => "ForgetVisitors",
             Self::RemindToPost { .. } => "RemindToPost",
+            Self::TellOfBookings(_) => "TellOfBookings",
+            Self::RemindOfVisit { .. } => "RemindOfVisit",
+            Self::TellOfRequest { .. } => "TellOfRequest",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",
@@ -128,6 +162,8 @@ pub trait EffectRepo {
         at_most: u8,
     ) -> Result<Vec<ClaimedEffect>, DbFault>;
     fn settle(&self, id: &Id<EffectRow>, result: &EffectResult) -> Result<(), DbFault>;
+    /// Whether one with this key is being done, or was. A new one with the key would be left out.
+    fn has_begun(&self, once_key: &str) -> Result<bool, DbFault>;
     /// When the next one is due.
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault>;
 }

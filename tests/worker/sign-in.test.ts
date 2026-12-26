@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { longPicture } from './picture.ts';
 import { serve, SETUP_CODE } from './server.ts';
+import { mailSince } from './studio.ts';
 
 const server = serve('crates/api/wrangler.jsonc');
 let origin = '';
@@ -132,18 +132,6 @@ async function textOf(response: { json(): Promise<unknown> }, field: string): Pr
   return value;
 }
 
-/** The local runtime writes each email to a file. The text of the newest since `since`. */
-function mailSince(since: number): string {
-  const folder = '.wrangler/tmp/email';
-  const files = readdirSync(folder, { recursive: true, encoding: 'utf8' })
-    .filter((path) => path.endsWith('.txt'))
-    .map((path) => join(folder, path))
-    .map((path) => ({ path, at: statSync(path).mtimeMs }))
-    .filter(({ at }) => at >= since)
-    .toSorted((a, b) => b.at - a.at);
-  return files[0] === undefined ? '' : readFileSync(files[0].path, 'utf8');
-}
-
 it('sends the code by email, and the code signs in on a phone', async () => {
   const since = performance.timeOrigin + performance.now();
   const started = await post('/auth/email/start', {
@@ -151,8 +139,8 @@ it('sends the code by email, and the code signs in on a phone', async () => {
     language: 'es',
   });
   const challenge_id = await textOf(started, 'challenge_id');
-  await expect.poll(() => mailSince(since)).toContain('Tu código para Harbour Yoga');
-  const code = /\d{4} \d{4}/.exec(mailSince(since))?.[0];
+  await expect.poll(() => mailSince(since, '.txt')).toContain('Tu código para Harbour Yoga');
+  const code = /\d{4} \d{4}/.exec(mailSince(since, '.txt'))?.[0];
   const done = await post('/auth/email/finish', {
     challenge_id,
     code,
@@ -171,8 +159,8 @@ it('signs in with a password, which is hashed inside the studio itself', async (
   const email = 'bea@example.com';
   const started = await post('/auth/email/start', { email, language: 'en' });
   const challenge_id = await textOf(started, 'challenge_id');
-  await expect.poll(() => mailSince(since)).toContain('Your code for');
-  const code = /\d{4} \d{4}/.exec(mailSince(since))?.[0];
+  await expect.poll(() => mailSince(since, '.txt')).toContain('Your code for');
+  const code = /\d{4} \d{4}/.exec(mailSince(since, '.txt'))?.[0];
   const done = await post('/auth/email/finish', {
     challenge_id,
     code,

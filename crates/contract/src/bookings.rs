@@ -371,6 +371,14 @@ pub struct RuleSet {
     /// Days added to a pass that ends within a week, when the studio cancels a session.
     pub extra_days: u16,
     pub without_pass: WithoutPass,
+    /// How many hours before the start clients are reminded by email, unless they chose for
+    /// themselves. 0 is never.
+    #[serde(default = "usual_reminder")]
+    pub remind_hours: u16,
+}
+
+fn usual_reminder() -> u16 {
+    BookingPolicy::default().remind_hours
 }
 
 macro_rules! same_rules {
@@ -389,6 +397,7 @@ macro_rules! same_rules {
                     quiet_minutes: rules.quiet_minutes,
                     extra_days: rules.extra_days,
                     without_pass: rules.without_pass,
+                    remind_hours: rules.remind_hours,
                 }
             }
         }

@@ -39,8 +39,11 @@ export class Copy {
     execFileSync('npx', ['--no-install', 'lefthook', 'install'], { cwd: this.folder });
   }
 
-  /** Tries to commit these files on top of the start, then goes back to the start. */
-  commit(files: Readonly<Record<string, string>>): Attempt {
+  /**
+   * Tries to commit these files on top of the start, then goes back to the start. The gates with the
+   * tag `without` are left out, as in the check `lint`.
+   */
+  commit(files: Readonly<Record<string, string>>, without = ''): Attempt {
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(dirname(join(this.folder, path)), { recursive: true });
       writeFileSync(join(this.folder, path), text);
@@ -50,7 +53,12 @@ export class Copy {
     const { status, stdout, stderr } = spawnSync('git', ['commit', '--message', 'Try'], {
       cwd: this.folder,
       encoding: 'utf8',
-      env: { ...process.env, CARGO_TARGET_DIR: resolve('target/hooks'), NO_COLOR: '1' },
+      env: {
+        ...process.env,
+        CARGO_TARGET_DIR: resolve('target/hooks'),
+        LEFTHOOK_EXCLUDE: without,
+        NO_COLOR: '1',
+      },
     });
     this.git('reset', '--quiet', '--hard', start);
     return { made: status === 0, output: stdout + stderr };
