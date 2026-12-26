@@ -17,6 +17,7 @@ use openmind_ports::repos::orders::SoldLine;
 use super::{Guest, Place, book, facts, is_over, pay};
 use crate::action::{Ask, Stop};
 use crate::checkout::leave;
+use crate::due::{is_for_a_booking, take_again};
 use crate::family::on_behalf_of;
 use crate::form::too_many;
 use crate::places::kept;
@@ -97,7 +98,8 @@ pub fn paid(
 ) -> Result<(), Stop> {
     let tied = repos.bookings().paid_with(order)?;
     for row in &tied {
-        take_place(row, repos, ask)?;
+        let again = again(order, row, repos, ask)?;
+        take_place(again.as_ref().unwrap_or(row), repos, ask)?;
     }
     if !tied.is_empty() {
         return Ok(());
@@ -114,12 +116,32 @@ pub fn paid(
     Ok(())
 }
 
+/// The time of a private session that nobody paid in ten minutes is free for anyone. It is theirs
+/// once more if nobody took it.
+fn again(
+    order: &Id<Order>,
+    row: &BookingRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<BookingRow>, DbFault> {
+    let session = repos.schedule().session(&row.session)?;
+    let is_private = session.is_some_and(|session| session.private.is_some());
+    if !is_private || row.state.is_live() {
+        return Ok(None);
+    }
+    match take_again(order, row, repos, ask) {
+        Ok(row) => Ok(Some(row)),
+        Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => Ok(None),
+        Err(Stop::Db(fault)) => Err(fault),
+    }
+}
+
 /// They get the place that is kept. If the payment came after the ten minutes, they get one if
 /// there is one, or are the first to wait for it. If neither is possible, they have the pass.
 fn take_place(row: &BookingRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let place = Place::read(&row.session, repos)?;
     if place.option.is_some() && !row.state.is_live() {
-        // Its time is free again, so they have the pass, and take another.
+        // Someone else has the time by now, so they have the pass, and take another.
         return Ok(());
     }
     let guest = Guest {
@@ -181,7 +203,11 @@ pub fn place_of(order: &Id<Order>, repos: &dyn Repos) -> Result<Option<PaidPlace
         .bookings()
         .live(&row.session, &row.person)?
         .unwrap_or(row);
+    let bought = repos.orders().get(order)?;
+    let lines = repos.orders().lines(order)?;
+    let is_own = |order| lines.iter().any(|one| is_for_a_booking(order, &one.line));
     Ok(Some(PaidPlace {
+        for_this_alone: bought.as_ref().is_some_and(is_own),
         booking_id: row.id,
         session_id: row.session,
         state: row.state,

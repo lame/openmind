@@ -592,6 +592,10 @@
       },
       "AppointmentOptionInfo": {
         "properties": {
+          "adds_tax": {
+            "description": "Tax is added to the price, and to the deposit.",
+            "type": "boolean"
+          },
           "appointment_option_id": {
             "pattern": "^opt_[0-9a-z]{26}$",
             "type": "string"
@@ -664,6 +668,10 @@
             "pattern": "^svc_[0-9a-z]{26}$",
             "type": "string"
           },
+          "takes_cards": {
+            "description": "Without it, nobody can pay on the web, so a client needs a pass where it is paid at booking.",
+            "type": "boolean"
+          },
           "uses": {
             "description": "Visits it takes from a pass.",
             "format": "uint16",
@@ -686,6 +694,8 @@
           "paid",
           "uses",
           "currency",
+          "adds_tax",
+          "takes_cards",
           "instructors"
         ],
         "type": "object"
@@ -12841,6 +12851,10 @@
             "pattern": "^bkg_[0-9a-z]{26}$",
             "type": "string"
           },
+          "for_this_alone": {
+            "description": "The order is what is due for this private session. If it can not be booked any more when the\nmoney comes, the money goes back. Anything else that was bought stays theirs.",
+            "type": "boolean"
+          },
           "kept_until": {
             "description": "While it is only kept. The order itself can be paid for longer.",
             "type": [
@@ -12859,7 +12873,8 @@
         "required": [
           "booking_id",
           "session_id",
-          "state"
+          "state",
+          "for_this_alone"
         ],
         "type": "object"
       },

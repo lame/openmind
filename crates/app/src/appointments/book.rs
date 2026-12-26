@@ -142,6 +142,27 @@ fn booked_before(
     Ok(Some(visit.booking))
 }
 
+/// A time that is kept is booked, if they have a pass for it by now.
+fn pay_for(
+    row: BookingRow,
+    guest: &Guest<'_>,
+    pay: PayWish,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<BookingRow, Stop> {
+    let place = Place::read(&row.session, repos)?;
+    if row.state != BookingState::Held || place.live.is_none() {
+        return Ok(row);
+    }
+    let wish = BookingAsk {
+        by: AskedBy::Client,
+        mode: row.mode,
+        pay,
+        if_full: IfFull::Refuse,
+    };
+    book(&place, guest, &wish, repos, ask)
+}
+
 const MOST_COMING: u32 = 200;
 
 impl Command for BookAppointment {
@@ -194,8 +215,14 @@ impl Command for BookAppointment {
             own: None,
             home: home.as_ref(),
         };
+        let guest = Guest {
+            person: &person,
+            source: BookingSource::Client,
+            by: None,
+        };
+        let how = (AskedBy::Client, wish(self.pass_id.as_ref()));
         if let Some(row) = booked_before(&search, &person, self.starts_at, repos, ask)? {
-            return Ok(made(row));
+            return Ok(made(pay_for(row, &guest, how.1, repos, ask)?));
         }
         let time = pick(&search, self.starts_at, repos, ask.now)?;
         let taken = Taken {
@@ -203,12 +230,6 @@ impl Command for BookAppointment {
             instructor: time.staff,
             room: time.room,
         };
-        let guest = Guest {
-            person: &person,
-            source: BookingSource::Client,
-            by: None,
-        };
-        let how = (AskedBy::Client, wish(self.pass_id.as_ref()));
         let row = session(&search, taken, ask.new_id()?);
         let row = begin(row, &guest, how, repos, ask)?;
         check_not_too_many(&row, repos, ask)?;

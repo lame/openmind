@@ -167,7 +167,7 @@ impl Command for CheckIn {
         let row = step(row, BookingEvent::CheckedIn, None, repos, ask)?;
         take_again(&row, &place, repos, ask)?;
         if was_missing {
-            is_there_after_all(&row.id, repos)?;
+            is_there_after_all(&row, &place, repos, ask)?;
         }
         ask_for_the_rest(&row, &place, repos, ask)?;
         Ok(Done {})

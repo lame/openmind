@@ -141,17 +141,33 @@ const wishOf = ({ option, studio, instructor, place, person }: Acting) => ({
   client_place_id: place,
 });
 
+/** What it costs with whoever was chosen. `null` where nobody can pay for it here. */
+function dueFor(
+  { takes_cards, price, instructors }: Option,
+  instructor: string | null,
+): number | null {
+  const own = instructors.find(({ instructor_id }) => instructor_id === instructor)?.own_price;
+  return takes_cards ? (own ?? price ?? null) : null;
+}
+
 /** What happens at once, and what when there is no pass. */
 function howPaid(
-  { paid, pay_days, deposit, currency }: Acting['option'],
-  texts: Messages['bookingPage'],
+  { option: { paid, pay_days, deposit, currency, adds_tax }, option, instructor }: About,
+  { bookingPage: texts, shopPage: { plusTax } }: Messages,
   language: AppLanguage,
 ): string {
+  const amount = (cents: number) =>
+    moneyText(cents, currency, language) + (adds_tax ? ` ${plusTax}` : '');
+  const price = dueFor(option, instructor);
   switch (paid) {
     case 'deposit':
-      return texts.passOrDeposit(moneyText(deposit?.amount ?? 0, currency, language));
     case 'at_booking':
-      return texts.passOrPay;
+      if (price === null) {
+        return texts.passOnly;
+      }
+      return deposit != null && deposit.amount < price
+        ? texts.passOrDeposit(amount(deposit.amount))
+        : texts.passOrPay(amount(price));
     case 'after':
       return texts.passOrAfter;
     case 'invoice':
@@ -160,7 +176,8 @@ function howPaid(
 }
 
 function Book({ startsAt, ...acting }: Acting & { startsAt: string }) {
-  const texts = useMessages().bookingPage;
+  const messages = useMessages();
+  const texts = messages.bookingPage;
   const language = useLanguage();
   const { option, onDone } = acting;
   return (
@@ -173,7 +190,7 @@ function Book({ startsAt, ...acting }: Acting & { startsAt: string }) {
       }}
     >
       <p>
-        {howPaid(option, texts, language)} {option.uses > 1 && texts.usesVisits(option.uses)}
+        {howPaid(acting, messages, language)} {option.uses > 1 && texts.usesVisits(option.uses)}
       </p>
       <Note>{texts.cancelLater}</Note>
     </ActForm>

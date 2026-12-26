@@ -151,7 +151,13 @@ it.each([
   expect(screen.getByRole('link', { name: link })).toBeTruthy();
 });
 
-const place = { booking_id: 'bkg_1', session_id: 'ses_1', state: 'held', kept_until: null };
+const place = {
+  booking_id: 'bkg_1',
+  session_id: 'ses_1',
+  state: 'held',
+  for_this_alone: false,
+  kept_until: null,
+};
 
 it.each([
   ['held', '2999-01-01T00:00:00Z', /We keep your place until/],
@@ -162,6 +168,12 @@ it.each([
   const kept = { ...form, place: { ...place, state, kept_until } };
   open('/pay/ord_1', { ...buying, [FORM]: kept }, { cardForm: stripe().cardForm });
   expect(await screen.findByText(said)).toBeTruthy();
+});
+
+it('says that late money for one private session goes back', async () => {
+  const kept = { ...form, place: { ...place, for_this_alone: true } };
+  open('/pay/ord_1', { ...buying, [FORM]: kept }, { cardForm: stripe().cardForm });
+  expect(await screen.findByText(/If not, your money goes back to you/)).toBeTruthy();
 });
 
 it.each([

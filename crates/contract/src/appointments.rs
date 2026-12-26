@@ -149,6 +149,10 @@ pub struct AppointmentOptionInfo {
     pub currency: String,
     /// What everyone pays now for the whole session.
     pub price: Option<Cents>,
+    /// Tax is added to the price, and to the deposit.
+    pub adds_tax: bool,
+    /// Without it, nobody can pay on the web, so a client needs a pass where it is paid at booking.
+    pub takes_cards: bool,
     /// Those that the company shows.
     pub instructors: Vec<OptionInstructor>,
 }

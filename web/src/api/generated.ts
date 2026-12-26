@@ -7744,6 +7744,8 @@ export interface components {
             readonly appointment_option_id: string;
         };
         readonly AppointmentOptionInfo: {
+            /** @description Tax is added to the price, and to the deposit. */
+            readonly adds_tax: boolean;
             readonly appointment_option_id: string;
             readonly copy: {
                 readonly [key: string]: components["schemas"]["OptionCopy"];
@@ -7768,6 +7770,8 @@ export interface components {
             /** @description What everyone pays now for the whole session. */
             readonly price?: number | null;
             readonly service_id: string;
+            /** @description Without it, nobody can pay on the web, so a client needs a pass where it is paid at booking. */
+            readonly takes_cards: boolean;
             /**
              * Format: uint16
              * @description Visits it takes from a pass.
@@ -11429,6 +11433,11 @@ export interface components {
          */
         readonly PaidPlace: {
             readonly booking_id: string;
+            /**
+             * @description The order is what is due for this private session. If it can not be booked any more when the
+             *     money comes, the money goes back. Anything else that was bought stays theirs.
+             */
+            readonly for_this_alone: boolean;
             /** @description While it is only kept. The order itself can be paid for longer. */
             readonly kept_until?: string | null;
             readonly session_id: string;

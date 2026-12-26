@@ -336,6 +336,20 @@ pub fn with_use_back(pass: &PassFacts, held: &HeldUse) -> Result<PassFacts, DbFa
     })
 }
 
+/// Nobody pays twice for one place: whoever cancelled it late and has it again gets back what that
+/// had cost.
+pub fn late_goes_back(
+    place: &Place,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    if let Some((late, _)) = late_use(place, person, repos)? {
+        passes::give_back(&late, repos, ask)?;
+    }
+    Ok(())
+}
+
 /// Pays for a place as it was decided.
 fn pay(
     how: &PayWith,
@@ -344,9 +358,7 @@ fn pay(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    if let Some((late, _)) = late_use(place, &row.person, repos)? {
-        passes::give_back(&late, repos, ask)?;
-    }
+    late_goes_back(place, &row.person, repos, ask)?;
     match how {
         PayWith::Pass(used) => Ok(passes::take(used, &row.id, repos, ask)?),
         PayWith::AtDesk => ask_for(row, place, repos, ask),

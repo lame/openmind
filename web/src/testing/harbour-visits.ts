@@ -81,6 +81,8 @@ export const hour: Schemas['AppointmentOptionInfo'] = {
   uses: 1,
   currency: 'USD',
   price: 12_000,
+  adds_tax: false,
+  takes_cards: true,
   instructors: [{ instructor_id: 'per_2', own_price: 15_000 }],
 };
 

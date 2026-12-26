@@ -27,6 +27,19 @@ pub struct Owed<'a> {
     pub pay_by: Option<Date>,
 }
 
+/// The tax on something, today.
+pub fn tax_today(
+    product: &Id<Product>,
+    seller: &MerchantRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<TaxRate, DbFault> {
+    let rate = repos.products().tax_of(product)?;
+    let rates = repos.products().tax_rates()?;
+    let day = seller.zone.day(ask.now);
+    Ok(rate.map_or(TaxRate::NONE, |id| rate_on(&versions(&rates, &id), day)))
+}
+
 /// With the tax of today.
 pub fn order_of(
     owed: &Owed<'_>,
@@ -34,10 +47,7 @@ pub fn order_of(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(OrderRow, OrderLineRow), DbFault> {
-    let rate = repos.products().tax_of(owed.product)?;
-    let rates = repos.products().tax_rates()?;
-    let day = seller.zone.day(ask.now);
-    let tax = rate.map_or(TaxRate::NONE, |id| rate_on(&versions(&rates, &id), day));
+    let tax = tax_today(owed.product, seller, repos, ask)?;
     let line = LineAsk {
         sold: owed.sold,
         unit: owed.price,

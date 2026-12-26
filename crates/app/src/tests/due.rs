@@ -1,26 +1,34 @@
 //! Private sessions that are paid before they are booked, whole or with a deposit.
 
-use openmind_contract::appointments::OptionPlan;
-use openmind_contract::bookings::{BookingMade, Bookings, CancelBooking, ListMyBookings, Payment};
+use openmind_contract::appointments::{
+    AppointmentOptions, BookAppointment, MoveAppointment, MoveAppointmentForClient, OptionPlan,
+};
+use openmind_contract::bookings::{
+    BookingMade, Bookings, CancelBooking, CheckIn, ListMyBookings, MarkNoShow, Payment,
+    SetBookingRules, UndoCheckIn,
+};
 use openmind_contract::checkout::{CheckCheckout, Checkout, StartCheckout};
+use openmind_contract::people::SetGuardian;
 use openmind_contract::requests::AcceptOffer;
-use openmind_contract::sales::SaleLine;
+use openmind_contract::sales::{Bills, ListMyBills, SaleLine};
 use openmind_contract::schedule::CancelSession;
 use openmind_core::appointment::{Deposit, DepositKept, PaidWhen};
 use openmind_core::booking::BookingState;
+use openmind_core::booking::policy::{BookingPolicy, MissedRule};
 use openmind_core::id::{Booking, Order};
 use openmind_core::order::OrderState;
 use openmind_core::payment::{PaymentFailure, PaymentState};
 use openmind_ports::ambient::Clock;
 use openmind_testkit::stripe::GOOD_CARD;
 
-use super::booking::{EVE, FLO};
+use super::booking::{EVE, FLO, GUS};
 use super::cards::buying::{PAID, Shop, minutes, stands};
 use super::office::{ANA, wrong};
 use super::private::{ELEVEN, FRIDAY, NINE, Private};
 use super::products::cents;
 use super::second_factor::read;
 use super::*;
+use crate::appointments::options::ListAppointmentOptions;
 use crate::jobs::run_due;
 
 const SENT_BACK: (OrderState, PaymentState, Option<PaymentFailure>) = (
@@ -32,7 +40,7 @@ const SENT_BACK: (OrderState, PaymentState, Option<PaymentFailure>) = (
 /// A studio with an hour for $90 that takes cards.
 struct Studio {
     shop: Shop,
-    hour: openmind_contract::appointments::BookAppointment,
+    hour: BookAppointment,
 }
 
 /// Paid whole when it is booked, or with a deposit of this many cents.
@@ -387,4 +395,306 @@ fn an_offered_time_is_kept_until_it_is_paid() {
     let begun = studio.starts(&made.booking_id);
     assert_eq!(stands(&studio.pays(&begun.order.order_id)), PAID);
     assert_eq!(studio.coming(FLO).len(), 1);
+}
+
+impl Studio {
+    fn act<C: Command>(&self, person: u8, command: &C) {
+        assert_eq!(code(self.shop.till.act(person, command)), None);
+    }
+
+    fn rules(&self, policy: BookingPolicy) {
+        let version = "SELECT version AS n FROM studios WHERE slug = 'x'";
+        let version = self.shop.till.office.studio.count(version);
+        self.act(
+            ANA,
+            &SetBookingRules {
+                studio_id: id(1),
+                rules: policy.into(),
+                version: u32::try_from(version).unwrap(),
+            },
+        );
+    }
+
+    /// Pays the form that was opened as this one, counted from 0.
+    fn fills_in(&self, form: u8, order_id: &Id<Order>) -> Checkout {
+        self.shop.till.works();
+        let stripe = &self.shop.till.stripe;
+        assert!(stripe.fills_in(&format!("pi_00{form}"), GOOD_CARD));
+        let order_id = order_id.clone();
+        let told: Checkout = read(self.shop.till.act(FLO, &CheckCheckout { order_id }));
+        self.shop.waits(minutes(2));
+        told
+    }
+
+    fn fate(&self, order_id: &Id<Order>) -> OrderState {
+        let order_id = order_id.clone();
+        let told: Checkout = read(self.shop.till.act(FLO, &CheckCheckout { order_id }));
+        told.order.state
+    }
+
+    fn keeps_and_pays(&self) -> Id<Booking> {
+        let booking = self.keeps();
+        let order = self.starts(&booking).order.order_id;
+        assert_eq!(stands(&self.pays(&order)), PAID);
+        booking
+    }
+
+    fn goes_to(&self, moment: &str) {
+        let clock = &self.shop.till.clock;
+        let moment: jiff::Timestamp = moment.parse().unwrap();
+        clock.pass(moment.duration_since(clock.now()));
+    }
+
+    fn owes(&self) -> Vec<i64> {
+        let bills: Bills = read(self.shop.till.asks::<ListMyBills>(FLO, ""));
+        bills
+            .items
+            .iter()
+            .map(|bill| bill.order.total.get())
+            .collect()
+    }
+
+    /// The visit that the studio gives Flo for nothing.
+    fn gives_a_pass(&self) {
+        self.shop.till.office.studio.script(
+            "INSERT INTO entitlements
+             SELECT 'pas' || substr(person_id, 4), person_id, 'prd_00000000020000000000000000',
+               'mer_00000000010000000000000000', 'courtesy', NULL, 1, 0, '2027-01-01', NULL,
+               'active', 0
+             FROM people WHERE given_name = 'Flo';",
+        );
+    }
+}
+
+#[test]
+fn who_cancelled_late_and_books_the_same_time_again_pays_once() {
+    for (deposit, price) in [(Some(3_000), 3_000), (None, 9_000)] {
+        let studio = open(deposit);
+        studio.rules(BookingPolicy {
+            cancel_minutes: 5 * 24 * 60,
+            ..BookingPolicy::default()
+        });
+        let first = studio.keeps_and_pays();
+        studio.cancels(&first);
+        assert_eq!(studio.shop.holds("provider_clearing"), price);
+        let again = studio.keeps();
+        let order = studio.starts(&again).order.order_id;
+        assert_eq!(stands(&studio.fills_in(1, &order)), PAID);
+        assert_eq!(studio.coming(FLO).len(), 1);
+        // What the first one cost went back.
+        assert_eq!(studio.books_hold(), [price, -price, 0]);
+        studio.shop.till.office.books_agree();
+    }
+}
+
+#[test]
+fn what_was_paid_for_one_session_moves_with_it() {
+    for deposit in [None, Some(3_000)] {
+        let studio = open(deposit);
+        let booking_id = studio.keeps_and_pays();
+        let to = |starts_at: &str| MoveAppointment {
+            booking_id: booking_id.clone(),
+            starts_at: starts_at.parse().unwrap(),
+            instructor_id: None,
+        };
+        studio.act(FLO, &to(ELEVEN));
+        studio.act(
+            ANA,
+            &MoveAppointmentForClient {
+                studio_id: id(1),
+                booking_id: booking_id.clone(),
+                starts_at: NINE.parse().unwrap(),
+                instructor_id: None,
+            },
+        );
+        assert_eq!(studio.coming(FLO).len(), 1);
+    }
+}
+
+#[test]
+fn who_was_missing_and_came_after_all_owes_what_went_back() {
+    let studio = open(None);
+    studio.rules(BookingPolicy {
+        no_show: MissedRule::GiveBack,
+        ..BookingPolicy::default()
+    });
+    let booking_id = studio.keeps_and_pays();
+    studio.goes_to("2027-01-08T14:30:00Z");
+    let studio_id = id(1);
+    let missing = MarkNoShow {
+        studio_id,
+        booking_id: booking_id.clone(),
+    };
+    let studio_id = id(1);
+    let came = CheckIn {
+        studio_id,
+        booking_id: booking_id.clone(),
+    };
+    let studio_id = id(1);
+    let undo = UndoCheckIn {
+        studio_id,
+        booking_id,
+    };
+    // The same once more changes nothing.
+    for _ in 0..2 {
+        studio.act(ANA, &missing);
+        studio.shop.waits(minutes(2));
+        assert_eq!((studio.books_hold(), studio.owes()), ([0, 0, 0], vec![]));
+        studio.act(ANA, &came);
+        assert_eq!(studio.owes(), [9_000]);
+        studio.act(ANA, &undo);
+    }
+    studio.shop.till.office.books_agree();
+}
+
+#[test]
+fn a_pass_that_came_meanwhile_books_the_time_that_is_kept() {
+    let studio = open(Some(3_000));
+    let booking = studio.keeps();
+    let order = studio.starts(&booking).order.order_id;
+    studio.pays_for_any_hour();
+    studio.gives_a_pass();
+    let made: BookingMade = read(studio.books(FLO));
+    assert_eq!(
+        (made.state, made.booking_id),
+        (BookingState::Booked, booking)
+    );
+    // Nobody can pay the deposit any more.
+    studio.shop.till.works();
+    assert!(!studio.shop.till.stripe.fills_in("pi_000", GOOD_CARD));
+    studio.shop.waits(minutes(2));
+    assert_eq!(studio.fate(&order), OrderState::Void);
+    assert_eq!((studio.books_hold(), studio.passes()), ([0, 0, 0], 1));
+}
+
+#[test]
+fn late_money_pays_for_the_same_time_that_they_took_once_more() {
+    let studio = open(Some(3_000));
+    let first = studio.starts(&studio.keeps()).order.order_id;
+    studio.shop.till.clock.pass(minutes(11));
+    let again = studio.keeps();
+    let second = studio.starts(&again).order.order_id;
+    let paid = studio.fills_in(0, &first);
+    assert_eq!(stands(&paid), PAID);
+    let place = paid.place.unwrap();
+    assert_eq!(
+        (place.booking_id, place.state, place.for_this_alone),
+        (again, BookingState::Booked, true)
+    );
+    // The form that they opened for it takes nothing more.
+    assert!(!studio.shop.till.stripe.fills_in("pi_001", GOOD_CARD));
+    assert_eq!(studio.fate(&second), OrderState::Void);
+    assert_eq!(studio.books_hold(), [3_000, -3_000, 0]);
+}
+
+#[test]
+fn late_money_books_only_what_a_client_could_book_now() {
+    for gone in [
+        "UPDATE appointment_options SET archived_at = 1;",
+        "UPDATE studios SET state = 'closed';",
+        "UPDATE merchants SET state = 'paused';",
+    ] {
+        let studio = open(Some(3_000));
+        let order = studio.starts(&studio.keeps()).order.order_id;
+        studio.lets_it_run_out();
+        studio.shop.till.office.studio.script(gone);
+        assert_eq!(stands(&studio.fills_in(0, &order)), SENT_BACK, "{gone}");
+        assert_eq!(studio.passes(), 0);
+    }
+}
+
+#[test]
+fn a_pack_that_is_paid_late_books_the_time_if_it_is_still_free() {
+    for is_taken in [false, true] {
+        let studio = open(Some(3_000));
+        studio.pays_for_any_hour();
+        let with_pack = StartCheckout {
+            lines: vec![SaleLine {
+                product_id: id(2),
+                quantity: 1,
+                for_person_id: None,
+                amount: None,
+            }],
+            ..studio.wants(&studio.keeps())
+        };
+        let begun: Checkout = read(studio.shop.till.act(FLO, &with_pack));
+        studio.shop.till.works();
+        studio.lets_it_run_out();
+        assert!(!is_taken || studio.books(EVE).is_ok());
+        let paid = studio.fills_in(0, &begun.order.order_id);
+        assert_eq!(stands(&paid), PAID);
+        let place = paid.place.unwrap();
+        let state = if is_taken {
+            BookingState::Cancelled
+        } else {
+            BookingState::Booked
+        };
+        assert_eq!((place.state, place.for_this_alone), (state, false));
+        // In any case the pass is theirs.
+        assert_eq!(studio.passes(), 1);
+        assert_eq!(studio.coming(FLO).len(), usize::from(!is_taken));
+    }
+}
+
+#[test]
+fn one_person_keeps_three_times_at_once() {
+    let studio = open(Some(3_000));
+    let at = |hour: &str| BookAppointment {
+        starts_at: format!("2027-01-{hour}:00:00Z").parse().unwrap(),
+        ..studio.hour.clone()
+    };
+    for hour in ["07T14", "07T16", "08T14"] {
+        studio.act(FLO, &at(hour));
+    }
+    let fourth = studio.shop.till.act(FLO, &at("08T16"));
+    assert_eq!(code(fourth), Some(ProblemCode::TooManyRequests));
+}
+
+#[test]
+fn a_guardian_pays_for_the_session_of_a_child() {
+    let studio = open(Some(3_000));
+    let hour = BookAppointment {
+        person_id: Some(id(GUS)),
+        ..studio.hour.clone()
+    };
+    let till = &studio.shop.till;
+    let looks_after = SetGuardian {
+        guardian_id: id(EVE),
+        dependent_id: id(GUS),
+        can_book: true,
+        can_pay: false,
+    };
+    studio.act(ANA, &looks_after);
+    let made: BookingMade = read(till.act(EVE, &hour));
+    let begun: Checkout = read(till.act(EVE, &studio.wants(&made.booking_id)));
+    till.works();
+    assert!(till.stripe.fills_in("pi_000", GOOD_CARD));
+    let order_id = begun.order.order_id;
+    let paid: Checkout = read(till.act(EVE, &CheckCheckout { order_id }));
+    assert_eq!(stands(&paid), PAID);
+    assert_eq!(
+        studio.coming(GUS),
+        [(BookingState::Booked, Payment::Deposit)]
+    );
+}
+
+#[test]
+fn the_list_says_whether_tax_comes_on_top_and_cards_are_taken() {
+    let studio = open(Some(3_000));
+    let told = || -> (bool, bool) {
+        let all: AppointmentOptions =
+            read(studio.shop.till.asks::<ListAppointmentOptions>(FLO, ""));
+        (all.items[0].adds_tax, all.items[0].takes_cards)
+    };
+    assert_eq!(told(), (false, true));
+    studio.shop.till.office.studio.script(
+        "UPDATE merchants SET tax_mode = 'exclusive';
+         INSERT INTO tax_rates (tax_rate_id, merchant_id, name, rate_millionths, from_on)
+         VALUES ('tax_00000000010000000000000000', 'mer_00000000010000000000000000', 'Sales',
+           100000, '2026-01-01');
+         UPDATE products SET tax_rate_id = 'tax_00000000010000000000000000';",
+    );
+    assert_eq!(told(), (true, true));
+    let begun = studio.starts(&studio.keeps());
+    assert_eq!(begun.order.total, cents(3_300));
 }

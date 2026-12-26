@@ -232,6 +232,23 @@ it('keeps the time of a private session, and pays the deposit that the server kn
   expect(sent.at(-1)).toMatchObject({ path: START, input: { booking_id: 'bok_1', lines: [] } });
 });
 
+it.each([
+  [{ paid: 'deposit', adds_tax: true }, /a deposit of \$30.00 plus tax now/],
+  // Never more than the session costs.
+  [{ paid: 'deposit', price: 2_000 }, /you pay \$20.00 now/],
+  [{ paid: 'at_booking', deposit: null }, /you pay \$120.00 now/],
+  [{ paid: 'at_booking', deposit: null, takes_cards: false }, /ask the studio first/],
+  [{ paid: 'at_booking', deposit: null, price: null }, /ask the studio first/],
+])('says before booking what is due now: %j', async (option, said) => {
+  const deposit = { amount: 3_000, kept: 'never' };
+  open('/book?option=apo_1', {
+    ...client,
+    '/api/v1/appointments/options': { items: [{ ...hour, deposit, ...option }] },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /^9:00\sAM/ }));
+  expect(await screen.findByText(said)).toBeTruthy();
+});
+
 it('pays later for a private session that is still kept', async () => {
   const kept = { ...visit, appointment_option_id: 'apo_1', state: 'held', kept_until: null };
   const sent = open('/bookings', {

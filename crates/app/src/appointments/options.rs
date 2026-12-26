@@ -14,10 +14,12 @@ use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::appointment::{Around, HeldAt, PaidWhen, Way};
 use openmind_core::id::{AppointmentOption, Id, Person, Product};
 use openmind_core::money::Cents;
+use openmind_core::order::{TaxMode, TaxRate};
 use openmind_core::product::ProductKind;
 use openmind_core::service::ServiceKind;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::appointments::OptionRow;
+use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::products::{PriceRow, ProductRow};
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -27,9 +29,11 @@ use serde::{Deserialize, Serialize};
 use super::standing::{check_none, keep_to_rooms};
 use super::{offered, option};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
+use crate::card_accounts::takes_cards;
 use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
 use crate::instructors::shown_instructors;
 use crate::products::{price_for_everyone, product, runs_offer};
+use crate::sales::billing::tax_today;
 use crate::services::{LONGEST_MINUTES, SHORTEST_MINUTES};
 use crate::version::{check_unchanged, version_of};
 
@@ -64,10 +68,14 @@ impl Told {
             instructor_id: one.person_id.clone(),
             own_price: one.own_product_id.as_ref().and_then(price),
         });
+        let seller = seller_of(&row.product, repos)?;
+        let tax = tax_today(&row.product, &seller, repos, ask)?;
         Ok(AppointmentOptionInfo {
             instructors: instructors.collect(),
             price: price_of_all,
-            currency: currency(&row.product, repos)?,
+            currency: seller.currency.to_string(),
+            adds_tax: seller.tax_mode == TaxMode::Exclusive && tax != TaxRate::NONE,
+            takes_cards: takes_cards(&seller.id, repos)?,
             appointment_option_id: row.id,
             service_id: row.service,
             copy: row.copy,
@@ -83,14 +91,13 @@ impl Told {
     }
 }
 
-fn currency(id: &Id<Product>, repos: &dyn Repos) -> Result<String, Stop> {
+fn seller_of(id: &Id<Product>, repos: &dyn Repos) -> Result<MerchantRow, Stop> {
     let seller = product(id, repos)?.merchant;
     let mut merchants = repos.books().merchants()?.into_iter();
     let found = merchants.find(|one| one.id == seller);
-    let found = found.ok_or(DbFault::Corrupt {
+    Ok(found.ok_or(DbFault::Corrupt {
         column: "merchant_id",
-    })?;
-    Ok(found.currency.to_string())
+    })?)
 }
 
 impl Query for ListAppointmentOptions {

@@ -1,7 +1,8 @@
 //! Deposits for private sessions. A part of the price is owed from the booking on, and pays for the
 //! visit. The rest is billed once the client came. Whoever cancels in time gets the deposit back.
 
-use openmind_core::appointment::DepositKept;
+use jiff::Timestamp;
+use openmind_core::appointment::{DepositKept, PaidWhen};
 use openmind_core::booking::{BookingEvent, Ended, TO_SET_RIGHT, Uses};
 use openmind_core::id::{Booking, Id};
 use openmind_core::money::Cents;
@@ -18,22 +19,30 @@ use crate::booking::Place;
 use crate::due::is_for_a_booking;
 use crate::sales::refund::all_back;
 
-/// The deposit that pays for this booking, owed or paid. One that went back pays for nothing: the
-/// booking no longer uses its pass.
-pub fn deposit_of(booking: &Id<Booking>, repos: &dyn Repos) -> Result<Option<OrderRow>, DbFault> {
+/// The order that we made for this booking alone, and that pays for it, owed or paid. One that went
+/// back pays for nothing: the booking no longer uses its pass.
+pub fn own_order_of(
+    booking: &Id<Booking>,
+    repos: &dyn Repos,
+) -> Result<Option<(BookingPart, OrderRow)>, DbFault> {
     let Some(held) = repos.passes().used_by(booking)? else {
         return Ok(None);
     };
-    for order in parts(booking, BookingPart::Deposit, repos)? {
-        let lines = repos.orders().lines(&order.id)?;
-        if lines
-            .iter()
-            .any(|line| line.pass.as_ref() == Some(&held.pass))
-        {
-            return Ok(Some(order));
+    for (part, order) in repos.orders().of_booking(booking)? {
+        let mut lines = repos.orders().lines(&order.id)?.into_iter();
+        // What comes from the list of prices is theirs for any session.
+        if lines.any(|one| one.line.price.is_none() && one.pass.as_ref() == Some(&held.pass)) {
+            return Ok(Some((part, order)));
         }
     }
     Ok(None)
+}
+
+/// The deposit that pays for this booking, owed or paid.
+pub fn deposit_of(booking: &Id<Booking>, repos: &dyn Repos) -> Result<Option<OrderRow>, DbFault> {
+    let own = own_order_of(booking, repos)?;
+    let deposit = own.filter(|(part, _)| *part == BookingPart::Deposit);
+    Ok(deposit.map(|(_, order)| order))
 }
 
 fn parts(
@@ -86,6 +95,11 @@ pub fn ask_for(
     make(row, place, &due, repos, ask)
 }
 
+/// When the desk had its time to set right who came.
+fn once_settled(place: &Place, ask: &Ask<'_>) -> Timestamp {
+    after(place.session.slot.ends_at, TO_SET_RIGHT).max(ask.now)
+}
+
 /// They came, so the rest is owed. The desk can take it at once. The email waits until the day after
 /// the session, as for any bill. If the deposit was never paid, one bill is about all of it.
 pub fn ask_for_the_rest(
@@ -101,12 +115,11 @@ pub fn ask_for_the_rest(
         return Ok(());
     }
     let price = price_of(row, place, repos, ask.now)?.unwrap_or(Cents::ZERO);
-    let settled_at = after(place.session.slot.ends_at, TO_SET_RIGHT);
     let due = |part, price, gives| Due {
         part,
         price,
         gives,
-        tell_at: settled_at.max(ask.now),
+        tell_at: once_settled(place, ask),
         days: 0,
     };
     if is_owed(&deposit) {
@@ -159,15 +172,41 @@ pub fn not_there(
 }
 
 /// Someone who was missing came after all. A deposit that went back pays for nothing now, so all of
-/// the price is billed once the visit is settled.
-pub fn is_there_after_all(booking: &Id<Booking>, repos: &dyn Repos) -> Result<(), DbFault> {
-    if deposit_of(booking, repos)?.is_some() {
+/// the price is billed once the visit is settled. The same is true for who had paid all of it.
+pub fn is_there_after_all(
+    row: &BookingRow,
+    place: &Place,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    if deposit_of(&row.id, repos)?.is_none() {
+        for order in parts(&row.id, BookingPart::Deposit, repos)? {
+            repos.orders().untie(&order.id)?;
+        }
+    }
+    let paid = place.option.as_ref().map(|option| option.paid);
+    if paid != Some(PaidWhen::AtBooking) || repos.passes().used_by(&row.id)?.is_some() {
         return Ok(());
     }
-    for order in parts(booking, BookingPart::Deposit, repos)? {
-        repos.orders().untie(&order.id)?;
+    let mut went_back = false;
+    for order in parts(&row.id, BookingPart::Whole, repos)? {
+        let lines = repos.orders().lines(&order.id)?;
+        if lines.iter().any(|one| one.line.price.is_none()) {
+            repos.orders().untie(&order.id)?;
+            went_back = true;
+        }
     }
-    Ok(())
+    if !went_back {
+        return Ok(());
+    }
+    let whole = Due {
+        part: BookingPart::Whole,
+        price: price_of(row, place, repos, ask.now)?.unwrap_or(Cents::ZERO),
+        gives: Fulfilment::Pass,
+        tell_at: once_settled(place, ask),
+        days: 0,
+    };
+    make(row, place, &whole, repos, ask)
 }
 
 /// The visit came back, so what was paid for it goes back too: to the card, or as credit.

@@ -88,6 +88,9 @@ pub struct PaidPlace {
     pub booking_id: Id<Booking>,
     pub session_id: Id<Session>,
     pub state: BookingState,
+    /// The order is what is due for this private session. If it can not be booked any more when the
+    /// money comes, the money goes back. Anything else that was bought stays theirs.
+    pub for_this_alone: bool,
     /// While it is only kept. The order itself can be paid for longer.
     #[schemars(with = "Option<String>")]
     pub kept_until: Option<Timestamp>,

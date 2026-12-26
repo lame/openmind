@@ -2,9 +2,10 @@
 //! time is kept meanwhile. We make the order, because only we know what is due.
 
 use openmind_contract::problem::ProblemCode;
-use openmind_core::appointment::PaidWhen;
+use openmind_core::appointment::{PaidWhen, Way};
 use openmind_core::booking::{BookingEvent, BookingState};
 use openmind_core::books::SoldAs;
+use openmind_core::id::{Id, Order};
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderState};
 use openmind_ports::database::DbFault;
@@ -16,9 +17,11 @@ use openmind_ports::repos::schedule::SessionRow;
 
 use crate::action::{Ask, Stop};
 use crate::appointments::book::{Taken, plan, session};
-use crate::appointments::times::{Search, pick};
+use crate::appointments::option;
+use crate::appointments::times::{Search, open_studio, pick};
 use crate::bills::{price_of, product_of, use_up};
-use crate::booking::{Guest, Place, keep_for, step};
+use crate::booking::paying::no_more_to_pay;
+use crate::booking::{Guest, Place, keep_for, late_goes_back, step};
 use crate::sales::HOLDS;
 use crate::sales::billing::{Owed, order_of};
 
@@ -116,17 +119,68 @@ pub fn keep_again(
     if row.state != BookingState::Cancelled {
         return check_takes_it(&row, repos);
     }
+    take_again(&order.id, &row, repos, ask)?;
+    Ok(())
+}
+
+/// The time ran out before the money came. It is kept again, and the order is for that from now on.
+pub fn take_again(
+    order: &Id<Order>,
+    row: &BookingRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<BookingRow, Stop> {
     let place = Place::read(&row.session, repos)?;
-    let visit = repos.orders().visit_of(&order.id)?;
+    let visit = repos.orders().visit_of(order)?;
     let visit = visit.ok_or(ProblemCode::WrongMoment)?;
-    let now = begin_again(&row, &place, repos, ask)?;
-    repos.orders().untie(&order.id)?;
-    Ok(repos.bookings().tie(&now.id, &order.id, visit.part)?)
+    let now = begin_again(row, &place, repos, ask)?;
+    repos.orders().untie(order)?;
+    repos.bookings().tie(&now.id, order, visit.part)?;
+    Ok(now)
 }
 
 /// The studio did not cancel it. It ended by itself, because nobody came to it any more.
 fn is_gone(session: &SessionRow) -> bool {
     session.staging.capacity == 0 && session.staging.online_capacity == 0
+}
+
+/// They took the same time once more meanwhile, and have not paid for it yet. What they began to
+/// pay for that is given up, because this pays for it.
+fn kept_since(
+    before: &SessionRow,
+    row: &BookingRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<BookingRow>, Stop> {
+    for kept in repos.bookings().held_by(&row.person, ask.now)? {
+        let Some(session) = repos.schedule().session(&kept.session)? else {
+            continue;
+        };
+        let what = |one: &SessionRow| {
+            let private = one.private.as_ref();
+            let private = private.map(|private| (private.option.clone(), private.home.clone()));
+            (private, one.slot.starts_at, one.staging.instructor.clone())
+        };
+        if session.studio == before.studio && what(&session) == what(before) {
+            no_more_to_pay(&kept, repos, ask)?;
+            return Ok(Some(kept));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether a client could book it today.
+fn check_offered(place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    open_studio(&place.studio.id, repos, ask)?;
+    if place.live.is_none() {
+        return Err(ProblemCode::NotLive.into());
+    }
+    let private = place.session.private.as_ref();
+    let private = private.ok_or(ProblemCode::WrongMoment)?;
+    if option(&private.option, repos)?.way == Way::StaffOnly {
+        return Err(ProblemCode::NotFound.into());
+    }
+    Ok(())
 }
 
 fn begin_again(
@@ -140,6 +194,10 @@ fn begin_again(
     else {
         return Err(ProblemCode::WrongMoment.into());
     };
+    if let Some(kept) = kept_since(before, row, repos, ask)? {
+        return Ok(kept);
+    }
+    check_offered(place, repos, ask)?;
     let home = private.home.as_ref().map(|id| repos.homes().home(id));
     let home = home.transpose()?.flatten();
     if home.is_some() != private.home.is_some() {
@@ -187,6 +245,7 @@ pub fn book_it(
     let place = Place::read(&row.session, repos)?;
     check_takes_it(&row, repos)?;
     let option = place.option.as_ref().ok_or(ProblemCode::WrongMoment)?;
+    late_goes_back(&place, &row.person, repos, ask)?;
     use_up((line, value), (&row, option), order, repos, ask)?;
     if row.state == BookingState::Held {
         step(row, BookingEvent::PaidFor, None, repos, ask)?;

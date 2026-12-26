@@ -62,7 +62,10 @@ pub struct FreeTime { pub slot: Slot, pub staff: Id<Person>, pub room: Option<Id
 
 - **Not paid in ten minutes:** the session is cancelled and the time is free again. One person keeps at most three times and places at once.
 - **Money that comes later** books the same time, with the same instructor, if it is still free and can be booked at once. Otherwise, and if the client gave the time up or the studio cancelled it, the money goes back by itself and nothing is sold.
-- **Another pass can pay for the time that is kept,** also one bought for it, by naming its lines. The order for what is due is then given up.
+- **Another pass can pay for the time that is kept,** also one bought for it, by naming its lines. The order for what is due is then given up. If such a pass is paid late, it books the time by the same rule, and stays the client's if the time is gone. With a pass that came in another way, booking again books it.
+- **The client took the same time once more, and then the first payment arrives:** it pays for the time they hold now, and the second order is given up.
+- **Late money buys only what a client could book today:** not an option that was archived or is for staff only, and nothing in a studio that is closed or paused.
+- **What was paid for one session moves with it,** all of it like a deposit. Whoever cancelled late, books the same time again and pays gets the first payment back.
 - **All of it was paid, and the client cancels in time:** they keep the visit if they could book the same session with it. If its pass covers no such session, the money goes back.
 - **Nobody is kept waiting for nothing:** where no cards are taken, or the option has no price, a client without a pass is refused as before.
 - **A time that the studio offered** is agreed when the client says yes. If they then do not pay in time, they ask again.
