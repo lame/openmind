@@ -2140,6 +2140,126 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/passes/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take a pass away
+         * @description Ends a pass for good, without paying anything back. It is refused while a coming booking uses the pass: cancel that first.
+         */
+        readonly post: operations["end_pass"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/passes/end-day": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change the last day of a pass
+         * @description Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today.
+         */
+        readonly post: operations["set_pass_end"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/passes/freeze": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Freeze a pass
+         * @description Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days until it is unfrozen. What is booked already stays.
+         */
+        readonly post: operations["freeze_pass"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/passes/give": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Give a pass
+         * @description Gives someone a visit or a pack for nothing, also one that is not on sale. It starts today, or with its first use if the product says so.
+         */
+        readonly post: operations["give_pass"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/passes/unfreeze": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Unfreeze a pass
+         * @description Lets someone use a frozen pass again. Its last day moves by the days it was frozen.
+         */
+        readonly post: operations["unfreeze_pass"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/passes/visits": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add visits to a pass, or take some away
+         * @description Changes how many visits are left. What was paid for the pass is then spread over the new number. Nothing is paid back.
+         */
+        readonly post: operations["change_pass_visits"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/people": {
         readonly parameters: {
             readonly query?: never;
@@ -4129,6 +4249,15 @@ export interface components {
             readonly name: string;
             readonly tag_id: string;
         };
+        /** @description Adds visits to a pass, or takes some away. */
+        readonly ChangeVisits: {
+            /**
+             * Format: int16
+             * @description How many more. Below zero takes away.
+             */
+            readonly more: number;
+            readonly pass_id: string;
+        };
         readonly ChannelCreated: {
             readonly channel_id: string;
         };
@@ -4509,6 +4638,10 @@ export interface components {
         readonly EndGrant: {
             readonly api_grant_id: string;
         };
+        /** @description Takes a pass away for good, without paying anything back. */
+        readonly EndPass: {
+            readonly pass_id: string;
+        };
         /** @description Ends a price now, or never lets it begin. */
         readonly EndPrice: {
             readonly price_id: string;
@@ -4633,6 +4766,10 @@ export interface components {
         readonly ForSale: {
             readonly items: readonly components["schemas"]["Offer"][];
         };
+        /** @description Nobody can use it for now. What is booked already stays. */
+        readonly FreezePass: {
+            readonly pass_id: string;
+        };
         readonly FreezePolicy: {
             /** @constant */
             readonly type: "never";
@@ -4667,6 +4804,11 @@ export interface components {
             readonly held: components["schemas"]["HeldRole"];
             /** @description To take the role away again. */
             readonly role_grant_id: string;
+        };
+        /** @description Gives a visit or a pack for nothing. It is worth nothing in the books, so no income comes of it. */
+        readonly GivePass: {
+            readonly person_id: string;
+            readonly product_id: string;
         };
         readonly GiveRole: {
             readonly person_id: string;
@@ -5107,6 +5249,9 @@ export interface components {
         readonly Passes: {
             readonly items: readonly components["schemas"]["PassInfo"][];
         };
+        readonly PassGiven: {
+            readonly pass_id: string;
+        };
         readonly PassInfo: {
             /**
              * Format: uint32
@@ -5208,7 +5353,7 @@ export interface components {
          */
         readonly PeopleShown: "nobody" | "agreed" | "not_asked_yet";
         /** @description What a role can hold. Each one comes with the first command that needs it. */
-        readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "bookings.edit";
+        readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "bookings.edit" | "passes.adjust";
         readonly PersonCreated: {
             readonly person_id: string;
         };
@@ -5918,6 +6063,11 @@ export interface components {
             readonly position: number;
             readonly published: boolean;
         };
+        /** @description Another last day. A pass that has not started yet then starts today. */
+        readonly SetPassEnd: {
+            readonly pass_id: string;
+            readonly until: string;
+        };
         /** @description Replaces the password, or sets the first one. */
         readonly SetPassword: {
             /** @description Between 10 and 128 letters. No rules about signs, but not only digits. */
@@ -6166,6 +6316,10 @@ export interface components {
         readonly UndoCheckIn: {
             readonly booking_id: string;
             readonly studio_id: string;
+        };
+        /** @description It can be used again, and lasts longer by the days it was frozen. */
+        readonly UnfreezePass: {
+            readonly pass_id: string;
         };
         readonly UntagPerson: {
             readonly person_id: string;
@@ -10617,6 +10771,255 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["MoneyStatement"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_pass: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "pass_id": "pas_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndPass"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_pass_end: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "pass_id": "pas_00000000010000000000000000",
+                 *       "until": "2027-06-30"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetPassEnd"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly freeze_pass: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "pass_id": "pas_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FreezePass"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly give_pass: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "product_id": "prd_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["GivePass"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PassGiven"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly unfreeze_pass: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "pass_id": "pas_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["UnfreezePass"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_pass_visits: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "more": 32767,
+                 *       "pass_id": "pas_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeVisits"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

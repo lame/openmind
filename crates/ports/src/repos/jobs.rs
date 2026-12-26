@@ -16,14 +16,17 @@ pub enum JobName {
     MoveWaitlists,
     /// Settles who came, a day after the end.
     SettleVisits,
+    /// Ends the passes whose last day is over.
+    EndPasses,
 }
 
 impl JobName {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
         Self::SettleVisits,
+        Self::EndPasses,
     ];
 }
 

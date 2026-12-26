@@ -33,6 +33,7 @@ mod marketing;
 mod media;
 mod office;
 mod outside;
+mod passes;
 mod passkeys;
 mod people;
 mod places;
@@ -436,6 +437,12 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("mark_no_show", ProblemCode::NotFound),
     ("forgive_booking", ProblemCode::NotFound),
     ("use_pass", ProblemCode::NotFound),
+    ("give_pass", ProblemCode::NotFound),
+    ("change_pass_visits", ProblemCode::NotFound),
+    ("set_pass_end", ProblemCode::NotFound),
+    ("freeze_pass", ProblemCode::NotFound),
+    ("unfreeze_pass", ProblemCode::NotFound),
+    ("end_pass", ProblemCode::NotFound),
     ("get_booking_rules", ProblemCode::NotFound),
     ("set_booking_rules", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),

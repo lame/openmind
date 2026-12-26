@@ -87,6 +87,7 @@ Each is an enum with one function, `next(state, event) -> Result<State, NotAllow
 
 **Order**: open → awaiting_payment → paid → part_refunded → refunded; open or awaiting_payment → void.
 **Payment**: starting → needs_client → processing → succeeded or failed; starting → uncertain → any state the provider shows; starting, needs_client → cancelling → cancelled or failed, or succeeded or processing if the person paid first.
+**Pass**: active ⇄ paused; active ⇄ expired, by its last day; any of them → void.
 **Membership**: pending → active ⇄ frozen; active ⇄ past_due; active or frozen → ending → ended; ending → active when the member stays after all; pending or past_due → ended, since nothing is paid ahead.
 **Pay statement**: draft ⇄ held; draft → released → sent → paid; draft → dismissed.
 **Session**: draft → open → finished; draft or open → cancelled.
@@ -142,6 +143,18 @@ A franchise can go live one merchant at a time.
 ### Passes: which one is used
 
 Among passes that cover the service, the studio and the day, pick by: already paid for this session's course; then a membership's; then the one that runs out soonest; then the fewest uses left; then the oldest. The client can choose another one that is valid. The choice function is pure and has a property test: it never picks a pass that does not cover the session, and never leaves a negative number of uses.
+
+### Passes: what staff can change
+
+- **Give a visit or a pack for nothing.** Its visits are worth $0 in the books. A course place or a membership is sold, not given.
+- **Add or take away visits.** The price paid is spread over the new number.
+- **Change the last day,** to today or later. A pass that ran out can then be used again.
+- **Freeze and unfreeze.** Nothing can be booked with a frozen pass, and it lasts longer by the days it was frozen. What was booked before stays.
+- **Take it away for good,** once no coming booking uses it. Nothing is paid back.
+
+A pass of a membership follows the membership, so none of this works on it. In a franchise, staff change only passes that were sold by the owner of a studio they work for.
+
+A visit becomes income when it is settled, a day after the class. When the pass was sold by another owner, that owner owes the visit's worth to the studio where it took place. A job looks four times a day for passes that ran out. What is left on one, or on a pass without visits, is `breakage_income`. If the pass comes back to life, that entry is reversed.
 
 ### Products
 

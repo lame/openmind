@@ -306,6 +306,11 @@ pub enum DomainEvent {
         pass: Id<Pass>,
         booking: Id<Booking>,
     },
+    /// Something that staff did, or time.
+    PassChanged {
+        pass: Id<Pass>,
+        what: PassChange,
+    },
     PassExtended {
         pass: Id<Pass>,
         until: Date,
@@ -369,6 +374,21 @@ pub enum DomainEvent {
     },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PassChange {
+    Given,
+    Visits,
+    Frozen,
+    Unfrozen,
+    /// Taken away by staff.
+    Ended,
+    /// Its last day is over.
+    RanOut,
+    /// Its last day moved after it had run out.
+    BackAgain,
+}
+
 /// A line for each kind of thing: its name, the field that names it, and the events about it. An
 /// event without a line does not compile.
 macro_rules! subject {
@@ -396,7 +416,7 @@ impl DomainEvent {
             "merchant" merchant: BooksClosed TaxRatesChanged WentLive;
             "session" session: SessionPlanned SessionChanged SessionOpened SessionCancelled;
             "booking" booking: BookingMoved;
-            "pass" pass: PassUsed PassUseReturned PassUseFinal PassUseUndone PassExtended;
+            "pass" pass: PassUsed PassUseReturned PassUseFinal PassUseUndone PassExtended PassChanged;
             "series" series: SeriesStarted SeriesEnded SessionNotMade;
             "change_set" set: ChangesProposed ChangesApplied ChangesRefused;
             "service" service: ServiceChanged;

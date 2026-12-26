@@ -296,3 +296,37 @@ fn a_chosen_pass_always_fits_and_never_goes_below_zero() {
         }
     });
 }
+
+#[test]
+fn a_new_pass_has_days_only_if_it_starts_when_it_is_bought() {
+    let lasts = Lasts::Days(NonZeroU16::new(30).unwrap());
+    let today = date(2027, 1, 5);
+    let days = |starts| first_days(Validity { starts, lasts }, today);
+    assert_eq!(
+        days(StartsOn::Purchase),
+        (Some(today), Some(date(2027, 2, 4)))
+    );
+    assert_eq!(days(StartsOn::FirstUse), (None, None));
+}
+
+#[test]
+fn a_freeze_moves_the_end_by_the_days_it_took() {
+    let end = |until, today| end_after_freeze(until, date(2027, 1, 5), today);
+    let until = Some(date(2027, 1, 31));
+    assert_eq!(end(until, date(2027, 1, 5)), until);
+    assert_eq!(end(until, date(2027, 1, 15)), Some(date(2027, 2, 10)));
+    assert_eq!(end(None, date(2027, 1, 15)), None);
+}
+
+#[test]
+fn visits_are_never_taken_below_none() {
+    for (left, more, fits) in [
+        (UsesLeft::Count(3), -3, true),
+        (UsesLeft::Count(3), -4, false),
+        (UsesLeft::Count(3), 0, false),
+        (UsesLeft::Count(0), 1, true),
+        (UsesLeft::Unlimited, 1, false),
+    ] {
+        assert_eq!(can_change_visits(left, more), fits, "{left:?} {more}");
+    }
+}

@@ -15,6 +15,7 @@ pub mod marketing;
 pub mod me;
 pub mod media;
 pub mod outside;
+pub mod passes;
 pub mod people;
 pub mod places;
 pub mod problem;

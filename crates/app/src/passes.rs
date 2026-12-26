@@ -1,5 +1,8 @@
 //! What people have a right to: taking a visit from a pass, and giving it back.
 
+pub mod office;
+pub mod worth;
+
 use std::num::NonZeroU16;
 
 use openmind_contract::bookings::{ListClientPasses, ListMyPasses, PassInfo, Passes};
@@ -14,6 +17,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::booking::Place;
 use crate::family::on_behalf_of;
+use worth::{bring_up_to_date, visit_is_worth};
 
 fn note(event: &DomainEvent, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     repos.events().add(event, ask.actor, ask.now)
@@ -63,6 +67,8 @@ pub fn give_back(
     repos.passes().add_use(&row, ask.now)?;
     let (pass, booking) = (row.pass, booking.clone());
     note(&DomainEvent::PassUseReturned { pass, booking }, repos, ask)?;
+    // The pass may be over by now, and then the visit is lost with it.
+    bring_up_to_date(&held.pass, repos, ask)?;
     Ok(Some(held))
 }
 
@@ -75,10 +81,11 @@ pub fn earned(
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
     let held = repos.passes().used_by(booking)?;
-    let Some(HeldUse { pass, .. }) = held.filter(|_| place.live.is_some()) else {
+    let Some(held) = held.filter(|_| place.live.is_some()) else {
         return Ok(());
     };
-    let booking = booking.clone();
+    visit_is_worth(&held, true, place, repos, ask)?;
+    let (pass, booking) = (held.pass, booking.clone());
     note(&DomainEvent::PassUseFinal { pass, booking }, repos, ask)
 }
 
@@ -90,10 +97,11 @@ pub fn not_earned(
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
     let held = repos.passes().used_by(booking)?;
-    let Some(HeldUse { pass, .. }) = held.filter(|_| place.live.is_some()) else {
+    let Some(held) = held.filter(|_| place.live.is_some()) else {
         return Ok(());
     };
-    let booking = booking.clone();
+    visit_is_worth(&held, false, place, repos, ask)?;
+    let (pass, booking) = (held.pass, booking.clone());
     note(&DomainEvent::PassUseUndone { pass, booking }, repos, ask)
 }
 
@@ -119,6 +127,7 @@ pub fn extend(
     };
     let pass = given_back.pass.clone();
     repos.passes().set_days(&pass, from, until)?;
+    bring_up_to_date(&pass, repos, ask)?;
     note(&DomainEvent::PassExtended { pass, until }, repos, ask)
 }
 

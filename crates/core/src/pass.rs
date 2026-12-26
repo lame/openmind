@@ -4,13 +4,13 @@ use std::cmp::Ordering;
 use std::num::NonZeroU16;
 
 use jiff::civil::Date;
-use jiff::{Span, Timestamp};
+use jiff::{SignedDuration, Span, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::id::{CourseRun, Id, Pass};
 use crate::money::Cents;
-use crate::product::{Coverage, Lasts, SessionToCover};
+use crate::product::{Coverage, Lasts, SessionToCover, StartsOn, Validity};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -287,6 +287,30 @@ pub fn end_after_cancelled_class(
 pub fn granted_for_period(own: NonZeroU16, rollover: Option<NonZeroU16>, left_before: u32) -> u32 {
     let most = rollover.map_or(0, |most| u32::from(most.get()));
     u32::from(own.get()).saturating_add(left_before.min(most))
+}
+
+/// The first and the last day of a new pass, as far as they are known. One that starts with its
+/// first use has neither yet.
+pub fn first_days(valid: Validity, today: Date) -> (Option<Date>, Option<Date>) {
+    match valid.starts {
+        StartsOn::Purchase => (Some(today), valid.lasts.last_day(today)),
+        StartsOn::FirstUse => (None, None),
+    }
+}
+
+/// The last day after a freeze: later by the days it took. `None`: it had no last day.
+pub fn end_after_freeze(until: Option<Date>, frozen_on: Date, today: Date) -> Option<Date> {
+    let days = frozen_on.duration_until(today).max(SignedDuration::ZERO);
+    Some(until?.saturating_add(days))
+}
+
+/// Whether staff can add or take away this many visits.
+pub fn can_change_visits(left: UsesLeft, more: i32) -> bool {
+    match left {
+        // There is nothing to count.
+        UsesLeft::Unlimited => false,
+        UsesLeft::Count(left) => more != 0 && left.checked_add_signed(more).is_some(),
+    }
 }
 
 #[cfg(test)]

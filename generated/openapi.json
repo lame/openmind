@@ -1998,6 +1998,28 @@
         ],
         "type": "object"
       },
+      "ChangeVisits": {
+        "additionalProperties": false,
+        "description": "Adds visits to a pass, or takes some away.",
+        "properties": {
+          "more": {
+            "description": "How many more. Below zero takes away.",
+            "format": "int16",
+            "maximum": 1000,
+            "minimum": -1000,
+            "type": "integer"
+          },
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id",
+          "more"
+        ],
+        "type": "object"
+      },
       "ChangesApplied": {
         "properties": {
           "answers": {
@@ -3215,6 +3237,20 @@
         ],
         "type": "object"
       },
+      "EndPass": {
+        "additionalProperties": false,
+        "description": "Takes a pass away for good, without paying anything back.",
+        "properties": {
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id"
+        ],
+        "type": "object"
+      },
       "EndPrice": {
         "additionalProperties": false,
         "description": "Ends a price now, or never lets it begin.",
@@ -3693,6 +3729,20 @@
         ],
         "type": "object"
       },
+      "FreezePass": {
+        "additionalProperties": false,
+        "description": "Nobody can use it for now. What is booked already stays.",
+        "properties": {
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id"
+        ],
+        "type": "object"
+      },
       "FreezePolicy": {
         "oneOf": [
           {
@@ -3806,6 +3856,25 @@
         "required": [
           "person_id",
           "client_level_id"
+        ],
+        "type": "object"
+      },
+      "GivePass": {
+        "additionalProperties": false,
+        "description": "Gives a visit or a pack for nothing. It is worth nothing in the books, so no income comes of it.",
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "product_id"
         ],
         "type": "object"
       },
@@ -5382,6 +5451,18 @@
         ],
         "type": "object"
       },
+      "PassGiven": {
+        "properties": {
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id"
+        ],
+        "type": "object"
+      },
       "PassInfo": {
         "properties": {
           "granted": {
@@ -5811,6 +5892,11 @@
           {
             "const": "bookings.edit",
             "description": "Book and cancel for clients, and check them in.",
+            "type": "string"
+          },
+          {
+            "const": "passes.adjust",
+            "description": "Give, freeze, change and end passes.",
             "type": "string"
           }
         ]
@@ -8496,6 +8582,24 @@
         ],
         "type": "object"
       },
+      "SetPassEnd": {
+        "additionalProperties": false,
+        "description": "Another last day. A pass that has not started yet then starts today.",
+        "properties": {
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id",
+          "until"
+        ],
+        "type": "object"
+      },
       "SetPassword": {
         "additionalProperties": false,
         "description": "Replaces the password, or sets the first one.",
@@ -9404,6 +9508,20 @@
         "required": [
           "studio_id",
           "booking_id"
+        ],
+        "type": "object"
+      },
+      "UnfreezePass": {
+        "additionalProperties": false,
+        "description": "It can be used again, and lasts longer by the days it was frozen.",
+        "properties": {
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id"
         ],
         "type": "object"
       },
@@ -15554,6 +15672,339 @@
           }
         },
         "summary": "Income, costs, and what is owed"
+      }
+    },
+    "/api/v1/passes/end": {
+      "post": {
+        "description": "Ends a pass for good, without paying anything back. It is refused while a coming booking uses the pass: cancel that first.",
+        "operationId": "end_pass",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pass_id": "pas_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndPass"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take a pass away"
+      }
+    },
+    "/api/v1/passes/end-day": {
+      "post": {
+        "description": "Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today.",
+        "operationId": "set_pass_end",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pass_id": "pas_00000000010000000000000000",
+                "until": "2027-06-30"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetPassEnd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change the last day of a pass"
+      }
+    },
+    "/api/v1/passes/freeze": {
+      "post": {
+        "description": "Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days until it is unfrozen. What is booked already stays.",
+        "operationId": "freeze_pass",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pass_id": "pas_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FreezePass"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Freeze a pass"
+      }
+    },
+    "/api/v1/passes/give": {
+      "post": {
+        "description": "Gives someone a visit or a pack for nothing, also one that is not on sale. It starts today, or with its first use if the product says so.",
+        "operationId": "give_pass",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000",
+                "product_id": "prd_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/GivePass"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassGiven"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Give a pass"
+      }
+    },
+    "/api/v1/passes/unfreeze": {
+      "post": {
+        "description": "Lets someone use a frozen pass again. Its last day moves by the days it was frozen.",
+        "operationId": "unfreeze_pass",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pass_id": "pas_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UnfreezePass"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Unfreeze a pass"
+      }
+    },
+    "/api/v1/passes/visits": {
+      "post": {
+        "description": "Changes how many visits are left. What was paid for the pass is then spread over the new number. Nothing is paid back.",
+        "operationId": "change_pass_visits",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "more": 32767,
+                "pass_id": "pas_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeVisits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add visits to a pass, or take some away"
       }
     },
     "/api/v1/people": {

@@ -6,7 +6,9 @@ use openmind_contract::books::{CloseMonth, MoneyStatement, StatementLine};
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::books::{BalancedEntry, Group, Line, SourceKind, entry_day};
+use openmind_core::books::{
+    BalancedEntry, BooksError, EntryKind, Group, Line, SourceKind, entry_day,
+};
 use openmind_core::id::{Id, Merchant, Studio};
 use openmind_core::merchant::LiveMerchant;
 use openmind_core::money::Cents;
@@ -86,6 +88,40 @@ pub fn correct(
     };
     repos.books().write(&back, ask.now)?;
     write(repos, ask, what, right)
+}
+
+/// Brings what the books say about this to what is right now, whatever they said before.
+pub fn settle(
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+    what: &Happened<'_>,
+    kind: EntryKind,
+    right: Option<BalancedEntry>,
+) -> Result<(), DbFault> {
+    match repos.books().last(kind, &what.source)? {
+        Some(LastEntry {
+            row,
+            standing: Standing::Counts,
+        }) => {
+            if right.as_ref() == Some(&row.entry) {
+                return Ok(());
+            }
+            correct(repos, ask, what, &row, right)
+        }
+        Some(_) | None => write(repos, ask, what, right),
+    }
+}
+
+/// The proof that this merchant is live, or `None`.
+pub fn live(repos: &dyn Repos, id: &Id<Merchant>) -> Result<Option<LiveMerchant>, DbFault> {
+    let mut all = repos.books().merchants()?.into_iter();
+    let row = all.find(|row| row.id == *id);
+    Ok(row.and_then(|row| LiveMerchant::check(row.id, row.zone, row.state)))
+}
+
+/// A posting that is no longer a sum of its lines is a fault of ours.
+pub fn sums<T>(made: Result<T, BooksError>) -> Result<T, DbFault> {
+    made.map_err(|_| DbFault::TooLarge)
 }
 
 /// The day to write something on: its own, or today when that month is closed.

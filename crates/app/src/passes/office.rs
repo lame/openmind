@@ -1,0 +1,346 @@
+//! What staff do with the passes of a client: give one, change it, freeze it and end it.
+
+use std::num::NonZeroI16;
+
+use openmind_contract::me::Done;
+use openmind_contract::passes::{
+    ChangeVisits, EndPass, FreezePass, GivePass, PassGiven, SetPassEnd, UnfreezePass,
+};
+use openmind_contract::problem::ProblemCode;
+use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::id::{Id, Merchant, Pass};
+use openmind_core::merchant::MerchantState;
+use openmind_core::money::Cents;
+use openmind_core::pass::{
+    PassSource, PassState, Window, can_change_visits, end_after_freeze, first_days,
+};
+use openmind_core::product::{ProductTerms, Validity};
+use openmind_ports::repos::directory::Presence;
+use openmind_ports::repos::passes::{NamedPass, NewPass, UseReason, UseRow};
+use openmind_ports::repos::{DomainEvent, PassChange, Repos};
+
+use super::worth::{bring_up_to_date, earliest_today};
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::form::Form;
+use crate::products::product;
+use crate::run::require;
+
+/// Then [`check_seller`] asks whether it is a studio of the one who sold the pass.
+fn looks_after_passes() -> Need {
+    Need::CanSomewhere(Permission::PassesAdjust)
+}
+
+/// In a franchise, staff of one owner leave the passes that another one sold alone.
+fn check_seller(seller: &Id<Merchant>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let mut places = vec![Scope::Company];
+    for studio in repos.places().studios()? {
+        let rules = repos.places().rules(&studio.id)?;
+        if rules.is_some_and(|rules| rules.merchant == *seller) {
+            places.push(Scope::Studio(studio.id));
+        }
+    }
+    let needs = places.into_iter();
+    let needs = needs.map(|place| Need::Can(Permission::PassesAdjust, place));
+    require(ask.actor, &Need::AnyOf(needs.collect()))?;
+    let merchants = repos.books().merchants()?;
+    let state = merchants.iter().find(|one| one.id == *seller);
+    if state.is_some_and(|one| one.state == MerchantState::Shadow) {
+        // The old system still says who has what.
+        return Err(ProblemCode::NotLive.into());
+    }
+    Ok(())
+}
+
+/// One that staff can change. A pass of a membership follows the membership.
+fn own(id: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<NamedPass, Stop> {
+    let pass = repos.passes().get(id)?.ok_or(ProblemCode::NotFound)?;
+    check_seller(&pass.merchant, repos, ask)?;
+    let mut form = Form::default();
+    form.check("pass_id", pass.facts.source != PassSource::Membership);
+    form.finish()?;
+    if pass.facts.state == PassState::Void {
+        return Err(ProblemCode::NotFound.into());
+    }
+    Ok(pass)
+}
+
+fn changed(
+    pass: &Id<Pass>,
+    what: PassChange,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Done, Stop> {
+    let pass = pass.clone();
+    let event = DomainEvent::PassChanged { pass, what };
+    repos.events().add(&event, ask.actor, ask.now)?;
+    Ok(Done {})
+}
+
+/// How many visits it has and how long it is good for. `None`: only a sale gives it.
+fn given(terms: &ProductTerms) -> Option<(u32, Validity)> {
+    match terms {
+        ProductTerms::DropIn { valid } => Some((1, *valid)),
+        ProductTerms::Pack { uses, valid } => Some((u32::from(uses.get()), *valid)),
+        ProductTerms::Membership(_)
+        | ProductTerms::Course { .. }
+        | ProductTerms::GiftCard(_)
+        | ProductTerms::Retail
+        | ProductTerms::Fee
+        | ProductTerms::Rental { .. } => None,
+    }
+}
+
+impl Command for GivePass {
+    type Done = PassGiven;
+    const FACTS: Facts = Facts {
+        name: "give_pass",
+        path: "/api/v1/passes/give",
+        title: "Give a pass",
+        description: "Gives someone a visit or a pack for nothing, also one that is not on sale. It starts today, or with its first use if the product says so.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditPeople),
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            person_id: Id::example(1),
+            product_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        looks_after_passes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PassGiven, Stop> {
+        let product = product(&self.product_id, repos)?;
+        check_seller(&product.merchant, repos, ask)?;
+        let person = repos.directory().get(&self.person_id)?;
+        let person = person.ok_or(ProblemCode::NotFound)?;
+        let mut form = Form::default();
+        form.check("person_id", person.presence == Presence::Active);
+        let given = given(&product.terms);
+        form.check("product_id", given.is_some());
+        form.finish()?;
+        let (uses, valid) = given.ok_or(ProblemCode::NotFound)?;
+        let (from, until) = first_days(valid, earliest_today(repos, ask.now)?);
+        let pass = NewPass {
+            id: ask.new_id()?,
+            person: person.id,
+            product: product.id,
+            merchant: product.merchant,
+            source: PassSource::Courtesy,
+            source_id: None,
+            uses: Some(uses),
+            value: Cents::ZERO,
+            from,
+            until,
+        };
+        repos.passes().add(&pass, ask.now)?;
+        changed(&pass.id, PassChange::Given, repos, ask)?;
+        Ok(PassGiven { pass_id: pass.id })
+    }
+}
+
+impl Command for ChangeVisits {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "change_pass_visits",
+        path: "/api/v1/passes/visits",
+        title: "Add visits to a pass, or take some away",
+        description: "Changes how many visits are left. What was paid for the pass is then spread over the new number. Nothing is paid back.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditPeople),
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            pass_id: Id::example(1),
+            more: NonZeroI16::MAX,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        looks_after_passes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let pass = own(&self.pass_id, repos, ask)?;
+        let more = i32::from(self.more.get());
+        let mut form = Form::default();
+        form.check("more", can_change_visits(pass.facts.left, more));
+        form.finish()?;
+        let line = UseRow {
+            id: ask.new_id()?,
+            pass: pass.facts.id,
+            booking: None,
+            uses: i64::from(more).saturating_neg(),
+            value: Cents::ZERO,
+            reason: UseReason::Adjustment,
+            by: ask.person().ok().cloned(),
+        };
+        repos.passes().add_use(&line, ask.now)?;
+        bring_up_to_date(&line.pass, repos, ask)?;
+        changed(&line.pass, PassChange::Visits, repos, ask)
+    }
+}
+
+impl Command for SetPassEnd {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "set_pass_end",
+        path: "/api/v1/passes/end-day",
+        title: "Change the last day of a pass",
+        description: "Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditPeople),
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            pass_id: Id::example(1),
+            until: jiff::civil::Date::constant(2027, 6, 30),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        looks_after_passes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let pass = own(&self.pass_id, repos, ask)?;
+        let today = earliest_today(repos, ask.now)?;
+        let from = match pass.facts.window {
+            Window::Fixed { from, .. } => from,
+            Window::FromFirstUse { used, .. } => used.map_or(today, |used| used.first),
+        };
+        let mut form = Form::default();
+        form.check("until", today.max(from) <= self.until);
+        form.finish()?;
+        let id = pass.facts.id;
+        repos.passes().set_days(&id, from, self.until)?;
+        bring_up_to_date(&id, repos, ask)?;
+        let until = self.until;
+        let pass = id;
+        let event = DomainEvent::PassExtended { pass, until };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(Done {})
+    }
+}
+
+impl Command for FreezePass {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "freeze_pass",
+        path: "/api/v1/passes/freeze",
+        title: "Freeze a pass",
+        description: "Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days until it is unfrozen. What is booked already stays.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditPeople),
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            pass_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        looks_after_passes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let pass = own(&self.pass_id, repos, ask)?.facts;
+        match pass.state {
+            // Sent twice.
+            PassState::Paused => return Ok(Done {}),
+            PassState::Active => {}
+            PassState::Expired | PassState::Void => return Err(ProblemCode::NotOpen.into()),
+        }
+        let today = earliest_today(repos, ask.now)?;
+        repos.passes().freeze(&pass.id, today)?;
+        repos.passes().set_state(&pass.id, PassState::Paused)?;
+        changed(&pass.id, PassChange::Frozen, repos, ask)
+    }
+}
+
+impl Command for UnfreezePass {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "unfreeze_pass",
+        path: "/api/v1/passes/unfreeze",
+        title: "Unfreeze a pass",
+        description: "Lets someone use a frozen pass again. Its last day moves by the days it was frozen.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditPeople),
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            pass_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        looks_after_passes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let pass = own(&self.pass_id, repos, ask)?.facts;
+        if pass.state != PassState::Paused {
+            return Ok(Done {});
+        }
+        let today = earliest_today(repos, ask.now)?;
+        let began = repos.passes().unfreeze(&pass.id, today)?;
+        let from = match pass.window {
+            Window::Fixed { from, .. } => Some(from),
+            Window::FromFirstUse { used, .. } => used.map(|used| used.first),
+        };
+        let until = began.and_then(|began| end_after_freeze(pass.window.until(), began, today));
+        // Without a first or a last day there is nothing to move.
+        if let Some((from, until)) = from.zip(until) {
+            repos.passes().set_days(&pass.id, from, until)?;
+        }
+        repos.passes().set_state(&pass.id, PassState::Active)?;
+        bring_up_to_date(&pass.id, repos, ask)?;
+        changed(&pass.id, PassChange::Unfrozen, repos, ask)
+    }
+}
+
+impl Command for EndPass {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "end_pass",
+        path: "/api/v1/passes/end",
+        title: "Take a pass away",
+        description: "Ends a pass for good, without paying anything back. It is refused while a coming booking uses the pass: cancel that first.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditPeople),
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            pass_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        looks_after_passes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let pass = own(&self.pass_id, repos, ask)?.facts.id;
+        if repos.passes().is_held(&pass, ask.now)? {
+            return Err(ProblemCode::InUse.into());
+        }
+        repos.passes().set_state(&pass, PassState::Void)?;
+        bring_up_to_date(&pass, repos, ask)?;
+        changed(&pass, PassChange::Ended, repos, ask)
+    }
+}

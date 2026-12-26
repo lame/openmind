@@ -34,6 +34,9 @@ use openmind_contract::media::{ChangeMedia, RemoveMedia, StartClip};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
+use openmind_contract::passes::{
+    ChangeVisits, EndPass, FreezePass, GivePass, SetPassEnd, UnfreezePass,
+};
 use openmind_contract::people::{
     AddContact, ArchivePerson, ChangePerson, CreatePerson, GetPerson, ListPeople, MakeMainContact,
     RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
@@ -134,6 +137,12 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.command::<UsePass>();
     visitor.query::<ListClientBookings>();
     visitor.query::<ListClientPasses>();
+    visitor.command::<GivePass>();
+    visitor.command::<ChangeVisits>();
+    visitor.command::<SetPassEnd>();
+    visitor.command::<FreezePass>();
+    visitor.command::<UnfreezePass>();
+    visitor.command::<EndPass>();
     visitor.query::<GetBookingRules>();
     visitor.command::<SetBookingRules>();
     visitor.command::<GoLive>();

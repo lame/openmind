@@ -17832,6 +17832,217 @@
   },
   {
     "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Gives someone a visit or a pack for nothing, also one that is not on sale. It starts today, or with its first use if the product says so.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Gives a visit or a pack for nothing. It is worth nothing in the books, so no income comes of it.",
+      "properties": {
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "product_id": {
+          "pattern": "^prd_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person_id",
+        "product_id"
+      ],
+      "title": "GivePass",
+      "type": "object"
+    },
+    "name": "give_pass",
+    "outputSchema": {
+      "properties": {
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id"
+      ],
+      "title": "PassGiven",
+      "type": "object"
+    },
+    "title": "Give a pass"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Changes how many visits are left. What was paid for the pass is then spread over the new number. Nothing is paid back.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Adds visits to a pass, or takes some away.",
+      "properties": {
+        "more": {
+          "description": "How many more. Below zero takes away.",
+          "format": "int16",
+          "maximum": 1000,
+          "minimum": -1000,
+          "type": "integer"
+        },
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id",
+        "more"
+      ],
+      "title": "ChangeVisits",
+      "type": "object"
+    },
+    "name": "change_pass_visits",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Add visits to a pass, or take some away"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Another last day. A pass that has not started yet then starts today.",
+      "properties": {
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id",
+        "until"
+      ],
+      "title": "SetPassEnd",
+      "type": "object"
+    },
+    "name": "set_pass_end",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change the last day of a pass"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days until it is unfrozen. What is booked already stays.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Nobody can use it for now. What is booked already stays.",
+      "properties": {
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id"
+      ],
+      "title": "FreezePass",
+      "type": "object"
+    },
+    "name": "freeze_pass",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Freeze a pass"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Lets someone use a frozen pass again. Its last day moves by the days it was frozen.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "It can be used again, and lasts longer by the days it was frozen.",
+      "properties": {
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id"
+      ],
+      "title": "UnfreezePass",
+      "type": "object"
+    },
+    "name": "unfreeze_pass",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Unfreeze a pass"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Ends a pass for good, without paying anything back. It is refused while a coming booking uses the pass: cancel that first.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Takes a pass away for good, without paying anything back.",
+      "properties": {
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id"
+      ],
+      "title": "EndPass",
+      "type": "object"
+    },
+    "name": "end_pass",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Take a pass away"
+  },
+  {
+    "annotations": {
       "openWorldHint": false,
       "readOnlyHint": true
     },

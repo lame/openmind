@@ -212,6 +212,9 @@ pub enum SourceKind {
     DisputeWon,
     Payout,
     PassUse,
+    /// The same use, in the books of the merchant whose studio the visit was in, when another one
+    /// sold the pass.
+    HostedUse,
     Pass,
     /// A membership, its period and the day up to which it is earned.
     BillingPeriod,
