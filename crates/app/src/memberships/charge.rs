@@ -10,6 +10,7 @@ use openmind_core::membership::{
     ChargeFailure, MembershipEvent, MembershipState, Retry, RetryPolicy, after_failure,
 };
 use openmind_core::merchant::LiveMerchant;
+use openmind_core::money::Cents;
 use openmind_core::order::OrderState;
 use openmind_core::payment::PaymentFailure;
 use openmind_core::sign_in::after;
@@ -121,7 +122,13 @@ pub fn charge(
     };
     (period.state, period.next_try_at) = match means {
         Means::Card(card) => {
-            begin(&order, number_after(last.as_ref()), Some(card), repos, ask)?;
+            begin(
+                (&order, Cents::ZERO),
+                number_after(last.as_ref()),
+                Some(card),
+                repos,
+                ask,
+            )?;
             (PeriodState::Retrying, None)
         }
         Means::Later => (PeriodState::Retrying, Some(after(ask.now, LATER))),
@@ -368,7 +375,13 @@ impl Command for PayMyBill {
             }
             Some(last) if last.state.is_open() => {}
             Some(_) | None => {
-                begin(&order, number_after(last.as_ref()), None, repos, ask)?;
+                begin(
+                    (&order, Cents::ZERO),
+                    number_after(last.as_ref()),
+                    None,
+                    repos,
+                    ask,
+                )?;
             }
         }
         shown(&order.id, repos)

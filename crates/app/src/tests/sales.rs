@@ -46,6 +46,7 @@ fn line(product_id: &Id<Product>, quantity: u32) -> SaleLine {
         product_id: product_id.clone(),
         quantity,
         for_person_id: None,
+        amount: None,
     }
 }
 
@@ -312,9 +313,15 @@ fn what_cannot_be_sold_at_the_desk_is_refused() {
         tip: cents(-100),
         ..cart(vec![line(&till.mat, 1)])
     };
+    let of = |product: &Id<Product>, amount| SaleLine {
+        amount: Some(cents(amount)),
+        ..line(product, 1)
+    };
     for (sale, field) in [
         (cart(vec![]), "lines"),
-        (cart(vec![line(&gift_card, 1)]), "lines.product_id"),
+        (cart(vec![line(&gift_card, 1)]), "lines.amount"),
+        (cart(vec![of(&gift_card, 4_999)]), "lines.amount"),
+        (cart(vec![of(&till.mat, 5_000)]), "lines.amount"),
         (cart(vec![line(&id(7), 1)]), "lines.product_id"),
         (cart(vec![line(&till.mat, 0)]), "lines.quantity"),
         (cart(vec![line(&till.mat, 51)]), "lines.quantity"),

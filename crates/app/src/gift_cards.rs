@@ -1,0 +1,311 @@
+//! Gift cards: making one when it is paid, showing its code, and turning it into credit.
+
+use openmind_contract::gift_cards::{
+    GetGiftCardCode, GiftCardCode, GiftCardInfo, GiftCardUsed, UseGiftCard, UseGiftCardForClient,
+};
+use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_contract::sign_in::Token;
+use openmind_core::access::Need;
+use openmind_core::books::{RefundParts, SoldAs, SourceKind, breakage, gift_card_used};
+use openmind_core::credit::CreditReason;
+use openmind_core::gift_card::{GiftCardState, GiftCode, is_good};
+use openmind_core::id::{Id, OrderLine, Person, Studio};
+use openmind_core::keys::{Purpose, token_hash};
+use openmind_core::money::Cents;
+use openmind_core::product::ProductTerms;
+use openmind_core::secret::Secret;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::credit::CreditMoveRow;
+use openmind_ports::repos::gift_cards::GiftCardRow;
+use openmind_ports::repos::orders::{OrderLineRow, OrderRow, SoldLine};
+
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::books::{Happened, keeper, sums, write};
+use crate::credit;
+use crate::passes::worth::earliest_today;
+use crate::run::require;
+use crate::sales::shelf::is_here;
+use crate::sales::{seller, sells_at, source, till_of};
+
+/// In one run of the job.
+const ENDED_AT_ONCE: u32 = 200;
+
+/// Makes the card of a line that is paid.
+pub fn make(
+    line: &OrderLineRow,
+    order: &OrderRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let Some(ProductTerms::GiftCard(terms)) = repos.products().terms(&line.product)? else {
+        return Err(DbFault::Corrupt { column: "kind" }.into());
+    };
+    let (merchant, _) = seller(&order.merchant, repos)?;
+    let id = ask.new_id()?;
+    let code = GiftCode::new(ask.random());
+    let root = &ask.secrets.root;
+    let sealed = root.seal(Purpose::GiftCard, id.as_str(), code.secret(), ask.random());
+    let row = GiftCardRow {
+        id,
+        merchant: order.merchant.clone(),
+        line: Some(line.id.clone()),
+        code_hash: token_hash(code.secret().reveal()),
+        code_sealed: sealed.map_err(|_| DbFault::TooLarge)?,
+        amount: line.total,
+        last_day: terms.lasts.last_day(merchant.zone.day(ask.now)),
+        state: GiftCardState::Active,
+    };
+    Ok(repos.gift_cards().add(&row, ask.now)?)
+}
+
+pub fn info(line: &Id<OrderLine>, repos: &dyn Repos) -> Result<Option<GiftCardInfo>, DbFault> {
+    let card = repos.gift_cards().of_line(line)?;
+    Ok(card.map(|card| GiftCardInfo {
+        gift_card_id: card.id,
+        state: card.state,
+        last_day: card.last_day,
+    }))
+}
+
+/// Pays a card back, which ends it. One that somebody turned into credit cannot be, and half a card
+/// is none: so all that one payment can give back goes at once. What another payment paid follows.
+pub fn take_back(
+    line: &SoldLine,
+    amount: Cents,
+    of_payment: Cents,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<RefundParts, Stop> {
+    let card = repos.gift_cards().of_line(&line.line.id)?;
+    let card = card.ok_or(ProblemCode::NotFound)?;
+    let is_begun = card.state == GiftCardState::Void;
+    if card.state != GiftCardState::Active && !is_begun {
+        return Err(ProblemCode::GiftCardOver.into());
+    }
+    let left = card.amount.minus(line.refunded);
+    let whole = left.map_err(|_| DbFault::TooLarge)?.min(of_payment);
+    if amount <= Cents::ZERO || amount != whole {
+        return Err(Refusal::wrong("amount").into());
+    }
+    let void = GiftCardState::Void;
+    repos
+        .gift_cards()
+        .set_state(&card.id, void, None, ask.now)?;
+    Ok(RefundParts {
+        sold: SoldAs::GiftCard,
+        tax: Cents::ZERO,
+        unearned: amount,
+        earned: Cents::ZERO,
+    })
+}
+
+/// The money of a refund did not arrive. If none of it is back, the card is good again.
+pub fn is_good_again(line: &SoldLine, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    let card = repos.gift_cards().of_line(&line.line.id)?;
+    let is_void = |card: &GiftCardRow| card.state == GiftCardState::Void;
+    let Some(card) = card
+        .filter(is_void)
+        .filter(|_| line.refunded == Cents::ZERO)
+    else {
+        return Ok(());
+    };
+    let active = GiftCardState::Active;
+    repos
+        .gift_cards()
+        .set_state(&card.id, active, None, ask.now)
+}
+
+/// Ends the cards that nobody used in time. What was paid for them is income. Says whether there may
+/// be more.
+pub fn end_old(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
+    let today = earliest_today(repos, ask.now)?;
+    let cards = repos.gift_cards().over(today, ENDED_AT_ONCE)?;
+    for card in &cards {
+        let expired = GiftCardState::Expired;
+        repos
+            .gift_cards()
+            .set_state(&card.id, expired, None, ask.now)?;
+        let Some(books) = keeper(repos, &card.merchant)? else {
+            continue;
+        };
+        let what = Happened {
+            merchant: &books,
+            studio: None,
+            at: ask.now,
+            source: source(SourceKind::GiftCard, card.id.as_str()),
+        };
+        write(
+            repos,
+            ask,
+            &what,
+            sums(breakage(SoldAs::GiftCard, card.amount))?,
+        )?;
+    }
+    Ok(u32::try_from(cards.len()).is_ok_and(|ended| ended >= ENDED_AT_ONCE))
+}
+
+/// Only at the merchant of this studio, if one is given: another one owes nothing for the card.
+fn turn_into_credit(
+    typed: &Token,
+    person: &Id<Person>,
+    studio: Option<&Id<Studio>>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<GiftCardUsed, Stop> {
+    let unknown = || Stop::from(ProblemCode::UnknownGiftCard);
+    let code: GiftCode = typed.0.reveal().parse().map_err(|_| unknown())?;
+    let card = repos
+        .gift_cards()
+        .by_code(&token_hash(code.secret().reveal()))?;
+    let card = card.ok_or_else(unknown)?;
+    let books = keeper(repos, &card.merchant)?.ok_or(ProblemCode::NotLive)?;
+    let mut merchants = repos.books().merchants()?.into_iter();
+    let merchant = merchants.find(|one| one.id == card.merchant);
+    let merchant = merchant.ok_or_else(unknown)?;
+    if let Some(studio) = studio
+        && till_of(studio, repos)?.0.id != card.merchant
+    {
+        return Err(unknown());
+    }
+    if !is_good(card.state, card.last_day, merchant.zone.day(ask.now)) {
+        return Err(ProblemCode::GiftCardOver.into());
+    }
+    let used = GiftCardState::Used;
+    repos
+        .gift_cards()
+        .set_state(&card.id, used, Some(person), ask.now)?;
+    let what = Happened {
+        merchant: &books,
+        studio: None,
+        at: ask.now,
+        source: source(SourceKind::GiftCard, card.id.as_str()),
+    };
+    write(repos, ask, &what, sums(gift_card_used(card.amount))?)?;
+    let row = CreditMoveRow {
+        id: ask.new_id()?,
+        merchant: card.merchant.clone(),
+        person: person.clone(),
+        amount: card.amount,
+        reason: CreditReason::GiftCard,
+        payment: None,
+        note: None,
+        by: ask.person().ok().cloned(),
+        at: ask.now,
+    };
+    credit::add(&row, repos, ask)?;
+    Ok(GiftCardUsed {
+        merchant_id: card.merchant,
+        amount: card.amount,
+        currency: merchant.currency.to_string(),
+    })
+}
+
+fn example_code() -> Token {
+    Token(Secret::new("ABCD-EFGH-IJKL-MNOP".to_owned()))
+}
+
+impl Query for GetGiftCardCode {
+    type Answer = GiftCardCode;
+    const FACTS: Facts = Facts {
+        name: "get_gift_card_code",
+        path: "/api/v1/gift-cards/code",
+        title: "The code of a gift card",
+        description: "The code of a gift card, for whoever bought it and for the desk that sold it. Whoever has the code can use the card.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+
+    fn example() -> Self {
+        Self {
+            gift_card_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<GiftCardCode, Stop> {
+        let hidden = || Stop::from(ProblemCode::NotFound);
+        let sale = repos.gift_cards().sale_of(&self.gift_card_id)?;
+        let sale = sale.ok_or_else(hidden)?;
+        let is_buyer = sale.buyer.as_ref() == Some(ask.person()?);
+        if !is_buyer {
+            require(ask.actor, &sells_at(&sale.studio)).map_err(|_| hidden())?;
+        }
+        let card = repos.gift_cards().get(&self.gift_card_id)?;
+        let card = card.ok_or_else(hidden)?;
+        let root = &ask.secrets.root;
+        let code = root.open(Purpose::GiftCard, card.id.as_str(), &card.code_sealed);
+        let column = "code_sealed";
+        let code = code.map_err(|_| DbFault::Corrupt { column })?;
+        let code: GiftCode = code
+            .reveal()
+            .parse()
+            .map_err(|_| DbFault::Corrupt { column })?;
+        Ok(GiftCardCode {
+            code: Token(code.in_groups()),
+        })
+    }
+}
+
+impl Command for UseGiftCard {
+    type Done = GiftCardUsed;
+    const FACTS: Facts = Facts {
+        name: "use_gift_card",
+        path: "/api/v1/gift-cards/use",
+        title: "Use a gift card",
+        description: "Turns a gift card into credit of the person who asks. It happens once, with the whole amount. The credit pays for anything the same merchant sells but the periods of a membership.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            code: example_code(),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<GiftCardUsed, Stop> {
+        turn_into_credit(&self.code, ask.person()?, None, repos, ask)
+    }
+}
+
+impl Command for UseGiftCardForClient {
+    type Done = GiftCardUsed;
+    const FACTS: Facts = Facts {
+        name: "use_gift_card_for_client",
+        path: "/api/v1/desk/gift-card/use",
+        title: "Use a gift card for a client",
+        description: "Turns a gift card into credit of a client who brought it to the desk. It happens once, with the whole amount.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            person_id: Id::example(1),
+            code: example_code(),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        sells_at(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<GiftCardUsed, Stop> {
+        if !is_here(&self.person_id, repos)? {
+            return Err(Refusal::fields(&[("person_id", FieldCode::WrongForm)]).into());
+        }
+        let studio = Some(&self.studio_id);
+        turn_into_credit(&self.code, &self.person_id, studio, repos, ask)
+    }
+}

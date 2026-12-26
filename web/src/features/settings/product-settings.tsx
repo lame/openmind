@@ -188,7 +188,7 @@ function CommonFields({
       <TermsFields kind={kind} now={now?.terms} currency={currency} />
       {lets(kind) && <CoverageField {...(now && { now: now.coverage })} />}
       {kind === 'membership' && <LevelField levels={lists.levels} now={now?.client_level_id} />}
-      <TaxField rates={lists.rates} chosen={lists.chosen} />
+      {kind !== 'gift_card' && <TaxField rates={lists.rates} chosen={lists.chosen} />}
       {kind !== 'fee' && <Tick name="on_sale" label={texts.onSale} on={now?.on_sale ?? false} />}
     </>
   );
@@ -259,6 +259,8 @@ function NewForm({ seller, kind, onDone, cancel }: Asked & { seller: Seller; kin
   const languages = useCopyLanguages({});
   const { merchant_id, currency } = seller;
   const isEach = kind === 'membership';
+  // Of a gift card, the buyer chooses the amount.
+  const hasPrice = kind !== 'gift_card';
   return (
     <WithLists seller={merchant_id} zone={seller.time_zone}>
       {(lists) => (
@@ -266,19 +268,19 @@ function NewForm({ seller, kind, onDone, cancel }: Asked & { seller: Seller; kin
           path="/api/v1/products/create"
           needs={(typed) => [
             'copy.name',
-            'price',
+            ...(hasPrice ? ['price'] : []),
             ...(kind === 'course' ? ['run'] : (NEEDED[kind] ?? [])),
             ...unnamed(typed, languages),
           ]}
           misfits={(typed) => [
-            ...termsMisfits(typed, currency),
-            ...(amountOf(typed.text('price'), currency) === null ? ['price'] : []),
+            ...termsMisfits(typed, kind, currency),
+            ...(hasPrice && amountOf(typed.text('price'), currency) === null ? ['price'] : []),
           ]}
           marks={{ terms: ['run'] }}
           read={(typed) => ({
             merchant_id,
             copy: readCopy(typed, languages),
-            price: amountOf(typed.text('price'), currency),
+            price: hasPrice ? amountOf(typed.text('price'), currency) : null,
             digital: 'none',
             terms: readTerms(typed, kind, currency),
             ...readCommon(typed, kind),
@@ -287,10 +289,12 @@ function NewForm({ seller, kind, onDone, cancel }: Asked & { seller: Seller; kin
           more={cancel}
         >
           <CopyFields languages={languages} />
-          <TextField
-            name="price"
-            label={isEach ? texts.priceEach(currency) : texts.price(currency)}
-          />
+          {hasPrice && (
+            <TextField
+              name="price"
+              label={isEach ? texts.priceEach(currency) : texts.price(currency)}
+            />
+          )}
           <CommonFields kind={kind} currency={currency} lists={lists} />
         </ActForm>
       )}
@@ -317,7 +321,7 @@ function ChangeProduct({
           path="/api/v1/products/change"
           version={version}
           needs={(typed) => ['copy.name', ...(NEEDED[kind] ?? []), ...unnamed(typed, languages)]}
-          misfits={(typed) => termsMisfits(typed, currency)}
+          misfits={(typed) => termsMisfits(typed, kind, currency)}
           read={(typed, opened) => ({
             product_id,
             version: opened,

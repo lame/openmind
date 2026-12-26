@@ -3,7 +3,7 @@
 
 pub mod lists;
 pub mod refund;
-mod shelf;
+pub(crate) mod shelf;
 
 use jiff::SignedDuration;
 use openmind_contract::me::Done;
@@ -12,7 +12,8 @@ use openmind_contract::sales::{
     DeskPayment, DeskTender, DropSale, OrderInfo, PaySale, SaleDiscount, SaleLine, StartSale,
 };
 use openmind_core::access::{Need, Permission, Scope};
-use openmind_core::books::{Sale, SoldAs, SourceKind, payment, sale};
+use openmind_core::books::{Sale, SoldAs, SourceKind, Tender, payment, sale};
+use openmind_core::credit::CreditReason;
 use openmind_core::id::{Discount as DiscountKind, Id, Merchant, Order, Person, Studio};
 use openmind_core::merchant::{KeepsBooks, LiveMerchant};
 use openmind_core::money::Cents;
@@ -31,8 +32,10 @@ use openmind_ports::repos::{DomainEvent, Repos, Saved};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::books::{Happened, sums, write};
 use crate::courses::joining::join;
+use crate::credit::moves_with;
 use crate::discounts;
 use crate::form::Form;
+use crate::gift_cards;
 use crate::memberships::period::{self, Joined};
 use crate::passes::right_of;
 use crate::passes::worth::earliest_today;
@@ -216,7 +219,7 @@ impl Command for StartSale {
         name: "start_sale",
         path: "/api/v1/desk/sale/start",
         title: "Start a sale",
-        description: "Works out what someone pays for visits, packs, memberships, courses, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
+        description: "Works out what someone pays for visits, packs, memberships, courses, things, fees and gift cards, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -230,6 +233,7 @@ impl Command for StartSale {
                 product_id: Id::example(1),
                 quantity: 1,
                 for_person_id: None,
+                amount: None,
             }],
             discount: None,
             tip: Cents::ZERO,
@@ -281,6 +285,7 @@ fn goods(lines: &[SoldLine], repos: &dyn Repos) -> Result<Vec<(SoldAs, Cents)>, 
             Fulfilment::Pass
             | Fulfilment::Membership
             | Fulfilment::Course
+            | Fulfilment::GiftCard
             | Fulfilment::Nothing => sold,
         };
         let amount = line.total.minus(line.tax);
@@ -397,6 +402,7 @@ pub fn complete(
                 give_membership((line, *value), order, books, repos, ask)?;
             }
             Fulfilment::Course => join((line, *value), order, repos, ask)?,
+            Fulfilment::GiftCard => gift_cards::make(line, order, repos, ask)?,
             Fulfilment::SignUpFee | Fulfilment::Nothing => {}
         }
     }
@@ -427,22 +433,37 @@ fn take_money(
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     for one in &paid.payments {
-        let row = PaymentRow {
-            id: ask.new_id()?,
-            tender: one.with.into(),
-            amount: one.amount,
-            refunded: Cents::ZERO,
-        };
-        repos.orders().add_payment(order, &row, ask.now)?;
-        let what = Happened {
-            merchant: books,
-            studio: Some(&order.studio),
-            at: ask.now,
-            source: source(SourceKind::Payment, row.id.as_str()),
-        };
-        write(repos, ask, &what, sums(payment(row.tender, row.amount))?)?;
+        take_one((one.with.into(), one.amount), order, books, repos, ask)?;
     }
     Ok(())
+}
+
+/// A payment that is there at once, such as cash or credit.
+pub fn take_one(
+    (tender, amount): (Tender, Cents),
+    order: &OrderRow,
+    books: &KeepsBooks,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let row = PaymentRow {
+        id: ask.new_id()?,
+        tender,
+        amount,
+        refunded: Cents::ZERO,
+    };
+    repos.orders().add_payment(order, &row, ask.now)?;
+    if tender == Tender::Credit {
+        let spent = (amount.negated(), CreditReason::Spent);
+        moves_with(order, &row.id, spent, repos, ask)?;
+    }
+    let what = Happened {
+        merchant: books,
+        studio: Some(&order.studio),
+        at: ask.now,
+        source: source(SourceKind::Payment, row.id.as_str()),
+    };
+    Ok(write(repos, ask, &what, sums(payment(tender, amount))?)?)
 }
 
 impl Command for PaySale {
@@ -451,7 +472,7 @@ impl Command for PaySale {
         name: "pay_sale",
         path: "/api/v1/desk/sale/pay",
         title: "Take the money for a sale",
-        description: "Notes how a sale was paid: in cash, by check or elsewhere, such as with the studio's card machine. The amounts must add up to the total. Then the client has what they bought.",
+        description: "Notes how a sale was paid: in cash, by check, with the buyer's credit, or elsewhere, such as with the studio's card machine. The amounts must add up to the total. Then the client has what they bought.",
         from: CalledFrom::OwnPages,
         scope: None,
     };

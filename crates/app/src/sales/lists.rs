@@ -7,12 +7,14 @@ use openmind_contract::sales::{
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Studio};
+use openmind_core::order::Fulfilment;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::orders::{GivenBack, OrderRow, PaymentRow, SoldLine};
 
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
+use crate::gift_cards;
 use crate::run::require;
 
 /// Of a page, or of a person.
@@ -35,8 +37,14 @@ pub fn sees_some_sales() -> Need {
     ])
 }
 
-fn line(sold: SoldLine) -> OrderLineInfo {
-    OrderLineInfo {
+fn line(sold: SoldLine, repos: &dyn Repos) -> Result<OrderLineInfo, DbFault> {
+    let gift_card = if sold.line.gives == Fulfilment::GiftCard {
+        gift_cards::info(&sold.line.id, repos)?
+    } else {
+        None
+    };
+    Ok(OrderLineInfo {
+        gift_card,
         order_line_id: sold.line.id,
         product_id: sold.line.product,
         name: sold.name,
@@ -49,7 +57,7 @@ fn line(sold: SoldLine) -> OrderLineInfo {
         total: sold.line.total,
         refunded: sold.refunded,
         pass_id: sold.pass,
-    }
+    })
 }
 
 fn payment(row: PaymentRow) -> PaymentInfo {
@@ -74,7 +82,8 @@ fn refund(row: GivenBack) -> RefundInfo {
 }
 
 pub fn info(order: OrderRow, repos: &dyn Repos) -> Result<OrderInfo, Stop> {
-    let lines = repos.orders().lines(&order.id)?;
+    let lines = repos.orders().lines(&order.id)?.into_iter();
+    let lines = lines.map(|one| line(one, repos));
     let payments = repos.orders().payments(&order.id)?;
     let refunds = repos.orders().refunds(&order.id)?;
     let buyer = match &order.buyer {
@@ -105,7 +114,7 @@ pub fn info(order: OrderRow, repos: &dyn Repos) -> Result<OrderInfo, Stop> {
         total: order.total,
         created_at: order.created_at,
         paid_at: order.paid_at,
-        lines: lines.into_iter().map(line).collect(),
+        lines: lines.collect::<Result<_, _>>()?,
         payments: payments.into_iter().map(payment).collect(),
         refunds: refunds.into_iter().map(refund).collect(),
     })

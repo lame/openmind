@@ -49,6 +49,8 @@ struct Wish<'a> {
     product: &'a Id<Product>,
     person: Option<&'a Id<Person>>,
     quantity: NonZeroU32,
+    /// Of a gift card.
+    amount: Option<Cents>,
 }
 
 fn buyer(person: Option<&Id<Person>>, repos: &dyn Repos) -> Result<Buyer, DbFault> {
@@ -80,12 +82,36 @@ impl Shelf {
         })
     }
 
+    fn is_gift_card(&self, product: &Id<Product>) -> bool {
+        let mut products = self.products.iter();
+        products.any(|one| one.id == *product && matches!(one.terms, ProductTerms::GiftCard(_)))
+    }
+
     /// `None`: this merchant does not sell it at the desk, or not to this person.
     fn pick(&self, wish: &Wish<'_>, buyer: &Buyer) -> Option<Picked> {
         let mut products = self.products.iter();
         let product =
             products.find(|one| one.id == *wish.product && one.merchant == self.seller.id)?;
         let (sold, gives) = sold_at_desk(product.terms.kind())?;
+        if let ProductTerms::GiftCard(terms) = &product.terms {
+            let unit = wish.amount.filter(|amount| terms.offers(*amount))?;
+            return Some(Picked {
+                product: product.clone(),
+                price: None,
+                gives,
+                for_person: None,
+                ask: LineAsk {
+                    sold,
+                    unit,
+                    quantity: wish.quantity,
+                    tax: TaxRate::NONE,
+                },
+                is_for_new_clients: false,
+            });
+        }
+        if wish.amount.is_some() {
+            return None;
+        }
         let own = self.prices.iter().filter(|row| row.product == product.id);
         let own: Vec<_> = own.collect();
         let prices: Vec<_> = own.iter().map(|row| row.price.clone()).collect();
@@ -118,10 +144,10 @@ struct Basket {
 }
 
 impl Basket {
-    /// A pass is one line each, so that each can be refunded by itself.
+    /// A pass or a gift card is one line each, so that each can be refunded by itself.
     fn put(&mut self, picked: Picked) {
         match picked.gives {
-            Fulfilment::Pass => {}
+            Fulfilment::Pass | Fulfilment::GiftCard => {}
             Fulfilment::Membership => return self.put_membership(picked),
             Fulfilment::Course | Fulfilment::SignUpFee | Fulfilment::Nothing => {
                 return self.picked.push(picked);
@@ -174,7 +200,7 @@ impl Basket {
     /// or twice in a course.
     fn fits(&self, gives: Fulfilment, wish: &Wish<'_>, repos: &dyn Repos) -> Result<bool, DbFault> {
         let Some(person) = wish.person else {
-            return Ok(gives == Fulfilment::Nothing);
+            return Ok(matches!(gives, Fulfilment::Nothing | Fulfilment::GiftCard));
         };
         if matches!(gives, Fulfilment::Membership | Fulfilment::Course) {
             let same = self.picked.iter().filter(|one| {
@@ -275,9 +301,15 @@ pub fn pick_all(
             product: &line.product_id,
             person,
             quantity: quantity.unwrap_or(NonZeroU32::MIN),
+            amount: line.amount,
         };
         let Some(gives) = basket.add(&wish, shelf, repos)? else {
-            form.check("lines.product_id", false);
+            let wrong = if line.amount.is_some() || shelf.is_gift_card(&line.product_id) {
+                "lines.amount"
+            } else {
+                "lines.product_id"
+            };
+            form.check(wrong, false);
             continue;
         };
         let is_single = matches!(gives, Fulfilment::Membership | Fulfilment::Course);

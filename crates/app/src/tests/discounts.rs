@@ -63,6 +63,7 @@ impl Desk {
             product_id: self.pack.clone(),
             quantity: 1,
             for_person_id: Some(id(BO)),
+            amount: None,
         };
         let sale = StartSale {
             studio_id: id(1),

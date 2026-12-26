@@ -377,3 +377,44 @@ it('shows only the taxes to who may set only those', async () => {
   expect(await screen.findByRole('button', { name: 'Add a tax' })).toBeTruthy();
   expect(screen.queryByText('Five visits')).toBeNull();
 });
+
+it('makes a gift card of amounts to choose from, and changes it', async () => {
+  const terms = {
+    type: 'gift_card',
+    choices: [2_500, 5_000],
+    custom: { least: 1_000, most: 20_000 },
+    lasts: { type: 'months', count: 24 },
+  };
+  const gift = { ...pack, terms, coverage: [], prices: [], tax_rate_id: null };
+  const sent = open('/settings/products', {
+    ...office,
+    '/api/v1/products/office': { items: [gift], sellers: [seller] },
+    '/api/v1/products/create': {},
+    '/api/v1/products/change': {},
+  });
+  await press('Add something to sell');
+  await pick('What it is', 'gift_card');
+  await type('Name', 'Gift card');
+  expect(screen.queryByLabelText('Price, in USD')).toBeNull();
+  await press('Save');
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  await type('Amounts to choose from, in USD', '25 50');
+  await type('Or any amount from, in USD', '20');
+  await type('up to, in USD', '10');
+  await press('Save');
+  expect(await screen.findAllByText('This does not fit here.')).toHaveLength(2);
+  await type('up to, in USD', '');
+  await type('Or any amount from, in USD', '');
+  await press('Save');
+  await isClosed();
+  await press('Change');
+  expect(await screen.findByDisplayValue('25.00 50.00')).toBeTruthy();
+  await type('up to, in USD', '300');
+  await press('Save');
+  await isClosed();
+  const fixed = { ...terms, custom: null, lasts: { type: 'forever' } };
+  expect(sent.map(({ input }) => input)).toMatchObject([
+    { price: null, terms: fixed, tax_rate_id: null },
+    { terms: { ...terms, custom: { least: 1_000, most: 30_000 } } },
+  ]);
+});

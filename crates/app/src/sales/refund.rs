@@ -5,6 +5,7 @@ use openmind_contract::problem::{Param, ProblemCode};
 use openmind_contract::sales::{RefundOrder, Refunded};
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::books::{EntryKind, RefundParts, SoldAs, SourceKind, Tender, refund};
+use openmind_core::credit::CreditReason;
 use openmind_core::id::{Id, Pass};
 use openmind_core::money::Cents;
 use openmind_core::order::{
@@ -24,7 +25,9 @@ use crate::books::{Happened, call_off, keeper, sums, write};
 use crate::card_accounts::account_of;
 use crate::checkout::give_back::follow;
 use crate::courses::joining::end_with_pass;
+use crate::credit::moves_with;
 use crate::form::Form;
+use crate::gift_cards;
 use crate::memberships;
 use crate::passes::worth::bring_up_to_date;
 use crate::run::require;
@@ -133,15 +136,20 @@ fn take_back_membership(
     Ok(parts)
 }
 
-/// How the amount is split, and what that does to the pass.
+/// How the amount is split, and what that does to the pass. `most` can still go back from the
+/// payment.
 fn take_back(
     wanted: &RefundOrder,
     line: &SoldLine,
+    most: Cents,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<RefundParts, Stop> {
     if line.line.gives == Fulfilment::Membership {
         return take_back_membership(wanted, line, repos, ask);
+    }
+    if line.line.gives == Fulfilment::GiftCard {
+        return gift_cards::take_back(line, wanted.amount, most, repos, ask);
     }
     let goods = goods(std::slice::from_ref(line), repos)?;
     let (sold, _) = *goods.first().ok_or(ProblemCode::NotFound)?;
@@ -157,6 +165,11 @@ fn take_back(
     Ok(parts)
 }
 
+fn left(payment: &PaymentRow) -> Result<Cents, DbFault> {
+    let left = payment.amount.minus(payment.refunded);
+    left.map_err(|_| DbFault::TooLarge)
+}
+
 fn payment_of(
     wanted: &RefundOrder,
     order: &OrderRow,
@@ -164,8 +177,7 @@ fn payment_of(
 ) -> Result<PaymentRow, Stop> {
     let payment = paid_with(order, &wanted.payment_id, repos)?;
     let payment = payment.ok_or(ProblemCode::NotFound)?;
-    let most = payment.amount.minus(payment.refunded);
-    let most = most.map_err(|_| DbFault::TooLarge)?;
+    let most = left(&payment)?;
     if wanted.amount > most {
         return Err(too_much(most));
     }
@@ -229,6 +241,9 @@ fn worth_again(
     if line.line.gives == Fulfilment::Membership {
         return memberships::worth_again(&line.line.id, (row.unearned, row.earned), repos, ask);
     }
+    if line.line.gives == Fulfilment::GiftCard {
+        return Ok(gift_cards::is_good_again(line, repos, ask)?);
+    }
     let Some(pass) = &line.pass else {
         return Ok(());
     };
@@ -270,7 +285,7 @@ impl Command for RefundOrder {
         name: "refund_order",
         path: "/api/v1/money/refund",
         title: "Pay money back",
-        description: "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.",
+        description: "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -307,7 +322,7 @@ impl Command for RefundOrder {
         let state = first_state(self, &order, repos)?;
         let line = line_of(self, &order, repos)?;
         let parts = if let Some(line) = &line {
-            Some(take_back(self, line, repos, ask)?)
+            Some(take_back(self, line, left(&payment)?, repos, ask)?)
         } else {
             check_tip(self, &order, repos)?;
             None
@@ -332,6 +347,10 @@ impl Command for RefundOrder {
         };
         let tender = self.back_to.tender(payment.tender);
         note(&row, tender, &what, (repos, ask))?;
+        if tender == Tender::Credit {
+            let back = (self.amount, CreditReason::Refund);
+            moves_with(&order, &row.payment, back, repos, ask)?;
+        }
         if state == RefundState::Starting {
             follow(&row.id, 0, ask.now, repos, ask)?;
         }

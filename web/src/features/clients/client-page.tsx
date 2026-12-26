@@ -9,6 +9,7 @@ import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { useTags } from '../../parts/tags.ts';
 import { Item, List, Note, Page, Row, Section } from '../../ui/page.tsx';
+import { CreditOf } from './credit.tsx';
 import { MembershipsOf } from './memberships.tsx';
 import { PassesOf } from './passes.tsx';
 import { PurchasesOf } from './purchases.tsx';
@@ -38,6 +39,7 @@ export function ClientPage({ personId }: { personId: string }) {
             <MembershipsOf person={personId} />
             <PassesOf person={personId} isHere={!person.archived} />
             <PurchasesOf person={personId} isHere={!person.archived} />
+            <CreditOf person={personId} isHere={!person.archived} />
             <FormsOf person={personId} />
             <Family person={person} canEdit={canEdit} />
             <PersonTags person={person} canEdit={canEdit} />

@@ -32,7 +32,12 @@ export const sales = both(
     giveFree: 'Give it to them',
     several: 'They paid in several ways',
     together: (price: string) => `Together it has to be ${price}.`,
-    waysOf: { cash: 'Cash', check: 'Check', external: 'Card machine, or another way' },
+    waysOf: {
+      cash: 'Cash',
+      check: 'Check',
+      external: 'Card machine, or another way',
+      credit: 'Their credit',
+    },
     tenders: {
       card: 'Card, here',
       cash: 'Cash',
@@ -72,7 +77,7 @@ export const sales = both(
     most: (price: string) => `At most ${price}.`,
     from: 'Of which payment',
     backTo: 'How it goes back',
-    ways: { original: 'The way it was paid', cash: 'In cash' },
+    ways: { original: 'The way it was paid', cash: 'In cash', credit: 'As credit to spend here' },
     cardTakesDays: 'What was paid by card here goes back to that card, which can take days.',
     byHand: 'Give them the money yourself. This only notes it.',
     after: 'What becomes of what they bought',
@@ -121,7 +126,12 @@ export const sales = both(
     giveFree: 'Entregarlo',
     several: 'Pagó de varias formas',
     together: (price) => `En total tiene que ser ${price}.`,
-    waysOf: { cash: 'Efectivo', check: 'Cheque', external: 'Terminal de tarjetas u otra forma' },
+    waysOf: {
+      cash: 'Efectivo',
+      check: 'Cheque',
+      external: 'Terminal de tarjetas u otra forma',
+      credit: 'Su crédito',
+    },
     tenders: {
       card: 'Tarjeta, aquí',
       cash: 'Efectivo',
@@ -161,7 +171,11 @@ export const sales = both(
     most: (price) => `Como máximo ${price}.`,
     from: 'De qué pago',
     backTo: 'Cómo se devuelve',
-    ways: { original: 'De la misma forma en que se pagó', cash: 'En efectivo' },
+    ways: {
+      original: 'De la misma forma en que se pagó',
+      cash: 'En efectivo',
+      credit: 'Como crédito para gastar aquí',
+    },
     cardTakesDays:
       'Lo que se pagó aquí con tarjeta vuelve a esa tarjeta, y puede tardar unos días.',
     byHand: 'Entrega tú el dinero. Aquí solo queda anotado.',

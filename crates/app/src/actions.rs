@@ -28,6 +28,7 @@ use openmind_contract::courses::{
     AddCourseSession, CancelCourseRun, ChangeCourseRun, CreateCourseRun, LeaveCourse,
     ListCoursePeople, ListCourseRuns, ListCourses, OpenCourseRun,
 };
+use openmind_contract::credit::{ChangeCredit, ListClientCredit, ListMyCredit};
 use openmind_contract::discounts::{ChangeDiscount, CreateDiscount};
 use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, ForeseeExperiment,
@@ -38,6 +39,7 @@ use openmind_contract::forms::{
     ArchiveForm, ChangeForm, CreateForm, GetClientForm, GetMyForm, ListClientForms, ListMyForms,
     NotePaperForm, PublishForm, SetFormServices, SignForm,
 };
+use openmind_contract::gift_cards::{GetGiftCardCode, UseGiftCard, UseGiftCardForClient};
 use openmind_contract::homes::{
     AddClientPlace, AddMyPlace, GetVisitAddress, ListClientPlaces, ListMyPlaces, RemoveClientPlace,
     RemoveMyPlace, SetTravelTime,
@@ -158,6 +160,8 @@ pub fn visit(visitor: &mut impl Visit) {
     visit_marketing(visitor);
     schedule(visitor);
     bookings(visitor);
+    sales(visitor);
+    memberships(visitor);
     appointments(visitor);
     change_sets(visitor);
     agents(visitor);
@@ -208,10 +212,15 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.command::<FreezePass>();
     visitor.command::<UnfreezePass>();
     visitor.command::<EndPass>();
+}
+
+fn sales(visitor: &mut impl Visit) {
     visitor.query::<ListMyOrders>();
+    visitor.query::<ListMyCredit>();
     visitor.query::<ListSales>();
     visitor.query::<GetOrder>();
     visitor.query::<ListClientOrders>();
+    visitor.query::<ListClientCredit>();
     visitor.query::<ListOwed>();
     visitor.query::<ListClientMemberships>();
     visitor.query::<ListMyMemberships>();
@@ -229,8 +238,15 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.command::<PayMyBill>();
     visitor.command::<DropSale>();
     visitor.command::<RefundOrder>();
+    visitor.command::<ChangeCredit>();
+    visitor.query::<GetGiftCardCode>();
+    visitor.command::<UseGiftCard>();
+    visitor.command::<UseGiftCardForClient>();
     visitor.query::<ListUnusedMoney>();
     visitor.command::<NoteMoneyReturned>();
+}
+
+fn memberships(visitor: &mut impl Visit) {
     visitor.command::<FreezeMembership>();
     visitor.command::<FreezeMyMembership>();
     visitor.command::<UnfreezeMembership>();

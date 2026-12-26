@@ -33,7 +33,7 @@ function Sale({ order }: { order: Order }) {
   return (
     <>
       <About order={order} seesClients={can(me, 'people.view')} />
-      <OrderLines order={order} />
+      <OrderLines order={order} showsCodes={can(me, 'sales.create', studio_id)} />
       {isOpen && can(me, 'sales.create', studio_id) && <ToPay order={order} />}
       {order.payments.length > 0 && <Payments order={order} />}
       <Refunds order={order} mayRefund={can(me, 'money.refund', studio_id)} />

@@ -264,7 +264,7 @@ pub enum Stop {
 
 `app::execute` is the one path for all commands: check the receipt, check `needs`, call `run`, save the receipt, commit. `app::preview` runs the same command and rolls the transaction back. In M1 it also describes the changes. So every command has a dry run without extra work. `risk` is the least it can be: the real risk is the higher of that and what the preview would send or charge. Moving an empty class is a `Change`; moving one with 12 bookings also messages 12 people, so it is `ReachesPeople`.
 
-An answer type that holds something shown only once (an API key, a set-up code for an authenticator, a gift card code) belongs to a command with `SHOWN_ONCE`. The receipt then keeps no answer, and the request only as a keyed hash. Repeating the request says "made already, but shown only once", with a way to make a new one. Queries use the same `Need` and a read-only transaction. `generated/permissions.md` lists what each one needs, so a permission change shows up in review.
+An answer type that holds something shown only once (an API key, a set-up code for an authenticator) belongs to a command with `SHOWN_ONCE`. The receipt then keeps no answer, and the request only as a keyed hash. Repeating the request says "made already, but shown only once", with a way to make a new one. Queries use the same `Need` and a read-only transaction. `generated/permissions.md` lists what each one needs, so a permission change shows up in review.
 
 A visitor's request has no receipt, because strangers cannot be told apart and a guessed key would show another's answer. So a command open to visitors must itself be safe to repeat.
 
