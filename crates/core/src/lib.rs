@@ -4,12 +4,14 @@
 
 pub mod access;
 pub mod busy;
+pub mod clip;
 pub mod contact;
 pub mod experiment;
 pub mod id;
 pub mod keys;
 pub mod level;
 pub mod locale;
+pub mod media;
 pub mod money;
 pub mod outside;
 pub mod passkey;

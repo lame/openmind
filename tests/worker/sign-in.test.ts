@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -60,6 +61,7 @@ it('sets a studio up, and signs its owner in with a cookie that only its own pag
   expect((await post('/me/update', rename, { ...own, Origin: origin })).status).toBe(200);
 
   await keepsPictures(own);
+  await keepsClips(own);
 
   const out = await post('/auth/sign-out', {}, { ...own, Origin: origin });
   expect(out.headers.get('Set-Cookie')).toContain('Max-Age=0');
@@ -104,6 +106,36 @@ async function keepsPictures(own: { Cookie: string }): Promise<void> {
   expect(shown.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox");
   expect(Buffer.from(await shown.arrayBuffer()).equals(picture)).toBe(true);
   expect((await server.fetch(address)).status).toBe(401);
+}
+
+async function keepsClips(own: { Cookie: string }): Promise<void> {
+  const clip = await readFile('crates/testkit/files/clip.mp4');
+  const from = { ...own, Origin: origin };
+  const started = await post(
+    '/marketing/media/clips/start',
+    { title: 'Grey', bytes: clip.length },
+    from,
+  );
+  const upload = await textOf(started, 'upload_id');
+  const clips = '/api/v1/marketing/media/clips';
+  const send = (address: string, body: Uint8Array<ArrayBuffer>) =>
+    server.fetch(`${clips}/${address}`, { method: 'POST', headers: from, body });
+  const none = new Uint8Array();
+  expect((await send(`finish?upload_id=${upload}`, none)).status).toBe(409);
+  expect((await send(`part?upload_id=${upload}&number=0`, new Uint8Array(clip))).status).toBe(200);
+  const finished = await send(`finish?upload_id=${upload}`, none);
+  expect(finished.status).toBe(200);
+  const address = await textOf(finished, 'address');
+
+  const whole = await server.fetch(address, { headers: own });
+  expect(whole.headers.get('Content-Type')).toBe('video/mp4');
+  expect((await whole.arrayBuffer()).byteLength).toBe(clip.length);
+  const piece = await server.fetch(address, { headers: { ...own, Range: 'bytes=4-7' } });
+  expect(piece.status).toBe(206);
+  expect(piece.headers.get('Content-Range')).toBe(`bytes 4-7/${clip.length}`);
+  expect(await piece.text()).toBe('ftyp');
+  const beyond = await server.fetch(address, { headers: { ...own, Range: 'bytes=99999-' } });
+  expect(beyond.status).toBe(416);
 }
 
 async function textOf(response: { json(): Promise<unknown> }, field: string): Promise<string> {

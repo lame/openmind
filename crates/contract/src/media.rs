@@ -1,6 +1,6 @@
-//! Pictures for posts.
+//! Pictures and clips for posts.
 
-use openmind_core::id::{Id, MediaItem};
+use openmind_core::id::{Id, MediaItem, StoredFile};
 use openmind_core::social::PeopleShown;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -9,14 +9,18 @@ use serde::{Deserialize, Serialize};
 pub struct MediaInfo {
     pub media_id: Id<MediaItem>,
     pub title: String,
-    /// What a screen reader says in place of the picture. Empty until someone writes it.
+    /// What a screen reader says in place of it. Empty until someone writes it.
     pub alt_text: String,
     pub people: PeopleShown,
     /// Who took it. May be empty.
     pub credit: String,
+    /// Such as `image/jpeg` or `video/mp4`.
+    pub media_type: String,
+    /// Only a clip has them.
+    pub seconds: Option<u32>,
     pub width: u32,
     pub height: u32,
-    /// Where staff who are signed in can load it from.
+    /// Where staff who are signed in can load it from. A clip also in pieces.
     pub address: String,
     /// To send with the next change.
     pub version: u32,
@@ -48,4 +52,23 @@ pub struct ChangeMedia {
 #[serde(deny_unknown_fields)]
 pub struct RemoveMedia {
     pub media_id: Id<MediaItem>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StartClip {
+    #[schemars(length(min = 1, max = 80))]
+    pub title: String,
+    /// How long the whole file is.
+    #[schemars(range(min = 1, max = 500_000_000))]
+    pub bytes: u32,
+}
+
+/// Send the parts in any order, each to the address for parts. Then say that the clip is whole.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ClipStarted {
+    pub upload_id: Id<StoredFile>,
+    /// Every part but the last is this long.
+    pub part_bytes: u32,
+    pub parts: u32,
 }

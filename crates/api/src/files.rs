@@ -1,0 +1,112 @@
+//! The bytes of pictures and clips, on their way in and out.
+
+use std::rc::Rc;
+
+use futures_util::stream;
+use openmind_app::action::Ask;
+use openmind_app::marketing::{clips, media};
+use openmind_contract::problem::ProblemCode;
+use openmind_core::media::asked_bytes;
+use openmind_platform::files::BucketFiles;
+use openmind_ports::files::Files;
+use openmind_ports::repos::Store;
+use openmind_ports::repos::media::FileRow;
+use worker::{Headers, Method, Request, Response, Result};
+
+use crate::routes::{longest_body, problem, respond};
+
+/// Whether this address is about bytes, and not about JSON.
+pub fn is_about_bytes(path: &str) -> bool {
+    [media::ADDRESS, clips::PART_ADDRESS, clips::FINISH_ADDRESS].contains(&path)
+}
+
+pub async fn answer(
+    store: &dyn Store,
+    files: &Rc<BucketFiles>,
+    ask: &Ask<'_>,
+    mut request: Request,
+) -> Result<Response> {
+    let url = request.url()?;
+    let said = |name| {
+        let mut pairs = url.query_pairs();
+        let found = pairs.find_map(|(key, value)| (key == name).then(|| value.into_owned()));
+        found.unwrap_or_default()
+    };
+    let path = request.path();
+    if request.method() == Method::Get && path == media::ADDRESS {
+        return match media::find_file(store, ask, &said("media_id")) {
+            Ok(file) => show(files, file, &request).await,
+            Err(failed) => respond(Err(failed)),
+        };
+    }
+    if request.method() != Method::Post {
+        return problem(ProblemCode::NotFound);
+    }
+    let bytes = request.bytes().await?;
+    if bytes.len() > longest_body(&path) {
+        return problem(ProblemCode::TooLarge);
+    }
+    let kept: (&dyn Store, &dyn Files) = (store, &**files);
+    let upload_id = said("upload_id");
+    respond(match path.as_str() {
+        clips::PART_ADDRESS => {
+            clips::take_part(kept, ask, (&upload_id, &said("number")), bytes).await
+        }
+        clips::FINISH_ADDRESS => clips::finish(kept, ask, &upload_id).await,
+        _ => media::upload(kept, ask, &said("title"), &bytes).await,
+    })
+}
+
+/// A player asks for a clip piece by piece. Whoever saves it asks for the whole.
+async fn show(files: &Rc<BucketFiles>, file: FileRow, request: &Request) -> Result<Response> {
+    let size = u64::from(file.bytes);
+    let headers = headers_of(&file)?;
+    let Some(asked) = request.headers().get("Range")? else {
+        return whole(files, file, headers);
+    };
+    let Some(asked) = asked_bytes(&asked, size) else {
+        headers.set("Content-Range", &format!("bytes */{size}"))?;
+        return Ok(Response::empty()?.with_status(416).with_headers(headers));
+    };
+    let piece = match media::piece(&**files, &file, asked).await {
+        Ok(piece) => piece,
+        Err(code) => return problem(code),
+    };
+    let length = u64::try_from(piece.bytes.len()).unwrap_or(0);
+    let last = piece.first.saturating_add(length).saturating_sub(1);
+    let range = format!("bytes {}-{last}/{size}", piece.first);
+    headers.set("Content-Range", &range)?;
+    let response = Response::from_bytes(piece.bytes)?;
+    Ok(response.with_status(206).with_headers(headers))
+}
+
+fn whole(files: &Rc<BucketFiles>, file: FileRow, headers: Headers) -> Result<Response> {
+    let files = Rc::clone(files);
+    let end = u64::from(file.bytes);
+    let pieces = stream::try_unfold(0_u64, move |from| {
+        let (files, file) = (Rc::clone(&files), file.clone());
+        async move {
+            if from >= end {
+                return Ok(None);
+            }
+            let piece = media::piece(&*files, &file, from..=end).await;
+            let bytes = piece.map_err(|code| format!("{code:?}"))?.bytes;
+            let length = u64::try_from(bytes.len()).unwrap_or(end);
+            // An empty part would never end.
+            Ok::<_, worker::Error>(Some((bytes, from.saturating_add(length.max(1)))))
+        }
+    });
+    Ok(Response::from_stream(pieces)?.with_headers(headers))
+}
+
+/// What people brought in is only ever shown as a picture or clip, never run as a page.
+fn headers_of(file: &FileRow) -> Result<Headers> {
+    let headers = Headers::new();
+    headers.set("Content-Type", file.kind.media_type())?;
+    headers.set("X-Content-Type-Options", "nosniff")?;
+    headers.set("Content-Security-Policy", "default-src 'none'; sandbox")?;
+    headers.set("Accept-Ranges", "bytes")?;
+    // The bytes never change, but only this person may see them.
+    headers.set("Cache-Control", "private, max-age=86400, immutable")?;
+    Ok(headers)
+}

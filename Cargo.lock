@@ -769,6 +769,7 @@ dependencies = [
 name = "openmind-api"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "jiff",
  "openmind-adapters",
  "openmind-app",
@@ -861,7 +862,6 @@ dependencies = [
  "futures-util",
  "getrandom",
  "jiff",
- "openmind-core",
  "openmind-ports",
  "worker",
 ]

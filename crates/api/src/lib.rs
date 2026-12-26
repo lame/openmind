@@ -2,6 +2,7 @@
 
 mod caller;
 mod company_store;
+mod files;
 mod routes;
 mod settings;
 
