@@ -25,7 +25,7 @@ use openmind_contract::campaigns::{
 };
 use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount};
 use openmind_contract::change_sets::{
-    ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
+    ApplyChanges, GetChangeSet, ListChangeSets, PreviewChanges, ProposeChanges, RefuseChanges,
 };
 use openmind_contract::checkout::{
     CheckCheckout, GetCardForm, LeaveCheckout, ListUnusedMoney, NoteMoneyReturned, StartCheckout,
@@ -369,6 +369,7 @@ fn appointments(visitor: &mut impl Visit) {
 
 fn change_sets(visitor: &mut impl Visit) {
     visitor.command::<ProposeChanges>();
+    visitor.command::<PreviewChanges>();
     visitor.query::<ListChangeSets>();
     visitor.query::<GetChangeSet>();
     visitor.command::<ApplyChanges>();

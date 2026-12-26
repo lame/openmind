@@ -399,6 +399,17 @@ const consent = createRoute({
   },
 });
 
+const Code = lazyRouteComponent(() => import('../features/consent/consent-page.tsx'), 'CodePage');
+/** Shows the code to someone whose program runs where no browser is. */
+const programCode = createRoute({
+  getParentRoute: () => root,
+  path: '/oauth/code',
+  validateSearch: (search) => ({ code: text(search['code']) }),
+  component: function CodeRoute() {
+    return <Code {...programCode.useSearch()} />;
+  },
+});
+
 const ForSite = lazyRouteComponent(
   () => import('../features/for-site/for-site-page.tsx'),
   'ForSitePage',
@@ -842,6 +853,7 @@ const routeTree = root.addChildren([
   proposals,
   proposal,
   consent,
+  programCode,
   forSite,
   settings.addChildren(settingsParts),
   board,

@@ -362,6 +362,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_client_form` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
 | `note_paper_form` | Change | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `propose_changes` | Draft | `SignedIn` | Draft | OwnPages |
+| `preview_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `list_change_sets` | Reads | `SignedIn` | Draft | OwnPages |
 | `get_change_set` | Reads | `SignedIn` | Draft | OwnPages |
 | `apply_changes` | Draft | `SignedIn` | Draft | OwnPages |

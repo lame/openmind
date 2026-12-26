@@ -374,7 +374,7 @@ it('says what a task is about', async () => {
 
 it('has words for every change that can be proposed', () => {
   const named = Object.keys(messagesIn('en').proposalsPage.actions);
-  const own = ['propose_changes', 'apply_changes', 'refuse_changes'];
+  const own = ['propose_changes', 'preview_changes', 'apply_changes', 'refuse_changes'];
   const changes = tools.filter(({ annotations }) => !annotations.readOnlyHint);
   const names = changes.map(({ name }) => name).filter((name) => !own.includes(name));
   expect(named.toSorted()).toEqual(names.toSorted());
