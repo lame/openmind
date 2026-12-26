@@ -61,8 +61,9 @@ fn takes_cards(row: &MembershipRow, repos: &dyn Repos) -> Result<bool, DbFault> 
     Ok(account.is_some_and(|account| account.state.takes_cards()))
 }
 
-fn is_too_late(order: &OrderRow, ask: &Ask<'_>) -> bool {
-    after(order.created_at, NOT_THEIR_FAULT) <= ask.now
+/// A membership that stands still already has nothing to lose by waiting for the account.
+fn is_too_late(row: &MembershipRow, order: &OrderRow, ask: &Ask<'_>) -> bool {
+    row.state != MembershipState::PastDue && after(order.created_at, NOT_THEIR_FAULT) <= ask.now
 }
 
 fn means(
@@ -76,7 +77,7 @@ fn means(
     };
     Ok(if takes_cards(row, repos)? {
         Means::Card(card.id)
-    } else if is_too_late(order, ask) {
+    } else if is_too_late(row, order, ask) {
         Means::Nothing
     } else {
         Means::Later
@@ -93,7 +94,8 @@ fn waits_until(period: &PeriodRow, order: &OrderRow, now: Timestamp) -> Timestam
     }
 }
 
-/// Charges a period that is owed, or notes what it waits for.
+/// Charges a period that is owed, or notes what it waits for. While its merchant is paused, or a
+/// person has to look at the membership, it waits for that. The daily work charges it then.
 pub fn charge(
     row: &MembershipRow,
     mut period: PeriodRow,
@@ -103,6 +105,11 @@ pub fn charge(
     let Some(bill) = &period.bill else {
         return Ok(());
     };
+    if row.hold.is_some() || !is_live(&row.merchant, repos)? {
+        period.state = PeriodState::Retrying;
+        period.next_try_at = Some(ask.now);
+        return Ok(repos.memberships().change_period(&period)?);
+    }
     let order = repos.orders().get(&bill.order)?;
     let order = order.ok_or(ProblemCode::NotFound)?;
     let last = repos.card_payments().last_of(&order.id)?;
@@ -177,7 +184,7 @@ pub fn failed(
     if let Some(decline) = decline {
         return declined(&row, period, (decline, payment.created_at), repos, ask);
     }
-    (period.state, period.next_try_at) = if is_too_late(order, ask) {
+    (period.state, period.next_try_at) = if is_too_late(&row, order, ask) {
         let until = waits_until(&period, order, ask.now);
         (PeriodState::Due, Some(until))
     } else {
@@ -193,8 +200,7 @@ fn has_another(
     repos: &dyn Repos,
 ) -> Result<bool, DbFault> {
     let card = in_use(&payer_of(row), repos)?;
-    let is_other = card.is_some_and(|card| Some(&card.id) != payment.card.as_ref());
-    Ok(is_other && is_live(&row.merchant, repos)?)
+    Ok(card.is_some_and(|card| Some(&card.id) != payment.card.as_ref()))
 }
 
 /// Notes when it is tried again, and tells the person.
@@ -212,8 +218,9 @@ fn declined(
         Retry::At(at) => (PeriodState::Retrying, Some(at.max(after(ask.now, LATER)))),
         Retry::GiveUp if is_last => (PeriodState::Due, Some(ask.now)),
         Retry::GiveUp => {
-            let until = after(tried_at, WAITS_FOR_MONEY);
-            (PeriodState::Due, Some(until.max(ask.now)))
+            // Perhaps we hear of it days later.
+            let until = after(tried_at, WAITS_FOR_MONEY).max(after(ask.now, AT_LEAST));
+            (PeriodState::Due, Some(until))
         }
     };
     repos.memberships().change_period(&period)?;
@@ -244,6 +251,18 @@ pub fn ask_staff(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(
     Ok(())
 }
 
+/// Whether [`ask_staff`] was called for this bill, and nobody said yet that billing goes on.
+fn waits_for_staff(order: &OrderRow, repos: &dyn Repos) -> Result<bool, Stop> {
+    let Some(period) = period_of(order, repos)? else {
+        return Ok(false);
+    };
+    let last = repos.card_payments().last_of(&order.id)?;
+    let is_open = last.is_some_and(|last| last.state.is_open());
+    let row = repos.memberships().get(&period.membership)?;
+    let is_held = row.is_some_and(|row| row.hold.is_some());
+    Ok(is_held && !is_open && period.next_try_at.is_none())
+}
+
 fn is_live(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<bool, DbFault> {
     let mut merchants = repos.books().merchants()?.into_iter();
     let merchant = merchants.find(|one| one.id == *merchant);
@@ -251,8 +270,10 @@ fn is_live(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<bool, DbFault> 
     Ok(live.is_some())
 }
 
-/// Whether a card failed to pay this, and `card` was not the last one that did.
+/// Whether a card failed to pay this, and `card` was not the last one that did. While a person looks
+/// at the membership, only a no of the bank is sure enough: anything else may have been paid.
 fn failed_with_another(
+    row: &MembershipRow,
     period: &PeriodRow,
     card: &Id<PaymentMethod>,
     repos: &dyn Repos,
@@ -263,8 +284,10 @@ fn failed_with_another(
     let Some(last) = repos.card_payments().last_of(&bill.order)? else {
         return Ok(false);
     };
-    let is_same = last.card.as_ref() == Some(card) && decline(last.failure).is_some();
-    Ok(!is_same && (last.card.is_some() || period.tries > 0))
+    let was_declined = decline(last.failure).is_some();
+    let is_same = last.card.as_ref() == Some(card) && was_declined;
+    let is_sure = was_declined || row.hold.is_none();
+    Ok(is_sure && !is_same && (last.card.is_some() || period.tries > 0))
 }
 
 /// What is still to be paid with a card, also after it was given up. Who left is not charged again
@@ -283,15 +306,13 @@ pub fn with_new_card(payer: &Payer, repos: &dyn Repos, ask: &Ask<'_>) -> Result<
     let Some(card) = in_use(payer, repos)? else {
         return Ok(());
     };
-    if !is_live(&payer.merchant, repos)? {
-        return Ok(());
-    }
     for row in repos.memberships().of(&payer.person)? {
-        if payer_of(&row) != *payer || row.hold.is_some() {
+        if payer_of(&row) != *payer {
             continue;
         }
         for period in repos.memberships().periods(&row.id)? {
-            if is_chargeable(&row, &period) && failed_with_another(&period, &card.id, repos)? {
+            if is_chargeable(&row, &period) && failed_with_another(&row, &period, &card.id, repos)?
+            {
                 charge(&row, period, repos, ask)?;
             }
         }
@@ -335,6 +356,9 @@ impl Command for PayMyBill {
         let account = account_of(&seller.id, repos)?;
         if !account.is_some_and(|account| account.state.takes_cards()) {
             return Err(ProblemCode::NoCards.into());
+        }
+        if waits_for_staff(&order, repos)? {
+            return Err(ProblemCode::WrongMoment.into());
         }
         let last = repos.card_payments().last_of(&order.id)?;
         match &last {

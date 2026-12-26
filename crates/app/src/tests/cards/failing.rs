@@ -1,7 +1,7 @@
 //! What becomes of a bill when the card, the key of the studio or the answer of Stripe fails, and
 //! when a member brings another card.
 
-use openmind_contract::memberships::{EndMyMembership, ResumeBilling};
+use openmind_contract::memberships::{EndMyMembership, FreezeMembership, ResumeBilling};
 use openmind_contract::saved_cards::{CheckMyCards, RemoveMyCard, SavedCards, UseMyCard};
 use openmind_core::membership::MembershipState;
 use openmind_testkit::stripe::{EMPTY_CARD, GOOD_CARD, STOLEN_CARD};
@@ -151,6 +151,8 @@ fn a_charge_that_was_lost_with_the_account_waits_for_a_person() {
     }
     // It was paid, and we do not know. So it is not charged again, and nobody loses their passes.
     assert_eq!(shop.stands(), (1, 2, MembershipState::Active));
+    let by_hand = shop.pays(&shop.owes().order_id);
+    assert_eq!(refused(by_hand), ProblemCode::WrongMoment);
     // A new card does not change that.
     shop.saves_another();
     assert_eq!(shop.checks_cards().len(), 2);
@@ -377,4 +379,120 @@ fn a_bill_without_a_card_is_announced_where_cards_are_taken() {
     shop.leaves_stripe(false);
     shop.on("2027-02-05");
     assert_eq!(shop.letters(IS_DUE), 0);
+}
+
+#[test]
+fn a_card_saved_during_a_pause_pays_after_it() {
+    let shop = club();
+    shop.till.stripe.turns(STOLEN_CARD);
+    shop.on("2027-02-05");
+    shop.sql("UPDATE merchants SET state = 'paused'");
+    shop.comes_to("2027-02-07");
+    shop.till.stripe.turns(GOOD_CARD);
+    shop.saves_another();
+    shop.checks_cards();
+    shop.waits(minutes(5));
+    assert_eq!(shop.tries(), 1);
+    shop.sql("UPDATE merchants SET state = 'live'");
+    shop.on("2027-02-08");
+    assert_eq!(shop.stands(), (2, 2, MembershipState::Active));
+}
+
+/// A bill of February failed, and in April a person has to look at the membership, because all of
+/// March went by during a pause.
+fn held_with_a_failed_bill() -> Shop {
+    let shop = club();
+    shop.till.stripe.turns(EMPTY_CARD);
+    shop.on("2027-02-05");
+    shop.sql("UPDATE merchants SET state = 'paused'");
+    shop.comes_to("2027-04-10");
+    shop.sql("UPDATE merchants SET state = 'live'");
+    shop.jobs();
+    shop.waits(minutes(5));
+    assert_eq!((shop.held(), shop.tries()), (1, 2));
+    shop
+}
+
+#[test]
+fn a_held_membership_is_not_charged() {
+    let shop = held_with_a_failed_bill();
+    for day in 11..20 {
+        shop.comes_to(&format!("2027-04-{day}"));
+        shop.jobs();
+        shop.waits(minutes(5));
+    }
+    assert_eq!((shop.tries(), shop.letters(DECLINED)), (2, 2));
+    let membership_id = shop.member().membership_id;
+    let goes_on = ResumeBilling { membership_id };
+    shop.till.stripe.turns(GOOD_CARD);
+    assert!(shop.till.act(ANA, &goes_on).is_ok());
+    shop.waits(minutes(5));
+    shop.on("2027-04-20");
+    assert_eq!(shop.member().owed, []);
+}
+
+#[test]
+fn a_card_saved_while_a_membership_is_held_pays_once_it_goes_on() {
+    let shop = held_with_a_failed_bill();
+    shop.till.stripe.turns(GOOD_CARD);
+    shop.saves_another();
+    shop.checks_cards();
+    shop.waits(minutes(5));
+    assert_eq!(shop.tries(), 2);
+    let membership_id = shop.member().membership_id;
+    let goes_on = ResumeBilling { membership_id };
+    assert!(shop.till.act(ANA, &goes_on).is_ok());
+    shop.waits(minutes(5));
+    shop.on("2027-04-11");
+    assert_eq!(shop.member().owed, []);
+}
+
+#[test]
+fn a_decline_that_is_heard_late_leaves_a_day_to_pay() {
+    let shop = club();
+    shop.till.stripe.turns(STOLEN_CARD);
+    shop.comes_to("2027-02-05");
+    shop.jobs();
+    shop.till.stripe.closes("cancel");
+    shop.till.works();
+    shop.days(6..14);
+    shop.till.stripe.opens();
+    shop.till.connects(ANA, KEYS).unwrap();
+    shop.hours(12);
+    assert_eq!(shop.letters("Your card no longer works"), 1);
+    assert_eq!(shop.member().state, MembershipState::Active);
+    shop.hours(24);
+    assert_eq!(shop.member().state, MembershipState::PastDue);
+}
+
+#[test]
+fn a_new_card_for_an_old_bill_outlasts_a_broken_key() {
+    let shop = club();
+    shop.till.stripe.turns(STOLEN_CARD);
+    shop.on("2027-02-05");
+    shop.on("2027-02-13");
+    shop.comes_to("2027-03-10");
+    shop.till.stripe.turns(GOOD_CARD);
+    shop.till.stripe.closes("payment_intents");
+    shop.saves_another();
+    shop.checks_cards();
+    shop.waits(minutes(5));
+    shop.till.stripe.opens();
+    shop.till.connects(ANA, KEYS).unwrap();
+    shop.on("2027-03-12");
+    assert_eq!(shop.member().state, MembershipState::Active);
+    assert_eq!(shop.till.stripe.paid(), 2);
+}
+
+#[test]
+fn nobody_takes_a_break_while_a_card_is_tried_again() {
+    let shop = club();
+    shop.till.stripe.turns(EMPTY_CARD);
+    shop.on("2027-02-05");
+    let freeze = FreezeMembership {
+        membership_id: shop.member().membership_id,
+        from: "2027-02-06".parse().unwrap(),
+        until: "2027-02-20".parse().unwrap(),
+    };
+    assert_eq!(refused(shop.till.act(ANA, &freeze)), ProblemCode::InUse);
 }

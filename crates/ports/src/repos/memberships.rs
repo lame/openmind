@@ -132,7 +132,8 @@ pub trait MembershipRepo {
     fn period_of(&self, line: &Id<OrderLine>) -> Result<Option<PeriodRow>, DbFault>;
     /// The newest first.
     fn periods(&self, membership: &Id<Membership>) -> Result<Vec<PeriodRow>, DbFault>;
-    /// Those of a merchant with a period that is tried again now, or that nobody paid in time.
+    /// Those of a merchant with a period that is tried again now, or that nobody paid in time. While
+    /// a person has to look at one, it is not tried.
     fn unpaid(
         &self,
         merchant: &Id<Merchant>,

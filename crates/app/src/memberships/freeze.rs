@@ -72,9 +72,10 @@ pub fn plan(row: &mut MembershipRow, days: Days, by: By, work: &Work<'_>) -> Res
     };
     check_freeze(policy, used(&freezes, today), days, today).map_err(refused)?;
     let periods = repos.memberships().periods(&row.id)?;
-    let is_owed = periods
-        .iter()
-        .any(|period| period.state == PeriodState::Due);
+    let is_owed = periods.iter().any(|period| match period.state {
+        PeriodState::Due | PeriodState::Retrying | PeriodState::Uncollected => true,
+        PeriodState::Paid | PeriodState::Waived => false,
+    });
     let last = periods.iter().find(|period| period.number > 0);
     let began = last.map(|period| period.days.from);
     // Its days are given back once. A second break would have to give back days given back.

@@ -269,6 +269,7 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
             "SELECT DISTINCT membership_id FROM billing_periods AS p
              JOIN memberships USING (membership_id)
              WHERE p.state IN ('due', 'retrying') AND next_try_at <= ? AND merchant_id = ?
+               AND (p.state = 'due' OR billing_hold IS NULL)
              LIMIT ?",
             &[at(now), merchant.as_str().into(), i64::from(most).into()],
             |row| parsed(row, "membership_id"),
