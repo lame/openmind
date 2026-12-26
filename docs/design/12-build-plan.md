@@ -11,7 +11,7 @@ Sizes compare milestones with each other. They are not time estimates.
 3. `ports` and `testkit`; `Database` over rusqlite and over the Durable Object; migration runner; the first migration (company, merchants, studios, people, effects, jobs, events, receipts). `sessions` comes in M1 with the ten tables it points to, because SQLite refuses a row whose parent table is missing.
 4. `ServiceClient` with its behaviour tests.
 5. The command registry, and from it OpenAPI, TypeScript types and MCP tools. A React shell that shows `/instance`.
-6. **Spikes,** each a small throwaway test with a written answer: (a) Rust Durable Object with alarm, hibernating WebSocket and `transaction_sync` with rollback on our error; (b) recovery bookmarks through the raw binding; (c) a wasm Worker with a Durable Object in a Workers for Platforms namespace, with alarms; (d) deploying a prebuilt wasm release by button; (e) Capacitor app with push on real phones; (f) TypeScript 7 with typescript-eslint; (g) what a Rust panic does to the object, and whether a request can fail alone; (h) the size and start time of the wasm Worker, with a limit set in CI; (i) Workers Cache, on its own and in a namespace; (j) whole numbers from JavaScript stored exactly in STRICT columns; (k) `rmcp` in wasm, with the conformance tests; (l) an embed that shares sign-in from `book.` to `www.` in Safari, Chrome, Firefox and the in-app browsers of Instagram and Facebook; (m) hook times on real code.
+6. **Spikes,** each a small throwaway test with a written answer: (a) Rust Durable Object with alarm, hibernating WebSocket and `transaction_sync` with rollback on our error; (b) recovery bookmarks through the raw binding; (c) a wasm Worker with a Durable Object in a Workers for Platforms namespace, with alarms; (d) deploying a prebuilt wasm release by button; (e) Capacitor app with push on real phones; (f) TypeScript 7 with typescript-eslint; (g) what a Rust panic does to the object, and whether a request can fail alone; (h) the size and start time of the wasm Worker, with a limit set in CI; (i) Workers Cache, on its own and in a namespace; (j) whole numbers from JavaScript stored exactly in STRICT columns; (k) `rmcp` in wasm, with the conformance tests; (l) a website at `www.` with its instance at `book.`, and one at an unrelated address, in Safari, Chrome, Firefox and the in-app browsers of Instagram and Facebook: the sign-in is renewed or lasts for the tab, and the payment box takes a card, Apple Pay, Google Pay and a bank's check; (m) hook times on real code.
 7. Start the slow outside things: Apple and Google developer accounts, Meta app review, Google, YouTube and TikTok app checks, the Google Business Profile request, Mindbody developer access, sample exports, a Stripe platform account and Stripe's answers on Connect (section 13). **These need Ryan.**
 
 **Done when:** a commit with an `any`, an 11-branch function, a failing test or a stale generated file is refused by the hook, each shown by a test of the hooks; the shell runs on a deployed Worker; every spike has an answer, and this design is changed where an answer differs.
@@ -46,11 +46,11 @@ The installer, signed releases, upgrade and roll back, doctor. The button. The m
 
 **Done when:** a person who does not code has a working self-hosted studio using only the written guide; upgrading from two releases back works; a managed company can be created, upgraded, exported, moved out and deleted without manual steps; invoices match a hand calculation, also when a provider's bill is higher than our meters.
 
-## M6. Embeds and outside sites (medium; may start beside M4)
+## M6. Outside sites (large; may start beside M4)
 
-`elements`, `sdk`, `edge`, the snapshot, rebuild calls, the Hugo partials, enquiry forms, analytics events, checkout in its frame.
+The contract, its order of work and the trial are in [section 19](19-site-interface.md). Site settings and site sessions, with the marks of section 16 corrected first. The payment box. `sdk`, `edge`, the snapshot, rebuild calls, webhooks out, enquiry forms. The guide for agents, its examples, the try-out studio's made-up cards and mail, `check-site`. The feed element is taken out.
 
-**Done when:** a new client books and pays in under 60 seconds on a static test site and on one with a server; sign-in holds in all browsers of spike (l); the elements meet the size and accessibility targets; a preview of a real studio's site shows the schedule and prices from a `shadow` instance and the comparison with Mindbody has no difference.
+**Done when:** a new client books and pays in under 60 seconds on a static test site, on one with a server and on a real Wix site, without leaving it; agents new to Openmind pass the trial of section 19; all browsers of spike (l) work; the bad script of the tests gets nothing it should not; a preview of a real studio's site shows the schedule and prices from a `shadow` instance and the comparison with Mindbody has no difference.
 
 ## M7. Ready for the pilot (medium)
 
@@ -96,9 +96,9 @@ M0 → M1 → M2 → M3 ─┬→ M4 ─┐
                    └→ M6 ─┘        M9 beside M8
 ```
 
-- Import, hosting and embeds come before phone apps, because without them no real studio can start, and a phone browser already works.
+- Import, hosting and outside sites come before phone apps, because without them no real studio can start, and a phone browser already works.
 - Agents come in M1, not at the end. It costs little when each command is made for it, and much later on.
-- Embeds come before hosted sites, because studios already have a website, and the pilot does too.
+- Outside sites come before hosted sites, because studios already have a website, and the pilot does too.
 - The hub comes right after the pilot, since the studio can keep its present tools until then. Nothing in it is needed to leave Mindbody.
 - Video is late because it depends on passes and costs the most to run.
 

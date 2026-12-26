@@ -4,7 +4,8 @@ export default defineConfig({
   test: {
     projects: [
       { test: { name: 'unit', include: ['tools/**/*.test.ts'], exclude: ['tools/hooks/**'] } },
-      { test: { name: 'web', include: ['web/src/**/*.test.{ts,tsx}'] } },
+      // Longer than a screen is waited for: web/src/testing/screen.tsx.
+      { test: { name: 'web', include: ['web/src/**/*.test.{ts,tsx}'], testTimeout: 30_000 } },
       // Inside Cloudflare's runtime, on this machine.
       {
         test: {

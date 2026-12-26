@@ -112,6 +112,8 @@ Every journal entry needs a `&KeepsBooks`, which a merchant that is `live` or `p
 
 In `shadow`, staff can sign in, look around, correct set-up and practise in the preview. Sessions move to `finished` by time, but bookings stay `booked` until the next catch-up brings the real outcome from the old system. Clients see "opens on ...".
 
+**A try-out studio** (section 19) is the one instance whose `live` merchant reaches nobody. Not the merchant's state but the kind of instance keeps it apart: it is made with made-up adapters behind every port, for good.
+
 `paused` is set by an owner, or by a restore: clients can read but not book or buy, and nothing is charged or sent until a person turns it on again. What became due in the pause is listed first, and the person chooses. The settling of visits has to wait in a pause too: the command that pauses must come with that.
 
 A franchise can go live one merchant at a time.
@@ -137,7 +139,7 @@ A franchise can go live one merchant at a time.
 ### Bookings and the waitlist
 
 - Seats taken = booked + attended + holds and offers that have not run out. An expired hold counts as free at once, before the clean-up job runs.
-- A hold lasts 10 minutes. It is made only when the person must pay.
+- A hold lasts 10 minutes. It is made only when the person must pay, and one person has at most three at a time.
 - When a seat opens, the first in line is booked or offered it, by studio policy. After the cancellation deadline they are always asked first, because they could not give it back for free. An offer lasts `offer_minutes`, but never past the moment booking closes or the last `quiet_minutes` begin. Then nobody is moved, and whoever comes first can book. When the class or the rules move, open offers are shortened to match.
 - Whoever joins the line says how they pay (a pass, or at the desk when staff add them), and that still counts when their turn comes.
 - A waitlisted person's pass, and whether they are free, is checked again when a place opens for them, never while it is still full. If it no longer works, they are skipped and told why.

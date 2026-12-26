@@ -112,7 +112,7 @@ A feed shows the newest posts of one channel on the studio's own website. The sc
 - A picture that was removed, or whose people no longer agree, goes from the feed at once. So does everything when the channel is removed.
 - `GET /api/v1/public/feeds/show?feed_id=…` gives the posts, `/api/v1/public/feeds/picture` a picture, and only one that the feed shows now. The visitor's browser never talks to the network, so there is no tracking, no view limit and no badge.
 - Cloudflare keeps the posts for 5 minutes and a picture for an hour, before anything is counted against the visitor's network. A browser keeps them for 1 and 10 minutes more. So what was hidden may show that much longer to some. A post whose picture is gone is left out. It is a cache with a name of its own (`caches.open`), because the shared one is off in the managed hosting (section 9). **[check]** on Cloudflare itself.
-- `<openmind-feed>` shows it on any site (section 16). If there is nothing to show or we can't be reached, the site keeps what stands between the tags.
+- A site draws the posts itself from that data (section 16). `<openmind-feed>`, built first, still does it for now and is taken out in M6.
 
 **Small copies.** A website should not load photos of several megabytes. The browser of whoever adds a picture makes a copy with a short side of 640 pixels and sends it after the picture (`POST /api/v1/marketing/media/small`). It must have the shape of the picture, and no program may send one, because websites show it in place of the picture. If that fails, or a program added the picture, lists and feeds use the picture itself.
 
@@ -184,4 +184,4 @@ When a link leads to a page of the instance, the browser keeps the tags in that 
 
 `GET /marketing/plans/result` adds these up for each source. We say "after", not "because of". Still to come: visits to outside sites (`visits_web`, section 16), and money, where an order remembers the last known touch before it.
 
-If the site uses Google Analytics or Meta Pixel, the widgets send the usual events to them, with the same event id as our server sends, so nothing is counted twice. No health-related field is ever sent.
+If the site uses Google Analytics or Meta Pixel, the site sends the usual events to them after `/checkout/check` says paid, with the event id from that answer, which our server uses too, so nothing is counted twice. No health-related field is ever sent.

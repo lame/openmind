@@ -993,7 +993,7 @@ CREATE UNIQUE INDEX one_provider_payment ON payments (order_id)
   WHERE tender IN ('card','bank') AND state IN ('starting','needs_client','processing','cancelling','uncertain','succeeded');
 
 -- A try to charge a saved card while the person was not there. Any other payment by card is made in
--- a form.
+-- a form, or in the payment box of a site (box_payments).
 CREATE TABLE saved_card_payments (
   payment_id TEXT PRIMARY KEY REFERENCES payments,
   payment_method_id TEXT NOT NULL REFERENCES payment_methods
@@ -1704,12 +1704,88 @@ CREATE TABLE sites (
   studio_id TEXT REFERENCES studios,        -- NULL: the whole company
   kind TEXT NOT NULL CHECK (kind IN ('hosted','outside')),
   name TEXT NOT NULL,
-  origins_json TEXT NOT NULL,               -- list of origins that may embed and call the public API
+  origins_json TEXT NOT NULL,               -- list of SiteOrigin: a whole origin, and whether it keeps a sign-in by cookie or for the tab
   theme_json TEXT NOT NULL,                 -- Theme tokens
   live_release_id TEXT REFERENCES site_releases,
   rebuild_hook_sealed TEXT,                 -- outside sites: the address that starts their build
+  returns_json TEXT NOT NULL,               -- list of whole addresses the hosted page may send someone back to
+  allows_json TEXT NOT NULL,                -- SiteAllows: sign_in, payment
   created_at INTEGER NOT NULL,
   version INTEGER NOT NULL
+) STRICT;
+
+-- A visitor who signed in on an outside site. Apart from auth_sessions, so that it can never be
+-- taken for a full sign-in: it opens only client actions marked StudioSites.
+CREATE TABLE site_sessions (
+  site_session_id TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL REFERENCES sites,
+  person_id TEXT NOT NULL REFERENCES people,
+  origin TEXT NOT NULL,
+  renewal_hash TEXT UNIQUE,                 -- NULL for a site that keeps it in the tab. Tokens are signed, not stored
+  renewal_before_hash TEXT,                 -- the one before works for a minute more, for a second tab
+  renewed_at INTEGER,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  revoked_at INTEGER
+) STRICT;
+CREATE INDEX site_sessions_person ON site_sessions (person_id);
+
+-- A sign-in on a site that has begun, or a code to use a saved card there. Apart from auth_challenges, so a code of one never fits the other.
+CREATE TABLE site_challenges (
+  challenge_id TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL REFERENCES sites,
+  origin TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('email_code','grant','saved_card')),
+  subject_hash TEXT NOT NULL,               -- of the address; for a grant, of its code
+  person_id TEXT REFERENCES people,         -- a grant: who signed in on the hosted page. A saved card: the buyer
+  order_id TEXT REFERENCES orders,          -- a saved card: the one order the code is for. Its newest row counts
+  opened_hash TEXT,                         -- a saved card: of the secret that the right code gave. Such a row stays until its order ends
+  created_at INTEGER NOT NULL,              -- the newest of an order counts. Rows stay for a day, to count them
+  verifier_challenge TEXT,                  -- a grant: PKCE S256
+  attempts_left INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER,
+  CHECK ((kind = 'grant') = (verifier_challenge IS NOT NULL)),
+  CHECK ((kind = 'saved_card') = (order_id IS NOT NULL)),
+  CHECK ((kind = 'email_code') = (person_id IS NULL))
+) STRICT;
+CREATE INDEX site_challenges_expiry ON site_challenges (expires_at);
+CREATE INDEX site_challenges_order ON site_challenges (order_id) WHERE order_id IS NOT NULL;
+
+-- One row, written when the instance is made, only in a try-out studio (section 19). The program
+-- does not start if this and its settings differ.
+CREATE TABLE try_out (
+  one INTEGER PRIMARY KEY CHECK (one = 1),
+  made_at INTEGER NOT NULL
+) STRICT;
+
+-- What a payment in the box is made with, so that a lost request can be sent again just the same.
+CREATE TABLE box_payments (
+  payment_id TEXT PRIMARY KEY REFERENCES payments,
+  confirmation_token TEXT,                  -- Stripe's name for what was typed. Useless without our key
+  payment_method_id TEXT REFERENCES payment_methods, -- or a saved card
+  keeps_card INTEGER NOT NULL CHECK (keeps_card IN (0,1)),
+  network_hash TEXT,                        -- of the box's call. NULL after a day
+  CHECK ((confirmation_token IS NULL) <> (payment_method_id IS NULL))
+) STRICT, WITHOUT ROWID;
+
+-- Declined cards in the box, to be counted for a person and a network. Deleted after a day.
+CREATE TABLE card_declines (
+  payment_id TEXT NOT NULL REFERENCES payments,
+  at INTEGER NOT NULL,
+  person_id TEXT NOT NULL REFERENCES people,
+  network_hash TEXT NOT NULL,
+  PRIMARY KEY (payment_id, at)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX card_declines_person ON card_declines (person_id, at);
+CREATE INDEX card_declines_network ON card_declines (network_hash, at);
+
+-- An order that began on a site, with the site's own few words about it.
+CREATE TABLE site_orders (
+  order_id TEXT PRIMARY KEY REFERENCES orders,
+  site_id TEXT NOT NULL REFERENCES sites,
+  origin TEXT NOT NULL,
+  site_data_json TEXT NOT NULL              -- at most 10 short texts. Never acted on
 ) STRICT;
 
 CREATE TABLE site_pages (
@@ -1830,6 +1906,8 @@ CREATE TABLE webhook_targets (
   webhook_target_id TEXT PRIMARY KEY,
   url TEXT NOT NULL,
   secret_sealed TEXT NOT NULL,
+  secret_number INTEGER NOT NULL,           -- `k` in the signature
+  secret_before_sealed TEXT,                -- also signs until the receiver has the new one
   kinds_json TEXT NOT NULL,                 -- list of public event kinds
   created_by TEXT NOT NULL REFERENCES people,
   paused_at INTEGER,

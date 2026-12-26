@@ -89,7 +89,7 @@ Self-hosting is free. What the managed service charges is decided outside this r
 - **Prices and unit costs are dated data,** in the control database, never constants in code. Each month a job compares the sum of all meters with the providers' real bills, and a difference opens a task before invoices go out.
 - **Amounts round up** to the next cent.
 - **Large use is paid as it happens.** When a studio's open use passes a limit, or the limit its owner set, it is charged then, not at the end of the month. If that charge fails, new video, live and bulk mail pause. Booking never does.
-- A try-out studio (section 15) has no video, no mail and no payments, and ends after 14 days.
+- A try-out studio (section 15) has no video. Its mail and payments are made up, no connection can be added, and it ends after 14 days without use. Its kind is fixed when it is made.
 - Whether studios run as ordinary Workers or in a namespace is only a different `Host` adapter. Nothing changes for a studio.
 
 The owner sees the use and the expected invoice on one page, every day.
