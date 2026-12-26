@@ -10,6 +10,7 @@ import { Shown } from '../../parts/shown.tsx';
 import { useTags } from '../../parts/tags.ts';
 import { Item, List, Note, Page, Row, Section } from '../../ui/page.tsx';
 import { MembershipsOf } from './memberships.tsx';
+import { NewsOf } from './news-of.tsx';
 import { PassesOf } from './passes.tsx';
 import { PurchasesOf } from './purchases.tsx';
 import { DetailFields, readDetails } from './details.tsx';
@@ -34,6 +35,7 @@ export function ClientPage({ personId }: { personId: string }) {
           <>
             <Details person={person} canEdit={canEdit} />
             <Contacts person={person} canEdit={canEdit} />
+            <NewsOf person={personId} canEdit={canEdit} />
             <BookingsOf person={personId} />
             <MembershipsOf person={personId} />
             <PassesOf person={personId} isHere={!person.archived} />

@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
-import type { Typed } from '../../domain/typed.ts';
-import { useLanguage } from '../../i18n/context.ts';
-import { useOwnLanguage } from '../../parts/company.ts';
+import type { Typed } from '../domain/typed.ts';
+import { useLanguage } from '../i18n/context.ts';
+import { useOwnLanguage } from './company.ts';
 
 /** The languages a text is asked for in: the company's own, then the reader's, then those it has. */
 export function useCopyLanguages(now: Readonly<Record<string, unknown>>): string[] {

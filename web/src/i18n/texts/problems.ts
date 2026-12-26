@@ -58,6 +58,11 @@ export const problems = both<Texts>(
       'With this code there is nothing to pay, so it works for one thing at a time and for no membership. Ask the studio.',
     no_cards: 'This studio does not take cards here at the moment.',
     pass_frozen: 'This pass is frozen. Unfreeze it first.',
+    no_marketing_email:
+      'This site has no email service for news and offers yet, so nothing was sent.',
+    no_postal_address:
+      'Each of these emails has to show where the studio is. Add the address of the studio first.',
+    their_own_no: 'They said no themselves, so only they can say yes again.',
     already_set_up: 'This studio is set up already.',
     not_set_up: 'This studio is not set up yet.',
     unavailable: broken,
@@ -112,6 +117,11 @@ export const problems = both<Texts>(
       'Con este código no hay nada que pagar, así que sirve para una sola cosa a la vez y para ninguna membresía. Pregunta en el estudio.',
     no_cards: 'Este estudio no acepta tarjetas aquí por ahora.',
     pass_frozen: 'Este pase está congelado. Descongélalo primero.',
+    no_marketing_email:
+      'Este sitio todavía no tiene un servicio de correo para novedades y ofertas, así que no se envió nada.',
+    no_postal_address:
+      'Cada uno de estos correos tiene que decir dónde está el estudio. Agrega primero la dirección del estudio.',
+    their_own_no: 'Esta persona dijo que no, así que solo ella puede volver a aceptar.',
     already_set_up: 'Este estudio ya está configurado.',
     not_set_up: 'Este estudio todavía no está configurado.',
     unavailable: roto,

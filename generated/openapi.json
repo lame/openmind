@@ -1034,6 +1034,90 @@
           }
         ]
       },
+      "Audience2": {
+        "additionalProperties": false,
+        "description": "Who an email is for. Only those of them who agreed to marketing email ever get it. A person\nmust fit everything that is said here.",
+        "properties": {
+          "away_for_days": {
+            "default": null,
+            "description": "Who came before, but not for so many days, and has nothing booked.",
+            "format": "uint16",
+            "maximum": 3650,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "of": {
+            "$ref": "#/components/schemas/AudienceOf",
+            "default": "studio"
+          },
+          "tag_ids": {
+            "default": [],
+            "description": "With at least one of these tags.",
+            "items": {
+              "pattern": "^tag_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "visited_within_days": {
+            "default": null,
+            "description": "Who came at least once in so many days.",
+            "format": "uint16",
+            "maximum": 3650,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AudienceCounts": {
+        "properties": {
+          "agreed": {
+            "description": "Who of them agreed to marketing email.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "emails": {
+            "description": "How many emails go out now: one to each address of those who agreed.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "people": {
+            "description": "Who fits.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "agreed",
+          "emails"
+        ],
+        "type": "object"
+      },
+      "AudienceOf": {
+        "oneOf": [
+          {
+            "const": "studio",
+            "description": "Who has booked at the studio that the email speaks for.",
+            "type": "string"
+          },
+          {
+            "const": "company",
+            "description": "Everyone the company knows, or that part of it which belongs to the same legal entity.",
+            "type": "string"
+          }
+        ]
+      },
       "AuthenticatorStarted": {
         "description": "For the app. It is shown once.",
         "properties": {
@@ -1691,6 +1775,183 @@
         },
         "type": "object"
       },
+      "CampaignCounts": {
+        "description": "How many people it went to so far. All 0 before its time.",
+        "properties": {
+          "failed": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sent": {
+            "description": "The email service has taken it. Whether it arrived is not known.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "They took their yes back before their turn came, or have no address any more.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "waiting": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting",
+          "sent",
+          "skipped",
+          "failed"
+        ],
+        "type": "object"
+      },
+      "CampaignCreated": {
+        "properties": {
+          "campaign_id": {
+            "pattern": "^cmp_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaign_id"
+        ],
+        "type": "object"
+      },
+      "CampaignInfo": {
+        "properties": {
+          "approved_by": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "audience": {
+            "$ref": "#/components/schemas/Audience2"
+          },
+          "author_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "campaign_id": {
+            "pattern": "^cmp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "letters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CampaignLetter"
+            },
+            "description": "By language, such as `en` or `es-US`.",
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "$ref": "#/components/schemas/CampaignCounts"
+          },
+          "plan_id": {
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "send_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/CampaignState"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "studio_id",
+          "name",
+          "audience",
+          "letters",
+          "state",
+          "author_id",
+          "people",
+          "version"
+        ],
+        "type": "object"
+      },
+      "CampaignLetter": {
+        "additionalProperties": false,
+        "description": "The words in one language. `{name}` stands for the first name of whoever gets it. The studio's\nname and address and the way to stop these emails are added at the end.",
+        "properties": {
+          "subject": {
+            "maxLength": 150,
+            "minLength": 1,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "text"
+        ],
+        "type": "object"
+      },
+      "CampaignState": {
+        "oneOf": [
+          {
+            "enum": [
+              "draft",
+              "sending",
+              "sent",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "scheduled",
+            "description": "Approved, and waits for its time.",
+            "type": "string"
+          }
+        ]
+      },
+      "Campaigns": {
+        "properties": {
+          "can_send": {
+            "description": "Whether this instance has an email service that takes marketing. Without one, emails can\nbe written, but not sent.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/CampaignInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "can_send"
+        ],
+        "type": "object"
+      },
       "CancelBooking": {
         "additionalProperties": false,
         "description": "Cancels a booking of the caller or of someone they look after. Also leaves a waitlist, and turns\ndown an offered place.",
@@ -1702,6 +1963,25 @@
         },
         "required": [
           "booking_id"
+        ],
+        "type": "object"
+      },
+      "CancelCampaign": {
+        "additionalProperties": false,
+        "properties": {
+          "campaign_id": {
+            "pattern": "^cmp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "version"
         ],
         "type": "object"
       },
@@ -2038,6 +2318,56 @@
         "required": [
           "appointment_option_id",
           "option",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeCampaign": {
+        "additionalProperties": false,
+        "description": "Replaces everything but the studio. One that was approved is a draft again.",
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/Audience2",
+            "default": {
+              "away_for_days": null,
+              "of": "studio",
+              "tag_ids": [],
+              "visited_within_days": null
+            }
+          },
+          "campaign_id": {
+            "pattern": "^cmp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "letters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CampaignLetter"
+            },
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plan_id": {
+            "default": null,
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "name",
+          "letters",
           "version"
         ],
         "type": "object"
@@ -3611,6 +3941,50 @@
         ],
         "type": "object"
       },
+      "ConsentState": {
+        "oneOf": [
+          {
+            "enum": [
+              "granted",
+              "refused"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "Nobody asked, or the answer is not known. It means no.",
+            "type": "string"
+          }
+        ]
+      },
+      "Consents": {
+        "properties": {
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Evidence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing when nobody ever said anything."
+          },
+          "marketing_email": {
+            "$ref": "#/components/schemas/ConsentState"
+          }
+        },
+        "required": [
+          "marketing_email"
+        ],
+        "type": "object"
+      },
       "Contact": {
         "properties": {
           "address": {
@@ -4039,6 +4413,52 @@
         },
         "required": [
           "option"
+        ],
+        "type": "object"
+      },
+      "CreateCampaign": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/Audience2",
+            "default": {
+              "away_for_days": null,
+              "of": "studio",
+              "tag_ids": [],
+              "visited_within_days": null
+            }
+          },
+          "letters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CampaignLetter"
+            },
+            "description": "By language. That of the company is needed.",
+            "type": "object"
+          },
+          "name": {
+            "description": "Only staff see it.",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plan_id": {
+            "default": null,
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio_id": {
+            "description": "The studio it speaks for.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "name",
+          "letters"
         ],
         "type": "object"
       },
@@ -5245,6 +5665,38 @@
           "until"
         ],
         "type": "object"
+      },
+      "Evidence": {
+        "description": "How we know.",
+        "oneOf": [
+          {
+            "enum": [
+              "sign_up",
+              "import"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "settings",
+            "description": "They chose it in their own account.",
+            "type": "string"
+          },
+          {
+            "const": "unsubscribe_link",
+            "description": "The link at the end of an email.",
+            "type": "string"
+          },
+          {
+            "const": "staff",
+            "description": "They told someone who works there.",
+            "type": "string"
+          },
+          {
+            "const": "provider_complaint",
+            "description": "They called an email of ours spam.",
+            "type": "string"
+          }
+        ]
       },
       "ExperimentCreated": {
         "properties": {
@@ -11477,6 +11929,21 @@
             "type": "string"
           },
           {
+            "const": "no_marketing_email",
+            "description": "No email service that takes marketing is connected here.",
+            "type": "string"
+          },
+          {
+            "const": "no_postal_address",
+            "description": "A marketing email has to name the studio's postal address, and it has none yet.",
+            "type": "string"
+          },
+          {
+            "const": "their_own_no",
+            "description": "They said no themselves, so only they can say yes again.",
+            "type": "string"
+          },
+          {
             "const": "unknown_discount",
             "description": "There is no such discount code, or it does not work yet.",
             "type": "string"
@@ -13462,6 +13929,33 @@
         ],
         "type": "object"
       },
+      "ScheduleCampaign": {
+        "additionalProperties": false,
+        "properties": {
+          "campaign_id": {
+            "pattern": "^cmp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "send_at": {
+            "default": null,
+            "description": "Within a year. If it is left out, it goes out at once.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "version"
+        ],
+        "type": "object"
+      },
       "SecondProof": {
         "oneOf": [
           {
@@ -14089,6 +14583,19 @@
         ],
         "type": "object"
       },
+      "SetMyConsents": {
+        "additionalProperties": false,
+        "properties": {
+          "marketing_email": {
+            "description": "Whether the studio may send news and offers by email.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "marketing_email"
+        ],
+        "type": "object"
+      },
       "SetMyReminders": {
         "additionalProperties": false,
         "properties": {
@@ -14144,6 +14651,24 @@
         },
         "required": [
           "password"
+        ],
+        "type": "object"
+      },
+      "SetPersonConsents": {
+        "additionalProperties": false,
+        "description": "What the person said to someone who works there. Their own no can't be turned into a yes.",
+        "properties": {
+          "marketing_email": {
+            "type": "boolean"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "marketing_email"
         ],
         "type": "object"
       },
@@ -15091,6 +15616,19 @@
         },
         "required": [
           "everyone"
+        ],
+        "type": "object"
+      },
+      "StopMarketing": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "description": "From the link at the end of the email.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
         ],
         "type": "object"
       },
@@ -22700,6 +23238,61 @@
         "summary": "Add an address"
       }
     },
+    "/api/v1/marketing-emails/stop": {
+      "post": {
+        "description": "Takes back the yes to news and offers by email, with the link at the end of one. It works without signing in, and for everyone whose emails go to the same address.",
+        "operationId": "stop_marketing",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "token": "per_00000000010000000000000000.x"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StopMarketing"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stop news by email"
+      }
+    },
     "/api/v1/marketing/calendar": {
       "get": {
         "description": "The plans and posts between two days, also posts that wait for approval with a time.",
@@ -22747,6 +23340,327 @@
           }
         },
         "summary": "The marketing calendar"
+      }
+    },
+    "/api/v1/marketing/campaigns": {
+      "get": {
+        "description": "The newest emails to groups of clients, with their words, who they are for, and how many people they went to.",
+        "operationId": "list_campaigns",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaigns"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Emails to clients"
+      }
+    },
+    "/api/v1/marketing/campaigns/audience": {
+      "get": {
+        "description": "How many people fit the group of an email as it was saved, how many of them agreed to marketing email, and how many emails would go out now.",
+        "operationId": "count_audience",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "pattern": "^cmp_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceCounts"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How many people an email would reach"
+      }
+    },
+    "/api/v1/marketing/campaigns/cancel": {
+      "post": {
+        "description": "Stops an email for good. If it has begun to go out, whoever has not got it yet never will.",
+        "operationId": "cancel_campaign",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "campaign_id": "cmp_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CancelCampaign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Cancel an email to clients"
+      }
+    },
+    "/api/v1/marketing/campaigns/change": {
+      "post": {
+        "description": "Replaces the words of an email that has not begun to go out, and who it is for. One that was approved is a draft again.",
+        "operationId": "change_campaign",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "audience": {
+                  "away_for_days": null,
+                  "of": "studio",
+                  "tag_ids": [],
+                  "visited_within_days": null
+                },
+                "campaign_id": "cmp_00000000010000000000000000",
+                "letters": {
+                  "en": {
+                    "subject": "Our spring schedule is here",
+                    "text": "Hi {name},\n\nThe new classes start on Monday."
+                  }
+                },
+                "name": "Spring schedule",
+                "plan_id": null,
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCampaign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change an email to clients"
+      }
+    },
+    "/api/v1/marketing/campaigns/create": {
+      "post": {
+        "description": "Writes an email to a group of clients. Nothing goes out before someone approves it for a time, and only people who agreed to marketing email get it.",
+        "operationId": "create_campaign",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "audience": {
+                  "away_for_days": null,
+                  "of": "studio",
+                  "tag_ids": [],
+                  "visited_within_days": 180
+                },
+                "letters": {
+                  "en": {
+                    "subject": "Our spring schedule is here",
+                    "text": "Hi {name},\n\nThe new classes start on Monday."
+                  }
+                },
+                "name": "Spring schedule",
+                "plan_id": null,
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateCampaign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Write an email to clients"
+      }
+    },
+    "/api/v1/marketing/campaigns/schedule": {
+      "post": {
+        "description": "Approves an email as it is, to go out at once or at a time. It goes to everyone who fits its group then and agreed to marketing email.",
+        "operationId": "schedule_campaign",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "campaign_id": "cmp_00000000010000000000000000",
+                "send_at": null,
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleCampaign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Approve an email to clients and send it"
       }
     },
     "/api/v1/marketing/channels": {
@@ -25339,6 +26253,90 @@
         "summary": "My bookings"
       }
     },
+    "/api/v1/me/consents": {
+      "get": {
+        "description": "Whether the person who asks agreed to get news and offers by email.",
+        "operationId": "get_my_consents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consents"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What I agreed to"
+      }
+    },
+    "/api/v1/me/consents/set": {
+      "post": {
+        "description": "Says yes or no to news and offers by email, for the person who asks. Emails about their own bookings come either way.",
+        "operationId": "set_my_consents",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "marketing_email": true
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetMyConsents"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose whether I get news by email"
+      }
+    },
     "/api/v1/me/family": {
       "get": {
         "description": "The people whom the person who asks looks after, such as their children, and whether they may book and pay for each.",
@@ -27887,6 +28885,102 @@
           }
         },
         "summary": "Change a person"
+      }
+    },
+    "/api/v1/people/consents": {
+      "get": {
+        "description": "Whether a person agreed to get news and offers by email, how we know, and since when.",
+        "operationId": "get_person_consents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consents"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a client agreed to"
+      }
+    },
+    "/api/v1/people/consents/set": {
+      "post": {
+        "description": "Notes a yes or no to news and offers by email that a person gave to someone who works here. If they said no themselves, only they can say yes again.",
+        "operationId": "set_person_consents",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "marketing_email": true,
+                "person_id": "per_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetPersonConsents"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Write down what a client agreed to"
       }
     },
     "/api/v1/people/contacts/add": {

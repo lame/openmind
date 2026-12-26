@@ -1,0 +1,372 @@
+//! Sends an approved email to everyone it is for, a few at a time, so that a code to sign in with
+//! does not wait for the whole list.
+
+use jiff::{SignedDuration, Timestamp};
+use openmind_contract::campaigns::CampaignLetter;
+use openmind_contract::places::Address;
+use openmind_core::access::{Actor, OwnWork};
+use openmind_core::campaign::{
+    CampaignState, CampaignStep, DeliveryState, for_person, in_language, may_hand_over_again,
+};
+use openmind_core::consent::Agreed;
+use openmind_core::id::{Campaign, EffectRow, Id, Merchant, Person};
+use openmind_core::locale::Locale;
+use openmind_core::sign_in::after;
+use openmind_ports::database::DbFault;
+use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, NewEffect};
+use openmind_ports::messages::MarketingMessage;
+use openmind_ports::repos::campaigns::{CampaignRow, WaitingPerson};
+use openmind_ports::repos::{DomainEvent, Ending as Keeping, Repos, Saved};
+use openmind_ports::service::{FaultKind, IdempotencyKey, ServiceFault, Written};
+
+use crate::checkout::follow::own_ask;
+use crate::effects::{Outside, wait};
+use crate::words;
+
+const PEOPLE_IN_A_BATCH: u8 = 10;
+/// Well within the time after which another copy of the runner would begin the same batch.
+const TIME_FOR_A_BATCH: SignedDuration = SignedDuration::from_secs(25);
+/// News that is a day late is no news. The email service forgets our keys about then, too.
+const GIVE_UP_AFTER: SignedDuration = SignedDuration::from_hours(24);
+
+/// Where the way out at the end of an email leads.
+pub const STOP_PAGE: &str = "/stop/";
+/// Where an email program can stop them by itself.
+pub const STOP_AT_ONCE: &str = "/u/";
+
+/// The next few people of an email.
+#[derive(Clone, Copy, Debug)]
+pub struct Batch<'a> {
+    pub campaign: &'a Id<Campaign>,
+    /// The time it was approved for. If it has another one by now, this batch is not wanted.
+    pub at: Timestamp,
+    pub number: u32,
+}
+
+impl Batch<'_> {
+    pub fn plan(
+        self,
+        (merchant, id): (Id<Merchant>, Id<EffectRow>),
+        repos: &dyn Repos,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        let (campaign, at, number) = (self.campaign, self.at, self.number);
+        let effect = NewEffect {
+            id,
+            once_key: format!("send_campaign:{campaign}:{}:{number}", at.as_millisecond()),
+            lane: format!("campaign:{campaign}"),
+            effect: Effect::SendCampaign {
+                campaign: campaign.clone(),
+                at,
+                batch: number,
+            },
+            merchant: Some(merchant),
+            run_after: at.max(now),
+            give_up_at: after(at, GIVE_UP_AFTER),
+        };
+        repos.effects().add(&effect, now)
+    }
+}
+
+/// How each of these emails ends, but for the link.
+#[derive(Clone, Debug)]
+pub struct EndOfLetter {
+    pub company: String,
+    pub company_language: Locale,
+    pub studio: String,
+    pub address: Address,
+}
+
+/// `None` for a studio without a postal address, which the law asks for.
+pub fn ending_of(row: &CampaignRow, repos: &dyn Repos) -> Result<Option<EndOfLetter>, DbFault> {
+    let mut studios = repos.places().studios()?.into_iter();
+    let studio = studios.find(|studio| studio.id == row.studio);
+    let mut locations = repos.places().locations()?.into_iter();
+    let location = locations.find(|location| location.studio == row.studio);
+    let company = repos.company().get()?;
+    let parts = studio.zip(location).zip(company);
+    Ok(parts.map(|((studio, location), company)| EndOfLetter {
+        company: company.name,
+        company_language: company.default_locale,
+        studio: studio.name,
+        address: location.address,
+    }))
+}
+
+/// One step of our own.
+struct Work<'a> {
+    repos: &'a dyn Repos,
+    now: Timestamp,
+}
+
+impl Work<'_> {
+    fn step(&self, mut row: CampaignRow, step: CampaignStep) -> Result<(), DbFault> {
+        // Read in the same transaction, so the step fits and nobody else has changed it.
+        let Ok(state) = row.state.after(step) else {
+            return Ok(());
+        };
+        row.state = state;
+        if self.repos.campaigns().change(&row)? == Saved::SomeoneElseChangedIt {
+            return Ok(());
+        }
+        let event = DomainEvent::CampaignChanged {
+            campaign: row.id,
+            state,
+        };
+        let job = Actor::Job(OwnWork::SendCampaigns);
+        self.repos.events().add(&event, &job, self.now)
+    }
+
+    /// Puts everyone in line when the time has come. Whether there is something to send.
+    fn begin(&self, batch: Batch<'_>, give_up_at: Timestamp) -> Result<bool, DbFault> {
+        let campaigns = self.repos.campaigns();
+        let row = campaigns.get(batch.campaign)?;
+        let Some(row) = row.filter(|row| row.send_at == Some(batch.at)) else {
+            return Ok(false);
+        };
+        let is_late = self.now >= give_up_at;
+        match row.state {
+            CampaignState::Scheduled if is_late => {
+                self.step(row, CampaignStep::Cancel)?;
+                Ok(false)
+            }
+            CampaignState::Scheduled => {
+                campaigns.line_up(&row, self.now)?;
+                self.step(row, CampaignStep::Begin)?;
+                Ok(true)
+            }
+            CampaignState::Sending if is_late => {
+                self.give_up(row)?;
+                Ok(false)
+            }
+            CampaignState::Sending => Ok(true),
+            CampaignState::Draft | CampaignState::Sent | CampaignState::Cancelled => Ok(false),
+        }
+    }
+
+    /// Ends one that is on its way, for whoever has not got it yet.
+    fn close(&self, campaign: &Id<Campaign>) -> Result<(), DbFault> {
+        let row = self.repos.campaigns().get(campaign)?;
+        match row.filter(|row| row.state == CampaignState::Sending) {
+            Some(row) => self.give_up(row),
+            None => Ok(()),
+        }
+    }
+
+    fn give_up(&self, row: CampaignRow) -> Result<(), DbFault> {
+        self.repos.campaigns().give_up(&row.id, self.now)?;
+        self.step(row, CampaignStep::Finish)
+    }
+
+    fn settle(
+        &self,
+        campaign: &Id<Campaign>,
+        person: &Id<Person>,
+        state: DeliveryState,
+    ) -> Result<(), DbFault> {
+        let campaigns = self.repos.campaigns();
+        campaigns.settle(campaign, person, state, self.now)
+    }
+
+    /// The email, whose turn it is, and how it ends. Closes one that has nobody left, or can't go
+    /// on.
+    fn in_line(&self, campaign: &Id<Campaign>) -> Result<Option<InLine>, DbFault> {
+        let row = self.repos.campaigns().get(campaign)?;
+        let Some(row) = row.filter(|row| row.state == CampaignState::Sending) else {
+            return Ok(None);
+        };
+        let Some(waiting) = self.repos.campaigns().next_in_line(campaign)? else {
+            self.step(row, CampaignStep::Finish)?;
+            return Ok(None);
+        };
+        let Some(ending) = ending_of(&row, self.repos)? else {
+            self.repos.campaigns().let_go(campaign, self.now)?;
+            self.step(row, CampaignStep::Cancel)?;
+            return Ok(None);
+        };
+        Ok(Some((row, waiting, ending)))
+    }
+
+    /// Whose turn it is, with their email. What is true now counts, not what was when it began.
+    fn next(&self, outside: Outside<'_>, campaign: &Id<Campaign>) -> Result<Turn, DbFault> {
+        let Some((row, waiting, ending)) = self.in_line(campaign)? else {
+            return Ok(Turn::Over);
+        };
+        let person = &waiting.person;
+        let message = match self.may_get(&waiting)? {
+            Ok(agreed) => self.message((&row, &ending), agreed, outside)?,
+            Err(state) => Err(state),
+        };
+        match message {
+            Ok(message) => {
+                let campaigns = self.repos.campaigns();
+                campaigns.hand_over(campaign, person, self.now)?;
+                Ok(Turn::Theirs(Box::new(message)))
+            }
+            Err(state) => {
+                self.settle(campaign, person, state)?;
+                Ok(Turn::NotThem)
+            }
+        }
+    }
+
+    /// Their yes, read right before the email goes out, or what becomes of it instead.
+    fn may_get(&self, waiting: &WaitingPerson) -> Result<Result<Agreed, DeliveryState>, DbFault> {
+        let is_too_late = |first| !may_hand_over_again(first, self.now);
+        if waiting.first_sent_at.is_some_and(is_too_late) {
+            return Ok(Err(DeliveryState::Failed));
+        }
+        let consent = self.repos.consents().marketing_email(&waiting.person)?;
+        let agreed = Agreed::read(waiting.person.clone(), consent.as_ref());
+        Ok(agreed.ok_or(DeliveryState::Skipped))
+    }
+
+    /// Skipped, for someone who has no address any more.
+    fn message(
+        &self,
+        (row, ending): (&CampaignRow, &EndOfLetter),
+        agreed: Agreed,
+        outside: Outside<'_>,
+    ) -> Result<Result<MarketingMessage, DeliveryState>, DbFault> {
+        let people = self.repos.people();
+        let mailbox = people.mailbox(agreed.person())?;
+        let name = people.name(agreed.person())?;
+        let Some((mailbox, name)) = mailbox.zip(name) else {
+            return Ok(Err(DeliveryState::Skipped));
+        };
+        let own = mailbox.language.as_ref();
+        let found = in_language(&row.letters, own, &ending.company_language);
+        let (language, CampaignLetter { subject, text }) = found.ok_or(DbFault::Corrupt {
+            column: "letters_json",
+        })?;
+        let language = language.parse().map_err(|_| DbFault::Corrupt {
+            column: "letters_json",
+        })?;
+        let token = agreed.stop_token(&outside.secrets.root);
+        let origin = row.origin.as_deref().unwrap_or_default();
+        let stop_page = format!("{origin}{STOP_PAGE}{token}");
+        let end = words::end_of_marketing(&language, ending, &stop_page);
+        Ok(Ok(MarketingMessage {
+            to: mailbox.email,
+            subject: for_person(subject, &name.given),
+            text: format!("{}\n\n{end}", for_person(text, &name.given)),
+            stop_at: format!("{origin}{STOP_AT_ONCE}{token}"),
+            once: IdempotencyKey(format!("{}/{}", row.id, agreed.person())),
+            agreed,
+        }))
+    }
+}
+
+type InLine = (CampaignRow, WaitingPerson, EndOfLetter);
+
+enum Turn {
+    Theirs(Box<MarketingMessage>),
+    NotThem,
+    /// Nobody waits any more, or it was cancelled.
+    Over,
+}
+
+/// Does something in one transaction.
+fn work<T>(
+    outside: Outside<'_>,
+    mut act: impl FnMut(&Work<'_>) -> Result<T, DbFault>,
+) -> Result<Option<T>, DbFault> {
+    let now = outside.clock.now();
+    let mut answer = None;
+    outside.store.change(&mut |repos| {
+        answer = Some(act(&Work { repos, now })?);
+        Ok(Keeping::Keep)
+    })?;
+    Ok(answer)
+}
+
+/// What became of one, or why the rest should wait. A lost answer is asked for again with the same
+/// key, so nobody gets it twice.
+fn became(written: Written<()>) -> Result<DeliveryState, ServiceFault> {
+    match written {
+        Written::Done(()) => Ok(DeliveryState::Sent),
+        Written::Maybe(fault) => Err(fault),
+        Written::Not(fault) => match fault.kind {
+            FaultKind::Down | FaultKind::RateLimited | FaultKind::SignIn => Err(fault),
+            FaultKind::Refused | FaultKind::NotFound | FaultKind::ChangedFormat => {
+                Ok(DeliveryState::Failed)
+            }
+        },
+    }
+}
+
+/// How a batch went.
+enum Went {
+    /// There may be more people.
+    On,
+    Over,
+    Stopped(ServiceFault),
+}
+
+async fn send_some(outside: Outside<'_>, campaign: &Id<Campaign>) -> Result<Went, DbFault> {
+    let until = after(outside.clock.now(), TIME_FOR_A_BATCH);
+    for _ in 0..PEOPLE_IN_A_BATCH {
+        if outside.clock.now() >= until {
+            break;
+        }
+        let message = match work(outside, |work| work.next(outside, campaign))? {
+            Some(Turn::Theirs(message)) => message,
+            Some(Turn::NotThem) => continue,
+            Some(Turn::Over) | None => return Ok(Went::Over),
+        };
+        match became(outside.messages.send_marketing(&message).await) {
+            Ok(state) => {
+                let person = message.agreed.person();
+                work(outside, |work| work.settle(campaign, person, state))?;
+            }
+            Err(fault) => return Ok(Went::Stopped(fault)),
+        }
+    }
+    Ok(Went::On)
+}
+
+/// Sends one batch, and plans the next.
+pub async fn send(
+    outside: Outside<'_>,
+    batch: Batch<'_>,
+    claimed: &ClaimedEffect,
+) -> Result<EffectResult, DbFault> {
+    let begun = work(outside, |work| work.begin(batch, claimed.give_up_at))?;
+    if begun != Some(true) {
+        return Ok(EffectResult::Dropped);
+    }
+    match send_some(outside, batch.campaign).await? {
+        Went::Over => Ok(EffectResult::Done),
+        Went::On => {
+            work(outside, |work| plan_next(outside, batch, work))?;
+            Ok(EffectResult::Done)
+        }
+        Went::Stopped(fault) => {
+            let now = outside.clock.now();
+            let pause = fault.retry_after.unwrap_or_else(|| wait(claimed.attempt));
+            let at = after(now, pause);
+            if at < claimed.give_up_at {
+                return Ok(EffectResult::TryAgain { at, fault });
+            }
+            work(outside, |work| work.close(batch.campaign))?;
+            Ok(EffectResult::Failed(fault))
+        }
+    }
+}
+
+fn plan_next(outside: Outside<'_>, batch: Batch<'_>, work: &Work<'_>) -> Result<(), DbFault> {
+    let row = work.repos.campaigns().get(batch.campaign)?;
+    let rules = match row {
+        Some(row) => work.repos.places().rules(&row.studio)?,
+        None => None,
+    };
+    let Some(rules) = rules else {
+        return Ok(());
+    };
+    let id = own_ask(outside).new_id()?;
+    let next = Batch {
+        number: batch.number.saturating_add(1),
+        ..batch
+    };
+    next.plan((rules.merchant, id), work.repos, work.now)
+}

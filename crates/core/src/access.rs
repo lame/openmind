@@ -85,6 +85,8 @@ pub enum OwnWork {
     TimedJobs,
     /// Follows a payment by card until it is over.
     FollowPayments,
+    /// Sends an approved email to a group of clients.
+    SendCampaigns,
 }
 
 impl OwnWork {
@@ -93,6 +95,7 @@ impl OwnWork {
             Self::RemindToPost => "remind_to_post",
             Self::TimedJobs => "timed_jobs",
             Self::FollowPayments => "follow_payments",
+            Self::SendCampaigns => "send_campaigns",
         }
     }
 }

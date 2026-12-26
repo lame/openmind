@@ -126,6 +126,12 @@ pub enum ProblemCode {
     NotLive,
     /// The studio takes no cards here at the moment.
     NoCards,
+    /// No email service that takes marketing is connected here.
+    NoMarketingEmail,
+    /// A marketing email has to name the studio's postal address, and it has none yet.
+    NoPostalAddress,
+    /// They said no themselves, so only they can say yes again.
+    TheirOwnNo,
     /// There is no such discount code, or it does not work yet.
     UnknownDiscount,
     /// The discount code no longer works.
@@ -177,6 +183,9 @@ impl ProblemCode {
             | Self::AlreadyJoined
             | Self::NotLive
             | Self::NoCards
+            | Self::NoMarketingEmail
+            | Self::NoPostalAddress
+            | Self::TheirOwnNo
             | Self::DiscountOver
             | Self::DiscountUsed
             | Self::DiscountNotForThis

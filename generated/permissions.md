@@ -133,6 +133,17 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `move_post` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
 | `cancel_post` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `mark_posted` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `get_my_consents` | Reads | `SignedIn` | only a person | StudioSites |
+| `set_my_consents` | Change | `SignedIn` | only a person | StudioSites |
+| `stop_marketing` | Change | `Public` | only a person | OwnPages |
+| `get_person_consents` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `set_person_consents` | Change | `CanSomewhere(PeopleEdit)` | only a person | OwnPages |
+| `list_campaigns` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `count_audience` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_campaign` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `change_campaign` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `schedule_campaign` | ReachesPeople | `CanSomewhere(MarketingApprove)` | SendMessages | OwnPages |
+| `cancel_campaign` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `list_media` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `change_media` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `remove_media` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |

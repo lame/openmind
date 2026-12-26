@@ -5,7 +5,7 @@ import { useMessages } from '../../i18n/context.ts';
 import { LongTextField, SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
 import { Tick } from '../../ui/field.tsx';
 import { Alert, Button, Row, Stack } from '../../ui/page.tsx';
-import { InLanguages, readCopies, untitled } from './copy-fields.tsx';
+import { InLanguages, readCopies, untitled } from '../../parts/copy-fields.tsx';
 
 type Body = Schemas['FormBody'];
 type Question = Schemas['Question'];

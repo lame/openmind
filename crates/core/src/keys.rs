@@ -54,6 +54,8 @@ pub enum Purpose {
     FormAnswers,
     /// An address that was removed, for one last notice.
     OldAddress,
+    /// Shows that a link to stop marketing emails is ours.
+    StopMarketing,
 }
 
 impl Purpose {
@@ -79,6 +81,7 @@ impl Purpose {
             Self::HomeAddress => "home address",
             Self::FormAnswers => "form answers",
             Self::OldAddress => "old address",
+            Self::StopMarketing => "stop marketing",
         }
     }
 }

@@ -10,7 +10,7 @@ import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
 import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Prose, Row, Section } from '../../ui/page.tsx';
-import { useCopyLanguages } from './copy-fields.tsx';
+import { useCopyLanguages } from '../../parts/copy-fields.tsx';
 import { BodyFields, missingTexts, readBody } from './form-fields.tsx';
 
 type Info = Schemas['FormInfo'];

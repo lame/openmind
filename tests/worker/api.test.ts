@@ -64,6 +64,19 @@ it('leads an unknown short link to the start, and takes only an opening', async 
   expect(posted.status).toBe(405);
 });
 
+it('asks a person before it stops their emails, and stops nothing for a link that is not ours', async () => {
+  const link = '/u/per_00000000010000000000000000.x';
+  const opened = await server.fetch(link, { redirect: 'manual' });
+  const page = '/stop/per_00000000010000000000000000.x';
+  expect([opened.status, opened.headers.get('Location')]).toEqual([302, page]);
+  const pressed = await server.fetch(link, {
+    method: 'POST',
+    body: 'List-Unsubscribe=One-Click',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  });
+  expect(await pressed.json()).toEqual(problem('not_found', 404));
+});
+
 it('hears no news from a service that nobody connected', async () => {
   const news = await server.fetch('/hooks/con_00000000010000000000000000', {
     method: 'POST',
@@ -160,6 +173,12 @@ it("runs every action's example on the platform's database", async () => {
     'move_post failed: NotFound',
     'cancel_post failed: NotFound',
     'mark_posted failed: NotFound',
+    'stop_marketing failed: NotFound',
+    'count_audience failed: NotFound',
+    'create_campaign failed: NotFound',
+    'change_campaign failed: NotFound',
+    'schedule_campaign failed: NotFound',
+    'cancel_campaign failed: NotFound',
     'change_media failed: NotFound',
     'remove_media failed: NotFound',
     'plan_result failed: NotFound',

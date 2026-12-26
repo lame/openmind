@@ -14,7 +14,7 @@ import { usePlatform } from '../../platform/platform.ts';
 import { Item, List, Note, Row, Section } from '../../ui/page.tsx';
 import { covers, ratesOn, surelyCovers, TaxField, usePriceText } from './visit-prices.tsx';
 import { ownPrice, type Staff, StaffOfAll, WhoGives } from './who-gives.tsx';
-import { InLanguages, readCopies, untitled, useCopyLanguages } from './copy-fields.tsx';
+import { InLanguages, readCopies, untitled, useCopyLanguages } from '../../parts/copy-fields.tsx';
 
 type Plan = Schemas['OptionPlan'];
 type Product = Schemas['ProductInfo'];

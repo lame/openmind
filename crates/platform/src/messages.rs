@@ -1,7 +1,7 @@
 //! [`MessageSender`] over Cloudflare's own email service.
 
 use async_trait::async_trait;
-use openmind_ports::messages::{MessageSender, OutgoingMessage};
+use openmind_ports::messages::{MarketingMessage, MessageSender, OutgoingMessage};
 use openmind_ports::service::{FaultKind, SafeCode, Service, ServiceFault, Step, Written};
 use worker::js_sys::{Reflect, Uint8Array};
 use worker::wasm_bindgen::JsValue;
@@ -68,5 +68,14 @@ impl MessageSender for CloudflareEmail {
             Ok(_) => Written::Done(()),
             Err(error) => failed(&error),
         }
+    }
+
+    /// Its terms allow only what someone asked for.
+    fn takes_marketing(&self) -> bool {
+        false
+    }
+
+    async fn send_marketing(&self, _message: &MarketingMessage) -> Written<()> {
+        Written::Not(fault(FaultKind::SignIn, None))
     }
 }
