@@ -132,6 +132,8 @@ pub enum ProblemCode {
     BookedElsewhere,
     /// The studio does not take bookings with Openmind yet, or has paused them.
     NotLive,
+    /// Changes to this flag need a second person: one plans it, another approves.
+    NeedsSecondPerson,
     /// The studio takes no cards here at the moment.
     NoCards,
     /// No email service that takes marketing is connected here.
@@ -204,6 +206,7 @@ impl ProblemCode {
             | Self::CourseOnly
             | Self::AlreadyJoined
             | Self::NotLive
+            | Self::NeedsSecondPerson
             | Self::NoCards
             | Self::NoMarketingEmail
             | Self::NoPostalAddress

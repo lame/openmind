@@ -126,6 +126,8 @@ A feed shows the newest posts of one channel on the studio's own website. The sc
 
 ## A/B tests
 
+Feature flags, for anything but the words of a slot, are in [section 21](21-flags.md).
+
 **What can be tested:** a named slot on any site is built. A page, a block on a page, an email's subject or text and the words of an offer follow with the site editor, the messages and the offers. **Not prices:** two people seeing two prices for the same class harms trust, and in some places is regulated.
 
 The goal can be a real booking or sale, since those happen in the same system. Until those are built, the page itself says when a goal was reached: a click, or a look at the schedule.

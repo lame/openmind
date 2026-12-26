@@ -24,6 +24,7 @@ mod deposits;
 pub mod discounts;
 pub mod effects;
 mod family;
+pub mod flags;
 mod form;
 mod forms;
 mod gift_cards;
@@ -57,6 +58,7 @@ pub mod tags;
 pub mod team;
 pub mod telling;
 pub mod time_cards;
+pub mod variables;
 mod version;
 mod words;
 
