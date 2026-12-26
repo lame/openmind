@@ -61,8 +61,10 @@ impl Shop {
                 product_id: self.pack.clone(),
                 quantity: 1,
                 for_person_id: None,
+                amount: None,
             }],
             code: None,
+            use_credit: false,
         }
     }
 
@@ -360,6 +362,7 @@ fn a_membership_bought_twice_at_once_is_paid_once() {
             product_id: member,
             quantity: 1,
             for_person_id: None,
+            amount: None,
         }],
         ..shop.wants()
     };

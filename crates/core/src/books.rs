@@ -218,7 +218,7 @@ pub enum SourceKind {
     /// The days of memberships that one run of the job earned at one studio.
     BillingPeriod,
     GiftCard,
-    StoredValueMove,
+    CreditMove,
     CashCount,
     ImportRun,
     /// The entry that is taken back.
@@ -496,6 +496,15 @@ pub fn payout(amount: Cents) -> Posting {
         credit(Account::ProviderClearing, amount),
     ];
     BalancedEntry::new(EntryKind::Payout, lines)
+}
+
+/// A gift card became the credit of a client.
+pub fn gift_card_used(amount: Cents) -> Posting {
+    let lines = [
+        debit(Account::GiftCardLiability, amount),
+        credit(Account::ClientCredit, amount),
+    ];
+    BalancedEntry::new(EntryKind::CreditChange, lines)
 }
 
 /// Credit given to a client for nothing. Below zero, it is taken back.

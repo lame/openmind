@@ -8,6 +8,7 @@ pub mod news;
 pub mod settle;
 pub mod unused;
 
+use jiff::Timestamp;
 use openmind_contract::checkout::{
     CardForm, CardPayment, CheckCheckout, Checkout, GetCardForm, LeaveCheckout, StartCheckout,
 };
@@ -15,6 +16,8 @@ use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::{SaleDiscount, SaleLine, StartSale};
 use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
+use openmind_core::books::Tender;
+use openmind_core::credit::{goods_by_card, split_total};
 use openmind_core::id::{Id, Order, PaymentMethod};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
@@ -26,12 +29,12 @@ use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::orders::{OrderRow, SoldLine, SoldThrough};
 use openmind_ports::repos::{Repos, Store};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Said, Stop};
 use crate::card_accounts::{account_of, open};
 use crate::family::on_behalf_of;
 use crate::form::too_many;
 use crate::sales::lists::info;
-use crate::sales::{HOLDS, check_people, complete, moves, till_of, work_out};
+use crate::sales::{HOLDS, check_people, complete, moves, take_one, till_of, work_out};
 use follow::{follow_from_now, look_once};
 
 /// Orders that one person has begun to pay. More than that is not shopping.
@@ -48,7 +51,7 @@ fn mine(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, St
     Ok(order.ok_or(ProblemCode::NotFound)?)
 }
 
-pub fn shown(id: &Id<Order>, repos: &dyn Repos) -> Result<Checkout, Stop> {
+pub fn shown(id: &Id<Order>, repos: &dyn Repos, now: Timestamp) -> Result<Checkout, Stop> {
     let order = repos.orders().get(id)?.ok_or(ProblemCode::NotFound)?;
     let payment = repos.card_payments().last_of(id)?;
     let money_back = match &payment {
@@ -59,7 +62,7 @@ pub fn shown(id: &Id<Order>, repos: &dyn Repos) -> Result<Checkout, Stop> {
         Some(_) | None => None,
     };
     Ok(Checkout {
-        order: info(order, repos)?,
+        order: info(order, repos, now)?,
         payment: payment.map(|row| CardPayment {
             payment_id: row.id,
             state: row.state,
@@ -69,9 +72,10 @@ pub fn shown(id: &Id<Order>, repos: &dyn Repos) -> Result<Checkout, Stop> {
     })
 }
 
-/// A new try to pay an order by card. It is followed until it is over.
+/// A new try to pay an order by card, less what credit pays once the card has paid the rest. It is
+/// followed until it is over.
 pub fn begin(
-    order: &OrderRow,
+    (order, credit): (&OrderRow, Cents),
     attempt: u32,
     card: Option<Id<PaymentMethod>>,
     repos: &dyn Repos,
@@ -79,11 +83,13 @@ pub fn begin(
 ) -> Result<CardPaymentRow, Stop> {
     let extra = order.tax.plus(order.tip);
     let goods = extra.and_then(|extra| order.total.minus(extra));
+    let goods = goods.and_then(|goods| goods_by_card(goods, credit));
+    let amount = order.total.minus(credit);
     let row = CardPaymentRow {
         id: ask.new_id()?,
         order: order.id.clone(),
         merchant: order.merchant.clone(),
-        amount: order.total,
+        amount: amount.map_err(|_| DbFault::TooLarge)?,
         goods: goods.map_err(|_| DbFault::TooLarge)?,
         state: PaymentState::Starting,
         provider: None,
@@ -126,13 +132,34 @@ fn check_free(lines: &[SoldLine]) -> Result<(), ProblemCode> {
     is_one.then_some(()).ok_or(ProblemCode::DiscountNotForThis)
 }
 
+/// What credit pays, and what is left for the card.
+fn split(
+    wanted: &StartCheckout,
+    order: &OrderRow,
+    lines: &[SoldLine],
+    repos: &dyn Repos,
+) -> Result<(Cents, Cents), Stop> {
+    if wanted.code.is_some() && order.total == Cents::ZERO {
+        check_free(lines)?;
+    }
+    let Some(buyer) = order.buyer.as_ref().filter(|_| wanted.use_credit) else {
+        return Ok((Cents::ZERO, order.total));
+    };
+    let mut gives = lines.iter().map(|one| one.line.gives);
+    if gives.any(|gives| gives == Fulfilment::Membership) {
+        return Err(Refusal::wrong("use_credit").into());
+    }
+    let left = repos.credit().left(buyer, &order.merchant)?;
+    Ok(split_total(order.total, left).map_err(|_| DbFault::TooLarge)?)
+}
+
 impl Command for StartCheckout {
     type Done = Checkout;
     const FACTS: Facts = Facts {
         name: "start_checkout",
         path: "/api/v1/checkout/start",
         title: "Start to buy",
-        description: "Works out what the caller pays for visits, packs, memberships, courses and things, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
+        description: "Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -145,8 +172,10 @@ impl Command for StartCheckout {
                 product_id: Id::example(1),
                 quantity: 1,
                 for_person_id: None,
+                amount: None,
             }],
             code: None,
+            use_credit: false,
         }
     }
 
@@ -157,27 +186,28 @@ impl Command for StartCheckout {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
         let (seller, live) = till_of(&self.studio_id, repos)?;
         let account = account_of(&seller.id, repos)?;
-        if !account.is_some_and(|account| account.state.takes_cards()) {
-            return Err(ProblemCode::NoCards.into());
-        }
+        let takes_cards = account.is_some_and(|account| account.state.takes_cards());
         if repos.card_payments().begun_by(ask.person()?)? >= MOST_BEGUN {
             return Err(too_many(HOLDS));
         }
         let wanted = wanted(self, repos, ask)?;
         let mut order = work_out(&wanted, seller, SoldThrough::Web, repos, ask)?;
-        if order.total == Cents::ZERO {
-            let lines = repos.orders().lines(&order.id)?;
-            if self.code.is_some() {
-                check_free(&lines)?;
-            }
+        let lines = repos.orders().lines(&order.id)?;
+        let (credit, rest) = split(self, &order, &lines, repos)?;
+        if rest == Cents::ZERO {
             check_people(&order, &lines, repos)?;
             let books = KeepsBooks::from(&live);
             complete(&mut order, &lines, &books, repos, ask)?;
+            if credit > Cents::ZERO {
+                take_one((Tender::Credit, credit), &order, &books, repos, ask)?;
+            }
+        } else if !takes_cards {
+            return Err(ProblemCode::NoCards.into());
         } else {
             moves(&mut order, OrderEvent::PaymentStarted, repos)?;
-            begin(&order, 1, None, repos, ask)?;
+            begin((&order, credit), 1, None, repos, ask)?;
         }
-        shown(&order.id, repos)
+        shown(&order.id, repos, ask.now)
     }
 }
 
@@ -251,7 +281,9 @@ impl Query for GetCardForm {
             Some(payment) if !is_paid => fill_in(payment, &order, repos, ask)?,
             Some(_) | None => FillIn::default(),
         };
+        let by_card = payment.as_ref().map_or(Cents::ZERO, |row| row.amount);
         Ok(CardForm {
+            by_card,
             is_bill: order.through == SoldThrough::Billing,
             state,
             failure: payment.filter(|_| !is_paid).and_then(|row| row.failure),
@@ -259,7 +291,7 @@ impl Query for GetCardForm {
             client_secret: now.secret,
             declined: now.declined,
             keeps_card: now.keeps_card,
-            order: info(order, repos)?,
+            order: info(order, repos, ask.now)?,
         })
     }
 }
@@ -323,7 +355,7 @@ impl Command for CheckCheckout {
         if let (Some(payment), Some(Said::Payment(seen))) = (payment, ask.outside) {
             settle::hear(payment, seen, repos, ask)?;
         }
-        shown(&order.id, repos)
+        shown(&order.id, repos, ask.now)
     }
 }
 
@@ -362,6 +394,6 @@ impl Command for LeaveCheckout {
                 look_once(&payment, repos, ask)?;
             }
         }
-        shown(&order.id, repos)
+        shown(&order.id, repos, ask.now)
     }
 }

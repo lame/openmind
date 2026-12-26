@@ -83,6 +83,7 @@ fn courses_that_are_at_one_time_by_now_give_the_money_back() {
         product_id,
         quantity: 1,
         for_person_id: None,
+        amount: None,
     });
     let checkout: Checkout = read(shop.till.act(BO, &wants));
     let order = checkout.order.order_id;

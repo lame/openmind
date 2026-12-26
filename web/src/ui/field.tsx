@@ -208,10 +208,26 @@ export function Choices({
   );
 }
 
-export function Tick({ name, label, on }: { name: string; label: string; on: boolean }) {
+export function Tick({
+  name,
+  label,
+  on,
+  onTick,
+}: {
+  name: string;
+  label: string;
+  on: boolean;
+  /** For what is not in a form. */
+  onTick?: (isOn: boolean) => void;
+}) {
   return (
     <label className={style['choice']}>
-      <input type="checkbox" name={name} defaultChecked={on} />
+      <input
+        type="checkbox"
+        name={name}
+        defaultChecked={on}
+        onChange={(event) => onTick?.(event.target.checked)}
+      />
       {label}
     </label>
   );

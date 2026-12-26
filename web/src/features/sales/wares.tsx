@@ -9,14 +9,21 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
 import { useOwnLanguage } from '../../parts/company.ts';
 import { SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
+import { ChooseAmount } from '../../parts/gift-cards.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Alert, Button, Item, List, Note, Section } from '../../ui/page.tsx';
 
 type Offer = Schemas['Offer'];
 type Client = Schemas['PersonRecord'];
 
-/** How many of each product. */
-export type Basket = ReadonlyMap<string, number>;
+interface Thing {
+  readonly product: string;
+  /** Of a gift card. Two of different worth are two things. */
+  readonly amount: number | null;
+}
+
+/** How many of each. */
+export type Basket = readonly (Thing & { readonly count: number })[];
 
 /** What is typed for the discount and the tip. */
 export interface Extra {
@@ -37,17 +44,13 @@ export interface Picked {
   readonly onStarted: (order: Schemas['OrderInfo']) => void;
 }
 
-/** One more or one less of something. */
-function changed(basket: Basket, product: string, by: 1 | -1): Basket {
-  const count = (basket.get(product) ?? 0) + by;
-  const others = [...basket].filter(([one]) => one !== product);
-  if (count <= 0) {
-    return new Map(others);
-  }
-  // What is in there already keeps its place.
-  return basket.has(product)
-    ? new Map([...basket].map(([one, had]) => [one, one === product ? count : had]))
-    : new Map([...others, [product, count]]);
+/** One more or one less of something. What is in there already keeps its place. */
+function changed(basket: Basket, { product, amount }: Thing, by: 1 | -1): Basket {
+  const isIt = (one: Thing) => one.product === product && one.amount === amount;
+  const now = basket.some(isIt) ? basket : [...basket, { product, amount, count: 0 }];
+  return now
+    .map((one) => (isIt(one) ? { ...one, count: one.count + by } : one))
+    .filter(({ count }) => count > 0);
 }
 
 /** Its name, and what it costs today before tax. */
@@ -55,13 +58,14 @@ function useOfferText(): (offer: Offer) => { name: string; price: string } {
   const texts = useMessages().salesPage;
   const language = useLanguage();
   const own = useOwnLanguage();
-  return ({ copy, price, new_client_price, currency }) => {
+  return ({ copy, price, new_client_price, currency, terms }) => {
     const money = (amount: number) => moneyText(amount, currency, language);
     const forNew = new_client_price == null ? [] : [texts.forNew(money(new_client_price))];
+    const isGift = terms.type === 'gift_card';
     const prices = [...(price == null ? [] : [money(price)]), ...forNew];
     return {
       name: inLanguage(copy, language, own)?.name ?? '',
-      price: prices.length === 0 ? texts.onlyTagged : prices.join(' · '),
+      price: prices.length === 0 && !isGift ? texts.onlyTagged : prices.join(' · '),
     };
   };
 }
@@ -84,18 +88,16 @@ export function Wares(picked: Picked) {
                   <Item
                     key={offer.product_id}
                     actions={
-                      <Button
-                        quiet
-                        said={texts.addThis(name)}
-                        onPress={() => {
-                          onBasket((now) => changed(now, offer.product_id, 1));
+                      <Add
+                        offer={offer}
+                        name={name}
+                        onAdd={(amount) => {
+                          onBasket((now) => changed(now, { product: offer.product_id, amount }, 1));
                         }}
-                      >
-                        {texts.add}
-                      </Button>
+                      />
                     }
                   >
-                    {name} · {price}
+                    {[name, price].filter((one) => one !== '').join(' · ')}
                   </Item>
                 );
               })}
@@ -108,40 +110,77 @@ export function Wares(picked: Picked) {
   );
 }
 
+function Add({
+  offer,
+  name,
+  onAdd,
+}: {
+  offer: Offer;
+  name: string;
+  onAdd: (amount: number | null) => void;
+}) {
+  const texts = useMessages().salesPage;
+  const { terms, currency } = offer;
+  return terms.type === 'gift_card' ? (
+    <ChooseAmount
+      name={name}
+      terms={terms}
+      currency={currency}
+      submit={texts.add}
+      onAmount={(amount) => {
+        onAdd(amount);
+        return true;
+      }}
+    />
+  ) : (
+    <Button
+      quiet
+      said={texts.addThis(name)}
+      onPress={() => {
+        onAdd(null);
+      }}
+    >
+      {texts.add}
+    </Button>
+  );
+}
+
 function Taken({ offers, ...picked }: Picked & { offers: readonly Offer[] }) {
   const texts = useMessages().salesPage;
   const textOf = useOfferText();
+  const language = useLanguage();
   const { basket, onBasket } = picked;
   // Something may have gone from the list meanwhile.
-  const taken = [...basket].flatMap(([product, count]) => {
-    const offer = offers.find(({ product_id }) => product_id === product);
-    return offer === undefined ? [] : [{ offer, count }];
+  const taken = basket.flatMap((one) => {
+    const offer = offers.find(({ product_id }) => product_id === one.product);
+    if (offer === undefined) {
+      return [];
+    }
+    const worth = one.amount === null ? '' : moneyText(one.amount, offer.currency, language);
+    return [{ ...one, offer, name: `${textOf(offer).name} ${worth}`.trim() }];
   });
   const [first] = taken;
   return (
     <Section title={texts.basket}>
       <List>
-        {taken.map(({ offer, count }) => {
-          const { name } = textOf(offer);
-          return (
-            <Item
-              key={offer.product_id}
-              actions={
-                <Button
-                  quiet
-                  said={texts.lessThis(name)}
-                  onPress={() => {
-                    onBasket((now) => changed(now, offer.product_id, -1));
-                  }}
-                >
-                  {texts.less}
-                </Button>
-              }
-            >
-              {count > 1 ? `${name} × ${count}` : name}
-            </Item>
-          );
-        })}
+        {taken.map(({ product, amount, count, name }) => (
+          <Item
+            key={`${product} ${amount ?? ''}`}
+            actions={
+              <Button
+                quiet
+                said={texts.lessThis(name)}
+                onPress={() => {
+                  onBasket((now) => changed(now, { product, amount }, -1));
+                }}
+              >
+                {texts.less}
+              </Button>
+            }
+          >
+            {count > 1 ? `${name} × ${count}` : name}
+          </Item>
+        ))}
       </List>
       {first === undefined ? (
         <Note>{texts.empty}</Note>
@@ -149,9 +188,10 @@ function Taken({ offers, ...picked }: Picked & { offers: readonly Offer[] }) {
         <WorkOut
           {...picked}
           currency={first.offer.currency}
-          lines={taken.map(({ offer, count }) => ({
-            product_id: offer.product_id,
+          lines={taken.map(({ product, amount, count }) => ({
+            product_id: product,
             quantity: count,
+            amount,
           }))}
         />
       )}
@@ -186,7 +226,7 @@ function WorkOut({
   lines,
 }: Picked & {
   currency: string;
-  lines: readonly { product_id: string; quantity: number }[];
+  lines: readonly { product_id: string; quantity: number; amount: number | null }[];
 }) {
   const texts = useMessages().salesPage;
   return (
@@ -240,7 +280,10 @@ function WorkOut({
 function WhyNot({ isKnown }: { isKnown: boolean }) {
   const messages = useMessages();
   const [texts, codes] = [messages.salesPage, messages.discountsPage];
-  const notForThem = useWrongIn('lines.product_id') !== undefined;
+  // The amounts of a gift card may have changed since the page was opened.
+  const notForThem = [useWrongIn('lines.product_id'), useWrongIn('lines.amount')].some(
+    (wrong) => wrong !== undefined,
+  );
   const notHere = useWrongIn('buyer_id') !== undefined;
   const whoMissing = useWrongIn('lines.for_person_id') !== undefined && !notHere;
   const tooMany = [useWrongIn('lines.quantity'), useWrongIn('lines')].some(

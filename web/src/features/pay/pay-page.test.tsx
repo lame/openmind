@@ -37,6 +37,7 @@ const form = {
   client_secret: 'secret_1',
   declined: false,
   keeps_card: false,
+  by_card: 9_630,
 };
 const FORM = '/api/v1/checkout/card-form';
 const CHECK = '/api/v1/checkout/check';
@@ -216,4 +217,11 @@ it('looks again for a card that was not there', async () => {
   expect(await screen.findByText('The card is not there yet.')).toBeTruthy();
   await press('Try again');
   expect(await screen.findByText('The card is saved.')).toBeTruthy();
+});
+
+it('says what credit pays, and asks the card for the rest', async () => {
+  const { cardForm } = stripe();
+  open('/pay/ord_1', { ...buying, [FORM]: { ...form, by_card: 5_630 } }, { cardForm });
+  expect(await screen.findByRole('button', { name: 'Pay $56.30' })).toBeTruthy();
+  expect(screen.getByText(/\$40.00 of it comes from your credit/)).toBeTruthy();
 });

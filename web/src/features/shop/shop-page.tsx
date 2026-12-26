@@ -1,17 +1,20 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Failure, Schemas } from '../../api/client.ts';
-import { useAct, useRead } from '../../api/hooks.ts';
+import { useAct, useRead, useReadIf } from '../../api/hooks.ts';
 import { inLanguage } from '../../domain/copy.ts';
+import type { GiftAmounts } from '../../domain/gift.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import { useOwnLanguage } from '../../parts/company.ts';
+import { creditAt } from '../../parts/credit.tsx';
 import { Failed } from '../../parts/form.tsx';
+import { ChooseAmount } from '../../parts/gift-cards.tsx';
 import { useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Input, Select } from '../../ui/field.tsx';
+import { Input, Select, Tick } from '../../ui/field.tsx';
 import { Alert, Button, Item, List, Note, Page } from '../../ui/page.tsx';
 
 type Offer = Schemas['Offer'];
@@ -19,7 +22,14 @@ type Terms = Offer['terms'];
 type Texts = Messages['shopPage'];
 
 /** What a person can buy here by themselves. */
-const BOUGHT_HERE: readonly Terms['type'][] = ['drop_in', 'pack', 'membership', 'course', 'retail'];
+const BOUGHT_HERE: readonly Terms['type'][] = [
+  'drop_in',
+  'pack',
+  'membership',
+  'course',
+  'retail',
+  'gift_card',
+];
 
 export function ShopPage({
   studio,
@@ -63,6 +73,10 @@ function Offers({ studioId }: { studioId: string }) {
   const { haveOne, haveOneHint } = messages.discountsPage;
   const me = useMe();
   const [code, setCode] = useState('');
+  const [usesCredit, setUsesCredit] = useState(false);
+  const mine = useReadIf(me !== null, '/api/v1/me/credit').outcome;
+  const credit = mine?.type === 'ok' ? creditAt(mine.value.items, studioId) : undefined;
+  const place = { studioId, code, usesCredit: usesCredit && credit !== undefined };
   return (
     <Shown reading={useRead('/api/v1/products', { studio_id: studioId })}>
       {({ items }) => {
@@ -74,15 +88,33 @@ function Offers({ studioId }: { studioId: string }) {
             {me !== null && (
               <Input name="code" value={code} label={haveOne} hint={haveOneHint} onType={setCode} />
             )}
+            {credit !== undefined && <MyCredit credit={credit} onTick={setUsesCredit} />}
             <List>
               {offers.map((offer) => (
-                <OneOffer key={offer.product_id} offer={offer} place={{ studioId, code }} />
+                <OneOffer key={offer.product_id} offer={offer} place={place} />
               ))}
             </List>
           </>
         );
       }}
     </Shown>
+  );
+}
+
+function MyCredit({
+  credit,
+  onTick,
+}: {
+  credit: Schemas['CreditInfo'];
+  onTick: (isOn: boolean) => void;
+}) {
+  const texts = useMessages().creditPage;
+  const left = moneyText(credit.left, credit.currency, useLanguage());
+  return (
+    <>
+      <Tick name="use_credit" label={texts.pay(left)} on={false} onTick={onTick} />
+      <Note>{texts.payHint}</Note>
+    </>
   );
 }
 
@@ -102,6 +134,13 @@ function membershipFacts(
   ];
 }
 
+/** Such as "$25.00, $50.00, $10.00 – $200.00". */
+const amountsIn = ({ choices, custom }: GiftAmounts, money: (amount: number) => string): string =>
+  [
+    ...choices.map(money),
+    ...(custom == null ? [] : [`${money(custom.least)} – ${money(custom.most)}`]),
+  ].join(', ');
+
 /** What someone gets, and what they agree to. */
 function factsOf(terms: Terms, money: (amount: number) => string, texts: Texts): string[] {
   switch (terms.type) {
@@ -111,9 +150,10 @@ function factsOf(terms: Terms, money: (amount: number) => string, texts: Texts):
       return [texts.visits(terms.uses), lasting(terms.valid.lasts, texts)];
     case 'drop_in':
       return [texts.visits(1), lasting(terms.valid.lasts, texts)];
+    case 'gift_card':
+      return [amountsIn(terms, money), lasting(terms.lasts, texts)];
     case 'course':
     case 'retail':
-    case 'gift_card':
     case 'fee':
     case 'rental':
       return [];
@@ -153,6 +193,7 @@ function usePrice(offer: Offer) {
 interface Place {
   readonly studioId: string;
   readonly code: string;
+  readonly usesCredit: boolean;
 }
 
 function OneOffer({ offer, place }: { offer: Offer; place: Place }) {
@@ -164,15 +205,23 @@ function OneOffer({ offer, place }: { offer: Offer; place: Place }) {
   const facts = [...factsOf(offer.terms, money, texts), ...more].filter((fact) => fact !== '');
   const name = copy?.name ?? '';
   return (
-    <Item actions={<Buy productId={offer.product_id} name={name} place={place} />}>
-      <strong>{name}</strong> · {price}
+    <Item actions={<Buy offer={offer} name={name} place={place} />}>
+      <strong>{name}</strong>
+      {price !== '' && ` · ${price}`}
       {copy?.summary != null && copy.summary !== '' && <p>{copy.summary}</p>}
       {facts.length > 0 && <Note>{facts.join(' · ')}</Note>}
     </Item>
   );
 }
 
-function Buy({ productId, name, place }: { productId: string; name: string; place: Place }) {
+interface Buying {
+  readonly offer: Offer;
+  readonly name: string;
+  readonly place: Place;
+}
+
+function Buy(buying: Buying) {
+  const { name, place } = buying;
   const texts = useMessages().shopPage;
   const me = useMe();
   if (me === null) {
@@ -186,7 +235,7 @@ function Buy({ productId, name, place }: { productId: string; name: string; plac
       </Link>
     );
   }
-  return <BuyIt productId={productId} name={name} place={place} />;
+  return <BuyIt {...buying} />;
 }
 
 /** The fields that the server marks, in words. There is no form here in which to mark them. */
@@ -199,25 +248,42 @@ const whyNot = (failure: Failure, texts: Texts): string | undefined => {
   return names.includes('lines.for_person_id') ? texts.hasIt : undefined;
 };
 
-function BuyIt({ productId, name, place }: { productId: string; name: string; place: Place }) {
+function BuyIt({ offer, name, place }: Buying) {
   const texts = useMessages().shopPage;
   const { leave } = usePlatform();
-  const { act, busy, failure } = useAct('/api/v1/checkout/start');
-  const buy = async () => {
-    const outcome = await act({
+  const acting = useAct('/api/v1/checkout/start');
+  const { product_id, terms, currency } = offer;
+  const buy = async (amount: number | null) => {
+    const outcome = await acting.act({
       studio_id: place.studioId,
-      lines: [{ product_id: productId, quantity: 1, for_person_id: null }],
+      lines: [{ product_id, quantity: 1, for_person_id: null, amount }],
       code: place.code.trim() === '' ? null : place.code.trim(),
+      // Each period of a membership is charged to a card.
+      use_credit: place.usesCredit && terms.type !== 'membership',
     });
     if (outcome.type === 'ok') {
       // That page may load a form of Stripe, and only a page that is loaded anew may.
       leave(`/pay/${outcome.value.order.order_id}`);
     }
+    return outcome.type === 'ok';
   };
+  if (terms.type === 'gift_card') {
+    return (
+      <ChooseAmount
+        name={name}
+        terms={terms}
+        currency={currency}
+        submit={texts.buy}
+        acting={acting}
+        onAmount={buy}
+      />
+    );
+  }
+  const { failure } = acting;
   const why = failure === undefined ? undefined : whyNot(failure, texts);
   return (
     <>
-      <Button quiet busy={busy} said={texts.buyThis(name)} onPress={() => void buy()}>
+      <Button quiet busy={acting.busy} said={texts.buyThis(name)} onPress={() => void buy(null)}>
         {texts.buy}
       </Button>
       {why === undefined ? <Failed failure={failure} /> : <Alert>{why}</Alert>}

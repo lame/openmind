@@ -1,0 +1,253 @@
+//! What a client has to spend: seeing it, giving some, and using it.
+
+use openmind_contract::credit::{
+    ChangeCredit, CreditInfo, CreditMoveInfo, Credits, ListClientCredit, ListMyCredit,
+};
+use openmind_contract::me::Done;
+use openmind_contract::problem::{FieldCode, Param};
+use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::books::{SourceKind, credit_given};
+use openmind_core::credit::CreditReason;
+use openmind_core::id::{Id, Merchant, Payment, Person, Studio};
+use openmind_core::merchant::KeepsBooks;
+use openmind_core::money::Cents;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::books::MerchantRow;
+use openmind_ports::repos::credit::CreditMoveRow;
+use openmind_ports::repos::orders::OrderRow;
+use openmind_ports::repos::{DomainEvent, Repos};
+
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::books::{Happened, sums, write};
+use crate::form::Form;
+use crate::run::require;
+use crate::sales::lists::{sees_sales, sees_some_sales};
+use crate::sales::shelf::is_here;
+use crate::sales::{source, till_of};
+
+/// Of one merchant.
+const MOST: u32 = 50;
+const LONGEST_NOTE: usize = 300;
+
+/// More than there is cannot go.
+fn too_much(field: &str, left: Cents) -> Stop {
+    let mut refusal = Refusal::wrong(field);
+    let most = Param::Number(left.get());
+    refusal.params.insert("most_cents".to_owned(), most);
+    refusal.into()
+}
+
+pub fn add(row: &CreditMoveRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    repos.credit().add(row)?;
+    let person = row.person.clone();
+    let event = DomainEvent::CreditChanged { person };
+    Ok(repos.events().add(&event, ask.actor, ask.now)?)
+}
+
+/// Notes that an order was paid with credit, or that some of that came back. The books know it from
+/// the payment or the refund.
+pub fn moves_with(
+    order: &OrderRow,
+    payment: &Id<Payment>,
+    (amount, reason): (Cents, CreditReason),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let field = match reason {
+        CreditReason::Refund => "back_to",
+        CreditReason::Spent
+        | CreditReason::Given
+        | CreditReason::GiftCard
+        | CreditReason::Import => "payments.with",
+    };
+    // Nobody knows whose it would be.
+    let person = order.buyer.clone().ok_or_else(|| Refusal::wrong(field))?;
+    let left = repos.credit().left(&person, &order.merchant)?;
+    if amount.negated() > left {
+        return Err(too_much("payments.amount", left));
+    }
+    let row = CreditMoveRow {
+        id: ask.new_id()?,
+        merchant: order.merchant.clone(),
+        person,
+        amount,
+        reason,
+        payment: Some(payment.clone()),
+        note: None,
+        by: ask.person().ok().cloned(),
+        at: ask.now,
+    };
+    add(&row, repos, ask)
+}
+
+fn studios_of(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<Vec<Id<Studio>>, DbFault> {
+    let mut own = Vec::new();
+    for studio in repos.places().studios()? {
+        let rules = repos.places().rules(&studio.id)?;
+        if rules.is_some_and(|rules| rules.merchant == *merchant) {
+            own.push(studio.id);
+        }
+    }
+    Ok(own)
+}
+
+/// Whether staff see it, who also see what they wrote.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Seen {
+    ByStaff,
+    ByClient,
+}
+
+fn shown(
+    person: &Id<Person>,
+    merchant: MerchantRow,
+    seen: Seen,
+    repos: &dyn Repos,
+) -> Result<Option<CreditInfo>, Stop> {
+    let moves = repos.credit().moves(person, &merchant.id, MOST)?;
+    if moves.is_empty() {
+        return Ok(None);
+    }
+    let moves = moves.into_iter().map(|row| CreditMoveInfo {
+        amount: row.amount,
+        reason: row.reason,
+        note: row.note.filter(|_| seen == Seen::ByStaff),
+        at: row.at,
+    });
+    Ok(Some(CreditInfo {
+        left: repos.credit().left(person, &merchant.id)?,
+        studio_ids: studios_of(&merchant.id, repos)?,
+        merchant_id: merchant.id,
+        merchant_name: merchant.name,
+        currency: merchant.currency.to_string(),
+        time_zone: merchant.zone.name().to_owned(),
+        moves: moves.collect(),
+    }))
+}
+
+impl Query for ListClientCredit {
+    type Answer = Credits;
+    const FACTS: Facts = Facts {
+        name: "list_client_credit",
+        path: "/api/v1/people/credit",
+        title: "The credit of a client",
+        description: "What a client has to spend, at each merchant, and how it came and went.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadMoney),
+    };
+
+    fn example() -> Self {
+        Self {
+            person_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        sees_some_sales()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Credits, Stop> {
+        let mut items = Vec::new();
+        for merchant in repos.books().merchants()? {
+            // At another merchant it may be none of the caller's business.
+            let studios = studios_of(&merchant.id, repos)?;
+            let mut studios = studios.iter();
+            if studios.any(|id| require(ask.actor, &sees_sales(id)).is_ok()) {
+                items.extend(shown(&self.person_id, merchant, Seen::ByStaff, repos)?);
+            }
+        }
+        Ok(Credits { items })
+    }
+}
+
+impl Query for ListMyCredit {
+    type Answer = Credits;
+    const FACTS: Facts = Facts {
+        name: "list_my_credit",
+        path: "/api/v1/me/credit",
+        title: "My credit",
+        description: "What the person who asks has to spend, at each merchant, and how it came and went.",
+        from: CalledFrom::StudioSites,
+        // No consent text of a program names what someone has.
+        scope: None,
+    };
+
+    fn example() -> Self {
+        Self {}
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Credits, Stop> {
+        let person = ask.person()?;
+        let mut items = Vec::new();
+        for merchant in repos.books().merchants()? {
+            items.extend(shown(person, merchant, Seen::ByClient, repos)?);
+        }
+        Ok(Credits { items })
+    }
+}
+
+impl Command for ChangeCredit {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "change_credit",
+        path: "/api/v1/money/credit",
+        title: "Give a client credit",
+        description: "Gives a client credit for nothing, such as for a bad day, or takes some back. They can spend it at the studios of the same merchant. In the books it is a cost. To pay back something that was bought, use a refund.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            person_id: Id::example(1),
+            amount: Cents::ZERO,
+            note: "The heating did not work".to_owned(),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        let there = Scope::Studio(self.studio_id.clone());
+        Need::Strong(Box::new(Need::Can(Permission::MoneyRefund, there)))
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let (merchant, live) = till_of(&self.studio_id, repos)?;
+        let mut form = Form::default();
+        let note = form.text("note", &self.note, LONGEST_NOTE);
+        form.check("amount", self.amount != Cents::ZERO);
+        form.finish()?;
+        if !is_here(&self.person_id, repos)? {
+            return Err(Refusal::fields(&[("person_id", FieldCode::WrongForm)]).into());
+        }
+        let left = repos.credit().left(&self.person_id, &merchant.id)?;
+        if self.amount.negated() > left {
+            return Err(too_much("amount", left));
+        }
+        let row = CreditMoveRow {
+            id: ask.new_id()?,
+            merchant: merchant.id,
+            person: self.person_id.clone(),
+            amount: self.amount,
+            reason: CreditReason::Given,
+            payment: None,
+            note: Some(note),
+            by: ask.person().ok().cloned(),
+            at: ask.now,
+        };
+        let what = Happened {
+            merchant: &KeepsBooks::from(&live),
+            studio: Some(&self.studio_id),
+            at: ask.now,
+            source: source(SourceKind::CreditMove, row.id.as_str()),
+        };
+        write(repos, ask, &what, sums(credit_given(self.amount))?)?;
+        add(&row, repos, ask)?;
+        Ok(Done {})
+    }
+}

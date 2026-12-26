@@ -63,7 +63,7 @@ interface AtCounter {
 
 /** What was picked stays while the total is looked at, so something can still be changed. */
 function Counter(facts: AtCounter) {
-  const [basket, setBasket] = useState<Basket>(new Map());
+  const [basket, setBasket] = useState<Basket>([]);
   const [extra, setExtra] = useState<Extra>({ discount: '', tip: '' });
   const [order, setOrder] = useState<Order>();
   return order === undefined ? (
