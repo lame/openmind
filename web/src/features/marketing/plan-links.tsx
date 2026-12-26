@@ -8,8 +8,8 @@ import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Button, Note, Section } from '../../ui/page.tsx';
-import { QrCode } from '../../ui/qr-code.tsx';
+import { Alert, Button, Note, Row, Section } from '../../ui/page.tsx';
+import { codeOf, QrCode } from '../../ui/qr-code.tsx';
 import { CopyButton } from './copy-button.tsx';
 import { type RowForm, Rows } from './rows.tsx';
 
@@ -154,7 +154,7 @@ function LinkFacts({ link: { link, target, clicks }, name }: { link: ShortLink; 
 function useForms(): readonly RowForm<ShortLink>[] {
   const texts = useMessages().marketingPage;
   return [
-    { label: texts.qrCode, show: ({ link }, close) => <Code link={link} close={close} /> },
+    { label: texts.qrCode, show: (link, close) => <Code link={link} close={close} /> },
     {
       label: texts.leadElsewhere,
       show: (link, close, cancel) => <LeadElsewhere link={link} close={close} cancel={cancel} />,
@@ -162,15 +162,23 @@ function useForms(): readonly RowForm<ShortLink>[] {
   ];
 }
 
-function Code({ link, close }: { link: string; close: () => void }) {
+function Code({ link: { link, code }, close }: { link: ShortLink; close: () => void }) {
   const texts = useMessages().marketingPage;
+  const { saveCode } = usePlatform();
+  const [worked, setWorked] = useState(true);
   return (
     <>
       <QrCode text={link} label={texts.qrCodeOf(link)} />
       <p>{link}</p>
-      <Button quiet onPress={close}>
-        {texts.goBack}
-      </Button>
+      {!worked && <Alert>{texts.codeNotSaved}</Alert>}
+      <Row>
+        <Button onPress={() => void saveCode(codeOf(link), `qr-${code}.png`).then(setWorked)}>
+          {texts.saveCode}
+        </Button>
+        <Button quiet onPress={close}>
+          {texts.goBack}
+        </Button>
+      </Row>
     </>
   );
 }

@@ -4,7 +4,7 @@ import { equalParts, toBps } from '../../domain/percent.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
-import { FormBody, Input, TextArea } from '../../ui/field.tsx';
+import { FormBody, Input, TextArea, Tick } from '../../ui/field.tsx';
 import { Alert, Button, Note, Row } from '../../ui/page.tsx';
 
 type Test = Schemas['ExperimentInfo'];
@@ -24,6 +24,7 @@ export function readTest(typed: Typed): Schemas['CreateExperiment'] {
     goal: GOALS.find((one) => one === typed.text('goal')) ?? 'clicked',
     // What does not fit a small number is refused by name.
     goal_days: Math.min(Math.max(typed.number('goal_days'), 0), 255),
+    moves: typed.isOn('moves'),
     versions: typed.all('versions.name').map((_, place) => ({
       name: all('versions.name', place),
       is_present: place === 0,
@@ -57,6 +58,8 @@ export function TestFields({ test }: { test?: Test }) {
         hint={texts.goalDaysHint}
         value={test?.goal_days ?? USUAL_DAYS}
       />
+      <Tick name="moves" label={texts.moves} on={test?.moves ?? false} />
+      <Note>{texts.movesMean}</Note>
       <Versions before={test?.versions ?? []} />
     </>
   );

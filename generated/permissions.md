@@ -144,6 +144,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `remove_feed` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
 | `show_feed` | Reads | `Public` | ReadPublic | StudioSites |
 | `list_experiments` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `foresee_experiment` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `create_experiment` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `change_experiment` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `start_experiment` | ReachesPeople | `CanSomewhere(MarketingApprove)` | Publish | OwnPages |
