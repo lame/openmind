@@ -308,6 +308,7 @@ agents: never
   keep_membership *
   resume_billing *
   waive_period *
+  let_bill_go *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
@@ -570,6 +571,7 @@ agents: never
   set_my_reminders
   list_my_orders
   list_my_credit
+  list_my_bills
   list_my_memberships
   start_checkout
   get_card_form *

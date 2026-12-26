@@ -64,6 +64,12 @@ pub struct RosterRow {
 pub enum PaidWith {
     Pass,
     Order,
+    /// The deposit is paid, and the rest is not billed yet.
+    Deposit,
+    /// There is a bill that nobody paid yet.
+    Bill,
+    /// There was a bill, and nobody has to pay it any more.
+    LetGo,
     Nothing,
 }
 

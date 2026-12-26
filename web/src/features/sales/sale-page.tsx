@@ -1,14 +1,14 @@
 import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { momentText } from '../../domain/days.ts';
+import { dateText, momentText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
-import { ActButton } from '../../parts/act.tsx';
+import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { OrderLines } from '../../parts/order-lines.tsx';
 import { Shown } from '../../parts/shown.tsx';
-import { Item, List, Page, Section } from '../../ui/page.tsx';
+import { Item, List, Note, Page, Section } from '../../ui/page.tsx';
 import { Refunds } from './refund.tsx';
 import { TakePayment } from './take-payment.tsx';
 
@@ -61,14 +61,46 @@ function About({ order, seesClients }: { order: Order; seesClients: boolean }) {
 
 function ToPay({ order }: { order: Order }) {
   const texts = useMessages().salesPage;
-  const { order_id, state } = order;
-  // The bill of a membership is let go of where the membership is.
+  const language = useLanguage();
+  const { order_id, state, pay_by } = order;
   const callOff = state === 'open' && (
     <ActButton path="/api/v1/desk/sale/drop" input={{ order_id }}>
       {texts.callOff}
     </ActButton>
   );
-  return <TakePayment order={order} onPaid={() => undefined} more={callOff} />;
+  return (
+    <>
+      {pay_by != null && <Note>{texts.payBy(dateText(pay_by, language))}</Note>}
+      <TakePayment order={order} onPaid={() => undefined} more={callOff} />
+      <LetGo order={order} />
+    </>
+  );
+}
+
+/** For the bill of a session. That of a membership is let go of where the membership is. */
+function LetGo({ order }: { order: Order }) {
+  const texts = useMessages().salesPage;
+  const me = useMe();
+  const { order_id, state, session_at, studio_id } = order;
+  const isBill = state === 'awaiting_payment' && session_at != null;
+  if (!isBill || !can(me, 'passes.adjust', studio_id)) {
+    return null;
+  }
+  return (
+    <OpenForm label={texts.letGo} title={texts.letGo}>
+      {(close, cancel) => (
+        <ActForm
+          path="/api/v1/desk/bill/let-go"
+          submit={texts.letGo}
+          read={() => ({ order_id })}
+          onDone={close}
+          more={cancel}
+        >
+          <Note>{texts.letGoWhy}</Note>
+        </ActForm>
+      )}
+    </OpenForm>
+  );
 }
 
 function Payments({ order }: { order: Order }) {

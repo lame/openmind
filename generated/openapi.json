@@ -606,6 +606,17 @@
             "description": "Three letters, such as `USD`.",
             "type": "string"
           },
+          "deposit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Deposit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `deposit`: what is paid when it is booked, and when it is lost."
+          },
           "held_at": {
             "$ref": "#/components/schemas/HeldAt"
           },
@@ -623,6 +634,16 @@
           },
           "paid": {
             "$ref": "#/components/schemas/PaidWhen"
+          },
+          "pay_days": {
+            "description": "For `invoice`: how many days there are to pay the bill.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "people_max": {
             "format": "uint16",
@@ -1297,6 +1318,22 @@
         ],
         "type": "object"
       },
+      "Bill": {
+        "properties": {
+          "by_card": {
+            "description": "Whether it can be paid by card now. Otherwise at the studio.",
+            "type": "boolean"
+          },
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo"
+          }
+        },
+        "required": [
+          "by_card",
+          "order"
+        ],
+        "type": "object"
+      },
       "BillingInterval": {
         "oneOf": [
           {
@@ -1357,6 +1394,20 @@
             "type": "object"
           }
         ]
+      },
+      "Bills": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Bill"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "Board": {
         "properties": {
@@ -6108,6 +6159,42 @@
           }
         ]
       },
+      "Deposit": {
+        "additionalProperties": false,
+        "description": "What is paid when it is booked. Whoever cancels in time gets it back.",
+        "properties": {
+          "amount": {
+            "description": "If the session costs less, that is all there is to pay.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "kept": {
+            "$ref": "#/components/schemas/DepositKept"
+          }
+        },
+        "required": [
+          "amount",
+          "kept"
+        ],
+        "type": "object"
+      },
+      "DepositKept": {
+        "description": "What happens to a deposit when the client cancels late or does not come.",
+        "oneOf": [
+          {
+            "enum": [
+              "late_or_no_show"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "never",
+            "description": "It goes back.",
+            "type": "string"
+          }
+        ]
+      },
       "DeskPayment": {
         "additionalProperties": false,
         "properties": {
@@ -9617,6 +9704,20 @@
           }
         ]
       },
+      "LetBillGo": {
+        "additionalProperties": false,
+        "description": "Lets go of the bill of a private session that nobody paid.",
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object"
+      },
       "LevelNow": {
         "description": "The level that counts for someone today.",
         "properties": {
@@ -11594,6 +11695,18 @@
             "description": "By language. It must have the company's own.",
             "type": "object"
           },
+          "deposit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Deposit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only for `deposit`, and needed there."
+          },
           "held_at": {
             "$ref": "#/components/schemas/HeldAt"
           },
@@ -11605,6 +11718,17 @@
           },
           "paid": {
             "$ref": "#/components/schemas/PaidWhen"
+          },
+          "pay_days": {
+            "default": null,
+            "description": "How many days someone has to pay the bill. Only for `invoice`, and needed there.",
+            "format": "uint16",
+            "maximum": 90,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "people_max": {
             "description": "How many the client can bring, and the client too.",
@@ -11767,6 +11891,13 @@
               "null"
             ]
           },
+          "pay_by": {
+            "description": "The last day to pay a bill.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "payments": {
             "items": {
               "$ref": "#/components/schemas/PaymentInfo"
@@ -11778,6 +11909,13 @@
               "$ref": "#/components/schemas/RefundInfo"
             },
             "type": "array"
+          },
+          "session_at": {
+            "description": "When the private session begins that it is the bill of.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "state": {
             "$ref": "#/components/schemas/OrderState"
@@ -12110,8 +12248,18 @@
             "type": "string"
           },
           {
+            "const": "deposit",
+            "description": "With a pass if there is one, or else a part when it is booked, and the rest once they came.",
+            "type": "string"
+          },
+          {
             "const": "after",
-            "description": "With a pass if there is one, or else at the session.",
+            "description": "With a pass if there is one, or else at the session. Whoever has not paid a day later gets a\nbill for that day.",
+            "type": "string"
+          },
+          {
+            "const": "invoice",
+            "description": "With a pass if there is one, or else by a bill that comes a day after the session, with some\ndays to pay it.",
             "type": "string"
           }
         ]
@@ -12656,6 +12804,16 @@
               "pass",
               "order"
             ],
+            "type": "string"
+          },
+          {
+            "const": "deposit",
+            "description": "The deposit is paid, and the rest comes once they were there.",
+            "type": "string"
+          },
+          {
+            "const": "bill",
+            "description": "There is a bill for it that nobody has paid yet.",
             "type": "string"
           },
           {
@@ -22144,9 +22302,11 @@
                       "summary": "One hour, just for you."
                     }
                   },
+                  "deposit": null,
                   "held_at": "studio",
                   "minutes": 60,
                   "paid": "at_booking",
+                  "pay_days": null,
                   "people_max": 1,
                   "position": 1,
                   "product_id": "prd_00000000010000000000000000",
@@ -22225,9 +22385,11 @@
                       "summary": "One hour, just for you."
                     }
                   },
+                  "deposit": null,
                   "held_at": "studio",
                   "minutes": 60,
                   "paid": "at_booking",
+                  "pay_days": null,
                   "people_max": 1,
                   "position": 1,
                   "product_id": "prd_00000000010000000000000000",
@@ -25992,6 +26154,61 @@
         "summary": "Add a session to a course"
       }
     },
+    "/api/v1/desk/bill/let-go": {
+      "post": {
+        "description": "Nobody has to pay for this private session any more. It is no income. A bill of a membership is let go with `waive_period`.",
+        "operationId": "let_bill_go",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LetBillGo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Let go of a bill"
+      }
+    },
     "/api/v1/desk/book": {
       "post": {
         "description": "Books a place for a client, also shortly after the start. It takes the visit from a pass of theirs. Without one they pay at the desk.",
@@ -26337,7 +26554,7 @@
     },
     "/api/v1/desk/owed": {
       "get": {
-        "description": "The bills of memberships of a studio that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.",
+        "description": "The bills of a studio for memberships and private sessions that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.",
         "operationId": "list_owed",
         "parameters": [
           {
@@ -26372,7 +26589,7 @@
             "description": "A problem"
           }
         },
-        "summary": "What members owe"
+        "summary": "Open bills"
       }
     },
     "/api/v1/desk/products": {
@@ -26798,7 +27015,7 @@
     },
     "/api/v1/desk/use-pass": {
       "post": {
-        "description": "Takes the visit of a booking that is still to be paid from a pass of the client.",
+        "description": "Takes the visit of a booking that is still to be paid from a pass of the client. If there is a bill for it, nobody has to pay that any more, and a deposit goes back.",
         "operationId": "use_pass",
         "parameters": [
           {
@@ -31665,6 +31882,35 @@
         "summary": "Say which link I came from"
       }
     },
+    "/api/v1/me/bills": {
+      "get": {
+        "description": "What the caller still has to pay for private sessions, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
+        "operationId": "list_my_bills",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bills"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My open bills"
+      }
+    },
     "/api/v1/me/bookings": {
       "get": {
         "description": "What the person who asks, or someone they look after, has booked or waits for, and their last visits.",
@@ -32208,7 +32454,7 @@
     },
     "/api/v1/me/memberships/pay": {
       "post": {
-        "description": "Begins to pay what the caller owes for a period of a membership, by card. Go on with it as with a checkout. The page must say that the card is kept, and that the membership is charged to it from now on.",
+        "description": "Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.",
         "operationId": "pay_my_bill",
         "parameters": [
           {
@@ -32258,7 +32504,7 @@
             "description": "A problem"
           }
         },
-        "summary": "Pay a bill of a membership"
+        "summary": "Pay a bill"
       }
     },
     "/api/v1/me/memberships/unfreeze": {

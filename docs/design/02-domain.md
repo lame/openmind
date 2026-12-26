@@ -107,9 +107,9 @@ A merchant in `setup` or `shadow` is quiet: the old system still runs the studio
 pub struct LiveMerchant { id: Id<Merchant>, zone: Zone }
 ```
 
-Needing a `&LiveMerchant`: booking by a client, holds, waitlist moves, no-shows and late-cancel results, billing, every message to a client, every calendar or social write. Sign-in codes and messages to staff are the only mail before that. So a job cannot forget the check: it would not compile. The effect runner checks again when it runs, by `effects.merchant_id`.
+Needing a `&LiveMerchant`: booking by a client, holds, waitlist moves, charging a card, every message to a client, every calendar or social write. Sign-in codes and messages to staff are the only mail before that. So a job cannot forget the check: it would not compile. The effect runner checks again when it runs, by `effects.merchant_id`.
 
-Every journal entry needs a `&KeepsBooks`, which a merchant that is `live` or `paused` has. An entry moves no money, so a pause must not lose one: staff can let a visit pass during it, and another owner's studio still earns the visits of its passes.
+Every journal entry needs a `&KeepsBooks`, which a merchant that is `live` or `paused` has. An entry moves no money, so a pause must not lose one: visits are settled and billed during it, staff can let a visit pass during it, and another owner's studio still earns the visits of its passes.
 
 In `shadow`, staff can sign in, look around, correct set-up and practise in the preview. Sessions move to `finished` by time, but bookings stay `booked` until the next catch-up brings the real outcome from the old system. Clients see "opens on ...".
 

@@ -291,6 +291,8 @@ impl BalancedEntry {
 pub enum SoldAs {
     /// Visits of a pass, or one session.
     Classes,
+    /// The rest of the price of a private session that took place, so it is income at once.
+    Session,
     Courses,
     Memberships,
     Rental,
@@ -306,7 +308,7 @@ impl SoldAs {
     /// Where the money is once it is earned. `None`: selling a gift card earns nothing.
     fn revenue(self) -> Option<Account> {
         match self {
-            Self::Classes => Some(Account::RevenueClasses),
+            Self::Classes | Self::Session => Some(Account::RevenueClasses),
             Self::Courses => Some(Account::RevenueCourses),
             Self::Memberships => Some(Account::RevenueMemberships),
             Self::Rental => Some(Account::RevenueRental),
@@ -327,7 +329,7 @@ impl SoldAs {
             Self::Classes | Self::Courses | Self::Memberships | Self::Rental | Self::Video => {
                 Account::DeferredRevenue
             }
-            Self::Retail | Self::Fee | Self::GiftCard => self.earned(),
+            Self::Session | Self::Retail | Self::Fee | Self::GiftCard => self.earned(),
         }
     }
 }

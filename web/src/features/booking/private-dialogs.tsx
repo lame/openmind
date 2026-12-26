@@ -4,6 +4,7 @@ import type { Schemas } from '../../api/client.ts';
 import { dayText, momentOn, timeText } from '../../domain/days.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import type { Messages } from '../../i18n/messages.ts';
 import { ActForm } from '../../parts/act.tsx';
 import { LongTextField, TextField } from '../../parts/form.tsx';
 import { useInstructors } from '../../parts/instructors.ts';
@@ -122,6 +123,20 @@ const wishOf = ({ option, studio, instructor, place, person }: Acting) => ({
   client_place_id: place,
 });
 
+/** What happens at once, and what when there is no pass. */
+function howPaid({ paid, pay_days }: Acting['option'], texts: Messages['bookingPage']): string {
+  switch (paid) {
+    // Clients cannot pay a deposit while they book yet, so they need a pass.
+    case 'deposit':
+    case 'at_booking':
+      return texts.passOrPay;
+    case 'after':
+      return texts.passOrAfter;
+    case 'invoice':
+      return texts.passOrInvoice(pay_days ?? 1);
+  }
+}
+
 function Book({ startsAt, ...acting }: Acting & { startsAt: string }) {
   const texts = useMessages().bookingPage;
   const { option, onDone } = acting;
@@ -135,8 +150,7 @@ function Book({ startsAt, ...acting }: Acting & { startsAt: string }) {
       }}
     >
       <p>
-        {option.paid === 'after' ? texts.passOrAfter : texts.passOrPay}{' '}
-        {option.uses > 1 && texts.usesVisits(option.uses)}
+        {howPaid(option, texts)} {option.uses > 1 && texts.usesVisits(option.uses)}
       </p>
       <Note>{texts.cancelLater}</Note>
     </ActForm>

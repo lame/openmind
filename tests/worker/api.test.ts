@@ -288,6 +288,7 @@ it("runs every action's example on the platform's database", async () => {
     'keep_my_membership failed: NotFound',
     'resume_billing failed: NotFound',
     'waive_period failed: NotFound',
+    'let_bill_go failed: NotFound',
     'get_booking_rules failed: NotFound',
     'set_booking_rules failed: NotFound',
     'list_free_times failed: NotFound',

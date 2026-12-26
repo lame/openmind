@@ -105,6 +105,7 @@ function word(
     weekday: schedulePage.weekdays,
     way: proposalsPage.ways,
     paid: proposalsPage.paid,
+    kept: proposalsPage.kept,
     held_at: proposalsPage.heldAt,
     new_clients: proposalsPage.newClients,
   };

@@ -332,8 +332,8 @@ impl Command for PayMyBill {
     const FACTS: Facts = Facts {
         name: "pay_my_bill",
         path: "/api/v1/me/memberships/pay",
-        title: "Pay a bill of a membership",
-        description: "Begins to pay what the caller owes for a period of a membership, by card. Go on with it as with a checkout. The page must say that the card is kept, and that the membership is charged to it from now on.",
+        title: "Pay a bill",
+        description: "Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.",
         from: CalledFrom::StudioSites,
         scope: None,
     };
