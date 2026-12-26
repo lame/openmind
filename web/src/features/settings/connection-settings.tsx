@@ -23,12 +23,15 @@ export function ConnectionSettings() {
       <Section title={texts.title}>
         <p>{texts.why}</p>
         <Shown reading={useRead('/api/v1/connections')}>
-          {({ items, return_address }) => (
-            <List>
-              {items.map((info) => (
-                <OneApp key={info.app} info={info} returnAddress={return_address} />
-              ))}
-            </List>
+          {({ items, return_address, is_test }) => (
+            <>
+              {is_test && <p role="note">{texts.isTest}</p>}
+              <List>
+                {items.map((info) => (
+                  <OneApp key={info.app} info={info} returnAddress={return_address} />
+                ))}
+              </List>
+            </>
           )}
         </Shown>
       </Section>
@@ -79,23 +82,39 @@ function WaysIn({ info }: { info: AppInfo }) {
 function State({ info }: { info: AppInfo }) {
   const { connection, registered, provider_name, takes_key } = info;
   const texts = useMessages().connectionsPage;
-  const language = useLanguage();
   if (connection == null) {
     return (
       <Note>{registered || takes_key ? texts.notConnected : texts.needsApp(provider_name)}</Note>
     );
   }
   const { account, last_ok_at, newer_version, trouble } = connection;
-  const isNew = last_ok_at == null && trouble == null;
   return (
     <>
       <Note>{texts.account(account)}</Note>
-      {isNew && <Note>{texts.begins}</Note>}
-      {trouble != null && <p role="status">{texts.trouble[trouble]}</p>}
-      {trouble != null && last_ok_at != null && (
-        <Note>{texts.lastWorked(momentText(last_ok_at, language))}</Note>
-      )}
+      {last_ok_at == null && trouble == null && <Note>{texts.begins}</Note>}
+      {trouble != null && <Trouble app={info.app} trouble={trouble} lastOk={last_ok_at} />}
       {newer_version && <Note>{texts.newer}</Note>}
+    </>
+  );
+}
+
+function Trouble({
+  app,
+  trouble,
+  lastOk,
+}: {
+  app: AppInfo['app'];
+  trouble: Schemas['LinkTrouble'];
+  lastOk: string | null | undefined;
+}) {
+  const texts = useMessages().connectionsPage;
+  const language = useLanguage();
+  const help = trouble === 'refused' ? texts.refusedHelp[app] : null;
+  return (
+    <>
+      <p role="status">{texts.trouble[trouble]}</p>
+      {help != null && <Note>{help}</Note>}
+      {lastOk != null && <Note>{texts.lastWorked(momentText(lastOk, language))}</Note>}
     </>
   );
 }

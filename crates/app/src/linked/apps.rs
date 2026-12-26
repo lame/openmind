@@ -76,6 +76,12 @@ pub trait ConnectedApp: Sync {
         place: &str,
     ) -> Result<Result<Reached, ServiceFault>, DbFault>;
 
+    /// Hears once more what the account knows and we do not, before the key is given back. After a
+    /// fault it is asked again.
+    async fn last_words(&self, _: &Turn<'_>, _: &str) -> Result<Result<(), ServiceFault>, DbFault> {
+        Ok(Ok(()))
+    }
+
     /// Forgets what the account held, because the place is gone or new.
     fn forget(&self, link: &Id<Connection>, repos: &dyn Repos) -> Result<(), DbFault>;
 }

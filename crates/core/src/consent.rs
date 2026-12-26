@@ -49,6 +49,13 @@ pub struct Consent {
     pub at: Timestamp,
 }
 
+impl Consent {
+    /// Whether they gave this answer with their own hands, after that.
+    pub fn is_later_own(&self, at: Timestamp) -> bool {
+        self.at > at && self.evidence.is_their_own()
+    }
+}
+
 /// They said no themselves, so only they can say yes again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TheirOwnNo;

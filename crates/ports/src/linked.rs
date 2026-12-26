@@ -143,8 +143,8 @@ pub struct MemberQuery {
 pub struct Said {
     /// In small letters.
     pub address: String,
-    /// When they came or left.
-    pub at: Timestamp,
+    /// When they came or left. `None` if the list does not know.
+    pub at: Option<Timestamp>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -152,6 +152,20 @@ pub struct MemberPage {
     pub members: Vec<Said>,
     /// Where the next page begins.
     pub next: Option<u32>,
+}
+
+/// How someone stands in the list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seated {
+    On,
+    /// They had left before, and stay out. With the time of that, if it is known.
+    Left(Option<Timestamp>),
+    /// Someone put them away, which is not a no.
+    PutAway,
+    /// Nothing reaches them, such as an address that does not work.
+    NotReached,
+    /// The list itself is no longer there.
+    ListGone,
 }
 
 #[async_trait(?Send)]
@@ -163,11 +177,19 @@ pub trait Audience {
         list: OurAudience<'_>,
         query: MemberQuery,
     ) -> Result<MemberPage, ServiceFault>;
+    /// `None` if they were never there. After a write the list no longer knows when someone left, so
+    /// ask first.
+    async fn find(
+        &self,
+        list: OurAudience<'_>,
+        address: &str,
+    ) -> Result<Option<Seated>, ServiceFault>;
     /// Adds someone, or brings their name up to date. Someone who left stays out, unless they are
     /// back.
-    async fn put(&self, list: OurAudience<'_>, member: &Member) -> Written<Put>;
-    /// Writes down their no. It is fine if they are not there.
-    async fn stop(&self, list: OurAudience<'_>, address: &str) -> Written<()>;
+    async fn put(&self, list: OurAudience<'_>, member: &Member) -> Written<Seated>;
+    /// Writes down their no, and answers when that was by the clock there. It is fine if they are
+    /// not there.
+    async fn stop(&self, list: OurAudience<'_>, address: &str) -> Written<Option<Timestamp>>;
     /// Takes them out without a no, such as an address that is no longer theirs.
     async fn remove(&self, list: OurAudience<'_>, address: &str) -> Written<()>;
 }

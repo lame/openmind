@@ -26,6 +26,7 @@ const office = (info: Schemas['AppInfo']) => ({
   '/api/v1/me': { ...ana, permissions },
   '/api/v1/connections': {
     items: [info],
+    is_test: false,
     return_address: 'https://studio.example/connections/return',
   },
 });
@@ -148,4 +149,10 @@ it('takes a key where the provider has them, without an app of our own', async (
     const input = { app: 'mailchimp', key: '0123-us19' };
     expect(sent.find(({ path }) => path.endsWith('/key'))?.input).toEqual(input);
   });
+});
+
+it('says what a person can do about who was not taken', async () => {
+  const mailchimp = { ...calendar, app: 'mailchimp', name: 'Mailchimp' } as const;
+  open(PAGE, office({ ...mailchimp, connection: { ...connection, trouble: 'refused' } }));
+  expect(await screen.findByText(/only come back through the sign-up form/)).toBeTruthy();
 });

@@ -21,7 +21,7 @@ fn link(row: &dyn Row) -> Result<LinkRow, DbFault> {
             id: row.text("outside_account")?,
             name: row.text("outside_name")?,
         },
-        via: chosen(row, "via").unwrap_or(LinkVia::OwnApp),
+        via: chosen(row, "via").ok(),
         place: row.maybe_text("outside_place")?,
         sealed: row.maybe_text("credentials_sealed")?,
         // A newer program may have written a word that this one does not know. That must not hide
@@ -86,6 +86,7 @@ impl<S: Sql> LinkedRepo for SqlRepos<'_, S> {
             Some(trouble) => as_json(trouble)?,
             None => SqlValue::Null,
         };
+        let via = row.via;
         self.0.run(
             "INSERT INTO connections (connection_id, service, app_version, outside_account, outside_name,
                outside_place, credentials_sealed, via, state, switches_json, last_ok_at,
@@ -94,7 +95,7 @@ impl<S: Sql> LinkedRepo for SqlRepos<'_, S> {
              ON CONFLICT (connection_id) DO UPDATE SET
                app_version = excluded.app_version, outside_name = excluded.outside_name,
                outside_place = excluded.outside_place,
-               credentials_sealed = excluded.credentials_sealed, via = excluded.via, state = excluded.state,
+               credentials_sealed = excluded.credentials_sealed, via = coalesce(?, via), state = excluded.state,
                last_ok_at = excluded.last_ok_at, last_fault_json = excluded.last_fault_json",
             &[
                 row.id.as_str().into(),
@@ -104,11 +105,15 @@ impl<S: Sql> LinkedRepo for SqlRepos<'_, S> {
                 row.account.name.as_str().into(),
                 row.place.as_deref().into(),
                 row.sealed.as_deref().into(),
-                word(&row.via)?,
+                word(&via.unwrap_or(LinkVia::OwnApp))?,
                 word(&row.state)?,
                 maybe_at(row.last_ok_at),
                 trouble,
                 at(now),
+                match &via {
+                    Some(via) => word(via)?,
+                    None => SqlValue::Null,
+                },
             ],
         )?;
         Ok(())

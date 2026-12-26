@@ -23,7 +23,7 @@ use crate::effects::Outside;
 const BETWEEN: SignedDuration = SignedDuration::from_mins(5);
 const NOTHING_CONNECTED: SignedDuration = SignedDuration::from_hours(1);
 /// A turn begins nothing new after this. What it began then still ends before its lease does.
-const TURN: SignedDuration = SignedDuration::from_secs(15);
+pub const TURN: SignedDuration = SignedDuration::from_secs(15);
 /// The next look at what is behind plans it anew.
 const GIVE_UP: SignedDuration = SignedDuration::from_hours(1);
 
@@ -183,7 +183,7 @@ async fn work(
     went
 }
 
-fn turn<'a>(
+pub fn turn<'a>(
     outside: Outside<'a>,
     link: &'a LinkRow,
     (access, until): (&'a Secret, Timestamp),

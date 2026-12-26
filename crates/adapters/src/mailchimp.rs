@@ -6,15 +6,17 @@
 
 use async_trait::async_trait;
 use jiff::{SignedDuration, Timestamp};
+use md5::{Digest, Md5};
+use openmind_core::keys::hex;
 use openmind_core::linked::{MemberState, Registration};
 use openmind_core::secret::Secret;
 use openmind_ports::http::{HeaderText, Method, Request, Url};
 use openmind_ports::linked::{
     AccessKey, AppCode, AppKeys, AppSignIn, Audience, Granted, Member, MemberPage, MemberQuery,
-    OurAudience, OutsideAccount, Put, Renewed, Said,
+    OurAudience, OutsideAccount, Renewed, Said, Seated,
 };
 use openmind_ports::service::{FaultKind, Resend, Service, ServiceFault, Step, Written};
-use serde::de::IgnoredAny;
+use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Serialize};
 
 use crate::client::{Outside, Profile, ServiceClient};
@@ -30,12 +32,14 @@ const WHERE: Step = Step("mailchimp.read_data_center");
 const WHO: Step = Step("mailchimp.read_account");
 const FIND: Step = Step("mailchimp.find_audience");
 const READ: Step = Step("mailchimp.read_members");
+const LOOK: Step = Step("mailchimp.find_member");
 const PUT: Step = Step("mailchimp.put_member");
 const STOP: Step = Step("mailchimp.stop_member");
 const REMOVE: Step = Step("mailchimp.remove_member");
 
 /// How many members come in one answer. Mailchimp gives up to 1000.
 const PAGE: u32 = 500;
+const PAGE_OVERLAP: u32 = 50;
 
 #[derive(Clone, Debug)]
 pub struct Mailchimp(ServiceClient);
@@ -75,10 +79,20 @@ struct Members {
 #[derive(Deserialize)]
 struct Listed {
     email_address: String,
-    last_changed: Option<Timestamp>,
+    #[serde(default)]
+    last_changed: String,
     /// Empty for someone whom nobody asked, such as after an import.
     #[serde(default)]
     timestamp_opt: String,
+}
+
+/// What a change of one member answers.
+#[derive(Default, Deserialize)]
+struct Changed {
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    last_changed: String,
 }
 
 #[derive(Serialize)]
@@ -155,9 +169,16 @@ fn members(list: &str, base: Url) -> Url {
     base.step("lists").step(list).step("members")
 }
 
-/// Their address names a member. Mailchimp takes it in place of its own id.
+/// Mailchimp's own name for a member: the MD5 of the address in small letters. So no address of a
+/// client stands in the address of a request, which ends up in the logs along the way. It protects
+/// nothing.
+fn md5(address: &str) -> String {
+    let digest: [u8; 16] = Md5::digest(address.to_lowercase()).into();
+    hex(&digest)
+}
+
 fn member(list: OurAudience<'_>, address: &str, base: Url) -> Url {
-    members(list.id, base).step(&address.to_lowercase())
+    members(list.id, base).step(&md5(address))
 }
 
 impl Mailchimp {
@@ -198,11 +219,11 @@ impl Mailchimp {
         })
     }
 
-    async fn change(
+    async fn change<T: DeserializeOwned>(
         &self,
         step: Step,
         request: Result<Request, ServiceFault>,
-    ) -> Written<IgnoredAny> {
+    ) -> Written<T> {
         match request {
             Ok(request) => self.0.write(step, request, Resend::SameResult).await,
             Err(fault) => Written::Not(fault),
@@ -261,16 +282,15 @@ impl AppKeys for Mailchimp {
     }
 }
 
-/// When someone came or left. An answer without a time counts as long ago, so it never wins over
-/// what we know.
+/// When someone came or left.
 fn said(listed: &Listed, state: MemberState) -> Said {
     let at = match state {
-        MemberState::On => listed.timestamp_opt.parse().ok(),
-        MemberState::Left => listed.last_changed,
+        MemberState::On => &listed.timestamp_opt,
+        MemberState::Left => &listed.last_changed,
     };
     Said {
         address: listed.email_address.to_lowercase(),
-        at: at.unwrap_or(Timestamp::UNIX_EPOCH),
+        at: at.parse().ok(),
     }
 }
 
@@ -283,19 +303,36 @@ fn asked(query: MemberQuery, url: Url) -> Url {
     let url = url
         .query("status", status)
         .query("fields", fields)
+        // Who drops out while we read moves those behind them forward, so the pages overlap, and what
+        // changes meanwhile comes last.
+        .query("sort_field", "last_changed")
+        .query("sort_dir", "ASC")
         .query("count", &PAGE.to_string())
         .query("offset", &query.from.to_string());
     match query.since {
-        Some(at) => url.query(since, &at.to_string()),
+        // Its own examples have whole seconds.
+        Some(at) => url.query(since, &at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()),
         None => url,
     }
 }
 
-fn fine(written: Written<IgnoredAny>) -> Written<()> {
+fn seated(now: &Changed) -> Seated {
+    match now.status.as_str() {
+        "subscribed" => Seated::On,
+        // Our own write changed the time that stands there.
+        "unsubscribed" => Seated::Left(None),
+        "archived" => Seated::PutAway,
+        // Such as `cleaned`, for an address that emails came back from.
+        _ => Seated::NotReached,
+    }
+}
+
+/// Who is not there need not be taken out.
+fn fine<T: Default>(written: Written<T>) -> Written<T> {
     match written {
-        Written::Done(_) => Written::Done(()),
+        Written::Done(done) => Written::Done(done),
         Written::Maybe(fault) | Written::Not(fault) if fault.kind == FaultKind::NotFound => {
-            Written::Done(())
+            Written::Done(T::default())
         }
         Written::Maybe(fault) => Written::Maybe(fault),
         Written::Not(fault) => Written::Not(fault),
@@ -329,11 +366,30 @@ impl Audience for Mailchimp {
         let members = read.members.into_iter();
         Ok(MemberPage {
             members: members.map(|one| said(&one, query.state)).collect(),
-            next: is_full.then(|| query.from.saturating_add(PAGE)),
+            next: is_full.then(|| query.from.saturating_add(PAGE - PAGE_OVERLAP)),
         })
     }
 
-    async fn put(&self, list: OurAudience<'_>, one: &Member) -> Written<Put> {
+    async fn find(
+        &self,
+        list: OurAudience<'_>,
+        address: &str,
+    ) -> Result<Option<Seated>, ServiceFault> {
+        let to = |base: Url| member(list, address, base).query("fields", "status,last_changed");
+        let ask = request((Method::Get, LOOK), list.access, &to)?;
+        match self.0.read::<Changed>(LOOK, ask).await {
+            Ok(found) => Ok(Some(match seated(&found) {
+                Seated::Left(_) => Seated::Left(found.last_changed.parse().ok()),
+                other @ (Seated::On | Seated::PutAway | Seated::NotReached | Seated::ListGone) => {
+                    other
+                }
+            })),
+            Err(fault) if fault.kind == FaultKind::NotFound => Ok(None),
+            Err(fault) => Err(fault),
+        }
+    }
+
+    async fn put(&self, list: OurAudience<'_>, one: &Member) -> Written<Seated> {
         let sent = Sent {
             email_address: &one.address,
             status_if_new: "subscribed",
@@ -352,17 +408,17 @@ impl Audience for Mailchimp {
             let request = request.json(&sent);
             request.map_err(|_| fault(PUT, FaultKind::ChangedFormat))
         });
-        match self.change(PUT, request).await {
-            Written::Done(_) => Written::Done(Put::Done),
+        match self.change::<Changed>(PUT, request).await {
+            Written::Done(now) => Written::Done(seated(&now)),
             Written::Maybe(fault) | Written::Not(fault) if fault.kind == FaultKind::NotFound => {
-                Written::Done(Put::PlaceGone)
+                Written::Done(Seated::ListGone)
             }
             Written::Maybe(fault) => Written::Maybe(fault),
             Written::Not(fault) => Written::Not(fault),
         }
     }
 
-    async fn stop(&self, list: OurAudience<'_>, address: &str) -> Written<()> {
+    async fn stop(&self, list: OurAudience<'_>, address: &str) -> Written<Option<Timestamp>> {
         let to = |base: Url| member(list, address, base);
         let request = request((Method::Patch, STOP), list.access, &to).and_then(|request| {
             let request = request.json(&Stopped {
@@ -370,12 +426,20 @@ impl Audience for Mailchimp {
             });
             request.map_err(|_| fault(STOP, FaultKind::ChangedFormat))
         });
-        fine(self.change(STOP, request).await)
+        match fine(self.change::<Changed>(STOP, request).await) {
+            Written::Done(now) => Written::Done(now.last_changed.parse().ok()),
+            Written::Maybe(fault) => Written::Maybe(fault),
+            Written::Not(fault) => Written::Not(fault),
+        }
     }
 
     async fn remove(&self, list: OurAudience<'_>, address: &str) -> Written<()> {
         let to = |base: Url| member(list, address, base);
         let request = request((Method::Delete, REMOVE), list.access, &to);
-        fine(self.change(REMOVE, request).await)
+        match fine(self.change::<Option<IgnoredAny>>(REMOVE, request).await) {
+            Written::Done(_) => Written::Done(()),
+            Written::Maybe(fault) => Written::Maybe(fault),
+            Written::Not(fault) => Written::Not(fault),
+        }
     }
 }

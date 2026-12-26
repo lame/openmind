@@ -9,6 +9,8 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use jiff::Timestamp;
+use md5::{Digest, Md5};
+use openmind_core::keys::hex;
 use openmind_ports::ambient::Clock;
 use openmind_ports::http::{Http, Limits, Method, NoAnswer, Request};
 use serde_json::{Value, json};
@@ -51,6 +53,8 @@ pub struct FakeMailchimp {
     /// By account and address.
     people: RefCell<BTreeMap<(String, String), Listed>>,
     without_list: RefCell<BTreeSet<String>>,
+    /// Nobody can take these out by the interface.
+    fixed: RefCell<BTreeSet<String>>,
     is_down: Cell<bool>,
     made: Cell<u32>,
     asked: Cell<u32>,
@@ -68,9 +72,15 @@ fn word<'a>(value: &'a Value, at: &str) -> &'a str {
         .unwrap_or_default()
 }
 
+fn md5(address: &str) -> String {
+    let digest: [u8; 16] = Md5::digest(address.to_lowercase()).into();
+    hex(&digest)
+}
+
 fn shown(one: &Listed) -> Value {
     json!({
         "email_address": one.address,
+        "status": one.status,
         "last_changed": one.changed.to_string(),
         "timestamp_opt": one.opted_in.to_string(),
     })
@@ -85,6 +95,7 @@ impl FakeMailchimp {
             keys: RefCell::default(),
             people: RefCell::default(),
             without_list: RefCell::default(),
+            fixed: RefCell::default(),
             is_down: Cell::default(),
             made: Cell::default(),
             asked: Cell::default(),
@@ -136,6 +147,19 @@ impl FakeMailchimp {
     pub fn deletes_list(&self, account: &str) {
         self.without_list.borrow_mut().insert(account.to_owned());
         self.people.borrow_mut().retain(|(of, _), _| of != account);
+    }
+
+    /// It refuses to take this one out.
+    pub fn keeps(&self, address: &str) {
+        self.fixed.borrow_mut().insert(address.to_owned());
+    }
+
+    /// The studio puts someone away, on Mailchimp's own page.
+    pub fn puts_away(&self, account: &str, address: &str) {
+        let key = (account.to_owned(), address.to_owned());
+        if let Some(one) = self.people.borrow_mut().get_mut(&key) {
+            "archived".clone_into(&mut one.status);
+        }
     }
 
     /// How many requests came.
@@ -213,7 +237,9 @@ impl FakeMailchimp {
         let from: usize = has("offset").parse().map_err(|_| refusal(400, "Bad"))?;
         let since = |name: &str| query.get(name).and_then(|at| at.parse::<Timestamp>().ok());
         let (changed, left) = (since("since_last_changed"), since("unsubscribed_since"));
-        let all = self.list(account).into_iter().filter(|one| {
+        let mut all = self.list(account);
+        all.sort_by_key(|one| one.changed);
+        let all = all.into_iter().filter(|one| {
             one.status == has("status")
                 && changed.is_none_or(|since| one.changed >= since)
                 && left.is_none_or(|since| one.left.is_some_and(|at| at >= since))
@@ -225,8 +251,12 @@ impl FakeMailchimp {
     fn member(&self, (method, key): (Method, (String, String)), sent: &Value) -> Outcome {
         let now = self.clock.now();
         let mut people = self.people.borrow_mut();
-        let known = people.get_mut(&key).filter(|one| one.status != "archived");
+        let known = people.get_mut(&key);
         let missing = || refusal(404, "Resource Not Found");
+        if matches!(method, Method::Patch | Method::Delete) && self.fixed.borrow().contains(&key.1)
+        {
+            return Err(refusal(405, "Method Not Allowed"));
+        }
         match method {
             Method::Delete => {
                 "archived".clone_into(&mut known.ok_or_else(missing)?.status);
@@ -234,12 +264,16 @@ impl FakeMailchimp {
             }
             Method::Patch => {
                 let one = known.ok_or_else(missing)?;
-                word(sent, "/status").clone_into(&mut one.status);
-                (one.changed, one.left) = (now, Some(now));
+                // Mailchimp is asked twice after a lost answer. The first time counts.
+                if one.status != "unsubscribed" {
+                    word(sent, "/status").clone_into(&mut one.status);
+                    (one.changed, one.left) = (now, Some(now));
+                }
                 return Ok(shown(one));
             }
             Method::Put => {}
-            Method::Get | Method::Post => return Err(refusal(405, "Method Not Allowed")),
+            Method::Get => return Ok(shown(known.ok_or_else(missing)?)),
+            Method::Post => return Err(refusal(405, "Method Not Allowed")),
         }
         let address = word(sent, "/email_address");
         // Mailchimp refuses what is surely no address of a person.
@@ -291,7 +325,10 @@ impl FakeMailchimp {
             (Method::Get, ["lists"]) => Ok(json!({ "lists": [] })),
             (Method::Get, ["lists", LIST, "members"]) if has_list => self.page(&account, &query),
             (method, ["lists", LIST, "members", one]) if has_list => {
-                let address = one.replace("%40", "@");
+                let address = word(&sent, "/email_address").to_lowercase();
+                let mut known = self.list(&account).into_iter().map(|one| one.address);
+                let known = known.find(|known| md5(known) == *one);
+                let address = known.unwrap_or(address);
                 self.member((method, (account, address)), &sent)
             }
             _ => Err(refusal(404, "Resource Not Found")),

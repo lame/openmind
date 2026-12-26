@@ -46,7 +46,7 @@ Two kinds, in two places, so neither is ever shown as the other:
 | Of the instance | The id and secret of the app that is registered with a provider, such as `GOOGLE_APP_ID` and `GOOGLE_APP_SECRET` | Variables and secrets (section 22), apart for live and test |
 | Of a studio's account | The keys that a provider gave after "yes" | `connections.credentials_sealed`, sealed with the root key for that row alone. No screen, answer, log or export has them |
 
-The page says that an app has to be registered with Google once, and how. It leads to where both are entered, under Variables and secrets. A test deployment has its own database, so it starts with no connection and can't write in the calendar of the live one. A copy of a live database has another root key: its connections don't open, and count as `needs_sign_in`.
+The page says that an app has to be registered with Google once, and how. It leads to where both are entered, under Variables and secrets. A test deployment has its own database, so it starts with no connection and can't write in the calendar of the live one. If someone connects a real account there by hand, it does write in it, so the page warns. A copy of a live database has another root key: its connections don't open, and count as `needs_sign_in`.
 
 ## What must be registered once
 
@@ -69,7 +69,7 @@ Every app looks the same from outside. What differs stays behind that front, in 
 | Layer | Knows | Holds |
 |---|---|---|
 | Page, commands, sign-in, keys, retries, disconnecting | **No app by name** | `app::linked`, once for all |
-| `ConnectedApp`, the front: `standing`, `take_over`, `make_place`, `catch_up`, `forget` | That there are apps | `app::linked::apps` |
+| `ConnectedApp`, the front: `standing`, `take_over`, `make_place`, `catch_up`, `last_words`, `forget` | That there are apps | `app::linked::apps` |
 | One app | Itself alone | A file under `app/src/linked/apps`, its tables, its port |
 | One provider | Its own addresses and answers | A module in `crates/adapters` with a client of its own |
 
@@ -103,11 +103,16 @@ What the parts do:
 
 - **Which list.** The account's first audience. Mailchimp gives every account one, and most plans no more **[check]**. The right covers the whole account, because Mailchimp knows no single rights.
 - **Who goes there.** People of a company that is live who said yes to news, with name and language. The port asks for the proof (`Agreed`), so there is no way to add someone without it. Nothing else of a client goes there.
-- **A no goes both ways.** Who says no here is unsubscribed there, also if they were on the list before we came. Who unsubscribes there has said no here, for everyone who shares the address. The newest answer of an address counts.
+- **A no goes both ways.** Who says no here is unsubscribed there, also if they came to the list in another way and we never sent them. Who unsubscribes there has said no here: everyone who reads emails at that address, and everyone we sent there for it who has another address by now. The newest answer of an address counts, and an older yes does not come back when the person who said no leaves the studio.
+- **It is their own no.** Staff can't turn it round, also where they noted a yes without knowing of it. Only a later yes by the person's own hands counts more.
 - **A yes goes one way.** Who is only on the list there is left as they are and is not written down here: we have no proof.
-- **Nobody comes back unasked.** Someone new is subscribed. Someone who is there keeps their state, unless they left and said yes again here after that. If they left with their own hand, Mailchimp takes them back only through its own form **[check]**; the page then says that something was not taken.
+- **Nobody comes back unasked.** For someone new to us we ask first how they stand there. Who left keeps that state, unless they said yes again here after it. If they left with their own hand, Mailchimp takes them back only through its own form **[check]**; the page then says so. Who was put away there (archived) before we knew them is brought back, because that is no word of theirs **[check]**. Whom the studio puts away later stays away.
 - An address that is no longer anyone's here is archived there, which is not a no.
-- **How it hears of a no.** It reads who left, page by page, once an hour and always before it sends anything. A webhook would be faster, but needs an address that the internet reaches, and a missed call would be a no that nobody knows of.
+- **How it hears of a no.** It reads who left, page by page, once an hour and always before it sends anything. The pages overlap, the oldest change first, so nobody is passed over while people move about in the list. A webhook would be faster, but needs an address that the internet reaches, and a missed call would be a no that nobody knows of.
+- **Right before each write** it looks again at that one person, because someone may have answered since the turn began. What it is about to send is written down first, so a lost answer is not taken for a sign-up there.
+- **Before a key is forgotten** it reads once more who left, and another account gets nobody until that is done. If the key no longer works, the last ones who left can't be read; the page says to connect again first.
+- One person whom Mailchimp does not take or let go is left alone for six hours, and holds up nobody else.
+- A client's address is never in the address of a request. Mailchimp's own name for a member stands there, a hash.
 - What was sent is in `audience_links`, by address and only for people of the company; how far the list was read in `audience_reads`.
 - **By key.** A pasted API key opens the same account as a visit, with the same id, so one can renew the other. Our requests go only to a data center that looks like one (`us19`), whatever a key or an answer says.
 - Mailchimp has no way to give a right back from outside. The page says where the person ends it.

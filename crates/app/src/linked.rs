@@ -132,6 +132,7 @@ impl Query for ListConnections {
             }
         });
         Ok(Connections {
+            is_test: ask.secrets.is_test,
             items: items.collect(),
             return_address: return_address(ask),
         })
@@ -359,7 +360,7 @@ fn link_for(
         app,
         version,
         account: granted.account.clone(),
-        via,
+        via: Some(via),
         place,
         sealed: Some(sealed),
         state: LinkState::Working,

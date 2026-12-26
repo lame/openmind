@@ -4572,6 +4572,10 @@
       },
       "Connections": {
         "properties": {
+          "is_test": {
+            "description": "This is a deployment for tests. It still writes in the account that is connected here.",
+            "type": "boolean"
+          },
           "items": {
             "description": "Every app there could be.",
             "items": {
@@ -4585,6 +4589,7 @@
           }
         },
         "required": [
+          "is_test",
           "items",
           "return_address"
         ],

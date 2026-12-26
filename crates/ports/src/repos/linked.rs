@@ -17,7 +17,8 @@ pub struct LinkRow {
     /// How we work with it. It stays as it was until a person connects again.
     pub version: u16,
     pub account: OutsideAccount,
-    pub via: LinkVia,
+    /// `None` for a word of a newer program, which stays as it is.
+    pub via: Option<LinkVia>,
     /// What it writes in there, such as a calendar. `None` until it was made.
     pub place: Option<String>,
     /// What opens the account. `None` once it is removed.
@@ -75,7 +76,8 @@ pub struct NewsPerson {
     pub given_name: String,
     pub family_name: String,
     pub locale: Option<Locale>,
-    pub consent: Consent,
+    /// `None` if they never gave an answer.
+    pub consent: Option<Consent>,
 }
 
 /// What we know of an address in the list of a connection.
@@ -83,7 +85,13 @@ pub struct NewsPerson {
 pub struct AudienceLink {
     pub address: String,
     pub state: MemberState,
-    /// Of what was sent. Empty if it was not we who sent it.
+    /// For whom it was sent.
+    pub people: Vec<Id<Person>>,
+    /// The time of the answer here that this stands for. `None` if it is nobody's any more.
+    pub said_at: Option<Timestamp>,
+    /// When they left, by the clock there.
+    pub left_at: Option<Timestamp>,
+    /// Of what was sent. Empty if it was not we who sent it, or if nobody knows whether it arrived.
     pub content_hash: String,
     /// When this content was not taken.
     pub refused_at: Option<Timestamp>,
@@ -102,8 +110,15 @@ pub struct AudienceRead {
 
 /// What the list of a connection holds. Only Mailchimp uses it.
 pub trait AudienceLinkRepo {
-    /// By address.
+    /// Everyone who gave an answer about news, by address.
     fn news_people(&self) -> Result<Vec<NewsPerson>, DbFault>;
+    /// Everyone who gets emails at one of these, also those who never gave an answer.
+    fn people_at(&self, addresses: &[String]) -> Result<Vec<NewsPerson>, DbFault>;
+    fn audience_link(
+        &self,
+        id: &Id<Connection>,
+        address: &str,
+    ) -> Result<Option<AudienceLink>, DbFault>;
     fn in_audience(&self, id: &Id<Connection>) -> Result<Vec<AudienceLink>, DbFault>;
     fn put_in_audience(&self, id: &Id<Connection>, link: &AudienceLink) -> Result<(), DbFault>;
     fn out_of_audience(&self, id: &Id<Connection>, address: &str) -> Result<(), DbFault>;

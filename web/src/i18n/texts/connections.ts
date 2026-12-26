@@ -29,6 +29,10 @@ interface Texts {
   lastWorked: (when: string) => string;
   newer: string;
   trouble: Readonly<Record<Trouble, string>>;
+  /** What a person can do about something that an app did not take. */
+  refusedHelp: Readonly<Partial<Record<App, string>>>;
+  /** In a deployment for tests. */
+  isTest: string;
   needsApp: (provider: string) => string;
   how: string;
   howFor: (provider: string) => string;
@@ -67,7 +71,7 @@ export const connections = both<Texts>(
       google:
         'We stop sending, give back what you allowed us, and then forget the keys. What is there already stays in your account.',
       mailchimp:
-        'We stop sending and forget the key. What is there already stays in your account. To end the right at Mailchimp too, open your account there and look under "Connected sites" or "API keys".',
+        'We read once more who unsubscribed, then forget the key. If Mailchimp asks you to connect again, do that first, or the last ones who unsubscribed there are not known here. What is there already stays in your account. To end the right at Mailchimp too, open your account there and look under "Connected sites" or "API keys".',
     },
     key: 'Use a key',
     keyFor: (app) => `Connect ${app} with a key`,
@@ -93,6 +97,12 @@ export const connections = both<Texts>(
       refused: 'The app did not take some of what we sent. We keep trying.',
       our_fault: 'Something went wrong on our side. Your other apps are not affected.',
     },
+    refusedHelp: {
+      mailchimp:
+        'Someone who once unsubscribed at Mailchimp and agreed again here can only come back through the sign-up form of your audience there.',
+    },
+    isTest:
+      'This is a deployment for tests, but what you connect is real: it writes in that account and takes people out of it. Connect only accounts for tests.',
     needsApp: (provider) =>
       `Before anyone can connect, an app has to be registered with ${provider} once.`,
     how: 'How to register it',
@@ -141,7 +151,7 @@ export const connections = both<Texts>(
       google:
         'Dejamos de enviar, devolvemos el permiso que nos diste y luego olvidamos las claves. Lo que ya está allí se queda en tu cuenta.',
       mailchimp:
-        'Dejamos de enviar y olvidamos la clave. Lo que ya está allí se queda en tu cuenta. Para quitar el permiso también en Mailchimp, abre tu cuenta allí y busca "Connected sites" o "API keys".',
+        'Leemos una vez más quién se dio de baja y luego olvidamos la clave. Si Mailchimp te pide conectar de nuevo, hazlo antes, o aquí no se sabrá de los últimos que se dieron de baja allí. Lo que ya está allí se queda en tu cuenta. Para quitar el permiso también en Mailchimp, abre tu cuenta allí y busca "Connected sites" o "API keys".',
     },
     key: 'Usar una clave',
     keyFor: (app) => `Conectar ${app} con una clave`,
@@ -167,6 +177,12 @@ export const connections = both<Texts>(
       refused: 'La app no aceptó una parte de lo que enviamos. Seguimos intentando.',
       our_fault: 'Algo salió mal de nuestro lado. Tus otras apps siguen igual.',
     },
+    refusedHelp: {
+      mailchimp:
+        'Quien se dio de baja en Mailchimp y volvió a aceptar aquí solo puede volver por el formulario de suscripción de tu audiencia allí.',
+    },
+    isTest:
+      'Este es un despliegue de prueba, pero lo que conectas es real: escribe en esa cuenta y saca a personas de ella. Conecta solo cuentas de prueba.',
     needsApp: (provider) =>
       `Antes de que alguien pueda conectar, hay que registrar una app con ${provider} una vez.`,
     how: 'Cómo registrarla',

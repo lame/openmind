@@ -10,6 +10,8 @@ use crate::sign_in::Token;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Connections {
+    /// This is a deployment for tests. It still writes in the account that is connected here.
+    pub is_test: bool,
     /// Every app there could be.
     pub items: Vec<AppInfo>,
     /// To enter at a provider as the place where people come back.

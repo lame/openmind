@@ -1,5 +1,6 @@
 //! Who is in the list of a studio at Mailchimp, and who left it.
 
+use openmind_contract::consents::SetPersonConsents;
 use openmind_contract::linked::ConnectWithKey;
 use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::id::Person;
@@ -230,6 +231,234 @@ fn a_long_list_is_read_to_its_end() {
     rig.mailchimp.leaves(MINE, "eve@example.com");
     rig.an_hour_later();
     assert_eq!(rig.answer(EVE).unwrap().0, ConsentState::Refused);
+}
+
+impl Rig {
+    fn half_an_hour(&self) {
+        self.clock.pass(SignedDuration::from_mins(30));
+    }
+
+    fn state_of(&self, state: ConsentState, person: u8) -> bool {
+        self.answer(person).is_some_and(|(is, _)| is == state)
+    }
+
+    fn writes(&self, sql: &'static str, values: [&str; 2]) {
+        let done: Result<_, DbFault> = self.classes.office.studio.store.0.transact(|tx| {
+            tx.run(sql, &values.map(Into::into))?;
+            Ok(())
+        });
+        done.unwrap();
+    }
+
+    fn moves(&self, from: &str, to: &str) {
+        let sql = "UPDATE contact_points SET value = ?2 WHERE value = ?1";
+        self.writes(sql, [from, to]);
+    }
+
+    fn goes(&self, person: u8) {
+        let sql = "UPDATE people SET state = ?2 WHERE person_id = ?1";
+        self.writes(sql, [id::<Person>(person).as_str(), "archived"]);
+    }
+
+    fn staff_notes(&self, person: u8, yes: bool) -> Outcome {
+        self.act(&SetPersonConsents {
+            person_id: id(person),
+            marketing_email: yes,
+        })
+    }
+}
+
+/// They came to the list by themselves and never said anything here. Their first word here is no.
+#[test]
+fn a_first_no_here_reaches_who_was_never_sent_there() {
+    let rig = Rig::open();
+    rig.mailchimp.joins(MINE, "flo@example.com");
+    rig.comes(FLO, "flo@example.com");
+    rig.connects(MAILCHIMP);
+    rig.works();
+    rig.an_hour_later();
+    assert_eq!(rig.mailchimp.on(MINE), ["flo@example.com"]);
+    rig.says(FLO, false);
+    rig.works_later();
+    assert_eq!(rig.mailchimp.on(MINE).len(), 0);
+}
+
+#[test]
+fn a_no_here_counts_again_after_they_joined_there_once_more() {
+    let rig = with_eve();
+    rig.half_an_hour();
+    rig.mailchimp.leaves(MINE, "eve@example.com");
+    rig.an_hour_later();
+    rig.half_an_hour();
+    rig.mailchimp.joins(MINE, "eve@example.com");
+    rig.an_hour_later();
+    assert_eq!(rig.mailchimp.on(MINE), ["eve@example.com"]);
+    rig.says(EVE, false);
+    rig.works_later();
+    assert_eq!(rig.mailchimp.on(MINE).len(), 0);
+}
+
+#[test]
+fn a_no_there_goes_with_the_person_to_their_new_address() {
+    let rig = with_eve();
+    rig.half_an_hour();
+    rig.mailchimp.leaves(MINE, "eve@example.com");
+    rig.moves("eve@example.com", "new@example.com");
+    rig.works_later();
+    assert!(rig.state_of(ConsentState::Refused, EVE));
+    assert_eq!(rig.mailchimp.on(MINE).len(), 0);
+}
+
+#[test]
+fn a_no_there_counts_for_who_never_answered_here() {
+    let rig = Rig::open();
+    rig.comes(EVE, "eve@example.com");
+    rig.mailchimp.joins(MINE, "eve@example.com");
+    rig.mailchimp.leaves(MINE, "eve@example.com");
+    rig.half_an_hour();
+    rig.connects(MAILCHIMP);
+    rig.works();
+    assert!(rig.state_of(ConsentState::Refused, EVE));
+    // It is their own no, so nobody else may turn it round.
+    assert!(rig.staff_notes(EVE, true).is_err());
+}
+
+/// They left long before anyone here knew them, so no round tells of it. The answer to the first
+/// write does.
+#[test]
+fn who_left_before_they_were_known_here_does_not_come_back_by_staff() {
+    let rig = with_eve();
+    for address in ["flo@example.com", "gus@example.com"] {
+        rig.mailchimp.joins(MINE, address);
+        rig.mailchimp.leaves(MINE, address);
+    }
+    rig.an_hour_later();
+    rig.an_hour_later();
+    rig.comes(FLO, "flo@example.com");
+    rig.staff_notes(FLO, true).unwrap();
+    rig.comes(43, "gus@example.com");
+    rig.says(43, true);
+    rig.works_later();
+    assert!(rig.state_of(ConsentState::Refused, FLO));
+    // A later yes of their own counts, but Mailchimp takes it only by its own form.
+    assert!(rig.state_of(ConsentState::Granted, 43));
+    assert_eq!(rig.mailchimp.on(MINE), ["eve@example.com"]);
+    rig.works_later();
+    let refused = (LinkState::Working, Some(LinkTrouble::Refused));
+    assert_eq!(rig.how(MAILCHIMP), refused);
+    assert_eq!(rig.mailchimp.on(MINE), ["eve@example.com"]);
+}
+
+#[test]
+fn a_no_there_is_heard_before_another_account_is_connected() {
+    let rig = with_eve();
+    rig.half_an_hour();
+    rig.mailchimp.leaves(MINE, "eve@example.com");
+    let connection_id = rig.state(MAILCHIMP).unwrap().connection_id;
+    rig.mailchimp.is_down(true);
+    rig.act(&DisconnectApp { connection_id }).unwrap();
+    rig.works();
+    rig.mailchimp.is_down(false);
+    rig.connects_as(MAILCHIMP, OTHER, None).unwrap();
+    for _ in 0..4 {
+        rig.works_later();
+    }
+    assert!(rig.state_of(ConsentState::Refused, EVE));
+    assert_eq!(rig.mailchimp.on(OTHER).len(), 0);
+    assert_eq!(rig.how(MAILCHIMP), (LinkState::Working, None));
+    // The other account gets who comes from now on.
+    rig.comes(FLO, "flo@example.com");
+    rig.says(FLO, true);
+    rig.works_later();
+    assert_eq!(rig.mailchimp.on(OTHER), ["flo@example.com"]);
+}
+
+#[test]
+fn one_who_cannot_be_taken_out_holds_up_no_other_no() {
+    let rig = with_eve();
+    rig.comes(FLO, "flo@example.com");
+    rig.says(FLO, true);
+    rig.comes(43, "gus@example.com");
+    rig.says(43, true);
+    rig.works_later();
+    rig.mailchimp.keeps("eve@example.com");
+    rig.mailchimp.keeps("flo@example.com");
+    rig.says(EVE, false);
+    rig.goes(FLO);
+    rig.says(43, false);
+    rig.works_later();
+    let on = ["eve@example.com", "flo@example.com"];
+    assert_eq!(rig.mailchimp.on(MINE), on);
+    let refused = (LinkState::Working, Some(LinkTrouble::Refused));
+    assert_eq!(rig.how(MAILCHIMP), refused);
+}
+
+/// Flo said no after Eve said yes, and they read the same mailbox.
+#[test]
+fn an_older_yes_does_not_undo_a_no_when_that_person_goes() {
+    let rig = with_eve();
+    rig.half_an_hour();
+    rig.comes(FLO, "eve@example.com");
+    rig.says(FLO, false);
+    rig.works_later();
+    assert_eq!(rig.mailchimp.on(MINE).len(), 0);
+    rig.goes(FLO);
+    for _ in 0..3 {
+        rig.works_later();
+    }
+    assert_eq!(rig.mailchimp.on(MINE).len(), 0);
+    // It was we who took the address out, so it is no word of Eve's.
+    rig.an_hour_later();
+    assert!(rig.state_of(ConsentState::Granted, EVE));
+    assert_eq!(rig.how(MAILCHIMP), (LinkState::Working, None));
+}
+
+#[test]
+fn a_lost_answer_does_not_make_a_no_look_old() {
+    let rig = with_eve();
+    rig.comes(FLO, "flo@example.com");
+    rig.says(FLO, true);
+    rig.clock.pass(SignedDuration::from_mins(5));
+    // The two reads arrive, and the look whether Flo is there. What puts Flo there arrives twice, and its answer never.
+    let lost = [
+        Mishap::None,
+        Mishap::None,
+        Mishap::None,
+        Mishap::LoseAnswer,
+        Mishap::LoseAnswer,
+    ];
+    rig.mailchimp.meets(&lost);
+    rig.works();
+    assert_eq!(rig.mailchimp.on(MINE).len(), 2);
+    rig.says(FLO, false);
+    rig.an_hour_later();
+    assert_eq!(rig.mailchimp.on(MINE), ["eve@example.com"]);
+}
+
+/// To put someone away is no word of theirs.
+#[test]
+fn who_was_put_away_there_comes_back_when_they_are_new_here() {
+    let rig = with_eve();
+    rig.mailchimp.joins(MINE, "flo@example.com");
+    rig.mailchimp.puts_away(MINE, "flo@example.com");
+    rig.mailchimp.puts_away(MINE, "eve@example.com");
+    rig.comes(FLO, "flo@example.com");
+    rig.says(FLO, true);
+    rig.works_later();
+    rig.works_later();
+    // Eve was there already, so the studio had its reasons.
+    assert_eq!(rig.mailchimp.on(MINE), ["flo@example.com"]);
+    assert!(rig.state_of(ConsentState::Granted, EVE));
+}
+
+#[test]
+fn a_word_of_a_newer_program_on_whose_app_it_is_stays() {
+    let rig = with_eve();
+    let studio = &rig.classes.office.studio;
+    studio.script("UPDATE connections SET via = 'broker'");
+    rig.an_hour_later();
+    let kept = "SELECT count(*) AS n FROM connections WHERE via = 'broker'";
+    assert_eq!(studio.count(kept), 1);
 }
 
 #[test]

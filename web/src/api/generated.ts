@@ -8614,6 +8614,8 @@ export interface components {
             readonly trouble?: components["schemas"]["LinkTrouble"] | null;
         };
         readonly Connections: {
+            /** @description This is a deployment for tests. It still writes in the account that is connected here. */
+            readonly is_test: boolean;
             /** @description Every app there could be. */
             readonly items: readonly components["schemas"]["AppInfo"][];
             /** @description To enter at a provider as the place where people come back. */
