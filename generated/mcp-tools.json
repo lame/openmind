@@ -1536,6 +1536,213 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
+    "description": "What a merchant earned and spent over some days, and what it has and owes at the end of them. A pass counts as income when it is used, not when it is sold.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "description": "The first day, such as `2027-01-01`.",
+          "type": "string"
+        },
+        "merchant_id": {
+          "default": null,
+          "description": "Whose books. It may be left out when the company has only one merchant.",
+          "pattern": "^mer_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "until": {
+          "description": "The last day. It counts too.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "until"
+      ],
+      "title": "GetMoneyStatement",
+      "type": "object"
+    },
+    "name": "money_statement",
+    "outputSchema": {
+      "properties": {
+        "closed_through": {
+          "description": "The last day of the last closed month.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "costs": {
+          "description": "Whole cents: 1999 is 19.99",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "currency": {
+          "description": "Three letters, such as `USD`. Every amount is in it.",
+          "type": "string"
+        },
+        "earned": {
+          "description": "What was earned and what it cost, over the days asked for.",
+          "items": {
+            "properties": {
+              "account": {
+                "description": "Such as `revenue_classes` or `deferred_revenue`.",
+                "type": "string"
+              },
+              "amount": {
+                "description": "Income and debts are above zero.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "group": {
+                "description": "Where an account stands in a statement.",
+                "oneOf": [
+                  {
+                    "enum": [
+                      "income",
+                      "cost"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "has",
+                    "description": "What the studio has, or is owed.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "owes",
+                    "description": "What it owes, to clients, instructors or the state.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "start",
+                    "description": "What it started with.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "other_merchant_id": {
+                "description": "Another merchant of the franchise, when this is owed by it, or to it when below zero.",
+                "pattern": "^mer_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "account",
+              "group",
+              "amount"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "income": {
+          "description": "Whole cents: 1999 is 19.99",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "merchant_id": {
+          "pattern": "^mer_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "merchant_name": {
+          "type": "string"
+        },
+        "result": {
+          "description": "Income less costs.",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "standing": {
+          "description": "What the studio has and owes at the end of the last day.",
+          "items": {
+            "properties": {
+              "account": {
+                "description": "Such as `revenue_classes` or `deferred_revenue`.",
+                "type": "string"
+              },
+              "amount": {
+                "description": "Income and debts are above zero.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "group": {
+                "description": "Where an account stands in a statement.",
+                "oneOf": [
+                  {
+                    "enum": [
+                      "income",
+                      "cost"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "has",
+                    "description": "What the studio has, or is owed.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "owes",
+                    "description": "What it owes, to clients, instructors or the state.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "start",
+                    "description": "What it started with.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "other_merchant_id": {
+                "description": "Another merchant of the franchise, when this is owed by it, or to it when below zero.",
+                "pattern": "^mer_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "account",
+              "group",
+              "amount"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "merchant_id",
+        "merchant_name",
+        "currency",
+        "earned",
+        "income",
+        "costs",
+        "result",
+        "standing"
+      ],
+      "title": "MoneyStatement",
+      "type": "object"
+    },
+    "title": "Income, costs, and what is owed"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
     "description": "Everyone by family name, those with a tag, or those a search finds by name, email or the end of a phone number.",
     "inputSchema": {
       "additionalProperties": false,

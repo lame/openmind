@@ -1,0 +1,78 @@
+//! The journal: entries that are added and never changed.
+
+use jiff::Timestamp;
+use jiff::civil::Date;
+use openmind_core::books::{BalancedEntry, EntryKind, Line, SourceKind};
+use openmind_core::id::{Id, JournalEntry, Merchant, Person, Studio};
+use openmind_core::merchant::MerchantState;
+use openmind_core::money::Currency;
+use openmind_core::zone::Zone;
+
+use crate::database::DbFault;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MerchantRow {
+    pub id: Id<Merchant>,
+    pub name: String,
+    pub currency: Currency,
+    pub zone: Zone,
+    pub state: MerchantState,
+}
+
+/// What an entry is about, such as one order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Source {
+    pub kind: SourceKind,
+    pub id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EntryRow {
+    pub id: Id<JournalEntry>,
+    pub merchant: Id<Merchant>,
+    pub studio: Option<Id<Studio>>,
+    pub on_day: Date,
+    pub source: Source,
+    /// 1, or more when it was written again after a correction.
+    pub revision: u32,
+    /// The entry it takes back.
+    pub reverses: Option<Id<JournalEntry>>,
+    pub entry: BalancedEntry,
+}
+
+/// The last entry about something.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LastEntry {
+    pub row: EntryRow,
+    pub standing: Standing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Standing {
+    Counts,
+    TakenBack,
+}
+
+pub trait BookRepo {
+    /// The oldest first.
+    fn merchants(&self) -> Result<Vec<MerchantRow>, DbFault>;
+    /// The last day of the last closed month.
+    fn closed_through(&self, merchant: &Id<Merchant>) -> Result<Option<Date>, DbFault>;
+    fn close(
+        &self,
+        merchant: &Id<Merchant>,
+        through: Date,
+        by: &Id<Person>,
+        at: Timestamp,
+    ) -> Result<(), DbFault>;
+    /// Fails if there is one about the same already.
+    fn write(&self, row: &EntryRow, at: Timestamp) -> Result<(), DbFault>;
+    fn last(&self, kind: EntryKind, source: &Source) -> Result<Option<LastEntry>, DbFault>;
+    /// The sum of each account over some days, both included. `None`: from the start.
+    fn totals(
+        &self,
+        merchant: &Id<Merchant>,
+        from: Option<Date>,
+        until: Date,
+    ) -> Result<Vec<Line>, DbFault>;
+}

@@ -1,0 +1,597 @@
+//! A made-up Stripe that keeps its payments in memory, and that can lose requests and answers.
+//!
+//! It does what Stripe's API description says: the same key gives the same answer, also when that
+//! was a failure; a declined card leaves the payment open; what is paid cannot be cancelled. A request that it cannot read, it refuses.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, VecDeque};
+use std::fmt::Display;
+use std::rc::Rc;
+use std::str::FromStr;
+
+use async_trait::async_trait;
+use openmind_ports::ambient::Clock;
+use openmind_ports::http::{Answer, Http, Limits, Method, NoAnswer, Request};
+use serde_json::{Value, json};
+
+use crate::ambient::SetClock;
+use crate::http::{Reply, answer};
+
+/// What goes wrong with one request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mishap {
+    None,
+    /// It never arrives.
+    LoseRequest,
+    /// It is carried out, and we never hear of it.
+    LoseAnswer,
+    /// Stripe itself fails before it does anything.
+    Fail,
+}
+
+/// What each payment costs: 50 for Stripe and 9 for the platform.
+const FEES: [(&str, i64); 2] = [("stripe_fee", 50), ("application_fee", 9)];
+
+pub const GOOD_CARD: &str = "pm_good";
+/// Declined today, and perhaps not tomorrow.
+pub const EMPTY_CARD: &str = "pm_empty";
+pub const STOLEN_CARD: &str = "pm_stolen";
+pub const CAREFUL_BANK: &str = "pm_careful";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Status {
+    NeedsCard,
+    NeedsConfirmation,
+    Paid,
+    Cancelled,
+}
+
+impl Status {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::NeedsCard => "requires_payment_method",
+            Self::NeedsConfirmation => "requires_confirmation",
+            Self::Paid => "succeeded",
+            Self::Cancelled => "canceled",
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Sale {
+    id: String,
+    amount: i64,
+    currency: String,
+    status: Status,
+    created: i64,
+    card: Option<String>,
+    ours: Option<String>,
+    decline: Option<Value>,
+}
+
+impl Sale {
+    fn shown(&self) -> Value {
+        json!({
+            "id": self.id,
+            "object": "payment_intent",
+            "amount": self.amount,
+            "currency": self.currency,
+            "status": self.status.as_str(),
+            "client_secret": format!("{}_secret", self.id),
+            "created": self.created,
+            "last_payment_error": self.decline,
+            "payment_method": self.card,
+            "metadata": metadata("openmind_payment", self.ours.as_deref()),
+        })
+    }
+
+    fn charge(&mut self, card: &str) -> Outcome {
+        let decline = match card {
+            EMPTY_CARD => Some(("card_declined", "insufficient_funds")),
+            STOLEN_CARD => Some(("card_declined", "stolen_card")),
+            CAREFUL_BANK => Some(("authentication_required", "authentication_required")),
+            _ => None,
+        };
+        if let Some((code, decline_code)) = decline {
+            let error = json!({ "code": code, "decline_code": decline_code });
+            self.status = Status::NeedsCard;
+            self.decline = Some(error.clone());
+            return Err(Refusal(402, error));
+        }
+        self.status = Status::Paid;
+        self.decline = None;
+        Ok(self.shown())
+    }
+}
+
+/// A line of the balance.
+#[derive(Debug)]
+struct Line {
+    id: String,
+    created: i64,
+    shown: Value,
+}
+
+#[derive(Debug)]
+struct Card {
+    id: String,
+    customer: Option<String>,
+}
+
+impl Card {
+    fn shown(&self) -> Value {
+        let card = json!({ "brand": "visa", "last4": "4242", "exp_month": 12, "exp_year": 2030 });
+        json!({ "id": self.id, "type": "card", "customer": self.customer, "card": card })
+    }
+}
+
+#[derive(Debug)]
+struct GivenBack {
+    id: String,
+    amount: i64,
+    payment: String,
+    ours: Option<String>,
+}
+
+impl GivenBack {
+    fn shown(&self) -> Value {
+        json!({
+            "id": self.id,
+            "object": "refund",
+            "amount": self.amount,
+            "payment_intent": self.payment,
+            "status": "succeeded",
+            "metadata": metadata("openmind_refund", self.ours.as_deref()),
+        })
+    }
+}
+
+fn metadata(name: &str, ours: Option<&str>) -> Value {
+    ours.map_or_else(|| json!({}), |ours| json!({ name: ours }))
+}
+
+/// The status, and what is under `error`.
+#[derive(Debug)]
+struct Refusal(u16, Value);
+
+type Outcome = Result<Value, Refusal>;
+
+fn refusal(status: u16, code: &str) -> Refusal {
+    Refusal(status, json!({ "code": code }))
+}
+
+fn missing() -> Refusal {
+    refusal(404, "resource_missing")
+}
+
+fn reply(outcome: Outcome) -> Reply {
+    match outcome {
+        Ok(body) => answer(200, &body.to_string()),
+        Err(Refusal(status, error)) => answer(status, &json!({ "error": error }).to_string()),
+    }
+}
+
+/// The names and values of a form, or of the question in an address.
+#[derive(Default)]
+struct Fields(BTreeMap<String, String>);
+
+impl Fields {
+    fn read(text: &str) -> Option<Self> {
+        let pairs = text.split('&').filter(|pair| !pair.is_empty());
+        let read = |pair: &str| {
+            let (name, value) = pair.split_once('=')?;
+            Some((decode(name)?, decode(value)?))
+        };
+        pairs.map(read).collect::<Option<_>>().map(Self)
+    }
+
+    fn get(&self, name: &str) -> Option<String> {
+        self.0.get(name).cloned()
+    }
+
+    /// Stripe refuses a name that it does not know, such as one of an older version.
+    fn only(&self, known: &[&str]) -> Result<(), Refusal> {
+        let strange = self.0.keys().any(|name| !known.contains(&name.as_str()));
+        if strange {
+            return Err(refusal(400, "parameter_unknown"));
+        }
+        Ok(())
+    }
+
+    fn need<T: FromStr>(&self, name: &str) -> Result<T, Refusal> {
+        let value = self.0.get(name).and_then(|value| value.parse().ok());
+        value.ok_or_else(|| refusal(400, "parameter_invalid"))
+    }
+}
+
+fn decode(text: &str) -> Option<String> {
+    let mut bytes = Vec::new();
+    let mut rest = text.chars();
+    while let Some(letter) = rest.next() {
+        if letter == '%' {
+            let high = rest.next()?.to_digit(16)?.checked_mul(16)?;
+            let byte = high.checked_add(rest.next()?.to_digit(16)?)?;
+            bytes.push(u8::try_from(byte).ok()?);
+        } else {
+            bytes.extend(letter.to_string().into_bytes());
+        }
+    }
+    String::from_utf8(bytes).ok()
+}
+
+/// The newest first, two to a page, so that a reader has to turn it.
+fn page(all: Vec<(&str, i64, Value)>, query: &Fields, until: i64) -> Outcome {
+    let within = query.need("created[gte]")?..=until;
+    let after = query.get("starting_after");
+    let newest = all.into_iter().rev();
+    let newest = newest.filter(|(_, created, _)| within.contains(created));
+    let mut rest = newest.skip_while(|(id, ..)| after.as_ref().is_some_and(|after| id != after));
+    if after.is_some() {
+        rest.next();
+    }
+    let page: Vec<_> = rest.by_ref().take(2).map(|(.., shown)| shown).collect();
+    Ok(json!({ "object": "list", "data": page, "has_more": rest.next().is_some() }))
+}
+
+/// The names that a new payment may carry, of those we use.
+const CREATE: &[&str] = &[
+    "amount",
+    "currency",
+    "customer",
+    "payment_method",
+    "setup_future_usage",
+    "allowed_payment_method_types[]",
+    "automatic_payment_methods[enabled]",
+    "metadata[openmind_payment]",
+];
+
+/// The next number in a list, which starts at 0.
+fn numbered(kind: &str, number: impl Display) -> String {
+    format!("{kind}_{number:0>3}")
+}
+
+#[derive(Debug)]
+pub struct FakeStripe {
+    clock: Rc<SetClock>,
+    mishaps: RefCell<VecDeque<Mishap>>,
+    sales: RefCell<Vec<Sale>>,
+    refunds: RefCell<Vec<GivenBack>>,
+    lines: RefCell<Vec<Line>>,
+    customers: RefCell<Vec<String>>,
+    cards: RefCell<Vec<Card>>,
+    answers: RefCell<BTreeMap<String, Answer>>,
+}
+
+impl FakeStripe {
+    /// The first requests meet these mishaps, in order. The rest goes well.
+    pub fn new(clock: Rc<SetClock>, mishaps: impl IntoIterator<Item = Mishap>) -> Self {
+        Self {
+            clock,
+            mishaps: RefCell::new(mishaps.into_iter().collect()),
+            sales: RefCell::default(),
+            refunds: RefCell::default(),
+            lines: RefCell::default(),
+            customers: RefCell::default(),
+            cards: RefCell::default(),
+            answers: RefCell::default(),
+        }
+    }
+
+    /// How many payments took money.
+    pub fn paid(&self) -> usize {
+        self.count(|status| status == Status::Paid)
+    }
+
+    /// How many payments could still take money.
+    pub fn open(&self) -> usize {
+        self.count(|status| matches!(status, Status::NeedsCard | Status::NeedsConfirmation))
+    }
+
+    fn count(&self, wanted: impl Fn(Status) -> bool) -> usize {
+        let sales = self.sales.borrow();
+        sales.iter().filter(|sale| wanted(sale.status)).count()
+    }
+
+    /// The sum of all refunds, in cents.
+    pub fn refunded(&self) -> i64 {
+        self.refunds
+            .borrow()
+            .iter()
+            .map(|refund| refund.amount)
+            .sum()
+    }
+
+    /// The person fills in the form with this card. Whether the card was taken.
+    pub fn fills_in(&self, payment: &str, card: &str) -> bool {
+        self.charge(payment, |_| Some(card.to_owned())).is_ok()
+    }
+
+    /// The person saves a card in the form for that. Its number.
+    pub fn saves_card(&self, customer: &str) -> String {
+        let mut cards = self.cards.borrow_mut();
+        let id = numbered("pm", cards.len());
+        cards.push(Card {
+            id: id.clone(),
+            customer: Some(customer.to_owned()),
+        });
+        id
+    }
+
+    /// The balance goes to the bank, where it arrives on the day of this second.
+    pub fn pays_out(&self, amount: i64, arrives: i64) {
+        let source = json!({ "id": "po_1", "object": "payout", "arrival_date": arrives });
+        self.moves("payout", amount.saturating_neg(), &[], &source);
+    }
+
+    /// The bank of a client takes a payment back, or gives it back above zero.
+    pub fn disputes(&self, payment: &str, amount: i64) {
+        let source = json!({ "id": "du_1", "object": "dispute", "payment_intent": payment });
+        self.moves("adjustment", amount, &[("stripe_fee", 1_500)], &source);
+    }
+
+    /// Stripe begins to do something that we have never heard of.
+    pub fn invents(&self, kind: &str) {
+        self.moves(kind, -1, &[], &Value::Null);
+    }
+
+    fn moves(&self, kind: &str, amount: i64, fees: &[(&str, i64)], source: &Value) {
+        let mut lines = self.lines.borrow_mut();
+        let id = numbered("txn", lines.len());
+        let created = self.clock.now().as_second();
+        let parts = fees.iter();
+        let parts: Vec<_> = parts
+            .map(|(kind, amount)| json!({ "type": kind, "amount": amount }))
+            .collect();
+        let shown = json!({
+            "id": id,
+            "object": "balance_transaction",
+            "amount": amount,
+            "created": created,
+            "currency": "usd",
+            "fee": fees.iter().map(|(_, amount)| amount).sum::<i64>(),
+            "fee_details": parts,
+            "type": kind,
+            "source": source,
+        });
+        lines.push(Line { id, created, shown });
+    }
+
+    fn charge(&self, id: &str, card: impl FnOnce(&Sale) -> Option<String>) -> Outcome {
+        let wrong = || refusal(400, "payment_intent_unexpected_state");
+        let mut paid = 0;
+        let outcome = self.with_sale(id, |sale| {
+            let card = card(sale).ok_or_else(wrong)?;
+            paid = sale.amount;
+            sale.charge(&card)
+        })?;
+        let source = json!({ "id": "ch_1", "object": "charge", "payment_intent": id });
+        self.moves("charge", paid, &FEES, &source);
+        Ok(outcome)
+    }
+
+    /// Someone starts to pay for a thing that has nothing to do with us.
+    pub fn sells_elsewhere(&self) {
+        self.keep(100, "usd".to_owned(), None, None);
+    }
+
+    fn keep(
+        &self,
+        amount: i64,
+        currency: String,
+        card: Option<String>,
+        ours: Option<String>,
+    ) -> Value {
+        let mut sales = self.sales.borrow_mut();
+        let status = match card {
+            Some(_) => Status::NeedsConfirmation,
+            None => Status::NeedsCard,
+        };
+        let sale = Sale {
+            id: numbered("pi", sales.len()),
+            amount,
+            currency,
+            status,
+            created: self.clock.now().as_second(),
+            card,
+            ours,
+            decline: None,
+        };
+        let shown = sale.shown();
+        sales.push(sale);
+        shown
+    }
+
+    fn with_sale(&self, id: &str, act: impl FnOnce(&mut Sale) -> Outcome) -> Outcome {
+        let mut sales = self.sales.borrow_mut();
+        let sale = sales.iter_mut().find(|sale| sale.id == id);
+        act(sale.ok_or_else(missing)?)
+    }
+
+    fn create(&self, form: &Fields) -> Outcome {
+        Ok(self.keep(
+            form.need("amount")?,
+            form.need("currency")?,
+            form.get("payment_method"),
+            form.get("metadata[openmind_payment]"),
+        ))
+    }
+
+    fn confirm(&self, id: &str) -> Outcome {
+        self.charge(id, |sale| {
+            let waits = sale.status == Status::NeedsConfirmation;
+            sale.card.clone().filter(|_| waits)
+        })
+    }
+
+    fn cancel(&self, id: &str) -> Outcome {
+        self.with_sale(id, |sale| match sale.status {
+            Status::NeedsCard | Status::NeedsConfirmation => {
+                sale.status = Status::Cancelled;
+                Ok(sale.shown())
+            }
+            Status::Paid | Status::Cancelled => {
+                Err(refusal(400, "payment_intent_unexpected_state"))
+            }
+        })
+    }
+
+    fn refund(&self, form: &Fields) -> Outcome {
+        let mut refunds = self.refunds.borrow_mut();
+        let refund = GivenBack {
+            id: numbered("re", refunds.len()),
+            amount: form.need("amount")?,
+            payment: form.need("payment_intent")?,
+            ours: form.get("metadata[openmind_refund]"),
+        };
+        let shown = refund.shown();
+        self.moves("refund", refund.amount.saturating_neg(), &[], &shown);
+        refunds.push(refund);
+        Ok(shown)
+    }
+
+    fn look_refund(&self, id: &str) -> Outcome {
+        let refunds = self.refunds.borrow();
+        let found = refunds.iter().find(|refund| refund.id == id);
+        found.map(GivenBack::shown).ok_or_else(missing)
+    }
+
+    fn list_sales(&self, query: &Fields) -> Outcome {
+        let sales = self.sales.borrow();
+        let all = sales.iter();
+        let all = all.map(|sale| (sale.id.as_str(), sale.created, sale.shown()));
+        page(all.collect(), query, query.need("created[lte]")?)
+    }
+
+    fn list_lines(&self, query: &Fields) -> Outcome {
+        let lines = self.lines.borrow();
+        let all = lines.iter();
+        let all = all.map(|line| (line.id.as_str(), line.created, line.shown.clone()));
+        let before: i64 = query.need("created[lt]")?;
+        page(all.collect(), query, before.saturating_sub(1))
+    }
+
+    fn make_customer(&self) -> Value {
+        let mut customers = self.customers.borrow_mut();
+        let id = numbered("cus", customers.len());
+        customers.push(id.clone());
+        json!({ "id": id, "object": "customer" })
+    }
+
+    fn open_card_form(&self, form: &Fields) -> Outcome {
+        let customer: String = form.need("customer")?;
+        let known = self.customers.borrow().contains(&customer);
+        let opened = json!({ "id": "seti_1", "client_secret": "seti_1_secret" });
+        known.then_some(opened).ok_or_else(missing)
+    }
+
+    fn cards_of(&self, customer: &str) -> Value {
+        let cards = self.cards.borrow();
+        let theirs = cards.iter();
+        let theirs = theirs.filter(|card| card.customer.as_deref() == Some(customer));
+        let theirs: Vec<_> = theirs.map(Card::shown).collect();
+        json!({ "object": "list", "data": theirs, "has_more": false })
+    }
+
+    fn with_card(&self, id: &str, act: impl FnOnce(&mut Card) -> Outcome) -> Outcome {
+        let mut cards = self.cards.borrow_mut();
+        let card = cards.iter_mut().find(|card| card.id == id);
+        act(card.ok_or_else(missing)?)
+    }
+
+    fn detach(&self, id: &str) -> Outcome {
+        self.with_card(id, |card| {
+            let whose = card.customer.take();
+            whose.ok_or_else(|| refusal(400, "payment_method_unexpected_state"))?;
+            Ok(card.shown())
+        })
+    }
+
+    fn post(&self, steps: &[&str], form: &Fields) -> Outcome {
+        form.only(match steps {
+            ["payment_intents"] => CREATE,
+            ["payment_intents", _, "confirm"] => &["off_session"],
+            ["refunds"] => &["payment_intent", "amount", "metadata[openmind_refund]"],
+            ["customers"] => &["metadata[openmind_person]"],
+            ["setup_intents"] => &["customer", "usage", "allowed_payment_method_types[]"],
+            _ => &[],
+        })?;
+        match steps {
+            ["payment_intents"] => self.create(form),
+            ["payment_intents", id, "confirm"] => self.confirm(id),
+            ["payment_intents", id, "cancel"] => self.cancel(id),
+            ["refunds"] => self.refund(form),
+            ["customers"] => Ok(self.make_customer()),
+            ["setup_intents"] => self.open_card_form(form),
+            ["payment_methods", id, "detach"] => self.detach(id),
+            _ => Err(missing()),
+        }
+    }
+
+    fn get(&self, steps: &[&str], query: &Fields) -> Outcome {
+        match steps {
+            ["payment_intents"] => self.list_sales(query),
+            ["payment_intents", id] => self.with_sale(id, |sale| Ok(sale.shown())),
+            ["refunds", id] => self.look_refund(id),
+            ["customers", id, "payment_methods"] => Ok(self.cards_of(id)),
+            ["payment_methods", id] => self.with_card(id, |card| Ok(card.shown())),
+            ["balance_transactions"] => self.list_lines(query),
+            _ => Err(missing()),
+        }
+    }
+
+    fn carry_out(&self, request: &Request) -> Outcome {
+        let unreadable = || refusal(400, "unreadable");
+        let address = request.url.as_str();
+        let address = address.strip_prefix("https://api.stripe.com/v1/");
+        let address = address.ok_or_else(missing)?;
+        let (path, query) = address.split_once('?').unwrap_or((address, ""));
+        let steps: Vec<_> = path.split('/').collect();
+        let form = request.body.as_ref().map_or(&[][..], |body| &body.bytes);
+        let form = std::str::from_utf8(form).ok().and_then(Fields::read);
+        let form = form.ok_or_else(unreadable)?;
+        match request.method {
+            Method::Post => self.post(&steps, &form),
+            Method::Get => self.get(&steps, &Fields::read(query).ok_or_else(unreadable)?),
+            Method::Put | Method::Patch | Method::Delete => Err(missing()),
+        }
+    }
+
+    /// Stripe keeps the first answer of a key, and gives it again whatever happened since.
+    fn with_key(&self, request: &Request, mishap: Mishap) -> Reply {
+        let key = request
+            .headers
+            .iter()
+            .find(|(name, _)| *name == "idempotency-key");
+        let key = key.map(|(_, key)| key.reveal().to_owned());
+        let kept = key
+            .as_ref()
+            .and_then(|key| self.answers.borrow().get(key).cloned());
+        if let Some(kept) = kept {
+            return Ok(kept);
+        }
+        let answered = if mishap == Mishap::Fail {
+            reply(Err(refusal(500, "api_error")))
+        } else {
+            reply(self.carry_out(request))
+        };
+        if let (Some(key), Ok(answer)) = (key, &answered) {
+            self.answers.borrow_mut().insert(key, answer.clone());
+        }
+        answered
+    }
+}
+
+#[async_trait(?Send)]
+impl Http for FakeStripe {
+    async fn send(&self, request: &Request, _: Limits) -> Reply {
+        let mishap = self.mishaps.borrow_mut().pop_front();
+        match mishap.unwrap_or(Mishap::None) {
+            Mishap::LoseRequest => Err(NoAnswer::ConnectionLost),
+            Mishap::LoseAnswer => {
+                self.with_key(request, Mishap::LoseAnswer).ok();
+                Err(NoAnswer::ConnectionLost)
+            }
+            mishap @ (Mishap::None | Mishap::Fail) => self.with_key(request, mishap),
+        }
+    }
+}

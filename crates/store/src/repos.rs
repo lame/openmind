@@ -3,6 +3,7 @@
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_ports::effects::EffectRepo;
 use openmind_ports::repos::agents::AgentRepo;
+use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::change_sets::ChangeSetRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
@@ -22,6 +23,7 @@ use openmind_ports::repos::team::TeamRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
 mod agents;
+mod books;
 mod change_sets;
 mod company;
 mod directory;
@@ -82,6 +84,9 @@ struct SqlRepos<'a, S>(&'a S);
 
 impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn agents(&self) -> &dyn AgentRepo {
+        self
+    }
+    fn books(&self) -> &dyn BookRepo {
         self
     }
     fn change_sets(&self) -> &dyn ChangeSetRepo {

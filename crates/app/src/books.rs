@@ -1,0 +1,243 @@
+//! The books: writing what happened to money, the statement, and closing a month.
+
+use jiff::Timestamp;
+use jiff::civil::Date;
+use openmind_contract::books::{CloseMonth, MoneyStatement, StatementLine};
+use openmind_contract::me::Done;
+use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::books::{BalancedEntry, Group, Line, SourceKind, entry_day};
+use openmind_core::id::{Id, Merchant, Studio};
+use openmind_core::merchant::LiveMerchant;
+use openmind_core::money::Cents;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::books::{EntryRow, LastEntry, MerchantRow, Source, Standing};
+use openmind_ports::repos::{DomainEvent, Repos};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::form::Form;
+
+/// Something that happened to money.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Happened<'a> {
+    /// The proof that this merchant runs on Openmind. Before that, its books are elsewhere.
+    pub merchant: &'a LiveMerchant,
+    pub studio: Option<&'a Id<Studio>>,
+    pub at: Timestamp,
+    pub source: Source,
+}
+
+/// Writes an entry, once. Doing it again with the same amounts changes nothing, so a step that
+/// runs twice does no harm. With other amounts it fails: that is a [`correct`]ion.
+pub fn write(
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+    what: &Happened<'_>,
+    entry: Option<BalancedEntry>,
+) -> Result<(), DbFault> {
+    let Some(entry) = entry else {
+        return Ok(());
+    };
+    let revision = match repos.books().last(entry.kind(), &what.source)? {
+        None => 1,
+        Some(LastEntry { row, standing }) => match standing {
+            Standing::Counts if row.entry == entry => return Ok(()),
+            // The database refuses the second one.
+            Standing::Counts => row.revision,
+            Standing::TakenBack => row.revision.saturating_add(1),
+        },
+    };
+    let row = EntryRow {
+        id: ask.new_id()?,
+        merchant: what.merchant.id().clone(),
+        studio: what.studio.cloned(),
+        on_day: open_day(repos, ask, what.merchant, what.merchant.zone().day(what.at))?,
+        source: what.source.clone(),
+        revision,
+        reverses: None,
+        entry,
+    };
+    repos.books().write(&row, ask.now)
+}
+
+/// Takes the last entry about this back and writes the right one. Both are kept, and in a closed
+/// month neither changes what was there.
+pub fn correct(
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+    what: &Happened<'_>,
+    wrong: &EntryRow,
+    right: Option<BalancedEntry>,
+) -> Result<(), DbFault> {
+    let back = EntryRow {
+        id: ask.new_id()?,
+        merchant: wrong.merchant.clone(),
+        studio: wrong.studio.clone(),
+        on_day: open_day(repos, ask, what.merchant, wrong.on_day)?,
+        source: Source {
+            kind: SourceKind::JournalEntry,
+            id: wrong.id.as_str().to_owned(),
+        },
+        revision: 1,
+        reverses: Some(wrong.id.clone()),
+        entry: wrong.entry.reversed(),
+    };
+    repos.books().write(&back, ask.now)?;
+    write(repos, ask, what, right)
+}
+
+/// The day to write something on: its own, or today when that month is closed.
+fn open_day(
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+    merchant: &LiveMerchant,
+    day: Date,
+) -> Result<Date, DbFault> {
+    let closed = repos.books().closed_through(merchant.id())?;
+    Ok(entry_day(day, closed, merchant.zone().day(ask.now)))
+}
+
+/// The merchant that was named, or the only one there is.
+fn merchant(repos: &dyn Repos, named: Option<&Id<Merchant>>) -> Result<MerchantRow, Stop> {
+    let mut all = repos.books().merchants()?;
+    match named {
+        Some(id) => all.retain(|row| row.id == *id),
+        None if all.len() > 1 => {
+            return Err(Refusal::fields(&[("merchant_id", FieldCode::Missing)]).into());
+        }
+        None => {}
+    }
+    let found = all.into_iter().next();
+    found.ok_or_else(|| ProblemCode::NotFound.into())
+}
+
+/// Money is shown and closed for a whole merchant, so a role in one studio is not enough.
+fn for_the_company(permission: Permission) -> Need {
+    Need::Can(permission, Scope::Company)
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetMoneyStatement {
+    /// Whose books. It may be left out when the company has only one merchant.
+    #[serde(default)]
+    pub merchant_id: Option<Id<Merchant>>,
+    /// The first day, such as `2027-01-01`.
+    #[schemars(with = "String")]
+    pub from: Date,
+    /// The last day. It counts too.
+    #[schemars(with = "String")]
+    pub until: Date,
+}
+
+impl Query for GetMoneyStatement {
+    type Answer = MoneyStatement;
+    const FACTS: Facts = Facts {
+        name: "money_statement",
+        path: "/api/v1/money/statement",
+        title: "Income, costs, and what is owed",
+        description: "What a merchant earned and spent over some days, and what it has and owes at the end of them. A pass counts as income when it is used, not when it is sold.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadMoney),
+    };
+
+    fn example() -> Self {
+        Self {
+            merchant_id: None,
+            from: Date::constant(2026, 11, 1),
+            until: Date::constant(2026, 11, 30),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        for_the_company(Permission::MoneyView)
+    }
+
+    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<MoneyStatement, Stop> {
+        let mut form = Form::default();
+        form.check("until", self.from <= self.until);
+        form.finish()?;
+        let merchant = merchant(repos, self.merchant_id.as_ref())?;
+        let books = repos.books();
+        let earned = books.totals(&merchant.id, Some(self.from), self.until)?;
+        let earned = lines(&earned, |group| {
+            matches!(group, Group::Income | Group::Cost)
+        });
+        let standing = books.totals(&merchant.id, None, self.until)?;
+        let standing = lines(&standing, |group| matches!(group, Group::Has | Group::Owes));
+        let income = sum(&earned, Group::Income)?;
+        let costs = sum(&earned, Group::Cost)?;
+        Ok(MoneyStatement {
+            closed_through: books.closed_through(&merchant.id)?,
+            merchant_id: merchant.id,
+            merchant_name: merchant.name,
+            currency: merchant.currency.to_string(),
+            earned,
+            income,
+            costs,
+            result: income.minus(costs).map_err(|_| DbFault::TooLarge)?,
+            standing,
+        })
+    }
+}
+
+fn lines(totals: &[Line], wanted: fn(Group) -> bool) -> Vec<StatementLine> {
+    let wanted = totals.iter().filter(|line| wanted(line.account.group()));
+    let shown = wanted.map(|line| StatementLine {
+        account: line.account.word().to_owned(),
+        group: line.account.group(),
+        amount: line.plain(),
+        other_merchant_id: line.account.other_merchant().cloned(),
+    });
+    shown.collect()
+}
+
+fn sum(lines: &[StatementLine], group: Group) -> Result<Cents, DbFault> {
+    let of_group = lines.iter().filter(|line| line.group == group);
+    Cents::sum(of_group.map(|line| line.amount)).map_err(|_| DbFault::TooLarge)
+}
+
+impl Command for CloseMonth {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "close_month",
+        path: "/api/v1/money/close-month",
+        title: "Close a month",
+        description: "Closes the books up to the last day of a month that is over. Nothing can be written there afterwards: a later correction is dated on the day it is made. It cannot be undone.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            merchant_id: None,
+            through: Date::constant(2026, 11, 30),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        for_the_company(Permission::MoneyEdit)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let merchant = merchant(repos, self.merchant_id.as_ref())?;
+        let closed = repos.books().closed_through(&merchant.id)?;
+        let mut form = Form::default();
+        form.check("through", self.through == self.through.last_of_month());
+        form.check("through", self.through < merchant.zone.day(ask.now));
+        form.check("through", closed.is_none_or(|closed| closed < self.through));
+        form.finish()?;
+        let by = ask.person()?;
+        let books = repos.books();
+        books.close(&merchant.id, self.through, by, ask.now)?;
+        let event = DomainEvent::BooksClosed {
+            merchant: merchant.id,
+            through: self.through,
+        };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(Done {})
+    }
+}

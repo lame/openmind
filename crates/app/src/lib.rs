@@ -5,6 +5,7 @@ pub mod action;
 pub mod actions;
 pub mod agents;
 pub mod before;
+pub mod books;
 pub mod change_sets;
 pub mod company;
 pub mod contacts;

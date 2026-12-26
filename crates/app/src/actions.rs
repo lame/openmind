@@ -4,6 +4,7 @@
 use openmind_contract::agents::{
     AddProgram, AllowAgent, CreateApiKey, EndGrant, GetAccessAsked, RemoveProgram, StopAgents,
 };
+use openmind_contract::books::CloseMonth;
 use openmind_contract::change_sets::{
     ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
 };
@@ -56,6 +57,7 @@ use serde::Serialize;
 
 use crate::action::{Ask, Command, Facts, Query, SessionChange, Stop};
 use crate::agents::{ListGrants, ListPrograms};
+use crate::books::GetMoneyStatement;
 use crate::company::{GetCompany, GetInstance};
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
@@ -180,6 +182,12 @@ fn offer(visitor: &mut impl Visit) {
     visitor.command::<CreateService>();
     visitor.command::<ChangeService>();
     visitor.command::<ArchiveService>();
+    money(visitor);
+}
+
+fn money(visitor: &mut impl Visit) {
+    visitor.query::<GetMoneyStatement>();
+    visitor.command::<CloseMonth>();
 }
 
 fn visit_marketing(visitor: &mut impl Visit) {

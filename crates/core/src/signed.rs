@@ -7,6 +7,8 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
+use crate::secret::Secret;
+
 const MIN_SECRET_BYTES: usize = 32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,6 +65,27 @@ pub fn verify(
         .is_ok_and(|bytes| mac.verify_slice(&bytes).is_ok()))
 }
 
+/// Whether another service signed `message`: HMAC-SHA256, written in hex.
+pub fn signed_by(secret: &Secret, message: &[&[u8]], signature: &str) -> bool {
+    let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(secret.reveal().as_bytes()) else {
+        return false;
+    };
+    for part in message {
+        mac.update(part);
+    }
+    from_hex(signature).is_some_and(|bytes| mac.verify_slice(&bytes).is_ok())
+}
+
+fn from_hex(text: &str) -> Option<Vec<u8>> {
+    let mut digits = text.chars().map(|digit| digit.to_digit(16));
+    let mut bytes = Vec::new();
+    while let Some(high) = digits.next() {
+        let byte = high?.checked_mul(16)?.checked_add(digits.next()??)?;
+        bytes.push(u8::try_from(byte).ok()?);
+    }
+    Some(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,5 +119,16 @@ mod tests {
     fn refuses_a_short_secret_and_a_separator_in_a_part() {
         assert_eq!(sign(b"short", "a", &[]), Err(SignError::WeakSecret));
         assert_eq!(sign(SECRET, "a", &["b|c"]), Err(SignError::SeparatorInPart));
+    }
+
+    /// The second example of RFC 4231.
+    #[test]
+    fn checks_the_signature_of_another_service() {
+        let secret = Secret::new("Jefe".to_owned());
+        let message: [&[u8]; 2] = [b"what do ya want ", b"for nothing?"];
+        let signature = "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843";
+        assert!(signed_by(&secret, &message, signature));
+        assert!(!signed_by(&secret, &message[..1], signature));
+        assert!(!signed_by(&secret, &message, ""));
     }
 }

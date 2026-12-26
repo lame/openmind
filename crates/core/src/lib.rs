@@ -4,6 +4,7 @@
 
 pub mod access;
 pub mod agent;
+pub mod books;
 pub mod busy;
 pub mod clip;
 pub mod contact;
@@ -13,12 +14,18 @@ pub mod keys;
 pub mod level;
 pub mod locale;
 pub mod media;
+pub mod membership;
+pub mod merchant;
 pub mod money;
+pub mod order;
 pub mod outside;
+pub mod pass;
 pub mod passkey;
 pub mod password;
+pub mod payment;
 pub mod picture;
 pub mod posting;
+pub mod product;
 pub mod role;
 pub mod schedule;
 pub mod search;
