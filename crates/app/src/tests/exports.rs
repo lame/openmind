@@ -150,8 +150,50 @@ fn carries(from: &Moving, to: &Moving, parts: &[ImportPart]) {
 fn what_one_takes_along_another_takes_in_and_both_say_the_same() {
     let from = with_addresses(Moving::applied());
     from.moves("Gus pays.");
+    // One class is only on the web.
+    from.office.studio.script(
+        "UPDATE sessions SET capacity = 0, online_capacity = 12 WHERE local_on = '2027-01-13'",
+    );
     let to = with_addresses(Moving::begin_from(ImportSource::Openmind));
     carries(&from, &to, &PARTS);
+}
+
+/// Eve has two passes that begin with their first use, and used one for a class that is over, where
+/// nobody noted whether she came.
+fn begins_with_use(moving: &Moving) {
+    moving.office.studio.script(
+        r#"INSERT INTO products VALUES ('prd_00000000080000000000000000',
+             'mer_00000000010000000000000000', 'pack', '{"en":{"name":"Five"}}',
+             '{"type":"pack","uses":5,"valid":{"starts":"first_use","lasts":{"type":"days","count":30}}}',
+             'none', NULL, NULL, 1, 1, NULL);
+           INSERT INTO entitlements SELECT 'pas_0000000008000000000000000' || n, person_id,
+             'prd_00000000080000000000000000', 'mer_00000000010000000000000000', 'courtesy', NULL, 5, 0,
+             NULL, NULL, 'active', 0 FROM people, (SELECT 0 AS n UNION SELECT 1) WHERE given_name = 'Eve';
+           UPDATE sessions SET state = 'finished', local_on = '2027-01-04' WHERE local_on = '2027-01-06';
+           INSERT INTO entitlement_uses SELECT 'use_00000000080000000000000000',
+             'pas_00000000080000000000000001', booking_id, 1, 'booking', 0, 0, NULL, 0
+             FROM bookings JOIN people USING (person_id) WHERE given_name = 'Eve';"#,
+    );
+}
+
+#[test]
+fn a_pass_that_began_with_its_first_use_has_its_days_and_an_unmarked_visit_is_there() {
+    let from = with_addresses(Moving::applied());
+    begins_with_use(&from);
+    let export = begins(&from.office);
+    let passes = said(&from.office, &export, ImportPart::Passes);
+    let mut days: Vec<_> = passes
+        .iter()
+        .filter(|pass| pass["product"] == "Five")
+        .map(|pass| (pass.get("starts_on"), pass.get("expires_on")))
+        .collect();
+    days.sort();
+    let (first, last) = ("2027-01-04".to_owned(), "2027-02-03".to_owned());
+    assert_eq!(days, [(None, None), (Some(&first), Some(&last))]);
+    let visits = said(&from.office, &export, ImportPart::PastVisits);
+    let unmarked = visits.iter().filter(|visit| visit["day"] == first);
+    let states: Vec<_> = unmarked.map(|visit| visit.get("booking_state")).collect();
+    assert_eq!(states, [None, None]);
 }
 
 #[test]

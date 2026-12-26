@@ -51,7 +51,7 @@ it('saves a list of several pages as one file', async () => {
   await press('Begin');
   await press('Save Clients');
   await screen.findByText('Saved.');
-  expect(saved).toEqual([['people.csv', "\uFEFFperson_id,phone\r\n1,'+13055550100\r\n2,\r\n"]]);
+  expect(saved).toEqual([['people.csv', '\uFEFFperson_id,phone\r\n1,+13055550100\r\n2,\r\n']]);
 });
 
 it('saves an empty list too, so that nobody wonders whether it is missing', async () => {

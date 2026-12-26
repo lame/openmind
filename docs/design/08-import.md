@@ -119,7 +119,7 @@ Until cut-over, one button removes what the import made, with its files, and put
 
 ## Size and pace
 
-A step reads up to 256 KiB of a file, or looks at or brings over up to a few hundred rows, about 50 ms of work. Then it waits as long as that took, and longer the busier the studio is, so the studio stays quick. No step looks at all rows: each finds its next ones by an index. If one row cannot be saved, the step goes through its rows one by one, and that one becomes a problem. Files are sent in parts of 1 MiB and read from R2 in ranges.
+A step reads up to 256 KiB of a file, or looks at or brings over up to a few hundred rows, about 50 ms of work. Then it waits as long as that took, and longer the busier the studio is, so the studio stays quick. No step looks at all rows but the last of each piece of work, which counts them: the others find their next ones by an index. The pages of the export are read in the order of their key, and a test looks at the plan of each query. If one row cannot be saved, the step goes through its rows one by one, and that one becomes a problem. Files are sent in parts of 1 MiB and read from R2 in ranges.
 
 `npm run load:import -- 100000 2000000` brings 100,000 made-up clients and 2 million past visits over, while the other studios of the company get 100 requests a second, a tenth of them bookings. Result of 2026-12-26 on one machine that also sent the requests, in milliseconds:
 
@@ -142,4 +142,14 @@ Whoever may edit the company takes everything along at `/settings/export`, at an
 
 It asks for the second step of the sign-in again, stays open for a day and only for the one who asked, and is written in the log. Every owner sees on the page who took everything along and when. An email that tells them is not built yet. Nothing is prepared on the server: the page asks for 500 rows at a time and makes a new file after 50,000.
 
-Not in the lists, and so not taken in again: roles of staff, prices, rules and forms, saved cards, series of classes (only their single dates), notes, and what a client owes. It is also how a company moves between self-hosted and managed. A platform people can leave is easier to choose.
+Not in the lists, and so not taken in again: roles of staff, prices, rules and forms, saved cards, series of classes (only their single dates), notes, and what a client owes. Of what is in them, this gets lost or changes:
+
+- A class that is in the studio and on the web at once has one number of places, which is both together.
+- Which studio of the merchant a class is in. An import brings everything to one studio.
+- Who pays, when someone pays the membership of another client. The other becomes the payer, and has to save a card.
+- What was paid back. A sale is there with what was paid at first.
+- A client who was put away is an ordinary client again. The same is so when an import finds someone here who was put away, because what they have there would be hidden with them.
+- A pass that begins with its first use has its days once it was used. One that nobody used yet comes without an end, and the report names it so that a person can set one.
+- The day on which a pass was sold, when it came to us with an import itself.
+
+It is also how a company moves between self-hosted and managed. A platform people can leave is easier to choose.

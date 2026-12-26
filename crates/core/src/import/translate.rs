@@ -135,6 +135,14 @@ impl Translated {
     }
 }
 
+/// An empty cell says that a pass never ends. Without the column, nobody said so. Neither does a row
+/// without a first day in a file that has them: that pass begins with its first use, which we cannot
+/// know the length of.
+fn is_end_unsaid(record: &Record, columns: &Columns) -> bool {
+    let is_unbegun = columns.contains_key(&Field::StartsOn) && !record.has(Field::StartsOn);
+    !columns.contains_key(&Field::ExpiresOn) || (is_unbegun && !record.has(Field::ExpiresOn))
+}
+
 /// `None` for a row with nothing in it, such as the last line of many reports.
 pub fn translate(row: &[String], reading: Reading<'_>) -> Option<Translated> {
     let mut record = Record::default();
@@ -164,8 +172,7 @@ pub fn translate(row: &[String], reading: Reading<'_>) -> Option<Translated> {
             field: Field::Amount,
         });
     }
-    // An empty cell says that it never ends. Without the column, nobody said so.
-    if reading.part == ImportPart::Passes && !reading.columns.contains_key(&Field::ExpiresOn) {
+    if reading.part == ImportPart::Passes && is_end_unsaid(&record, reading.columns) {
         troubles.push(Trouble::of(TroubleKind::Assumed, Field::ExpiresOn));
     }
     set_minutes(&mut record);
@@ -555,6 +562,11 @@ mod tests {
         let headers = "Email|Pricing Option|Remaining";
         let found = troubles(ImportPart::Passes, headers, "ana@example.com|10 classes|4");
         assert_eq!(found, [(TroubleKind::Assumed, Field::ExpiresOn)]);
+        // It begins with its first use, and nobody says how long it lasts then.
+        let headers = "Email|Pricing Option|Remaining|Start Date|Expiration Date";
+        let of = |row| troubles(ImportPart::Passes, headers, row);
+        assert_eq!(of("ana@example.com|10 classes|4||"), found);
+        assert_eq!(of("ana@example.com|10 classes|4|1/2/2026|"), []);
     }
 
     #[test]

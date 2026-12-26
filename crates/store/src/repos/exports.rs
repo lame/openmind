@@ -1,15 +1,18 @@
 //! Reads what a studio takes with it. Each list is read in the order of its own key, so a page of a
 //! large one is as quick as of a small one.
 
+use jiff::civil::Date;
 use openmind_core::import::ImportPart;
 use openmind_core::import::columns::Field;
 use openmind_core::import::record::Record;
-use openmind_ports::database::{DbFault, Sql, Table};
+use openmind_core::product::ProductTerms;
+use openmind_ports::database::{DbFault, Row, Sql, Table};
 use openmind_ports::repos::exports::{Era, ExportNote, ExportRepo, ExportedRow, RowsWanted, Shape};
 use std::collections::BTreeMap;
 
 use super::SqlRepos;
-use crate::columns::{at, json, maybe_time, parsed, time};
+use super::passes::lasts;
+use crate::columns::{at, json, maybe_json, maybe_parsed, maybe_time, parsed, time};
 
 /// What a thing with texts in several languages is called in the company's own one.
 macro_rules! name_of {
@@ -74,10 +77,11 @@ GROUP BY person_id HAVING sum(amount_cents) > 0 ORDER BY person_id LIMIT ?4";
 const GIFT_CARDS: &str = "
 SELECT gift_card_id AS key, NULL AS at, json_object('gift_code', code_sealed,
   'amount', CAST(amount_cents AS TEXT), 'expires_on', last_day) AS record
-FROM gift_cards WHERE gift_card_id > ?3 AND merchant_id = ?1 AND state = 'active'
+FROM gift_cards WHERE gift_card_id > ?3 AND +merchant_id = ?1 AND state = 'active'
   AND (last_day IS NULL OR last_day >= ?2)
 ORDER BY gift_card_id LIMIT ?4";
 
+/// One that began with its first use gets its days from [`say_first_use`].
 /// One that is used up comes along while a booking to come still holds a visit of it.
 const PASSES: &str = concat!(
     "SELECT entitlement_id AS key, e.created_at AS at, json_object(
@@ -94,9 +98,13 @@ const PASSES: &str = concat!(
   'expires_on', expires_on,
   'value_left', CAST(value_cents - (SELECT coalesce(sum(value_cents), 0) FROM entitlement_uses
     WHERE entitlement_id = e.entitlement_id) AS TEXT)
-) AS record
-FROM entitlements AS e JOIN products AS p USING (product_id)
-WHERE entitlement_id > ?3 AND e.merchant_id = ?1 AND source <> 'membership'
+) AS record,
+  iif(starts_on IS NULL, p.terms_json, NULL) AS terms_json,
+  (SELECT min(local_on) FROM bookings JOIN sessions USING (session_id)
+    WHERE starts_on IS NULL AND booking_id IN (SELECT booking_id FROM entitlement_uses
+      WHERE entitlement_id = e.entitlement_id GROUP BY booking_id HAVING sum(uses) > 0)) AS first_used
+FROM entitlements AS e CROSS JOIN products AS p USING (product_id)
+WHERE entitlement_id > ?3 AND +e.merchant_id = ?1 AND source <> 'membership'
   AND state IN ('active', 'paused') AND (expires_on IS NULL OR expires_on >= ?2)
   AND (uses_granted IS NULL
     OR uses_granted > (SELECT coalesce(sum(uses), 0) FROM entitlement_uses
@@ -133,8 +141,8 @@ const MEMBERSHIPS: &str = concat!(
   'frozen_until', (SELECT max(until_on) FROM membership_freezes
     WHERE membership_id = m.membership_id AND state = 'running')
 ) AS record
-FROM memberships AS m JOIN products AS p USING (product_id)
-WHERE membership_id > ?3 AND m.merchant_id = ?1 AND state IN ('active', 'frozen', 'past_due', 'ending')
+FROM memberships AS m CROSS JOIN products AS p USING (product_id)
+WHERE membership_id > ?3 AND +m.merchant_id = ?1 AND state IN ('active', 'frozen', 'past_due', 'ending')
 ORDER BY membership_id LIMIT ?4"
 );
 
@@ -151,11 +159,11 @@ const SESSIONS: &str = concat!(
     lead_of_session!(),
     ",
   'room', (SELECT name FROM rooms WHERE room_id = s.room_id),
-  'capacity', CAST(capacity AS TEXT)
+  'capacity', CAST(capacity + online_capacity AS TEXT)
 ) AS record
-FROM sessions AS s JOIN services AS v USING (service_id)
-WHERE session_id > ?3 AND state = 'open' AND appointment_option_id IS NULL AND local_on >= ?2
-  AND studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
+FROM sessions AS s CROSS JOIN services AS v USING (service_id)
+WHERE session_id > ?3 AND +state = 'open' AND appointment_option_id IS NULL AND local_on >= ?2
+  AND +studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
 ORDER BY session_id LIMIT ?4"
 );
 
@@ -177,10 +185,10 @@ const BOOKINGS: &str = concat!(
     WHERE o.session_id = b.session_id AND o.state IN ('waitlisted', 'offered')
       AND coalesce(o.waitlist_order, 0) <= coalesce(b.waitlist_order, 0)) AS TEXT))
 ) AS record
-FROM bookings AS b JOIN sessions AS s USING (session_id) JOIN services AS v USING (service_id)
+FROM bookings AS b CROSS JOIN sessions AS s USING (session_id) CROSS JOIN services AS v USING (service_id)
 WHERE booking_id > ?3 AND b.state IN ('booked', 'waitlisted', 'offered') AND s.state = 'open'
   AND appointment_option_id IS NULL AND local_on >= ?2
-  AND studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
+  AND +studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
 ORDER BY booking_id LIMIT ?4"
 );
 
@@ -202,13 +210,14 @@ const APPOINTMENTS: &str = concat!(
     ",
   'booking_state', 'booked'
 ) AS record
-FROM bookings AS b JOIN sessions AS s USING (session_id)
-  JOIN appointment_options AS a USING (appointment_option_id)
+FROM bookings AS b CROSS JOIN sessions AS s USING (session_id)
+  CROSS JOIN appointment_options AS a USING (appointment_option_id)
 WHERE booking_id > ?3 AND b.state = 'booked' AND s.state = 'open' AND local_on >= ?2
-  AND studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
+  AND +studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
 ORDER BY booking_id LIMIT ?4"
 );
 
+/// Someone booked a class that is over, and nobody noted whether they came: that is said by nothing.
 const VISITS_HERE: &str = concat!(
     "SELECT booking_id AS key, NULL AS at, json_object(
   'person_id', person_id,
@@ -222,11 +231,12 @@ const VISITS_HERE: &str = concat!(
   'staff', ",
     lead_of_session!(),
     ",
-  'booking_state', b.state
+  'booking_state', nullif(b.state, 'booked')
 ) AS record
-FROM bookings AS b JOIN sessions AS s USING (session_id) JOIN services AS v USING (service_id)
-WHERE booking_id > ?3 AND b.state IN ('attended', 'no_show', 'late_cancelled') AND local_on <= ?2
-  AND studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
+FROM bookings AS b CROSS JOIN sessions AS s USING (session_id) CROSS JOIN services AS v USING (service_id)
+WHERE booking_id > ?3 AND local_on <= ?2
+  AND (b.state IN ('attended', 'no_show', 'late_cancelled') OR (b.state = 'booked' AND s.state = 'finished'))
+  AND +studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
 ORDER BY booking_id LIMIT ?4"
 );
 
@@ -256,7 +266,7 @@ const SALES_HERE: &str = concat!(
   'paid_with', (SELECT group_concat(DISTINCT tender) FROM payments
     WHERE order_id = o.order_id AND state = 'succeeded')
 ) AS record
-FROM order_lines AS l JOIN orders AS o USING (order_id) JOIN products AS p USING (product_id)
+FROM order_lines AS l CROSS JOIN orders AS o USING (order_id) CROSS JOIN products AS p USING (product_id)
 WHERE order_line_id > ?3 AND o.merchant_id = ?1 AND paid_at IS NOT NULL AND ?2 <> ''
   AND o.state IN ('paid', 'part_refunded', 'refunded') AND coalesce(for_person_id, buyer_id) IS NOT NULL
 ORDER BY order_line_id LIMIT ?4"
@@ -276,6 +286,8 @@ WHERE (import_id, outside_id) > (coalesce(?3 ->> 0, ''), coalesce(?3 ->> 1, ''))
   AND import_id IN (SELECT import_id FROM imports WHERE merchant_id = ?1)
 ORDER BY import_id, outside_id LIMIT ?4";
 
+// `CROSS JOIN` and `+` above keep the order of the key. Otherwise all is read and sorted for every page.
+
 /// `None`: nothing of that kind is kept there. Saved cards belong to Stripe, which gives them out
 /// itself.
 fn sql(part: ImportPart, era: Era) -> Option<&'static str> {
@@ -294,6 +306,19 @@ fn sql(part: ImportPart, era: Era) -> Option<&'static str> {
         (ImportPart::PastVisits, Era::Here) => Some(VISITS_HERE),
         (ImportPart::PastSales, Era::Here) => Some(SALES_HERE),
     }
+}
+
+/// A pass that began with its first use has days now, which its row does not keep.
+fn say_first_use(row: &dyn Row, record: &mut Record) -> Result<(), DbFault> {
+    let terms: Option<ProductTerms> = maybe_json(row, "terms_json")?;
+    let first: Option<Date> = maybe_parsed(row, "first_used")?;
+    if let Some((terms, first)) = terms.zip(first) {
+        record.set(Field::StartsOn, first.to_string());
+        if let Some(last) = lasts(&terms).last_day(first) {
+            record.set(Field::ExpiresOn, last.to_string());
+        }
+    }
+    Ok(())
 }
 
 impl<S: Sql> SqlRepos<'_, S> {
@@ -349,6 +374,9 @@ impl<S: Sql> ExportRepo for SqlRepos<'_, S> {
             for (field, value) in said.filter_map(|(field, value)| Some((field, value?))) {
                 record.set(field, value);
             }
+            if wanted.part == ImportPart::Passes {
+                say_first_use(row, &mut record)?;
+            }
             Ok(ExportedRow {
                 key: row.text("key")?,
                 record,
@@ -379,5 +407,43 @@ impl<S: Sql> ExportRepo for SqlRepos<'_, S> {
         let page = self.0.page(&table, after, most);
         let page = page.or_else(|_| self.0.page(&table, after, 1))?;
         Ok(page.map(|page| (page.rows, page.last)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openmind_ports::database::Database as _;
+    use openmind_testkit::sqlite::Sqlite;
+
+    /// Otherwise the last page of a large studio takes as long as the first, and each reads it all.
+    #[test]
+    fn no_list_is_sorted_for_each_page() {
+        let database = Sqlite::new().unwrap();
+        crate::migrations::migrate(
+            &database,
+            crate::migrations::ALL,
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        let lists = ImportPart::ALL.into_iter();
+        let lists = lists.flat_map(|part| [Era::Here, Era::Before].map(|era| (part, era)));
+        for (part, era) in lists {
+            let Some(sql) = sql(part, era) else { continue };
+            let asks: &'static str =
+                Box::leak(format!("EXPLAIN QUERY PLAN {sql}").into_boxed_str());
+            let values = ["m", "2027-01-05", "[]", "1"].map(Into::into);
+            let step = |row: &dyn Row| Ok((row.int("parent")?, row.text("detail")?));
+            let steps: Result<Vec<(i64, String)>, DbFault> =
+                database.look(|tx| tx.rows(asks, &values, step));
+            // What belongs to another step sorts only what one row has, such as its addresses.
+            let steps = steps
+                .unwrap()
+                .into_iter()
+                .filter(|(parent, _)| *parent == 0);
+            for (_, step) in steps {
+                assert!(!step.contains("TEMP B-TREE"), "{part:?}: {step}");
+            }
+        }
     }
 }

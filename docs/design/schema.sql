@@ -2376,7 +2376,7 @@ CREATE INDEX import_rows_who ON import_rows (import_id, part, who)
   WHERE who IS NOT NULL AND part NOT IN ('past_visits', 'past_sales');
 CREATE INDEX import_rows_ours ON import_rows (our_id) WHERE our_id IS NOT NULL;
 CREATE INDEX import_rows_troubled ON import_rows (import_id, part, outside_id) WHERE troubles_json <> '[]';
-CREATE INDEX import_rows_unsaid ON import_rows (import_id, part) WHERE verdict = 'problem' AND troubles_json = '[]';
+CREATE INDEX import_rows_round ON import_rows (import_id, part, round);
 
 -- What the names of the old system stand for. A person decides each.
 CREATE TABLE import_names (
