@@ -252,6 +252,8 @@ pub trait Payments {
     /// The answer says what is true now: cancelled, or paid just before.
     async fn cancel(&self, payment: &ProviderPayment) -> Written<PaymentSeen>;
     async fn refund(&self, ask: &RefundAsk) -> Written<RefundSeen>;
+    /// All refunds of a payment, also those that someone made at the provider itself.
+    async fn refunds_of(&self, payment: &ProviderPayment) -> Result<Vec<RefundSeen>, ServiceFault>;
     async fn look_refund(&self, refund: &ProviderRefund) -> Result<RefundSeen, ServiceFault>;
     /// Makes the person known, by our number only. A second one for the same person does no harm.
     async fn customer(&self, person: &Id<Person>) -> Written<ProviderCustomer>;

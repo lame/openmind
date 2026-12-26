@@ -66,7 +66,7 @@ fn cart(lines: Vec<SaleLine>) -> StartSale {
     }
 }
 
-fn back(order: &OrderInfo, place: usize, amount: i64) -> RefundOrder {
+pub fn back(order: &OrderInfo, place: usize, amount: i64) -> RefundOrder {
     RefundOrder {
         order_id: order.order_id.clone(),
         order_line_id: Some(order.lines[place].order_line_id.clone()),

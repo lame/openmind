@@ -187,9 +187,13 @@ pub fn ask_again(state: PaymentState, asked: u32, now: Timestamp) -> Option<Time
         | PaymentState::Failed
         | PaymentState::Cancelled => 10,
     };
+    Some(later(first, asked, now))
+}
+
+fn later(first: i64, asked: u32, now: Timestamp) -> Timestamp {
     let times = 1_i64.checked_shl(asked.min(9)).unwrap_or(1);
     let wait = first.saturating_mul(times).min(3_600);
-    Some(after(now, SignedDuration::from_secs(wait)))
+    after(now, SignedDuration::from_secs(wait))
 }
 
 /// Why no money came.
@@ -238,6 +242,15 @@ impl RefundState {
             (Self::Failed, _) | (Self::Succeeded, RefundEvent::AnswerLost) => Err(NotAllowed),
             (_, RefundEvent::Succeeded) => Ok(Self::Succeeded),
             (_, RefundEvent::Failed) => Ok(Self::Failed),
+        }
+    }
+
+    /// When to ask again, in the same way as for a payment. A bank may take days.
+    pub fn ask_again(self, asked: u32, now: Timestamp) -> Option<Timestamp> {
+        match self {
+            Self::Starting | Self::Uncertain => Some(later(10, asked, now)),
+            Self::Processing => Some(later(120, asked, now)),
+            Self::Succeeded | Self::Failed => None,
         }
     }
 

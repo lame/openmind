@@ -162,11 +162,15 @@ fn an_order_meets_every_event() {
         (OrderEvent::GivenUp, [void, void, None, None, None, None]),
         (
             OrderEvent::RefundedInPart,
-            [None, None, part, part, None, None],
+            [None, None, part, part, part, None],
         ),
         (
             OrderEvent::RefundedInFull,
             [None, None, full, full, None, None],
+        ),
+        (
+            OrderEvent::NothingRefunded,
+            [None, None, None, paid, paid, None],
         ),
     ] {
         assert_eq!(row(event), expected, "{event:?}");

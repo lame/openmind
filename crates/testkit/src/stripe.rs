@@ -3,7 +3,7 @@
 //! It does what Stripe's API description says: the same key gives the same answer, also when that
 //! was a failure; a declined card leaves the payment open; what is paid cannot be cancelled. A request that it cannot read, it refuses.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::fmt::Display;
 use std::rc::Rc;
@@ -136,6 +136,7 @@ struct GivenBack {
     amount: i64,
     payment: String,
     ours: Option<String>,
+    status: &'static str,
 }
 
 impl GivenBack {
@@ -145,7 +146,7 @@ impl GivenBack {
             "object": "refund",
             "amount": self.amount,
             "payment_intent": self.payment,
-            "status": "succeeded",
+            "status": self.status,
             "metadata": metadata("openmind_refund", self.ours.as_deref()),
         })
     }
@@ -272,6 +273,8 @@ pub struct FakeStripe {
     /// What the key has no right to.
     closed: RefCell<Vec<String>>,
     webhooks: RefCell<Vec<String>>,
+    slow_refunds: Cell<bool>,
+    no_refunds: Cell<bool>,
 }
 
 impl FakeStripe {
@@ -288,7 +291,31 @@ impl FakeStripe {
             answers: RefCell::default(),
             closed: RefCell::default(),
             webhooks: RefCell::default(),
+            slow_refunds: Cell::default(),
+            no_refunds: Cell::default(),
         }
+    }
+
+    /// From now on a refund only begins, and [`FakeStripe::settles`] ends it.
+    pub fn takes_time(&self) {
+        self.slow_refunds.set(true);
+    }
+
+    /// Such as when the balance is too low.
+    pub fn refuses_refunds(&self, refuses: bool) {
+        self.no_refunds.set(refuses);
+    }
+
+    /// The bank says what became of every refund so far.
+    pub fn settles(&self, status: &'static str) {
+        for refund in self.refunds.borrow_mut().iter_mut() {
+            refund.status = status;
+        }
+    }
+
+    /// It is a day later, so Stripe no longer knows what it was asked before.
+    pub fn forgets(&self) {
+        self.answers.borrow_mut().clear();
     }
 
     /// The next requests meet these mishaps, in place of what was to come.
@@ -313,8 +340,16 @@ impl FakeStripe {
 
     /// The header and the body of what Stripe tells about a payment, to the last webhook.
     pub fn tells(&self, payment: &str) -> (String, String) {
-        let object = json!({ "id": payment });
-        let news = json!({ "type": "payment_intent.succeeded", "data": { "object": object } });
+        self.signs("payment_intent.succeeded", &json!({ "id": payment }))
+    }
+
+    /// The same, when something about its refunds changed.
+    pub fn tells_of_refund(&self, payment: &str) -> (String, String) {
+        self.signs("refund.failed", &json!({ "payment_intent": payment }))
+    }
+
+    fn signs(&self, kind: &str, object: &Value) -> (String, String) {
+        let news = json!({ "type": kind, "data": { "object": object } });
         let (sent, body) = (self.clock.now().as_second().to_string(), news.to_string());
         let secret = Secret::new(webhook_secret(self.webhooks.borrow().len()));
         let message = [sent.as_bytes(), b".", body.as_bytes()];
@@ -349,11 +384,12 @@ impl FakeStripe {
         sales.iter().filter(|sale| wanted(sale.status)).count()
     }
 
-    /// The sum of all refunds, in cents.
+    /// The sum of all refunds that did not fail, in cents.
     pub fn refunded(&self) -> i64 {
         self.refunds
             .borrow()
             .iter()
+            .filter(|refund| refund.status != "failed")
             .map(|refund| refund.amount)
             .sum()
     }
@@ -493,12 +529,20 @@ impl FakeStripe {
     }
 
     fn refund(&self, form: &Fields) -> Outcome {
+        if self.no_refunds.get() {
+            return Err(refusal(400, "insufficient_funds"));
+        }
         let mut refunds = self.refunds.borrow_mut();
         let refund = GivenBack {
             id: numbered("re", refunds.len()),
             amount: form.need("amount")?,
             payment: form.need("payment_intent")?,
             ours: form.get("metadata[openmind_refund]"),
+            status: if self.slow_refunds.get() {
+                "pending"
+            } else {
+                "succeeded"
+            },
         };
         let shown = refund.shown();
         self.moves("refund", refund.amount.saturating_neg(), &[], &shown);
@@ -510,6 +554,14 @@ impl FakeStripe {
         let refunds = self.refunds.borrow();
         let found = refunds.iter().find(|refund| refund.id == id);
         found.map(GivenBack::shown).ok_or_else(missing)
+    }
+
+    fn list_refunds(&self, query: &Fields) -> Outcome {
+        let payment: String = query.need("payment_intent")?;
+        let refunds = self.refunds.borrow();
+        let all = refunds.iter().filter(|refund| refund.payment == payment);
+        let all: Vec<_> = all.map(GivenBack::shown).collect();
+        Ok(json!({ "object": "list", "data": all, "has_more": false }))
     }
 
     fn list_sales(&self, query: &Fields) -> Outcome {
@@ -595,6 +647,7 @@ impl FakeStripe {
             }
             ["payment_intents"] => self.list_sales(query),
             ["payment_intents", id] => self.with_sale(id, |sale| Ok(sale.shown())),
+            ["refunds"] => self.list_refunds(query),
             ["refunds", id] => self.look_refund(id),
             ["customers", id, "payment_methods"] => Ok(self.cards_of(id)),
             ["payment_methods", id] => self.with_card(id, |card| Ok(card.shown())),
@@ -624,7 +677,8 @@ impl FakeStripe {
         }
     }
 
-    /// Stripe keeps the first answer of a key, and gives it again whatever happened since.
+    /// Stripe keeps the first answer of a key, and gives it again whatever happened since. A key
+    /// without the right to ask is turned away before that.
     fn with_key(&self, request: &Request, mishap: Mishap) -> Reply {
         let key = request
             .headers
@@ -642,7 +696,9 @@ impl FakeStripe {
         } else {
             reply(self.carry_out(request))
         };
-        if let (Some(key), Ok(answer)) = (key, &answered) {
+        if let (Some(key), Ok(answer)) = (key, &answered)
+            && answer.status != 403
+        {
             self.answers.borrow_mut().insert(key, answer.clone());
         }
         answered

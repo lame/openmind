@@ -85,8 +85,9 @@ Each is an enum with one function, `next(state, event) -> Result<State, NotAllow
 | attended | check-in undone within 24 h | booked |
 | any live state | the studio cancels the class | cancelled, and the use is returned |
 
-**Order**: open → awaiting_payment → paid → part_refunded → refunded; open or awaiting_payment → void.
+**Order**: open → awaiting_payment → paid → part_refunded → refunded; open or awaiting_payment → void. When a refund does not arrive, part_refunded and refunded → paid, or refunded → part_refunded.
 **Payment**: starting → needs_client → processing → succeeded or failed; starting → uncertain → any state the provider shows; starting, needs_client → cancelling → cancelled or failed, or succeeded or processing if the person paid first.
+**Refund**: starting → processing → succeeded or failed; starting → uncertain → any state the provider shows; succeeded → failed, because a bank can send money back later.
 **Pass**: active ⇄ paused; active ⇄ expired, by its last day; any of them → void.
 **Membership**: pending → active ⇄ frozen; active ⇄ past_due; active or frozen → ending → ended; ending → active when the member stays after all; pending or past_due → ended, since nothing is paid ahead.
 **Pay statement**: draft ⇄ held; draft → released → sent → paid; draft → dismissed.
@@ -224,7 +225,9 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - **Someone new has a price for new clients once.** If they buy three, the other two cost what everyone pays. If they paid for something else after the sale was started, it has to be started again. So it does when the client was archived meanwhile.
 - A discount can take the whole price away. For a pass that takes the right to give passes, because it is a gift. The desk can give a smaller discount by itself, and the sale says who sold it.
 - Courses, gift cards and rentals are sold in their own way, because they need more than money. How someone joins a membership is above.
-- **A refund is for one line or for the tip, and goes with one payment.** It needs a reason and a strong sign-in. If the pass ends with it, no coming booking may have a place with it. It says what happened already, so it can be noted while the merchant is paused.
+- **A refund is for one line or for the tip, and goes with one payment.** It needs a reason and a strong sign-in. If the pass ends with it, no coming booking may have a place with it. What a client is owed goes back in a pause as well.
+- **Money that came by card goes back through Stripe, and counts as gone from that moment.** So nobody can pay it back twice while it is on its way. Money that came in another way, or that staff hand back in cash, is only noted.
+- **When a refund does not arrive, its money is the studio's again.** The books say so from that day, and the pass or the membership is worth what it was. One that ended stays ended: then the money is income, and the next refund takes from it.
 - **Who sold it bears the refund.** Another owner in the franchise keeps what they are owed for visits at their studio. When all the money goes back, the seller's income from classes is lower by those visits, which were given for nothing.
 - A visit that is booked and not over yet counts as used. A refund takes its share from income, and the visit is income again when it is settled.
 

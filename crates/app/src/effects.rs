@@ -18,7 +18,7 @@ use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
 use crate::action::Secrets;
 use crate::card_accounts;
-use crate::checkout::follow;
+use crate::checkout::{follow, give_back};
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::words;
@@ -122,6 +122,7 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
             | Effect::GiveUpClip(_)
             | Effect::SetUpCardAccount { .. }
             | Effect::FollowPayment { .. }
+            | Effect::FollowRefund { .. }
             | Effect::SendMoneyBack { .. } => None,
             Effect::ForgetVisitors(experiment) => {
                 repos.experiments().forget_units(experiment)?;
@@ -158,6 +159,9 @@ async fn act_outside(
         }
         Effect::FollowPayment { payment, asked } => {
             follow::ask_about(outside, payment, *asked).await?
+        }
+        Effect::FollowRefund { refund, asked } => {
+            give_back::ask_about(outside, refund, *asked).await?
         }
         Effect::SendMoneyBack { payment, refund } => {
             follow::pay_back(outside, payment, refund).await?

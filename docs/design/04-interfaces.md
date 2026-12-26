@@ -275,7 +275,7 @@ A visitor's request has no receipt, because strangers cannot be told apart and a
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Effect {
     FollowPayment { payment: Id<Payment>, asked: Option<u32> }, // start, look, find or cancel: section 5
-    SendMoneyBack { payment: Id<Payment>, refund: Id<Refund> }, RefundPayment(Id<Refund>),
+    SendMoneyBack { payment: Id<Payment>, refund: Id<Refund> }, FollowRefund { refund: Id<Refund>, asked: Option<u32> },
     BeginSaveMethod { person: Id<Person>, merchant: Id<Merchant> }, RemovePaymentMethod(Id<PaymentMethod>),
     SetUpConnection(Id<Connection>), RenewConnection(Id<Connection>), // webhook addresses, our calendar, tokens
     SendMessage(Id<Message>), SyncAudience { connection: Id<Connection>, person: Id<Person> },
@@ -380,6 +380,7 @@ pub trait Payments {
     /// Twice is the same as once. The answer says what is true now: cancelled, or paid just before.
     async fn cancel(&self, payment: &ProviderPayment) -> Written<PaymentSeen>;
     async fn refund(&self, ask: &RefundAsk) -> Written<RefundSeen>;
+    async fn refunds_of(&self, payment: &ProviderPayment) -> Result<Vec<RefundSeen>, ServiceFault>;
     async fn look_refund(&self, refund: &ProviderRefund) -> Result<RefundSeen, ServiceFault>;
     async fn customer(&self, person: &Id<Person>) -> Written<ProviderCustomer>;
     async fn save_method(&self, customer: &ProviderCustomer) -> Written<ClientSecret>;

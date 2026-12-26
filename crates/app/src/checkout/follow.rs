@@ -5,7 +5,7 @@ use std::rc::Rc;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::access::{Actor, OwnWork};
 use openmind_core::card_account::AccountState;
-use openmind_core::id::{Id, Payment, Refund};
+use openmind_core::id::{Id, Merchant, Payment, Refund};
 use openmind_core::money::Money;
 use openmind_core::payment::{
     Closed, Move, PaymentEvent, PaymentState, Shown, Times, ask_again, next_move,
@@ -27,10 +27,10 @@ use crate::effects::Outside;
 
 const GIVE_UP: SignedDuration = SignedDuration::from_hours(14 * 24);
 
-fn add(
-    row: &CardPaymentRow,
+/// Plans a question to the provider. The lane is what it is about.
+pub fn plan(
     effect: Effect,
-    (once_key, lane): (String, &str),
+    (once_key, lane): (String, String),
     at: Timestamp,
     (repos, ask): (&dyn Repos, &Ask<'_>),
 ) -> Result<(), DbFault> {
@@ -38,7 +38,7 @@ fn add(
         id: ask.new_id()?,
         effect,
         once_key,
-        lane: format!("{lane}:{}", row.id),
+        lane,
         // What was begun is brought to its end, whatever becomes of the studio.
         merchant: None,
         run_after: at,
@@ -59,7 +59,8 @@ fn follow(
         asked: Some(asked),
     };
     let once = format!("follow:{}:{asked}", row.id);
-    add(row, effect, (once, "payment"), at, (repos, ask))
+    let lane = format!("payment:{}", row.id);
+    plan(effect, (once, lane), at, (repos, ask))
 }
 
 pub fn follow_from_now(
@@ -78,7 +79,8 @@ pub fn look_once(row: &CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Resu
     };
     let press: Id<openmind_core::id::EffectRow> = ask.new_id()?;
     let once = format!("look:{press}");
-    add(row, effect, (once, "payment-news"), ask.now, (repos, ask))
+    let lane = format!("payment-news:{}", row.id);
+    plan(effect, (once, lane), ask.now, (repos, ask))
 }
 
 /// It was paid, but there is nothing to give for it any more. So the order is over, and the money
@@ -90,7 +92,8 @@ pub fn send_back(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> R
         refund: ask.new_id()?,
     };
     let once = format!("back:{}", row.id);
-    add(&row, effect, (once, "refund"), ask.now, (repos, ask))?;
+    let lane = format!("refund:{}", row.id);
+    plan(effect, (once, lane), ask.now, (repos, ask))?;
     ends(row, repos, ask)
 }
 
@@ -233,8 +236,12 @@ async fn ask_provider(facts: &Facts, now: Timestamp) -> Heard {
 }
 
 /// The key was refused, so nobody can pay by card until there is a new one.
-fn note_refused_key(row: &CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
-    let account = account_of(&row.merchant, repos)?;
+pub fn note_refused_key(
+    merchant: &Id<Merchant>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let account = account_of(merchant, repos)?;
     let Some(mut account) = account.filter(|account| account.state.takes_cards()) else {
         return Ok(());
     };
@@ -254,12 +261,46 @@ fn keep(id: &Id<Payment>, heard: &Heard, repos: &dyn Repos, ask: &Ask<'_>) -> Re
     };
     let is_refused = |fault: &ServiceFault| fault.kind == FaultKind::SignIn;
     if heard.fault.as_ref().is_some_and(is_refused) {
-        note_refused_key(&row, repos, ask)?;
+        note_refused_key(&row.merchant, repos, ask)?;
     }
     match (&heard.seen, heard.event) {
         (Some(seen), _) => hear(row, seen, repos, ask),
         (None, Some(event)) => happens(row, event, repos, ask),
         (None, None) => Ok(()),
+    }
+}
+
+/// What we do by ourselves, once an answer came.
+pub fn own_ask(outside: Outside<'_>) -> Ask<'_> {
+    Ask {
+        actor: &Actor::Job(OwnWork::FollowPayments),
+        session: None,
+        now: outside.clock.now(),
+        origin: "",
+        ids: outside.ids,
+        entropy: outside.entropy,
+        secrets: outside.secrets,
+        outside: None,
+    }
+}
+
+/// What is refused leaves nothing behind, and is no fault.
+pub fn keep_or_undo(
+    outside: Outside<'_>,
+    mut act: impl FnMut(&dyn Repos) -> Result<(), Stop>,
+) -> Result<(), DbFault> {
+    let mut kept = Ok(());
+    outside.store.change(&mut |repos| {
+        kept = act(repos);
+        Ok(if kept.is_ok() {
+            Ending::Keep
+        } else {
+            Ending::Undo
+        })
+    })?;
+    match kept {
+        Err(Stop::Db(fault)) => Err(fault),
+        Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) | Ok(()) => Ok(()),
     }
 }
 
@@ -270,29 +311,8 @@ fn change(
     heard: &Heard,
     asked: Option<u32>,
 ) -> Result<(), DbFault> {
-    let actor = Actor::Job(OwnWork::FollowPayments);
-    let ask = Ask {
-        actor: &actor,
-        session: None,
-        now: outside.clock.now(),
-        origin: "",
-        ids: outside.ids,
-        entropy: outside.entropy,
-        secrets: outside.secrets,
-        outside: None,
-    };
-    let mut kept = Ok(());
-    outside.store.change(&mut |repos| {
-        kept = keep(id, heard, repos, &ask);
-        Ok(if kept.is_ok() {
-            Ending::Keep
-        } else {
-            Ending::Undo
-        })
-    })?;
-    if let Err(Stop::Db(fault)) = kept {
-        return Err(fault);
-    }
+    let ask = own_ask(outside);
+    keep_or_undo(outside, |repos| keep(id, heard, repos, &ask))?;
     let Some(asked) = asked else {
         return Ok(());
     };

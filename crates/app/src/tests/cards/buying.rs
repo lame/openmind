@@ -8,7 +8,9 @@ use openmind_contract::checkout::{
     CardForm, CheckCheckout, Checkout, GetCardForm, LeaveCheckout, StartCheckout,
 };
 use openmind_contract::products::CreateProduct;
-use openmind_contract::sales::{DeskPayment, DeskTender, ListMyOrders, Orders, PaySale, SaleLine};
+use openmind_contract::sales::{
+    DeskPayment, DeskTender, ListMyOrders, OrderInfo, Orders, PaySale, SaleLine,
+};
 use openmind_core::id::{Order, Product};
 use openmind_core::order::OrderState;
 use openmind_core::payment::{PaymentFailure, PaymentState};
@@ -23,17 +25,17 @@ use super::*;
 use crate::checkout::news::{News, hear_news};
 
 /// Bo, at a shop with a pack for $100.
-struct Shop {
-    till: Till,
+pub struct Shop {
+    pub till: Till,
     pack: Id<Product>,
 }
 
-fn minutes(count: i64) -> SignedDuration {
+pub fn minutes(count: i64) -> SignedDuration {
     SignedDuration::from_mins(count)
 }
 
 impl Shop {
-    fn open(mishaps: &[Mishap]) -> Self {
+    pub fn open(mishaps: &[Mishap]) -> Self {
         let mut till = Till::open(&[]);
         till.office = shop();
         till.connects(ANA, KEYS).unwrap();
@@ -60,7 +62,7 @@ impl Shop {
         checkout.order.order_id
     }
 
-    fn checks(&self, order_id: &Id<Order>) -> Checkout {
+    pub fn checks(&self, order_id: &Id<Order>) -> Checkout {
         let order_id = order_id.clone();
         read(self.till.act(BO, &CheckCheckout { order_id }))
     }
@@ -76,7 +78,7 @@ impl Shop {
     }
 
     /// Time passes, and what is due is done as it comes.
-    fn waits(&self, time: SignedDuration) {
+    pub fn waits(&self, time: SignedDuration) {
         let end = self.till.clock.now().saturating_add(time).unwrap();
         while self.till.clock.now() < end {
             self.till.clock.pass(SignedDuration::from_secs(10));
@@ -84,12 +86,37 @@ impl Shop {
         }
     }
 
+    /// News come in at this name, signed or not.
+    pub fn hears(&self, name: &str, (signature, body): (&str, &str)) -> News {
+        let ask = Ask {
+            now: self.till.clock.now(),
+            ..self.till.office.studio.ask(&Actor::Visitor)
+        };
+        let store = &self.till.office.studio.store;
+        let signed = (signature, body.as_bytes());
+        hear_news(store, &self.till.accounts, &ask, name, signed).unwrap()
+    }
+
+    /// Bo buys this, and pays with a good card.
+    pub fn buys(&self, product: Option<Id<Product>>) -> OrderInfo {
+        let mut wants = self.wants();
+        if let Some(product) = product {
+            wants.lines[0].product_id = product;
+        }
+        let checkout: Checkout = read(self.till.act(BO, &wants));
+        self.till.works();
+        assert!(self.till.stripe.fills_in("pi_000", GOOD_CARD));
+        let paid = self.checks(&checkout.order.order_id);
+        assert_eq!(stands(&paid), PAID);
+        paid.order
+    }
+
     fn passes(&self) -> usize {
         let mine = self.till.office.ask::<ListMyPasses>(BO, pairs(""));
         read::<Passes>(mine).items.len()
     }
 
-    fn holds(&self, account: &str) -> i64 {
+    pub fn holds(&self, account: &str) -> i64 {
         self.till.office.studio.holds(account)
     }
 }
@@ -279,7 +306,7 @@ fn what_was_paid_and_cannot_be_given_goes_back() {
     assert_eq!(shop.till.stripe.refunded(), 10_000);
 }
 
-fn membership() -> CreateProduct {
+pub fn membership() -> CreateProduct {
     CreateProduct {
         terms: ProductTerms::Membership(MembershipTerms {
             every: BillingInterval::Months(NonZeroU8::MIN),
@@ -327,15 +354,7 @@ fn the_news_of_stripe_make_us_ask_and_nobody_else_can() {
     shop.till.works();
     shop.till.stripe.fills_in("pi_000", GOOD_CARD);
     let name = shop.till.account().unwrap().connection_id;
-    let hears = |name: &str, (signature, body): (&str, &str)| {
-        let ask = Ask {
-            now: shop.till.clock.now(),
-            ..shop.till.office.studio.ask(&Actor::Visitor)
-        };
-        let store = &shop.till.office.studio.store;
-        let signed = (signature, body.as_bytes());
-        hear_news(store, &shop.till.accounts, &ask, name, signed).unwrap()
-    };
+    let hears = |name: &str, news| shop.hears(name, news);
     let (signature, body) = shop.till.stripe.tells("pi_000");
     assert_eq!(hears(name.as_str(), ("t=1,v1=00", &body)), News::NotGenuine);
     let (_, other) = shop.till.stripe.tells("pi_001");

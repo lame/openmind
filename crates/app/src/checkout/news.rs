@@ -8,6 +8,7 @@ use openmind_ports::repos::connections::AccountRow;
 use openmind_ports::repos::{Ending, Store};
 
 use super::follow::look_once;
+use super::give_back;
 use crate::action::Ask;
 use crate::card_accounts::open;
 
@@ -54,6 +55,7 @@ pub fn hear_news(
         let payment = repos.card_payments().by_provider(&row.merchant, &payment)?;
         if let Some(payment) = payment {
             look_once(&payment, repos, ask)?;
+            give_back::look_at_all(&payment, repos, ask)?;
         }
         Ok(Ending::Keep)
     })?;

@@ -3091,7 +3091,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay money back
-         * @description Notes that some or all of the money for one thing, or of a tip, went back to the client. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.
+         * @description Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.
          */
         readonly post: operations["refund_order"];
         readonly delete?: never;
@@ -6744,6 +6744,7 @@ export interface components {
             readonly order_id: string;
             readonly paid_at?: string | null;
             readonly payments: readonly components["schemas"]["PaymentInfo"][];
+            readonly refunds: readonly components["schemas"]["RefundInfo"][];
             readonly state: components["schemas"]["OrderState"];
             readonly studio_id: string;
             /** @description Whole cents: 1999 is 19.99 */
@@ -6925,7 +6926,7 @@ export interface components {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
             readonly payment_id: string;
-            /** @description Whole cents: 1999 is 19.99 */
+            /** @description Also what is still on its way back. */
             readonly refunded: number;
             readonly with: components["schemas"]["Tender"];
         };
@@ -7390,6 +7391,18 @@ export interface components {
             readonly order: components["schemas"]["OrderInfo"];
             readonly refund_id: string;
         };
+        readonly RefundInfo: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            readonly at: string;
+            readonly back_to: components["schemas"]["BackTo"];
+            /** @description Nothing for the tip. */
+            readonly order_line_id?: string | null;
+            readonly payment_id: string;
+            readonly refund_id: string;
+            /** @description One that failed counts for nothing: the money is still at the studio. */
+            readonly state: components["schemas"]["RefundState"];
+        };
         /** @description Pays back some or all of one line, or of the tip. */
         readonly RefundOrder: {
             /** @description What becomes of the pass. It means nothing for other things. */
@@ -7407,6 +7420,8 @@ export interface components {
             readonly payment_id: string;
             readonly reason: string;
         };
+        /** @enum {string} */
+        readonly RefundState: "starting" | "processing" | "succeeded" | "failed" | "uncertain";
         readonly RefuseChanges: {
             readonly change_set_id: string;
         };

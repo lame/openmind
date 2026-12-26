@@ -295,8 +295,11 @@ pub enum OrderEvent {
     Paid,
     /// Nobody will pay, and no payment can still arrive.
     GivenUp,
+    /// Some of the money is back at the client, and some is still here.
     RefundedInPart,
     RefundedInFull,
+    /// The only refund there was did not arrive.
+    NothingRefunded,
 }
 
 /// The state does not allow what was asked.
@@ -307,9 +310,13 @@ impl OrderState {
     pub fn next(self, event: OrderEvent) -> Result<Self, NotAllowed> {
         match (self, event) {
             (Self::Open, OrderEvent::PaymentStarted) => Ok(Self::AwaitingPayment),
-            (Self::Open | Self::AwaitingPayment, OrderEvent::Paid) => Ok(Self::Paid),
+            (Self::Open | Self::AwaitingPayment, OrderEvent::Paid)
+            | (Self::PartRefunded | Self::Refunded, OrderEvent::NothingRefunded) => Ok(Self::Paid),
             (Self::Open | Self::AwaitingPayment, OrderEvent::GivenUp) => Ok(Self::Void),
-            (Self::Paid | Self::PartRefunded, OrderEvent::RefundedInPart) => Ok(Self::PartRefunded),
+            // Also from the end, when one of several refunds did not arrive.
+            (Self::Paid | Self::PartRefunded | Self::Refunded, OrderEvent::RefundedInPart) => {
+                Ok(Self::PartRefunded)
+            }
             (Self::Paid | Self::PartRefunded, OrderEvent::RefundedInFull) => Ok(Self::Refunded),
             _ => Err(NotAllowed),
         }

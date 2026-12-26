@@ -18347,7 +18347,7 @@
                       "type": "string"
                     },
                     "refunded": {
-                      "description": "Whole cents: 1999 is 19.99",
+                      "description": "Also what is still on its way back.",
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer"
@@ -18383,6 +18383,74 @@
                     "with",
                     "amount",
                     "refunded"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "refunds": {
+                "items": {
+                  "properties": {
+                    "amount": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "back_to": {
+                      "description": "How money goes back to the client.",
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "cash"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "original",
+                          "description": "The way it came.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "order_line_id": {
+                      "description": "Nothing for the tip.",
+                      "pattern": "^oln_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "payment_id": {
+                      "pattern": "^pay_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "refund_id": {
+                      "pattern": "^rfd_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "state": {
+                      "description": "One that failed counts for nothing: the money is still at the studio.",
+                      "enum": [
+                        "starting",
+                        "processing",
+                        "succeeded",
+                        "failed",
+                        "uncertain"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "refund_id",
+                    "payment_id",
+                    "amount",
+                    "back_to",
+                    "state",
+                    "at"
                   ],
                   "type": "object"
                 },
@@ -18448,7 +18516,8 @@
               "total",
               "created_at",
               "lines",
-              "payments"
+              "payments",
+              "refunds"
             ],
             "type": "object"
           },
@@ -18626,7 +18695,7 @@
                 "type": "string"
               },
               "refunded": {
-                "description": "Whole cents: 1999 is 19.99",
+                "description": "Also what is still on its way back.",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -18662,6 +18731,74 @@
               "with",
               "amount",
               "refunded"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "refunds": {
+          "items": {
+            "properties": {
+              "amount": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "at": {
+                "type": "string"
+              },
+              "back_to": {
+                "description": "How money goes back to the client.",
+                "oneOf": [
+                  {
+                    "enum": [
+                      "cash"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "original",
+                    "description": "The way it came.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "order_line_id": {
+                "description": "Nothing for the tip.",
+                "pattern": "^oln_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payment_id": {
+                "pattern": "^pay_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "refund_id": {
+                "pattern": "^rfd_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "state": {
+                "description": "One that failed counts for nothing: the money is still at the studio.",
+                "enum": [
+                  "starting",
+                  "processing",
+                  "succeeded",
+                  "failed",
+                  "uncertain"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "refund_id",
+              "payment_id",
+              "amount",
+              "back_to",
+              "state",
+              "at"
             ],
             "type": "object"
           },
@@ -18727,7 +18864,8 @@
         "total",
         "created_at",
         "lines",
-        "payments"
+        "payments",
+        "refunds"
       ],
       "title": "OrderInfo",
       "type": "object"
@@ -18900,7 +19038,7 @@
                       "type": "string"
                     },
                     "refunded": {
-                      "description": "Whole cents: 1999 is 19.99",
+                      "description": "Also what is still on its way back.",
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer"
@@ -18936,6 +19074,74 @@
                     "with",
                     "amount",
                     "refunded"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "refunds": {
+                "items": {
+                  "properties": {
+                    "amount": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "back_to": {
+                      "description": "How money goes back to the client.",
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "cash"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "original",
+                          "description": "The way it came.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "order_line_id": {
+                      "description": "Nothing for the tip.",
+                      "pattern": "^oln_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "payment_id": {
+                      "pattern": "^pay_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "refund_id": {
+                      "pattern": "^rfd_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "state": {
+                      "description": "One that failed counts for nothing: the money is still at the studio.",
+                      "enum": [
+                        "starting",
+                        "processing",
+                        "succeeded",
+                        "failed",
+                        "uncertain"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "refund_id",
+                    "payment_id",
+                    "amount",
+                    "back_to",
+                    "state",
+                    "at"
                   ],
                   "type": "object"
                 },
@@ -19001,7 +19207,8 @@
               "total",
               "created_at",
               "lines",
-              "payments"
+              "payments",
+              "refunds"
             ],
             "type": "object"
           },
@@ -19182,7 +19389,7 @@
                       "type": "string"
                     },
                     "refunded": {
-                      "description": "Whole cents: 1999 is 19.99",
+                      "description": "Also what is still on its way back.",
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer"
@@ -19218,6 +19425,74 @@
                     "with",
                     "amount",
                     "refunded"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "refunds": {
+                "items": {
+                  "properties": {
+                    "amount": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "back_to": {
+                      "description": "How money goes back to the client.",
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "cash"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "original",
+                          "description": "The way it came.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "order_line_id": {
+                      "description": "Nothing for the tip.",
+                      "pattern": "^oln_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "payment_id": {
+                      "pattern": "^pay_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "refund_id": {
+                      "pattern": "^rfd_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "state": {
+                      "description": "One that failed counts for nothing: the money is still at the studio.",
+                      "enum": [
+                        "starting",
+                        "processing",
+                        "succeeded",
+                        "failed",
+                        "uncertain"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "refund_id",
+                    "payment_id",
+                    "amount",
+                    "back_to",
+                    "state",
+                    "at"
                   ],
                   "type": "object"
                 },
@@ -19283,7 +19558,8 @@
               "total",
               "created_at",
               "lines",
-              "payments"
+              "payments",
+              "refunds"
             ],
             "type": "object"
           },

@@ -83,6 +83,8 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 | Paid, but the webhook never comes | `FollowPayment` looks after 2 minutes, then less often |
 | The person leaves, or the hold runs out | `FollowPayment` cancels it at Stripe, so the old form can no longer take money. Only when Stripe says cancelled does the order become void. If Stripe says paid, the order is paid, and the two rows above apply |
 | Cancelled while the bank is still working on it | It cannot be cancelled now. The order waits for the final answer, and is refunded if it was paid |
+| The answer to a refund is lost | The same request goes out again for two hours. After that, and before each later try, we read the refunds of that payment first, because Stripe forgets a request after a day and would pay a second time |
+| Stripe refuses a refund, or a bank sends one back, perhaps weeks later | The refund is `failed`, the money counts as the studio's again, and staff can pay it back in another way |
 | The card is declined | Stripe keeps that payment open for another card. In the same checkout the person simply tries again on the same payment. For a membership, the try is cancelled at Stripe, read back, and only then `failed` |
 | Another try while one is open | Refused by the rule, and by the `one_open_payment` index |
 | Stripe shows money for a payment with our metadata that we had closed | The whole amount goes back by itself, the same minute. The order is over, so there is nothing to give for it, and nobody should have to notice. The books never saw the money. Sales without our metadata are not ours |

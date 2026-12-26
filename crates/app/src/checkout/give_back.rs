@@ -1,0 +1,239 @@
+//! Asks the provider to pay money back by card, and follows it until it arrived or came back.
+
+use std::rc::Rc;
+
+use jiff::Timestamp;
+use openmind_core::id::{EffectRow, Id, Refund};
+use openmind_core::payment::{RefundEvent, RefundState, Settle, settle};
+use openmind_ports::database::DbFault;
+use openmind_ports::effects::Effect;
+use openmind_ports::payments::{Payments, ProviderPayment, RefundAsk, RefundSeen};
+use openmind_ports::repos::card_payments::CardPaymentRow;
+use openmind_ports::repos::card_refunds::CardRefundRow;
+use openmind_ports::repos::connections::AccountRow;
+use openmind_ports::repos::{Ending, Repos};
+use openmind_ports::service::{FaultKind, ServiceFault, Written};
+
+use super::follow::{keep_or_undo, note_refused_key, own_ask, plan};
+use crate::action::{Ask, Stop};
+use crate::card_accounts::{account_of, open};
+use crate::effects::Outside;
+use crate::sales::refund::undo;
+
+/// Asks about it once `at` has come. The first time, this is what sends it.
+pub fn follow(
+    refund: &Id<Refund>,
+    asked: u32,
+    at: Timestamp,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let effect = Effect::FollowRefund {
+        refund: refund.clone(),
+        asked: Some(asked),
+    };
+    let once = format!("follow:{refund}:{asked}");
+    plan(effect, (once, format!("refund:{refund}")), at, (repos, ask))
+}
+
+/// Something about the refunds of this payment changed. A bank may send one back long after it was
+/// over, so we look at that as well.
+pub fn look_at_all(
+    payment: &CardPaymentRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    for row in repos.card_refunds().of_payment(&payment.id)? {
+        let refund = row.id;
+        if row.provider.is_none() || row.state == RefundState::Failed {
+            continue;
+        }
+        let press: Id<EffectRow> = ask.new_id()?;
+        let lane = format!("refund-news:{refund}");
+        let effect = Effect::FollowRefund {
+            refund,
+            asked: None,
+        };
+        let once = format!("look:{press}");
+        plan(effect, (once, lane), ask.now, (repos, ask))?;
+    }
+    Ok(())
+}
+
+/// What is known of a refund when we ask about it.
+struct Facts {
+    row: CardRefundRow,
+    payment: ProviderPayment,
+    account: Rc<dyn Payments>,
+}
+
+/// `None`: the refund or its account is not there any more.
+fn facts(outside: Outside<'_>, id: &Id<Refund>) -> Result<Option<Facts>, DbFault> {
+    let mut found: Option<(CardRefundRow, CardPaymentRow, AccountRow)> = None;
+    outside.store.look(&mut |repos| {
+        let Some(row) = repos.card_refunds().get(id)? else {
+            return Ok(());
+        };
+        let Some(payment) = repos.card_payments().get(&row.payment)? else {
+            return Ok(());
+        };
+        let account = account_of(&payment.merchant, repos)?;
+        found = account.map(|account| (row, payment, account));
+        Ok(())
+    })?;
+    let Some((row, payment, account)) = found else {
+        return Ok(None);
+    };
+    let account = open(&account, &outside.secrets.root, outside.accounts)?;
+    Ok(account
+        .zip(payment.provider)
+        .map(|(account, payment)| Facts {
+            row,
+            payment,
+            account,
+        }))
+}
+
+enum Heard {
+    Seen(RefundSeen),
+    /// We learned something from the fault itself.
+    Event(RefundEvent, ServiceFault),
+    Nothing(ServiceFault),
+}
+
+impl Heard {
+    fn fault(&self) -> Option<&ServiceFault> {
+        match self {
+            Self::Seen(_) => None,
+            Self::Event(_, fault) | Self::Nothing(fault) => Some(fault),
+        }
+    }
+}
+
+/// `is_new`: no earlier request can have paid it back, so a clear no is the end.
+async fn send(facts: &Facts, is_new: bool) -> Heard {
+    let ask = RefundAsk {
+        refund: facts.row.id.clone(),
+        payment: facts.payment.clone(),
+        amount: facts.row.amount,
+    };
+    match facts.account.refund(&ask).await {
+        Written::Done(seen) => Heard::Seen(seen),
+        Written::Maybe(fault) => Heard::Event(RefundEvent::AnswerLost, fault),
+        Written::Not(fault) => match fault.kind {
+            FaultKind::Refused | FaultKind::NotFound if is_new => {
+                Heard::Event(RefundEvent::Failed, fault)
+            }
+            FaultKind::Refused
+            | FaultKind::NotFound
+            | FaultKind::SignIn
+            | FaultKind::RateLimited
+            | FaultKind::Down
+            | FaultKind::ChangedFormat => Heard::Nothing(fault),
+        },
+    }
+}
+
+/// After a while the provider may have forgotten our request, and would pay a second time. So we
+/// first look whether it did.
+async fn find_or_send(facts: &Facts) -> Heard {
+    match facts.account.refunds_of(&facts.payment).await {
+        Err(fault) => Heard::Nothing(fault),
+        Ok(all) => {
+            let mut all = all.into_iter();
+            match all.find(|seen| is_of(seen, &facts.row)) {
+                Some(seen) => Heard::Seen(seen),
+                None => send(facts, true).await,
+            }
+        }
+    }
+}
+
+async fn ask_provider(facts: &Facts, now: Timestamp) -> Heard {
+    let row = &facts.row;
+    match (&row.provider, settle(row.created_at, now)) {
+        (Some(known_as), _) => match facts.account.look_refund(known_as).await {
+            Ok(seen) => Heard::Seen(seen),
+            Err(fault) => Heard::Nothing(fault),
+        },
+        (None, Settle::SendAgain) => send(facts, row.state == RefundState::Starting).await,
+        (None, Settle::LookUp) => find_or_send(facts).await,
+    }
+}
+
+fn is_of(seen: &RefundSeen, row: &CardRefundRow) -> bool {
+    seen.ours.as_ref() == Some(&row.id) && seen.amount == row.amount
+}
+
+/// `None`: what it shows has not begun to count yet.
+fn shown(state: RefundState) -> Option<RefundEvent> {
+    match state {
+        RefundState::Processing => Some(RefundEvent::Processing),
+        RefundState::Succeeded => Some(RefundEvent::Succeeded),
+        RefundState::Failed => Some(RefundEvent::Failed),
+        RefundState::Starting | RefundState::Uncertain => None,
+    }
+}
+
+fn keep(id: &Id<Refund>, heard: &Heard, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    // It may have moved on while we asked.
+    let Some(mut row) = repos.card_refunds().get(id)? else {
+        return Ok(());
+    };
+    if heard
+        .fault()
+        .is_some_and(|fault| fault.kind == FaultKind::SignIn)
+        && let Some(payment) = repos.card_payments().get(&row.payment)?
+    {
+        note_refused_key(&payment.merchant, repos, ask)?;
+    }
+    let event = match heard {
+        Heard::Seen(seen) if is_of(seen, &row) => {
+            row.provider = Some(seen.refund.clone());
+            shown(seen.state)
+        }
+        Heard::Event(event, _) => Some(*event),
+        // An answer about something else changes nothing. The next one tells.
+        Heard::Seen(_) | Heard::Nothing(_) => None,
+    };
+    let Some(Ok(next)) = event.map(|event| row.state.next(event)) else {
+        return Ok(());
+    };
+    let is_back = next == RefundState::Failed && row.state != next;
+    row.state = next;
+    repos.card_refunds().change(&row)?;
+    if is_back {
+        undo(&row, repos, ask)?;
+    }
+    Ok(())
+}
+
+/// Asks about a refund, or sends it. `None`: there is nothing to ask. With a number it plans the
+/// next time, so a fault does not matter. Without one the answer says whether to try again.
+pub async fn ask_about(
+    outside: Outside<'_>,
+    id: &Id<Refund>,
+    asked: Option<u32>,
+) -> Result<Option<Written<()>>, DbFault> {
+    let Some(facts) = facts(outside, id)? else {
+        return Ok(None);
+    };
+    let heard = ask_provider(&facts, outside.clock.now()).await;
+    let ask = own_ask(outside);
+    keep_or_undo(outside, |repos| keep(id, &heard, repos, &ask))?;
+    let Some(asked) = asked else {
+        return Ok(Some(match heard.fault() {
+            Some(fault) => Written::Not(fault.clone()),
+            None => Written::Done(()),
+        }));
+    };
+    outside.store.change(&mut |repos| {
+        if let Some(row) = repos.card_refunds().get(id)?
+            && let Some(at) = row.state.ask_again(asked, ask.now)
+        {
+            follow(id, asked.saturating_add(1), at, repos, &ask)?;
+        }
+        Ok(Ending::Keep)
+    })?;
+    Ok(Some(Written::Done(())))
+}

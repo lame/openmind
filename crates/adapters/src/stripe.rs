@@ -45,6 +45,7 @@ const LOOK: Step = Step("stripe.look_payment");
 const FIND: Step = Step("stripe.find_payment");
 const CANCEL: Step = Step("stripe.cancel_payment");
 const REFUND: Step = Step("stripe.refund");
+const LIST_REFUNDS: Step = Step("stripe.list_refunds");
 const LOOK_REFUND: Step = Step("stripe.look_refund");
 
 #[derive(Clone, Debug)]
@@ -310,6 +311,20 @@ impl Payments for Stripe {
         let key = IdempotencyKey(ask.refund.as_str().to_owned());
         let answer = self.client.write(REFUND, request, Resend::WithKey(key));
         refund_seen(answer.await)
+    }
+
+    async fn refunds_of(&self, payment: &ProviderPayment) -> Result<Vec<RefundSeen>, ServiceFault> {
+        let url = self.address.clone().step("refunds");
+        let url = url
+            .query("limit", PAGE)
+            .query("payment_intent", payment.as_str());
+        let request = self.request(Method::Get, url);
+        let page: List<StripeRefund> = self.client.read(LIST_REFUNDS, request).await?;
+        let seen = page.data.into_iter().map(StripeRefund::seen);
+        let seen: Option<Vec<_>> = seen.collect();
+        // Nobody pays one payment back in more than a hundred parts.
+        seen.filter(|_| !page.has_more)
+            .ok_or_else(|| changed(LIST_REFUNDS))
     }
 
     async fn look_refund(&self, refund: &ProviderRefund) -> Result<RefundSeen, ServiceFault> {

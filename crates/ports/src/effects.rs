@@ -46,6 +46,11 @@ pub enum Effect {
         payment: Id<Payment>,
         asked: Option<u32>,
     },
+    /// Asks the provider to pay money back, and then what became of it, in the same way.
+    FollowRefund {
+        refund: Id<Refund>,
+        asked: Option<u32>,
+    },
     /// Pays back what came when it could not be used any more.
     SendMoneyBack {
         payment: Id<Payment>,
@@ -75,6 +80,7 @@ impl Effect {
             Self::RemindToPost { .. } => "RemindToPost",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
+            Self::FollowRefund { .. } => "FollowRefund",
             Self::SendMoneyBack { .. } => "SendMoneyBack",
         }
     }

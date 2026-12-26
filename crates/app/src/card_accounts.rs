@@ -304,8 +304,9 @@ impl Command for DisconnectCardAccount {
         let row = repos.connections().card_account(&self.connection_id)?;
         let row = row.filter(|row| row.state != AccountState::Removed);
         let row = row.ok_or(ProblemCode::NotFound)?;
-        // Without the key we would never learn whether it took money.
-        if repos.card_payments().any_open(&row.merchant)? {
+        // Without the key we would never learn whether it took money, or gave it back.
+        let pays = repos.card_payments().any_open(&row.merchant)?;
+        if pays || repos.card_refunds().any_open(&row.merchant)? {
             return Err(ProblemCode::InUse.into());
         }
         let removed = AccountRow {

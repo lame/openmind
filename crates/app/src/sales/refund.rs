@@ -1,23 +1,28 @@
-//! Money that goes back to the client, and what becomes of the pass.
+//! Money that goes back to the client, and what becomes of the pass. By card, Stripe carries it
+//! out. For the rest, staff did it, and it is noted.
 
 use openmind_contract::problem::{Param, ProblemCode};
 use openmind_contract::sales::{RefundOrder, Refunded};
 use openmind_core::access::{Need, Permission, Scope};
-use openmind_core::books::{RefundParts, SoldAs, SourceKind, refund};
+use openmind_core::books::{EntryKind, RefundParts, SoldAs, SourceKind, Tender, refund};
 use openmind_core::id::{Id, Pass};
 use openmind_core::money::Cents;
 use openmind_core::order::{
     AfterRefund, BackTo, Fulfilment, OrderEvent, RefundRefusal, RefundableLine, refund_line,
 };
 use openmind_core::pass::PassState;
+use openmind_core::payment::RefundState;
 use openmind_ports::database::DbFault;
+use openmind_ports::repos::card_refunds::CardRefundRow;
 use openmind_ports::repos::orders::{OrderRow, PaymentRow, RefundRow, SoldLine};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::lists::{info, paid_with};
 use super::{goods, moves, source};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
-use crate::books::{Happened, keeper, sums, write};
+use crate::books::{Happened, call_off, keeper, sums, write};
+use crate::card_accounts::account_of;
+use crate::checkout::give_back::follow;
 use crate::form::Form;
 use crate::memberships;
 use crate::passes::worth::bring_up_to_date;
@@ -168,12 +173,93 @@ fn payment_of(
 /// Whether anything of it is still with the studio.
 fn event(order: &OrderRow, repos: &dyn Repos) -> Result<OrderEvent, DbFault> {
     let payments = repos.orders().payments(&order.id)?;
+    let is_none_back = payments.iter().all(|one| one.refunded == Cents::ZERO);
     let is_all_back = payments.iter().all(|one| one.refunded == one.amount);
-    Ok(if is_all_back {
-        OrderEvent::RefundedInFull
-    } else {
-        OrderEvent::RefundedInPart
+    Ok(match (is_none_back, is_all_back) {
+        (true, _) => OrderEvent::NothingRefunded,
+        (false, true) => OrderEvent::RefundedInFull,
+        (false, false) => OrderEvent::RefundedInPart,
     })
+}
+
+/// `Starting` when Stripe has to pay it back. What went back in another way is over.
+fn first_state(
+    wanted: &RefundOrder,
+    order: &OrderRow,
+    repos: &dyn Repos,
+) -> Result<RefundState, Stop> {
+    let is_by_card = wanted.back_to == BackTo::Original
+        && repos.card_payments().get(&wanted.payment_id)?.is_some();
+    if !is_by_card {
+        return Ok(RefundState::Succeeded);
+    }
+    let account = account_of(&order.merchant, repos)?;
+    account
+        .filter(|account| account.state.takes_cards())
+        .ok_or(ProblemCode::NoCards)?;
+    Ok(RefundState::Starting)
+}
+
+/// The entry of a refund in the books.
+fn note(
+    row: &RefundRow,
+    tender: Tender,
+    what: &Happened<'_>,
+    (repos, ask): (&dyn Repos, &Ask<'_>),
+) -> Result<(), DbFault> {
+    let tips = if row.parts.is_none() {
+        row.amount
+    } else {
+        Cents::ZERO
+    };
+    let entry = sums(refund(row.parts.as_slice(), tips, tender))?;
+    write(repos, ask, what, entry)
+}
+
+/// Gives the pass or the period its worth again. It does not begin again if it ended: then what
+/// came back is income, and the next refund takes from that.
+fn worth_again(
+    row: &CardRefundRow,
+    line: &SoldLine,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    if line.line.gives == Fulfilment::Membership {
+        return memberships::worth_again(&line.line.id, (row.unearned, row.earned), repos, ask);
+    }
+    let Some(pass) = &line.pass else {
+        return Ok(());
+    };
+    repos.passes().lower_value(pass, row.unearned.negated())?;
+    Ok(bring_up_to_date(pass, repos, ask)?)
+}
+
+/// The money of a refund did not arrive, so the studio has it still. The books say so from today,
+/// and staff can pay it back in another way.
+pub fn undo(row: &CardRefundRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let payment = repos.card_payments().get(&row.payment)?;
+    let payment = payment.ok_or(ProblemCode::NotFound)?;
+    let order = repos.orders().get(&payment.order)?;
+    let mut order = order.ok_or(ProblemCode::NotFound)?;
+    let books = keeper(repos, &order.merchant)?.ok_or(ProblemCode::NotLive)?;
+    let what = Happened {
+        merchant: &books,
+        studio: Some(&order.studio),
+        at: ask.now,
+        source: source(SourceKind::Refund, row.id.as_str()),
+    };
+    call_off(repos, ask, &what, EntryKind::Refund)?;
+    let mut lines = repos.orders().lines(&order.id)?.into_iter();
+    if let Some(line) = lines.find(|one| Some(&one.line.id) == row.line.as_ref()) {
+        worth_again(row, &line, repos, ask)?;
+    }
+    let event = event(&order, repos)?;
+    moves(&mut order, event, repos)?;
+    let failed = DomainEvent::RefundFailed {
+        order: order.id,
+        refund: row.id.clone(),
+    };
+    Ok(repos.events().add(&failed, ask.actor, ask.now)?)
 }
 
 impl Command for RefundOrder {
@@ -182,7 +268,7 @@ impl Command for RefundOrder {
         name: "refund_order",
         path: "/api/v1/money/refund",
         title: "Pay money back",
-        description: "Notes that some or all of the money for one thing, or of a tip, went back to the client. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.",
+        description: "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -210,12 +296,13 @@ impl Command for RefundOrder {
         let mut order = order.ok_or(ProblemCode::NotFound)?;
         let there = Scope::Studio(order.studio.clone());
         require(ask.actor, &Need::Can(Permission::MoneyRefund, there))?;
-        // The money went back already, so it is noted in a pause as well.
+        // A pause stops new payments. What a client is owed goes back all the same.
         let books = keeper(repos, &order.merchant)?.ok_or(ProblemCode::NotLive)?;
         let mut form = Form::default();
         let reason = form.text("reason", &self.reason, LONGEST_REASON);
         form.finish()?;
         let payment = payment_of(self, &order, repos)?;
+        let state = first_state(self, &order, repos)?;
         let line = line_of(self, &order, repos)?;
         let parts = if let Some(line) = &line {
             Some(take_back(self, line, repos, ask)?)
@@ -232,29 +319,25 @@ impl Command for RefundOrder {
             parts,
             reason,
             by: ask.person().ok().cloned(),
+            state,
         };
         repos.orders().add_refund(&row, ask.now)?;
-        let tips = if parts.is_none() {
-            self.amount
-        } else {
-            Cents::ZERO
-        };
-        let tender = self.back_to.tender(payment.tender);
-        let entry = sums(refund(parts.as_slice(), tips, tender))?;
         let what = Happened {
             merchant: &books,
             studio: Some(&order.studio),
             at: ask.now,
             source: source(SourceKind::Refund, row.id.as_str()),
         };
-        write(repos, ask, &what, entry)?;
+        let tender = self.back_to.tender(payment.tender);
+        note(&row, tender, &what, (repos, ask))?;
+        if state == RefundState::Starting {
+            follow(&row.id, 0, ask.now, repos, ask)?;
+        }
         let event = event(&order, repos)?;
         moves(&mut order, event, repos)?;
-        let refund = row.id.clone();
-        let order_id = order.id.clone();
         let back = DomainEvent::OrderRefunded {
-            order: order_id,
-            refund,
+            order: order.id.clone(),
+            refund: row.id.clone(),
         };
         repos.events().add(&back, ask.actor, ask.now)?;
         Ok(Refunded {

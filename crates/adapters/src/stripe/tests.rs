@@ -244,8 +244,11 @@ fn a_refund_whose_answer_is_lost_is_paid_back_once() {
     assert_eq!(refund.ours, Some(Id::example(1)));
     assert_eq!(
         block_on(scene.stripe.look_refund(&refund.refund)),
-        Ok(refund)
+        Ok(refund.clone())
     );
+    let all = |payment| block_on(scene.stripe.refunds_of(payment));
+    assert_eq!(all(&ask.payment), Ok(vec![refund]));
+    assert_eq!(all(&"pi_999".parse().unwrap()), Ok(Vec::new()));
 }
 
 #[test]

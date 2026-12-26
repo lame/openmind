@@ -24,6 +24,7 @@ use openmind_testkit::messages::Mailbox;
 use openmind_testkit::stripe::{FakeStripe, Mishap};
 
 mod buying;
+mod giving_back;
 
 use super::office::{ANA, BO, Office, wrong};
 use super::second_factor::read;
