@@ -523,7 +523,7 @@ pub fn works_the_desk(studio: &Id<Studio>) -> Need {
 }
 
 /// Whoever works the desk, and whoever may see the schedule: [`leads_it`] then asks for more.
-fn sees_who_comes(studio: &Id<Studio>) -> Need {
+pub fn sees_who_comes(studio: &Id<Studio>) -> Need {
     let at = Scope::Studio(studio.clone());
     Need::AnyOf(vec![
         works_the_desk(studio),

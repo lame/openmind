@@ -19978,6 +19978,682 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
+    "description": "Asks the studio for a time, for the person who asks or for someone they look after. It holds nothing. The studio answers with a time that is kept for a day. Asking again for the same thing replaces what was asked before.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Asks the studio for a time. It holds nothing until the studio answers. Asking again for the same\nthing replaces what was asked before.",
+      "properties": {
+        "appointment_option_id": {
+          "pattern": "^opt_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "instructor_id": {
+          "default": null,
+          "description": "Nothing means anyone.",
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "default": "",
+          "description": "Such as \"Tuesday mornings are best\".",
+          "maxLength": 1000,
+          "type": "string"
+        },
+        "person_id": {
+          "default": null,
+          "description": "Someone the caller looks after. Without it, the caller.",
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "times": {
+          "default": [],
+          "description": "When it could begin. Without any, the message must say it.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "type": "array"
+        }
+      },
+      "required": [
+        "studio_id",
+        "appointment_option_id"
+      ],
+      "title": "RequestAppointment",
+      "type": "object"
+    },
+    "name": "request_appointment",
+    "outputSchema": {
+      "properties": {
+        "expires_at": {
+          "description": "How long the studio has to answer.",
+          "type": "string"
+        },
+        "request_id": {
+          "pattern": "^req_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "expires_at"
+      ],
+      "title": "AppointmentRequested",
+      "type": "object"
+    },
+    "title": "Ask for a private session"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The private sessions that the person who asks, or someone they look after, asked for, with what the studio offers.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "What the person who asks, or someone they look after, has asked for.",
+      "properties": {
+        "person_id": {
+          "default": null,
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "title": "ListMyRequests",
+      "type": "object"
+    },
+    "name": "list_my_requests",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "description": "The newest first.",
+          "items": {
+            "properties": {
+              "appointment_option_id": {
+                "pattern": "^opt_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "asked_at": {
+                "type": "string"
+              },
+              "expires_at": {
+                "description": "Until when the one whose turn it is can answer.",
+                "type": "string"
+              },
+              "instructor_id": {
+                "description": "Whom the client asked for. Nothing means anyone.",
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "note": {
+                "description": "What the studio wrote with its answer.",
+                "type": "string"
+              },
+              "offer": {
+                "description": "A time that the studio keeps for the client.",
+                "properties": {
+                  "instructor_id": {
+                    "description": "Who it would be with, if the company shows them.",
+                    "pattern": "^per_[0-9a-z]{26}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "time_zone": {
+                    "description": "The studio's clock, which `when` is of.",
+                    "type": "string"
+                  },
+                  "when": {
+                    "properties": {
+                      "day": {
+                        "type": "string"
+                      },
+                      "ends_at": {
+                        "type": "string"
+                      },
+                      "starts_at": {
+                        "type": "string"
+                      },
+                      "time": {
+                        "description": "Such as `09:30`.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "starts_at",
+                      "ends_at",
+                      "day",
+                      "time"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "when",
+                  "time_zone"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "request_id": {
+                "pattern": "^req_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "state": {
+                "description": "How far a request has come. That its time ran out is never stored, so no clockwork has to run\nfor it: see [`RequestState::by`].",
+                "oneOf": [
+                  {
+                    "const": "new",
+                    "description": "The studio has not answered.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "offered",
+                    "description": "The studio offers a time, which is kept for the client.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "agreed",
+                    "description": "The client took it, and it is booked.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "declined",
+                    "description": "The studio has no time for it.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "withdrawn",
+                    "description": "The client no longer wants it.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "expired",
+                    "description": "Nobody answered in time.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "times": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "version": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "request_id",
+              "studio_id",
+              "appointment_option_id",
+              "times",
+              "message",
+              "state",
+              "note",
+              "asked_at",
+              "expires_at",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Requests",
+      "type": "object"
+    },
+    "title": "What I asked for"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Books the time that the studio offered, and takes the visit from a pass.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Takes the time that the studio offered. It is booked like any other. If the studio changed the\noffer meanwhile it is refused, so nobody says yes to a time they did not see.",
+      "properties": {
+        "pass_id": {
+          "default": null,
+          "description": "Without it, the best one.",
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "request_id": {
+          "pattern": "^req_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "description": "Of the request, as it was read.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "request_id",
+        "version"
+      ],
+      "title": "AcceptOffer",
+      "type": "object"
+    },
+    "name": "accept_offer",
+    "outputSchema": {
+      "properties": {
+        "booking_id": {
+          "pattern": "^bkg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "kept_until": {
+          "description": "The place is kept until then: a held one for the payment, an offered one for a yes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "oneOf": [
+            {
+              "enum": [
+                "waitlisted",
+                "booked",
+                "cancelled",
+                "attended",
+                "no_show"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "held",
+              "description": "A place is kept for a few minutes, until it is paid.",
+              "type": "string"
+            },
+            {
+              "const": "offered",
+              "description": "A place became free, and this person can take it for a while.",
+              "type": "string"
+            },
+            {
+              "const": "late_cancelled",
+              "description": "Cancelled after the studio's limit.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "booking_id",
+        "state"
+      ],
+      "title": "BookingMade",
+      "type": "object"
+    },
+    "title": "Take the offered time"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Takes back what was asked for, or says no to the time that the studio offered.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Takes a request back, or says no to what the studio offered.",
+      "properties": {
+        "request_id": {
+          "pattern": "^req_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "title": "WithdrawRequest",
+      "type": "object"
+    },
+    "name": "withdraw_request",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Take a request back"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "What clients of a studio asked for in the last 30 days and is not settled. Instructors see what is for them, or for anyone who gives that session.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "What clients of one studio have asked for and is not settled. Instructors see what is for them.",
+      "properties": {
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id"
+      ],
+      "title": "ListOpenRequests",
+      "type": "object"
+    },
+    "name": "list_open_requests",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "description": "The one that waits the longest first.",
+          "items": {
+            "properties": {
+              "family_name": {
+                "type": "string"
+              },
+              "given_name": {
+                "type": "string"
+              },
+              "person_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "request": {
+                "properties": {
+                  "appointment_option_id": {
+                    "pattern": "^opt_[0-9a-z]{26}$",
+                    "type": "string"
+                  },
+                  "asked_at": {
+                    "type": "string"
+                  },
+                  "expires_at": {
+                    "description": "Until when the one whose turn it is can answer.",
+                    "type": "string"
+                  },
+                  "instructor_id": {
+                    "description": "Whom the client asked for. Nothing means anyone.",
+                    "pattern": "^per_[0-9a-z]{26}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "description": "What the studio wrote with its answer.",
+                    "type": "string"
+                  },
+                  "offer": {
+                    "description": "A time that the studio keeps for the client.",
+                    "properties": {
+                      "instructor_id": {
+                        "description": "Who it would be with, if the company shows them.",
+                        "pattern": "^per_[0-9a-z]{26}$",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "time_zone": {
+                        "description": "The studio's clock, which `when` is of.",
+                        "type": "string"
+                      },
+                      "when": {
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "ends_at": {
+                            "type": "string"
+                          },
+                          "starts_at": {
+                            "type": "string"
+                          },
+                          "time": {
+                            "description": "Such as `09:30`.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "starts_at",
+                          "ends_at",
+                          "day",
+                          "time"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "when",
+                      "time_zone"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "request_id": {
+                    "pattern": "^req_[0-9a-z]{26}$",
+                    "type": "string"
+                  },
+                  "state": {
+                    "description": "How far a request has come. That its time ran out is never stored, so no clockwork has to run\nfor it: see [`RequestState::by`].",
+                    "oneOf": [
+                      {
+                        "const": "new",
+                        "description": "The studio has not answered.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "offered",
+                        "description": "The studio offers a time, which is kept for the client.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "agreed",
+                        "description": "The client took it, and it is booked.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "declined",
+                        "description": "The studio has no time for it.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "withdrawn",
+                        "description": "The client no longer wants it.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "expired",
+                        "description": "Nobody answered in time.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "studio_id": {
+                    "pattern": "^stu_[0-9a-z]{26}$",
+                    "type": "string"
+                  },
+                  "times": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "version": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "request_id",
+                  "studio_id",
+                  "appointment_option_id",
+                  "times",
+                  "message",
+                  "state",
+                  "note",
+                  "asked_at",
+                  "expires_at",
+                  "version"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "person_id",
+              "given_name",
+              "family_name",
+              "request"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "OpenRequests",
+      "type": "object"
+    },
+    "title": "Requests to answer"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Offers a client the time for a private session, or says that there is none. Only the desk can say no to a request that is for anyone. The time is kept for a day, and the client's yes books it. A new answer replaces the last one. Instructors can offer their own times.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Answers a request. A new answer replaces the last one, until the client has taken it.",
+      "properties": {
+        "answer": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "description": "Any time at which the instructor and a room are free. It is kept for a day.",
+              "properties": {
+                "instructor_id": {
+                  "pattern": "^per_[0-9a-z]{26}$",
+                  "type": "string"
+                },
+                "starts_at": {
+                  "type": "string"
+                },
+                "type": {
+                  "const": "offer",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "starts_at",
+                "instructor_id"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "decline",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "note": {
+          "default": "",
+          "description": "The client reads it with the answer.",
+          "maxLength": 1000,
+          "type": "string"
+        },
+        "request_id": {
+          "pattern": "^req_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "request_id",
+        "answer"
+      ],
+      "title": "AnswerRequest",
+      "type": "object"
+    },
+    "name": "answer_request",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Answer a request"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "description": "Checks up to 50 changes together and keeps them for someone to look at. It answers what they would do. Nothing happens until they are applied.",
     "inputSchema": {
       "additionalProperties": false,

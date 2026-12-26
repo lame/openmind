@@ -137,7 +137,7 @@ fn made(
     for day in days_to_make(series) {
         let session = on_day(series, day, zone, ask)?;
         if session.slot.ends_at > ask.now {
-            check_free(&session, repos)?;
+            check_free(&session, repos, ask.now)?;
             repos.schedule().add_session(&session)?;
             sessions = sessions.saturating_add(1);
         }
@@ -309,12 +309,12 @@ fn put(
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     let Some(old) = old else {
-        check_free(&new, repos)?;
+        check_free(&new, repos, ask.now)?;
         return Ok(repos.schedule().add_session(&new)?);
     };
     let row = renewed(old, new);
     if is_coming(&row) {
-        check_free(&row, repos)?;
+        check_free(&row, repos, ask.now)?;
     }
     kept(repos.schedule().change_session(&row)?)?;
     waitlist::after_change(&row, repos, ask)

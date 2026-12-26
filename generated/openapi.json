@@ -1,6 +1,36 @@
 {
   "components": {
     "schemas": {
+      "AcceptOffer": {
+        "additionalProperties": false,
+        "description": "Takes the time that the studio offered. It is booked like any other. If the studio changed the\noffer meanwhile it is refused, so nobody says yes to a time they did not see.",
+        "properties": {
+          "pass_id": {
+            "default": null,
+            "description": "Without it, the best one.",
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "pattern": "^req_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "description": "Of the request, as it was read.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "request_id",
+          "version"
+        ],
+        "type": "object"
+      },
       "AccessAsked": {
         "oneOf": [
           {
@@ -230,6 +260,35 @@
         ],
         "type": "object"
       },
+      "AnswerRequest": {
+        "additionalProperties": false,
+        "description": "Answers a request. A new answer replaces the last one, until the client has taken it.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/RequestAnswer"
+          },
+          "note": {
+            "default": "",
+            "description": "The client reads it with the answer.",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "request_id": {
+            "pattern": "^req_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "request_id",
+          "answer"
+        ],
+        "type": "object"
+      },
       "ApiKeyMade": {
         "properties": {
           "api_grant_id": {
@@ -413,6 +472,23 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "AppointmentRequested": {
+        "properties": {
+          "expires_at": {
+            "description": "How long the studio has to answer.",
+            "type": "string"
+          },
+          "request_id": {
+            "pattern": "^req_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "expires_at"
         ],
         "type": "object"
       },
@@ -5543,6 +5619,31 @@
         ],
         "type": "object"
       },
+      "OfferedTime": {
+        "description": "A time that the studio keeps for the client.",
+        "properties": {
+          "instructor_id": {
+            "description": "Who it would be with, if the company shows them.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_zone": {
+            "description": "The studio's clock, which `when` is of.",
+            "type": "string"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "when",
+          "time_zone"
+        ],
+        "type": "object"
+      },
       "OfficeOption": {
         "properties": {
           "appointment_option_id": {
@@ -5731,6 +5832,45 @@
           "from",
           "until",
           "open"
+        ],
+        "type": "object"
+      },
+      "OpenRequest": {
+        "properties": {
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestInfo"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name",
+          "request"
+        ],
+        "type": "object"
+      },
+      "OpenRequests": {
+        "properties": {
+          "items": {
+            "description": "The one that waits the longest first.",
+            "items": {
+              "$ref": "#/components/schemas/OpenRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -8386,6 +8526,223 @@
         ],
         "type": "object"
       },
+      "RequestAnswer": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Any time at which the instructor and a room are free. It is kept for a day.",
+            "properties": {
+              "instructor_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "starts_at": {
+                "type": "string"
+              },
+              "type": {
+                "const": "offer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "starts_at",
+              "instructor_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "decline",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "RequestAppointment": {
+        "additionalProperties": false,
+        "description": "Asks the studio for a time. It holds nothing until the studio answers. Asking again for the same\nthing replaces what was asked before.",
+        "properties": {
+          "appointment_option_id": {
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "instructor_id": {
+            "default": null,
+            "description": "Nothing means anyone.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "default": "",
+            "description": "Such as \"Tuesday mornings are best\".",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "person_id": {
+            "default": null,
+            "description": "Someone the caller looks after. Without it, the caller.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "times": {
+            "default": [],
+            "description": "When it could begin. Without any, the message must say it.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          }
+        },
+        "required": [
+          "studio_id",
+          "appointment_option_id"
+        ],
+        "type": "object"
+      },
+      "RequestInfo": {
+        "properties": {
+          "appointment_option_id": {
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "asked_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "Until when the one whose turn it is can answer.",
+            "type": "string"
+          },
+          "instructor_id": {
+            "description": "Whom the client asked for. Nothing means anyone.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "note": {
+            "description": "What the studio wrote with its answer.",
+            "type": "string"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferedTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_id": {
+            "pattern": "^req_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RequestState"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "times": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "request_id",
+          "studio_id",
+          "appointment_option_id",
+          "times",
+          "message",
+          "state",
+          "note",
+          "asked_at",
+          "expires_at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "RequestState": {
+        "description": "How far a request has come. That its time ran out is never stored, so no clockwork has to run\nfor it: see [`RequestState::by`].",
+        "oneOf": [
+          {
+            "const": "new",
+            "description": "The studio has not answered.",
+            "type": "string"
+          },
+          {
+            "const": "offered",
+            "description": "The studio offers a time, which is kept for the client.",
+            "type": "string"
+          },
+          {
+            "const": "agreed",
+            "description": "The client took it, and it is booked.",
+            "type": "string"
+          },
+          {
+            "const": "declined",
+            "description": "The studio has no time for it.",
+            "type": "string"
+          },
+          {
+            "const": "withdrawn",
+            "description": "The client no longer wants it.",
+            "type": "string"
+          },
+          {
+            "const": "expired",
+            "description": "Nobody answered in time.",
+            "type": "string"
+          }
+        ]
+      },
+      "Requests": {
+        "properties": {
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/RequestInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "RestorePerson": {
         "additionalProperties": false,
         "properties": {
@@ -10795,6 +11152,20 @@
           }
         ]
       },
+      "WithdrawRequest": {
+        "additionalProperties": false,
+        "description": "Takes a request back, or says no to what the studio offered.",
+        "properties": {
+          "request_id": {
+            "pattern": "^req_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "type": "object"
+      },
       "WithoutPass": {
         "description": "When a client has no pass for what they want to book.",
         "oneOf": [
@@ -11999,6 +12370,282 @@
           }
         },
         "summary": "Private sessions for staff"
+      }
+    },
+    "/api/v1/appointments/requests": {
+      "get": {
+        "description": "What clients of a studio asked for in the last 30 days and is not settled. Instructors see what is for them, or for anyone who gives that session.",
+        "operationId": "list_open_requests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenRequests"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Requests to answer"
+      }
+    },
+    "/api/v1/appointments/requests/accept": {
+      "post": {
+        "description": "Books the time that the studio offered, and takes the visit from a pass.",
+        "operationId": "accept_offer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pass_id": null,
+                "request_id": "req_00000000010000000000000000",
+                "version": 2
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AcceptOffer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take the offered time"
+      }
+    },
+    "/api/v1/appointments/requests/answer": {
+      "post": {
+        "description": "Offers a client the time for a private session, or says that there is none. Only the desk can say no to a request that is for anyone. The time is kept for a day, and the client's yes books it. A new answer replaces the last one. Instructors can offer their own times.",
+        "operationId": "answer_request",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "answer": {
+                  "instructor_id": "per_00000000010000000000000000",
+                  "starts_at": "2027-01-05T15:00:00Z",
+                  "type": "offer"
+                },
+                "note": "",
+                "request_id": "req_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Answer a request"
+      }
+    },
+    "/api/v1/appointments/requests/create": {
+      "post": {
+        "description": "Asks the studio for a time, for the person who asks or for someone they look after. It holds nothing. The studio answers with a time that is kept for a day. Asking again for the same thing replaces what was asked before.",
+        "operationId": "request_appointment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "appointment_option_id": "opt_00000000010000000000000000",
+                "instructor_id": null,
+                "message": "",
+                "person_id": null,
+                "studio_id": "stu_00000000010000000000000000",
+                "times": [
+                  "2027-01-05T15:00:00Z"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RequestAppointment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentRequested"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Ask for a private session"
+      }
+    },
+    "/api/v1/appointments/requests/withdraw": {
+      "post": {
+        "description": "Takes back what was asked for, or says no to the time that the studio offered.",
+        "operationId": "withdraw_request",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "request_id": "req_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take a request back"
       }
     },
     "/api/v1/appointments/rules/set": {
@@ -17167,6 +17814,50 @@
           }
         },
         "summary": "My passes"
+      }
+    },
+    "/api/v1/me/requests": {
+      "get": {
+        "description": "The private sessions that the person who asks, or someone they look after, asked for, with what the studio offers.",
+        "operationId": "list_my_requests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requests"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What I asked for"
       }
     },
     "/api/v1/me/update": {

@@ -14,6 +14,7 @@ pub mod book;
 pub mod hours;
 pub mod moving;
 pub mod options;
+pub mod requests;
 pub mod times;
 
 /// Those whose service is still offered.
