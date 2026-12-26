@@ -16,6 +16,8 @@ export default {
     only('ui', []),
     // It is loaded by other sites, so it must stay small.
     only('elements', ['api']),
+    // A page of its own in a frame. It has none of the screens of the app.
+    only('box', ['api', 'domain', 'i18n', 'parts', 'platform', 'testing', 'ui']),
     only('parts', ['api', 'domain', 'i18n', 'platform', 'ui']),
     {
       name: 'a-feature-uses-no-other-feature',

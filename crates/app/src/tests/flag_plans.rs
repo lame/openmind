@@ -97,9 +97,10 @@ impl Site {
     }
 
     fn pull(&self, address: &str) -> Option<ProblemCode> {
+        let caller = Caller::TRIGGER;
         let ask = Ask {
             now: self.0.now,
-            ..self.0.studio.ask(&Caller::TRIGGER.actor)
+            ..self.0.studio.ask(&caller.actor)
         };
         let (_, secret) = address.split_once(PULLED_AT).unwrap();
         match pull_at(&self.0.studio.store, &ask, secret) {

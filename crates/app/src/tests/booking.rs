@@ -488,7 +488,8 @@ fn rules_that_make_no_sense_are_refused() {
         without_pass: WithoutPass::PayOnline,
         ..BookingPolicy::default()
     };
-    assert_eq!(wrong(desk.rules(online)), field("without_pass"));
+    // Nobody could pay, so a place would be kept in vain.
+    assert_eq!(code(desk.rules(online)), Some(ProblemCode::NoCards));
 }
 
 fn asks_them() -> BookingPolicy {

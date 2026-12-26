@@ -191,6 +191,7 @@ impl Studio {
         Ask {
             actor,
             page: None,
+            at_box: None,
             now: Timestamp::UNIX_EPOCH,
             origin: "https://studio.example",
             ids: &self.ids,
@@ -492,6 +493,9 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("disconnect_card_account", ProblemCode::NotFound),
     ("start_checkout", ProblemCode::NotFound),
     ("get_card_form", ProblemCode::NotFound),
+    ("show_payment_box", ProblemCode::NeedsSignIn),
+    ("pay_in_box", ProblemCode::NeedsSignIn),
+    ("go_on_in_box", ProblemCode::NeedsSignIn),
     ("check_checkout", ProblemCode::NotFound),
     ("leave_checkout", ProblemCode::NotFound),
     ("get_save_card_form", ProblemCode::NotFound),

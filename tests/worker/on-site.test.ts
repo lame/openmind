@@ -10,10 +10,11 @@ let siteId = '';
 let cookie = '';
 let ourOrigin = '';
 let pulledAt = '';
+let owner: Awaited<ReturnType<typeof openStudio>>;
 
 beforeAll(async () => {
   mkdirSync('.wrangler/tmp/email', { recursive: true });
-  const owner = await openStudio(server);
+  owner = await openStudio(server);
   cookie = owner.cookie();
   ourOrigin = owner.origin;
   const site = await owner.post('/api/v1/sites/create', {
@@ -144,6 +145,37 @@ it('shows every page what everyone may see, and tells it whether it is listed', 
   const start = await call(ELSEWHERE, `${session}/start`, { email: 'bea@example.com' });
   expect(await start.json()).toMatchObject({ code: 'origin_not_listed' });
   expect(reads(start)).toEqual([null, null]);
+});
+
+it('sends the payment box only for the websites that may take payment', async () => {
+  const framedBy = async () => {
+    const page = await server.fetch('/pay/box');
+    expect([page.status, page.headers.get('Cache-Control')]).toEqual([200, 'no-store']);
+    expect(page.headers.get('Content-Type')).toContain('text/html');
+    expect(page.headers.get('Permissions-Policy')).toContain(
+      'payment=(self "https://js.stripe.com"',
+    );
+    expect(await page.text()).toContain('id="box"');
+    const rules = page.headers.get('Content-Security-Policy') ?? '';
+    expect(rules).toContain('https://js.stripe.com');
+    return /frame-ancestors (.*)$/.exec(rules)?.[1];
+  };
+  expect(await framedBy()).toBe("'none'");
+  const allowed = await owner.post('/api/v1/sites/change', {
+    site_id: siteId,
+    name: 'Our website',
+    origins: [WEBSITE, 'https://example.com'],
+    returns: [],
+    allows: { sign_in: true, payment: true },
+    version: 1,
+  });
+  expect(allowed).not.toMatchObject({ status: 409 });
+  expect(await framedBy()).toBe(`${WEBSITE} https://example.com`);
+  // The file itself, and all other pages, are for no website.
+  for (const path of ['/pay-box', '/pay/ord_1']) {
+    const page = await server.fetch(path);
+    expect(page.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
+  }
 });
 
 it('keeps the sign-in in a cookie where the website is under the same name as we are', async () => {

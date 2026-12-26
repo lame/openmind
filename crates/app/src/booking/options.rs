@@ -14,6 +14,7 @@ use openmind_core::id::{Id, Pass, Person};
 use openmind_core::pass::Wish;
 use openmind_ports::repos::Repos;
 
+use super::paying::offers;
 use super::{Place, current, facts, refused, waitlist, wish_of};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
@@ -116,6 +117,10 @@ impl Query for GetBookingOptions {
         let state = current.as_ref().map(|row| row.state);
         let mut found = outlook(decide_booking(&facts, &wish, ask.now), state);
         let mut problem = found.problem.as_ref().map(|why| refused(why).code);
+        if found.outlook == Outlook::PayNow && !place.takes_cards(repos)? {
+            found.outlook = Outlook::NotPossible;
+            problem = Some(ProblemCode::NoUsablePass);
+        }
         if place.live.is_none() && state.is_none() {
             (found.outlook, found.pass) = (Outlook::NotPossible, None);
             problem = Some(ProblemCode::NotLive);
@@ -142,6 +147,11 @@ impl Query for GetBookingOptions {
             cancel_until: policy.cancel_until(place.session.slot.starts_at),
             late_cancel_costs_visit: policy.late_cancel == LateRule::KeepUse,
             waitlist_books: policy.waitlist == WaitlistRule::BookThem,
+            offers: if found.outlook == Outlook::PayNow || state == Some(BookingState::Held) {
+                offers(&place, &person, repos, ask)?
+            } else {
+                Vec::new()
+            },
         })
     }
 }

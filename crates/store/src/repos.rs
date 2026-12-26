@@ -39,6 +39,7 @@ use openmind_ports::repos::news::NewsRepo;
 use openmind_ports::repos::orders::OrderRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::passes::PassRepo;
+use openmind_ports::repos::payment_box::PaymentBoxRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
 use openmind_ports::repos::products::ProductRepo;
@@ -98,6 +99,7 @@ mod news;
 mod orders;
 mod outside;
 mod passes;
+mod payment_box;
 mod people;
 mod places;
 mod posts;
@@ -222,6 +224,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn card_payments(&self) -> &dyn CardPaymentRepo {
+        self
+    }
+
+    fn payment_box(&self) -> &dyn PaymentBoxRepo {
         self
     }
 

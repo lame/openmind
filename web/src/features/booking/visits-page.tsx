@@ -6,6 +6,7 @@ import type { Messages } from '../../i18n/messages.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { useClock } from '../../parts/clock.ts';
 import { type Entry, Known } from '../../parts/known.tsx';
+import { PayForPlace } from '../../parts/offers.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
@@ -118,7 +119,7 @@ function About({ visit }: { visit: Visit }) {
       <div>{momentIn(time_zone, visit.when.starts_at)}</div>
       <Note>{facts.filter(Boolean).join(' · ')}</Note>
       {paid_from != null && <Note>{texts.paidFrom(momentIn(time_zone, paid_from))}</Note>}
-      {kept_until != null && state === 'offered' && (
+      {kept_until != null && (state === 'offered' || state === 'held') && (
         <Note>{texts.keptUntil(momentIn(time_zone, kept_until))}</Note>
       )}
     </>
@@ -141,6 +142,16 @@ function Coming({ visit, person }: { visit: Visit; person: string }) {
                 {texts.takePlace}
               </ActButton>
             )}
+            {state === 'held' && (
+              <OpenForm label={texts.payNow} title={texts.payNow} isShow>
+                {(_, close) => (
+                  <>
+                    <PayFor visit={visit} person={person} />
+                    {close}
+                  </>
+                )}
+              </OpenForm>
+            )}
             {visit.can_move && <MoveIt visit={visit} />}
             {/* Someone who is checked in already has nothing to cancel. */}
             {state !== 'attended' && state !== 'no_show' && <Cancel visit={visit} />}
@@ -150,6 +161,28 @@ function Coming({ visit, person }: { visit: Visit; person: string }) {
     >
       <About visit={visit} />
     </Item>
+  );
+}
+
+/** For who began to pay and came back later. */
+function PayFor({ visit, person }: { visit: Visit; person: string }) {
+  const { session_id, attendance } = visit;
+  const reading = useRead('/api/v1/bookings/options', {
+    session_id,
+    person_id: person,
+    attendance,
+  });
+  return (
+    <Shown reading={reading}>
+      {({ offers }) => (
+        <PayForPlace
+          studioId={visit.studio_id}
+          bookingId={visit.booking_id}
+          person={person}
+          offers={offers}
+        />
+      )}
+    </Shown>
   );
 }
 

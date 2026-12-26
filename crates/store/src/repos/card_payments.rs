@@ -4,6 +4,7 @@ use openmind_core::id::{Id, Merchant, Order, Payment, Person};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::payments::ProviderPayment;
 use openmind_ports::repos::card_payments::{CardPaymentRepo, CardPaymentRow};
+use openmind_ports::repos::payment_box::InBox;
 
 use super::SqlRepos;
 use crate::columns::{
@@ -14,8 +15,10 @@ macro_rules! payments {
     ($rest:literal) => {
         concat!(
             "SELECT payment_id, order_id, merchant_id, amount_cents, platform_fee_base_cents, state,
-               provider_ref, attempt, failure, created_at, settled_at, payment_method_id
-             FROM payments LEFT JOIN saved_card_payments USING (payment_id) WHERE tender = 'card' AND ",
+               provider_ref, attempt, failure, created_at, settled_at, saved.payment_method_id, confirmation_token, keeps_card,
+               network_hash
+             FROM payments LEFT JOIN saved_card_payments AS saved USING (payment_id)
+             LEFT JOIN box_payments USING (payment_id) WHERE tender = 'card' AND ",
             $rest
         )
     };
@@ -33,10 +36,22 @@ fn payment(row: &dyn Row) -> Result<CardPaymentRow, DbFault> {
         provider: maybe_parsed(row, "provider_ref")?,
         attempt: number(row, "attempt")?,
         card: maybe_parsed(row, "payment_method_id")?,
+        here: here(row)?,
         failure: failure.map(|_| chosen(row, "failure")).transpose()?,
         created_at: time(row, "created_at")?,
         settled_at: maybe_time(row, "settled_at")?,
     })
+}
+
+fn here(row: &dyn Row) -> Result<Option<InBox>, DbFault> {
+    let Some(typed) = maybe_parsed(row, "confirmation_token")? else {
+        return Ok(None);
+    };
+    Ok(Some(InBox {
+        typed,
+        keeps_card: row.int("keeps_card")? != 0,
+        network: row.maybe_text("network_hash")?,
+    }))
 }
 
 fn failure(row: &CardPaymentRow) -> Result<SqlValue, DbFault> {
@@ -68,6 +83,18 @@ impl<S: Sql> CardPaymentRepo for SqlRepos<'_, S> {
             self.0.run(
                 "INSERT INTO saved_card_payments (payment_id, payment_method_id) VALUES (?, ?)",
                 &[row.id.as_str().into(), card.as_str().into()],
+            )?;
+        }
+        if let Some(here) = &row.here {
+            self.0.run(
+                "INSERT INTO box_payments (payment_id, confirmation_token, keeps_card, network_hash)
+                 VALUES (?, ?, ?, ?)",
+                &[
+                    row.id.as_str().into(),
+                    here.typed.as_str().into(),
+                    i64::from(here.keeps_card).into(),
+                    here.network.as_deref().into(),
+                ],
             )?;
         }
         Ok(())
