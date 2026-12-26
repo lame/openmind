@@ -182,7 +182,11 @@ function Book({ startsAt, ...acting }: Acting & { startsAt: string }) {
   const language = useLanguage();
   const { option, studio, person, onDone } = acting;
   return (
-    <WithFees studioId={studio.studio_id} person={person}>
+    <WithFees
+      studioId={studio.studio_id}
+      person={person}
+      hint={option.paid === 'deposit' ? texts.feeWithPass : ''}
+    >
       {(fees, readYes) => (
         <ActForm
           path="/api/v1/appointments/book"

@@ -231,7 +231,9 @@ function Cancel({ visit, person }: { visit: Visit; person: string }) {
                 : texts.lateNow}
             </p>
           )}
-          {state === 'booked' && !isFree && <LateFee studioId={visit.studio_id} person={person} />}
+          {state === 'booked' && !isFree && (
+            <LateFee studioId={visit.studio_id} person={person} booking={booking_id} />
+          )}
         </ActForm>
       )}
     </OpenForm>

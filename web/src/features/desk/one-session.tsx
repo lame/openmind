@@ -1,3 +1,4 @@
+import { moneyText } from '../../domain/money.ts';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
@@ -92,6 +93,11 @@ function OnePerson(row: Row1) {
         : texts.paidFrom(clockText(studio.time_zone, line.paid_from, language))),
     line.payment === 'bill' && texts.billed,
     line.payment === 'deposit' && texts.hasDeposit,
+    line.fee != null &&
+      texts.feeWaits(
+        moneyText(line.fee.amount, line.fee.currency, language),
+        clockText(studio.time_zone, line.fee.due_at, language),
+      ),
     line.attendance === 'online' && messages.schedulePage.online,
   ];
   return (

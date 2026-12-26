@@ -2,12 +2,13 @@
 
 use openmind_contract::bookings::{
     AgreedFees, BookSession, BookingCancelled, BookingMade, CancelBooking, CheckIn, FeeTerms,
-    ForgiveBooking, GetFeeTerms, MarkNoShow, SetBookingRules,
+    ForgiveBooking, GetFeeTerms, GetRoster, MarkNoShow, Roster, SetBookingRules, UsePass,
 };
 use openmind_contract::sales::{Bills, LetBillGo, ListMyBills};
 use openmind_contract::schedule::CancelSession;
+use openmind_core::access::ApiScope;
 use openmind_core::booking::policy::{BookingPolicy, FeeFor, LateRule, MissedRule};
-use openmind_core::id::{Booking, Session};
+use openmind_core::id::{ApiGrant, Booking, Session};
 use openmind_core::money::Cents;
 use openmind_testkit::stripe::{EMPTY_CARD, GOOD_CARD};
 
@@ -357,9 +358,6 @@ fn a_fee_has_an_amount_and_its_tax_stands_beside_the_button() {
     };
     let refused = wrong(studio.shop.till.act(ANA, &set));
     assert_eq!(refused[0].0, "rules.late_fee");
-    let first = studio.books(None);
-    studio.cancels_late(&first);
-    studio.shop.on(SETTLED);
     studio.shop.till.office.studio.script(
         "UPDATE merchants SET tax_mode = 'exclusive';
          INSERT INTO tax_rates (tax_rate_id, merchant_id, name, rate_millionths, from_on)
@@ -368,9 +366,14 @@ fn a_fee_has_an_amount_and_its_tax_stands_beside_the_button() {
          UPDATE products SET tax_rate_id = 'tax_00000000010000000000000000' WHERE kind = 'fee';",
     );
     let terms = studio.terms();
-    assert_eq!(terms.late_cancel, Some(cents(1_650)));
-    // Nobody had a fee of this kind yet, so nobody set its tax.
-    assert_eq!((terms.no_show, terms.card), (Some(cents(2_000)), None));
+    assert_eq!(
+        (terms.late_cancel, terms.no_show, terms.card),
+        (Some(cents(1_650)), Some(cents(2_200)), None)
+    );
+    let booking = studio.books(None);
+    studio.cancels_late(&booking);
+    studio.shop.on(SETTLED);
+    assert_eq!(studio.owes(), [1_650]);
 }
 
 #[test]
@@ -385,4 +388,103 @@ fn a_yes_that_comes_from_a_website_charges_no_card() {
     studio.cancels_late(&made.booking_id);
     studio.shop.on(SETTLED);
     assert_eq!((studio.owes(), studio.shop.tries()), (vec![1_500], 0));
+}
+
+#[test]
+fn a_no_takes_an_earlier_yes_back() {
+    let studio = open();
+    studio.has_a_card(GOOD_CARD);
+    let booking = studio.books(Some(studio.agrees()));
+    // Who opens the class again and leaves the box empty said no.
+    let no = AgreedFees {
+        late_cancel: None,
+        no_show: None,
+    };
+    studio
+        .shop
+        .till
+        .office
+        .studio
+        .script("UPDATE bookings SET state = 'offered', hold_expires_at = 1799500000000;");
+    assert_eq!(studio.books(Some(no)), booking);
+    studio.cancels_late(&booking);
+    studio.shop.on(SETTLED);
+    assert_eq!((studio.owes(), studio.shop.tries()), (vec![1_500], 0));
+}
+
+#[test]
+fn an_assistant_hears_the_fees_and_nothing_of_the_card() {
+    let studio = open();
+    studio.has_a_card(GOOD_CARD);
+    let office = &studio.shop.till.office;
+    let actor = Actor::Agent {
+        person: id(BO),
+        roles: Vec::new(),
+        grant: id::<ApiGrant>(1),
+        scopes: vec![ApiScope::MySchedule],
+    };
+    let ask = Ask {
+        now: studio.shop.till.clock.now(),
+        ..office.studio.ask(&actor)
+    };
+    let sent = Sent {
+        input: Input::Pairs(&format!("studio_id={}", studio.shop.studio())),
+        idempotency_key: None,
+    };
+    let terms: FeeTerms = read(answer::<GetFeeTerms>(&office.studio.store, &ask, sent));
+    assert_eq!((terms.no_show, terms.card), (Some(cents(2_000)), None));
+}
+
+#[test]
+fn a_fee_waits_for_a_session_that_was_moved_to_another_day() {
+    let studio = open();
+    let booking = studio.books(None);
+    studio.cancels_late(&booking);
+    studio.shop.till.office.studio.script(
+        "UPDATE sessions SET starts_at = starts_at + 604800000, ends_at = ends_at + 604800000;",
+    );
+    studio.shop.on(SETTLED);
+    assert_eq!(studio.owes(), Vec::<i64>::new());
+    studio.shop.on("2027-01-17");
+    assert_eq!(studio.owes(), [1_500]);
+}
+
+#[test]
+fn who_is_no_client_any_more_is_not_charged() {
+    let studio = open();
+    studio.has_a_card(GOOD_CARD);
+    let booking = studio.books(Some(studio.agrees()));
+    studio.cancels_late(&booking);
+    let office = &studio.shop.till.office;
+    office
+        .studio
+        .script("UPDATE people SET state = 'archived' WHERE given_name = 'Bo';");
+    studio.shop.on(SETTLED);
+    assert_eq!(studio.shop.tries(), 0);
+    assert_eq!(studio.books_hold(), [1_500, 0, -1_500]);
+}
+
+#[test]
+fn the_desk_sees_what_it_can_still_let_pass() {
+    let studio = open();
+    let booking = studio.books(None);
+    studio.cancels_late(&booking);
+    let asked = format!(
+        "studio_id={}&session_id={}",
+        studio.shop.studio(),
+        studio.class
+    );
+    let roster = || read::<Roster>(studio.shop.till.asks::<GetRoster>(ANA, &asked)).items;
+    let fee = roster().remove(0).fee.unwrap();
+    assert_eq!((fee.amount, fee.currency.as_str()), (cents(1_500), "USD"));
+    assert_eq!(fee.due_at, "2027-01-10T00:00:00Z".parse().unwrap());
+    let use_pass = UsePass {
+        studio_id: id(1),
+        booking_id: booking.clone(),
+        pass_id: None,
+    };
+    let refused = studio.shop.till.act(ANA, &use_pass);
+    assert_eq!(code(refused), Some(ProblemCode::NotOpen));
+    studio.forgives(&booking);
+    assert_eq!(roster(), []);
 }

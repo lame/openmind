@@ -50,6 +50,7 @@ export const noFees: Schemas['FeeTerms'] = {
   fee_for: 'no_limit',
   currency: 'USD',
   card: null,
+  is_yours: true,
 };
 
 export const visit: Schemas['Visit'] = {

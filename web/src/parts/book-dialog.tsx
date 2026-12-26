@@ -192,9 +192,10 @@ type PlaceFacts = About & {
 /** The one button, and what it costs to change one's mind. */
 function Place(facts: PlaceFacts) {
   const { studioId, person, options } = facts;
-  const hasNoLimit = options.passes.some(
-    ({ pass, problem }) => problem == null && pass.left == null,
-  );
+  // Whoever has yet to buy a pass may buy one without a limit.
+  const hasNoLimit =
+    options.outlook === 'pay_now' ||
+    options.passes.some(({ pass, problem }) => problem == null && pass.left == null);
   return (
     <WithFees studioId={studioId} person={person} hasNoLimit={hasNoLimit}>
       {(fees, readYes) => <PlaceForm {...facts} fees={fees} readYes={readYes} />}

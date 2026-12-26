@@ -50,7 +50,9 @@ it('books without a yes, and then a fee is a bill', async () => {
   await openTheClass();
   await screen.findByRole('checkbox', { name: YES });
   await press('Book');
-  expect(sent[0]?.input).toMatchObject({ agrees_to_fees: null });
+  expect(sent[0]?.input).toMatchObject({
+    agrees_to_fees: { late_cancel: null, no_show: null },
+  });
 });
 
 it('says that a bill would come where no card is saved', async () => {
@@ -73,7 +75,14 @@ it('speaks of a fee for a pass without a limit only to who has one', async () =>
   };
   open('/', { ...client, [OPTIONS]: unlimited, [FEES]: forNoLimit });
   await openTheClass();
-  expect(await screen.findByText(/costs \$15.00.*only with a pass that has no limit/)).toBeTruthy();
+  expect(await screen.findByText(/costs \$15.00.*only for a pass that has no limit/)).toBeTruthy();
+});
+
+it('says who gets the bill where someone else pays', async () => {
+  const others = { ...fees, card: null, is_yours: false };
+  open('/', { ...client, [OPTIONS]: usesPass, [FEES]: others });
+  await openTheClass();
+  expect(await screen.findByText(/Whoever pays for them would get a bill/)).toBeTruthy();
 });
 
 it('names the fee before a late cancel', async () => {

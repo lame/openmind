@@ -21,39 +21,71 @@ export function WithFees({
   studioId,
   person,
   hasNoLimit,
+  hint = '',
   children,
 }: {
   studioId: string;
   person: string;
   /** Whether a pass without a limit could pay. `undefined` if nobody knows. */
   hasNoLimit?: boolean;
+  /** Which bookings it is about, where that is not all of them. */
+  hint?: string;
   children: (line: ReactNode, readYes: ReadYes) => ReactNode;
 }) {
-  const reading = useRead('/api/v1/bookings/fees', { studio_id: studioId, person_id: person });
+  const reading = useRead('/api/v1/bookings/fees', {
+    studio_id: studioId,
+    person_id: person,
+    booking_id: null,
+  });
   return (
     <Shown reading={reading}>
       {(terms) =>
         canCost(terms, hasNoLimit)
-          ? children(<FeeLine terms={terms} />, (typed) => (typed.isOn(YES) ? yesTo(terms) : null))
+          ? children(<FeeLine terms={terms} hint={hint} />, (typed) =>
+              // What is not ticked is a no, and takes an earlier yes back.
+              typed.isOn(YES) ? yesTo(terms) : { late_cancel: null, no_show: null },
+            )
           : children(null, () => null)
       }
     </Shown>
   );
 }
 
-/** Before a late cancel: the fee for it. */
-export function LateFee({ studioId, person }: { studioId: string; person: string }) {
+/** Beside a button that asks for no yes, so a fee is always a bill. */
+export function FeeNote({ studioId, person }: { studioId: string; person: string }) {
+  const reading = useRead('/api/v1/bookings/fees', {
+    studio_id: studioId,
+    person_id: person,
+    booking_id: null,
+  });
+  return (
+    <Shown reading={reading} isQuiet>
+      {(terms) => canCost(terms) && <FeeLine terms={{ ...terms, card: null }} hint="" />}
+    </Shown>
+  );
+}
+
+/** Before a late cancel: the fee for it, if it costs one. */
+export function LateFee({
+  studioId,
+  person,
+  booking,
+}: {
+  studioId: string;
+  person: string;
+  booking: string;
+}) {
   const texts = useMessages().bookingPage;
   const feeText = useFeeText();
-  const reading = useRead('/api/v1/bookings/fees', { studio_id: studioId, person_id: person });
+  const reading = useRead('/api/v1/bookings/fees', {
+    studio_id: studioId,
+    person_id: person,
+    booking_id: booking,
+  });
   return (
     <Shown reading={reading}>
       {(terms) =>
-        terms.late_cancel != null && (
-          <p>
-            {texts.lateFee(feeText(terms.late_cancel, terms))} {feeFor(terms, texts)}
-          </p>
-        )
+        terms.late_cancel != null && <p>{texts.lateFee(feeText(terms.late_cancel, terms))}</p>
       }
     </Shown>
   );
@@ -75,16 +107,16 @@ function useFeeText() {
   return (amount: number, { currency }: Terms) => moneyText(amount, currency, language);
 }
 
-function FeeLine({ terms }: { terms: Terms }) {
+function FeeLine({ terms, hint }: { terms: Terms; hint: string }) {
   const texts = useMessages().bookingPage;
   const feeText = useFeeText();
-  const { late_cancel, no_show, card } = terms;
+  const { late_cancel, no_show, card, is_yours } = terms;
   return (
     <>
       <Note>
         {late_cancel != null && texts.lateFee(feeText(late_cancel, terms))}{' '}
-        {no_show != null && texts.missedFee(feeText(no_show, terms))} {feeFor(terms, texts)}{' '}
-        {card == null && texts.feeIsBilled}
+        {no_show != null && texts.missedFee(feeText(no_show, terms))} {feeFor(terms, texts)} {hint}{' '}
+        {card == null && (is_yours ? texts.feeIsBilled : texts.feeIsTheirs)}
       </Note>
       {card != null && <Tick name={YES} label={texts.chargeFee(cardText(card))} on={false} />}
     </>

@@ -971,7 +971,7 @@ CREATE TABLE fees_due (
 ) STRICT;
 CREATE INDEX fees_due_at ON fees_due (due_at);
 
--- What a fee is on a bill. Made with the first one, so that the studio can set its tax and its name.
+-- What a fee is on a bill. Made with the rule, so that the studio can set its tax and its name.
 CREATE TABLE fee_products (
   merchant_id TEXT NOT NULL REFERENCES merchants,
   reason TEXT NOT NULL CHECK (reason IN ('late_cancel','no_show')),

@@ -3,6 +3,7 @@ import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
 import { useClock } from '../../parts/clock.ts';
+import { FeeNote } from '../../parts/fees.tsx';
 import { useInstructors } from '../../parts/instructors.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
@@ -30,7 +31,7 @@ export function RequestsOf({ person }: { person: string }) {
           <Section title={texts.requests}>
             <List>
               {items.filter(isShown).map((request) => (
-                <OneRequest key={request.request_id} request={request} />
+                <OneRequest key={request.request_id} request={request} person={person} />
               ))}
             </List>
           </Section>
@@ -40,7 +41,7 @@ export function RequestsOf({ person }: { person: string }) {
   );
 }
 
-function OneRequest({ request }: { request: Request }) {
+function OneRequest({ request, person }: { request: Request; person: string }) {
   const texts = useMessages().bookingPage;
   const nameOf = useOptionNames();
   const { state, offer, note } = request;
@@ -52,6 +53,7 @@ function OneRequest({ request }: { request: Request }) {
       {state === 'offered' && offer != null && <Offer offer={offer} />}
       {note !== '' && <Note>{note}</Note>}
       {isOpen && <Until request={request} />}
+      {state === 'offered' && <FeeNote studioId={request.studio_id} person={person} />}
     </Item>
   );
 }

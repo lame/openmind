@@ -3,14 +3,14 @@
 
 use std::collections::BTreeMap;
 
-use openmind_contract::bookings::{AgreedFees, FeeTerms, GetFeeTerms};
+use openmind_contract::bookings::{AgreedFees, FeeTerms, GetFeeTerms, WaitingFee};
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::products::ProductCopy;
 use openmind_core::access::{Actor, ApiScope, Need};
-use openmind_core::booking::policy::{FeeFor, FeeReason};
-use openmind_core::booking::{BookingEvent, Ended, TO_SET_RIGHT, Uses};
+use openmind_core::booking::policy::{BookingPolicy, FeeFor, FeeReason};
+use openmind_core::booking::{BookingEvent, BookingState, Ended, TO_SET_RIGHT, Uses};
 use openmind_core::books::SoldAs;
-use openmind_core::id::{Booking, Id, Merchant, Product};
+use openmind_core::id::{Booking, Id, Merchant, Person, Product};
 use openmind_core::merchant::LiveMerchant;
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, LineAsk, OrderAsk, TaxRate, price_order};
@@ -36,9 +36,12 @@ use crate::family::on_behalf_of;
 use crate::plan::setting;
 use crate::sales::billing::{Owed, order_of, tax_today};
 use crate::sales::refund::all_back;
+use crate::sales::shelf::is_here;
 use crate::saved_cards::{in_use, shown};
 use crate::telling::bills::plan;
 
+/// Why the money goes back.
+const NO_FEE: &str = "The fee was let go";
 /// The bank gets this long to answer before they hear of a bill.
 const FOR_THE_BANK: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
 
@@ -70,6 +73,15 @@ fn has_no_limit(booking: &Id<Booking>, repos: &dyn Repos) -> Result<bool, DbFaul
     Ok(pass.is_some_and(|pass| pass.facts.left == UsesLeft::Unlimited))
 }
 
+fn pays_a_fee(
+    booking: &Id<Booking>,
+    policy: &BookingPolicy,
+    repos: &dyn Repos,
+) -> Result<bool, DbFault> {
+    let is_for_them = policy.fee_for == FeeFor::Everyone || has_no_limit(booking, repos)?;
+    Ok(is_for_them && deposit_of(booking, repos)?.is_none())
+}
+
 /// What this end of the booking costs besides the visit. For who owes or paid a deposit, that is all
 /// they lose.
 fn fee_for(
@@ -83,11 +95,7 @@ fn fee_for(
     let Some(fee) = fee.filter(|_| place.is_in_our_books()) else {
         return Ok(None);
     };
-    if deposit_of(&row.id, repos)?.is_some() {
-        return Ok(None);
-    }
-    let pays = policy.fee_for == FeeFor::Everyone || has_no_limit(&row.id, repos)?;
-    Ok(pays.then_some(fee))
+    Ok(pays_a_fee(&row.id, policy, repos)?.then_some(fee))
 }
 
 /// What came of a booking that ended, whether the visit was lost with it, and the fee.
@@ -126,6 +134,29 @@ pub fn end_with_fee(
     })
 }
 
+/// What the desk can still let pass.
+pub fn waiting(
+    row: &BookingRow,
+    place: &Place,
+    repos: &dyn Repos,
+) -> Result<Option<WaitingFee>, Stop> {
+    if !matches!(
+        row.state,
+        BookingState::LateCancelled | BookingState::NoShow
+    ) {
+        return Ok(None);
+    }
+    let Some(due) = repos.fees().waits(&row.id)? else {
+        return Ok(None);
+    };
+    let seller = merchant_of(&place.rules.merchant, repos)?;
+    Ok(Some(WaitingFee {
+        amount: due.amount,
+        currency: seller.currency.to_string(),
+        due_at: due.due_at,
+    }))
+}
+
 fn orders(booking: &Id<Booking>, repos: &dyn Repos) -> Result<Vec<OrderRow>, DbFault> {
     let all = repos.orders().of_booking(booking)?.into_iter();
     let fees = all.filter(|(part, _)| *part == BookingPart::Fee);
@@ -144,13 +175,18 @@ pub fn no_fee(booking: &Id<Booking>, repos: &dyn Repos, ask: &Ask<'_>) -> Result
         if is_open_bill(&order) {
             let_go(order, repos, ask)?;
         } else if has_money(&order) {
-            all_back(&order, repos, ask)?;
+            all_back(&order, NO_FEE, repos, ask)?;
         }
     }
     Ok(())
 }
 
-/// Keeps what the caller agreed to beside the button. A page of a website or an assistant could say
+fn is_here_themselves(ask: &Ask<'_>) -> bool {
+    matches!(ask.actor, Actor::Person { .. }) && !ask.is_from_elsewhere()
+}
+
+/// Keeps what the caller agreed to beside the button. One without amounts is a no, and takes an
+/// earlier yes back. A page of a website or an assistant could say
 /// yes without them, so from there it does not count, and a fee is a bill.
 pub fn agree(
     booking: &Id<Booking>,
@@ -158,8 +194,7 @@ pub fn agree(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let is_theirs = matches!(ask.actor, Actor::Person { .. }) && !ask.is_from_elsewhere();
-    let Some(agreed) = agreed.filter(|_| is_theirs) else {
+    let Some(agreed) = agreed.filter(|_| is_here_themselves(ask)) else {
         return Ok(());
     };
     let some = |fee: Option<Cents>| fee.filter(|fee| *fee > Cents::ZERO);
@@ -192,7 +227,7 @@ fn copy_of(reason: FeeReason) -> BTreeMap<String, ProductCopy> {
 }
 
 /// What the fee is on a bill.
-fn product_of(
+pub fn product_of(
     merchant: &Id<Merchant>,
     reason: FeeReason,
     repos: &dyn Repos,
@@ -225,12 +260,32 @@ fn product_of(
 pub fn make_due(most: u32, repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, Stop> {
     let due = repos.fees().due(ask.now, most)?;
     for one in &due {
+        if waits_longer(one, repos, ask)? {
+            continue;
+        }
         repos.fees().forget(&one.booking)?;
         if orders(&one.booking, repos)?.is_empty() {
             make(one, repos, ask)?;
         }
     }
     Ok(due.len() >= usize::try_from(most).unwrap_or(usize::MAX))
+}
+
+/// The session has moved since, so there is still time to let it pass.
+fn waits_longer(due: &DueFeeRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
+    let row = repos.bookings().get(&due.booking)?;
+    let session = row.map(|row| repos.schedule().session(&row.session));
+    let session = session.transpose()?.flatten();
+    let settled_at = session.map(|session| after(session.slot.ends_at, TO_SET_RIGHT));
+    let Some(due_at) = settled_at.filter(|at| *at > ask.now) else {
+        return Ok(false);
+    };
+    let later = DueFeeRow {
+        due_at,
+        ..due.clone()
+    };
+    repos.fees().owe(&later)?;
+    Ok(true)
 }
 
 fn make(due: &DueFeeRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
@@ -249,23 +304,27 @@ fn make(due: &DueFeeRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
         sold: SoldAs::Fee,
         gives: Fulfilment::Nothing,
         price: due.amount,
-        pay_by: Some(place.studio.time_zone.day(ask.now)),
+        pay_by: None,
     };
-    let (order, line) = order_of(&owed, &seller, repos, ask)?;
+    let (mut order, line) = order_of(&owed, &seller, repos, ask)?;
+    let card = card_for(&order, due, &place, repos)?;
+    let tell_at = match card {
+        Some(_) => after(ask.now, FOR_THE_BANK),
+        None => ask.now,
+    };
+    order.pay_by = Some(place.studio.time_zone.day(tell_at));
     repos.orders().add(&order, std::slice::from_ref(&line))?;
     repos.orders().tie(&order.id, &row.id, BookingPart::Fee)?;
     note_sale(&order, &books, repos, ask)?;
-    let is_charged = charge(&order, due, &place, repos, ask)?;
-    let tell_at = if is_charged {
-        after(ask.now, FOR_THE_BANK)
-    } else {
-        ask.now
-    };
+    if let Some(card) = card {
+        // Tried once: if the bank says no, the bill waits like any other.
+        begin((&order, Cents::ZERO), 1, With::Saved(card.id), repos, ask)?;
+    }
     Ok(plan(&order, tell_at, &place, repos, ask)?)
 }
 
 fn card_of(
-    person: &Id<openmind_core::id::Person>,
+    person: &Id<Person>,
     place: (&Id<Merchant>, Option<&LiveMerchant>),
     repos: &dyn Repos,
 ) -> Result<Option<SavedCardRow>, DbFault> {
@@ -280,33 +339,30 @@ fn card_of(
     in_use(&payer, repos)
 }
 
-/// Charges the saved card, if it is of who agreed, and to as much. It is tried once: if the bank
-/// says no, the bill waits like any other.
-fn charge(
+/// The saved card that pays it by itself: of who agreed, to as much, and is still a client.
+fn card_for(
     order: &OrderRow,
     due: &DueFeeRow,
     place: &Place,
     repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<bool, Stop> {
+) -> Result<Option<SavedCardRow>, DbFault> {
     let agreed = repos.fees().agreement(&due.booking)?;
     let agreed = agreed.filter(|yes| Some(&yes.person) == order.buyer.as_ref());
     let Some(agreed) = agreed else {
-        return Ok(false);
+        return Ok(None);
     };
     let most = match due.reason {
         FeeReason::LateCancel => agreed.late_cancel,
         FeeReason::NoShow => agreed.no_show,
     };
-    if most.is_none_or(|most| most < order.total) {
-        return Ok(false);
+    if most.is_none_or(|most| most < order.total) || !is_here(&agreed.person, repos)? {
+        return Ok(None);
     }
-    let from = (&order.merchant, place.live.as_ref());
-    let Some(card) = card_of(&agreed.person, from, repos)? else {
-        return Ok(false);
-    };
-    begin((order, Cents::ZERO), 1, With::Saved(card.id), repos, ask)?;
-    Ok(true)
+    card_of(
+        &agreed.person,
+        (&order.merchant, place.live.as_ref()),
+        repos,
+    )
 }
 
 /// The fee with its tax, as it will be on the bill.
@@ -337,6 +393,19 @@ fn with_tax(
         .map_err(|_| DbFault::TooLarge)
 }
 
+/// Whether a fee of this studio would count for this booking.
+fn can_cost(
+    booking: &Id<Booking>,
+    person: &Id<Person>,
+    policy: &BookingPolicy,
+    repos: &dyn Repos,
+) -> Result<bool, Stop> {
+    let row = repos.bookings().get(booking)?;
+    let row = row.filter(|row| row.person == *person);
+    let row = row.ok_or(ProblemCode::NotFound)?;
+    pays_a_fee(&row.id, policy, repos).map_err(Stop::from)
+}
+
 impl Query for GetFeeTerms {
     type Answer = FeeTerms;
     const FACTS: Facts = Facts {
@@ -352,6 +421,7 @@ impl Query for GetFeeTerms {
         Self {
             studio_id: Id::example(1),
             person_id: None,
+            booking_id: None,
         }
     }
 
@@ -365,14 +435,21 @@ impl Query for GetFeeTerms {
         let rules = repos.places().rules(&self.studio_id)?;
         let rules = rules.ok_or(ProblemCode::NotFound)?;
         let seller = merchant_of(&rules.merchant, repos)?;
+        let is_free = match &self.booking_id {
+            Some(booking) => !can_cost(booking, &person, &rules.booking, repos)?,
+            None => false,
+        };
         let told = |reason| {
+            if is_free {
+                return Ok(None);
+            }
             let fee = rules.booking.fee(reason);
             fee.map(|fee| with_tax(fee, reason, &seller, repos, ask))
                 .transpose()
         };
         let live = LiveMerchant::check(seller.id.clone(), seller.zone.clone(), seller.state);
-        let pays = !ask.is_from_elsewhere() && payer(&person, repos)? == *ask.person()?;
-        let card = if pays {
+        let is_yours = payer(&person, repos)? == *ask.person()?;
+        let card = if is_yours && is_here_themselves(ask) {
             card_of(ask.person()?, (&seller.id, live.as_ref()), repos)?
         } else {
             None
@@ -383,6 +460,7 @@ impl Query for GetFeeTerms {
             fee_for: rules.booking.fee_for,
             currency: seller.currency.to_string(),
             card: card.map(shown),
+            is_yours,
         })
     }
 }

@@ -10068,6 +10068,8 @@ export interface components {
             readonly card?: components["schemas"]["SavedCard"] | null;
             readonly currency: string;
             readonly fee_for: components["schemas"]["FeeFor"];
+            /** @description The caller pays, and not someone else who looks after this person. */
+            readonly is_yours: boolean;
             /** @description With its tax. Nothing if there is no such fee. */
             readonly late_cancel?: number | null;
             /** @description Whole cents: 1999 is 19.99 */
@@ -12782,6 +12784,8 @@ export interface components {
             readonly attendance: components["schemas"]["Attendance"];
             readonly booking_id: string;
             readonly family_name: string;
+            /** @description What they will be asked to pay for a late cancel or a missed visit, unless you let it pass. */
+            readonly fee?: components["schemas"]["WaitingFee"] | null;
             /** @description They have been to nothing here before. */
             readonly first_visit: boolean;
             /** @description They have yet to fill in a form, such as the waiver. Said of nobody once the session is over. */
@@ -14392,6 +14396,12 @@ export interface components {
         readonly VisitAddress: {
             readonly address: string;
             readonly label: string;
+        };
+        readonly WaitingFee: {
+            /** @description Before tax that is added. */
+            readonly amount: number;
+            readonly currency: string;
+            readonly due_at: string;
         };
         readonly WaitingWeek: {
             readonly monday: string;
@@ -16849,6 +16859,7 @@ export interface operations {
     readonly get_fee_terms: {
         readonly parameters: {
             readonly query: {
+                readonly booking_id?: string | null;
                 readonly person_id?: string | null;
                 readonly studio_id: string;
             };

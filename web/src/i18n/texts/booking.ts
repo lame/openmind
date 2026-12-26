@@ -99,8 +99,11 @@ export const booking = both(
     lateCosts: 'After that, the visit is used up.',
     lateFee: (fee: string) => `A late cancel costs ${fee}.`,
     missedFee: (fee: string) => `Not coming costs ${fee}.`,
-    onlyNoLimit: 'You pay this only with a pass that has no limit.',
+    onlyNoLimit:
+      'This is only for a pass that has no limit. Then you pay it instead of losing the visit.',
     feeIsBilled: 'You would get a bill for it.',
+    feeIsTheirs: 'Whoever pays for them would get a bill for it.',
+    feeWithPass: 'It is only for a visit that a pass pays, not one with a deposit.',
     chargeFee: (card: string) =>
       `Charge a fee to my card (${card}) by itself. Without this, I get a bill.`,
     opensAt: (time: string) => `Booking opens on ${time}.`,
@@ -248,8 +251,11 @@ export const booking = both(
     lateCosts: 'Después, la visita se descuenta.',
     lateFee: (fee) => `Cancelar tarde cuesta ${fee}.`,
     missedFee: (fee) => `No venir cuesta ${fee}.`,
-    onlyNoLimit: 'Solo lo pagas con un pase sin límite.',
+    onlyNoLimit:
+      'Es solo para un pase sin límite. En ese caso lo pagas en lugar de perder la visita.',
     feeIsBilled: 'Recibirías una factura.',
+    feeIsTheirs: 'Quien paga por esa persona recibiría una factura.',
+    feeWithPass: 'Es solo para una visita que paga un pase, no para una con depósito.',
     chargeFee: (card) =>
       `Cobrar un cargo directamente a mi tarjeta (${card}). Si no, recibo una factura.`,
     opensAt: (time) => `Las reservas abren el ${time}.`,

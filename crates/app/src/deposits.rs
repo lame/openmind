@@ -17,7 +17,7 @@ use crate::action::{Ask, Stop};
 use crate::bills::{Due, is_open_bill, let_go, make, price_of};
 use crate::booking::Place;
 use crate::due::is_for_a_booking;
-use crate::sales::refund::all_back;
+use crate::sales::refund::{CANCELLED, all_back};
 
 /// The order that we made for this booking alone, and that pays for it, owed or paid. One that went
 /// back pays for nothing: the booking no longer uses its pass.
@@ -212,7 +212,7 @@ pub fn come_back(booking: &Id<Booking>, repos: &dyn Repos, ask: &Ask<'_>) -> Res
     let rest = parts(booking, BookingPart::Rest, repos)?;
     let whole = of_no_more_use(booking, repos)?;
     for order in deposit.chain(rest).chain(whole).filter(has_money) {
-        all_back(&order, repos, ask)?;
+        all_back(&order, CANCELLED, repos, ask)?;
     }
     Ok(())
 }

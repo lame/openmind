@@ -169,12 +169,12 @@ impl BookingPolicy {
         fees.into_iter().find(is_wrong).map(|(field, ..)| field)
     }
 
-    /// For anyone. With a fee for passes without a limit, others lose the visit.
-    pub fn late_cancel_costs_visit(&self) -> bool {
+    /// With a fee for passes without a limit, others lose the visit.
+    pub fn late_cancel_costs_visit(&self, has_no_limit: bool) -> bool {
         match self.late_cancel {
             LateRule::KeepUse => true,
             LateRule::GiveBack => false,
-            LateRule::Fee => self.fee_for == FeeFor::NoLimit,
+            LateRule::Fee => self.fee_for == FeeFor::NoLimit && !has_no_limit,
         }
     }
 

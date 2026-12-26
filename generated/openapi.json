@@ -7395,6 +7395,10 @@
           "fee_for": {
             "$ref": "#/components/schemas/FeeFor"
           },
+          "is_yours": {
+            "description": "The caller pays, and not someone else who looks after this person.",
+            "type": "boolean"
+          },
           "late_cancel": {
             "description": "With its tax. Nothing if there is no such fee.",
             "maximum": 9007199254740991,
@@ -7416,7 +7420,8 @@
         },
         "required": [
           "fee_for",
-          "currency"
+          "currency",
+          "is_yours"
         ],
         "type": "object"
       },
@@ -17470,6 +17475,17 @@
           "family_name": {
             "type": "string"
           },
+          "fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingFee"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What they will be asked to pay for a late cancel or a missed visit, unless you let it pass."
+          },
           "first_visit": {
             "description": "They have been to nothing here before.",
             "type": "boolean"
@@ -22536,6 +22552,28 @@
         ],
         "type": "object"
       },
+      "WaitingFee": {
+        "properties": {
+          "amount": {
+            "description": "Before tax that is added.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "due_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "due_at"
+        ],
+        "type": "object"
+      },
       "WaitingWeek": {
         "properties": {
           "monday": {
@@ -26013,6 +26051,20 @@
         "description": "The fees of a studio for a late cancel and a missed visit, with their tax, and the card of the caller that they can be charged to if the caller agrees when booking.",
         "operationId": "get_fee_terms",
         "parameters": [
+          {
+            "in": "query",
+            "name": "booking_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "One of theirs. Then the fees are those that count for it, such as none with a deposit.",
+              "pattern": "^bkg_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
           {
             "in": "query",
             "name": "person_id",

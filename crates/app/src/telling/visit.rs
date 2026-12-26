@@ -54,10 +54,13 @@ fn fee_of(row: &BookingRow, place: &Place, repos: &dyn Repos) -> Result<Option<L
     let Some((due, (seller, _))) = waits.zip(seller_of(place, repos)?) else {
         return Ok(None);
     };
+    let product = repos.fees().product(&seller.id, due.reason)?;
+    let tax = product.map(|product| repos.products().tax_of(&product));
+    let has_tax = tax.transpose()?.flatten().is_some();
     Ok(Some(LateFee {
         amount: due.amount,
         currency: seller.currency,
-        is_before_tax: seller.tax_mode == TaxMode::Exclusive,
+        is_before_tax: seller.tax_mode == TaxMode::Exclusive && has_tax,
     }))
 }
 

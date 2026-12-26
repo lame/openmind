@@ -62,6 +62,9 @@ pub struct GetFeeTerms {
     /// Someone the caller looks after. Without it, the caller.
     #[serde(default)]
     pub person_id: Option<Id<Person>>,
+    /// One of theirs. Then the fees are those that count for it, such as none with a deposit.
+    #[serde(default)]
+    pub booking_id: Option<Id<Booking>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -74,6 +77,8 @@ pub struct FeeTerms {
     /// The card of the caller that a fee can be charged to, if they agree. Nothing if they have
     /// none, or if someone else pays for this person.
     pub card: Option<SavedCard>,
+    /// The caller pays, and not someone else who looks after this person.
+    pub is_yours: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -347,6 +352,17 @@ pub struct RosterLine {
     pub first_visit: bool,
     /// They have yet to fill in a form, such as the waiver. Said of nobody once the session is over.
     pub form_missing: bool,
+    /// What they will be asked to pay for a late cancel or a missed visit, unless you let it pass.
+    pub fee: Option<WaitingFee>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct WaitingFee {
+    /// Before tax that is added.
+    pub amount: Cents,
+    pub currency: String,
+    #[schemars(with = "String")]
+    pub due_at: Timestamp,
 }
 
 /// Someone came.

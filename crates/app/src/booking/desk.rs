@@ -24,7 +24,7 @@ use super::{
 };
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::deposits::{ask_for_the_rest, is_there_after_all, not_there, or_kept};
-use crate::fees::{Cost, end_with_fee, no_fee};
+use crate::fees::{Cost, end_with_fee, has_fee, no_fee};
 use crate::passes;
 
 /// A booking in this studio, with its session.
@@ -345,7 +345,8 @@ impl Command for UsePass {
         );
         let paid = paid_with(&row, repos)?;
         let is_paid = matches!(paid, PaidWith::Pass | PaidWith::Order);
-        if !has_place || is_paid {
+        // Whoever owes the fee has the visit back. It has to be let go first.
+        if !has_place || is_paid || has_fee(&row.id, repos)? {
             return Err(ProblemCode::NotOpen.into());
         }
         let wish = self.pass_id.clone().map_or(Wish::Best, Wish::This);
