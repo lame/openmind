@@ -41,6 +41,8 @@ pub fn cancel(
         later::pay_now(&row, place, repos, ask)?;
     }
     let waited = row.state != BookingState::Booked;
+    // Whoever gives the place up does not want it back with a payment that still comes.
+    repos.bookings().untie(&row.id)?;
     let Over { row, returned } = end(row, ended, repos, ask)?;
     if waited && by != CancelledBy::Client {
         // They still count on the place that they wait for, or that is kept for them.

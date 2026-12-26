@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::booking::{Attendance, PayWish, Places};
-use openmind_core::id::{AppointmentOption, Booking, Id, Person, Session, Studio};
+use openmind_core::id::{AppointmentOption, Booking, Id, Order, Person, Session, Studio};
 use openmind_core::pass::Wish;
 use openmind_core::schedule::Slot;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
@@ -245,6 +245,57 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
             ],
         )?;
         Ok(saved(changed))
+    }
+
+    fn kept_for(&self, person: &Id<Person>, now: Timestamp) -> Result<u32, DbFault> {
+        let found = self.0.rows(
+            "SELECT count(*) AS n FROM bookings
+             WHERE coalesce(booked_by, person_id) = ? AND state = 'held' AND hold_expires_at > ?",
+            &[person.as_str().into(), at(now)],
+            |row| number(row, "n"),
+        )?;
+        Ok(first(found).unwrap_or(0))
+    }
+
+    fn tie(&self, booking: &Id<Booking>, order: &Id<Order>) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO booking_orders (booking_id, order_id, part) VALUES (?, ?, 'whole')
+             ON CONFLICT (booking_id, part) WHERE part <> 'fee' DO UPDATE
+             SET order_id = excluded.order_id",
+            &[booking.as_str().into(), order.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn untie(&self, booking: &Id<Booking>) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM booking_orders WHERE booking_id = ? AND part = 'whole'
+               AND order_id IN (SELECT order_id FROM orders WHERE paid_at IS NULL)",
+            &[booking.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn order_of(&self, booking: &Id<Booking>) -> Result<Option<Id<Order>>, DbFault> {
+        let found = self.0.rows(
+            "SELECT order_id FROM booking_orders WHERE booking_id = ? AND part = 'whole'",
+            &[booking.as_str().into()],
+            |row| parsed(row, "order_id"),
+        )?;
+        Ok(first(found))
+    }
+
+    fn paid_with(&self, order: &Id<Order>) -> Result<Vec<BookingRow>, DbFault> {
+        self.0.rows(
+            concat!(
+                "SELECT ",
+                booking_columns!(),
+                " FROM bookings AS b JOIN booking_orders AS t USING (booking_id)
+                  WHERE t.order_id = ? AND t.part = 'whole' ORDER BY b.booking_id"
+            ),
+            &[order.as_str().into()],
+            booking,
+        )
     }
 
     fn filled(

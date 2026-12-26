@@ -1650,6 +1650,14 @@
             "description": "Whether a later cancel still uses up the visit.",
             "type": "boolean"
           },
+          "offers": {
+            "description": "Whoever has to pay now, or has a place kept until they do: what is for sale that gives a\npass for it. Their prices are in the list of products.",
+            "items": {
+              "pattern": "^prd_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "opens_at": {
             "description": "The first moment to book, when it is too early now.",
             "type": [
@@ -1705,7 +1713,8 @@
           "passes",
           "cancel_until",
           "late_cancel_costs_visit",
-          "waitlist_books"
+          "waitlist_books",
+          "offers"
         ],
         "type": "object"
       },
@@ -10145,6 +10154,17 @@
             },
             "type": "array"
           },
+          "site": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderSite"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when it began on a website of the studio."
+          },
           "state": {
             "$ref": "#/components/schemas/OrderState"
           },
@@ -10302,6 +10322,26 @@
           "tax",
           "total",
           "refunded"
+        ],
+        "type": "object"
+      },
+      "OrderSite": {
+        "properties": {
+          "data": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What the website wrote with it, for itself.",
+            "type": "object"
+          },
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "data"
         ],
         "type": "object"
       },
@@ -12339,6 +12379,11 @@
           {
             "const": "wrong_moment",
             "description": "What was asked for does not fit the state it is in now, such as a post that is already out.",
+            "type": "string"
+          },
+          {
+            "const": "does_not_fit",
+            "description": "What is bought does not pay for the place that is kept, or that place is not the caller's.",
             "type": "string"
           },
           {
@@ -16188,6 +16233,15 @@
         "additionalProperties": false,
         "description": "Works out what the caller has to pay, and begins a payment for it. It holds for half an hour.",
         "properties": {
+          "booking_id": {
+            "default": null,
+            "description": "A place that is kept for the caller, or for someone they look after. One of the lines has to\ngive a pass for it. Once the order is paid, the pass is used and the place is booked.",
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "code": {
             "default": null,
             "description": "A discount code of the studio.",
@@ -16204,6 +16258,14 @@
             "maxItems": 50,
             "minItems": 1,
             "type": "array"
+          },
+          "site_data": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "description": "From a website only: up to 10 short texts of its own, such as a campaign. They come back\nwith the order, and nothing here acts on them. Nothing personal belongs in them.",
+            "type": "object"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -21503,6 +21565,7 @@
           "content": {
             "application/json": {
               "example": {
+                "booking_id": null,
                 "code": null,
                 "lines": [
                   {
@@ -21512,6 +21575,7 @@
                     "quantity": 1
                   }
                 ],
+                "site_data": {},
                 "studio_id": "stu_00000000010000000000000000",
                 "use_credit": false
               },

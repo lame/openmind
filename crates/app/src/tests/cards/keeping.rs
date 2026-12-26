@@ -1,0 +1,296 @@
+//! A place in a class is kept while someone pays for it.
+
+use openmind_contract::bookings::{
+    BookingMade, BookingOptions, Bookings, CancelBooking, GetBookingOptions, ListMyBookings,
+    Outlook,
+};
+use openmind_contract::checkout::{Checkout, StartCheckout};
+use openmind_contract::products::{CoverageLine, CreateProduct};
+use openmind_core::booking::BookingState;
+use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
+use openmind_core::id::{Booking, Order, Session};
+use openmind_core::order::OrderState;
+use openmind_testkit::stripe::GOOD_CARD;
+
+use super::super::booking::{Desk, EVE, booking};
+use super::super::office::CY;
+use super::super::products::on_sale;
+use super::buying::{PAID, Shop, minutes, stands};
+use super::*;
+
+/// Bo at a studio where a pack for $100 pays for any class, and whoever has no pass pays at once.
+/// Its classes have one place each.
+struct Studio {
+    shop: Shop,
+    classes: Vec<Id<Session>>,
+}
+
+fn any_class() -> CreateProduct {
+    let anything = CoverageLine {
+        service_id: None,
+        service_tag_id: None,
+        appointment_option_id: None,
+        studio_id: None,
+        includes_video: false,
+    };
+    CreateProduct {
+        coverage: vec![anything],
+        ..on_sale(10_000)
+    }
+}
+
+fn open(classes: usize) -> Studio {
+    let desk = Desk::open();
+    let days = ["2027-01-08", "2027-01-09", "2027-01-10", "2027-01-11"];
+    let classes = days.iter().take(classes);
+    let classes = classes.map(|day| desk.class(day, 1)).collect();
+    desk.classes
+        .office
+        .studio
+        .script("DELETE FROM session_staff; DELETE FROM role_grants WHERE role = 'instructor';");
+    let pack = desk.classes.office.sells(&any_class());
+    let shop = Shop::of(desk.classes.office, pack);
+    let desk = Studio { shop, classes };
+    desk.pays_online();
+    desk
+}
+
+impl Studio {
+    fn pays_online(&self) {
+        let office = &self.shop.till.office;
+        let version = "SELECT version AS n FROM studios WHERE slug = 'x'";
+        let policy = BookingPolicy {
+            without_pass: WithoutPass::PayOnline,
+            ..BookingPolicy::default()
+        };
+        let rules = openmind_contract::bookings::SetBookingRules {
+            studio_id: id(1),
+            rules: policy.into(),
+            version: u32::try_from(office.studio.count(version)).unwrap(),
+        };
+        assert!(self.shop.till.act(ANA, &rules).is_ok());
+    }
+
+    fn books(&self, person: u8, class: usize) -> Outcome {
+        self.shop.till.act(person, &booking(&self.classes[class]))
+    }
+
+    /// Keeps a place for Bo.
+    fn keeps(&self, class: usize) -> Id<Booking> {
+        let made: BookingMade = read(self.books(BO, class));
+        assert_eq!(made.state, BookingState::Held);
+        assert!(made.kept_until.is_some());
+        made.booking_id
+    }
+
+    fn wants(&self, booking: &Id<Booking>) -> StartCheckout {
+        StartCheckout {
+            booking_id: Some(booking.clone()),
+            ..self.shop.wants()
+        }
+    }
+
+    fn starts(&self, booking: &Id<Booking>) -> Id<Order> {
+        let begun: Checkout = read(self.shop.till.act(BO, &self.wants(booking)));
+        assert_eq!(begun.order.state, OrderState::AwaitingPayment);
+        begun.order.order_id
+    }
+
+    fn pays(&self, order: &Id<Order>) {
+        self.shop.till.works();
+        assert!(self.shop.till.stripe.fills_in("pi_000", GOOD_CARD));
+        assert_eq!(stands(&self.shop.checks(order)), PAID);
+    }
+
+    fn state(&self, person: u8) -> Option<BookingState> {
+        let all: Bookings = read(self.shop.till.asks::<ListMyBookings>(person, ""));
+        all.coming.first().map(|one| one.state)
+    }
+
+    fn visits_left(&self) -> Option<u32> {
+        let passes: openmind_contract::bookings::Passes = read(
+            self.shop
+                .till
+                .asks::<openmind_contract::bookings::ListMyPasses>(BO, ""),
+        );
+        passes.items.first().and_then(|pass| pass.left)
+    }
+
+    fn options(&self, class: usize) -> BookingOptions {
+        let asked = format!("session_id={}", self.classes[class]);
+        read(self.shop.till.asks::<GetBookingOptions>(BO, &asked))
+    }
+}
+
+#[test]
+fn paid_means_booked() {
+    let studio = open(1);
+    let options = studio.options(0);
+    let pack = studio.shop.wants().lines[0].product_id.clone();
+    assert_eq!(
+        (options.outlook, &options.offers),
+        (Outlook::PayNow, &vec![pack])
+    );
+    let place = studio.keeps(0);
+    assert_eq!(studio.options(0).offers, options.offers);
+    // Nobody else gets it meanwhile.
+    assert_eq!(code(studio.books(EVE, 0)), Some(ProblemCode::SessionFull));
+    let order = studio.starts(&place);
+    assert_eq!(studio.state(BO), Some(BookingState::Held));
+    studio.pays(&order);
+    assert_eq!(studio.state(BO), Some(BookingState::Booked));
+    assert_eq!(studio.visits_left(), Some(9));
+    studio.shop.waits(minutes(15));
+    assert_eq!(studio.state(BO), Some(BookingState::Booked));
+}
+
+#[test]
+fn credit_that_is_enough_books_at_once() {
+    let studio = open(1);
+    let office = &studio.shop.till.office;
+    assert!(office.gives_credit(BO, 10_000).is_ok());
+    let wanted = StartCheckout {
+        use_credit: true,
+        ..studio.wants(&studio.keeps(0))
+    };
+    let done: Checkout = read(studio.shop.till.act(BO, &wanted));
+    assert_eq!(done.order.state, OrderState::Paid);
+    assert_eq!(studio.state(BO), Some(BookingState::Booked));
+}
+
+#[test]
+fn what_does_not_pay_for_the_place_is_refused_before_any_money_moves() {
+    let studio = open(1);
+    let place = studio.keeps(0);
+    let till = &studio.shop.till;
+    let other = CoverageLine {
+        service_id: Some(id(9)),
+        ..any_class().coverage[0].clone()
+    };
+    till.office.studio.script(
+        "INSERT INTO services VALUES ('svc_00000000090000000000000000', 'class', 'other', '{}',
+           60, 10, 'in_person', NULL, NULL, 1)",
+    );
+    let elsewhere = till.office.sells(&CreateProduct {
+        coverage: vec![other],
+        ..on_sale(500)
+    });
+    let mut wrong = studio.wants(&place);
+    wrong.lines[0].product_id = elsewhere;
+    assert_eq!(code(till.act(BO, &wrong)), Some(ProblemCode::DoesNotFit));
+    // Nor for a place of someone else, or for one that is not there.
+    let theirs = till.act(EVE, &studio.wants(&place));
+    assert_eq!(code(theirs), Some(ProblemCode::DoesNotFit));
+    let nothing = till.act(BO, &studio.wants(&id(9)));
+    assert_eq!(code(nothing), Some(ProblemCode::DoesNotFit));
+    till.clock.pass(minutes(10));
+    let late = till.act(BO, &studio.wants(&place));
+    assert_eq!(code(late), Some(ProblemCode::WrongMoment));
+}
+
+#[test]
+fn who_pays_after_the_ten_minutes_still_gets_a_free_place() {
+    let studio = open(1);
+    let order = studio.starts(&studio.keeps(0));
+    studio.shop.waits(minutes(11));
+    assert_eq!(studio.state(BO), None);
+    studio.pays(&order);
+    assert_eq!(studio.state(BO), Some(BookingState::Booked));
+    assert_eq!(studio.visits_left(), Some(9));
+}
+
+#[test]
+fn who_pays_when_the_place_is_gone_is_first_in_line() {
+    let studio = open(1);
+    let order = studio.starts(&studio.keeps(0));
+    studio.shop.waits(minutes(11));
+    // Eve and Cy have passes.
+    studio.shop.till.office.studio.script(
+        "INSERT INTO entitlements
+         SELECT 'pas' || substr(person_id, 4), person_id, 'prd_00000000010000000000000000',
+           'mer_00000000010000000000000000', 'courtesy', NULL, 5, 0, '2027-01-01', NULL, 'active', 0
+         FROM people WHERE given_name IN ('Eve', 'Cy');",
+    );
+    let taken: BookingMade = read(studio.books(EVE, 0));
+    let mut waits = booking(&studio.classes[0]);
+    waits.wait = true;
+    assert!(studio.shop.till.act(CY, &waits).is_ok());
+    studio.pays(&order);
+    assert_eq!(studio.state(BO), Some(BookingState::Waitlisted));
+    assert_eq!(studio.visits_left(), Some(10));
+    let booking_id = taken.booking_id;
+    let gone = studio.shop.till.act(EVE, &CancelBooking { booking_id });
+    assert!(gone.is_ok());
+    assert_eq!(studio.state(BO), Some(BookingState::Booked));
+    assert_eq!(studio.state(CY), Some(BookingState::Waitlisted));
+}
+
+#[test]
+fn a_place_that_was_given_up_does_not_come_back_with_the_payment() {
+    let studio = open(1);
+    let place = studio.keeps(0);
+    let order = studio.starts(&place);
+    let left = CancelBooking { booking_id: place };
+    assert!(studio.shop.till.act(BO, &left).is_ok());
+    studio.pays(&order);
+    assert_eq!(studio.state(BO), None);
+    assert_eq!(studio.visits_left(), Some(10));
+}
+
+#[test]
+fn one_place_has_one_order_at_a_time() {
+    let studio = open(1);
+    let place = studio.keeps(0);
+    let first = studio.starts(&place);
+    assert_eq!(studio.starts(&place), first);
+    studio.shop.till.works();
+    let mut two = studio.wants(&place);
+    two.lines[0].quantity = 2;
+    let second: Checkout = read(studio.shop.till.act(BO, &two));
+    assert_ne!(second.order.order_id, first);
+    studio.shop.till.works();
+    // The form of the first takes no money any more.
+    assert!(!studio.shop.till.stripe.fills_in("pi_000", GOOD_CARD));
+    let left = studio.shop.checks(&first);
+    assert_eq!(left.order.state, OrderState::Void);
+    assert!(studio.shop.till.stripe.fills_in("pi_001", GOOD_CARD));
+    let paid = studio.shop.checks(&second.order.order_id);
+    assert_eq!(stands(&paid), PAID);
+    assert_eq!(studio.state(BO), Some(BookingState::Booked));
+}
+
+#[test]
+fn nobody_keeps_more_than_three_places() {
+    let studio = open(4);
+    for class in 0..3 {
+        studio.keeps(class);
+    }
+    let fourth = studio.books(BO, 3);
+    assert_eq!(code(fourth), Some(ProblemCode::TooManyRequests));
+    // Nothing of the try is left.
+    assert!(studio.books(EVE, 3).is_ok());
+    studio.shop.till.clock.pass(minutes(10));
+    let again: BookingMade = read(studio.books(BO, 2));
+    assert_eq!(again.state, BookingState::Held);
+}
+
+#[test]
+fn what_a_website_writes_with_an_order_comes_back() {
+    let studio = open(1);
+    let office = &studio.shop.till.office;
+    office.lists_the_website();
+    let mut wanted = studio.shop.wants();
+    wanted
+        .site_data
+        .insert("campaign".to_owned(), "spring".to_owned());
+    let refused = office.act(BO, &wanted);
+    assert_eq!(wrong(refused)[0].0, "site_data");
+    let begun: Checkout = read(office.act_on_site(BO, &wanted));
+    let site = begun.order.site.unwrap();
+    assert_eq!((site.site_id, site.data), (id(1), wanted.site_data.clone()));
+    for more in 0..10 {
+        wanted.site_data.insert(more.to_string(), String::new());
+    }
+    let refused = office.act_on_site(BO, &wanted);
+    assert_eq!(wrong(refused)[0].0, "site_data");
+}

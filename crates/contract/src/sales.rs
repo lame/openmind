@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use openmind_core::books::Tender;
-use openmind_core::id::{Id, Order, OrderLine, Pass, Payment, Person, Product, Refund, Studio};
+use openmind_core::id::{
+    Id, Order, OrderLine, Pass, Payment, Person, Product, Refund, Site, Studio,
+};
 use openmind_core::money::Cents;
 use openmind_core::order::{AfterRefund, BackTo, Fulfilment, OrderState};
 use openmind_core::payment::RefundState;
@@ -204,6 +206,15 @@ pub struct OrderInfo {
     pub lines: Vec<OrderLineInfo>,
     pub payments: Vec<PaymentInfo>,
     pub refunds: Vec<RefundInfo>,
+    /// Set when it began on a website of the studio.
+    pub site: Option<OrderSite>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OrderSite {
+    pub site_id: Id<Site>,
+    /// What the website wrote with it, for itself.
+    pub data: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

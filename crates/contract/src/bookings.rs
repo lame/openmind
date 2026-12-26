@@ -9,7 +9,7 @@ use openmind_core::booking::policy::{
 };
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{
-    AppointmentOption, Booking, ClientPlace, Id, Merchant, Pass, Person, Service, Session,
+    AppointmentOption, Booking, ClientPlace, Id, Merchant, Pass, Person, Product, Service, Session,
     StandingTime, Studio,
 };
 use openmind_core::pass::{PassProblem, PassState};
@@ -94,6 +94,9 @@ pub struct BookingOptions {
     /// Whoever waits is booked as soon as a place is free, which uses a visit. Otherwise, and in the
     /// time in which a cancel is not free any more, they are asked first.
     pub waitlist_books: bool,
+    /// Whoever has to pay now, or has a place kept until they do: what is for sale that gives a
+    /// pass for it. Their prices are in the list of products.
+    pub offers: Vec<Id<Product>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

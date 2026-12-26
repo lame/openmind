@@ -43,6 +43,7 @@ pub mod desk;
 pub mod later;
 pub mod lists;
 pub mod options;
+pub mod paying;
 pub mod rules;
 pub mod settle;
 pub mod waitlist;

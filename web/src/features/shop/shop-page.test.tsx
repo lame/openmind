@@ -94,6 +94,8 @@ it('begins to buy, and goes on to where one pays', async () => {
     lines: [{ product_id: 'prd_1', quantity: 1, for_person_id: null, amount: null }],
     code: null,
     use_credit: false,
+    booking_id: null,
+    site_data: {},
   });
 });
 

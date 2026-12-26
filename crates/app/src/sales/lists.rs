@@ -3,8 +3,8 @@
 use jiff::Timestamp;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::{
-    GetOrder, ListClientOrders, ListMyOrders, ListSales, OrderInfo, OrderLineInfo, Orders,
-    PaymentInfo, RefundInfo,
+    GetOrder, ListClientOrders, ListMyOrders, ListSales, OrderInfo, OrderLineInfo, OrderSite,
+    Orders, PaymentInfo, RefundInfo,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Studio};
@@ -98,7 +98,12 @@ pub fn info(order: OrderRow, repos: &dyn Repos, now: Timestamp) -> Result<OrderI
     let mut studios = repos.places().studios()?.into_iter();
     let studio = studios.find(|one| one.id == order.studio);
     let studio = studio.ok_or(ProblemCode::NotFound)?;
+    let from = repos.sites().order_from(&order.id)?;
     Ok(OrderInfo {
+        site: from.map(|from| OrderSite {
+            site_id: from.site,
+            data: from.data,
+        }),
         at_desk: order.through == SoldThrough::Desk,
         time_zone: studio.time_zone.name().to_owned(),
         tip_refunded: repos.orders().tip_refunded(&order.id)?,

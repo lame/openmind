@@ -9,7 +9,7 @@ use openmind_core::books::SoldAs;
 use openmind_core::id::{Id, Person, Price as PriceKind, Product};
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, LineAsk, TaxRate, sold_at_desk};
-use openmind_core::product::{Audience, Buyer, History, ProductTerms, price_now};
+use openmind_core::product::{Audience, Buyer, History, ProductTerms, SessionToCover, price_now};
 use openmind_core::tax::rate_on;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
@@ -25,6 +25,7 @@ use crate::form::Form;
 use crate::prices::versions;
 
 /// All that is needed to know what something costs.
+#[derive(Debug)]
 pub struct Shelf {
     seller: MerchantRow,
     products: Vec<ProductRow>,
@@ -80,6 +81,34 @@ impl Shelf {
             rates: repos.products().tax_rates()?,
             now,
         })
+    }
+
+    /// What this person can buy that pays for such a session, by its pass.
+    pub fn passes_for(
+        &self,
+        session: &SessionToCover,
+        person: &Id<Person>,
+        repos: &dyn Repos,
+    ) -> Result<Vec<Id<Product>>, DbFault> {
+        let buyer = buyer(Some(person), repos)?;
+        let is_one = |product: &&ProductRow| {
+            let wish = Wish {
+                product: &product.id,
+                person: Some(person),
+                quantity: NonZeroU32::MIN,
+                amount: None,
+            };
+            let picked = self.pick(&wish, &buyer);
+            let gives = picked.map(|picked| picked.gives);
+            product.on_sale
+                && matches!(gives, Some(Fulfilment::Pass | Fulfilment::Membership))
+                && product
+                    .coverage
+                    .iter()
+                    .any(|line| line.sessions().covers(session))
+        };
+        let products = self.products.iter().filter(is_one);
+        Ok(products.map(|product| product.id.clone()).collect())
     }
 
     fn is_gift_card(&self, product: &Id<Product>) -> bool {

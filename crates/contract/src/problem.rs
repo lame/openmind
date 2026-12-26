@@ -95,6 +95,8 @@ pub enum ProblemCode {
     LastOwner,
     /// What was asked for does not fit the state it is in now, such as a post that is already out.
     WrongMoment,
+    /// What is bought does not pay for the place that is kept, or that place is not the caller's.
+    DoesNotFit,
     /// The network would refuse the post. Its `problems` say why.
     PostNotReady,
     /// The network takes no more posts in 24 hours.
@@ -207,6 +209,7 @@ impl ProblemCode {
             | Self::GiftCardOver
             | Self::AlreadyThere => 409,
             Self::WrongFields
+            | Self::DoesNotFit
             | Self::UnknownGiftCard
             | Self::PostNotReady
             | Self::DailyLimit

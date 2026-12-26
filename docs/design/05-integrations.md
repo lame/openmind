@@ -102,7 +102,7 @@ In the port this is `PayHow::Here { with: Typed(token) | Saved(method), keep, cu
 |---|---|
 | Crash or lost answer in step 2 | Resent with the same idempotency key for two hours. Stripe repeats even its own 500 answer under a key, and forgets keys after a day, so from then on we only look the payment up, in the list of that time, by the payment id in its metadata. The search of Stripe is not used, because it can be an hour behind |
 | Paid after the hold ran out, seats left | The booking is confirmed |
-| Paid after the hold ran out, class full | The pass is still given. The person goes to the front of the waitlist, is told at once, and can take a refund in one tap |
+| Paid after the hold ran out, class full | The pass is still given. The person goes to the front of the waitlist, and staff can give the money back. *New:* they are told at once, and can take it back in one tap |
 | Paid, but the webhook never comes | `FollowPayment` looks after 2 minutes, then less often |
 | The person leaves, or the hold runs out | `FollowPayment` cancels it at Stripe, so the old form can no longer take money. Only when Stripe says cancelled does the order become void. If Stripe says paid, the order is paid, and the two rows above apply |
 | Cancelled while the bank is still working on it | It cannot be cancelled now. The order waits for the final answer, and is refunded if it was paid |

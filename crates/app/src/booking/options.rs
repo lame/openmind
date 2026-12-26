@@ -14,6 +14,7 @@ use openmind_core::id::{Id, Pass, Person};
 use openmind_core::pass::Wish;
 use openmind_ports::repos::Repos;
 
+use super::paying::offers;
 use super::{Place, current, facts, refused, waitlist, wish_of};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
@@ -142,6 +143,11 @@ impl Query for GetBookingOptions {
             cancel_until: policy.cancel_until(place.session.slot.starts_at),
             late_cancel_costs_visit: policy.late_cancel == LateRule::KeepUse,
             waitlist_books: policy.waitlist == WaitlistRule::BookThem,
+            offers: if found.outlook == Outlook::PayNow || state == Some(BookingState::Held) {
+                offers(&place, &person, repos, ask)?
+            } else {
+                Vec::new()
+            },
         })
     }
 }

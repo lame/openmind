@@ -6961,6 +6961,11 @@ export interface components {
             readonly cancel_until: string;
             /** @description Whether a later cancel still uses up the visit. */
             readonly late_cancel_costs_visit: boolean;
+            /**
+             * @description Whoever has to pay now, or has a place kept until they do: what is for sale that gives a
+             *     pass for it. Their prices are in the list of products.
+             */
+            readonly offers: readonly string[];
             /** @description The first moment to book, when it is too early now. */
             readonly opens_at?: string | null;
             readonly outlook: components["schemas"]["Outlook"];
@@ -9527,6 +9532,8 @@ export interface components {
             readonly paid_at?: string | null;
             readonly payments: readonly components["schemas"]["PaymentInfo"][];
             readonly refunds: readonly components["schemas"]["RefundInfo"][];
+            /** @description Set when it began on a website of the studio. */
+            readonly site?: components["schemas"]["OrderSite"] | null;
             readonly state: components["schemas"]["OrderState"];
             readonly studio_id: string;
             /** @description Whole cents: 1999 is 19.99 */
@@ -9571,6 +9578,13 @@ export interface components {
         };
         readonly Orders: {
             readonly items: readonly components["schemas"]["OrderInfo"][];
+        };
+        readonly OrderSite: {
+            /** @description What the website wrote with it, for itself. */
+            readonly data: {
+                readonly [key: string]: string;
+            };
+            readonly site_id: string;
         };
         /** @enum {string} */
         readonly OrderState: "open" | "awaiting_payment" | "paid" | "part_refunded" | "refunded" | "void";
@@ -10072,7 +10086,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -11213,11 +11227,25 @@ export interface components {
         /** @description Works out what the caller has to pay, and begins a payment for it. It holds for half an hour. */
         readonly StartCheckout: {
             /**
+             * @description A place that is kept for the caller, or for someone they look after. One of the lines has to
+             *     give a pass for it. Once the order is paid, the pass is used and the place is booked.
+             * @default null
+             */
+            readonly booking_id: string | null;
+            /**
              * @description A discount code of the studio.
              * @default null
              */
             readonly code: string | null;
             readonly lines: readonly components["schemas"]["SaleLine"][];
+            /**
+             * @description From a website only: up to 10 short texts of its own, such as a campaign. They come back
+             *     with the order, and nothing here acts on them. Nothing personal belongs in them.
+             * @default {}
+             */
+            readonly site_data: {
+                readonly [key: string]: string;
+            };
             readonly studio_id: string;
             /**
              * @description Pay with the caller's credit first, as far as it goes. Not for a membership, which needs a
@@ -14451,6 +14479,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "booking_id": null,
                  *       "code": null,
                  *       "lines": [
                  *         {
@@ -14460,6 +14489,7 @@ export interface operations {
                  *           "quantity": 1
                  *         }
                  *       ],
+                 *       "site_data": {},
                  *       "studio_id": "stu_00000000010000000000000000",
                  *       "use_credit": false
                  *     }

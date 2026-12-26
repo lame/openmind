@@ -1,7 +1,9 @@
 //! Buying on the web, with a card.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
-use openmind_core::id::{Id, Order, Payment, Studio};
+use openmind_core::id::{Booking, Id, Order, Payment, Studio};
 use openmind_core::money::Cents;
 use openmind_core::payment::{PaymentFailure, PaymentState, RefundState};
 use schemars::JsonSchema;
@@ -25,6 +27,14 @@ pub struct StartCheckout {
     /// card.
     #[serde(default)]
     pub use_credit: bool,
+    /// A place that is kept for the caller, or for someone they look after. One of the lines has to
+    /// give a pass for it. Once the order is paid, the pass is used and the place is booked.
+    #[serde(default)]
+    pub booking_id: Option<Id<Booking>>,
+    /// From a website only: up to 10 short texts of its own, such as a campaign. They come back
+    /// with the order, and nothing here acts on them. Nothing personal belongs in them.
+    #[serde(default)]
+    pub site_data: BTreeMap<String, String>,
 }
 
 /// Asks what became of the payment. A page sends it when the card form says that it is done.

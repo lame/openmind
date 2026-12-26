@@ -30,6 +30,7 @@ use openmind_ports::repos::passes::NewPass;
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use crate::booking::paying;
 use crate::books::{Happened, sums, write};
 use crate::courses::joining::join;
 use crate::credit::moves_with;
@@ -41,8 +42,8 @@ use crate::passes::right_of;
 use crate::passes::worth::earliest_today;
 use crate::run::require;
 use lists::info;
-pub use shelf::is_here;
-use shelf::{Picked, Shelf, pick_all, price_later};
+use shelf::{Picked, pick_all, price_later};
+pub use shelf::{Shelf, is_here};
 
 /// How long the prices hold while someone looks for their purse.
 pub const HOLDS: SignedDuration = SignedDuration::from_mins(30);
@@ -422,7 +423,8 @@ pub fn complete(
     let paid = DomainEvent::OrderPaid {
         order: order.id.clone(),
     };
-    Ok(repos.events().add(&paid, ask.actor, ask.now)?)
+    repos.events().add(&paid, ask.actor, ask.now)?;
+    paying::paid(&order.id, repos, ask)
 }
 
 fn take_money(

@@ -61,6 +61,7 @@ fn a_client_buys_one_and_someone_else_uses_it() {
 fn a_website_sells_none_for_credit() {
     let shop = Shop::open(&[]);
     let office = &shop.till.office;
+    office.lists_the_website();
     assert!(office.gives_credit(BO, 10_000).is_ok());
     let wanted = StartCheckout {
         use_credit: true,
