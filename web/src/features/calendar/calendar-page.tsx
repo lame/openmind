@@ -1,0 +1,164 @@
+import { useState } from 'react';
+import type { Schemas } from '../../api/client.ts';
+import { useRead } from '../../api/hooks.ts';
+import { timeText } from '../../domain/days.ts';
+import { fullName } from '../../domain/names.ts';
+import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { useOffer } from '../../parts/company.ts';
+import { can, useMe } from '../../parts/me.ts';
+import { Shown } from '../../parts/shown.tsx';
+import { type Place, StudioWeek, useWeek } from '../../parts/week-of-studio.tsx';
+import { Button, Page } from '../../ui/page.tsx';
+import type { Card } from '../../ui/week.tsx';
+import { NewDialog } from './new-dialog.tsx';
+import type { Studio } from './plan-fields.tsx';
+import { SessionDialog } from './session-dialog.tsx';
+
+type Session = Schemas['OfficeSession'];
+
+/** The week as its staff plan it. */
+export function CalendarPage({ place, onGo }: { place: Place; onGo: (place: Place) => void }) {
+  const messages = useMessages();
+  return (
+    <Page title={messages.schedulePage.title} wide>
+      <Shown reading={useRead('/api/v1/places')}>
+        {({ items }) => (
+          <Weeks
+            studios={items.filter(({ state }) => state !== 'closed').map(toStudio)}
+            place={place}
+            onGo={onGo}
+          />
+        )}
+      </Shown>
+    </Page>
+  );
+}
+
+const toStudio = ({ studio, rooms }: Schemas['StudioPlaces']): Studio => ({ ...studio, rooms });
+
+function Weeks({
+  studios,
+  place,
+  onGo,
+}: {
+  studios: readonly Studio[];
+  place: Place;
+  onGo: (place: Place) => void;
+}) {
+  const me = useMe();
+  // Someone who works in one studio is not shown the calendar of another.
+  const own = studios.filter(({ studio_id }) => can(me, 'schedule.view', studio_id));
+  const { studio, today, days } = useWeek(own, place);
+  return studio === undefined ? null : (
+    <OfficeWeek
+      studios={own}
+      studio={studio}
+      today={today}
+      days={days}
+      canEdit={can(me, 'schedule.edit', studio.studio_id)}
+      onGo={onGo}
+    />
+  );
+}
+
+interface Week {
+  readonly studio: Studio;
+  readonly today: string;
+  readonly days: readonly string[];
+  readonly canEdit: boolean;
+}
+
+const useOffice = ({ studio_id }: Studio, days: readonly string[]) =>
+  useRead('/api/v1/schedule/office', { studio_id, from: days[0] ?? '', to: days[6] ?? '' });
+
+function OfficeWeek({
+  studios,
+  onGo,
+  ...week
+}: Week & { studios: readonly Studio[]; onGo: (place: Place) => void }) {
+  const { studio, days, canEdit } = week;
+  const toCard = useCard(studio);
+  const [opened, setOpened] = useState<string>();
+  const reading = useOffice(studio, days);
+  const { outcome } = reading;
+  const sessions = outcome?.type === 'ok' ? outcome.value.items : undefined;
+  const session = sessions?.find(({ session_id }) => session_id === opened);
+  const cards = sessions?.map((one) => ({
+    ...toCard(one),
+    onOpen: () => {
+      setOpened(one.session_id);
+    },
+  }));
+  return (
+    <>
+      <StudioWeek
+        isOffice
+        studios={studios}
+        studio={studio}
+        days={days}
+        cards={cards ?? []}
+        pending={cards ? null : <Shown reading={reading}>{() => null}</Shown>}
+        onGo={onGo}
+        actions={canEdit && <PlanNew {...week} />}
+      />
+      {session !== undefined && (
+        <SessionDialog
+          {...week}
+          session={session}
+          onClose={() => {
+            setOpened(undefined);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function PlanNew({ studio, today, days }: Week) {
+  const texts = useMessages().schedulePage;
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <Button
+        onPress={() => {
+          setIsOpen(true);
+        }}
+      >
+        {texts.plan}
+      </Button>
+      {isOpen && (
+        <NewDialog
+          studio={studio}
+          day={days.includes(today) ? today : (days[0] ?? today)}
+          onClose={() => {
+            setIsOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function useCard({ studio_id, rooms }: Studio): (session: Session) => Card {
+  const texts = useMessages().schedulePage;
+  const language = useLanguage();
+  const { nameOf } = useOffer();
+  const { outcome } = useRead('/api/v1/instructors/staff', { studio_id });
+  const staff = outcome?.type === 'ok' ? outcome.value.items : [];
+  return ({ session_id, service_id, when, state, plan }) => {
+    const instructor = staff.find(({ person_id }) => person_id === plan.instructor_id);
+    const facts = [
+      state === 'open' ? undefined : texts.states[state],
+      instructor && fullName(instructor),
+      rooms.find(({ room_id }) => room_id === plan.room_id)?.name,
+      `${texts.minutes(plan.minutes)} · ${texts.places(plan.capacity + plan.online_capacity)}`,
+    ];
+    return {
+      id: session_id,
+      day: when.day,
+      title: `${timeText(when.time, language)} ${nameOf(service_id)}`,
+      lines: facts.filter((fact) => fact !== undefined),
+      isOff: state === 'cancelled',
+    };
+  };
+}

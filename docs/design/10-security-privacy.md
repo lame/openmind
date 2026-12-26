@@ -29,7 +29,7 @@ Ryan asked for these ways on 2026-12-26: email and password, outside providers, 
 | Way | Counts as | Notes |
 |---|---|---|
 | Emailed code | one factor | Works for everyone from the first minute, with nothing to remember |
-| Email and password | one factor | At least 10 characters, no rules about signs, refused when it is a well-known one or only digits. Kept as Argon2id. A new password ends the other sessions |
+| Email and password | one factor | At least 10 characters, no rules about signs, refused when it is a well-known one or only digits. Kept as Argon2id. A new password ends the other sessions, and stops every program and key that acts for the person |
 | Google, Apple and others | one factor | OpenID Connect, with a state, a nonce and PKCE. A provider is one row of data: address, keys, name. An address counts only if the provider says it is verified. Then it is the same person as before. Google vouches only for its own mailboxes: another address may have a new owner, so there the emailed code opens what is already here |
 | Passkey | **two factors** | The device checks the face, finger or PIN, and must say so. It belongs to one address: after a move to another domain, people add it again. We ask for no proof of the device's maker |
 | Authenticator app | the second factor | Six digits, each works once |

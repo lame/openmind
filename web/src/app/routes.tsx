@@ -1,0 +1,338 @@
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+  lazyRouteComponent,
+  Outlet,
+  type RouterHistory,
+  useLocation,
+  useNavigate,
+  useRouter,
+} from '@tanstack/react-router';
+import { useState } from 'react';
+import { isDay } from '../domain/days.ts';
+import { AccountPage } from '../features/account/account-page.tsx';
+import type { Filter } from '../features/clients/clients-page.tsx';
+import type { Asked } from '../features/consent/consent-page.tsx';
+import { HomePage } from '../features/home/home-page.tsx';
+import { SetUpPage } from '../features/set-up/set-up-page.tsx';
+import { ReturnPage } from '../features/sign-in/return-page.tsx';
+import { GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
+import { useMessages } from '../i18n/context.ts';
+import type { Place } from '../parts/week-of-studio.tsx';
+import { usePlatform } from '../platform/platform.ts';
+import { Page } from '../ui/page.tsx';
+import { Shell } from './shell.tsx';
+
+const root = createRootRoute({ component: Shell, notFoundComponent: NotHere });
+
+function NotHere() {
+  const messages = useMessages();
+  return (
+    <Page title={messages.notHere}>
+      <Link to="/">{messages.toStart}</Link>
+    </Page>
+  );
+}
+
+const text = (value: unknown): string =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
+/** Which studio and week, for the calendar and the page for everyone. */
+const readPlace = (search: Record<string, unknown>): Place => {
+  const [studio, day] = [text(search['studio']), text(search['day'])];
+  return { ...(studio !== '' && { studio }), ...(isDay(day) && { day }) };
+};
+
+const home = createRoute({
+  getParentRoute: () => root,
+  path: '/',
+  validateSearch: readPlace,
+  component: function HomeRoute() {
+    const navigate = useNavigate();
+    return (
+      <HomePage
+        place={home.useSearch()}
+        onGo={(place) => void navigate({ to: '/', search: place })}
+      />
+    );
+  },
+});
+
+// What only staff open is loaded only then.
+const Calendar = lazyRouteComponent(
+  () => import('../features/calendar/calendar-page.tsx'),
+  'CalendarPage',
+);
+const calendar = createRoute({
+  getParentRoute: () => root,
+  path: '/calendar',
+  validateSearch: readPlace,
+  component: function CalendarRoute() {
+    const navigate = useNavigate();
+    return (
+      <Calendar
+        place={calendar.useSearch()}
+        onGo={(place) => void navigate({ to: '/calendar', search: place })}
+      />
+    );
+  },
+});
+
+const readFilter = (asked: Record<string, unknown>): Filter => {
+  const [search, tag] = [text(asked['search']), text(asked['tag'])];
+  return { ...(search !== '' && { search }), ...(tag !== '' && { tag }) };
+};
+const Clients = lazyRouteComponent(
+  () => import('../features/clients/clients-page.tsx'),
+  'ClientsPage',
+);
+const clients = createRoute({
+  getParentRoute: () => root,
+  path: '/clients',
+  validateSearch: readFilter,
+  component: function ClientsRoute() {
+    const navigate = useNavigate();
+    return (
+      <Clients
+        filter={clients.useSearch()}
+        onFilter={(filter) => void navigate({ to: '/clients', search: filter })}
+        onOpen={(person) => void navigate({ to: '/clients/$person', params: { person } })}
+      />
+    );
+  },
+});
+const Client = lazyRouteComponent(
+  () => import('../features/clients/client-page.tsx'),
+  'ClientPage',
+);
+const client = createRoute({
+  getParentRoute: () => root,
+  path: '/clients/$person',
+  component: function ClientRoute() {
+    const { person } = client.useParams();
+    return <Client key={person} personId={person} />;
+  },
+});
+
+const proposals = createRoute({
+  getParentRoute: () => root,
+  path: '/proposals',
+  component: lazyRouteComponent(
+    () => import('../features/proposals/proposals-page.tsx'),
+    'ProposalsPage',
+  ),
+});
+const Proposal = lazyRouteComponent(
+  () => import('../features/proposals/proposal-page.tsx'),
+  'ProposalPage',
+);
+const proposal = createRoute({
+  getParentRoute: () => root,
+  path: '/proposals/$set',
+  component: function ProposalRoute() {
+    const { set } = proposal.useParams();
+    return <Proposal key={set} id={set} />;
+  },
+});
+
+const Consent = lazyRouteComponent(
+  () => import('../features/consent/consent-page.tsx'),
+  'ConsentPage',
+);
+/** What a program may leave out, by its names in OAuth. */
+const ASKED = [
+  'response_type',
+  'scope',
+  'state',
+  'code_challenge',
+  'code_challenge_method',
+  'resource',
+] as const;
+/** Where a program sends a person to ask them. */
+const consent = createRoute({
+  getParentRoute: () => root,
+  path: '/oauth/authorize',
+  validateSearch: (search): Asked => {
+    const said = ASKED.map((name) => [name, text(search[name])] as const);
+    return {
+      ...Object.fromEntries(said.filter(([, value]) => value !== '')),
+      client_id: text(search['client_id']),
+      redirect_uri: text(search['redirect_uri']),
+    };
+  },
+  component: function ConsentRoute() {
+    return (
+      <Consent
+        asked={consent.useSearch()}
+        signIn={<SignIn onDone={() => undefined} />}
+        name={<NameStep onDone={() => undefined} />}
+      />
+    );
+  },
+});
+
+const Settings = lazyRouteComponent(
+  () => import('../features/settings/settings-page.tsx'),
+  'SettingsPage',
+);
+const settings = createRoute({
+  getParentRoute: () => root,
+  path: '/settings',
+  component: () => (
+    <Settings>
+      <Outlet />
+    </Settings>
+  ),
+});
+const settingsParts = [
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/',
+    component: lazyRouteComponent(
+      () => import('../features/settings/settings-page.tsx'),
+      'FirstSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/company',
+    component: lazyRouteComponent(
+      () => import('../features/settings/company-settings.tsx'),
+      'CompanySettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/studios',
+    component: lazyRouteComponent(
+      () => import('../features/settings/studio-settings.tsx'),
+      'StudioSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/offer',
+    component: lazyRouteComponent(
+      () => import('../features/settings/offer-settings.tsx'),
+      'OfferSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/team',
+    component: lazyRouteComponent(
+      () => import('../features/settings/team-settings.tsx'),
+      'TeamSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/clients',
+    component: lazyRouteComponent(
+      () => import('../features/settings/client-settings.tsx'),
+      'ClientSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/programs',
+    component: lazyRouteComponent(
+      () => import('../features/settings/program-settings.tsx'),
+      'ProgramSettings',
+    ),
+  }),
+] as const;
+
+const setUp = createRoute({
+  getParentRoute: () => root,
+  path: '/set-up',
+  component: function SetUpRoute() {
+    const navigate = useNavigate();
+    return <SetUpPage onDone={() => void navigate({ to: '/account' })} />;
+  },
+});
+
+const signIn = createRoute({
+  getParentRoute: () => root,
+  path: '/sign-in',
+  component: function SignInRoute() {
+    const messages = useMessages();
+    const navigate = useNavigate();
+    return (
+      <Page title={messages.signInPage.title}>
+        <SignIn onDone={() => void navigate({ to: '/' })} />
+      </Page>
+    );
+  },
+});
+
+const signInReturn = createRoute({
+  getParentRoute: () => root,
+  path: '/sign-in/return',
+  component: function ReturnRoute() {
+    const navigate = useNavigate();
+    // They come after the #, so no server and no log ever sees them.
+    const { hash } = useLocation();
+    const [back] = useState(() => new URLSearchParams(hash));
+    const { history } = useRouter();
+    const { kept } = usePlatform();
+    return (
+      <ReturnPage
+        state={back.get('state') ?? ''}
+        code={back.get('code') ?? ''}
+        onRead={() => {
+          history.replace('/sign-in/return');
+        }}
+        onDone={() => {
+          history.replace(kept.take(GO_ON) ?? '/');
+        }}
+        onStartOver={() => void navigate({ to: '/sign-in', replace: true })}
+      />
+    );
+  },
+});
+
+const account = createRoute({
+  getParentRoute: () => root,
+  path: '/account',
+  component: function AccountRoute() {
+    const navigate = useNavigate();
+    return <AccountPage onSignedOut={() => void navigate({ to: '/' })} />;
+  },
+});
+
+const routeTree = root.addChildren([
+  home,
+  calendar,
+  clients,
+  client,
+  proposals,
+  proposal,
+  consent,
+  settings.addChildren(settingsParts),
+  setUp,
+  signIn,
+  signInReturn,
+  account,
+]);
+
+export const makeRouter = (history: RouterHistory) =>
+  createRouter({
+    routeTree,
+    history,
+    // Codes and secrets stand in addresses as they are, never as JSON.
+    parseSearch: (search) => Object.fromEntries(new URLSearchParams(search)),
+    stringifySearch: (search) => {
+      const pairs = Object.entries(search).map(([name, value]) => [name, text(value)]);
+      const query = new URLSearchParams(pairs).toString();
+      return query === '' ? '' : `?${query}`;
+    },
+  });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: ReturnType<typeof makeRouter>;
+  }
+}

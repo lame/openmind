@@ -1,0 +1,38 @@
+import { both } from '../both.ts';
+
+export const general = both(
+  {
+    loading: 'One moment…',
+    offline: 'There is no connection. Your studio is still there.',
+    tryAgain: 'Try again',
+    save: 'Save',
+    saved: 'Saved.',
+    cancel: 'Cancel',
+    close: 'Close',
+    done: 'Done',
+    remove: 'Remove',
+    schedule: 'Schedule',
+    account: 'Your account',
+    signIn: 'Sign in',
+    menu: 'Main menu',
+    notHere: 'There is nothing at this address.',
+    toStart: 'Go to the start',
+  },
+  {
+    loading: 'Un momento…',
+    offline: 'No hay conexión. Tu estudio sigue ahí.',
+    tryAgain: 'Intentar de nuevo',
+    save: 'Guardar',
+    saved: 'Guardado.',
+    cancel: 'Cancelar',
+    close: 'Cerrar',
+    done: 'Listo',
+    remove: 'Quitar',
+    schedule: 'Horario',
+    account: 'Tu cuenta',
+    signIn: 'Entrar',
+    menu: 'Menú principal',
+    notHere: 'No hay nada en esta dirección.',
+    toStart: 'Ir al inicio',
+  },
+);

@@ -65,7 +65,7 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | Site | pages, menu, theme, redirects: list, change S site.edit · `POST /site/preview` S site.edit · `POST /site/publish`, `/site/go-back` S site.publish · `GET /public/snapshot.json`, `/public/feeds/{id}` P |
 | Enquiries | `POST /inquiries` P · list, assign, answer, close S messages.reply |
 | Team | shifts, swaps, time entries, availability S team.edit or own · playbooks S tasks.edit |
-| Agents | `GET /grants`, `POST /grants/{id}/end`, `/grants/stop-all` S own, or all with company.edit · `POST /api-keys` S company.edit! · `POST /change-sets`, `/{id}/apply` S, each command by its own permission · `POST /change-sets/{id}/approve` S! when it moves money · `GET /events?after=` S · webhook targets S company.edit! |
+| Agents | `GET /agents/asked`, `POST /agents/allow` C with a fresh sign-in · `GET /agents/grants`, `POST /agents/grants/end`, `/agents/grants/stop-all` C own, or all with company.edit · `POST /agents/keys/create`, `/agents/programs/add` S company.edit! · `GET /agents/programs`, `POST /agents/programs/remove` S company.edit · `GET /change-sets`, `/change-sets/one`, `POST /change-sets/propose`, `/apply`, `/refuse` C, each change by its own permission and sign-in · `GET /events?after=` S · webhook targets S company.edit! |
 | Agent sign-in | `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/authorize`, `/oauth/token`, `/oauth/revoke` |
 | MCP | `POST /mcp`, outside `/api/v1` |
 | Reports | `GET /reports/{name}?from&to&studio` S reports.view |

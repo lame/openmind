@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
+use openmind_adapters::programs::DescribedPrograms;
 use openmind_app::action::{Ask, Secrets};
+use openmind_app::before::Services;
 use openmind_app::effects::{self, Outside};
 use openmind_app::jobs;
 use openmind_app::marketing::links::FOLDER;
@@ -40,6 +42,7 @@ pub struct CompanyStore {
     messages: CloudflareEmail,
     files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
+    programs: DescribedPrograms,
 }
 
 impl fmt::Debug for CompanyStore {
@@ -60,6 +63,7 @@ impl DurableObject for CompanyStore {
             messages: settings::messages(&env),
             files: Rc::new(settings::files(&env)),
             outside_sign_in: settings::outside_sign_in(),
+            programs: settings::programs(),
         }
     }
 
@@ -115,7 +119,12 @@ impl CompanyStore {
         };
         let origin = request.url()?.origin().ascii_serialization();
         let now = WorkerClock.now();
-        let who = match caller(store, token.as_deref(), now) {
+        if request.path().starts_with("/oauth/") {
+            // The program shows what it holds in the form. Nobody is signed in.
+            let ask = ask(&Caller::VISITOR, now, &origin, secrets);
+            return routes::oauth(store, &ask, request).await;
+        }
+        let who = match caller(store, token.as_deref(), (now, &origin)) {
             Ok(who) => who,
             Err(fault) => {
                 worker::console_error!("sign-in: {fault}");
@@ -129,7 +138,11 @@ impl CompanyStore {
         } else if files::is_about_bytes(&request.path()) {
             files::answer(store, &self.files, &ask, request).await
         } else {
-            routes::act(store, &self.outside_sign_in, &ask, request).await
+            let services = Services {
+                sign_in: &self.outside_sign_in,
+                programs: &self.programs,
+            };
+            routes::act(store, services, &ask, request).await
         };
         if changes {
             self.wake_at(effects::due(self.outside(store, secrets)))

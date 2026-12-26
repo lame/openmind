@@ -1,0 +1,30 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  padding: 0.5rem var(--gap);
+  border-bottom: 1px solid var(--line);
+}
+
+.home {
+  margin-inline-end: auto;
+  font-weight: 700;
+}
+
+.bar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.bar a:hover {
+  text-decoration: underline;
+}
+
+.bar a[aria-current="page"] {
+  color: var(--accent);
+  font-weight: 600;
+}

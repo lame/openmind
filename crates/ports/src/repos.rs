@@ -7,9 +7,9 @@ use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    AuthSession, Channel, ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea,
-    MarketingPlan, MediaItem, Merchant, Person, PersonLevel, RoleGrant, Series, Service, Session,
-    SocialPost, Studio, Tag,
+    ApiGrant, AuthSession, ChangeSet, Channel, ClientLevel, Company as CompanyKind, CustomRole,
+    Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Person, PersonLevel, RoleGrant,
+    Series, Service, Session, SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -25,7 +25,9 @@ use openmind_core::outside::Provider;
 
 use crate::effects::{EffectRepo, Notice};
 
+pub mod agents;
 pub mod books;
+pub mod change_sets;
 pub mod directory;
 pub mod experiments;
 pub mod factors;
@@ -42,7 +44,9 @@ pub mod sign_in;
 pub mod tags;
 pub mod team;
 
+use agents::AgentRepo;
 use books::BookRepo;
+use change_sets::ChangeSetRepo;
 use directory::DirectoryRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
@@ -80,6 +84,8 @@ pub trait Store {
 
 /// Every repository, for one transaction.
 pub trait Repos {
+    fn agents(&self) -> &dyn AgentRepo;
+    fn change_sets(&self) -> &dyn ChangeSetRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
     fn directory(&self) -> &dyn DirectoryRepo;
@@ -103,6 +109,9 @@ pub trait Repos {
     fn tags(&self) -> &dyn TagRepo;
     fn team(&self) -> &dyn TeamRepo;
     fn uploads(&self) -> &dyn UploadRepo;
+
+    /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is.
+    fn aside(&self, work: Work<'_, ()>) -> Result<(), DbFault>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -288,6 +297,24 @@ pub enum DomainEvent {
         person: Id<Person>,
         held: Id<PersonLevel>,
     },
+    AgentAllowed {
+        person: Id<Person>,
+        grant: Id<ApiGrant>,
+    },
+    AgentStopped {
+        person: Id<Person>,
+        grant: Id<ApiGrant>,
+    },
+    ProgramsChanged,
+    ChangesProposed {
+        set: Id<ChangeSet>,
+    },
+    ChangesApplied {
+        set: Id<ChangeSet>,
+    },
+    ChangesRefused {
+        set: Id<ChangeSet>,
+    },
     SignInWaysChanged {
         person: Id<Person>,
         notice: Notice,
@@ -302,6 +329,7 @@ impl DomainEvent {
             | Self::CompanyChanged { .. }
             | Self::ClientLevelsChanged
             | Self::TagsChanged
+            | Self::ProgramsChanged
             | Self::SignInProviderSet { .. }
             | Self::SignInProviderRemoved { .. } => ("company", "company"),
             Self::CustomRoleSaved { role } | Self::CustomRoleArchived { role } => {
@@ -318,6 +346,9 @@ impl DomainEvent {
             Self::SeriesStarted { series }
             | Self::SeriesEnded { series }
             | Self::SessionNotMade { series, .. } => ("series", series.as_str()),
+            Self::ChangesProposed { set }
+            | Self::ChangesApplied { set }
+            | Self::ChangesRefused { set } => ("change_set", set.as_str()),
             Self::ServiceChanged { service } => ("service", service.as_str()),
             Self::ChannelChanged { channel } => ("channel", channel.as_str()),
             Self::MarketingPlanChanged { plan } => ("marketing_plan", plan.as_str()),
@@ -327,6 +358,8 @@ impl DomainEvent {
             Self::IdeaChanged { idea } => ("idea", idea.as_str()),
             Self::PostChanged { post, .. } => ("post", post.as_str()),
             Self::PersonJoined { person }
+            | Self::AgentAllowed { person, .. }
+            | Self::AgentStopped { person, .. }
             | Self::InstructorChanged { person }
             | Self::PersonArchived { person }
             | Self::PersonRestored { person }
