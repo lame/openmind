@@ -420,6 +420,10 @@ pub fn refund_line(
 pub enum Fulfilment {
     /// A visit or a pack, for the person the line is for.
     Pass,
+    /// A period of a membership. The first one begins the membership.
+    Membership,
+    /// Signing up for a membership, which is paid once.
+    SignUpFee,
     /// It is handed over, or it is a fee. Nothing is left to give.
     Nothing,
 }
@@ -431,10 +435,8 @@ pub fn sold_at_desk(kind: ProductKind) -> Option<(SoldAs, Fulfilment)> {
         ProductKind::DropIn | ProductKind::Pack => Some((SoldAs::Classes, Fulfilment::Pass)),
         ProductKind::Retail => Some((SoldAs::Retail, Fulfilment::Nothing)),
         ProductKind::Fee => Some((SoldAs::Fee, Fulfilment::Nothing)),
-        ProductKind::Membership
-        | ProductKind::Course
-        | ProductKind::GiftCard
-        | ProductKind::Rental => None,
+        ProductKind::Membership => Some((SoldAs::Memberships, Fulfilment::Membership)),
+        ProductKind::Course | ProductKind::GiftCard | ProductKind::Rental => None,
     }
 }
 

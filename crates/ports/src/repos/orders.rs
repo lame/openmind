@@ -140,6 +140,8 @@ pub trait OrderRepo {
     /// What this person paid for, the newest first. What someone else paid for them is not in it,
     /// because what else that person bought is not theirs to see.
     fn bought_by(&self, person: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
+    /// What a studio is owed for memberships, the oldest first.
+    fn owed_to(&self, studio: &Id<Studio>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
     /// The paid ones of a studio with a lower number, the newest first.
     fn of_studio(
         &self,

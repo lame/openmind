@@ -18,7 +18,7 @@ use crate::run::require;
 /// Of a page, or of a person.
 const MOST: u32 = 50;
 
-fn sees_sales(studio: &Id<Studio>) -> Need {
+pub fn sees_sales(studio: &Id<Studio>) -> Need {
     let there = |permission| Need::Can(permission, Scope::Studio(studio.clone()));
     Need::AnyOf(vec![
         there(Permission::SalesCreate),
@@ -92,7 +92,7 @@ pub fn info(order: OrderRow, repos: &dyn Repos) -> Result<OrderInfo, Stop> {
     })
 }
 
-fn all(rows: Vec<OrderRow>, repos: &dyn Repos) -> Result<Orders, Stop> {
+pub fn all(rows: Vec<OrderRow>, repos: &dyn Repos) -> Result<Orders, Stop> {
     let items = rows.into_iter().map(|order| info(order, repos));
     Ok(Orders {
         items: items.collect::<Result<_, _>>()?,

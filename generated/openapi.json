@@ -3683,6 +3683,38 @@
         ],
         "type": "object"
       },
+      "EndMembership": {
+        "additionalProperties": false,
+        "description": "Ends a membership.",
+        "properties": {
+          "membership_id": {
+            "pattern": "^mbr_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "when": {
+            "$ref": "#/components/schemas/LeaveWhen"
+          }
+        },
+        "required": [
+          "membership_id",
+          "when"
+        ],
+        "type": "object"
+      },
+      "EndMyMembership": {
+        "additionalProperties": false,
+        "description": "Leaves, as agreed: after what is paid for and after the months the member agreed to stay.",
+        "properties": {
+          "membership_id": {
+            "pattern": "^mbr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "membership_id"
+        ],
+        "type": "object"
+      },
       "EndPass": {
         "additionalProperties": false,
         "description": "Takes a pass away for good, without paying anything back.",
@@ -4245,6 +4277,67 @@
         "required": [
           "time_zone",
           "items"
+        ],
+        "type": "object"
+      },
+      "FreezeInfo": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "until"
+        ],
+        "type": "object"
+      },
+      "FreezeMembership": {
+        "additionalProperties": false,
+        "description": "Stops a membership for some days. The paid days it takes are given back after it.",
+        "properties": {
+          "from": {
+            "description": "Today, or a later day that is paid for already.",
+            "type": "string"
+          },
+          "membership_id": {
+            "pattern": "^mbr_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "description": "The first day it goes on.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "membership_id",
+          "from",
+          "until"
+        ],
+        "type": "object"
+      },
+      "FreezeMyMembership": {
+        "additionalProperties": false,
+        "description": "The same, by the member.",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "membership_id": {
+            "pattern": "^mbr_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "membership_id",
+          "from",
+          "until"
         ],
         "type": "object"
       },
@@ -4852,6 +4945,34 @@
         ],
         "type": "object"
       },
+      "KeepMembership": {
+        "additionalProperties": false,
+        "description": "The member stays after all.",
+        "properties": {
+          "membership_id": {
+            "pattern": "^mbr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "membership_id"
+        ],
+        "type": "object"
+      },
+      "KeepMyMembership": {
+        "additionalProperties": false,
+        "description": "The same, by the member.",
+        "properties": {
+          "membership_id": {
+            "pattern": "^mbr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "membership_id"
+        ],
+        "type": "object"
+      },
       "KindRule": {
         "properties": {
           "kind": {
@@ -4948,6 +5069,27 @@
           {
             "const": "keep_use",
             "description": "The visit is used up.",
+            "type": "string"
+          }
+        ]
+      },
+      "LeaveWhen": {
+        "description": "When a membership is over.",
+        "oneOf": [
+          {
+            "enum": [
+              "today"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "as_agreed",
+            "description": "After what is paid for, and after the months the member agreed to stay.",
+            "type": "string"
+          },
+          {
+            "const": "paid_days_over",
+            "description": "After what is paid for.",
             "type": "string"
           }
         ]
@@ -5391,6 +5533,149 @@
           "most",
           "least_seconds",
           "most_seconds"
+        ],
+        "type": "object"
+      },
+      "MembershipInfo": {
+        "properties": {
+          "committed_until": {
+            "description": "The member agreed to stay until this day.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_on": {
+            "description": "The first day without it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "every": {
+            "$ref": "#/components/schemas/BillingInterval"
+          },
+          "freeze": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreezeInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A freeze that runs or is planned."
+          },
+          "freeze_policy": {
+            "$ref": "#/components/schemas/FreezePolicy"
+          },
+          "is_on_hold": {
+            "description": "Billing waits until someone looks at it.",
+            "type": "boolean"
+          },
+          "membership_id": {
+            "pattern": "^mbr_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By language.",
+            "type": "object"
+          },
+          "next_bill_on": {
+            "description": "The first day that is not paid for.",
+            "type": "string"
+          },
+          "owed": {
+            "items": {
+              "$ref": "#/components/schemas/OwedPeriod"
+            },
+            "type": "array"
+          },
+          "payer_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "price": {
+            "description": "For each period, before tax that is added. Missing for who may not see it.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "started_on": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MembershipState"
+          }
+        },
+        "required": [
+          "membership_id",
+          "person_id",
+          "payer_id",
+          "product_id",
+          "name",
+          "state",
+          "every",
+          "freeze_policy",
+          "started_on",
+          "next_bill_on",
+          "is_on_hold",
+          "owed"
+        ],
+        "type": "object"
+      },
+      "MembershipState": {
+        "oneOf": [
+          {
+            "enum": [
+              "active",
+              "frozen",
+              "ended"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "pending",
+            "description": "Waits for the first payment.",
+            "type": "string"
+          },
+          {
+            "const": "past_due",
+            "description": "Every try to charge failed.",
+            "type": "string"
+          },
+          {
+            "const": "ending",
+            "description": "Cancelled, and good until its last day.",
+            "type": "string"
+          }
+        ]
+      },
+      "Memberships": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MembershipInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -6579,6 +6864,30 @@
           "challenge_id",
           "address",
           "browser_secret"
+        ],
+        "type": "object"
+      },
+      "OwedPeriod": {
+        "description": "A period that is not paid.",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "total": {
+            "description": "With tax.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_id",
+          "from",
+          "total"
         ],
         "type": "object"
       },
@@ -9372,6 +9681,20 @@
         ],
         "type": "object"
       },
+      "ResumeBilling": {
+        "additionalProperties": false,
+        "description": "Goes on billing after it stood still. The periods that are over are not charged.",
+        "properties": {
+          "membership_id": {
+            "pattern": "^mbr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "membership_id"
+        ],
+        "type": "object"
+      },
       "ReturnPlace": {
         "oneOf": [
           {
@@ -11717,6 +12040,34 @@
         ],
         "type": "object"
       },
+      "UnfreezeMembership": {
+        "additionalProperties": false,
+        "description": "Ends a freeze today, or calls off one that is planned.",
+        "properties": {
+          "membership_id": {
+            "pattern": "^mbr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "membership_id"
+        ],
+        "type": "object"
+      },
+      "UnfreezeMyMembership": {
+        "additionalProperties": false,
+        "description": "The same, by the member.",
+        "properties": {
+          "membership_id": {
+            "pattern": "^mbr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "membership_id"
+        ],
+        "type": "object"
+      },
       "UnfreezePass": {
         "additionalProperties": false,
         "description": "It can be used again, and lasts longer by the days it was frozen.",
@@ -12098,6 +12449,20 @@
             "type": "string"
           }
         ]
+      },
+      "WaivePeriod": {
+        "additionalProperties": false,
+        "description": "Lets go of a period that nobody paid.",
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object"
       },
       "Way": {
         "description": "How a client gets a time.",
@@ -16307,6 +16672,46 @@
         "summary": "Mark as missing"
       }
     },
+    "/api/v1/desk/owed": {
+      "get": {
+        "description": "The bills of memberships of a studio that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.",
+        "operationId": "list_owed",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Orders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What members owe"
+      }
+    },
     "/api/v1/desk/roster": {
       "get": {
         "description": "Everyone who has a place in a session, waits for one, or cancelled late. Instructors see that of their own sessions.",
@@ -16514,7 +16919,7 @@
     },
     "/api/v1/desk/sale/start": {
       "post": {
-        "description": "Works out what someone pays for visits, packs, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
+        "description": "Works out what someone pays for visits, packs, memberships, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
         "operationId": "start_sale",
         "parameters": [
           {
@@ -19313,6 +19718,272 @@
         "summary": "My bookings"
       }
     },
+    "/api/v1/me/memberships": {
+      "get": {
+        "description": "What the person who asks is a member of or pays for, or someone they look after. Only who pays sees what it costs.",
+        "operationId": "list_my_memberships",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memberships"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My memberships"
+      }
+    },
+    "/api/v1/me/memberships/end": {
+      "post": {
+        "description": "Ends a membership of the caller after the days that are paid for, and after the months they agreed to stay. While they are past due, they pay first or ask the studio.",
+        "operationId": "end_my_membership",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "membership_id": "mbr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndMyMembership"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Leave"
+      }
+    },
+    "/api/v1/me/memberships/freeze": {
+      "post": {
+        "description": "Stops a membership of the caller for some days, as far as its rules allow.",
+        "operationId": "freeze_my_membership",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "from": "2027-01-05",
+                "membership_id": "mbr_00000000010000000000000000",
+                "until": "2027-01-19"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FreezeMyMembership"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Freeze my membership"
+      }
+    },
+    "/api/v1/me/memberships/keep": {
+      "post": {
+        "description": "Takes back that a membership of the caller ends, before its last day.",
+        "operationId": "keep_my_membership",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "membership_id": "mbr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/KeepMyMembership"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stay after all"
+      }
+    },
+    "/api/v1/me/memberships/unfreeze": {
+      "post": {
+        "description": "A membership of the caller goes on today. A freeze that is only planned is called off.",
+        "operationId": "unfreeze_my_membership",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "membership_id": "mbr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UnfreezeMyMembership"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End the freeze of my membership"
+      }
+    },
     "/api/v1/me/orders": {
       "get": {
         "description": "The last 50 orders of the person who asks, or of someone they look after.",
@@ -19544,6 +20215,339 @@
           }
         },
         "summary": "Change my name"
+      }
+    },
+    "/api/v1/memberships/end": {
+      "post": {
+        "description": "Ends a membership as agreed, after the days that are paid for, or today. Nothing is paid back. If it ends today, what is still owed for it is let go.",
+        "operationId": "end_membership",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "membership_id": "mbr_00000000010000000000000000",
+                "when": "as_agreed"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndMembership"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End a membership"
+      }
+    },
+    "/api/v1/memberships/freeze": {
+      "post": {
+        "description": "Stops a membership for some days. Its passes cannot be used in that time and nothing is billed. The paid days it takes are given back after it.",
+        "operationId": "freeze_membership",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "from": "2027-01-05",
+                "membership_id": "mbr_00000000010000000000000000",
+                "until": "2027-01-19"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FreezeMembership"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Freeze a membership"
+      }
+    },
+    "/api/v1/memberships/keep": {
+      "post": {
+        "description": "Takes back that a membership ends, before its last day.",
+        "operationId": "keep_membership",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "membership_id": "mbr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/KeepMembership"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Keep a membership after all"
+      }
+    },
+    "/api/v1/memberships/resume-billing": {
+      "post": {
+        "description": "Goes on billing a membership after it stood still. The periods that are over are not charged.",
+        "operationId": "resume_billing",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "membership_id": "mbr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ResumeBilling"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Go on billing"
+      }
+    },
+    "/api/v1/memberships/unfreeze": {
+      "post": {
+        "description": "The membership goes on today. A freeze that is only planned is called off.",
+        "operationId": "unfreeze_membership",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "membership_id": "mbr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UnfreezeMembership"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End the freeze of a membership"
+      }
+    },
+    "/api/v1/memberships/waive": {
+      "post": {
+        "description": "Nobody has to pay for this period of a membership any more. It is no income. If nothing else is owed for too long, the member can use the membership again.",
+        "operationId": "waive_period",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/WaivePeriod"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Let go of what a member owes"
       }
     },
     "/api/v1/money/close-month": {
@@ -20650,6 +21654,46 @@
           }
         },
         "summary": "Let someone look after another"
+      }
+    },
+    "/api/v1/people/memberships": {
+      "get": {
+        "description": "What a person is a member of or pays for, the newest first. What it costs and what is owed is only there for staff who see the sales of its studio.",
+        "operationId": "list_client_memberships",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memberships"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The memberships of a client"
       }
     },
     "/api/v1/people/one": {

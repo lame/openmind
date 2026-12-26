@@ -19126,6 +19126,570 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
+    "description": "The bills of memberships of a studio that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "What members still owe to a studio.",
+      "properties": {
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id"
+      ],
+      "title": "ListOwed",
+      "type": "object"
+    },
+    "name": "list_owed",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "buyer_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "buyer_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "currency": {
+                "description": "Three letters, such as `USD`.",
+                "type": "string"
+              },
+              "discount": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "lines": {
+                "items": {
+                  "properties": {
+                    "discount": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "for_person_id": {
+                      "pattern": "^per_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "By language.",
+                      "type": "object"
+                    },
+                    "order_line_id": {
+                      "pattern": "^oln_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "pass_id": {
+                      "description": "The pass it gave.",
+                      "pattern": "^pas_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "product_id": {
+                      "pattern": "^prd_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "refunded": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "tax": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "description": "With tax.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "unit": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "order_line_id",
+                    "product_id",
+                    "name",
+                    "quantity",
+                    "unit",
+                    "discount",
+                    "tax",
+                    "total",
+                    "refunded"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "number": {
+                "description": "The one to say aloud.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "order_id": {
+                "pattern": "^ord_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "paid_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payments": {
+                "items": {
+                  "properties": {
+                    "amount": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "payment_id": {
+                      "pattern": "^pay_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "refunded": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "with": {
+                      "description": "How money comes in.",
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "card",
+                            "cash",
+                            "check",
+                            "gift_card",
+                            "credit"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "bank",
+                          "description": "A bank payment through the provider.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "external",
+                          "description": "Paid outside of Openmind, such as by a transfer to the studio.",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "payment_id",
+                    "with",
+                    "amount",
+                    "refunded"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "state": {
+                "enum": [
+                  "open",
+                  "awaiting_payment",
+                  "paid",
+                  "part_refunded",
+                  "refunded",
+                  "void"
+                ],
+                "type": "string"
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "subtotal": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "tax": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "tip": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "tip_refunded": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "total": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "order_id",
+              "number",
+              "studio_id",
+              "state",
+              "currency",
+              "subtotal",
+              "discount",
+              "tax",
+              "tip",
+              "tip_refunded",
+              "total",
+              "created_at",
+              "lines",
+              "payments"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Orders",
+      "type": "object"
+    },
+    "title": "What members owe"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "What a person is a member of or pays for, the newest first. What it costs and what is owed is only there for staff who see the sales of its studio.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "The memberships of a client, the newest first.",
+      "properties": {
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person_id"
+      ],
+      "title": "ListClientMemberships",
+      "type": "object"
+    },
+    "name": "list_client_memberships",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "committed_until": {
+                "description": "The member agreed to stay until this day.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "end_on": {
+                "description": "The first day without it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "every": {
+                "oneOf": [
+                  {
+                    "properties": {
+                      "count": {
+                        "format": "uint8",
+                        "maximum": 255,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "type": {
+                        "const": "weeks",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "count"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "count": {
+                        "format": "uint8",
+                        "maximum": 255,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "type": {
+                        "const": "months",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "count"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "count": {
+                        "format": "uint8",
+                        "maximum": 255,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "type": {
+                        "const": "years",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "count"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "freeze": {
+                "description": "A freeze that runs or is planned.",
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "until"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "freeze_policy": {
+                "oneOf": [
+                  {
+                    "properties": {
+                      "type": {
+                        "const": "never",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "At most this many days in any 365.",
+                    "properties": {
+                      "count": {
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "type": {
+                        "const": "days_in_a_year",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "count"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "is_on_hold": {
+                "description": "Billing waits until someone looks at it.",
+                "type": "boolean"
+              },
+              "membership_id": {
+                "pattern": "^mbr_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "name": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "By language.",
+                "type": "object"
+              },
+              "next_bill_on": {
+                "description": "The first day that is not paid for.",
+                "type": "string"
+              },
+              "owed": {
+                "items": {
+                  "description": "A period that is not paid.",
+                  "properties": {
+                    "from": {
+                      "type": "string"
+                    },
+                    "order_id": {
+                      "pattern": "^ord_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "total": {
+                      "description": "With tax.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "order_id",
+                    "from",
+                    "total"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "payer_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "person_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "price": {
+                "description": "For each period, before tax that is added. Missing for who may not see it.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "product_id": {
+                "pattern": "^prd_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "started_on": {
+                "type": "string"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "active",
+                      "frozen",
+                      "ended"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "pending",
+                    "description": "Waits for the first payment.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "past_due",
+                    "description": "Every try to charge failed.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "ending",
+                    "description": "Cancelled, and good until its last day.",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "membership_id",
+              "person_id",
+              "payer_id",
+              "product_id",
+              "name",
+              "state",
+              "every",
+              "freeze_policy",
+              "started_on",
+              "next_bill_on",
+              "is_on_hold",
+              "owed"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Memberships",
+      "type": "object"
+    },
+    "title": "The memberships of a client"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
     "description": "When booking opens and closes, until when one can cancel for free, and how the waitlist works.",
     "inputSchema": {
       "additionalProperties": false,

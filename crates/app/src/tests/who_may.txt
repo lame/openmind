@@ -33,6 +33,7 @@ people: Owner Admin Manager FrontDesk Bookkeeper; of the studio: Owner Admin Man
 sign-in: usual
 agents: with ReadMoney
   list_sales
+  list_owed
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: Owner Admin Manager FrontDesk Instructor Marketer
 sign-in: usual
@@ -95,6 +96,11 @@ agents: with EditPeople
   archive_tag *
   tag_person *
   untag_person
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
+sign-in: usual
+agents: with ReadMoney
+  list_client_memberships
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
@@ -176,6 +182,16 @@ people: Owner Admin Manager Marketer; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with Draft
   create_channel
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
+sign-in: usual
+agents: never
+  freeze_membership *
+  unfreeze_membership *
+  end_membership *
+  keep_membership *
+  resume_billing *
+  waive_period *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
@@ -370,6 +386,11 @@ agents: never
   sign_out *
   note_arrival
   list_my_orders
+  list_my_memberships
+  freeze_my_membership *
+  unfreeze_my_membership *
+  end_my_membership *
+  keep_my_membership *
   get_access_asked
   list_grants
   end_grant *

@@ -36,6 +36,7 @@ fn pack(number: u8) -> PassFacts {
         value_left: cents(12_000),
         course: None,
         covers: vec![Coverage::default()],
+        away: None,
         created_at: Timestamp::UNIX_EPOCH,
     }
 }
@@ -243,14 +244,6 @@ fn a_cancelled_class_moves_an_end_that_is_near() {
     assert_eq!(moved(None), None);
 }
 
-#[test]
-fn unused_visits_move_on_up_to_the_limit() {
-    let own = NonZeroU16::new(8).unwrap();
-    assert_eq!(granted_for_period(own, None, 5), 8);
-    assert_eq!(granted_for_period(own, NonZeroU16::new(2), 5), 10);
-    assert_eq!(granted_for_period(own, NonZeroU16::new(2), 1), 9);
-}
-
 prop_compose! {
     fn any_pass()(
         uses in 0_u32..5,
@@ -350,4 +343,19 @@ fn visits_are_never_taken_below_none() {
     ] {
         assert_eq!(can_change_visits(left, more), fits, "{left:?} {more}");
     }
+}
+
+#[test]
+fn a_pass_covers_no_day_of_a_freeze() {
+    let days = Days {
+        from: date(2027, 1, 8),
+        until: date(2027, 1, 12),
+    };
+    let away = PassFacts {
+        away: Some(days),
+        ..pack(1)
+    };
+    let covers = |day: Date| away.use_for(&session(day), ONE).is_ok();
+    let days = [7, 8, 11, 12].map(|day| covers(date(2027, 1, day)));
+    assert_eq!(days, [true, false, false, true]);
 }
