@@ -72,7 +72,14 @@ draft ──ask──► waiting_approval ──approve──► scheduled ─�
 - A new picture starts as "not asked yet": no post with it can be planned until someone says that nobody is shown, or that everyone shown agreed.
 - Only staff of marketing can load it, from our own address, with headers that let a browser show it and never run it. Removing it deletes the bytes by an effect, which is tried again until it worked.
 - An instance without a bucket works as before, and answers `service_unavailable` when someone adds a picture.
-- Clips come next, in parts, because they are larger than one request may be. Tags come with the screen for pictures.
+- Tags come with the screen for pictures.
+
+**Clips** (MP4 or MOV, up to 500 MB) are too long for one request, so they come in parts of 8 MB, in any order. A part that failed is sent again. When all are here, `core::clip` reads the index of the video for its size and length, and blanks where, when and with what it was filmed. Nothing in the file moves, so only the parts with the index are written again. The clip is in the list only after that.
+
+- A video from an action camera or drone often has a track with its path. We refuse a track we do not know, because its words lie among the images and would stay in the file.
+- What was refused or never came whole is deleted after a day.
+- A player asks for a clip in pieces, and one piece ends with the part it began in. **[check]** in Safari, which is strict about that.
+- We change neither the size nor the coding of a clip. A browser may not show a clip as an iPhone codes it; the network can take it all the same.
 
 ## The Instagram feed
 

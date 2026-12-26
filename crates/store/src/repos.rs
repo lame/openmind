@@ -9,7 +9,7 @@ use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
-use openmind_ports::repos::media::MediaRepo;
+use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
@@ -140,6 +140,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn tags(&self) -> &dyn TagRepo {
+        self
+    }
+    fn uploads(&self) -> &dyn UploadRepo {
         self
     }
     fn team(&self) -> &dyn TeamRepo {

@@ -5,12 +5,14 @@
 pub mod access;
 pub mod books;
 pub mod busy;
+pub mod clip;
 pub mod contact;
 pub mod experiment;
 pub mod id;
 pub mod keys;
 pub mod level;
 pub mod locale;
+pub mod media;
 pub mod membership;
 pub mod merchant;
 pub mod money;

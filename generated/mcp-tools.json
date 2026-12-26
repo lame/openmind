@@ -9862,7 +9862,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "The pictures for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
+    "description": "The pictures and clips for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
     "inputSchema": {
       "additionalProperties": false,
       "title": "ListMedia",
@@ -9876,11 +9876,11 @@
           "items": {
             "properties": {
               "address": {
-                "description": "Where staff who are signed in can load it from.",
+                "description": "Where staff who are signed in can load it from. A clip also in pieces.",
                 "type": "string"
               },
               "alt_text": {
-                "description": "What a screen reader says in place of the picture. Empty until someone writes it.",
+                "description": "What a screen reader says in place of it. Empty until someone writes it.",
                 "type": "string"
               },
               "credit": {
@@ -9896,6 +9896,10 @@
                 "pattern": "^med_[0-9a-z]{26}$",
                 "type": "string"
               },
+              "media_type": {
+                "description": "Such as `image/jpeg` or `video/mp4`.",
+                "type": "string"
+              },
               "people": {
                 "description": "Whether those who can be recognised said yes to being shown.",
                 "enum": [
@@ -9904,6 +9908,15 @@
                   "not_asked_yet"
                 ],
                 "type": "string"
+              },
+              "seconds": {
+                "description": "Only a clip has them.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
               },
               "title": {
                 "type": "string"
@@ -9926,6 +9939,7 @@
               "alt_text",
               "people",
               "credit",
+              "media_type",
               "width",
               "height",
               "address",
@@ -9942,7 +9956,7 @@
       "title": "MediaList",
       "type": "object"
     },
-    "title": "Pictures"
+    "title": "Pictures and clips"
   },
   {
     "annotations": {
@@ -10004,7 +10018,7 @@
       "title": "Done",
       "type": "object"
     },
-    "title": "Describe a picture"
+    "title": "Describe a picture or clip"
   },
   {
     "annotations": {
@@ -10013,7 +10027,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Deletes a picture for good. Not one that a post still needs.",
+    "description": "Deletes a picture or clip for good. Not one that a post still needs.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -10034,7 +10048,68 @@
       "title": "Done",
       "type": "object"
     },
-    "title": "Remove a picture"
+    "title": "Remove a picture or clip"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Begins to take in an MP4 or MOV video. Says in how many parts to send it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "description": "How long the whole file is.",
+          "format": "uint32",
+          "maximum": 500000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "bytes"
+      ],
+      "title": "StartClip",
+      "type": "object"
+    },
+    "name": "start_clip",
+    "outputSchema": {
+      "description": "Send the parts in any order, each to the address for parts. Then say that the clip is whole.",
+      "properties": {
+        "part_bytes": {
+          "description": "Every part but the last is this long.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "parts": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "upload_id": {
+          "pattern": "^fil_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "upload_id",
+        "part_bytes",
+        "parts"
+      ],
+      "title": "ClipStarted",
+      "type": "object"
+    },
+    "title": "Start a clip"
   },
   {
     "annotations": {

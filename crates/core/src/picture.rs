@@ -3,31 +3,11 @@
 
 use std::ops::RangeInclusive;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use sha2::{Digest, Sha256};
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PictureKind {
     Jpeg,
     Png,
     Webp,
-}
-
-impl PictureKind {
-    pub fn media_type(self) -> &'static str {
-        match self {
-            Self::Jpeg => "image/jpeg",
-            Self::Png => "image/png",
-            Self::Webp => "image/webp",
-        }
-    }
-
-    pub fn from_media_type(text: &str) -> Option<Self> {
-        [Self::Jpeg, Self::Png, Self::Webp]
-            .into_iter()
-            .find(|kind| kind.media_type() == text)
-    }
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -65,11 +45,6 @@ impl Picture {
         found
             .filter(|picture| SIDE.contains(&picture.width) && SIDE.contains(&picture.height))
             .ok_or(NotAPicture)
-    }
-
-    /// Two pictures with the same mark are the same.
-    pub fn mark(&self) -> String {
-        URL_SAFE_NO_PAD.encode(Sha256::digest(&self.bytes))
     }
 }
 

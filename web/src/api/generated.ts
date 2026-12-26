@@ -1128,8 +1128,8 @@ export interface paths {
             readonly cookie?: never;
         };
         /**
-         * Pictures
-         * @description The pictures for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.
+         * Pictures and clips
+         * @description The pictures and clips for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.
          */
         readonly get: operations["list_media"];
         readonly put?: never;
@@ -1150,10 +1150,30 @@ export interface paths {
         readonly get?: never;
         readonly put?: never;
         /**
-         * Describe a picture
+         * Describe a picture or clip
          * @description Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown.
          */
         readonly post: operations["change_media"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/media/clips/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Start a clip
+         * @description Begins to take in an MP4 or MOV video. Says in how many parts to send it.
+         */
+        readonly post: operations["start_clip"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -1170,8 +1190,8 @@ export interface paths {
         readonly get?: never;
         readonly put?: never;
         /**
-         * Remove a picture
-         * @description Deletes a picture for good. Not one that a post still needs.
+         * Remove a picture or clip
+         * @description Deletes a picture or clip for good. Not one that a post still needs.
          */
         readonly post: operations["remove_media"];
         readonly delete?: never;
@@ -2954,6 +2974,17 @@ export interface components {
             /** @description The lowest first. */
             readonly items: readonly components["schemas"]["ClientLevelInfo"][];
         };
+        /** @description Send the parts in any order, each to the address for parts. Then say that the clip is whole. */
+        readonly ClipStarted: {
+            /**
+             * Format: uint32
+             * @description Every part but the last is this long.
+             */
+            readonly part_bytes: number;
+            /** Format: uint32 */
+            readonly parts: number;
+            readonly upload_id: string;
+        };
         /** @description Closes the books up to a day. Nothing can be written there afterwards, and it cannot be undone. */
         readonly CloseMonth: {
             /**
@@ -3477,16 +3508,23 @@ export interface components {
             readonly strong: boolean;
         };
         readonly MediaInfo: {
-            /** @description Where staff who are signed in can load it from. */
+            /** @description Where staff who are signed in can load it from. A clip also in pieces. */
             readonly address: string;
-            /** @description What a screen reader says in place of the picture. Empty until someone writes it. */
+            /** @description What a screen reader says in place of it. Empty until someone writes it. */
             readonly alt_text: string;
             /** @description Who took it. May be empty. */
             readonly credit: string;
             /** Format: uint32 */
             readonly height: number;
             readonly media_id: string;
+            /** @description Such as `image/jpeg` or `video/mp4`. */
+            readonly media_type: string;
             readonly people: components["schemas"]["PeopleShown"];
+            /**
+             * Format: uint32
+             * @description Only a clip has them.
+             */
+            readonly seconds?: number | null;
             readonly title: string;
             /**
              * Format: uint32
@@ -4312,6 +4350,14 @@ export interface components {
             readonly published: boolean;
         };
         readonly StartAuthenticator: Record<string, never>;
+        readonly StartClip: {
+            /**
+             * Format: uint32
+             * @description How long the whole file is.
+             */
+            readonly bytes: number;
+            readonly title: string;
+        };
         /** @description Asks someone who is signed in for their second factor again, before a serious step. */
         readonly StartConfirm: Record<string, never>;
         readonly StartEmailSignIn: {
@@ -6855,6 +6901,48 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_clip: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "bytes": 30000000,
+                 *       "title": "One minute of stretching"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StartClip"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ClipStarted"];
                 };
             };
             /** @description A problem */

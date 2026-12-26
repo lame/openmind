@@ -433,10 +433,9 @@ pub trait SocialChannel { // one for each network; section 14
 
 #[async_trait(?Send)]
 pub trait Files { // the database knows what a file is; only its bytes are here
-    async fn put(&self, file: &Id<StoredFile>, bytes: Vec<u8>) -> Written<()>; // small files
-    async fn get(&self, file: &Id<StoredFile>) -> Result<Option<Vec<u8>>, ServiceFault>;
-    async fn delete(&self, file: &Id<StoredFile>) -> Written<()>;
-    // With imports and video: a part of a file, a stream of one, and sending one in parts.
+    async fn put(&self, part: &FilePart, bytes: Vec<u8>) -> Written<()>; // a file and a number; a picture has one part
+    async fn get(&self, part: &FilePart) -> Result<Option<Vec<u8>>, ServiceFault>;
+    async fn delete(&self, part: &FilePart) -> Written<()>;
 }
 
 pub trait Sealer { // encrypts credentials and push tokens before they are stored
