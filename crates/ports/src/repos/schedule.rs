@@ -8,7 +8,8 @@ use openmind_contract::instructors::InstructorCopy;
 use openmind_core::appointment::Around;
 use openmind_core::busy::Interval;
 use openmind_core::id::{
-    AppointmentOption, Id, Person, Room, Series, Service, Session, StandingTime, Studio,
+    AppointmentOption, ClientPlace, Id, Person, Room, Series, Service, Session, StandingTime,
+    Studio,
 };
 use openmind_core::schedule::{Changed, Rule, SessionState, Slot};
 use openmind_core::slug::Slug;
@@ -78,6 +79,8 @@ pub struct Private {
     pub around: Around,
     /// The standing time it belongs to, if it is one of many.
     pub standing: Option<InStanding>,
+    /// Where, if it is at the client's place.
+    pub home: Option<Id<ClientPlace>>,
 }
 
 /// Which one of a standing time it is: the day the rule gave, wherever it was moved.

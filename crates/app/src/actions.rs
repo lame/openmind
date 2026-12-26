@@ -24,6 +24,10 @@ use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, NoteGoalReached,
     NoteVersionSeen, PauseExperiment, StartExperiment,
 };
+use openmind_contract::homes::{
+    AddClientPlace, AddMyPlace, GetVisitAddress, ListClientPlaces, ListMyPlaces, RemoveClientPlace,
+    RemoveMyPlace, SetTravelTime,
+};
 use openmind_contract::instructors::{ListStaff, SetInstructor};
 use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
@@ -226,6 +230,14 @@ fn appointments(visitor: &mut impl Visit) {
     visitor.query::<ListStandingTimes>();
     visitor.command::<StartStandingTime>();
     visitor.command::<EndStandingTime>();
+    visitor.query::<ListMyPlaces>();
+    visitor.command::<AddMyPlace>();
+    visitor.command::<RemoveMyPlace>();
+    visitor.query::<ListClientPlaces>();
+    visitor.command::<AddClientPlace>();
+    visitor.command::<RemoveClientPlace>();
+    visitor.command::<SetTravelTime>();
+    visitor.query::<GetVisitAddress>();
 }
 
 fn change_sets(visitor: &mut impl Visit) {

@@ -6,7 +6,7 @@ use std::num::NonZeroU16;
 use jiff::Timestamp;
 use openmind_core::appointment::{HeldAt, PaidWhen, TimeRules, Way};
 use openmind_core::id::{
-    AppointmentOption, Booking, Id, Pass, Person, Product, Room, Service, Studio,
+    AppointmentOption, Booking, ClientPlace, Id, Pass, Person, Product, Room, Service, Studio,
 };
 use openmind_core::money::Cents;
 use openmind_core::schedule::Day;
@@ -220,6 +220,9 @@ pub struct ListFreeTimes {
     /// Someone the caller looks after.
     #[serde(default)]
     pub person_id: Option<Id<Person>>,
+    /// Where, if the option is held at the client's place. One of the client's own places.
+    #[serde(default)]
+    pub client_place_id: Option<Id<ClientPlace>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -255,6 +258,9 @@ pub struct BookAppointment {
     /// Without it, the best one.
     #[serde(default)]
     pub pass_id: Option<Id<Pass>>,
+    /// Where, if the option is held at the client's place. One of the client's own places.
+    #[serde(default)]
+    pub client_place_id: Option<Id<ClientPlace>>,
 }
 
 /// The same for a client, at any time that the instructor and a room are free.
@@ -273,6 +279,9 @@ pub struct BookAppointmentForClient {
     /// Leave their passes alone.
     #[serde(default)]
     pub pays_at_desk: bool,
+    /// Where, if the option is held at the client's place. One of the client's own places.
+    #[serde(default)]
+    pub client_place_id: Option<Id<ClientPlace>>,
 }
 
 /// Moves a private session of the caller, or of someone they look after, to another free time.

@@ -21,6 +21,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::booking::client::{made, wish};
 use crate::booking::{Guest, Place, book, works_the_desk};
 use crate::family::on_behalf_of;
+use crate::homes::home;
 use crate::plan::{check_free, on_day, setting};
 
 /// The time, and what it takes.
@@ -34,7 +35,7 @@ pub struct Taken {
 pub fn staging(held_at: HeldAt, instructor: Id<Person>, room: Option<Id<Room>>) -> Staging {
     // One place: whoever the client brings comes with the client.
     let (capacity, online_capacity) = match held_at {
-        HeldAt::Studio => (1, 0),
+        HeldAt::Studio | HeldAt::Client => (1, 0),
         HeldAt::Online => (0, 1),
     };
     Staging {
@@ -56,8 +57,9 @@ pub(super) fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> Ses
         staging: staging(option.held_at, taken.instructor, taken.room),
         private: Some(Private {
             option: option.id.clone(),
-            around: option.around,
+            around: search.around(),
             standing: None,
+            home: search.home.map(|home| home.id.clone()),
         }),
         state: SessionState::Open,
         changed: Changed::default(),
@@ -107,6 +109,12 @@ fn booked_before(
             && visit.session.slot.starts_at == starts_at
             && visit.session.studio == search.studio.id
             && visit.booking.state.is_live()
+            && visit
+                .session
+                .private
+                .as_ref()
+                .and_then(|one| one.home.as_ref())
+                == search.home.map(|home| &home.id)
             && (search.with.is_none() || search.with == visit.session.staging.instructor.as_ref())
     });
     Ok(same.map(|visit| visit.booking))
@@ -134,6 +142,7 @@ impl Command for BookAppointment {
             instructor_id: None,
             person_id: None,
             pass_id: None,
+            client_place_id: None,
         }
     }
 
@@ -149,12 +158,14 @@ impl Command for BookAppointment {
             return Err(ProblemCode::NotFound.into());
         }
         check_shown(self.instructor_id.as_ref(), repos)?;
+        let home = home(&option, self.client_place_id.as_ref(), &person, repos)?;
         let search = Search {
             option: &option,
             studio: &studio,
             with: self.instructor_id.as_ref(),
             client: Some(&person),
             own: None,
+            home: home.as_ref(),
         };
         if let Some(row) = booked_before(&search, &person, self.starts_at, repos, ask)? {
             return Ok(made(row));
@@ -243,6 +254,7 @@ impl Command for BookAppointmentForClient {
             person_id: Id::example(1),
             pass_id: None,
             pays_at_desk: false,
+            client_place_id: None,
         }
     }
 
@@ -256,12 +268,15 @@ impl Command for BookAppointmentForClient {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingMade, Stop> {
         let studio = setting(&self.studio_id, repos, ask)?.studio;
         let option = option(&self.appointment_option_id, repos)?;
+        let at = self.client_place_id.as_ref();
+        let home = home(&option, at, &self.person_id, repos)?;
         let search = Search {
             option: &option,
             studio: &studio,
             with: Some(&self.instructor_id),
             client: Some(&self.person_id),
             own: None,
+            home: home.as_ref(),
         };
         let taken = Taken {
             slot: Slot::at(&studio.time_zone, self.starts_at, option.minutes),

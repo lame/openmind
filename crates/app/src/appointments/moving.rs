@@ -6,7 +6,7 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::appointment::{HeldAt, Way};
 use openmind_core::booking::BookingState;
-use openmind_core::id::{Id, Person};
+use openmind_core::id::{ClientPlace, Id, Person};
 use openmind_core::schedule::{SessionState, Slot};
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::BookingRow;
@@ -19,6 +19,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::booking::cancel::found;
 use crate::booking::{Place, leads_it, with_use_back, works_the_desk};
 use crate::family::on_behalf_of;
+use crate::homes::home;
 use crate::places::kept;
 use crate::run::require;
 
@@ -40,10 +41,13 @@ fn instructor<'a>(named: Option<&'a Id<Person>>, place: &'a Place) -> Result<&'a
     named.or(now).ok_or_else(|| ProblemCode::NotFound.into())
 }
 
-/// The option for a session that is moved. It stays at the studio or online, as it was booked,
+/// The option for a session that is moved. It stays where it is, as it was booked,
 /// whatever the option says by now.
 fn as_booked(option: OptionRow, session: &SessionRow) -> OptionRow {
-    let held_at = if session.staging.capacity > 0 {
+    let private = session.private.as_ref();
+    let held_at = if private.is_some_and(|private| private.home.is_some()) {
+        HeldAt::Client
+    } else if session.staging.capacity > 0 {
         HeldAt::Studio
     } else {
         HeldAt::Online
@@ -56,6 +60,11 @@ fn as_booked(option: OptionRow, session: &SessionRow) -> OptionRow {
         rooms: session.staging.room.clone().into_iter().collect(),
         ..option
     }
+}
+
+/// Where it stays when it is moved.
+fn at_home(session: &SessionRow) -> Option<&Id<ClientPlace>> {
+    session.private.as_ref()?.home.as_ref()
 }
 
 fn move_to(
@@ -141,12 +150,14 @@ impl Command for MoveAppointment {
         if old.slot.starts_at == self.starts_at && old.staging.instructor.as_ref() == Some(with) {
             return Ok(Done {});
         }
+        let home = home(&option, at_home(&place.session), &row.person, repos)?;
         let search = Search {
             option: &option,
             studio: &place.studio,
             with: Some(with),
             client: Some(&row.person),
             own: Some(old),
+            home: home.as_ref(),
         };
         let time = pick(&search, self.starts_at, repos, ask.now)?;
         let new = SessionRow {
@@ -197,12 +208,14 @@ impl Command for MoveAppointmentForClient {
             // Into the calendar of someone else.
             require(ask.actor, &works_the_desk(&self.studio_id))?;
         }
+        let home = home(&option, at_home(&place.session), &row.person, repos)?;
         let search = Search {
             option: &option,
             studio: &place.studio,
             with: Some(with),
             client: Some(&row.person),
             own: Some(&place.session),
+            home: home.as_ref(),
         };
         let new = SessionRow {
             slot: Slot::at(&place.studio.time_zone, self.starts_at, option.minutes),

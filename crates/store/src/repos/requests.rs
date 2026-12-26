@@ -30,6 +30,7 @@ fn request(row: &dyn Row) -> Result<RequestRow, DbFault> {
         person: parsed(row, "person_id")?,
         studio: parsed(row, "studio_id")?,
         instructor: maybe_parsed(row, "instructor_id")?,
+        home: maybe_parsed(row, "client_place_id")?,
         times: json(row, "times_json")?,
         message: row.text("message")?,
         state: chosen(row, "state")?,
@@ -123,8 +124,8 @@ impl<S: Sql> RequestRepo for SqlRepos<'_, S> {
             "INSERT INTO appointment_requests (request_id, appointment_option_id, person_id,
                studio_id, instructor_id, offered_instructor_id, offered_room_id,
                offered_minutes, times_json, message, state, offered_at, note, session_id,
-               created_at, expires_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               created_at, expires_at, version, client_place_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (request_id) DO UPDATE SET instructor_id = excluded.instructor_id,
                offered_instructor_id = excluded.offered_instructor_id,
                offered_room_id = excluded.offered_room_id,
@@ -132,7 +133,8 @@ impl<S: Sql> RequestRepo for SqlRepos<'_, S> {
                message = excluded.message, state = excluded.state,
                offered_at = excluded.offered_at, note = excluded.note,
                session_id = excluded.session_id, created_at = excluded.created_at,
-               expires_at = excluded.expires_at, version = excluded.version",
+               expires_at = excluded.expires_at, version = excluded.version,
+               client_place_id = excluded.client_place_id",
             &[
                 row.id.as_str().into(),
                 row.option.as_str().into(),
@@ -151,6 +153,7 @@ impl<S: Sql> RequestRepo for SqlRepos<'_, S> {
                 at(row.created_at),
                 at(row.expires_at),
                 i64::from(row.version).into(),
+                row.home.as_ref().map(Id::as_str).into(),
             ],
         )?;
         Ok(())

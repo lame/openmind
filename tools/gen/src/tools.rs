@@ -33,8 +33,8 @@ impl Tools {
         }));
     }
 
-    pub fn finish(self) -> Value {
-        Value::Array(self.0)
+    pub fn finish(self) -> Vec<Value> {
+        self.0
     }
 }
 

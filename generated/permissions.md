@@ -217,6 +217,14 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_standing_times` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
 | `start_standing_time` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Own(per_00000000010000000000000000)])` | BookForPeople | OwnPages |
 | `end_standing_time` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
+| `list_my_places` | Reads | `SignedIn` | only a person | StudioSites |
+| `add_my_place` | Change | `SignedIn` | only a person | StudioSites |
+| `remove_my_place` | Change | `SignedIn` | only a person | StudioSites |
+| `list_client_places` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
+| `add_client_place` | Change | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `remove_client_place` | Change | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `set_travel_time` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
+| `get_visit_address` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
 | `propose_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `list_change_sets` | Reads | `SignedIn` | Draft | OwnPages |
 | `get_change_set` | Reads | `SignedIn` | Draft | OwnPages |

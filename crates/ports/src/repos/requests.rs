@@ -3,7 +3,9 @@
 use jiff::Timestamp;
 use openmind_core::appointment::request::RequestState;
 use openmind_core::busy::Interval;
-use openmind_core::id::{AppointmentOption, AppointmentRequest, Id, Person, Room, Session, Studio};
+use openmind_core::id::{
+    AppointmentOption, AppointmentRequest, ClientPlace, Id, Person, Room, Session, Studio,
+};
 
 use super::people::PersonName;
 use super::schedule::Resource;
@@ -27,6 +29,8 @@ pub struct RequestRow {
     pub studio: Id<Studio>,
     /// Whom the client asked for. `None` is anyone.
     pub instructor: Option<Id<Person>>,
+    /// Where, if it is at the client's place.
+    pub home: Option<Id<ClientPlace>>,
     pub times: Vec<Timestamp>,
     pub message: String,
     pub state: RequestState,

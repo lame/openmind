@@ -111,6 +111,7 @@ fn visit(row: VisitRow, known: &Known) -> Option<Visit> {
     let instructor = row.session.staging.instructor;
     let (studio, rules) = known.studios.get(&row.session.studio)?;
     let private = row.session.private.as_ref();
+    let home = private.and_then(|private| private.home.clone());
     let standing = private.and_then(|private| private.standing.clone());
     Some(Visit {
         payment: payment(&row.booking, row.payment),
@@ -118,6 +119,7 @@ fn visit(row: VisitRow, known: &Known) -> Option<Visit> {
         session_id: row.session.id,
         service_id: row.session.service,
         studio_id: row.session.studio,
+        client_place_id: home,
         standing_id: standing.map(|standing| standing.id),
         appointment_option_id: row.session.private.map(|private| private.option),
         instructor_id: instructor.filter(|person| known.shown.contains(person)),
