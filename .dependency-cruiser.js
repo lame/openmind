@@ -1,0 +1,31 @@
+// The borders of docs/design/07-frontend.md, "Layout".
+const only = (folder, allowed) => ({
+  name: `${folder}-uses-only-what-it-may`,
+  severity: 'error',
+  from: { path: `^web/src/${folder}/` },
+  to: { path: '^web/src/', pathNot: `^web/src/(${[folder, ...allowed].join('|')})/` },
+});
+
+/** @type {import('dependency-cruiser').IConfiguration} */
+export default {
+  forbidden: [
+    only('api', []),
+    only('domain', []),
+    only('i18n', ['domain']),
+    only('platform', ['api']),
+    only('ui', []),
+    {
+      name: 'a-feature-uses-no-other-feature',
+      severity: 'error',
+      from: { path: '^web/src/features/([^/]+)/', pathNot: '\\.test\\.tsx?$' },
+      to: { path: '^web/src/(features|app)/', pathNot: '^web/src/features/$1/' },
+    },
+    { name: 'no-circles', severity: 'error', from: {}, to: { circular: true } },
+    { name: 'no-lost-imports', severity: 'error', from: {}, to: { couldNotResolve: true } },
+  ],
+  options: {
+    doNotFollow: { path: 'node_modules' },
+    tsPreCompilationDeps: true,
+    tsConfig: { fileName: 'web/tsconfig.json' },
+  },
+};

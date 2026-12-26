@@ -27,7 +27,6 @@ it('says in one shape what is wrong, and never lets it be kept', async () => {
   const wrong = [
     [await server.fetch('/api/instance'), problem('not_set_up', 503)],
     [await server.fetch('/api/nothing'), problem('not_found', 404)],
-    [await server.fetch('/elsewhere'), problem('not_found', 404)],
     [await change('{', key), problem('unreadable_request', 400)],
     [await change(JSON.stringify(company)), problem('needs_idempotency_key', 400)],
     [await change(JSON.stringify(company), key), problem('needs_sign_in', 401)],
@@ -37,6 +36,14 @@ it('says in one shape what is wrong, and never lets it be kept', async () => {
     expect(await response.json()).toEqual(expected);
     expect(response.status).toBe(expected.status);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
+  }
+});
+
+it('serves the web app, which may load nothing from elsewhere', async () => {
+  for (const path of ['/', '/schedule']) {
+    const response = await server.fetch(path);
+    expect(await response.text()).toContain('<div id="app">');
+    expect(response.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
   }
 });
 

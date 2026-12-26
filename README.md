@@ -12,14 +12,19 @@ Android apps; it is not started yet.
 | Path | What it is |
 |---|---|
 | `crates/core` | The rules: ids, money, shares, studio time, signed links, busy feeds. No network, storage or clock |
+| `crates/contract` | What goes over the wire: requests, answers, problems |
+| `crates/app` | Everything Openmind can do: one type for each command and query, and the one path that runs them |
 | `crates/ports` | What is needed from the outside, as traits |
 | `crates/platform` | The ports Cloudflare itself fulfils: database, clock, HTTP |
 | `crates/adapters` | One client for every outside call; later one module for each provider |
-| `crates/store` | The database: migrations, and later the SQL |
+| `crates/store` | The database: migrations and SQL |
 | `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
-| `crates/api` | The Cloudflare Worker and the company's one Durable Object. Today it answers only `/api/health` |
+| `crates/api` | The Cloudflare Worker and the company's one Durable Object. It serves the web app and runs the actions of `crates/app` |
+| `web` | The app in React. Today one screen: who the instance belongs to |
+| `generated` | Made from the list of actions by `npm run gen`: API description, agent tools, table of permissions |
 | `tests/worker` | Tests inside Cloudflare's runtime, on your own machine |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
+| `tools/gen` | Makes the files in `generated` |
 | `tools/gates` | The checks of our own that run before a commit |
 | `tools/hooks` | Tests that bad commits are refused |
 | `docs/design` | The design and build plan. Start with its README |
@@ -38,7 +43,7 @@ npm run format                 # fix the format
 npm run gen                    # after a change to an action: API description, web types, agent tools
 npm run test:worker            # only the tests inside Cloudflare's runtime
 npm run test:hooks             # does the hook refuse bad commits? takes minutes
-cd crates/api && npx wrangler@4 dev
+cd crates/api && npx wrangler dev
 ```
 
 A commit is refused for a type error, a lint, a function with more than 10 branches, a failing test,

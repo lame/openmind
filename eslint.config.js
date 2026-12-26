@@ -1,5 +1,7 @@
 // Why each limit: docs/design/11-quality-gates.md
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
+import a11y from 'eslint-plugin-jsx-a11y';
+import hooks from 'eslint-plugin-react-hooks';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
@@ -32,6 +34,7 @@ const sameEachTime = {
 export default defineConfig(
   globalIgnores([
     'target',
+    'web/dist',
     'crates/*/build',
     'tests/worker/build',
     '**/.wrangler',
@@ -56,6 +59,7 @@ export default defineConfig(
   },
   {
     files: ['**/*.tsx'],
+    extends: [a11y.flatConfigs.strict, hooks.configs.flat.recommended],
     rules: {
       'max-lines-per-function': ['error', { max: 120, skipBlankLines: true, skipComments: true }],
     },

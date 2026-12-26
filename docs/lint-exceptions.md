@@ -7,4 +7,5 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | ---- | ---- | --- |
 | `crates/adapters/src/client.rs` | `clippy::disallowed_methods` | The one place that may call `Http::send` |
 | `crates/platform/src/ambient.rs` | `clippy::expect_used` | Without random bytes, keys could be guessed, so nothing may go on |
+| `web/src/api/client.ts` | `@typescript-eslint/consistent-type-assertions` | The one place where an answer of the server gets its type |
 | `tests/worker/src/outbound.rs` | `clippy::disallowed_methods` | Tests `Http::send` itself |
