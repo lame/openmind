@@ -94,6 +94,15 @@ impl<S: Sql> PostRepo for SqlRepos<'_, S> {
         Ok(!found.is_empty())
     }
 
+    fn cancel_leftovers(&self, channel: &Id<Channel>) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE social_posts SET state = 'cancelled', version = version + 1
+             WHERE channel_id = ? AND state IN ('draft', 'failed')",
+            &[channel.as_str().into()],
+        )?;
+        Ok(())
+    }
+
     fn add(&self, post: &PostRow, now: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO social_posts

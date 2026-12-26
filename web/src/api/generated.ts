@@ -1311,7 +1311,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Remove a channel
-         * @description Removes a channel that has no posts waiting. What was posted there stays in the history.
+         * @description Removes a channel that has no posts waiting, and cancels its drafts. What was posted there stays in the history.
          */
         readonly post: operations["archive_channel"];
         readonly delete?: never;
@@ -5916,6 +5916,11 @@ export interface components {
         readonly SetPostingTimes: {
             readonly channel_id: string;
             readonly posting_times: readonly components["schemas"]["PostingTime"][];
+            /**
+             * Format: uint32
+             * @description Of the channel, as it was read.
+             */
+            readonly version: number;
         };
         /**
          * @description Adds a price. A buyer always gets the lowest one that is for them. A price without an end takes
@@ -9025,7 +9030,8 @@ export interface operations {
                  *           "time": "17:00",
                  *           "weekday": "friday"
                  *         }
-                 *       ]
+                 *       ],
+                 *       "version": 1
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SetPostingTimes"];

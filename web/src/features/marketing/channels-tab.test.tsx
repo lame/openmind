@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { hub, instagram } from '../../testing/harbour-posts.ts';
 import { ana, harbour, LOST, open, press, type } from '../../testing/screen.tsx';
@@ -44,8 +44,9 @@ it('adds posting times to those that are there, and takes one away', async () =>
           { weekday: 'monday', time: '09:30' },
           { weekday: 'friday', time: '09:30' },
         ],
+        version: 3,
       },
-      { channel_id: 'cha_1', posting_times: [] },
+      { channel_id: 'cha_1', posting_times: [], version: 3 },
     ]);
   });
 });
@@ -60,6 +61,12 @@ it('changes and removes a channel', async () => {
   await type('Name', 'harbour');
   await press('Save');
   await press('Remove the channel');
+  expect(await screen.findByText(/its drafts are cancelled/)).toBeTruthy();
+  fireEvent.submit(
+    await screen
+      .findByRole('dialog')
+      .then((dialog) => within(dialog).getByRole('button', { name: 'Remove the channel' })),
+  );
   await waitFor(() => {
     expect(sent.map(({ input }) => input)).toEqual([
       { channel_id: 'cha_1', name: 'harbour', link: null, version: 3 },
@@ -110,6 +117,9 @@ it('does not bring back a posting time when the channel can not be read again', 
   });
   fireEvent.click(await screen.findByRole('button', { name: /Remove Tuesday/ }));
   await waitFor(() => {
-    expect(sent.at(-1)?.input).toMatchObject({ posting_times: [{ weekday: 'friday' }] });
+    expect(sent.at(-1)?.input).toMatchObject({
+      posting_times: [{ weekday: 'friday' }],
+      version: 4,
+    });
   });
 });

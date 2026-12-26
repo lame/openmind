@@ -72,10 +72,14 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - **Posts** shows a week on the clock of the company, and under it what waits for someone: posts whose time has come, those that wait for approval, and drafts.
 - **A post** opens over the week. It shows what it still needs and offers only what its state and the person's role allow. The server checks both again.
 - When it is time to post by hand, the text can be copied and the pictures downloaded there.
+- **Plans** and **Ideas** are lists. A post can be written straight from an idea: it begins with the note, and keeps the plan.
+- While someone writes, the letters, hashtags and mentions are counted for each network that was picked. `web/src/domain/letters.ts` counts as `core::social` does, and the server checks again.
 - **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows and whether the people in it agreed.
 - **Channels** holds the pages and profiles, and their usual posting times.
 
-Still to come: screens for plans and ideas, the count of letters while writing, and a preview of each network.
+Removing a channel cancels its drafts. Its posting times count as a change of the channel, so two people can't overwrite each other's.
+
+Still to come: a preview of each network, and the result of a plan beside its goal.
 
 ## Pictures
 

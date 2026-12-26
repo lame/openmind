@@ -190,6 +190,11 @@ fn the_next_free_time_is_one_that_no_other_post_has_or_asks_for() {
     let no_times = office.approve(ANA, &office.draft(&channel), Some(PostWhen::NextFreeTime));
     assert_eq!(wrong(no_times), [("when".to_owned(), FieldCode::WrongForm)]);
     assert!(office.act(BO, &times).is_ok());
+    // Someone who still sees the channel as it was before.
+    assert_eq!(
+        code(office.act(BO, &times)),
+        Some(ProblemCode::ChangedMeanwhile)
+    );
     let next = |post: Outcome| read::<PostInfo>(post).publish_at.unwrap().to_string();
     let free = Some(PostWhen::NextFreeTime);
     let first = office.ask_for(&office.draft(&channel), free);
@@ -334,6 +339,7 @@ fn a_channel_goes_only_when_nothing_waits_for_it() {
     };
     assert!(office.act(BO, &change).is_ok());
     let planned = office.planned(&channel_id, THURSDAY);
+    let draft = office.draft(&channel_id);
     let archive = ArchiveChannel { channel_id };
     assert_eq!(code(office.act(BO, &archive)), Some(ProblemCode::InUse));
     let cancel = CancelPost {
@@ -341,7 +347,9 @@ fn a_channel_goes_only_when_nothing_waits_for_it() {
         version: planned.version,
     };
     assert!(office.act(BO, &cancel).is_ok());
+    assert_eq!(office.posts(BO, Some(PostState::Draft)), [draft.post_id]);
     assert!(office.act(BO, &archive).is_ok());
+    assert_eq!(office.posts(BO, Some(PostState::Draft)), []);
     assert_eq!(code(office.act(BO, &archive)), Some(ProblemCode::NotFound));
 }
 

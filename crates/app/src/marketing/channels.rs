@@ -246,6 +246,7 @@ impl Command for SetPostingTimes {
                 time(PostingDay::Tuesday, "09:30"),
                 time(PostingDay::Friday, "17:00"),
             ],
+            version: 1,
         }
     }
 
@@ -261,7 +262,11 @@ impl Command for SetPostingTimes {
         form.check("posting_times", times.is_some());
         form.finish()?;
         let times = times.unwrap_or_default();
-        repos.marketing().set_posting_times(&row.id, &times)?;
+        kept(
+            repos
+                .marketing()
+                .set_posting_times(&row.id, &times, self.version)?,
+        )?;
         note(row.id, repos, ask)
     }
 }
@@ -272,7 +277,7 @@ impl Command for ArchiveChannel {
         name: "archive_channel",
         path: "/api/v1/marketing/channels/archive",
         title: "Remove a channel",
-        description: "Removes a channel that has no posts waiting. What was posted there stays in the history.",
+        description: "Removes a channel that has no posts waiting, and cancels its drafts. What was posted there stays in the history.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };
@@ -293,6 +298,7 @@ impl Command for ArchiveChannel {
         if repos.posts().is_channel_in_use(&row.id)? {
             return Err(ProblemCode::InUse.into());
         }
+        repos.posts().cancel_leftovers(&row.id)?;
         repos.marketing().archive_channel(&row.id, ask.now)?;
         note(row.id, repos, ask)
     }
