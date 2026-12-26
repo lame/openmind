@@ -632,4 +632,11 @@ fn a_place_is_kept_longer_once_for_someone_who_reads_an_email() {
     let longer = later(6);
     assert!(longer > first);
     assert_eq!(later(3), longer);
+    // Another order for the place does not begin it anew.
+    let mut wanted = studio.wants(&place);
+    wanted.lines[0].quantity = 2;
+    let begun: Checkout = read(on_site(&studio.shop, &wanted));
+    studio.shop.till.clock.pass(minutes(6));
+    assert!(in_box(&studio.shop, &at_box(&begun), &StartSavedCard {}).is_ok());
+    assert_eq!(ends() - first, 600_000);
 }

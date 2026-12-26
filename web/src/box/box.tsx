@@ -222,7 +222,7 @@ function Paying({
   saved,
   isBusy,
   ...card
-}: Card & Steps & { saved: SavedCardFacts; isBusy: boolean }) {
+}: Card & Steps & { saved: Omit<SavedCardFacts, 'isBusy'>; isBusy: boolean }) {
   const texts = useMessages().payPage;
   const { shown, way, onWay, again } = saved;
   const { onSend, onBusy } = card;
@@ -230,6 +230,7 @@ function Paying({
     return (
       <SavedCard
         {...saved}
+        isBusy={isBusy}
         onPaying={() => {
           onBusy('asking');
           onSend();

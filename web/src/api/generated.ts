@@ -11293,7 +11293,7 @@ export interface components {
         readonly Repeats2: {
             readonly every: components["schemas"]["BillingInterval"];
             readonly next_on: string;
-            /** @description Before tax that is added. */
+            /** @description With tax, as it is today. */
             readonly price: number;
         };
         readonly RequestAnswer: {

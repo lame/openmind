@@ -78,7 +78,7 @@ pub struct CardInBox {
 /// What is taken again, and when.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Repeats {
-    /// Before tax that is added.
+    /// With tax, as it is today.
     pub price: Cents,
     pub every: BillingInterval,
     #[schemars(with = "String")]

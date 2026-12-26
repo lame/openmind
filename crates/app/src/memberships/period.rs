@@ -1,16 +1,17 @@
 //! The periods of a membership: how one begins, is billed, paid, or let go, and which pass it gives.
 
+use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::books::{EntryKind, Sale, SoldAs, SourceKind, sale};
-use openmind_core::id::{Id, Order};
+use openmind_core::id::{Id, Order, Product};
 use openmind_core::membership::{
     Agreement, Days, MembershipEvent, MembershipState, Rhythm, rolled_over,
 };
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::order::{
-    Fulfilment, LineAsk, OrderAsk, OrderEvent, OrderState, TaxRate, price_order,
+    Fulfilment, LineAsk, OrderAsk, OrderEvent, OrderState, PricedOrder, TaxRate, price_order,
 };
 use openmind_core::pass::{PassSource, PassState, Promised, UsesLeft, Window};
 use openmind_core::product::{Coverage, MembershipTerms, ProductTerms, UsesPerPeriod};
@@ -281,20 +282,21 @@ pub fn period(row: &MembershipRow, number: u32, days: Days, amount: Cents) -> Pe
     }
 }
 
-/// The order of a period, at the price that was agreed and with the tax of that day.
-fn order_of(
-    row: &MembershipRow,
+/// What a period costs at this price, with the tax of the day.
+pub fn price_period(
+    product: &Id<Product>,
+    price: Cents,
     seller: &MerchantRow,
     repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<(OrderRow, OrderLineRow), DbFault> {
-    let rate = repos.products().tax_of(&row.product)?;
+    now: Timestamp,
+) -> Result<PricedOrder, DbFault> {
+    let rate = repos.products().tax_of(product)?;
     let rates = repos.products().tax_rates()?;
-    let day = seller.zone.day(ask.now);
+    let day = seller.zone.day(now);
     let tax = rate.map_or(TaxRate::NONE, |id| rate_on(&versions(&rates, &id), day));
     let line = LineAsk {
         sold: SoldAs::Memberships,
-        unit: row.agreement.price,
+        unit: price,
         quantity: std::num::NonZeroU32::MIN,
         tax,
     };
@@ -304,7 +306,18 @@ fn order_of(
         tax: seller.tax_mode,
         tip: Cents::ZERO,
     });
-    let priced = priced.map_err(|_| DbFault::TooLarge)?;
+    priced.map_err(|_| DbFault::TooLarge)
+}
+
+/// The order of a period, at the price that was agreed.
+fn order_of(
+    row: &MembershipRow,
+    seller: &MerchantRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(OrderRow, OrderLineRow), DbFault> {
+    let price = row.agreement.price;
+    let priced = price_period(&row.product, price, seller, repos, ask.now)?;
     let order = OrderRow {
         id: ask.new_id()?,
         number: repos.orders().next_number()?,

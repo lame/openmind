@@ -245,10 +245,12 @@ A site session is not enough to use a saved card, because a bad script has that 
 
 - **The code belongs to one order as it is.** An order's lines and total never change after `start`, so what the email said is what is charged. It is 8 digits, good for 10 minutes and 5 tries, and works once. It signs nobody in.
 - **The newest code counts.** A new `start` ends the one before and its secret. `open` is one transaction, so of two at the same moment one is refused. The secret is good for that order until it is paid or ends, so another try after a decline needs no new code. Reloading the box forgets it, and an answer of `open` that was lost can't be had again: both cost a new code.
+- A code is good for no longer than its order. After a lost answer, asking again counts as another code, because nothing is kept for a visitor's repeated call.
+- If all codes are used while a bank waits for an answer, the visitor begins again on the site. Nothing was charged then. A bad script can bring this about, as it can break the page in other ways.
 - **Three codes for an order and ten a day for a person,** counted apart from the codes to sign in, so nobody can lock a visitor out by asking for these.
-- Asking for a code keeps a held place for 10 minutes from then, once.
+- Asking for a code keeps a held place for 10 minutes from then, but never for longer than 20 minutes from when it was first kept, however many orders are begun for it.
 - **Not for gift cards.** What is bought always lands with the buyer or someone they look after, never with a stranger. So a code that was begged from someone brings a thief no goods.
-- **A membership:** the box shows what repeats and when before the button, as for a new card. The code proves whose account it is, so no email address is asked for as well. This card then pays for all memberships of that person there, as with a new one, and the box says so.
+- **A membership:** the box shows what repeats and when before the button, as for a new card. The code proves whose account it is, so no email address is asked for as well. This card then pays for all memberships of that person there, and the box and the email say so. A bill that failed before is not charged at once, as it is with a new card, but at its next try: the email named one amount, and no more is taken now. What repeats is named with its tax.
 - A person with a second factor gets the same: the code is about one payment, not the account. Changing or adding cards stays on the instance's own pages.
 - **What a code could still give away:** if a bad script begs it from the visitor in a false box, it sees brand, last four digits and end of the saved cards, and can buy that one order for the visitor.
 - Someone who can't reach their mailbox at that moment pays with a new card, Apple Pay or Google Pay.

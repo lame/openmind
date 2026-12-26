@@ -661,7 +661,9 @@ impl FakeStripe {
                 return (sale.status == Status::NeedsCard).then(|| token.replace("ctoken", "pm"));
             }
             if let Some(card) = form.get("payment_method") {
-                let is_theirs = self.keeps(&card, sale.customer.as_deref());
+                // Without it, only an address to come back to would let a bank ask.
+                let shows = !sale.is_manual || form.get("use_stripe_sdk").is_some();
+                let is_theirs = shows && self.keeps(&card, sale.customer.as_deref());
                 let card = self.mood.get().map_or(card, str::to_owned);
                 return (is_theirs && sale.status == Status::NeedsCard).then_some(card);
             }
@@ -834,9 +836,12 @@ impl FakeStripe {
     fn post(&self, steps: &[&str], form: &Fields) -> Outcome {
         form.only(match steps {
             ["payment_intents"] => CREATE,
-            ["payment_intents", _, "confirm"] => {
-                &["off_session", "confirmation_token", "payment_method"]
-            }
+            ["payment_intents", _, "confirm"] => &[
+                "off_session",
+                "confirmation_token",
+                "payment_method",
+                "use_stripe_sdk",
+            ],
             ["refunds"] => &["payment_intent", "amount", "metadata[openmind_refund]"],
             ["customers"] => &["metadata[openmind_person]"],
             ["setup_intents"] => &["customer", "usage", "allowed_payment_method_types[]"],

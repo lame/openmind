@@ -290,9 +290,13 @@ impl Payments for Stripe {
                 if let Err(fault) = self.check_typed(typed, keeps).await {
                     return Written::Not(fault);
                 }
-                [("confirmation_token", typed.as_str())]
+                vec![("confirmation_token", typed.as_str())]
             }
-            CardHere::Saved(method) => [("payment_method", method.as_str())],
+            // A token says by itself that Stripe's script shows what the bank asks. A card does not.
+            CardHere::Saved(method) => vec![
+                ("payment_method", method.as_str()),
+                ("use_stripe_sdk", "true"),
+            ],
         };
         self.confirm(payment, format!("{ours}-confirm"), &form)
             .await

@@ -20,6 +20,7 @@ use super::dates::day_of_year;
 use super::letters::Header;
 use super::receipts::{place, price};
 use super::visit::copy_in;
+use crate::checkout::box_cards::minutes_until;
 use crate::checkout::in_box::repeats;
 use crate::words::Letter;
 
@@ -46,8 +47,8 @@ fn again(later: &Repeats, currency: Currency, header: &Header<'_>) -> String {
     let often = how_often(later.every, header);
     let from = day_of_year(later.next_on, header.locale);
     header.say(
-        &format!("After that, {amount} is taken {often}, from {from}, until you end it. This card then pays for all your memberships there."),
-        &format!("Después se cobran {amount} {often}, desde el {from}, hasta que la termines. Esta tarjeta paga entonces todas tus membresías allí."),
+        &format!("After that, {amount} is taken {often}, from {from}, until you end it. This card then pays for all your memberships there, also a bill that is still open."),
+        &format!("Después se cobran {amount} {often}, desde el {from}, hasta que la termines. Esta tarjeta paga entonces todas tus membresías allí, también una cuenta que siga abierta."),
     )
 }
 
@@ -56,6 +57,9 @@ struct Asked {
     amount: String,
     what: String,
     site: String,
+    minutes: u8,
+    /// Credit that is spent as well.
+    credit: Option<String>,
     again: Option<String>,
 }
 
@@ -66,21 +70,29 @@ fn letter(asked: Asked, header: &Header<'_>) -> Letter {
         amount,
         what,
         site,
+        minutes,
+        credit,
         again,
     } = asked;
     let first = header.say(
         &format!("{digits} are the 8 digits to pay {amount} to {seller} for {what}, with your saved card."),
         &format!("{digits} son los 8 dígitos para pagar {amount} a {seller} por {what}, con tu tarjeta guardada."),
     );
+    let credit = credit.map(|credit| {
+        header.say(
+            &format!("{credit} of your credit there is used as well."),
+            &format!("También se usan {credit} de tu saldo allí."),
+        )
+    });
     let only = header.say(
-        &format!("Type them only if you are buying this now, at {site}. They work for 10 minutes, once."),
-        &format!("Escríbelos solo si estás comprando esto ahora, en {site}. Funcionan durante 10 minutos, una sola vez."),
+        &format!("Type them only if you are buying this now, at {site}. They work for {minutes} minutes, once."),
+        &format!("Escríbelos solo si estás comprando esto ahora, en {site}. Funcionan durante {minutes} minutos, una sola vez."),
     );
     let not_you = header.say(
         "If you are not buying this, do nothing, and nothing is taken. Never give the digits to anyone, not even to us.",
         "Si no estás comprando esto, no hagas nada y no se cobrará nada. Nunca le des los dígitos a nadie, ni siquiera a nosotros.",
     );
-    let parts: Vec<_> = [Some(first), again, Some(only), Some(not_you)]
+    let parts: Vec<_> = [Some(first), credit, again, Some(only), Some(not_you)]
         .into_iter()
         .flatten()
         .collect();
@@ -97,7 +109,13 @@ fn names(lines: &[SoldLine], locale: &Locale, studio: &Locale) -> String {
     let lines = lines.iter();
     let bought = lines.filter(|one| one.line.gives != Fulfilment::SignUpFee);
     let names: Vec<_> = bought
-        .filter_map(|one| copy_in(&one.name, locale, studio).cloned())
+        .filter_map(|one| {
+            let name = copy_in(&one.name, locale, studio)?;
+            Some(match one.line.quantity {
+                1 => name.clone(),
+                more => format!("{more} × {name}"),
+            })
+        })
         .collect();
     names.join(", ")
 }
@@ -146,13 +164,16 @@ pub(crate) fn message(
     let code = sign_in::card_code(root, challenge);
     let (first, last) = code.split_at_checked(4).unwrap_or((&code, ""));
     let credit = repos.payment_box().credit_in_box(&order.id)?;
-    let by_card = order.total.minus(credit.unwrap_or(Cents::ZERO));
+    let credit = credit.unwrap_or(Cents::ZERO);
+    let by_card = order.total.minus(credit);
     let later = repeats(&order, repos, now)?;
     let asked = Asked {
         digits: format!("{first} {last}"),
         amount: price(by_card.map_err(|_| DbFault::TooLarge)?, order.currency),
         what: names(&repos.orders().lines(&order.id)?, &locale, &studio),
         site: row.place.origin.as_str().replacen("https://", "", 1),
+        minutes: minutes_until(row.facts.expires_at, now),
+        credit: (credit > Cents::ZERO).then(|| price(credit, order.currency)),
         again: later.map(|later| again(&later, order.currency, &header)),
     };
     let letter = letter(asked, &header);

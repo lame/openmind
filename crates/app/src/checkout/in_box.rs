@@ -37,6 +37,7 @@ use super::{With, begin, settle};
 use crate::action::{Ask, AtBox, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
 use crate::card_accounts::account_of;
 use crate::form::{Form, too_many};
+use crate::memberships::period::price_period;
 use crate::sales::lists::info;
 use crate::sales::shelf::price_later;
 use crate::sales::{moves, seller};
@@ -278,8 +279,10 @@ pub fn repeats(
     };
     let today = merchant.zone.day(ask_at);
     let first = Rhythm::from_day(terms.every, today).period(today);
+    let price = price_later(line, repos, order.created_at)?;
+    let priced = price_period(&line.product, price, &merchant, repos, ask_at)?;
     Ok(Some(Repeats {
-        price: price_later(line, repos, order.created_at)?,
+        price: priced.total,
         every: terms.every,
         next_on: first.until,
     }))

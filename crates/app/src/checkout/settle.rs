@@ -277,7 +277,7 @@ fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(),
     }
     let is_membership = |one: &SoldLine| one.line.gives == Fulfilment::Membership;
     if let Some(card) = chosen_in_box(&row).filter(|_| lines.iter().any(is_membership)) {
-        use_for_memberships(card, repos, ask)?;
+        use_for_memberships(card, repos)?;
     }
     if let Some(payer) = kept_for(&row, &order, &lines) {
         plan_to_read(&payer, ask.now, repos, ask)?;

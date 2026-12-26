@@ -129,8 +129,10 @@ export const pay = both(
       `To use a card you saved, we first make sure that it is you. We send 8 digits to ${email}.`,
     boxSendCode: 'Send the digits',
     boxNewCode: 'Send new digits',
-    boxCodeSent: (email: string, minutes: number) =>
-      `We sent 8 digits to ${email}. They are good for ${minutes} minutes.`,
+    boxCodeSent: (email: string, { minutes, count }: { minutes: number; count: number }) =>
+      `We sent ${count > 1 ? 'new digits' : '8 digits'} to ${email}. They are good for ${minutes} minutes.${count > 1 ? ' The ones before no longer work.' : ''}`,
+    boxCodeElse:
+      'Without the email, go back to the website and begin again. Nothing was charged yet.',
     boxCode: 'The 8 digits from the email',
     boxCodeHint: 'Type them only here, and only if you are paying this now.',
     boxShowCards: 'Go on',
@@ -204,8 +206,9 @@ export const pay = both(
       `Para usar una tarjeta guardada, primero confirmamos que eres tú. Enviamos 8 dígitos a ${email}.`,
     boxSendCode: 'Enviar los dígitos',
     boxNewCode: 'Enviar otros dígitos',
-    boxCodeSent: (email, minutes) =>
-      `Enviamos 8 dígitos a ${email}. Funcionan durante ${minutes} minutos.`,
+    boxCodeSent: (email, { minutes, count }) =>
+      `Enviamos ${count > 1 ? 'otros dígitos' : '8 dígitos'} a ${email}. Funcionan durante ${minutes} minutos.${count > 1 ? ' Los de antes ya no sirven.' : ''}`,
+    boxCodeElse: 'Sin el correo, vuelve al sitio web y empieza de nuevo. Todavía no se cobró nada.',
     boxCode: 'Los 8 dígitos del correo',
     boxCodeHint: 'Escríbelos solo aquí, y solo si estás pagando esto ahora.',
     boxShowCards: 'Seguir',

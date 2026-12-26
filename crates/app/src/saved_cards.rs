@@ -75,18 +75,13 @@ fn put_in_use(chosen: &SavedCardRow, repos: &dyn Repos) -> Result<(), DbFault> {
     })
 }
 
-/// They paid for a membership with this one, so it pays for all of them there from now on.
-pub fn use_for_memberships(
-    card: &Id<PaymentMethod>,
-    repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<(), Stop> {
+/// They bought a membership with this one, so it pays for all of them there from now on. A bill that
+/// failed before waits for its next try: the email with the code named one amount, and no more than
+/// that is taken now.
+pub fn use_for_memberships(card: &Id<PaymentMethod>, repos: &dyn Repos) -> Result<(), DbFault> {
     let card = repos.saved_cards().get(card)?;
     match card.filter(SavedCardRow::is_usable) {
-        Some(card) if !card.is_default => {
-            put_in_use(&card, repos)?;
-            with_new_card(&card.payer, repos, ask)
-        }
+        Some(card) if !card.is_default => put_in_use(&card, repos),
         Some(_) | None => Ok(()),
     }
 }

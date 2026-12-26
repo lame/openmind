@@ -1,11 +1,13 @@
 //! A saved card in the payment box, which a code by email opens for one order.
 
-use openmind_contract::checkout::Checkout;
+use openmind_contract::checkout::{Checkout, LeaveCheckout};
+use openmind_contract::memberships::{ListMyMemberships, Memberships};
 use openmind_contract::payment_box::{
     BoxAnswer, BoxNow, CardCodeSent, OpenSavedCards, PayInBox, PayWith, SavedCardsOpened,
     StartSavedCard,
 };
 use openmind_contract::products::CreateProduct;
+use openmind_contract::saved_cards::RemoveMyCard;
 use openmind_contract::sign_in::Token;
 use openmind_core::id::PaymentMethod;
 use openmind_core::money::Cents;
@@ -102,7 +104,7 @@ fn a_code_lets_a_saved_card_pay_one_order() {
     // The code is used up.
     assert_eq!(
         code(frame.types(&frame.code())),
-        Some(ProblemCode::CodeOver)
+        Some(ProblemCode::WrongMoment)
     );
 }
 
@@ -158,11 +160,130 @@ fn what_opened_one_order_opens_no_other() {
 }
 
 #[test]
-fn nobody_pays_with_the_card_of_someone_else() {
+fn nobody_pays_with_the_card_of_someone_else_or_of_another_merchant() {
     let mut frame = open(&on_sale(10_000));
+    let card = frame.opens();
+    let paid = frame.paid();
+    let studio = &frame.shop.till.office.studio;
+    studio.script(
+        "INSERT INTO payment_customers (person_id, merchant_id, provider_customer)
+           SELECT 'per_00000000010000000000000000', merchant_id, 'cus_ana' FROM payment_customers;
+         UPDATE payment_methods SET person_id = 'per_00000000010000000000000000';",
+    );
+    assert_eq!(code(frame.pays_saved(&card)), Some(ProblemCode::NotFound));
+    assert_eq!(frame.paid(), paid);
+}
+
+#[test]
+fn a_card_that_is_removed_before_it_is_asked_pays_nothing() {
+    let mut frame = open(&on_sale(10_000));
+    let card_id = frame.opens();
+    let paid = frame.paid();
+    assert!(frame.pays_saved(&card_id).is_ok());
+    let gone = RemoveMyCard { card_id };
+    assert!(frame.shop.till.act(BO, &gone).is_ok());
+    frame.shop.waits(minutes(5));
+    assert_eq!(frame.paid(), paid);
+    assert_eq!(frame.now(), REFUSED);
+}
+
+#[test]
+fn who_left_or_came_too_late_opens_and_pays_nothing() {
+    let mut frame = open(&on_sale(10_000));
+    let card = frame.opens();
+    assert!(frame.asks_for_a_code().is_ok());
+    let right = frame.code();
+    let paid = frame.paid();
+    let order_id = frame.order.clone();
+    assert!(on_site(&frame.shop, &LeaveCheckout { order_id }).is_ok());
+    assert!(frame.types(&right).is_err());
+    assert!(frame.pays_saved(&card).is_err());
+    let mut late = open(&on_sale(10_000));
+    let card = late.opens();
+    late.shop.till.clock.pass(minutes(31));
+    assert!(late.pays_saved(&card).is_err());
+    late.shop.waits(minutes(5));
+    assert_eq!((frame.paid(), late.paid()), (paid, paid));
+}
+
+#[test]
+fn a_code_is_not_good_for_longer_than_the_order() {
+    let frame = open(&on_sale(10_000));
+    frame.shop.till.clock.pass(minutes(26));
+    let sent: CardCodeSent = read(frame.asks_for_a_code());
+    assert_eq!(sent.minutes, 4);
+    assert!(frame.mail().1.contains("work for 4 minutes"));
+}
+
+#[test]
+fn ten_codes_a_day_are_enough_for_a_person() {
+    let mut frame = open(&on_sale(10_000));
+    for _ in 0..3 {
+        for _ in 0..3 {
+            assert!(frame.asks_for_a_code().is_ok());
+        }
+        let begun: Checkout = read(on_site(&frame.shop, &frame.shop.wants()));
+        frame.at_box = at_box(&begun);
+        frame.shop.till.clock.pass(minutes(20));
+    }
+    let begun: Checkout = read(on_site(&frame.shop, &frame.shop.wants()));
+    frame.at_box = at_box(&begun);
+    assert!(frame.asks_for_a_code().is_ok());
+    let more = code(frame.asks_for_a_code());
+    assert_eq!(more, Some(ProblemCode::TooManyRequests));
+}
+
+#[test]
+fn the_email_names_all_that_is_taken_now_and_later() {
+    let mut frame = open(&membership());
+    frame.shop.till.office.studio.script(
+        "INSERT INTO tax_rates (tax_rate_id, merchant_id, name, rate_millionths, from_on)
+           VALUES ('tax_00000000010000000000000000', 'mer_00000000010000000000000000', 'Tax', 100000,
+             '2020-01-01');
+         UPDATE products SET tax_rate_id = 'tax_00000000010000000000000000';",
+    );
+    let begun: Checkout = read(on_site(&frame.shop, &frame.shop.wants()));
+    frame.at_box = at_box(&begun);
+    let shown = frame.shows();
+    // With the fee for signing up, once.
+    assert_eq!(shown.by_card.get(), 13_200);
+    assert_eq!(shown.repeats.unwrap().price.get(), 11_000);
+    assert!(frame.asks_for_a_code().is_ok());
+    let (subject, text) = frame.mail();
+    assert!(subject.contains("$132.00"), "{subject}");
+    assert!(text.contains("After that, $110.00 is taken"), "{text}");
+    assert!(text.contains("also a bill that is still open"), "{text}");
+}
+
+#[test]
+fn a_code_takes_no_more_than_the_email_named() {
+    let owed = |frame: &Frame| {
+        let all: Memberships = read(frame.shop.till.asks::<ListMyMemberships>(BO, ""));
+        all.items
+            .into_iter()
+            .flat_map(|one| one.owed)
+            .collect::<Vec<_>>()
+    };
+    let mut frame = open(&membership());
+    frame.shop.till.stripe.turns("pm_empty");
+    frame.shop.on("2027-02-05");
+    // Another card is in use by now, and is as empty.
+    frame.shop.saves_another();
+    frame.shop.checks_cards();
+    frame.shop.waits(minutes(1));
+    let before = owed(&frame);
+    assert_eq!(before.len(), 1);
+    frame.shop.till.stripe.turns("pm_good");
+    let begun: Checkout = read(on_site(&frame.shop, &frame.shop.wants()));
+    frame.at_box = at_box(&begun);
     frame.opens();
-    let other = id(7);
-    assert_eq!(code(frame.pays_saved(&other)), Some(ProblemCode::NotFound));
+    let paid = frame.paid();
+    let mut cards = frame.shop.cards().into_iter();
+    let card = cards.find(|one| !one.is_in_use).unwrap().card_id;
+    assert_eq!(frame.tries_saved(&card), BoxNow::Paid);
+    frame.shop.waits(minutes(1));
+    assert_eq!(frame.paid(), paid + 1);
+    assert_eq!(owed(&frame), before);
 }
 
 #[test]
@@ -216,6 +337,9 @@ fn the_banks_check_of_a_saved_card_opens_only_for_the_box_with_the_code() {
         panic!("{:?}", frame.now());
     };
     assert!(client_secret.is_some());
+    // A browser with the secret and the number of the card gets nothing done.
+    assert_eq!(frame.shop.till.stripe.open(), 1);
+    assert!(!frame.shop.till.stripe.fills_in("pi_001", "pm_000"));
     let opened = frame.at_box.opened.take();
     let hidden = BoxNow::BankCheck {
         client_secret: None,

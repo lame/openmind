@@ -91,6 +91,8 @@ A lost answer, a crash or a closed tab is mended by `FollowPayment` as above: sa
 | `requires_action` | The bank's check. Only then does anyone get the client secret |
 | `requires_confirmation` | Our turn. If the tab was closed after the bank's check, `FollowPayment` confirms, once, while the order is open. Otherwise it cancels |
 
+- A saved card is sent with `use_stripe_sdk`, so that what the bank asks opens in Stripe's script. A ConfirmationToken says that by itself. **[check]**
+- A saved card that is removed before it was asked is not charged.
 - The customer goes along only when a card is kept or a saved one is used. A token that would keep a card, when the order keeps none, is refused.
 - The PaymentIntent holds no email and no address. What a browser can read of it with the client secret **[check]**, so for a saved card that secret needs the one of the code as well.
 

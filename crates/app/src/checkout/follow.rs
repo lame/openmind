@@ -138,6 +138,19 @@ fn saved(
     Ok(customer.map(|customer| (customer, card.known_as)))
 }
 
+/// Whoever chose a card can still remove it before it is asked.
+fn still_kept(
+    card: &Id<PaymentMethod>,
+    repos: &dyn Repos,
+) -> Result<Option<(ProviderCustomer, ProviderMethod)>, DbFault> {
+    let row = repos.saved_cards().get(card)?;
+    if row.is_some_and(|row| row.is_usable()) {
+        saved(card, repos)
+    } else {
+        Ok(None)
+    }
+}
+
 fn from(row: &CardPaymentRow, order: &OrderRow, repos: &dyn Repos) -> Result<From, DbFault> {
     let Some(card) = &row.card else {
         let lines = repos.orders().lines(&order.id)?;
@@ -153,7 +166,7 @@ fn from(row: &CardPaymentRow, order: &OrderRow, repos: &dyn Repos) -> Result<Fro
             Some(InBox {
                 with: BoxCard::Saved(card),
                 ..
-            }) => saved(card, repos)?.map_or(From::Gone, |(customer, method)| {
+            }) => still_kept(card, repos)?.map_or(From::Gone, |(customer, method)| {
                 From::Here(CardHere::Saved(method), Whose::Known(customer))
             }),
             None => keep.map_or(From::Form, From::FormToKeep),

@@ -1,7 +1,7 @@
 //! A saved card in the payment box. A bad script of the website can sign in as the visitor, so that
 //! is not enough here: a code by email opens the cards, for one order and no other.
 
-use jiff::SignedDuration;
+use jiff::{SignedDuration, Timestamp};
 use openmind_contract::payment_box::{
     CardCodeSent, CardInBox, OpenSavedCards, SavedCardsOpened, StartSavedCard,
 };
@@ -78,6 +78,12 @@ pub fn choose(
     Ok(BoxCard::Saved(card.ok_or(ProblemCode::NotFound)?.id))
 }
 
+/// Begun ones count, so a code is never said to be good for no time at all.
+pub fn minutes_until(end: Timestamp, now: Timestamp) -> u8 {
+    let seconds = end.duration_since(now).as_secs().max(0);
+    u8::try_from(seconds.saturating_add(59) / 60).unwrap_or(u8::MAX)
+}
+
 /// There is something to pay, or a bank waits for someone whose box forgot what it knew.
 fn check_moment(order: &OrderRow, repos: &dyn Repos) -> Result<(), Stop> {
     let last = repos.card_payments().last_of(&order.id)?;
@@ -91,14 +97,17 @@ fn check_moment(order: &OrderRow, repos: &dyn Repos) -> Result<(), Stop> {
     is_open.then_some(()).ok_or(ProblemCode::WrongMoment.into())
 }
 
-/// Reading an email takes a while, so the place is kept for longer, once.
+/// Reading an email takes a while, so the place is kept for longer. However many orders are begun for
+/// it, that ends twenty minutes after the place was first kept.
 fn keep_place(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    let until = after(ask.now, HOLD);
-    let is_kept = |row: &BookingRow| {
-        row.state == BookingState::Held && row.runs_out_at.is_some_and(|end| end > ask.now)
-    };
     for row in repos.bookings().paid_with(&order.id)? {
-        if is_kept(&row) {
+        let last = after(after(row.created_at, HOLD), HOLD);
+        let until = after(ask.now, HOLD).min(last);
+        let is_kept = row.state == BookingState::Held
+            && row
+                .runs_out_at
+                .is_some_and(|end| end > ask.now && end < until);
+        if is_kept {
             let row = BookingRow {
                 runs_out_at: Some(until),
                 ..row
@@ -151,6 +160,9 @@ impl Command for StartSavedCard {
         if sent == 0 {
             keep_place(&order, repos, ask)?;
         }
+        // Past the end of the order, no code is of use.
+        let lasts = after(ask.now, CODE_LASTS);
+        let ends = order.expires_at.map_or(lasts, |end| end.min(lasts));
         let row = CardCodeRow {
             id: ask.new_id()?,
             place,
@@ -158,7 +170,7 @@ impl Command for StartSavedCard {
             order: order.id,
             facts: ChallengeFacts {
                 tries_left: TRIES,
-                expires_at: after(ask.now, CODE_LASTS),
+                expires_at: ends,
                 used: Used::No,
             },
             opened_hash: None,
@@ -167,7 +179,7 @@ impl Command for StartSavedCard {
         repos.payment_box().add_card_code(&row, &address, ask.now)?;
         send(&row, repos, ask)?;
         Ok(CardCodeSent {
-            minutes: u8::try_from(CODE_LASTS.as_mins()).unwrap_or(u8::MAX),
+            minutes: minutes_until(ends, ask.now),
         })
     }
 }
@@ -212,6 +224,7 @@ impl Command for OpenSavedCards {
         at_box(ask)?;
         let order = order_to_pay(repos, ask)?;
         place_of_box(&order.id, repos)?;
+        check_moment(&order, repos)?;
         let row = repos.payment_box().newest_card_code(&order.id)?;
         let row = row.ok_or(ProblemCode::CodeOver)?;
         let expected = card_code(&ask.secrets.root, &row.id);

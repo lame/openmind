@@ -315,6 +315,11 @@ it('says that a code is wrong, and goes back to a new card', async () => {
   await type('The 8 digits from the email', '00000000');
   await press('Go on');
   expect(await alertText()).not.toBe('');
+  await press('Send new digits');
+  expect(await screen.findByText(/^We sent new digits/)).toBeTruthy();
+  // What was wrong with the ones before is gone, and the field is empty and ready.
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(document.activeElement?.getAttribute('name')).toBe('code');
   await press('Type a new card');
   expect(await screen.findByText('The form of Stripe')).toBeTruthy();
 });
