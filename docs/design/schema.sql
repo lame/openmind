@@ -1083,6 +1083,7 @@ CREATE INDEX balance_lines_payout ON balance_lines (payout_id) WHERE payout_id I
 -- How far the balance of an account has been read, and what was in it then.
 CREATE TABLE balance_reads (
   connection_id TEXT PRIMARY KEY REFERENCES connections,
+  read_from INTEGER NOT NULL,               -- what came before is not looked at
   read_until INTEGER NOT NULL,
   books_cents INTEGER NOT NULL,
   elsewhere_cents INTEGER NOT NULL

@@ -25,6 +25,7 @@ CREATE INDEX balance_lines_payout ON balance_lines (payout_id) WHERE payout_id I
 -- How far the balance of an account has been read, and what was in it then.
 CREATE TABLE balance_reads (
   connection_id TEXT PRIMARY KEY REFERENCES connections,
+  read_from INTEGER NOT NULL,               -- what came before is not looked at
   read_until INTEGER NOT NULL,
   books_cents INTEGER NOT NULL,
   elsewhere_cents INTEGER NOT NULL
@@ -40,5 +41,5 @@ CREATE TABLE cash_banked (
 ) STRICT;
 
 -- An account that was connected before is read from its first day.
-INSERT INTO balance_reads (connection_id, read_until, books_cents, elsewhere_cents)
-SELECT connection_id, created_at, 0, 0 FROM connections WHERE service = 'stripe';
+INSERT INTO balance_reads (connection_id, read_from, read_until, books_cents, elsewhere_cents)
+SELECT connection_id, created_at, created_at, 0, 0 FROM connections WHERE service = 'stripe';

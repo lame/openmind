@@ -494,6 +494,11 @@ impl FakeStripe {
         self.moves("adjustment", amount, &[("stripe_fee", 1_500)], &source);
     }
 
+    /// Stripe writes a bill for something of its own.
+    pub fn bills(&self, amount: i64) {
+        self.moves("stripe_fee", amount.saturating_neg(), &[], &Value::Null);
+    }
+
     /// Stripe begins to do something that we have never heard of.
     pub fn invents(&self, kind: &str) {
         self.moves(kind, -1, &[], &Value::Null);

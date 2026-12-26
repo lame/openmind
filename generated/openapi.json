@@ -3629,6 +3629,12 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
+          "expected": {
+            "description": "What should have been in it when it was counted, as `get_cash_drawer` said. If something was\nsold since, the count is refused.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "note": {
             "default": null,
             "type": [
@@ -3643,6 +3649,7 @@
         },
         "required": [
           "studio_id",
+          "expected",
           "counted"
         ],
         "type": "object"
@@ -9854,6 +9861,10 @@
           "currency": {
             "type": "string"
           },
+          "is_behind": {
+            "description": "It should have been read again since then. The account is disconnected, or something is in the\nway.",
+            "type": "boolean"
+          },
           "items": {
             "description": "The newest first.",
             "items": {
@@ -9895,6 +9906,7 @@
         "required": [
           "merchant_id",
           "currency",
+          "is_behind",
           "waiting",
           "waiting_elsewhere",
           "items",
@@ -26115,6 +26127,7 @@
               "example": {
                 "banked": 0,
                 "counted": 0,
+                "expected": 0,
                 "note": null,
                 "studio_id": "stu_00000000010000000000000000"
               },

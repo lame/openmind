@@ -324,6 +324,7 @@ fn everything_that_moved_in_the_balance_is_read_once() {
     let payout = Moved::Payout {
         payout: "po_1".parse().unwrap(),
         arrives_on: "2027-01-08".parse().unwrap(),
+        is_return: false,
     };
     let of = PaymentOf {
         payment: Some(paid.clone()),

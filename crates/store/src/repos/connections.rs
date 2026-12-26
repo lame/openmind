@@ -33,14 +33,16 @@ impl<S: Sql> ConnectionRepo for SqlRepos<'_, S> {
     }
 
     fn last_card_account(&self, merchant: &Id<Merchant>) -> Result<Option<AccountRow>, DbFault> {
-        let found = self.0.rows(
+        Ok(first(self.card_accounts_of(merchant)?))
+    }
+
+    fn card_accounts_of(&self, merchant: &Id<Merchant>) -> Result<Vec<AccountRow>, DbFault> {
+        self.0.rows(
             "SELECT connection_id, merchant_id, outside_account, credentials_sealed, state
-             FROM connections WHERE service = 'stripe' AND merchant_id = ?
-             ORDER BY rowid DESC LIMIT 1",
+             FROM connections WHERE service = 'stripe' AND merchant_id = ? ORDER BY rowid DESC",
             &[merchant.as_str().into()],
             account,
-        )?;
-        Ok(first(found))
+        )
     }
 
     fn card_account(&self, id: &Id<Connection>) -> Result<Option<AccountRow>, DbFault> {

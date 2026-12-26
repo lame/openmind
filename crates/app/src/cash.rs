@@ -93,6 +93,7 @@ impl Command for CountCash {
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
+            expected: Cents::ZERO,
             counted: Cents::ZERO,
             banked: Cents::ZERO,
             note: None,
@@ -114,12 +115,16 @@ impl Command for CountCash {
         let merchant = merchant_of(&self.studio_id, repos)?;
         let books = KeepsBooks::check(merchant.id, merchant.zone, merchant.state);
         let books = books.ok_or(ProblemCode::NotLive)?;
+        let expected = repos.books().cash_in(&self.studio_id)?;
+        if expected != self.expected {
+            return Err(ProblemCode::ChangedMeanwhile.into());
+        }
         let row = CashCountRow {
             id: ask.new_id()?,
             merchant: books.id().clone(),
             studio: self.studio_id.clone(),
             by: ask.person()?.clone(),
-            expected: repos.books().cash_in(&self.studio_id)?,
+            expected,
             counted: self.counted,
             banked: self.banked,
             note,

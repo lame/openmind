@@ -45,7 +45,7 @@ function InStudio({ studioId, zone }: { studioId: string; zone: string }) {
           <p>{texts.shouldBe(moneyText(drawer.expected, drawer.currency, language))}</p>
           {can(me, 'sales.create', studioId) && (
             <Row>
-              <Count studioId={studioId} currency={drawer.currency} />
+              <Count studioId={studioId} drawer={drawer} />
             </Row>
           )}
           <Section title={texts.counts}>
@@ -98,7 +98,8 @@ function OneCount({
   );
 }
 
-function Count({ studioId, currency }: { studioId: string; currency: string }) {
+function Count({ studioId, drawer }: { studioId: string; drawer: Drawer }) {
+  const { currency } = drawer;
   const texts = useMessages().booksPage;
   const amount = (typed: Typed, name: string): number | null =>
     typed.text(name) === '' ? 0 : amountOf(typed.text(name), currency);
@@ -107,10 +108,12 @@ function Count({ studioId, currency }: { studioId: string; currency: string }) {
       {(close, cancel) => (
         <ActForm
           path="/api/v1/money/cash/count"
+          version={drawer.expected}
           needs={() => ['counted']}
           misfits={(typed) => ['counted', 'banked'].filter((name) => amount(typed, name) === null)}
-          read={(typed) => ({
+          read={(typed, expected) => ({
             studio_id: studioId,
+            expected,
             counted: amount(typed, 'counted') ?? 0,
             banked: amount(typed, 'banked') ?? 0,
             note: typed.maybe('note'),

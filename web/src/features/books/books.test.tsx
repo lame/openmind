@@ -50,6 +50,7 @@ const atStripe: Schemas['Payouts'] = {
   merchant_id: 'mer_1',
   currency: 'USD',
   read_until: '2027-01-05T13:00:00Z',
+  is_behind: false,
   waiting: 20_000,
   waiting_elsewhere: 0,
   items: [
@@ -110,6 +111,7 @@ it('names what a person has to look at', async () => {
     ...office,
     [PAYOUTS]: {
       ...atStripe,
+      is_behind: true,
       waiting_elsewhere: 900,
       items: [],
       to_look_at: [
@@ -117,6 +119,7 @@ it('names what a person has to look at', async () => {
         odd('txn_3', 'dispute', 2_000),
         odd('txn_2', 'paid_back_there', -1_000),
         odd('txn_1', 'unknown', 5),
+        odd('txn_0', 'paid_back_there', 1_000),
       ],
     },
   });
@@ -126,7 +129,9 @@ it('names what a person has to look at', async () => {
     '3A payment that a bank had taken back is yours again.',
     '2Paid back at Stripe itself. The client still has what they bought, and it counts as a cost.',
     '1We do not know what this is, so the books do not have it.',
+    '0Money that was paid back at Stripe itself did not arrive, and is yours again.',
   ]);
+  expect(screen.getByText(/^We could not read any further/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'See the sale' }).getAttribute('href')).toBe(
     '/sales/ord_1',
   );
@@ -221,7 +226,13 @@ it('counts the cash, and takes some to the bank', async () => {
   await pressLast('Count the cash');
   await screen.findByText('By the books there should be $20.00 in it.');
   expect(sent.map(({ input }) => input)).toEqual([
-    { studio_id: bay.studio.studio_id, counted: 11_950, banked: 9_950, note: 'Coins' },
+    {
+      studio_id: bay.studio.studio_id,
+      expected: 12_000,
+      counted: 11_950,
+      banked: 9_950,
+      note: 'Coins',
+    },
   ]);
 });
 

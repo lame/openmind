@@ -13,10 +13,10 @@ use super::*;
 use crate::payouts::ListPayouts;
 
 /// The first second of 8 January 2027, three days ahead.
-const FRIDAY: i64 = 1_799_366_400;
+pub const FRIDAY: i64 = 1_799_366_400;
 
 impl Shop {
-    fn runs_jobs(&self) {
+    pub fn runs_jobs(&self) {
         let studio = &self.till.office.studio;
         let ask = Ask {
             now: self.till.clock.now(),
@@ -27,24 +27,24 @@ impl Shop {
     }
 
     /// It is a quarter of an hour later, and the balance is read.
-    fn reads(&self) -> Payouts {
+    pub fn reads(&self) -> Payouts {
         self.till.clock.pass(minutes(15));
         self.runs_jobs();
         self.waits(minutes(1));
         self.payouts()
     }
 
-    fn payouts(&self) -> Payouts {
+    pub fn payouts(&self) -> Payouts {
         read(self.till.asks::<ListPayouts>(ANA, ""))
     }
 
     /// What the books say about Stripe, its fees and the bank.
-    fn stripe_books(&self) -> [i64; 3] {
+    pub fn stripe_books(&self) -> [i64; 3] {
         ["provider_clearing", "processing_fees", "bank"].map(|account| self.holds(account))
     }
 }
 
-fn kinds(payouts: &Payouts) -> Vec<(LineKind, i64)> {
+pub fn kinds(payouts: &Payouts) -> Vec<(LineKind, i64)> {
     let odd = payouts.to_look_at.iter();
     odd.map(|one: &OddMove| (one.kind, one.amount.get()))
         .collect()

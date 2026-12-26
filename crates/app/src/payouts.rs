@@ -26,6 +26,9 @@ pub struct ListPayouts {
     pub merchant_id: Option<Id<Merchant>>,
 }
 
+/// The balance is read every six hours, and one that waits for a payment takes no day.
+const READ_WITHIN: SignedDuration = SignedDuration::from_hours(24);
+
 impl Query for ListPayouts {
     type Answer = Payouts;
     const FACTS: Facts = Facts {
@@ -63,6 +66,8 @@ impl Query for ListPayouts {
         Ok(Payouts {
             currency: merchant.currency.to_string(),
             merchant_id: merchant.id,
+            is_behind: reading
+                .is_some_and(|reading| ask.now.duration_since(reading.until) > READ_WITHIN),
             read_until: reading.map(|reading| reading.until),
             waiting: held
                 .books

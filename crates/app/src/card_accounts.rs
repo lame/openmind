@@ -289,15 +289,20 @@ impl Command for ConnectCardAccount {
         if !merchants.any(|one| one.id == self.merchant_id) {
             return Err(ProblemCode::NotFound.into());
         }
-        let last = repos.connections().last_card_account(&self.merchant_id)?;
-        let had_one = last.is_some();
-        let same = last.filter(|last| last.public.is_of_the_account_of(&keys.public));
-        if had_one && same.is_none() {
+        let is_same = |row: &AccountRow| row.public.is_of_the_account_of(&keys.public);
+        // Each merchant would have all of its money in the books.
+        let mut others = repos.connections().card_accounts()?.into_iter();
+        if others.any(|row| row.merchant != self.merchant_id && is_same(&row)) {
+            return Err(ProblemCode::AlreadyThere.into());
+        }
+        let before = repos.connections().card_accounts_of(&self.merchant_id)?;
+        if before.first().is_some_and(|last| !is_same(last)) {
             repos.saved_cards().forget_all(&self.merchant_id)?;
         }
+        let same = before.iter().find(|row| is_same(row));
         let row = with_keys(&self.merchant_id, keys, repos, ask)?;
         repos.connections().keep_card_account(&row, ask.now)?;
-        balance::begin(&row.id, same.as_ref().map(|same| &same.id), repos, ask)?;
+        balance::begin(&row.id, same.map(|same| &same.id), repos, ask)?;
         if row.state == AccountState::Connecting {
             ask_for_news(&row, repos, ask)?;
         }

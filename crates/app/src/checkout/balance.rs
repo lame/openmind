@@ -5,12 +5,14 @@ use std::rc::Rc;
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
-use openmind_core::balance::{BalanceLine, LineKind, Share, book, book_return};
+use openmind_core::balance::{
+    BalanceLine, Booked, LineKind, Share, book, book_return, book_unseen_return,
+};
 use openmind_core::books::SourceKind;
-use openmind_core::id::{Connection, EffectRow, Id, Merchant, Payout, Studio};
+use openmind_core::id::{Connection, EffectRow, Id, Merchant, Studio};
 use openmind_core::merchant::KeepsBooks;
-use openmind_core::money::Currency;
-use openmind_core::payment::{PaymentFailure, PaymentState};
+use openmind_core::money::{Cents, Currency};
+use openmind_core::payment::{PaymentFailure, PaymentState, RefundState};
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::Effect;
@@ -20,11 +22,13 @@ use openmind_ports::payments::{
 use openmind_ports::repos::balance::{LineRow, PayoutRow, Reading};
 use openmind_ports::repos::books::{MerchantRow, Source};
 use openmind_ports::repos::card_payments::CardPaymentRow;
+use openmind_ports::repos::card_refunds::CardRefundRow;
 use openmind_ports::repos::connections::AccountRow;
 use openmind_ports::repos::{Ending, Repos};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
 use super::follow::{note_refused_key, outcome, own_ask, plan};
+use super::give_back;
 use crate::action::Ask;
 use crate::books::{Happened, sums, write};
 use crate::card_accounts::open;
@@ -81,6 +85,7 @@ pub fn begin(
         None => None,
     };
     let reading = last.unwrap_or(Reading {
+        from: ask.now,
         until: ask.now,
         held: Share::default(),
     });
@@ -96,17 +101,18 @@ struct Till {
     id: Id<Connection>,
     keeper: KeepsBooks,
     currency: Currency,
+    live_from: Option<Timestamp>,
 }
 
 struct Facts {
     till: Till,
     account: Rc<dyn Payments>,
-    until: Timestamp,
+    reading: Reading,
 }
 
 /// `None`: there is no such account any more, or the books of its merchant are not kept here.
 fn facts(outside: Outside<'_>, id: &Id<Connection>) -> Result<Option<Facts>, DbFault> {
-    let mut found: Option<(Till, AccountRow, Timestamp)> = None;
+    let mut found: Option<(Till, AccountRow, Reading)> = None;
     outside.store.look(&mut |repos| {
         let account = repos.connections().card_account(id)?;
         let Some(account) = account.filter(|row| row.state.takes_cards()) else {
@@ -120,21 +126,22 @@ fn facts(outside: Outside<'_>, id: &Id<Connection>) -> Result<Option<Facts>, DbF
                 id: id.clone(),
                 keeper: keeper(&row)?,
                 currency: row.currency,
+                live_from: row.live_from,
             })
         });
         found = till
             .zip(reading)
-            .map(|(till, reading)| (till, account, reading.until));
+            .map(|(till, reading)| (till, account, reading));
         Ok(())
     })?;
-    let Some((till, account, until)) = found else {
+    let Some((till, account, reading)) = found else {
         return Ok(None);
     };
     let account = open(&account, &outside.secrets.root, outside.accounts)?;
     Ok(account.map(|account| Facts {
         till,
         account,
-        until,
+        reading,
     }))
 }
 
@@ -173,11 +180,11 @@ pub async fn read_balance(
         return Ok(None);
     };
     let newest = before(outside.clock.now(), TOO_NEW);
-    let until = after(facts.until, SPAN).min(newest);
-    if until <= facts.until {
+    let until = after(facts.reading.until, SPAN).min(newest);
+    if until <= facts.reading.until {
         return Ok(Some(Written::Done(())));
     }
-    let from = before(facts.until, OVERLAP);
+    let from = before(facts.reading.until, OVERLAP).max(facts.reading.from);
     let read = lines_of(&*facts.account, from, until).await;
     let ask = own_ask(outside);
     let lines = match read {
@@ -193,6 +200,11 @@ pub async fn read_balance(
         }
     };
     outside.store.change(&mut |repos| {
+        // If it was disconnected meanwhile, whoever comes back goes on from what was kept.
+        let account = repos.connections().card_account(id)?;
+        if !account.is_some_and(|row| row.state.takes_cards()) {
+            return Ok(Ending::Keep);
+        }
         let reached = keep(&facts.till, &lines, until, repos, &ask)?;
         if reached == until && until < newest {
             plan_to_read(id, ask.now, repos, &ask)?;
@@ -211,8 +223,10 @@ fn keep(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<Timestamp, DbFault> {
-    let reading = repos.balance().reading(&till.id)?;
-    let mut held = reading.map(|reading| reading.held).unwrap_or_default();
+    let Some(reading) = repos.balance().reading(&till.id)? else {
+        return Ok(until);
+    };
+    let mut held = reading.held;
     let mut reached = until;
     for line in lines {
         if repos.balance().has(till.keeper.id(), &line.id)? {
@@ -222,12 +236,12 @@ fn keep(
             reached = line.at;
             break;
         };
-        let share = keep_one(till, (line, &found), held, repos, ask)?;
-        held = held.plus(share).map_err(|_| DbFault::TooLarge)?;
+        held = keep_one(till, (line, &found), held, (repos, ask))?;
     }
     let reading = Reading {
         until: reached,
         held,
+        ..reading
     };
     repos.balance().keep_reading(&till.id, &reading)?;
     Ok(reached)
@@ -317,8 +331,11 @@ fn kind_of_paid(
         ours.as_ref() == Some(id) || (known_as.is_some() && known_as == refund.as_ref())
     };
     let mut all = all.iter();
-    let is_known = all.any(|row| is_ours(row.provider.as_ref(), &row.id));
-    Ok(if is_known {
+    let known = all.find(|row| is_ours(row.provider.as_ref(), &row.id));
+    // One that we let go before we knew its number was undone in the books, and went out anyway.
+    let is_let_go =
+        |row: &CardRefundRow| row.state == RefundState::Failed && row.provider.is_none();
+    Ok(if known.is_some_and(|row| !is_let_go(row)) {
         LineKind::Refund
     } else {
         LineKind::PaidBackThere
@@ -329,6 +346,15 @@ fn kind_of_paid(
 fn row_of(till: &Till, seen: &MoneyMove, found: &Found) -> LineRow {
     // Amounts of two currencies cannot be added up, so a person looks at it.
     let is_strange = seen.money.currency != till.currency;
+    let is_early = till.live_from.is_none_or(|from| seen.at < from);
+    let kind = if is_strange {
+        LineKind::Unknown
+    } else if is_early && found.kind == LineKind::ProviderFee {
+        // What the account cost before the books began is not in them.
+        LineKind::Elsewhere
+    } else {
+        found.kind
+    };
     let word = match &seen.what {
         Moved::Other(word) => word.clone(),
         Moved::Payment(_)
@@ -342,11 +368,7 @@ fn row_of(till: &Till, seen: &MoneyMove, found: &Found) -> LineRow {
         known_as: seen.id.clone(),
         at: seen.at,
         line: BalanceLine {
-            kind: if is_strange {
-                LineKind::Unknown
-            } else {
-                found.kind
-            },
+            kind,
             amount: seen.money.amount,
             processing_fee: seen.processing_fee,
             platform_fee: seen.platform_fee,
@@ -359,30 +381,24 @@ fn row_of(till: &Till, seen: &MoneyMove, found: &Found) -> LineRow {
     }
 }
 
-/// Writes it down, and answers whose the money is.
+/// Writes it down, and answers what is in the balance after it.
 fn keep_one(
     till: &Till,
     (seen, found): (&MoneyMove, &Found),
     held: Share,
-    repos: &dyn Repos,
-    ask: &Ask<'_>,
+    (repos, ask): (&dyn Repos, &Ask<'_>),
 ) -> Result<Share, DbFault> {
     let mut row = row_of(till, seen, found);
     if row.currency != till.currency {
         repos.balance().add(&row)?;
-        return Ok(row.share);
+        return Ok(held);
     }
-    let mut first = None;
-    if let Moved::Payout { payout, arrives_on } = &seen.what {
-        let payout = payout_of(&row, payout, *arrives_on, (repos, ask))?;
-        (row.payout, first) = (Some(payout.0), payout.1);
-    }
-    let booked = sums(match &first {
-        Some(first) => book_return(&row.line, (&first.line, first.share)),
-        None => book(&row.line, held),
-    })?;
+    let (booked, held) = booked(&mut row, &seen.what, held, (repos, ask))?;
     row.share = booked.share;
     repos.balance().add(&row)?;
+    if let Some(payment) = &found.payment {
+        look_at_payment(&row, &seen.what, payment, (repos, ask))?;
+    }
     let studio = studio_of(found.payment.as_ref(), repos)?;
     let what = Happened {
         merchant: &till.keeper,
@@ -390,13 +406,81 @@ fn keep_one(
         at: seen.at,
         source: Source {
             kind: SourceKind::BalanceLine,
-            id: seen.id.as_str().to_owned(),
+            // An account may have been another merchant's before.
+            id: format!("{}:{}", till.keeper.id(), seen.id.as_str()),
         },
     };
     for entry in booked.entries {
         write(repos, ask, &what, Some(entry))?;
     }
-    Ok(row.share)
+    Ok(held)
+}
+
+/// What the line does to the books, and what is in the balance after it.
+fn booked(
+    row: &mut LineRow,
+    what: &Moved,
+    held: Share,
+    (repos, ask): (&dyn Repos, &Ask<'_>),
+) -> Result<(Booked, Share), DbFault> {
+    let Moved::Payout {
+        payout,
+        arrives_on,
+        is_return,
+    } = what
+    else {
+        let booked = sums(book(&row.line, held))?;
+        let after = held.plus(booked.share);
+        return Ok((booked, after.map_err(|_| DbFault::TooLarge)?));
+    };
+    let before = if *is_return {
+        repos.balance().payout(&row.merchant, payout)?
+    } else {
+        None
+    };
+    let first = if let Some(before) = before {
+        repos.balance().payout_failed(&before.id)?;
+        let first = repos.balance().line_of(&before.id)?;
+        row.payout = Some(before.id);
+        first
+    } else {
+        let new = payout_of(row, (payout, *arrives_on, *is_return), ask)?;
+        repos.balance().add_payout(&new)?;
+        row.payout = Some(new.id);
+        None
+    };
+    let booked = sums(match &first {
+        Some(first) => book_return(&row.line, (&first.line, first.share)),
+        None if *is_return => book_unseen_return(&row.line),
+        None => book(&row.line, held),
+    })?;
+    let after = if *is_return {
+        held.plus(booked.share)
+    } else {
+        held.after_payout(&row.line, booked.share)
+    };
+    Ok((booked, after.map_err(|_| DbFault::TooLarge)?))
+}
+
+/// What a line of a payment here tells besides the books.
+fn look_at_payment(
+    row: &LineRow,
+    what: &Moved,
+    payment: &CardPaymentRow,
+    (repos, ask): (&dyn Repos, &Ask<'_>),
+) -> Result<(), DbFault> {
+    match what {
+        Moved::Payment(_) => repos.balance().keep_fees(&payment.id, &row.line),
+        // It came back, and the news of that may have been lost.
+        Moved::Refund { .. } if row.line.amount > Cents::ZERO => {
+            give_back::look_at_all(payment, repos, ask)
+        }
+        Moved::Refund { .. }
+        | Moved::Dispute(_)
+        | Moved::Payout { .. }
+        | Moved::ProviderFee
+        | Moved::Other(_) => Ok(()),
+    }
 }
 
 fn studio_of(
@@ -410,26 +494,19 @@ fn studio_of(
     Ok(order.map(|order| order.studio))
 }
 
-/// The payout of a line. If it is one that comes back, also the line with which it had left.
+/// A payout that we did not know. One that came back was above zero when it left.
 fn payout_of(
     row: &LineRow,
-    known_as: &ProviderPayout,
-    arrives_on: Date,
-    (repos, ask): (&dyn Repos, &Ask<'_>),
-) -> Result<(Id<Payout>, Option<LineRow>), DbFault> {
-    if let Some(before) = repos.balance().payout(&row.merchant, known_as)? {
-        repos.balance().payout_failed(&before.id)?;
-        let first = repos.balance().line_of(&before.id)?;
-        return Ok((before.id, first));
-    }
-    let payout = PayoutRow {
+    (known_as, arrives_on, is_return): (&ProviderPayout, Date, bool),
+    ask: &Ask<'_>,
+) -> Result<PayoutRow, DbFault> {
+    let amount = row.line.amount;
+    Ok(PayoutRow {
         id: ask.new_id()?,
         merchant: row.merchant.clone(),
         known_as: known_as.clone(),
-        amount: row.line.amount.negated(),
+        amount: if is_return { amount } else { amount.negated() },
         arrives_on,
-        has_failed: false,
-    };
-    repos.balance().add_payout(&payout)?;
-    Ok((payout.id, None))
+        has_failed: is_return,
+    })
 }

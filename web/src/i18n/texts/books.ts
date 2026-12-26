@@ -51,6 +51,7 @@ export const books = both(
     stripe: 'At Stripe',
     noCards: 'No account at Stripe is connected here.',
     waiting: (price: string, time: string) => `${price} was there on ${time}.`,
+    behind: 'We could not read any further since then. What is missing here is at Stripe.',
     elsewhere: (price: string) => `${price} of it was not paid here, so the books do not have it.`,
     payouts: 'Sent to the bank',
     noPayouts: 'Nothing yet.',
@@ -66,6 +67,7 @@ export const books = both(
       disputeWon: 'A payment that a bank had taken back is yours again.',
       paid_back_there:
         'Paid back at Stripe itself. The client still has what they bought, and it counts as a cost.',
+      cameBack: 'Money that was paid back at Stripe itself did not arrive, and is yours again.',
       unknown: 'We do not know what this is, so the books do not have it.',
     },
     toSale: 'See the sale',
@@ -135,6 +137,7 @@ export const books = both(
     stripe: 'En Stripe',
     noCards: 'Aquí no hay ninguna cuenta de Stripe conectada.',
     waiting: (price, time) => `Había ${price} el ${time}.`,
+    behind: 'Desde entonces no pudimos leer más. Lo que falta aquí está en Stripe.',
     elsewhere: (price) => `${price} no se pagó aquí, así que no está en las cuentas.`,
     payouts: 'Enviado al banco',
     noPayouts: 'Nada todavía.',
@@ -150,6 +153,7 @@ export const books = both(
       disputeWon: 'Un pago que un banco había retirado vuelve a ser tuyo.',
       paid_back_there:
         'Se devolvió en Stripe mismo. El cliente conserva lo que compró, y cuenta como gasto.',
+      cameBack: 'Un dinero devuelto en Stripe mismo no llegó, y vuelve a ser tuyo.',
       unknown: 'No sabemos qué es, así que no está en las cuentas.',
     },
     toSale: 'Ver la venta',

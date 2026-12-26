@@ -1,8 +1,8 @@
 //! What was read of the balance that a provider keeps for a merchant.
 
 use jiff::Timestamp;
-use openmind_core::balance::{BalanceLine, LineKind, Share};
-use openmind_core::id::{Connection, Id, Merchant, Payout};
+use openmind_core::balance::{BalanceLine, Share};
+use openmind_core::id::{Connection, Id, Merchant, Payment, Payout};
 use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::payments::{ProviderMove, ProviderPayout};
@@ -65,11 +65,12 @@ fn payout(row: &dyn Row) -> Result<PayoutRow, DbFault> {
 impl<S: Sql> BalanceRepo for SqlRepos<'_, S> {
     fn reading(&self, account: &Id<Connection>) -> Result<Option<Reading>, DbFault> {
         let found = self.0.rows(
-            "SELECT read_until, books_cents, elsewhere_cents FROM balance_reads
+            "SELECT read_from, read_until, books_cents, elsewhere_cents FROM balance_reads
              WHERE connection_id = ?",
             &[account.as_str().into()],
             |row| {
                 Ok(Reading {
+                    from: time(row, "read_from")?,
                     until: time(row, "read_until")?,
                     held: share(row)?,
                 })
@@ -80,12 +81,14 @@ impl<S: Sql> BalanceRepo for SqlRepos<'_, S> {
 
     fn keep_reading(&self, account: &Id<Connection>, reading: &Reading) -> Result<(), DbFault> {
         self.0.run(
-            "INSERT INTO balance_reads (connection_id, read_until, books_cents, elsewhere_cents)
-             VALUES (?, ?, ?, ?)
+            "INSERT INTO balance_reads (connection_id, read_from, read_until, books_cents,
+               elsewhere_cents)
+             VALUES (?, ?, ?, ?, ?)
              ON CONFLICT (connection_id) DO UPDATE SET read_until = excluded.read_until,
                books_cents = excluded.books_cents, elsewhere_cents = excluded.elsewhere_cents",
             &[
                 account.as_str().into(),
+                at(reading.from),
                 at(reading.until),
                 reading.held.books.get().into(),
                 reading.held.elsewhere.get().into(),
@@ -125,18 +128,18 @@ impl<S: Sql> BalanceRepo for SqlRepos<'_, S> {
                 row.payout.as_ref().map(Id::as_str).into(),
             ],
         )?;
-        let is_payment = matches!(row.line.kind, LineKind::Payment | LineKind::Unused)
-            && row.line.amount > Cents::ZERO;
-        if let Some(payment) = row.payment.as_ref().filter(|_| is_payment) {
-            self.0.run(
-                "UPDATE payments SET fee_cents = ?, platform_fee_cents = ? WHERE payment_id = ?",
-                &[
-                    row.line.processing_fee.get().into(),
-                    row.line.platform_fee.get().into(),
-                    payment.as_str().into(),
-                ],
-            )?;
-        }
+        Ok(())
+    }
+
+    fn keep_fees(&self, payment: &Id<Payment>, line: &BalanceLine) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE payments SET fee_cents = ?, platform_fee_cents = ? WHERE payment_id = ?",
+            &[
+                line.processing_fee.get().into(),
+                line.platform_fee.get().into(),
+                payment.as_str().into(),
+            ],
+        )?;
         Ok(())
     }
 
@@ -196,7 +199,8 @@ impl<S: Sql> BalanceRepo for SqlRepos<'_, S> {
     ) -> Result<Vec<(PayoutRow, Cents)>, DbFault> {
         self.0.rows(
             "SELECT o.payout_id, o.merchant_id, o.provider_ref, o.amount_cents, o.arrives_on,
-               o.state, (SELECT -l.elsewhere_cents FROM balance_lines AS l
+               o.state, (SELECT CASE WHEN l.amount_cents = o.amount_cents THEN l.elsewhere_cents
+                 ELSE -l.elsewhere_cents END FROM balance_lines AS l
                  WHERE l.payout_id = o.payout_id ORDER BY l.at, l.provider_ref LIMIT 1)
                  AS elsewhere_cents
              FROM payouts AS o WHERE o.merchant_id = ?

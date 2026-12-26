@@ -69,6 +69,9 @@ pub struct Payouts {
     /// Until when the account was read. Nothing when the merchant takes no cards.
     #[schemars(with = "Option<String>")]
     pub read_until: Option<Timestamp>,
+    /// It should have been read again since then. The account is disconnected, or something is in the
+    /// way.
+    pub is_behind: bool,
     /// What was in the account then, and is on the way to the bank next.
     pub waiting: Cents,
     /// The part of it that was not paid here.
@@ -114,6 +117,9 @@ pub struct OddMove {
 #[serde(deny_unknown_fields)]
 pub struct CountCash {
     pub studio_id: Id<Studio>,
+    /// What should have been in it when it was counted, as `get_cash_drawer` said. If something was
+    /// sold since, the count is refused.
+    pub expected: Cents,
     /// All the money that was in it.
     pub counted: Cents,
     /// What was then taken out for the bank.

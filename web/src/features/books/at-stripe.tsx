@@ -45,10 +45,11 @@ function Balance({ payouts, readUntil }: { payouts: Payouts; readUntil: string }
   const texts = useMessages().booksPage;
   const language = useLanguage();
   const priced = (amount: number) => moneyText(amount, payouts.currency, language);
-  const { waiting, waiting_elsewhere, items } = payouts;
+  const { waiting, waiting_elsewhere, items, is_behind } = payouts;
   return (
     <>
       <p>{texts.waiting(priced(waiting), momentText(readUntil, language))}</p>
+      {is_behind && <Note>{texts.behind}</Note>}
       {waiting_elsewhere !== 0 && <Note>{texts.elsewhere(priced(waiting_elsewhere))}</Note>}
       <h3>{texts.payouts}</h3>
       {items.length === 0 && <Note>{texts.noPayouts}</Note>}
@@ -87,5 +88,8 @@ function whatItIs({ kind, amount }: Odd, texts: OddTexts): string {
   if (kind === 'dispute') {
     return amount > 0 ? texts.disputeWon : texts.dispute;
   }
-  return kind === 'paid_back_there' ? texts.paid_back_there : texts.unknown;
+  if (kind === 'paid_back_there') {
+    return amount > 0 ? texts.cameBack : texts.paid_back_there;
+  }
+  return texts.unknown;
 }

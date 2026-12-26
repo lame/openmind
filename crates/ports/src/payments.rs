@@ -198,10 +198,12 @@ pub enum Moved {
     },
     /// Above zero, the merchant won.
     Dispute(Option<ProviderPayment>),
-    /// To the bank. Above zero, the bank sent it back.
+    /// To the bank. Above zero, it came from there.
     Payout {
         payout: ProviderPayout,
         arrives_on: Date,
+        /// The bank sent it back, or it was called off.
+        is_return: bool,
     },
     /// A bill of the provider itself, such as for a dispute.
     ProviderFee,

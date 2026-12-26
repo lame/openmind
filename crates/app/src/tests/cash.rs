@@ -41,6 +41,7 @@ fn sold() -> Office {
 fn count(counted: i64, banked: i64) -> CountCash {
     CountCash {
         studio_id: id(1),
+        expected: cents(10_000),
         counted: cents(counted),
         banked: cents(banked),
         note: Some(" A coin was lost ".to_owned()),
@@ -69,7 +70,14 @@ fn the_books_follow_what_is_in_the_drawer() {
     let books = ["cash_on_hand", "bank", "other_expense"];
     let books = books.map(|account| office.studio.holds(account));
     assert_eq!(books, [1_950, 8_000, 50]);
-    let again: CashDrawer = read(office.act(ANA, &count(1_950, 0)));
+    // Something was sold since the page was opened.
+    let late = office.act(ANA, &count(1_950, 0));
+    assert_eq!(code(late), Some(ProblemCode::ChangedMeanwhile));
+    let again = CountCash {
+        expected: cents(1_950),
+        ..count(1_950, 0)
+    };
+    let again: CashDrawer = read(office.act(ANA, &again));
     assert_eq!((again.expected.get(), again.items.len()), (1_950, 2));
     assert_eq!(again.items[0].counted.get(), 1_950, "the newest first");
 }

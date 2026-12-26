@@ -88,6 +88,7 @@ impl BalanceLine {
             "payout" | "payout_cancel" | "payout_failure" => Moved::Payout {
                 payout: source?.id.parse().ok()?,
                 arrives_on: day(source?.arrival_date?)?,
+                is_return: self.kind != "payout",
             },
             "stripe_fee" | "stripe_fx_fee" | "tax_fee" => Moved::ProviderFee,
             other => Moved::Other(SafeCode::read(other)),

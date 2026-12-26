@@ -13,6 +13,8 @@ use crate::service::SafeCode;
 /// How far an account was read, and what was in it then.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Reading {
+    /// What came before is not looked at.
+    pub from: Timestamp,
     pub until: Timestamp,
     pub held: Share,
 }
@@ -55,8 +57,9 @@ pub trait BalanceRepo {
     fn reading(&self, account: &Id<Connection>) -> Result<Option<Reading>, DbFault>;
     fn keep_reading(&self, account: &Id<Connection>, reading: &Reading) -> Result<(), DbFault>;
     fn has(&self, merchant: &Id<Merchant>, line: &ProviderMove) -> Result<bool, DbFault>;
-    /// With the fees of the payment that it is about.
     fn add(&self, row: &LineRow) -> Result<(), DbFault>;
+    /// Notes what was taken from a payment when it came in.
+    fn keep_fees(&self, payment: &Id<Payment>, line: &BalanceLine) -> Result<(), DbFault>;
     fn payout(
         &self,
         merchant: &Id<Merchant>,

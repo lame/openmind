@@ -6898,6 +6898,11 @@ export interface components {
             readonly banked: number;
             /** @description All the money that was in it. */
             readonly counted: number;
+            /**
+             * @description What should have been in it when it was counted, as `get_cash_drawer` said. If something was
+             *     sold since, the count is refused.
+             */
+            readonly expected: number;
             /** @default null */
             readonly note: string | null;
             readonly studio_id: string;
@@ -8657,6 +8662,11 @@ export interface components {
          */
         readonly Payouts: {
             readonly currency: string;
+            /**
+             * @description It should have been read again since then. The account is disconnected, or something is in the
+             *     way.
+             */
+            readonly is_behind: boolean;
             /** @description The newest first. */
             readonly items: readonly components["schemas"]["PayoutInfo"][];
             readonly merchant_id: string;
@@ -18109,6 +18119,7 @@ export interface operations {
                  * @example {
                  *       "banked": 0,
                  *       "counted": 0,
+                 *       "expected": 0,
                  *       "note": null,
                  *       "studio_id": "stu_00000000010000000000000000"
                  *     }

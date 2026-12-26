@@ -79,6 +79,27 @@ impl Share {
         })
     }
 
+    /// What is in the balance after a payout. It may have sent money that was there before we read
+    /// the first line, but never more than there was, so nothing is left below zero.
+    pub fn after_payout(self, line: &BalanceLine, share: Self) -> Result<Self, AmountError> {
+        let left = self.plus(share)?;
+        let all = left.books.plus(left.elsewhere)?;
+        // When the provider takes money from the bank, it takes no more than was missing.
+        let is_wrong = if line.amount > Cents::ZERO {
+            all > Cents::ZERO
+        } else {
+            all < Cents::ZERO
+        };
+        Ok(if is_wrong {
+            Self {
+                elsewhere: left.books.negated(),
+                ..left
+            }
+        } else {
+            left
+        })
+    }
+
     #[must_use]
     pub fn negated(self) -> Self {
         Self {
@@ -111,6 +132,18 @@ pub fn book_return(
     let books = went.books.plus(fees)?.negated();
     let elsewhere = line.amount.minus(books)?;
     write(line, Share { books, elsewhere })
+}
+
+/// The same, when we never saw the payout leave. So the books do not have it either.
+pub fn book_unseen_return(line: &BalanceLine) -> Result<Booked, BooksError> {
+    let elsewhere = line.amount;
+    write(
+        line,
+        Share {
+            books: Cents::ZERO,
+            elsewhere,
+        },
+    )
 }
 
 /// Whose the amount is, before the fees.
@@ -329,6 +362,22 @@ mod tests {
         let back = book_return(&back, (&first, gone.share)).unwrap();
         assert_eq!(back.share, share(3_000, 2_000), "its fee stays");
         assert_eq!(on(&back, &Account::Bank), -3_000);
+    }
+
+    #[test]
+    fn a_payout_may_send_what_was_there_before_us() {
+        let after = |amount, before: Share| {
+            let payout = line(LineKind::Payout, amount, (0, 0));
+            let booked = book(&payout, before).unwrap();
+            before.after_payout(&payout, booked.share).unwrap()
+        };
+        assert_eq!(after(-5_000, share(0, 0)), share(0, 0));
+        assert_eq!(after(-5_000, share(9_941, 0)), share(4_941, 0));
+        // An old sale was paid back, so there was more than we know of.
+        assert_eq!(after(-3_000, share(0, -2_000)), share(0, 0));
+        assert_eq!(after(-8_000, share(10_000, -2_000)), share(2_000, -2_000));
+        assert_eq!(after(5_000, share(0, 0)), share(0, 0));
+        assert_eq!(after(5_000, share(-5_000, 0)), share(0, 0));
     }
 
     #[test]
