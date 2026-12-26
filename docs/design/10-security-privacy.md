@@ -18,7 +18,7 @@
 | Our Stripe platform key is stolen or misused | Only the payment relay has it. It has no public address except signed events, does a closed list of calls, picks the account itself, writes each call down, and alerts on unusual sums. The key can be replaced in minutes |
 | Someone else's page calls as the visitor | Only origins listed in `sites` can sign someone in, and the instance's own cookie counts for no other address (section 16) |
 | A bad script on the studio's website | It has a site session at most: a client's everyday actions on that site, for an hour at a time, or 12 where it can't be renewed. No saved card, form, address, export or staff route. It can see the visitor's classes, and it can show a false card form; only the site itself can prevent that (section 16) |
-| A visitor pays into somebody else's account | The box and the hosted page say whose account it is. A card is kept only for someone who signed in as the buyer |
+| A visitor pays into somebody else's account | The box and the hosted page say whose account it is. Before a card is kept, the visitor types the buyer's email in the box, where no script of the site reaches, or is signed in on the hosted page as the buyer |
 | A code typed on a website opens the account | A code asked for by a site opens only a session for that site. The email for the instance itself says where alone it may be typed |
 | An agent does too much | It has less power than its person, daily limits, previews, and approval by a person for serious steps (section 15) |
 | Text written by a stranger steers an agent | Client text is marked as untrusted in tool answers, and serious steps still need a person (section 15) |

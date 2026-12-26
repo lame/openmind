@@ -29,7 +29,7 @@ What is not built yet is marked *new*. All of it belongs to M6 unless it says ot
 | **Site session** *new* | A token in the tab (`sessionStorage`), sent as `Authorization: Bearer` | The list "What a site may call", for one person, one site, one origin | An hour. Renewed for up to 30 days without use, where the instance is under the site's own domain; in Safari perhaps 7 **[check]**. Otherwise 12 hours, not renewed |
 | **Box ticket** *new* | The answer of `start`, and the address of the box after `#` | Paying one order, seeing what is in it, and asking what became of it | Until the order is over, half an hour at most |
 | **Stripe's client secret** | Inside the box. Whoever holds the ticket could get it too, so it counts as no more secret than the ticket | One payment of a fixed amount, to the studio | As long as the payment |
-| **Server key** | The site's server, if it has one (scope `ServeSite`) | Nothing alone. With a visitor's site session, the same as in the browser. The key names the site, since a server has no origin, and the server passes the visitor's network address in `Openmind-Visitor`, for the limits. Without a key that header is ignored | Its end date |
+| **Server key** | The site's server, if it has one (scope `ServeSite`) | Nothing alone. With a visitor's site session, the same as in the browser. The key goes in `Openmind-Site-Key` and the visitor's token in `Authorization`; `start` and `finish` need the key alone. The key names the site, since a server has no origin, and the server passes the visitor's network address in `Openmind-Visitor`, for the limits. Without a key that header is ignored | Its end date |
 
 Nothing in a static site is a secret.
 
@@ -68,7 +68,7 @@ All of them are `POST` under `/api/v1/sites/session/`, only from a listed origin
 - `continue` comes for a person with a second factor, only after the right code. The site sends the browser there with a PKCE challenge, a `state` it made up and the address to come back to. The page asks for the second factor and for a press of a button, and comes back with `grant_code`. Whoever wants to use a password, a passkey or Google goes there directly.
 - **The token** is signed by us and names the session, the site, the origin and its end. So two tabs can each have one. The session's own row is read at every call, so ending it works at once.
 - **The renewal cookie** is `__Host-openmind-site-<site>`, `HttpOnly`, `Secure`, `SameSite=Lax`. With `__Host-` no other address under the studio's domain can plant one, which would sign a visitor in to someone else's account. It counts only at `renew` and `end`, and only when `Origin` is the one the session was made for.
-- **Each renewal replaces the secret.** The one before works for one more minute, for a second tab: that gives a token and leaves the cookie alone. If an older one comes, the whole session ends.
+- **Each renewal replaces the secret.** The one before works for one more minute, for a second tab: that gives a token and leaves the cookie alone. If an older one comes, the whole session ends. An answer lost on the way can end it too. Then the person signs in again, which is meant so.
 - Every call checks that the origin is still listed. Taking it off the list ends its sessions.
 - A new password, a first second factor and "sign out everywhere" end site sessions too. The account page lists them by site.
 - No session is given in the address of a page, ever.
@@ -92,7 +92,7 @@ This list is the border. Whatever is not on it answers `on_our_pages_only`.
 |---|---|
 | Instance, studios, services, instructors, schedule, courses, products, booking rules | `sites/session/who`, `end`; `me/update` (the name) |
 | Private sessions: options and free times | Family, own bookings, passes, orders, memberships, requests, standing times: to read |
-| Snapshot, feeds, A/B tests, `sites/here`, enquiries | Booking: options, create, cancel |
+| Snapshot, feeds, A/B tests, `sites/here`, enquiries | Booking: options, create, and cancel while that is free. A late cancel that costs a visit or a fee answers `on_our_pages_only` |
 | Videos: the list | Private sessions: book, move, ask, accept, withdraw. A visit at home answers `on_our_pages_only` |
 | `sites/session/start`, `finish`, `renew` | `checkout/start`, `check`, `leave`, `box`; `me/memberships/pay` |
 | | Reminders: read and set. Where they came from: `me/arrivals/note` |
@@ -128,6 +128,7 @@ POST /api/v1/checkout/check
 - **The price is never sent by the site.** It sends what is wanted, and the answer says what it costs.
 - *New* in `start`: `booking_id`, `site_data` and `box`. The rest is there.
 - **`booking_id` ties a kept place to the order** (`booking_orders`). Paid means booked, in the same transaction. The place is kept for 10 minutes, and one person can keep at most three at a time. Paying after that is handled as section 5 says: booked if there is room, otherwise the pass is there, the person is first in line and can take the money back.
+- **What fits together is checked before any money moves.** `start` with a `booking_id` is refused with `does_not_fit` *new* unless the booking is the caller's, is still kept, and a line gives a pass that covers it. For a private session there are no `lines`: the server knows what is due now, all of it or the deposit, and makes the orders of section 18.
 - **`site_data`** is up to 10 short texts of the site's own. They come back in the order and in webhooks, and Openmind never acts on them. The guide says: nothing personal.
 - **`box` is missing** when nothing is left to pay. Then the order is paid at once.
 - The ticket also opens `/checkout/check` for its order, in case the sign-in ended while the person was paying.
@@ -143,7 +144,7 @@ POST /api/v1/checkout/check
 | A class, by someone without a pass | `/bookings/create` keeps a place | A single visit or a pack that covers it | The pass is used and the place is booked | Keeping a place is planned (section 2), tying it to the order is *new* |
 | A membership | | The product. The box says that the card is kept and when it renews | The membership and its first pass | Checkout is built |
 | A course or workshop | | The product of that run | A place in every session | Checkout is built |
-| A private session at the studio or online | `/appointments/book` keeps the time | The product of the option, or its deposit | The time is booked | *New*, with deposits |
+| A private session at the studio or online | `/appointments/book` keeps the time | None, only `booking_id`. The server says whether all or a deposit is due | The time is booked | *New*, with deposits |
 | For a child or someone looked after | The same, with `person_id` | `for_person_id` in the line | Theirs, paid by the buyer | Built |
 | A gift card | | The product, the amount, and to whom | The card is sent | *New*, with gift cards |
 | A bill that is due | | None: `/me/memberships/pay` answers like `start` | The bill is paid | Built. A site can call it from M6 |
@@ -165,7 +166,7 @@ export type Step =
   | { type: 'asking'; order: OrderId }                      // paid, or the bank still works on it
   | { type: 'done'; booking?: BookingId; order?: OrderId; formsToSign: number }
   | { type: 'waiting'; booking: BookingId }                 // in line for a place
-  | { type: 'elsewhere'; url: HttpsUrl; why: 'second_factor' | 'saved_card' | 'home_visit' | 'form' }
+  | { type: 'elsewhere'; url: HttpsUrl; why: 'second_factor' | 'saved_card' | 'home_visit' | 'form' | 'cancel_costs' }
   | { type: 'stopped'; problem: Problem; next: Next };
 ```
 
@@ -191,6 +192,7 @@ export type FromBox =
   | { v: 1; type: 'over'; why: 'ended' | 'left' };
 /** From the page to the box. Everything else is ignored. */
 export type ToBox =
+  | { v: 1; type: 'hello' }                               // first. The box shows nothing before it
   | { v: 1; type: 'look'; look: BoxLook }
   | { v: 1; type: 'language'; language: string };
 
@@ -204,8 +206,8 @@ export interface BoxLook {                                // values, never CSS
 - The box refuses a look that cannot be read (4.5 to 1), and takes its own instead. So the box itself is always readable. A page can still cover it, as it can cover anything.
 - It says "look now", never "paid", so no site is tempted to believe a message.
 - The box always shows: the studio's name, each line, tax, total, what repeats and when, and that a card is kept. In the person's language.
-- **It says whose account this is:** "For Ana D., a…@example.com". Otherwise a bad script could show a visitor the box of its own order, and the visitor would pay for, and lend a card to, somebody else's account.
-- `frame-ancestors` is the list of all origins that may show the box, because the server can't see the ticket when it sends the page. The script of the box then speaks only with the origin in its ticket, and shows nothing in any other page. All other pages, also those under `/pay/`, keep `'none'`. So the Worker sends `/pay/box` itself, with this policy and with `Permissions-Policy: payment=(self "https://js.stripe.com")` **[check]** in place of the present `payment=()`, which turns Apple Pay and Google Pay off.
+- **It says whose account this is:** "For Ana D., a…@example.com". A bad script could show a visitor the box of its own order. This line is only a hint against that, because an account can be made to look alike. **So where a card will be kept, the box asks for the visitor's email address,** and the server compares it with the buyer's before it gives out Stripe's form. No script of the page can type into our frame. Without a kept card, the worst is one payment for somebody else, which the studio can refund.
+- `frame-ancestors` is the list of all origins that may show the box, because the server can't see the ticket when it sends the page. The script of the box waits for a first `hello` from the page, whose origin the browser vouches for. If that is not the one in its ticket, it shows nothing. After that it speaks with no other. All other pages, also those under `/pay/`, keep `'none'`. So the Worker sends `/pay/box` itself, with this policy and with `Permissions-Policy: payment=(self "https://js.stripe.com")` **[check]** in place of the present `payment=()`, which turns Apple Pay and Google Pay off.
 - The part after `#` is not sent to any server. The box reads it and takes it out of its address before it loads Stripe's script, and sends it as `Authorization: Ticket`.
 - **`continue_outside`** opens the hosted page with the same order and the same words about whose it is. If a card would be kept, the person has to be signed in there as the one who buys. A link alone never keeps a card.
 - For Apple Pay and Google Pay, each listed origin and the instance must be registered with Stripe. An effect does that when an origin is listed. **[check]:** whether the restricted key may, and whether Apple wants a file at the site's own address, which Wix may not allow. Without it, the box offers cards only.
@@ -237,8 +239,8 @@ Every failure has the one shape of section 6. A site needs to know what to do ne
 | `sign_in` | `needs_sign_in` | Renews once, then asks for the email |
 | `ask_again` | `changed_meanwhile`, `session_full`, `time_taken` | Reads again and shows what is free now |
 | `wait` | `too_many_requests`, `service_unavailable` | Waits as `Retry-After` says, and sends the same key again |
-| `correct` | `wrong_fields`, `wrong_code` | Marks the field |
-| `go_to_instance` *new* | `on_our_pages_only` *new*: a saved card, a form, a home visit, a password | Offers the link in `params.url` |
+| `correct` | `wrong_fields`, `wrong_code`, `does_not_fit` | Marks the field |
+| `go_to_instance` *new* | `on_our_pages_only` *new*: a saved card, a form, a home visit, a password, a cancel that costs something | Offers the link in `params.url` |
 | `tell_builder` *new* | `origin_not_listed` *new*, `turned_off_here` *new*, `needs_idempotency_key`, `unreadable_request` | Shows "something is wrong with this page" and writes the code to the console |
 | `give_up` | Anything unknown | Shows the hosted page's link |
 
@@ -273,10 +275,11 @@ A page from an origin that is not listed can't read our answer, because the brow
 
 **The try-out studio** is the same release with everything outside made up. It exists so that an agent can go the whole way alone.
 
-- **On the agent's own computer:** `npx openmind try-out --like https://book.example.com` starts one with the public facts of the real studio (its services, prices, times and colours) and made-up clients. It needs no account and no permission, costs nothing, and starts anew each time. It is what a site's own tests use too.
+- **On the agent's own computer:** `npx openmind try-out --like https://book.example.com` starts one with the public facts of the real studio (its services, prices, times and colours, under the same ids) and made-up clients. It needs no account and no permission, costs nothing, and starts anew each time. It is what a site's own tests use too.
 - **In the net,** for a builder such as Wix that can't reach that computer: a person makes it in the office with one button, or on their own Cloudflare account. It ends after 14 days without use.
 - **It can really book and sell.** Its merchant is `live`, because in `setup` nobody could book. What keeps it harmless is fixed when it is made: the instance is of the kind `try_out`, every port to the outside has the made-up adapter, no connection can be added, and it can never become a real one. The kind is written in its settings and in its database, and if the two differ it does not start.
-- **Cards:** one works, one is declined, one asks for the bank's check, one pays but the answer comes late.
+- **Sign-in there** lasts for the tab, without the renewal cookie, because Safari may refuse such a cookie on plain `http://localhost` **[check]**. The renewal is tried on the one in the net.
+- **Cards:** Stripe knows nothing of these payments, so the box shows a form of our own in its place, the same size, which takes four numbers and refuses all others. The box and all pages say "Try-out" in large letters. One works, one is declined, one asks for the bank's check, one pays but the answer comes late.
 - **Mail:** `GET /try-out/mail?to=` shows what was sent, also the sign-in codes, to anyone who knows the address of the instance. So it takes only addresses at `example.com`, and nobody's real one can end up there. A real instance does not have this route at all: a test calls it.
 - **Origins:** it takes every `localhost` and `127.0.0.1`, with any port, without a list. For the one in the net, an agent may list other origins itself. There is nothing to protect.
 
@@ -306,9 +309,9 @@ Each is one pull request with its tests, in this order. Nothing is reachable fro
 
 1. **Marks.** Correct the `CalledFrom` marks. The list "What a site may call" is checked in, and a test compares it with the registry.
 2. **Sites.** Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
-3. **Site sessions.** The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for this kind of session in the one place where permissions are checked. Then the bad script of R7, which also tries to have a visitor pay into another account.
+3. **Site sessions.** The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for this kind of session in the one place where permissions are checked. Then the bad script of R7.
 4. **Kept places in the checkout.** `booking_id`, with the hold of section 2, and `site_data`.
-5. **The payment box,** with its ticket, messages, policy and limits; `continue_outside`; the hosted page's links with `back`.
+5. **The payment box,** with its ticket, messages, policy and limits; `continue_outside`; the bad script tries to have a visitor pay into another account; the hosted page's links with `back`.
 6. **The try-out studio:** the kind `try_out`, made-up cards and mail, the local command. The local one needs the signed release of M5.
 7. **SDK and `booking-flow`.** Our own app moves onto both, so they are used every day.
 8. **The guide,** `studio.json`, `problems.json`, `Next`, and the examples as tests.

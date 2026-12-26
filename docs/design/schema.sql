@@ -1653,14 +1653,12 @@ CREATE TABLE sites (
   studio_id TEXT REFERENCES studios,        -- NULL: the whole company
   kind TEXT NOT NULL CHECK (kind IN ('hosted','outside')),
   name TEXT NOT NULL,
-  origins_json TEXT NOT NULL,               -- whole origins that may sign people in, book and show the payment box
+  origins_json TEXT NOT NULL,               -- list of SiteOrigin: a whole origin, and whether it keeps a sign-in by cookie or for the tab
   theme_json TEXT NOT NULL,                 -- Theme tokens
   live_release_id TEXT REFERENCES site_releases,
   rebuild_hook_sealed TEXT,                 -- outside sites: the address that starts their build
   returns_json TEXT NOT NULL,               -- list of whole addresses the hosted page may send someone back to
   allows_json TEXT NOT NULL,                -- SiteAllows: sign_in, payment
-  -- cookie: under the same domain as the instance, renewed for 30 days. tab: 12 hours, not renewed
-  keeps_sign_in TEXT NOT NULL CHECK (keeps_sign_in IN ('cookie','tab')),
   created_at INTEGER NOT NULL,
   version INTEGER NOT NULL
 ) STRICT;
@@ -1696,6 +1694,24 @@ CREATE TABLE site_challenges (
   CHECK ((kind = 'grant') = (verifier_challenge IS NOT NULL AND person_id IS NOT NULL))
 ) STRICT;
 CREATE INDEX site_challenges_expiry ON site_challenges (expires_at);
+
+-- One row, written when the instance is made, only in a try-out studio (section 19). The program
+-- does not start if this and its settings differ.
+CREATE TABLE try_out (
+  one INTEGER PRIMARY KEY CHECK (one = 1),
+  made_at INTEGER NOT NULL
+) STRICT;
+
+-- Declined cards in the box, to be counted for a person and a network. Deleted after a day.
+CREATE TABLE card_declines (
+  payment_id TEXT NOT NULL REFERENCES payments,
+  at INTEGER NOT NULL,
+  person_id TEXT NOT NULL REFERENCES people,
+  network_hash TEXT NOT NULL,
+  PRIMARY KEY (payment_id, at)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX card_declines_person ON card_declines (person_id, at);
+CREATE INDEX card_declines_network ON card_declines (network_hash, at);
 
 -- An order that began on a site, with the site's own few words about it.
 CREATE TABLE site_orders (

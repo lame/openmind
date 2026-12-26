@@ -58,7 +58,7 @@ An origin check only stops browsers. Any program can write any origin. So it nev
 |---|---|
 | Schedule, prices, courses, instructors, free times | Password, passkey, authenticator, sign-in with Google or Apple |
 | Sign-in with an emailed code, for this site only | Saved cards: using, adding, removing |
-| Booking, waitlist, moving, cancelling | Ending or freezing a membership |
+| Booking, waitlist, moving, cancelling while it is free | Ending or freezing a membership |
 | Choosing what to buy, the order, its tax and total | Email, phone and home address; so also a private session at home |
 | Paying with a new card, Apple Pay or Google Pay, in the payment box | Reading and signing forms and waivers |
 | The person's name, family, classes, passes and orders | Messages, export, erase, connected agents |
@@ -67,7 +67,7 @@ An origin check only stops browsers. Any program can write any origin. So it nev
 **What a bad script on the site can still do,** said plainly:
 
 - See the name, classes, passes and orders of a visitor who is signed in there. The name of a class can say something about a person's health. A studio that does not want this links to the hosted page instead.
-- Book and cancel for them while the page is open. They get the usual email about each, and can undo it within the rules.
+- Book and cancel for them while the page is open. They get the usual email about each. A cancel that would cost a visit or a fee is possible only on the hosted page. A booking it makes can use up a visit if nobody notices in time; staff can give that back.
 - Show another price than the real one around the box. The box shows the true one.
 - **Put a false card form in place of ours.** No frame, ours or Stripe's, can prevent that. Only the site can, with few scripts and a Content-Security-Policy. This is also true of every other shop that takes cards in its page.
 - Ask the server for a sign-in code for the instance itself and beg the visitor to type it. So the two emails differ: one names the website, the other says that the code belongs only on `book.example.com`.
@@ -83,7 +83,7 @@ The instance's own cookie never counts for a call from another address, not even
 1. The site asks for a code. The challenge is tied to the site, so the code opens nothing else.
 2. The right code gives a token for this person, this site and this origin. It opens only the actions marked `StudioSites`, as a client, even if the person is the owner. It lasts an hour and is kept in the tab (`sessionStorage`), so it is there on the site's next page.
 3. **Renewal.** Where the instance is under the studio's own domain, the browser also gets an `HttpOnly` cookie that works only at the renewal address, only with the listed origin. It brings a new token for up to 30 days without use, in Safari perhaps 7 **[check]**. A script can use the page while it is open, but cannot carry the sign-in away for longer than the hour.
-4. **Elsewhere,** such as when the instance has our address and not one of the studio's, browsers may refuse that cookie. Then the token lasts for 12 hours, in the tab only, and the person signs in again the next day. It is less comfortable, and nothing breaks: there is no loop and no pop-up. `sites.keeps_sign_in` says which way a site uses.
+4. **Elsewhere,** such as when the instance has our address and not one of the studio's, browsers may refuse that cookie. Then the token lasts for 12 hours, in the tab only, and the person signs in again the next day. It is less comfortable, and nothing breaks: there is no loop and no pop-up. It is decided for each listed origin.
 
 Someone with a second factor goes to the instance's page and comes back with a one-use code and PKCE, as a program does in section 15. So does whoever prefers a password or Google. They press a button there each time, since a script could have sent them. We send people back only to a listed origin.
 
@@ -112,7 +112,7 @@ The site sets a few things: colours, font size, corners, language. The messages 
 | Which scripts from elsewhere? | Stripe's, inside the box only. On the site: none from us, or `/sdk/v1.js` if it wants |
 | What must the site's Content-Security-Policy allow? | The instance, in `connect-src` and `frame-src`, and in `script-src` if it loads the SDK from there. Not Stripe |
 | Who may frame the box? | Only the listed origins, by `frame-ancestors`. All other pages of the instance: nobody |
-| Could the visitor pay for somebody else without knowing? | The box names the account it is for |
+| Could the visitor pay for somebody else without knowing? | The box names the account. If a card is kept, it also asks for the visitor's email and compares |
 | Can a hidden box take money with one click? | No. A card has to be typed in, and Apple Pay and Google Pay ask in a window of their own. That is why saved cards are not in it |
 | The bank wants to check (3-D Secure) | It opens inside the box, which grows. If the bank's page does not work in a frame, the person goes on at the hosted page with the same order |
 | Messages between box and page | With the exact origin on both sides, checked both ways, and without personal data |
@@ -207,13 +207,11 @@ The site stays as it is, static or dynamic, and Openmind replaces Mindbody behin
 | Prices and class cards kept by hand | From the snapshot at build time |
 | Next class times and places left | One call from the browser |
 | Sign-in and an account page | Site session, and the instance's account page |
-| Video library, live workshops | Links to the instance's pages at first (M10) |
+| Videos and live classes | Links to the instance's pages at first (M10) |
 | Instagram grid from a feed service | The feed's data, drawn by the site |
 | A/B test of a page | `@openmind/edge` and the hub |
-| Enquiry forms, rental slots | The site's own form, sent to `inquiries`; room rentals |
-| Client emails, instructor statements, tasks | Inside Openmind (M7) |
-| Referrals, guest passes for workshops, class sync to Google Calendar | Inside Openmind in M7. Live workshops keep their present room until M10 |
-| Buffer | The hub |
+| Enquiry forms | The site's own form, sent to `inquiries` |
+| Emails, tasks and other tools beside the site | Inside Openmind, as each milestone brings them |
 
 **Order:** (1) Put `book.` in place while the merchant is in `shadow`, seen by staff only. (2) Schedule and prices side by side on a preview of the site; a script compares each class and price with Mindbody. (3) On the cut-over evening, one switch in the site's settings changes the schedule, the checkout and all links. (4) The switch can be turned back for the site, but after cut-over the bookings live in Openmind. (5) Remove the old code after 30 quiet days. (6) Then feed, tests, video and forms, one at a time.
 

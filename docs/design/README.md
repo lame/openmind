@@ -1,6 +1,6 @@
 # Openmind: design and implementation plan
 
-Status: **accepted by independent review on 2026-12-25, merged at Ryan's request.** Three rounds by separate Fable 5.2 reviewers: round 1 refused it with five gaps, round 2 accepted it, and round 3 accepted the payment change. A fourth review accepted section 18. Smaller findings of rounds 2 to 4 were settled after each round; the last ones were checked by the author, not reviewed again.
+Status: **accepted by independent review on 2026-12-25, merged at Ryan's request.** Three rounds by separate Fable 5.2 reviewers: round 1 refused it with five gaps, round 2 accepted it, and round 3 accepted the payment change. A fourth review accepted section 18. Smaller findings of rounds 2 to 4 were settled after each round; the last ones were checked by the author, not reviewed again. The interface for websites (sections 16 and 19) was judged on 2026-12-26 by two more: the first refused it, the second accepted it, and its smaller findings were settled in the same way.
 
 Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, instructors, payments, statements, messages, video, marketing and the website. It replaces Mindbody or Arketa, and tools such as Buffer beside them. The back end is Rust on Cloudflare. One TypeScript app serves web, iPhone and Android. Everything a person can do, their agent can do through the API and MCP.
 
