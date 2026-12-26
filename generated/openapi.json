@@ -6265,6 +6265,34 @@
         ],
         "type": "object"
       },
+      "CreateSiteKey": {
+        "additionalProperties": false,
+        "description": "For the website's own server, if it has one.",
+        "properties": {
+          "days": {
+            "format": "uint16",
+            "maximum": 400,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Where it is used, such as \"Our server\".",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "days"
+        ],
+        "type": "object"
+      },
       "CreateStudio": {
         "additionalProperties": false,
         "description": "Adds a studio. Only staff see it until it is opened.",
@@ -6962,6 +6990,19 @@
         },
         "required": [
           "session_id"
+        ],
+        "type": "object"
+      },
+      "EndSiteKey": {
+        "additionalProperties": false,
+        "properties": {
+          "site_key_id": {
+            "pattern": "^sik_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_key_id"
         ],
         "type": "object"
       },
@@ -19781,6 +19822,13 @@
           "allows": {
             "$ref": "#/components/schemas/SiteAllows"
           },
+          "keys": {
+            "description": "Of its own server. Those that still work.",
+            "items": {
+              "$ref": "#/components/schemas/SiteKeyInfo"
+            },
+            "type": "array"
+          },
           "name": {
             "type": "string"
           },
@@ -19819,7 +19867,49 @@
           "origins",
           "returns",
           "allows",
+          "keys",
           "version"
+        ],
+        "type": "object"
+      },
+      "SiteKeyInfo": {
+        "properties": {
+          "ends_at": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "site_key_id": {
+            "pattern": "^sik_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_key_id",
+          "name",
+          "ends_at"
+        ],
+        "type": "object"
+      },
+      "SiteKeyMade": {
+        "properties": {
+          "ends_at": {
+            "type": "string"
+          },
+          "key": {
+            "description": "Goes in `Openmind-Site-Key`. It is shown only now.",
+            "type": "string"
+          },
+          "site_key_id": {
+            "pattern": "^sik_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_key_id",
+          "key",
+          "ends_at"
         ],
         "type": "object"
       },
@@ -40565,6 +40655,118 @@
           }
         },
         "summary": "Add a website"
+      }
+    },
+    "/api/v1/sites/keys/create": {
+      "post": {
+        "description": "For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor, whose network address the server passes on, and not the server as one. It is shown once, and must never stand in a page.",
+        "operationId": "create_site_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "days": 365,
+                "name": "Our server",
+                "site_id": "sit_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateSiteKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteKeyMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a key for a website's server"
+      }
+    },
+    "/api/v1/sites/keys/end": {
+      "post": {
+        "description": "The key stops working at once. A server that still sends it is refused, so give it the new one first.",
+        "operationId": "end_site_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "site_key_id": "sik_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndSiteKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End a key of a website's server"
       }
     },
     "/api/v1/sites/remove": {

@@ -90,7 +90,7 @@ The instance's own cookie never counts for a call from another address, not even
 
 Someone with a second factor goes to the instance's page and comes back with a one-use code and PKCE, as a program does in section 15. So does whoever prefers a password or Google. They press a button there each time, since a script could have sent them. We send people back only to a listed origin.
 
-**A site's server** may carry the session itself, in its own `HttpOnly` cookie. That is the safest way, because then the page's scripts never hold a token. Its API key needs the scope `ServeSite`, which opens nothing by itself: it names the site, and lets limits count the visitor and not the one server.
+**A site's server** may carry the session itself, in its own `HttpOnly` cookie. That is the safest way, because then the page's scripts never hold a token. It has a key of its own (`site_keys`), which opens nothing by itself: it names the site, and lets limits count the visitor and not the one server.
 
 ### The payment box
 

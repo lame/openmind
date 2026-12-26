@@ -6640,6 +6640,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/sites/keys/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a key for a website's server
+         * @description For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor, whose network address the server passes on, and not the server as one. It is shown once, and must never stand in a page.
+         */
+        readonly post: operations["create_site_key"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sites/keys/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End a key of a website's server
+         * @description The key stops working at once. A server that still sends it is refused, so give it the new one first.
+         */
+        readonly post: operations["end_site_key"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/sites/remove": {
         readonly parameters: {
             readonly query?: never;
@@ -9696,6 +9736,14 @@ export interface components {
              */
             readonly studio_id: string | null;
         };
+        /** @description For the website's own server, if it has one. */
+        readonly CreateSiteKey: {
+            /** Format: uint16 */
+            readonly days: number;
+            /** @description Where it is used, such as "Our server". */
+            readonly name: string;
+            readonly site_id: string;
+        };
         /** @description Adds a studio. Only staff see it until it is opened. */
         readonly CreateStudio: {
             readonly language: string;
@@ -9898,6 +9946,9 @@ export interface components {
         /** @description Signs another browser or phone out. */
         readonly EndSession: {
             readonly session_id: string;
+        };
+        readonly EndSiteKey: {
+            readonly site_key_id: string;
         };
         /** @description Signs the visitor out on this website. */
         readonly EndSiteSession: Record<string, never>;
@@ -13564,6 +13615,8 @@ export interface components {
         };
         readonly SiteInfo: {
             readonly allows: components["schemas"]["SiteAllows"];
+            /** @description Of its own server. Those that still work. */
+            readonly keys: readonly components["schemas"]["SiteKeyInfo"][];
             readonly name: string;
             readonly origins: readonly components["schemas"]["SiteOrigin"][];
             readonly returns: readonly string[];
@@ -13571,6 +13624,17 @@ export interface components {
             readonly studio_id?: string | null;
             /** Format: uint32 */
             readonly version: number;
+        };
+        readonly SiteKeyInfo: {
+            readonly ends_at: string;
+            readonly name: string;
+            readonly site_key_id: string;
+        };
+        readonly SiteKeyMade: {
+            readonly ends_at: string;
+            /** @description Goes in `Openmind-Site-Key`. It is shown only now. */
+            readonly key: string;
+            readonly site_key_id: string;
         };
         readonly SiteOrigin: {
             /**
@@ -27904,6 +27968,90 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["SiteCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_site_key: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "days": 365,
+                 *       "name": "Our server",
+                 *       "site_id": "sit_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateSiteKey"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SiteKeyMade"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_site_key: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "site_key_id": "sik_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndSiteKey"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

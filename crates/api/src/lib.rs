@@ -17,6 +17,9 @@ use openmind_app::variables::FOR_TEST;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::consent::read_stop_token;
 use openmind_core::keys::token_hash;
+use openmind_core::site_key::read_site_key;
+use openmind_platform::ambient::WorkerClock;
+use openmind_ports::ambient::Clock as _;
 use worker::{Context, Env, Method, Request, Response, Result, event};
 
 /// The name of a company's one object.
@@ -123,8 +126,12 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
         return routes::sign_in_first(origin, false).map(Some);
     }
     let within = if let Some(limit) = limit_for(&request.method(), &path) {
-        let network = request.headers().get("CF-Connecting-IP")?;
-        within(env, limit, network.unwrap_or_default()).await?
+        if let Some((key, visitor)) = server_of(request, env)? {
+            within(env, "SERVER_LIMIT", key).await? && within(env, limit, visitor).await?
+        } else {
+            let network = request.headers().get("CF-Connecting-IP")?;
+            within(env, limit, network.unwrap_or_default()).await?
+        }
     } else if let Some(token) = token {
         within(env, "PROGRAM_LIMIT", token_hash(&token)).await?
     } else {
@@ -135,6 +142,21 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
     } else {
         routes::problem(ProblemCode::TooManyRequests).map(Some)
     }
+}
+
+/// The key of a website's own server, and whom to count: the visitor it names, apart from everyone
+/// who asks us directly. A key that was ended is refused later, by the one object.
+fn server_of(request: &Request, env: &Env) -> Result<Option<(String, String)>> {
+    let key = caller::site_key(request)?;
+    let known = settings::root(env)
+        .zip(key)
+        .and_then(|(root, key)| read_site_key(&root, &key, WorkerClock.now()));
+    let visitor = caller::visitor(request)?;
+    Ok(known.zip(visitor).map(|(facts, visitor)| {
+        let key = facts.id.to_string();
+        let whose = format!("{key} {visitor}");
+        (key, whose)
+    }))
 }
 
 /// Each new tab on a website asks this once, and there is nothing to guess.

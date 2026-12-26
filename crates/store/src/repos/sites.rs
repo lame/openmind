@@ -1,13 +1,14 @@
 //! The studio's own websites.
 
 use jiff::Timestamp;
-use openmind_core::id::{Id, Order, Site};
+use openmind_core::id::{Id, Order, Site, SiteKey};
+use openmind_core::site_key::KeyFacts;
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::Saved;
-use openmind_ports::repos::sites::{OrderFrom, SiteRepo, SiteRow};
+use openmind_ports::repos::sites::{OrderFrom, SiteKeyRow, SiteRepo, SiteRow};
 
 use super::SqlRepos;
-use crate::columns::{as_json, at, first, json, maybe_parsed, number, parsed, saved};
+use crate::columns::{as_json, at, first, json, maybe_parsed, number, parsed, saved, time};
 
 fn site(row: &dyn Row) -> Result<SiteRow, DbFault> {
     Ok(SiteRow {
@@ -22,6 +23,48 @@ fn site(row: &dyn Row) -> Result<SiteRow, DbFault> {
 }
 
 impl<S: Sql> SiteRepo for SqlRepos<'_, S> {
+    fn site_keys(&self, now: Timestamp) -> Result<Vec<SiteKeyRow>, DbFault> {
+        self.0.rows(
+            "SELECT k.* FROM site_keys AS k JOIN sites AS s USING (site_id)
+             WHERE k.ended_at IS NULL AND k.expires_at > ? AND s.removed_at IS NULL
+             ORDER BY k.site_key_id",
+            &[at(now)],
+            |row| {
+                Ok(SiteKeyRow {
+                    facts: KeyFacts {
+                        id: parsed(row, "site_key_id")?,
+                        site: parsed(row, "site_id")?,
+                        ends_at: time(row, "expires_at")?,
+                    },
+                    name: row.text("name")?,
+                })
+            },
+        )
+    }
+
+    fn add_site_key(&self, key: &SiteKeyRow, when: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO site_keys (site_key_id, site_id, name, created_at, expires_at)
+             VALUES (?, ?, ?, ?, ?)",
+            &[
+                key.facts.id.as_str().into(),
+                key.facts.site.as_str().into(),
+                key.name.as_str().into(),
+                at(when),
+                at(key.facts.ends_at),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn end_site_key(&self, key: &Id<SiteKey>, when: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE site_keys SET ended_at = ? WHERE site_key_id = ? AND ended_at IS NULL",
+            &[at(when), key.as_str().into()],
+        )?;
+        Ok(())
+    }
+
     fn list(&self) -> Result<Vec<SiteRow>, DbFault> {
         self.0.rows(
             "SELECT * FROM sites WHERE removed_at IS NULL ORDER BY site_id",

@@ -1,5 +1,7 @@
 //! How a request says who it is from, and how a browser is told to remember it.
 
+use std::net::IpAddr;
+
 use openmind_app::action::{AtBox, SessionChange};
 use openmind_app::sign_in::on_site;
 use openmind_core::id::{Id, Site};
@@ -73,6 +75,17 @@ pub fn read(request: &Request) -> Result<Brought> {
 }
 
 const CARD_SECRET: &str = "Openmind-Card-Secret";
+
+/// The key that the server of a website sends along.
+pub fn site_key(request: &Request) -> Result<Option<String>> {
+    request.headers().get("Openmind-Site-Key")
+}
+
+/// For whom the server of a website asks. Without a good key, nobody may say so.
+pub fn visitor(request: &Request) -> Result<Option<IpAddr>> {
+    let said = request.headers().get("Openmind-Visitor")?;
+    Ok(said.and_then(|said| said.trim().parse().ok()))
+}
 
 /// What our payment box brings. It counts only from our own page, and only at the actions of the
 /// box, which take nothing else.

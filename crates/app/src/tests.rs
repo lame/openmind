@@ -532,6 +532,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("hide_feed_post", ProblemCode::NotFound),
     ("change_site", ProblemCode::NotFound),
     ("remove_site", ProblemCode::NotFound),
+    ("create_site_key", ProblemCode::NotFound),
+    ("end_site_key", ProblemCode::NotFound),
     ("remove_feed", ProblemCode::NotFound),
     ("show_feed", ProblemCode::NotFound),
     ("change_experiment", ProblemCode::NotFound),

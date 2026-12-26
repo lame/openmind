@@ -49,6 +49,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `change_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `remove_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `create_site_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `end_site_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `list_team` | Reads | `Can(RolesEdit, Company)` | only a person | OwnPages |
 | `list_roles` | Reads | `Can(RolesEdit, Company)` | only a person | OwnPages |
 | `create_role` | Access | `Strong(Can(RolesEdit, Company))` | only a person | OwnPages |

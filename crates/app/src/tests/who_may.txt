@@ -449,6 +449,8 @@ agents: never
   create_site
   change_site *
   remove_site *
+  create_site_key *
+  end_site_key *
   create_role
   change_role *
   archive_role *

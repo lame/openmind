@@ -22,6 +22,7 @@ use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
 use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
+use openmind_app::sites::serves;
 use openmind_app::variables;
 use openmind_contract::problem::ProblemCode;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
@@ -423,6 +424,18 @@ fn who_asks(
     (now, origin): (Timestamp, &str),
     secrets: &Secrets,
 ) -> Result<std::result::Result<Caller, ProblemCode>> {
+    if let Some(key) = caller::site_key(request)? {
+        let page = request.headers().get("Origin")?;
+        let asked = (key.as_str(), page.as_deref());
+        match serves(store, asked, &secrets.root, now) {
+            Ok(true) => {}
+            Ok(false) => return Ok(Err(ProblemCode::OriginNotListed)),
+            Err(fault) => {
+                worker::console_error!("site key: {fault}");
+                return Ok(Err(ProblemCode::Unavailable));
+            }
+        }
+    }
     let from = caller::page(request)?;
     let who = match &from {
         // A program says for itself who it is, wherever it runs.

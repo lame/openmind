@@ -1859,6 +1859,17 @@ CREATE TABLE sites (
   version INTEGER NOT NULL
 ) STRICT;
 
+-- Of a website's own server. Each says by itself which site it is for and when it ends, so the key is
+-- not kept. It opens nothing: it lets limits count the visitors behind that server.
+CREATE TABLE site_keys (
+  site_key_id TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL REFERENCES sites,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  ended_at INTEGER
+) STRICT;
+
 -- What only a site hosted by us has.
 CREATE TABLE hosted_sites (
   site_id TEXT PRIMARY KEY REFERENCES sites,

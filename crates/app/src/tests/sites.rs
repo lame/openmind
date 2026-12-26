@@ -1,7 +1,9 @@
 //! The studio's own websites.
 
+use jiff::SignedDuration;
 use openmind_contract::sites::{
-    ChangeSite, CreateSite, RemoveSite, SiteAllows, SiteCreated, SiteInfo, Sites,
+    ChangeSite, CreateSite, CreateSiteKey, EndSiteKey, RemoveSite, SiteAllows, SiteCreated,
+    SiteInfo, SiteKeyMade, Sites,
 };
 use openmind_core::id::Site;
 
@@ -9,7 +11,7 @@ use super::office::{ANA, Office, wrong};
 use super::second_factor::read;
 use super::*;
 use crate::action::CalledFrom;
-use crate::sites::ListSites;
+use crate::sites::{ListSites, serves};
 
 /// The border of docs/design/19-site-interface.md, "What a site may call". Whoever moves it changes
 /// the file, and so the change is seen.
@@ -160,4 +162,67 @@ fn a_website_of_one_studio_names_a_studio_that_is_there() {
     assert!(office.act(ANA, &of(1)).is_ok());
     assert_eq!(listed(&office, ANA)[0].studio_id, Some(id(1)));
     assert_eq!(code(office.act(ANA, &of(99))), Some(ProblemCode::NotFound));
+}
+
+fn makes_a_key(office: &Office, site: &Id<Site>) -> Outcome {
+    let make = CreateSiteKey {
+        site_id: site.clone(),
+        ..CreateSiteKey::example()
+    };
+    office.act(ANA, &make)
+}
+
+fn is_server(office: &Office, key: &str, origin: Option<&str>, days: i64) -> bool {
+    let studio = &office.studio;
+    let days = SignedDuration::from_hours(days.saturating_mul(24));
+    let now = openmind_core::sign_in::after(office.now, days);
+    serves(&studio.store, (key, origin), &studio.secrets.root, now).unwrap()
+}
+
+#[test]
+fn the_key_of_a_server_counts_for_its_own_website_until_it_ends() {
+    let office = Office::open();
+    let ours = Some("https://www.example.com");
+    let website = add(&office, &site(&["https://www.example.com"]));
+    add(&office, &site(&["https://other.example.com"]));
+    let made: SiteKeyMade = read(makes_a_key(&office, &website));
+    let key = made.key.0.reveal();
+    let other = Some("https://other.example.com");
+    for (key, origin, days, counts) in [
+        (key, ours, 0, true),
+        (key, ours, 364, true),
+        (key, ours, 365, false),
+        // Not for another website, nor without saying for which address.
+        (key, other, 0, false),
+        (key, None, 0, false),
+        ("osk.made-up", ours, 0, false),
+    ] {
+        let is_ours = is_server(&office, key, origin, days);
+        assert_eq!(is_ours, counts, "{origin:?} {days}");
+    }
+
+    let shown = listed(&office, ANA).remove(0).keys;
+    assert_eq!(shown[0].site_key_id, made.site_key_id);
+    let end = EndSiteKey {
+        site_key_id: made.site_key_id.clone(),
+    };
+    assert!(office.act(ANA, &end).is_ok());
+    assert!(!is_server(&office, key, ours, 0));
+    assert_eq!(listed(&office, ANA)[0].keys, []);
+}
+
+#[test]
+fn a_website_has_five_keys_at_most_and_none_once_it_is_removed() {
+    let office = Office::open();
+    let ours = Some("https://www.example.com");
+    let website = add(&office, &site(&["https://www.example.com"]));
+    let made: SiteKeyMade = read(makes_a_key(&office, &website));
+    for _ in 1..5 {
+        assert!(makes_a_key(&office, &website).is_ok());
+    }
+    let sixth = makes_a_key(&office, &website);
+    assert_eq!(code(sixth), Some(ProblemCode::WrongMoment));
+    let gone = RemoveSite { site_id: website };
+    assert!(office.act(ANA, &gone).is_ok());
+    assert!(!is_server(&office, made.key.0.reveal(), ours, 0));
 }

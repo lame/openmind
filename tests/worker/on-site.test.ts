@@ -219,3 +219,33 @@ it('turns a flag off for a service that calls its address, and not for one that 
   const guessed = await server.fetch('/t/guessed', { method: 'POST' });
   expect(guessed.status).toBe(404);
 });
+
+it("counts the visitors behind a website's own server, each for themselves", async () => {
+  const wanted = { site_id: siteId, name: 'Our server', days: 30 };
+  const made = await owner.post('/api/v1/sites/keys/create', wanted);
+  const key = { 'Openmind-Site-Key': textAt(made, 'key') };
+  const asks = async (visitor: string, more: Record<string, string> = key) => {
+    const from = { ...more, 'Openmind-Visitor': visitor };
+    // No such code, so each call is a guess.
+    const typed = {
+      type: 'code',
+      challenge_id: 'cha_00000000010000000000000000',
+      code: '00000000',
+    };
+    const { status } = await call(WEBSITE, `${session}/finish`, typed, from);
+    return status;
+  };
+  const many = [];
+  for (let guess = 0; guess < 31; guess += 1) {
+    many.push(await asks('192.0.2.7'));
+  }
+  expect([many[0], many.at(-1)]).toEqual([422, 429]);
+  // The next visitor of the same server is not slowed down by that.
+  expect(await asks('2001:db8::7')).toBe(422);
+  // A key of somebody else is refused, and so is a good one at another address.
+  expect(await asks('192.0.2.8', { 'Openmind-Site-Key': 'osk.made-up' })).toBe(403);
+  const elsewhere = await call(ELSEWHERE, '/api/v1/schedule', undefined, key);
+  expect(await elsewhere.json()).toMatchObject({ code: 'origin_not_listed' });
+  await owner.post('/api/v1/sites/keys/end', { site_key_id: textAt(made, 'site_key_id') });
+  expect(await asks('192.0.2.9')).toBe(403);
+});
