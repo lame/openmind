@@ -1,0 +1,297 @@
+//! Reads the files of a round, some rows at a time.
+
+use std::collections::BTreeSet;
+
+use openmind_core::id::{Id, StoredFile};
+use openmind_core::import::columns::{Columns, Field, fields_of};
+use openmind_core::import::csv::{Rest, Rows, rows};
+use openmind_core::import::plan::{Head, Layout, Step};
+use openmind_core::import::record::Record;
+use openmind_core::import::translate::{Reading, Translated, translate};
+use openmind_core::import::{ImportPart, Trouble, TroubleKind, Verdict};
+use openmind_ports::database::DbFault;
+use openmind_ports::files::Files;
+use openmind_ports::repos::imports::{Again, ImportFileRow, ImportRow, KeptRow, Outside, ReadRow};
+use openmind_ports::repos::{Repos, Store};
+
+use super::files::parts;
+use super::job::{Went, change, in_step};
+use super::round::Round;
+use crate::action::Ask;
+
+/// More than the longest rows of a step, and no more than two parts of a file in memory.
+const PIECE: u64 = 512 * 1024;
+const ROWS_AT_ONCE: usize = 200;
+/// They are only kept, so more fit in a step.
+const PAST_AT_ONCE: usize = 1_000;
+/// Rows that say the same, such as two passes bought on one day.
+const MOST_ALIKE: u32 = 200;
+
+/// A file that was read as far as it goes, and what is next.
+struct Piece {
+    file: ImportFileRow,
+    head: Head,
+    layout: Layout,
+    rows: Rows,
+    /// Where the next piece begins.
+    next: u64,
+}
+
+impl Piece {
+    fn is_last(&self) -> bool {
+        self.next >= u64::from(self.file.bytes)
+    }
+}
+
+/// `None`: nobody can read it. It says so, and a person takes the file away.
+async fn piece(
+    (file, at): (ImportFileRow, u64),
+    files: &dyn Files,
+) -> Result<Option<Piece>, DbFault> {
+    let (Some(head), Some(layout)) = (file.head.clone(), file.layout.clone()) else {
+        return Ok(None);
+    };
+    let until = at.saturating_add(PIECE);
+    let read = parts(&file)?.read(files, at..until).await;
+    let bytes = read.map_err(|_| DbFault::Unavailable)?;
+    let rest = if until < u64::from(file.bytes) {
+        Rest::Follows
+    } else {
+        Rest::None
+    };
+    let most = if layout.part.is_history() {
+        PAST_AT_ONCE
+    } else {
+        ROWS_AT_ONCE
+    };
+    let Ok(rows) = rows(&bytes, head.separator, most, rest) else {
+        return Ok(None);
+    };
+    let used = u64::try_from(rows.used).unwrap_or(u64::MAX);
+    if used == 0 && !bytes.is_empty() {
+        return Ok(None);
+    }
+    let next = if bytes.is_empty() {
+        u64::from(file.bytes)
+    } else {
+        at.saturating_add(used)
+    };
+    Ok(Some(Piece {
+        file,
+        head,
+        layout,
+        rows,
+        next,
+    }))
+}
+
+/// Reads the next rows of a file.
+pub(super) async fn read(
+    (store, files): (&dyn Store, &dyn Files),
+    import: &ImportRow,
+    (file, at): (&Id<StoredFile>, u64),
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let row = change(store, |repos| repos.imports().file(file))?;
+    let row = row.ok_or(DbFault::Corrupt {
+        column: "step_json",
+    })?;
+    let piece = piece((row, at), files).await?;
+    in_step((store, import), ask, |repos| match &piece {
+        Some(piece) => keep(piece, import, repos, ask),
+        None => stop(import, repos),
+    })
+}
+
+/// The files of this round count as not read, so all of them are read again with the next one.
+fn stop(import: &ImportRow, repos: &dyn Repos) -> Result<Went, DbFault> {
+    for file in repos.imports().files(&import.id)? {
+        if file.read_in == Some(import.round) {
+            let file = ImportFileRow {
+                read_in: None,
+                rows_read: 0,
+                ..file
+            };
+            repos.imports().put_file(&file)?;
+        }
+    }
+    Ok(Went::from(ImportRow {
+        step: None,
+        fault: Some("unreadable_file".to_owned()),
+        ..import.clone()
+    }))
+}
+
+fn keep(
+    piece: &Piece,
+    import: &ImportRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Went, DbFault> {
+    let round = Round::new(import, repos, ask)?;
+    let reading = Reading {
+        part: piece.layout.part,
+        columns: &piece.layout.columns,
+        writing: &piece.layout.writing,
+        zone: &round.studio.time_zone,
+        today: round.today,
+    };
+    let mut count = 0_u32;
+    for cells in &piece.rows.rows {
+        if let Some(mut row) = translate(cells, reading) {
+            if reading.part == ImportPart::People && import.round > 1 {
+                add_said_before(&mut row.record, &piece.layout.columns, &round)?;
+            }
+            keep_row(reading.part, row, &round)?;
+            count = count.saturating_add(1);
+        }
+    }
+    let rows_before = if piece.head.starts == piece.next {
+        0
+    } else {
+        piece.file.rows_read
+    };
+    repos.imports().put_file(&ImportFileRow {
+        rows_read: rows_before.saturating_add(count),
+        read_in: piece.is_last().then_some(import.round),
+        ..piece.file.clone()
+    })?;
+    let step = if piece.is_last() {
+        after_file(import, repos)?
+    } else {
+        Step::Read {
+            file: piece.file.id.clone(),
+            at: piece.next,
+        }
+    };
+    Ok(Went::from(ImportRow {
+        step: Some(step),
+        ..import.clone()
+    }))
+}
+
+/// What a file about clients has no column for, it does not say. So what an earlier one said about
+/// that still counts, and an empty cell takes it away.
+fn add_said_before(
+    record: &mut Record,
+    columns: &Columns,
+    round: &Round<'_>,
+) -> Result<(), DbFault> {
+    let (part, id) = (ImportPart::People, record.outside_id(ImportPart::People));
+    let imports = round.repos.imports();
+    let before = imports.find(&round.import.id, part, Outside::Id(&id))?;
+    let Some(before) = before.into_iter().next() else {
+        return Ok(());
+    };
+    for (field, _) in fields_of(part).iter().copied() {
+        // The whole name makes the two others, or is not there because of them.
+        let is_name = matches!(
+            field,
+            Field::GivenName | Field::FamilyName | Field::FullName
+        );
+        if is_name || columns.contains_key(&field) {
+            continue;
+        }
+        if let Some(value) = before.record.text(field) {
+            record.set(field, value.to_owned());
+        }
+    }
+    Ok(())
+}
+
+fn after_file(import: &ImportRow, repos: &dyn Repos) -> Result<Step, DbFault> {
+    let mut files = repos.imports().files(&import.id)?.into_iter();
+    let next = files.find(|file| file.read_in.is_none());
+    Ok(next.map_or(Step::Sweep, |file| Step::Read {
+        at: file.head.map_or(0, |head| head.starts),
+        file: file.id,
+    }))
+}
+
+/// Whether two rows that say the same are two things, such as two passes or two sales of one day,
+/// and not one that the report has twice.
+fn can_be_two(part: ImportPart, id: &str) -> bool {
+    part == ImportPart::PastSales || (part == ImportPart::Passes && id.starts_with('~'))
+}
+
+fn keep_row(part: ImportPart, row: Translated, round: &Round<'_>) -> Result<(), DbFault> {
+    let is_usable = row.is_usable();
+    let Translated { record, troubles } = row;
+    let mut new = ReadRow {
+        part,
+        outside_id: record.outside_id(part),
+        other_name: record.other_name(part),
+        who: record.who(part).map(str::to_owned),
+        hash: record.hash(),
+        sort: record.sort(part),
+        record,
+        troubles,
+        // Others find out more later, but this one is lost for what it says itself.
+        verdict: if is_usable {
+            Verdict::Unchecked
+        } else {
+            Verdict::Problem
+        },
+    };
+    let imports = round.repos.imports();
+    let import = round.import;
+    let first = new.outside_id.clone();
+    for number in 2..MOST_ALIKE {
+        let KeptRow::Twice { same } = imports.keep(&import.id, &new, import.round)? else {
+            return Ok(());
+        };
+        if !can_be_two(part, &first) {
+            return if same {
+                Ok(())
+            } else {
+                not_the_same(&new, round)
+            };
+        }
+        new.outside_id = format!("{first}#{number}");
+    }
+    // So many of one kind are a mistake in the report. A person looks at it.
+    new.outside_id = first;
+    not_the_same(&new, round)
+}
+
+/// The row that came first says that there is another.
+fn not_the_same(row: &ReadRow, round: &Round<'_>) -> Result<(), DbFault> {
+    let imports = round.repos.imports();
+    let id = Outside::Id(&row.outside_id);
+    for mut first in imports.find(&round.import.id, row.part, id)? {
+        let trouble = Trouble::of(TroubleKind::Repeated, Record::name_field(row.part));
+        if !first.troubles.contains(&trouble) {
+            first.troubles.push(trouble);
+        }
+        first.verdict = Verdict::Problem;
+        imports.mark(&round.import.id, &first)?;
+    }
+    Ok(())
+}
+
+/// What is not in the files any more is gone. People and what is past stay.
+pub(super) fn sweep(round: &Round<'_>) -> Result<Step, DbFault> {
+    let (import, imports) = (round.import, round.repos.imports());
+    let files = imports.files(&import.id)?;
+    let part_of = |file: &ImportFileRow| file.layout.as_ref().map(|layout| layout.part);
+    let is_new = |file: &&ImportFileRow| file.read_in == Some(import.round);
+    let new: BTreeSet<ImportPart> = files.iter().filter(is_new).filter_map(part_of).collect();
+    for part in new.into_iter().filter(|part| !part.is_history()) {
+        if part != ImportPart::People {
+            imports.sweep(&import.id, part, import.round)?;
+        }
+        // Nobody needs the files that these replaced.
+        let is_old = |file: &&ImportFileRow| part_of(file) == Some(part) && !is_new(file);
+        for file in files.iter().filter(is_old) {
+            super::files::remove(file, round.repos, round.ask)?;
+        }
+    }
+    // What could not come over before may do so now, because of another file.
+    for part in ImportPart::ALL {
+        // A client or a visit of long ago stays what it is, and there may be millions.
+        let is_settled = part == ImportPart::People || part.is_history();
+        let how = if is_settled { Again::Open } else { Again::All };
+        imports.uncheck(&import.id, part, how)?;
+    }
+    Ok(Step::Check)
+}

@@ -42,6 +42,7 @@ export interface BytePaths {
   '/api/v1/marketing/media/small': Schemas['MediaInfo'];
   '/api/v1/marketing/media/clips/part': Schemas['Done'];
   '/api/v1/marketing/media/clips/finish': Schemas['MediaInfo'];
+  '/api/v1/imports/files/part': Schemas['Done'];
 }
 
 export interface Api {
