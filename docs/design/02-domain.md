@@ -6,7 +6,7 @@ All of this is in `crates/core`, except where a line says otherwise. Every rule 
 
 ```rust
 /// Made only by `Id::parse` and by the IdSource port. `Id<Person>` and `Id<Session>` cannot be mixed up.
-pub struct Id<K: Kind>(CompactString, PhantomData<K>);
+pub struct Id<K: Kind>(String, PhantomData<K>);   // "per_" and 26 letters that sort by time
 pub trait Kind { const PREFIX: &'static str; }      // "per", "ses", "bkg", ...
 
 pub struct Cents(i64);            // private field; checked add, subtract, negate; bounded to ±2^53 - 1
@@ -14,7 +14,7 @@ pub struct Currency([u8; 3]);
 pub struct Money { pub amount: Cents, pub currency: Currency }
 pub struct Bps(u16);              // 0..=10_000; Cents::share(Bps, Rounding::HalfUp)
 pub struct Zone(TimeZone);        // parsed IANA name
-pub struct LocalSlot { pub day: Date, pub time: Time, pub zone: Zone } // -> Result<Timestamp, ClockChange>
+pub struct LocalSlot { pub day: Date, pub time: Time, pub zone: Zone } // .instant() -> Result<Timestamp, ClockChange>
 pub struct Email(String);         // normalised; Debug prints "Email(..)"
 pub struct Phone(String);         // E.164; same Debug rule
 pub struct Secret(Zeroizing<String>); // no Serialize, no Display

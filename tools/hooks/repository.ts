@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -14,7 +22,11 @@ export class Copy {
 
   constructor() {
     const listed = execFileSync('git', ['ls-files', '-z', '-co', '--exclude-standard']);
-    for (const path of listed.toString().split('\0').filter(Boolean)) {
+    // A file that was deleted, but not yet staged as deleted, is still listed.
+    for (const path of listed
+      .toString()
+      .split('\0')
+      .filter((name) => name && existsSync(name))) {
       cpSync(path, join(this.folder, path));
     }
     symlinkSync(resolve('node_modules'), join(this.folder, 'node_modules'));

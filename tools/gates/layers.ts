@@ -1,0 +1,85 @@
+/** The parts of `cargo metadata` this gate reads. */
+export interface Package {
+  readonly name: string;
+  readonly dependencies: readonly { readonly name: string; readonly kind: string | null }[];
+}
+
+const OURS = 'openmind-';
+
+/** What each crate may use of ours: docs/design/01-architecture.md, "Code layout". */
+const MAY_USE: Readonly<Record<string, readonly string[]>> = {
+  core: [],
+  contract: ['core'],
+  ports: ['core', 'contract'],
+  store: ['core', 'contract', 'ports'],
+  adapters: ['core', 'contract', 'ports'],
+  import: ['core', 'contract', 'ports'],
+  app: ['core', 'contract', 'ports'],
+  sites: ['core'],
+  testkit: ['core', 'contract', 'ports'],
+  api: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites'],
+  cloud: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites'],
+  complexity: [],
+};
+
+/** Outside crates that tie code to one place, and who may name them. */
+const ONLY_IN: Readonly<Record<string, readonly string[]>> = {
+  worker: ['api', 'cloud'],
+  'worker-macros': ['api', 'cloud'],
+  rusqlite: ['testkit'],
+};
+
+const short = (name: string) => name.slice(OURS.length);
+
+function wrongUse(crate: string, dependency: Package['dependencies'][number]): string[] {
+  const { name, kind } = dependency;
+  if (!name.startsWith(OURS)) {
+    const only = ONLY_IN[name];
+    return only === undefined || only.includes(crate) ? [] : [`${crate} may not use ${name}`];
+  }
+  const used = short(name);
+  // Tests may use the fakes, and nothing else that the code itself may not.
+  const allowed = (kind === 'dev' && used === 'testkit') || MAY_USE[crate]?.includes(used) === true;
+  return allowed ? [] : [`${crate} may not use ${used}`];
+}
+
+/** Each use of a crate that crosses a border of the design. */
+export function crossings(packages: readonly Package[]): string[] {
+  return packages.flatMap(({ name, dependencies }) => {
+    const crate = short(name);
+    return MAY_USE[crate] === undefined
+      ? [`${name} has no row in tools/gates/layers.ts`]
+      : dependencies.flatMap((dependency) => wrongUse(crate, dependency));
+  });
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isDependency(value: unknown): value is Package['dependencies'][number] {
+  return (
+    isRecord(value) &&
+    typeof value['name'] === 'string' &&
+    (value['kind'] === null || typeof value['kind'] === 'string')
+  );
+}
+
+function isPackage(value: unknown): value is Package {
+  return (
+    isRecord(value) &&
+    typeof value['name'] === 'string' &&
+    Array.isArray(value['dependencies']) &&
+    value['dependencies'].every(isDependency)
+  );
+}
+
+/** Reads the answer of `cargo metadata`, and refuses one of another shape. */
+export function readPackages(json: string): readonly Package[] {
+  const metadata: unknown = JSON.parse(json);
+  const packages = isRecord(metadata) ? metadata['packages'] : undefined;
+  if (!Array.isArray(packages) || packages.length === 0 || !packages.every(isPackage)) {
+    throw new Error('cargo metadata gave an answer of another shape');
+  }
+  return packages;
+}
