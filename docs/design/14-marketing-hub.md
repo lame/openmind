@@ -194,11 +194,13 @@ When a link leads to a page of the instance, the browser keeps the tags in that 
 **Bringing a friend** (`core::referral`). A merchant says what a friend gets off the first sale and what credit the client gets (`referral_offers`), and can turn it off.
 
 - Every client who asks has one code of eight letters and digits (`referral_codes`), the same at every merchant, and a link that fills it in. It is typed where a discount code is, on the web and at the desk.
-- **A friend is new.** They never bought anything or came, here or in the system before (the rule of prices for new clients). They do not share an address with the client, and neither looks after the other as a guardian. While they pay for one sale with such a code, they cannot begin another.
+- **A friend is new.** They never bought anything or came, here or in the system before (the rule of prices for new clients). They share no email address and no family with the client: neither looks after the other, and they look after nobody together. All this holds for whoever they buy for, too. It is asked when the sale starts and again when it is paid. While they pay for one sale with such a code, they cannot begin another.
+- **A sale where the code takes nothing off** is refused with the code, such as a free first class or a gift card. So a friend whose first visit is free, without the code, brings the client nothing.
 - **The credit comes once the friend has come:** a day after the end of the first visit after the sale, also if someone they bought for came. By then staff have put right who was there. The job `RewardFriends` gives it. It is a cost in the books, and the client reads the reason.
-- If all the money went back before that, there is no credit. If it goes back later, the credit stays, and staff can take it back by hand.
+- If all the money went back before that, there is no credit. If it goes back later, the credit stays. The page of the sale tells staff who brought the buyer, so they can take the credit back by hand. If a refund to a card fails after all, the client waits for the credit again.
+- A client who is archived gets nothing until someone brings them back, and their code does not work.
 - The amount is what was promised when the friend bought, also if the offer changed or ended since.
-- The client sees how many friends bought and came, and never who, because that would say who goes to the studio.
+- The client sees how many friends bought and came, and never who. Whoever gave the code to one person only can still tell from the number.
 
 `GET /marketing/referrals` says what came of it, for the studios where someone does marketing. Such a sale has no plan of its own. If the friend came by a link of a plan too, it counts for that plan.
 

@@ -80,7 +80,7 @@ pub struct MyReferral {
     pub currency: String,
     /// Nothing while the offer is off.
     pub offer: Option<ReferralPromise>,
-    /// How many friends have bought something and not come yet. It never says who.
+    /// For how many friends who bought something the reward is still to come. It never says who.
     pub waiting: u32,
     /// For how many the caller got credit.
     pub rewarded: u32,

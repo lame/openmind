@@ -181,6 +181,106 @@ fn a_family_brings_nobody_of_its_own() {
 }
 
 #[test]
+fn parents_of_one_child_bring_nobody_of_each_other() {
+    let friends = Friends::open();
+    friends.till.office.studio.script(
+        "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at, version)
+         VALUES ('per_00000000080000000000000000', 'Kit', 'Lee', 'active', 0, 0, 1);
+         INSERT INTO guardianships VALUES
+           ('per_00000000030000000000000000', 'per_00000000080000000000000000', 1, 1),
+           ('per_00000000020000000000000000', 'per_00000000080000000000000000', 1, 1)",
+    );
+    assert_eq!(friends.refused(BO), Some(ProblemCode::OnlyNewClients));
+}
+
+#[test]
+fn nobody_brings_themselves_by_having_someone_new_pay() {
+    let friends = Friends::open();
+    let mut wanted = friends.wants(Some(BO));
+    wanted.lines[0].for_person_id = Some(id(CY));
+    assert_eq!(
+        code(friends.till.office.act(ANA, &wanted)),
+        Some(ProblemCode::OnlyNewClients)
+    );
+    // Someone who has been here is no friend either, whoever pays.
+    let other = StartSale {
+        buyer_id: Some(id(ANA)),
+        ..cart(vec![SaleLine {
+            for_person_id: Some(id(ANA)),
+            ..line(&friends.till.pack, 1)
+        }])
+    };
+    let order = friends.till.starts(&other);
+    let paid = friends
+        .till
+        .pays(&order.order_id, vec![cash(order.total.get())]);
+    assert!(paid.is_ok());
+    wanted.lines[0].for_person_id = Some(id(ANA));
+    assert_eq!(
+        code(friends.till.office.act(ANA, &wanted)),
+        Some(ProblemCode::OnlyNewClients)
+    );
+}
+
+#[test]
+fn the_first_sale_is_still_the_first_when_it_is_paid() {
+    let friends = Friends::open();
+    let with_code = friends.till.starts(&friends.wants(Some(BO)));
+    let full = StartSale {
+        discount: None,
+        ..friends.wants(Some(BO))
+    };
+    let full = friends.till.starts(&full);
+    let paid = friends
+        .till
+        .pays(&full.order_id, vec![cash(full.total.get())]);
+    assert!(paid.is_ok());
+    let late = friends.till.pays(&with_code.order_id, vec![cash(9_900)]);
+    assert_eq!(code(late), Some(ProblemCode::ChangedMeanwhile));
+}
+
+#[test]
+fn a_code_that_takes_nothing_off_is_kept_for_another_sale() {
+    let friends = Friends::open();
+    friends
+        .till
+        .office
+        .studio
+        .script("UPDATE prices SET amount_cents = 0");
+    assert_eq!(friends.refused(BO), Some(ProblemCode::CodeGivesNothing));
+    friends
+        .till
+        .office
+        .studio
+        .script("UPDATE prices SET amount_cents = 10000");
+    friends.sells();
+}
+
+#[test]
+fn an_archived_client_waits_and_brings_nobody() {
+    let mut friends = Friends::open();
+    let order = friends.sells();
+    friends.comes();
+    friends.till.office.studio.script(
+        "UPDATE people SET state = 'archived' WHERE person_id = 'per_00000000030000000000000000'",
+    );
+    friends.days_go_by(3);
+    assert_eq!(friends.refused(ANA), Some(ProblemCode::DiscountOver));
+    friends.till.office.studio.script(
+        "UPDATE people SET state = 'active' WHERE person_id = 'per_00000000030000000000000000'",
+    );
+    assert_eq!(friends.brought(), (1, 0, 0));
+    friends.days_go_by(1);
+    assert_eq!(friends.brought(), (0, 1, 2_000));
+    // Staff can find out for whom the credit was, and Bo is not told.
+    let asked = format!("order_id={}", order.order_id);
+    let seen: OrderInfo = read(friends.till.office.ask::<GetOrder>(ANA, pairs(&asked)));
+    assert_eq!(seen.brought_by.map(|by| by.person_id), Some(id(CY)));
+    let own: Orders = read(friends.till.office.look::<ListMyOrders>(BO));
+    assert_eq!(own.items[0].brought_by, None);
+}
+
+#[test]
 fn an_offer_that_is_off_keeps_what_was_promised() {
     let mut friends = Friends::open();
     friends.sells();

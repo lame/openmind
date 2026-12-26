@@ -52,15 +52,43 @@ pub struct Friend {
     reward: Cents,
 }
 
-/// Whether they are the same person to us, or share a mailbox or a family.
+/// Whom they look after, and who looks after them.
+fn family(person: &Id<Person>, repos: &dyn Repos) -> Result<Vec<Id<Person>>, DbFault> {
+    let guardians = repos.directory().guardians(person)?.into_iter();
+    let dependents = repos.directory().dependents(person)?.into_iter();
+    let guardians = guardians.map(|row| row.guardian);
+    Ok(guardians
+        .chain(dependents.map(|row| row.dependent))
+        .collect())
+}
+
+/// Whether they are the same person to us, or share an address or a family. Two parents of one child
+/// do, and so do two children of one parent.
 fn are_close(one: &Id<Person>, other: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
-    let is_family = |family: Vec<openmind_ports::repos::directory::GuardianRow>| {
-        let mut family = family.into_iter();
-        family.any(|row| row.guardian == *one || row.dependent == *one)
+    if one == other || repos.referrals().share_address(one, other)? {
+        return Ok(true);
+    }
+    let (near, far) = (family(one, repos)?, family(other, repos)?);
+    Ok(near.contains(other) || near.iter().any(|person| far.contains(person)))
+}
+
+/// What there is to know about everyone who gets something from the sale. If one of them is no new
+/// client, the sale brings no new client either.
+fn facts(
+    referrer: &Id<Person>,
+    buyer: &Id<Person>,
+    others: &[&Id<Person>],
+    repos: &dyn Repos,
+) -> Result<FriendFacts, DbFault> {
+    let mut facts = FriendFacts {
+        has_begun: repos.referrals().has_begun(buyer)?,
+        ..FriendFacts::default()
     };
-    Ok(repos.consents().same_mailbox(other)?.contains(one)
-        || is_family(repos.directory().guardians(other)?)
-        || is_family(repos.directory().dependents(other)?))
+    for person in others.iter().copied().chain([buyer]) {
+        facts.is_close |= are_close(referrer, person, repos)?;
+        facts.is_known |= repos.orders().is_known(person)?;
+    }
+    Ok(facts)
 }
 
 /// What the typed code gives, if it is the code of a client. `None` for any other.
@@ -68,6 +96,7 @@ pub fn find(
     typed: &str,
     merchant: &Id<Merchant>,
     buyer: Option<&Id<Person>>,
+    others: &[&Id<Person>],
     repos: &dyn Repos,
 ) -> Result<Option<Friend>, Stop> {
     let Ok(code) = typed.parse::<DiscountCode>() else {
@@ -79,16 +108,14 @@ pub fn find(
     let offers = repos.referrals().offers()?.into_iter();
     let mut offers = offers.filter(|row| row.is_on && row.merchant == *merchant);
     let offer = offers.next().ok_or(ProblemCode::DiscountOver)?;
+    if !is_here(&referrer, repos)? {
+        return Err(ProblemCode::DiscountOver.into());
+    }
     let Some(buyer) = buyer else {
         // Nobody knows whether they are new.
         return Err(Refusal::fields(&[("buyer_id", FieldCode::Missing)]).into());
     };
-    let facts = FriendFacts {
-        is_close: are_close(&referrer, buyer, repos)?,
-        is_known: repos.orders().is_known(buyer)?,
-        has_begun: repos.referrals().has_begun(buyer)?,
-    };
-    check_friend(facts).map_err(|problem| match problem {
+    check_friend(facts(&referrer, buyer, others, repos)?).map_err(|problem| match problem {
         FriendProblem::NotNew => ProblemCode::OnlyNewClients,
         FriendProblem::Begun => ProblemCode::DiscountUsed,
     })?;
@@ -99,13 +126,17 @@ pub fn find(
     }))
 }
 
-/// Keeps who brought the buyer of this order.
+/// Keeps who brought the buyer of this order. A friend comes once, so a sale where the code gives
+/// nothing does not use it up.
 pub fn note(
     friend: Friend,
     order: &OrderRow,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
+    if order.discount == Cents::ZERO {
+        return Err(ProblemCode::CodeGivesNothing.into());
+    }
     let buyer = order.buyer.clone();
     let row = ReferralRow {
         order: order.id.clone(),
@@ -141,7 +172,7 @@ pub fn reward(most: u32, repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, Stop>
     Ok(more)
 }
 
-/// `None` if there is nobody to give it, or nobody who owes it any more.
+/// `None` if nobody owes it any more.
 fn pay(
     one: &DueReferral,
     repos: &dyn Repos,
@@ -151,9 +182,6 @@ fn pay(
     let Some(books) = keeper(repos, &row.merchant)? else {
         return Ok(None);
     };
-    if !is_here(&row.referrer, repos)? {
-        return Ok(None);
-    }
     let gift = Gift {
         merchant: &row.merchant,
         studio: &one.studio,

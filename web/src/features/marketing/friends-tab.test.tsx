@@ -36,7 +36,7 @@ it('says what bringing a friend gives, and what came of it', async () => {
   const gives = 'It is on · The friend gets 10% off, the client $20.00 of credit.';
   expect(await screen.findByText(gives)).toBeTruthy();
   const facts =
-    '3 friends bought · 1 of them came · $270.00 came in · $30.00 given as a discount · $20.00 given as credit';
+    '3 friends bought · $270.00 came in · $30.00 given as a discount · $20.00 given as credit, for 1 friend';
   expect(screen.getByText(facts)).toBeTruthy();
   expect(screen.getByText(/^Someone who may change the prices/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Set what it gives/ })).toBeNull();
@@ -48,7 +48,7 @@ it('turns it on, once both sides get something', async () => {
     [SET]: {},
     '/api/v1/me': { ...ana, permissions },
   });
-  expect(await screen.findByText('It is off. Clients see nothing of it.')).toBeTruthy();
+  expect(await screen.findByText('It is off. Nobody can bring a friend now.')).toBeTruthy();
   expect(screen.getByText('Nobody has brought a friend yet.')).toBeTruthy();
   await press('Set what it gives: Harbour');
   await type('Off the friend’s first purchase, in % or USD', '10');
@@ -66,6 +66,19 @@ it('turns it on, once both sides get something', async () => {
       reward: 1_500,
     });
   });
+});
+
+it('says what was given also when the money went back', async () => {
+  page({ [RESULTS]: { items: [{ ...some, friends: 0, income: 0, given: 0 }] } });
+  expect(await screen.findByText(/\$20.00 given as credit, for 1 friend$/)).toBeTruthy();
+  expect(screen.queryByText('Nobody has brought a friend yet.')).toBeNull();
+});
+
+it('offers nothing to set to whoever changes prices in one studio only', async () => {
+  const one = permissions.map((each) => ({ ...each, studio_id: 'stu_1' }));
+  page({ [RESULTS]: { items: [none] }, '/api/v1/me': { ...ana, permissions: one } });
+  expect(await screen.findByText(/^Someone who may change the prices/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Set what it gives/ })).toBeNull();
 });
 
 it('turns it off and keeps what it gave', async () => {

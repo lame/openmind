@@ -6,7 +6,7 @@ import { amountOf, amountText, moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { TextField } from '../../parts/form.tsx';
-import { can, useMe } from '../../parts/me.ts';
+import { canFor, useMe } from '../../parts/me.ts';
 import { useOffText } from '../../parts/off.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Tick } from '../../ui/field.tsx';
@@ -17,7 +17,7 @@ type Result = Schemas['ReferralResult'];
 /** What bringing a friend gives, and what came of it. */
 export function FriendsTab() {
   const texts = useMessages().referralsPage;
-  const sets = can(useMe(), 'offer.edit');
+  const sets = canFor(useMe(), 'offer.edit', null);
   return (
     <Section title={texts.heading}>
       <Note>{texts.mean}</Note>
@@ -37,7 +37,7 @@ export function FriendsTab() {
               >
                 <strong>{one.merchant_name}</strong>
                 <Offer one={one} />
-                <Note>{one.friends === 0 ? texts.nobody : <Came one={one} />}</Note>
+                <Note>{one.friends + one.rewarded === 0 ? texts.nobody : <Came one={one} />}</Note>
               </Item>
             ))}
           </List>
@@ -73,10 +73,9 @@ function Came({ one }: { one: Result }) {
   const money = (amount: number) => moneyText(amount, currency, language);
   return [
     texts.friends(friends, friends.toLocaleString(language)),
-    texts.rewarded(rewarded, rewarded.toLocaleString(language)),
     texts.income(money(income)),
     texts.given(money(given)),
-    texts.rewards(money(rewards)),
+    texts.rewards(money(rewards), rewarded, rewarded.toLocaleString(language)),
   ].join(' · ');
 }
 

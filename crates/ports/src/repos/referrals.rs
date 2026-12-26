@@ -59,7 +59,7 @@ pub struct ReferralSums {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Brought {
     pub merchant: Id<Merchant>,
-    /// They bought something, and have not come yet.
+    /// They bought something, and nobody got the reward yet.
     pub waiting: u32,
     pub rewarded: u32,
     pub rewards: Cents,
@@ -72,10 +72,13 @@ pub trait ReferralRepo {
     fn code_of(&self, person: &Id<Person>) -> Result<Option<DiscountCode>, DbFault>;
     fn whose(&self, code: &DiscountCode) -> Result<Option<Id<Person>>, DbFault>;
     fn add_code(&self, code: &DiscountCode, person: &Id<Person>) -> Result<(), DbFault>;
+    /// Whether an email address of one is an email address of the other.
+    fn share_address(&self, one: &Id<Person>, other: &Id<Person>) -> Result<bool, DbFault>;
     /// Whether they are paying, or have paid, for something with the code of a client.
     fn has_begun(&self, friend: &Id<Person>) -> Result<bool, DbFault>;
     fn add(&self, row: &ReferralRow) -> Result<(), DbFault>;
-    /// Those that can be decided. A visit counts if it was over by `came_by`.
+    fn of_order(&self, order: &Id<Order>) -> Result<Option<ReferralRow>, DbFault>;
+    /// Those that can be decided, of clients who are still here. A visit counts if it was over by `came_by`.
     fn due(&self, came_by: Timestamp, most: u32) -> Result<Vec<DueReferral>, DbFault>;
     /// `credit` is the reward, and there is one exactly when it is rewarded.
     fn settle(
@@ -84,6 +87,8 @@ pub trait ReferralRepo {
         state: ReferralState,
         credit: Option<&Id<CreditMove>>,
     ) -> Result<(), DbFault>;
+    /// The money of this sale did not go back after all, so nobody is refused for it.
+    fn wait_again(&self, order: &Id<Order>) -> Result<(), DbFault>;
     fn brought_by(&self, referrer: &Id<Person>) -> Result<Vec<Brought>, DbFault>;
     /// In these studios.
     fn sums(&self, studios: &[Id<Studio>]) -> Result<Vec<ReferralSums>, DbFault>;

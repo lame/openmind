@@ -7657,6 +7657,14 @@ export interface components {
             /** @description The main colour, such as `#336699`. */
             readonly color?: string | null;
         };
+        /** @description A client who brought the buyer. */
+        readonly BroughtBy: {
+            readonly name: string;
+            readonly person_id: string;
+            /** @description The credit that they were promised. */
+            readonly reward: number;
+            readonly state: components["schemas"]["ReferralState"];
+        };
         /** @description How many people it went to so far. All 0 before its time. */
         readonly CampaignCounts: {
             /** Format: uint32 */
@@ -10080,7 +10088,7 @@ export interface components {
             readonly studio_ids: readonly string[];
             /**
              * Format: uint32
-             * @description How many friends have bought something and not come yet. It never says who.
+             * @description For how many friends who bought something the reward is still to come. It never says who.
              */
             readonly waiting: number;
         };
@@ -10393,6 +10401,8 @@ export interface components {
         readonly OrderInfo: {
             /** @description Sold by staff, and not bought on the web or billed by itself. */
             readonly at_desk: boolean;
+            /** @description The client whose code it was. Only where staff look at this one sale. */
+            readonly brought_by?: components["schemas"]["BroughtBy"] | null;
             readonly buyer_id?: string | null;
             readonly buyer_name?: string | null;
             readonly created_at: string;
@@ -10987,7 +10997,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -11307,6 +11317,7 @@ export interface components {
         readonly ReferralResults: {
             readonly items: readonly components["schemas"]["ReferralResult"][];
         };
+        readonly ReferralState: "rewarded" | "waiting" | "refused";
         readonly Refunded: {
             readonly order: components["schemas"]["OrderInfo"];
             readonly refund_id: string;

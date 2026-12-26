@@ -1952,6 +1952,34 @@
         },
         "type": "object"
       },
+      "BroughtBy": {
+        "description": "A client who brought the buyer.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reward": {
+            "description": "The credit that they were promised.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReferralState"
+          }
+        },
+        "required": [
+          "person_id",
+          "name",
+          "reward",
+          "state"
+        ],
+        "type": "object"
+      },
       "CampaignCounts": {
         "description": "How many people it went to so far. All 0 before its time.",
         "properties": {
@@ -10048,7 +10076,7 @@
             "type": "array"
           },
           "waiting": {
-            "description": "How many friends have bought something and not come yet. It never says who.",
+            "description": "For how many friends who bought something the reward is still to come. It never says who.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -11003,6 +11031,17 @@
           "at_desk": {
             "description": "Sold by staff, and not bought on the web or billed by itself.",
             "type": "boolean"
+          },
+          "brought_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BroughtBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client whose code it was. Only where staff look at this one sale."
           },
           "buyer_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -13548,6 +13587,11 @@
             "type": "string"
           },
           {
+            "const": "code_gives_nothing",
+            "description": "The code of a client takes nothing off this sale, so it is better kept for another.",
+            "type": "string"
+          },
+          {
             "const": "discount_not_for_this",
             "description": "Without anyone at the desk, the code does not work for what was picked.",
             "type": "string"
@@ -14591,6 +14635,26 @@
           "items"
         ],
         "type": "object"
+      },
+      "ReferralState": {
+        "oneOf": [
+          {
+            "enum": [
+              "rewarded"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "waiting",
+            "description": "The friend has not come yet.",
+            "type": "string"
+          },
+          {
+            "const": "refused",
+            "description": "The friend never paid, or has all their money back.",
+            "type": "string"
+          }
+        ]
       },
       "RefundInfo": {
         "properties": {

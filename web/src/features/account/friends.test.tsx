@@ -46,7 +46,7 @@ it('says how many friends came, also where the offer is over', async () => {
   open('/account', { '/api/v1/me': ana, [MINE]: { code: 'K7MR2QXB', link, items } });
   const part = await own();
   expect(part.getByText(/^Harbour: Your friend gets/)).toBeTruthy();
-  expect(part.getByText('2 friends have bought and not come yet')).toBeTruthy();
+  expect(part.getByText('2 friends bought, no credit yet')).toBeTruthy();
   expect(part.getByText(/^Bay: There is no new offer/)).toBeTruthy();
   expect(part.getByText('1 friend came · $20.00 of credit for you')).toBeTruthy();
 });

@@ -38,22 +38,28 @@ const DUE: &str = "WITH open AS (
              AND b.person_id IN (
                SELECT r.friend_id UNION SELECT l.for_person_id FROM order_lines AS l
                WHERE l.order_id = r.order_id AND l.for_person_id IS NOT NULL)) AS has_come
-       FROM referrals AS r JOIN orders AS o USING (order_id) WHERE r.state = 'waiting')
+       FROM referrals AS r JOIN orders AS o USING (order_id)
+         JOIN people AS p ON p.person_id = r.referrer_id AND p.state = 'active'
+       WHERE r.state = 'waiting')
      SELECT * FROM open WHERE sale IN ('void', 'refunded')
        OR (has_come AND sale IN ('paid', 'part_refunded'))
      ORDER BY created_at, order_id LIMIT ?2";
 
+fn referral(row: &dyn Row) -> Result<ReferralRow, DbFault> {
+    Ok(ReferralRow {
+        order: parsed(row, "order_id")?,
+        merchant: parsed(row, "merchant_id")?,
+        referrer: parsed(row, "referrer_id")?,
+        friend: parsed(row, "friend_id")?,
+        reward: cents(row, "reward_cents")?,
+        state: chosen(row, "state")?,
+        created_at: time(row, "created_at")?,
+    })
+}
+
 fn due(row: &dyn Row) -> Result<DueReferral, DbFault> {
     Ok(DueReferral {
-        row: ReferralRow {
-            order: parsed(row, "order_id")?,
-            merchant: parsed(row, "merchant_id")?,
-            referrer: parsed(row, "referrer_id")?,
-            friend: parsed(row, "friend_id")?,
-            reward: cents(row, "reward_cents")?,
-            state: chosen(row, "state")?,
-            created_at: time(row, "created_at")?,
-        },
+        row: referral(row)?,
         studio: parsed(row, "studio_id")?,
         sale: chosen(row, "sale")?,
         has_come: row.int("has_come")? != 0,
@@ -126,6 +132,16 @@ impl<S: Sql> ReferralRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn share_address(&self, one: &Id<Person>, other: &Id<Person>) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM contact_points AS a JOIN contact_points AS b USING (kind, value)
+             WHERE a.person_id = ? AND b.person_id = ? AND a.kind = 'email' LIMIT 1",
+            &[one.as_str().into(), other.as_str().into()],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
     fn has_begun(&self, friend: &Id<Person>) -> Result<bool, DbFault> {
         let found = self.0.rows(
             "SELECT 1 AS n FROM referrals AS r JOIN orders AS o USING (order_id)
@@ -149,6 +165,24 @@ impl<S: Sql> ReferralRepo for SqlRepos<'_, S> {
                 word(&row.state)?,
                 at(row.created_at),
             ],
+        )?;
+        Ok(())
+    }
+
+    fn of_order(&self, order: &Id<Order>) -> Result<Option<ReferralRow>, DbFault> {
+        let sql = "SELECT order_id, merchant_id, referrer_id, friend_id, reward_cents, state,
+                     created_at FROM referrals WHERE order_id = ?";
+        Ok(first(self.0.rows(
+            sql,
+            &[order.as_str().into()],
+            referral,
+        )?))
+    }
+
+    fn wait_again(&self, order: &Id<Order>) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE referrals SET state = 'waiting' WHERE order_id = ? AND state = 'refused'",
+            &[order.as_str().into()],
         )?;
         Ok(())
     }
@@ -177,7 +211,7 @@ impl<S: Sql> ReferralRepo for SqlRepos<'_, S> {
 
     fn brought_by(&self, referrer: &Id<Person>) -> Result<Vec<Brought>, DbFault> {
         self.0.rows(
-            "SELECT r.merchant_id, sum(r.state = 'waiting') AS waiting,
+            "SELECT r.merchant_id, sum(r.state = 'waiting' AND o.state <> 'refunded') AS waiting,
                sum(r.state = 'rewarded') AS rewarded,
                sum((r.state = 'rewarded') * r.reward_cents) AS rewards
              FROM referrals AS r JOIN orders AS o USING (order_id)

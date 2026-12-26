@@ -89,12 +89,17 @@ enum By {
 
 fn off_with_code(
     code: &str,
+    wanted: &StartSale,
     merchant: &Id<Merchant>,
-    buyer: Option<&Id<Person>>,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<TakenOff, Stop> {
-    if let Some(friend) = referrals::find(code, merchant, buyer, repos)? {
+    let buyer = wanted.buyer_id.as_ref();
+    let others = wanted.lines.iter();
+    let others: Vec<_> = others
+        .filter_map(|one| one.for_person_id.as_ref())
+        .collect();
+    if let Some(friend) = referrals::find(code, merchant, buyer, &others, repos)? {
         return Ok(TakenOff {
             discount: friend.off,
             by: By::Friend(friend),
@@ -107,13 +112,11 @@ fn off_with_code(
     })
 }
 
-/// Keeps what made the order cheaper, if it did.
+/// Keeps what made the order cheaper.
 fn keep(by: By, order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    if order.discount == Cents::ZERO {
-        return Ok(());
-    }
     match by {
         By::Hand => Ok(()),
+        By::Code(_) if order.discount == Cents::ZERO => Ok(()),
         By::Code(code) => {
             let (buyer, amount) = (order.buyer.as_ref(), order.discount);
             Ok(repos.discounts().add_use(&code, &order.id, buyer, amount)?)
@@ -143,8 +146,7 @@ fn discount_of(
             Ok(Some(by_hand(Discount::Amount(*amount))))
         }
         Some(SaleDiscount::Code { code }) => {
-            let buyer = wanted.buyer_id.as_ref();
-            Ok(Some(off_with_code(code, merchant, buyer, repos, ask)?))
+            Ok(Some(off_with_code(code, wanted, merchant, repos, ask)?))
         }
         Some(SaleDiscount::Percent { .. } | SaleDiscount::Amount { .. }) => Err(wrong().into()),
     }
