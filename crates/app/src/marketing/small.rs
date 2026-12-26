@@ -50,7 +50,7 @@ async fn take_in(
     media_id: &str,
     bytes: &[u8],
 ) -> Result<MediaInfo, Stop> {
-    allow(ask.actor, &UPLOAD, &makes())?;
+    allow(ask, &UPLOAD, &makes())?;
     let media_id = media_id.parse().map_err(|_| ProblemCode::NotFound)?;
     let picture = Picture::read(bytes).ok();
     let picture = picture.filter(|it| it.width.max(it.height) <= LONGEST_SIDE);

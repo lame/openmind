@@ -137,7 +137,7 @@ fn split(
     wanted: &StartCheckout,
     order: &OrderRow,
     lines: &[SoldLine],
-    repos: &dyn Repos,
+    (repos, ask): (&dyn Repos, &Ask<'_>),
 ) -> Result<(Cents, Cents), Stop> {
     if wanted.code.is_some() && order.total == Cents::ZERO {
         check_free(lines)?;
@@ -145,9 +145,13 @@ fn split(
     let Some(buyer) = order.buyer.as_ref().filter(|_| wanted.use_credit) else {
         return Ok((Cents::ZERO, order.total));
     };
-    let mut gives = lines.iter().map(|one| one.line.gives);
-    if gives.any(|gives| gives == Fulfilment::Membership) {
+    let buys = |what| lines.iter().any(|one| one.line.gives == what);
+    if buys(Fulfilment::Membership) {
         return Err(Refusal::wrong("use_credit").into());
+    }
+    // A bad script there could have it sent to itself.
+    if ask.is_from_elsewhere() && buys(Fulfilment::GiftCard) {
+        return Err(ask.on_our_pages("/prices"));
     }
     let left = repos.credit().left(buyer, &order.merchant)?;
     Ok(split_total(order.total, left).map_err(|_| DbFault::TooLarge)?)
@@ -160,7 +164,7 @@ impl Command for StartCheckout {
         path: "/api/v1/checkout/start",
         title: "Start to buy",
         description: "Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
-        from: CalledFrom::OwnPages,
+        from: CalledFrom::StudioSites,
         scope: None,
     };
     const RISK: Risk = Risk::Money;
@@ -184,6 +188,7 @@ impl Command for StartCheckout {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
+        ask.check_may_pay_here()?;
         let (seller, live) = till_of(&self.studio_id, repos)?;
         let account = account_of(&seller.id, repos)?;
         let takes_cards = account.is_some_and(|account| account.state.takes_cards());
@@ -193,7 +198,7 @@ impl Command for StartCheckout {
         let wanted = wanted(self, repos, ask)?;
         let mut order = work_out(&wanted, seller, SoldThrough::Web, repos, ask)?;
         let lines = repos.orders().lines(&order.id)?;
-        let (credit, rest) = split(self, &order, &lines, repos)?;
+        let (credit, rest) = split(self, &order, &lines, (repos, ask))?;
         if rest == Cents::ZERO {
             check_people(&order, &lines, repos)?;
             let books = KeepsBooks::from(&live);
@@ -334,7 +339,7 @@ impl Command for CheckCheckout {
         path: "/api/v1/checkout/check",
         title: "Ask what became of a payment",
         description: "Asks Stripe about the payment of an order of the caller. If it was paid, the caller has what they bought.",
-        from: CalledFrom::OwnPages,
+        from: CalledFrom::StudioSites,
         scope: None,
     };
     const RISK: Risk = Risk::Change;
@@ -366,7 +371,7 @@ impl Command for LeaveCheckout {
         path: "/api/v1/checkout/leave",
         title: "Give up buying",
         description: "Gives up an order of the caller that is not paid. Its form takes no money any more. If it was paid just before, it stays paid.",
-        from: CalledFrom::OwnPages,
+        from: CalledFrom::StudioSites,
         scope: None,
     };
     const RISK: Risk = Risk::Change;

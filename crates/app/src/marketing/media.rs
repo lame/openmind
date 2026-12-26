@@ -129,7 +129,7 @@ async fn take_in(
     title: &str,
     bytes: &[u8],
 ) -> Result<MediaInfo, Stop> {
-    allow(ask.actor, &UPLOAD, &makes())?;
+    allow(ask, &UPLOAD, &makes())?;
     let mut form = Form::default();
     let title = form.text("title", title, LONGEST_NAME);
     let picture = Picture::read(bytes);
@@ -218,7 +218,7 @@ pub(super) fn look_for(
     which: FileOf,
 ) -> Result<FileRow, Failed> {
     let found = || {
-        allow(ask.actor, &SHOW, &makes())?;
+        allow(ask, &SHOW, &makes())?;
         let id = media_id.parse().map_err(|_| ProblemCode::NotFound)?;
         let mut found = Err(DbFault::Unavailable.into());
         store.look(&mut |repos| {

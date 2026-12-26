@@ -12,6 +12,7 @@ import { marketing } from './texts/marketing.ts';
 import { options } from './texts/options.ts';
 import { problems, wrongFields } from './texts/problems.ts';
 import { programs } from './texts/programs.ts';
+import { websites } from './texts/websites.ts';
 import { proposals } from './texts/proposals.ts';
 import { rules } from './texts/rules.ts';
 import { schedule } from './texts/schedule.ts';
@@ -39,6 +40,7 @@ const inOne = (language: AppLanguage) => ({
   accountPage: account[language],
   backupsPage: backups[language],
   programsPage: programs[language],
+  websitesPage: websites[language],
   proposalsPage: proposals[language],
   bookingPage: booking[language],
   deskPage: desk[language],

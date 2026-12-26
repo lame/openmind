@@ -107,6 +107,11 @@ use openmind_contract::sign_in::{
     PasswordSignIn, RemoveAuthenticator, RemovePasskey, RenewRecoveryCodes, SetPassword, SetUp,
     StartAuthenticator, StartConfirm, StartEmailSignIn, StartPasskey, StartPasskeySignIn,
 };
+use openmind_contract::site_sessions::{
+    AllowSiteSignIn, EndMySiteSession, EndSiteSession, FinishSiteSignIn, GetSiteSignInAsked,
+    RenewSiteSession, StartSiteSignIn,
+};
+use openmind_contract::sites::{ChangeSite, CreateSite, RemoveSite};
 use openmind_contract::standing::{
     EndStandingTime, ListMyStandingTimes, ListStandingTimes, StartStandingTime,
 };
@@ -151,7 +156,9 @@ use crate::products::{ListAtDesk, ListForSale, ListProducts};
 use crate::run::{self, Stepped};
 use crate::saved_cards::ListMyCards;
 use crate::services::ListServices;
+use crate::sign_in::on_site::{GetSiteHere, GetSiteVisitor};
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
+use crate::sites::ListSites;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
 
@@ -353,6 +360,19 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<DisconnectCardAccount>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
+    visitor.query::<ListSites>();
+    visitor.command::<StartSiteSignIn>();
+    visitor.command::<FinishSiteSignIn>();
+    visitor.command::<RenewSiteSession>();
+    visitor.query::<GetSiteVisitor>();
+    visitor.command::<EndSiteSession>();
+    visitor.query::<GetSiteHere>();
+    visitor.query::<GetSiteSignInAsked>();
+    visitor.command::<AllowSiteSignIn>();
+    visitor.command::<EndMySiteSession>();
+    visitor.command::<CreateSite>();
+    visitor.command::<ChangeSite>();
+    visitor.command::<RemoveSite>();
 }
 
 fn roles(visitor: &mut impl Visit) {

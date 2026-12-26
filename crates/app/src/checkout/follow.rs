@@ -343,6 +343,7 @@ fn keep(id: &Id<Payment>, heard: &Heard, repos: &dyn Repos, ask: &Ask<'_>) -> Re
 pub fn own_ask(outside: Outside<'_>) -> Ask<'_> {
     Ask {
         actor: &Actor::Job(OwnWork::FollowPayments),
+        page: None,
         session: None,
         now: outside.clock.now(),
         origin: "",

@@ -524,7 +524,7 @@ impl Query for ListFreeTimes {
         // Whoever has not said where yet sees the times without the way.
         let home = match (&client, &self.client_place_id) {
             (_, None) => None,
-            (Some(client), at) => home(&option, at.as_ref(), client, repos)?,
+            (Some(client), at) => home(&option, at.as_ref(), client, (repos, ask))?,
             (None, Some(_)) => return Err(ProblemCode::NeedsSignIn.into()),
         };
         let search = Search {

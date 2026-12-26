@@ -157,11 +157,16 @@ impl Query for ListMyMemberships {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Memberships, Stop> {
         let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
         let me = ask.person()?;
-        all_of(
+        let mut all = all_of(
             &person,
             |row| row.payer == person || row.payer == *me,
             repos,
-        )
+        )?;
+        if ask.is_from_elsewhere() {
+            // Any script of that page could read it.
+            all.items.iter_mut().for_each(|one| one.card = None);
+        }
+        Ok(all)
     }
 }
 

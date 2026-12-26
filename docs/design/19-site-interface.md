@@ -47,14 +47,14 @@ Yes, and it does so **before** the card is asked for. After that, neither the si
 
 So the box needs no cookie and no session, and the site can't claim a payment that did not happen, nor lose one that did. The checkout of today works on the same rules, but makes the payment in step 2. For a site it is made in step 4, for the reason in section 5.
 
-## Signing in *new*
+## Signing in
 
-All of them are `POST` under `/api/v1/sites/session/`, only from a listed origin.
+All of them are under `/api/v1/sites/session/`, only from a listed origin. `who` is a `GET`, the others are `POST`.
 
 | Call | Sends | Answers |
 |---|---|---|
 | `start` | `email`, `language` | `challenge_id`, `minutes`. The same for every address |
-| `finish` | `challenge_id`, `code`; or `grant_code`, `verifier` after the hosted page | See below |
+| `finish` | `type: "code"` with `challenge_id` and `code`; or, after the hosted page, `type: "grant"` with `grant_code` and `verifier` | See below |
 | `renew` | Nothing. The browser adds the renewal cookie | A new token |
 | `who` | The token | Name, level, and how many forms wait to be signed. No roles, no address, nothing about second factors |
 | `end` | The token | Nothing. Ends the renewal too |
@@ -65,12 +65,13 @@ All of them are `POST` under `/api/v1/sites/session/`, only from a listed origin
 ```
 
 - `new_here` means that we have no name yet: ask for it and send `/me/update`.
-- `continue` comes for a person with a second factor, only after the right code. The site sends the browser there with a PKCE challenge, a `state` it made up and the address to come back to. The page asks for the second factor and for a press of a button, and comes back with `grant_code`. Whoever wants to use a password, a passkey or Google goes there directly.
+- `continue` comes for a person with a second factor, only after the right code. The site sends the browser there with a PKCE challenge, a `state` it made up and the address to come back to. In its address: `site_id`, `return_to`, `state`, `code_challenge`, `code_challenge_method=S256`. The page asks for the second factor and for a press of a button, and comes back with `grant_code` and the `state`. The code works once, for two minutes, at the origin of `return_to`; a wrong `verifier` ends it. Whoever wants to use a password, a passkey or Google goes there directly.
 - **The token** is signed by us and names the session, the site, the origin and its end. So two tabs can each have one. The session's own row is read at every call, so ending it works at once.
 - **The renewal cookie** is `__Host-openmind-site-<site>`, `HttpOnly`, `Secure`, `SameSite=Lax`. With `__Host-` no other address under the studio's domain can plant one, which would sign a visitor in to someone else's account. It counts only at `renew` and `end`, and only when `Origin` is the one the session was made for.
+- **The email names the website** where the code was asked for: "Type it only at www.example.com." A code asked for on one site opens nothing on another, nor on our own pages.
 - **Each renewal replaces the secret.** The one before works for one more minute, for a second tab: that gives a token and leaves the cookie alone. If an older one comes, the whole session ends. An answer lost on the way can end it too. Then the person signs in again, which is meant so.
 - Every call checks that the origin is still listed. Taking it off the list ends its sessions.
-- A new password, a first second factor and "sign out everywhere" end site sessions too. The account page lists them by site.
+- A new password and a first second factor end site sessions too, and a code from the hosted page that was not used yet. Whoever signs in on the same browser ends what the one before left there. *New:* "sign out everywhere". The account page lists them by site.
 - No session is given in the address of a page, ever.
 
 **CORS, exactly**
@@ -82,7 +83,7 @@ All of them are `POST` under `/api/v1/sites/session/`, only from a listed origin
 | Everything else a site may call | Listed | That origin, without credentials |
 | All other actions | None | No CORS header |
 
-Each has `Vary: Origin`, and the question before (`OPTIONS`) follows the same table. CORS only decides what a browser lets a page read. So apart from it, the server checks for every call with another `Origin` than its own: only a site session, a box ticket or no sign-in counts there. A full session, by cookie or as a token, does not. The one exception is the fixed origins of our phone apps.
+Each has `Vary: Origin`, and the question before (`OPTIONS`) follows the same table. CORS only decides what a browser lets a page read. So apart from it, the server checks for every call with another `Origin` than its own: only a site session, a box ticket or no sign-in counts there. A full session, by cookie or as a token, does not. The one exception will be the fixed origins of our phone apps, once they exist.
 
 ## What a site may call
 
@@ -91,14 +92,14 @@ This list is the border. Whatever is not on it answers `on_our_pages_only`.
 | Without sign-in | With a site session |
 |---|---|
 | Instance, studios, services, instructors, schedule, courses, products, booking rules | `sites/session/who`, `end`; `me/update` (the name) |
-| Private sessions: options and free times | Family, own bookings, passes, orders, memberships, requests, standing times: to read |
+| Private sessions: options and free times | Family, own bookings, passes, orders, credit, memberships, requests, standing times: to read. Not which card is saved: a membership comes without it |
 | Snapshot, feeds, A/B tests, `sites/here`, enquiries | Booking: options, create, and cancel while that is free. A late cancel that costs a visit or a fee answers `on_our_pages_only` |
 | Videos: the list | Private sessions: book, move, ask, accept, withdraw. A visit at home, and one that needs a yes to charge a saved card later, answer `on_our_pages_only` |
 | `sites/session/start`, `finish`, `renew` | `checkout/start`, `check`, `leave`, `box`; `me/memberships/pay` |
 | | Reminders: read and set. Where they came from: `me/arrivals/note` |
 | | News by email: read and set (`me/consents`, `me/consents/set`) |
 
-**In the code today** these are `StudioSites` and become `OwnPages`: `/auth/email/start` and `/finish`, `/auth/password/sign-in`, `/auth/second-step/finish`, `/auth/sign-out`, `/me` (it shows roles and second factors), `/me/forms`, `/me/forms/one`, `/me/forms/sign`, `/me/places`, `/me/places/add`, `/me/places/remove`, and `/me/memberships/freeze`, `/unfreeze`, `/end` and `/keep`. These are `OwnPages` and become `StudioSites`: `/checkout/start`, `/check`, `/leave` and `/me/memberships/pay`. `/checkout/card-form` stays `OwnPages`, and never answers for an order that began on a site. No call with a session from another address is accepted today, so nothing is open now.
+**In the code** each action has the mark `StudioSites` or `OwnPages`. A test compares the paths of the first kind with `crates/app/src/tests/on_a_site.txt`, so nobody moves the border unseen. Saying yes or no to news and offers (`/me/consents`) is `OwnPages`, because a bad script could say yes. `/checkout/card-form` too, and with the payment box it will never answer for an order that began on a site. Until then our page `/pay/…` takes the card for such an order.
 
 ## Buying: the same steps for everything
 
@@ -345,9 +346,9 @@ They can be mixed on one page, and going deeper never means starting again. What
 
 Each is one pull request with its tests, in this order. Nothing is reachable from a site before step 3 is whole.
 
-1. **Marks.** Correct the `CalledFrom` marks. The list "What a site may call" is checked in, and a test compares it with the registry.
-2. **Sites.** Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
-3. **Site sessions.** The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for this kind of session in the one place where permissions are checked. Then the bad script of R7.
+1. **Marks.** *Built.* Correct the `CalledFrom` marks. The list "What a site may call" is checked in, and a test compares it with the registry.
+2. **Sites.** *Built, without its screen.* Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
+3. **Site sessions.** *Built, without the server key.* The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for every call from another page in the one place where permissions are checked. The bad script of R7 tries every action there is, which proves the marks; tests of their own cover what a marked action leaves out. Besides the marks, `/bookings/cancel`, `/appointments/…` and requests refuse what costs something or is at a client's home, and `/me/memberships` leaves the saved card out. Still open: an instance with two addresses takes the one it is called at for its own.
 4. **Kept places in the checkout.** `booking_id`, with the hold of section 2, and `site_data`.
 5. **The payment box,** with its ticket, saved cards by code, messages, policy and limits; `continue_outside`; the bad script tries to have a visitor pay into another account; the hosted page's links with `back`.
 6. **The try-out studio:** the kind `try_out`, made-up cards and mail, the local command. The local one needs the signed release of M5.

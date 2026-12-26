@@ -131,10 +131,10 @@ impl Desk {
 }
 
 pub fn cookie(outcome: Outcome) -> String {
-    match outcome.unwrap().session {
-        SessionChange::Start(secret) => secret.reveal().to_owned(),
-        SessionChange::None | SessionChange::End => panic!("no cookie"),
-    }
+    let SessionChange::Start(secret) = outcome.unwrap().session else {
+        panic!("no cookie");
+    };
+    secret.reveal().to_owned()
 }
 
 #[test]

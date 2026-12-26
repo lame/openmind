@@ -58,6 +58,21 @@ fn a_client_buys_one_and_someone_else_uses_it() {
 }
 
 #[test]
+fn a_website_sells_none_for_credit() {
+    let shop = Shop::open(&[]);
+    let office = &shop.till.office;
+    assert!(office.gives_credit(BO, 10_000).is_ok());
+    let wanted = StartCheckout {
+        use_credit: true,
+        ..wants(&shop, Some(5_000))
+    };
+    let refused = office.act_on_site(BO, &wanted);
+    assert_eq!(code(refused), Some(ProblemCode::OnOurPagesOnly));
+    assert_eq!(office.credit_left(BO), 10_000);
+    assert!(shop.till.act(BO, &wanted).is_ok());
+}
+
+#[test]
 fn a_card_is_good_again_when_its_money_does_not_arrive() {
     let shop = Shop::open(&[]);
     let order = bought(&shop);

@@ -74,7 +74,7 @@ impl Query for ListMyForms {
         path: "/api/v1/me/forms",
         title: "My forms",
         description: "What the person who asks, or someone they look after, still has to fill in before what they have booked, and what they have signed.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
 
@@ -208,7 +208,7 @@ impl Command for SignForm {
         path: "/api/v1/me/forms/sign",
         title: "Fill in a form",
         description: "Keeps the answers of the person who asks, or of someone they look after, and their name under a waiver. Sensitive answers are only for the instructor and for staff who may see them.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;
@@ -292,7 +292,7 @@ impl Query for GetMyForm {
         path: "/api/v1/me/forms/one",
         title: "A form I signed",
         description: "A form as the person who asks, or someone they look after, filled it in. A guardian sees sensitive answers only if they gave them.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
 
