@@ -7,12 +7,12 @@ use openmind_contract::appointments::{FreeTimeInfo, FreeTimes, ListFreeTimes};
 use openmind_contract::problem::{Param, ProblemCode};
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::appointment::{
-    DayRange, FreeTime, FreeTimeFacts, Known, RoomNeed, RoomTimes, StaffTimes, Way, closest,
-    free_times,
+    Around, DayRange, FreeTime, FreeTimeFacts, Known, RoomNeed, RoomTimes, StaffTimes, Way,
+    closest, free_times,
 };
 use openmind_core::busy::Interval;
 use openmind_core::id::{Id, Person, Room, Session, Studio};
-use openmind_core::schedule::slot;
+use openmind_core::schedule::{Rule, slot};
 use openmind_core::studio::StudioState;
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
@@ -20,6 +20,7 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::schedule::{Resource, SeriesRow, SessionRow};
+use openmind_ports::repos::standing::StandingRow;
 
 use super::option;
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
@@ -82,13 +83,98 @@ pub fn rooms_here(search: &Search<'_>, repos: &dyn Repos) -> Result<Vec<Id<Room>
     Ok(here)
 }
 
+/// What a series or a standing time needs, again and again.
+#[derive(Debug)]
+struct Repeat {
+    room: Option<Id<Room>>,
+    person: Option<Id<Person>>,
+    rule: Rule,
+    minutes: u32,
+    around: Around,
+    zone: Zone,
+    made_until: Date,
+}
+
+impl Repeat {
+    fn uses(&self, resource: Resource<'_>) -> bool {
+        match resource {
+            Resource::Room(room) => self.room.as_ref() == Some(room),
+            Resource::Person(person) => self.person.as_ref() == Some(person),
+        }
+    }
+
+    fn of_series(row: SeriesRow, zone: Zone) -> Self {
+        Self {
+            room: row.staging.room,
+            person: row.staging.instructor,
+            rule: row.rule,
+            minutes: row.minutes,
+            around: Around::default(),
+            zone,
+            made_until: row.made_until,
+        }
+    }
+
+    fn of_standing(row: StandingRow, zone: Zone) -> Self {
+        Self {
+            room: row.room,
+            person: Some(row.instructor),
+            rule: row.rule,
+            minutes: row.minutes,
+            around: row.around,
+            zone,
+            made_until: row.made_until,
+        }
+    }
+
+    /// When it needs them on days for which its sessions are not made yet.
+    fn needed(&self, days: DayRange) -> impl Iterator<Item = Interval> {
+        let first = self.made_until.saturating_add(1.days());
+        let first = first.max(days.from.saturating_sub(2.days()));
+        let last = days.to.saturating_add(2.days());
+        let days = self.rule.days_between(first, last).into_iter();
+        days.filter_map(|day| slot(&self.zone, day, self.rule.time, self.minutes).ok())
+            .map(|slot| self.around.taken(&slot))
+    }
+}
+
+/// Whether a standing time will need the room or the person of a class. Those of the class itself are
+/// checked apart.
+pub fn standing_needs(
+    resource: Resource<'_>,
+    session: &SessionRow,
+    repos: &dyn Repos,
+) -> Result<bool, DbFault> {
+    let day = session.slot.day;
+    let rows = repos
+        .standing()
+        .standing_with(resource, day.saturating_add(2.days()))?;
+    if rows.is_empty() {
+        return Ok(false);
+    }
+    let needed = session.needed();
+    let studios = repos.places().studios()?;
+    Ok(rows.into_iter().any(|row| {
+        let studio = studios.iter().find(|studio| studio.id == row.studio);
+        studio.is_some_and(|studio| {
+            let repeat = Repeat::of_standing(row, studio.time_zone.clone());
+            let mut times = repeat.needed(DayRange { from: day, to: day });
+            times.any(|one| overlap(one, needed))
+        })
+    }))
+}
+
+fn overlap(one: Interval, other: Interval) -> bool {
+    one.start < other.end && other.start < one.end
+}
+
 /// Days on which something is looked up, all of that time with some more on both sides, and the
 /// series that are not made for all of it yet.
 #[derive(Debug)]
 struct Span {
     days: DayRange,
     within: Interval,
-    series: Vec<(SeriesRow, Zone)>,
+    repeats: Vec<Repeat>,
 }
 
 /// No day that is over, and none that nobody can book yet. Anyone can ask for any day, so this comes
@@ -113,44 +199,36 @@ impl Span {
         };
         let studios = repos.places().studios()?;
         let last = days.to.saturating_add(2.days());
-        let series = repos.schedule().series_to_make(last, EVERY_SERIES)?;
-        let series = series.into_iter().filter_map(|series| {
-            let studio = studios.iter().find(|studio| studio.id == series.studio)?;
-            Some((series, studio.time_zone.clone()))
-        });
+        let zone_of = |id: &Id<Studio>| {
+            let studio = studios.iter().find(|studio| studio.id == *id);
+            studio.map(|studio| studio.time_zone.clone())
+        };
+        let mut repeats = Vec::new();
+        for series in repos.schedule().series_to_make(last, EVERY_SERIES)? {
+            let zone = zone_of(&series.studio);
+            repeats.extend(zone.map(|zone| Repeat::of_series(series, zone)));
+        }
+        for standing in repos.standing().standing_to_make(last, EVERY_SERIES)? {
+            let zone = zone_of(&standing.studio);
+            repeats.extend(zone.map(|zone| Repeat::of_standing(standing, zone)));
+        }
         Ok(Self {
             days,
             within,
-            series: series.collect(),
+            repeats,
         })
     }
 }
 
-/// When series will need a room or a person, on days for which their sessions are not made yet.
-fn by_series(resource: Resource<'_>, span: &Span) -> Vec<Interval> {
-    let last = span.days.to.saturating_add(2.days());
-    let mut needed = Vec::new();
-    for (series, zone) in &span.series {
-        let uses_it = match resource {
-            Resource::Room(room) => series.staging.room.as_ref() == Some(room),
-            Resource::Person(person) => series.staging.instructor.as_ref() == Some(person),
-        };
-        if !uses_it {
-            continue;
-        }
-        let first = series.made_until.saturating_add(1.days());
-        let first = first.max(span.days.from.saturating_sub(2.days()));
-        let days = series.rule.days_between(first, last).into_iter();
-        let slots = days.filter_map(|day| slot(zone, day, series.rule.time, series.minutes).ok());
-        needed.extend(slots.map(|slot| Interval {
-            start: slot.starts_at,
-            end: slot.ends_at,
-        }));
-    }
-    needed
+/// When series and standing times will need a room or a person, on days for which their sessions are
+/// not made yet.
+fn by_rule(resource: Resource<'_>, span: &Span) -> impl Iterator<Item = Interval> {
+    let repeats = span.repeats.iter();
+    let users = repeats.filter(move |repeat| repeat.uses(resource));
+    users.flat_map(|repeat| repeat.needed(span.days))
 }
 
-/// What a room or a person is taken by: what is planned, and what a series will need.
+/// What a room or a person is taken by: what is planned, and what a rule will need.
 fn taken(
     resource: Resource<'_>,
     span: &Span,
@@ -161,11 +239,11 @@ fn taken(
     let mut taken = repos
         .appointments()
         .taken(resource, span.within, own, now)?;
-    taken.extend(by_series(resource, span));
+    taken.extend(by_rule(resource, span));
     Ok(taken)
 }
 
-/// What series will need around one session that staff plan.
+/// What series and standing times will need around one session that staff plan.
 #[derive(Debug)]
 pub struct Later(Span);
 
@@ -180,12 +258,9 @@ impl Later {
         Span::read(days, studio, repos).map(Self)
     }
 
-    /// Whether a series will have it at that time.
+    /// Whether one of them will have it at that time.
     pub fn needs(&self, resource: Resource<'_>, at: Interval) -> bool {
-        let needed = by_series(resource, &self.0);
-        needed
-            .iter()
-            .any(|one| one.start < at.end && at.start < one.end)
+        by_rule(resource, &self.0).any(|one| overlap(one, at))
     }
 }
 

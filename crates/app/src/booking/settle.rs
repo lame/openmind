@@ -2,13 +2,13 @@
 //! what was paid for the visits is earned.
 
 use openmind_contract::problem::ProblemCode;
-use openmind_core::booking::{BookingState, TO_SET_RIGHT, missed};
+use openmind_core::booking::{BookingState, TO_SET_RIGHT, Uses, missed};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::{BookingRow, Reached};
 use openmind_ports::repos::jobs::JobName;
 
-use super::{Place, end};
+use super::{Place, end, later};
 use crate::action::{Ask, Stop};
 use crate::passes;
 
@@ -56,7 +56,15 @@ pub fn settle(repos: &dyn Repos, ask: &Ask<'_>, most: u32) -> Result<bool, Stop>
 }
 
 fn visit(row: BookingRow, place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    let row = match missed(row.state, &place.rules.booking) {
+    let ended = missed(row.state, &place.rules.booking);
+    let is_free = ended
+        .as_ref()
+        .is_some_and(|ended| ended.uses == Uses::GiveBack);
+    // Whoever was marked as missing before was dealt with then.
+    if !is_free && row.state != BookingState::NoShow {
+        later::pay_now(&row, place, repos, ask)?;
+    }
+    let row = match ended {
         Some(ended) => end(row, ended, repos, ask)?.row,
         None => row,
     };

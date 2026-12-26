@@ -19,7 +19,9 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::booking::waitlist;
 use crate::form::Form;
 use crate::places::kept;
-use crate::plan::{Setting, check_free, edits, example_plan, read_plan, setting, slot_on};
+use crate::plan::{
+    Setting, check_free_for_class, edits, example_plan, read_plan, setting, slot_on,
+};
 use crate::sessions::take_out;
 
 /// How far ahead the sessions are made.
@@ -137,7 +139,7 @@ fn made(
     for day in days_to_make(series) {
         let session = on_day(series, day, zone, ask)?;
         if session.slot.ends_at > ask.now {
-            check_free(&session, repos, ask.now)?;
+            check_free_for_class(&session, repos, ask.now)?;
             repos.schedule().add_session(&session)?;
             sessions = sessions.saturating_add(1);
         }
@@ -309,12 +311,12 @@ fn put(
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     let Some(old) = old else {
-        check_free(&new, repos, ask.now)?;
+        check_free_for_class(&new, repos, ask.now)?;
         return Ok(repos.schedule().add_session(&new)?);
     };
     let row = renewed(old, new);
     if is_coming(&row) {
-        check_free(&row, repos, ask.now)?;
+        check_free_for_class(&row, repos, ask.now)?;
     }
     kept(repos.schedule().change_session(&row)?)?;
     waitlist::after_change(&row, repos, ask)

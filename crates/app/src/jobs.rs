@@ -14,10 +14,11 @@ use openmind_ports::repos::schedule::SeriesRow;
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
 use crate::action::{Ask, Stop};
+use crate::appointments::standing::keep;
 use crate::booking::Place;
 use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
-use crate::plan::check_free;
+use crate::plan::check_free_for_class;
 use crate::series::{horizon, on_day};
 
 /// In one go, so a request never waits long for a job.
@@ -57,6 +58,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
             JobName::SettleVisits => {
                 again(settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?, ask)
             }
+            JobName::KeepStandingTimes => again(keep(repos, ask).map_err(fault)?, ask),
             // Not among those asked for: they wait for others, which no transaction may.
             JobName::BackUp | JobName::TryBackup => after(ask.now, HOUR),
         };
@@ -176,7 +178,7 @@ fn make(
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
     let planned = on_day(series, day, zone, ask).and_then(|session| {
-        check_free(&session, repos, ask.now)?;
+        check_free_for_class(&session, repos, ask.now)?;
         Ok(session)
     });
     match planned {

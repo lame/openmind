@@ -424,6 +424,7 @@ CREATE TABLE sessions (
 ) STRICT;
 CREATE INDEX sessions_day ON sessions (studio_id, local_on, starts_at);
 CREATE INDEX sessions_state ON sessions (state, ends_at);
+CREATE INDEX sessions_standing ON sessions (starts_at) WHERE standing_id IS NOT NULL;
 
 -- One run of a course or workshop that is sold and joined as a whole.
 CREATE TABLE course_runs (
@@ -541,17 +542,19 @@ CREATE TABLE standing_appointments (
   person_id TEXT NOT NULL REFERENCES people,
   instructor_id TEXT NOT NULL REFERENCES people,
   studio_id TEXT NOT NULL REFERENCES studios,
-  room_id TEXT REFERENCES rooms,
+  room_id TEXT REFERENCES rooms,            -- the usual one; another is taken when it is not free
   client_place_id TEXT REFERENCES client_places,
   weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
   every_weeks INTEGER NOT NULL CHECK (every_weeks BETWEEN 1 AND 8),
   local_time TEXT NOT NULL,
   from_on TEXT NOT NULL,
-  until_on TEXT,
+  until_on TEXT,                            -- the last day; before from_on when it never took place
   made_until_on TEXT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('active','paused','ended')),
   version INTEGER NOT NULL
 ) STRICT;
+CREATE INDEX standing_instructor ON standing_appointments (instructor_id);
+CREATE INDEX standing_room ON standing_appointments (room_id);
+CREATE INDEX standing_person ON standing_appointments (person_id);
 
 CREATE TABLE appointment_requests (
   request_id TEXT PRIMARY KEY,

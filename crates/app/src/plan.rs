@@ -16,6 +16,7 @@ use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::schedule::{Resource, SessionRow, Staging, UsedBy};
 
 use crate::action::{Ask, Refusal, Stop};
+use crate::appointments::times::standing_needs;
 use crate::form::Form;
 use crate::places::MOST_PLACES;
 use crate::services::{LONGEST_MINUTES, SHORTEST_MINUTES};
@@ -152,6 +153,25 @@ pub fn check_free(session: &SessionRow, repos: &dyn Repos, now: Timestamp) -> Re
             .schedule()
             .holder(resource, session.needed(), &session.id, now)?;
         if holder.is_some() {
+            return Err(on_day(code, session.slot.day).into());
+        }
+    }
+    Ok(())
+}
+
+/// The same for a class. Nobody's standing time is given away months ahead.
+pub fn check_free_for_class(
+    session: &SessionRow,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<(), Stop> {
+    check_free(session, repos, now)?;
+    let room = session.staging.room.as_ref();
+    let room = room.map(|room| (Resource::Room(room), ProblemCode::RoomTaken));
+    let person = session.staging.instructor.as_ref();
+    let person = person.map(|person| (Resource::Person(person), ProblemCode::InstructorTaken));
+    for (resource, code) in [room, person].into_iter().flatten() {
+        if standing_needs(resource, session, repos)? {
             return Err(on_day(code, session.slot.day).into());
         }
     }

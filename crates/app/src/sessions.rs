@@ -17,7 +17,9 @@ use crate::booking::cancel::session_cancelled;
 use crate::booking::waitlist;
 use crate::form::Form;
 use crate::places::kept;
-use crate::plan::{Planned, Setting, check_free, edits, example_plan, read_plan, setting, slot_on};
+use crate::plan::{
+    Planned, Setting, check_free_for_class, edits, example_plan, read_plan, setting, slot_on,
+};
 
 const LONGEST_REASON: usize = 300;
 
@@ -120,7 +122,7 @@ impl Command for CreateSession {
             cancelled_reason: None,
             version: 1,
         };
-        check_free(&row, repos, ask.now)?;
+        check_free_for_class(&row, repos, ask.now)?;
         repos.schedule().add_session(&row)?;
         let session_id = row.id.clone();
         note(&DomainEvent::SessionPlanned { session: row.id }, repos, ask)?;
@@ -184,7 +186,7 @@ impl Command for ChangeSession {
             version: self.version,
             ..row
         };
-        check_free(&row, repos, ask.now)?;
+        check_free_for_class(&row, repos, ask.now)?;
         kept(repos.schedule().change_session(&row)?)?;
         // There may be more places now.
         waitlist::after_change(&row, repos, ask)?;

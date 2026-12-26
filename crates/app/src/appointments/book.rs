@@ -57,6 +57,7 @@ pub(super) fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> Ses
         private: Some(Private {
             option: option.id.clone(),
             around: option.around,
+            standing: None,
         }),
         state: SessionState::Open,
         changed: Changed::default(),

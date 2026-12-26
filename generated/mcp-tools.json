@@ -16512,6 +16512,14 @@
                 "pattern": "^ses_[0-9a-z]{26}$",
                 "type": "string"
               },
+              "standing_id": {
+                "description": "Set when it is one of a standing time. Then its visit is taken from a pass only when it can\nno longer be cancelled for free.",
+                "pattern": "^std_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "state": {
                 "oneOf": [
                   {
@@ -16664,6 +16672,14 @@
               "session_id": {
                 "pattern": "^ses_[0-9a-z]{26}$",
                 "type": "string"
+              },
+              "standing_id": {
+                "description": "Set when it is one of a standing time. Then its visit is taken from a pass only when it can\nno longer be cancelled for free.",
+                "pattern": "^std_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "state": {
                 "oneOf": [
@@ -17567,6 +17583,14 @@
                 "pattern": "^ses_[0-9a-z]{26}$",
                 "type": "string"
               },
+              "standing_id": {
+                "description": "Set when it is one of a standing time. Then its visit is taken from a pass only when it can\nno longer be cancelled for free.",
+                "pattern": "^std_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "state": {
                 "oneOf": [
                   {
@@ -17719,6 +17743,14 @@
               "session_id": {
                 "pattern": "^ses_[0-9a-z]{26}$",
                 "type": "string"
+              },
+              "standing_id": {
+                "description": "Set when it is one of a standing time. Then its visit is taken from a pass only when it can\nno longer be cancelled for free.",
+                "pattern": "^std_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "state": {
                 "oneOf": [
@@ -20646,6 +20678,399 @@
       "type": "object"
     },
     "title": "Answer a request"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The private sessions that the person who asks, or someone they look after, has every week or every few weeks.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Those of the person who asks, or of someone they look after.",
+      "properties": {
+        "person_id": {
+          "default": null,
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "title": "ListMyStandingTimes",
+      "type": "object"
+    },
+    "name": "list_my_standing_times",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "appointment_option_id": {
+                "pattern": "^opt_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "every_weeks": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "family_name": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "given_name": {
+                "type": "string"
+              },
+              "instructor_id": {
+                "description": "Who it is with. A client learns it if the company shows them.",
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "person_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "standing_id": {
+                "pattern": "^std_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "time_zone": {
+                "description": "The studio's clock, which `time` is of.",
+                "type": "string"
+              },
+              "until": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "version": {
+                "description": "To send with the next change.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "weekday": {
+                "enum": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday",
+                  "saturday",
+                  "sunday"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "standing_id",
+              "studio_id",
+              "appointment_option_id",
+              "person_id",
+              "given_name",
+              "family_name",
+              "weekday",
+              "time",
+              "time_zone",
+              "every_weeks",
+              "from",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "StandingTimes",
+      "type": "object"
+    },
+    "title": "My standing times"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The private sessions that clients of a studio have every week, or every few weeks. Instructors see their own.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "The standing times of a studio that go on. Instructors see their own.",
+      "properties": {
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id"
+      ],
+      "title": "ListStandingTimes",
+      "type": "object"
+    },
+    "name": "list_standing_times",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "appointment_option_id": {
+                "pattern": "^opt_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "every_weeks": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "family_name": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "given_name": {
+                "type": "string"
+              },
+              "instructor_id": {
+                "description": "Who it is with. A client learns it if the company shows them.",
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "person_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "standing_id": {
+                "pattern": "^std_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "time_zone": {
+                "description": "The studio's clock, which `time` is of.",
+                "type": "string"
+              },
+              "until": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "version": {
+                "description": "To send with the next change.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "weekday": {
+                "enum": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday",
+                  "saturday",
+                  "sunday"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "standing_id",
+              "studio_id",
+              "appointment_option_id",
+              "person_id",
+              "given_name",
+              "family_name",
+              "weekday",
+              "time",
+              "time_zone",
+              "every_weeks",
+              "from",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "StandingTimes",
+      "type": "object"
+    },
+    "title": "Standing times"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Books a client the same private session every week, or every few weeks, four weeks ahead at a time. The first day must be free. The answer names the days on which it cannot be. A visit is taken from a pass when a session can no longer be cancelled for free. Instructors can do it for their own sessions.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Gives a client the same time every week, or every few weeks. Each session can be moved or\ncancelled without touching the others.",
+      "properties": {
+        "appointment_option_id": {
+          "pattern": "^opt_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "every_weeks": {
+          "description": "1 is every week.",
+          "format": "uint8",
+          "maximum": 8,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "from": {
+          "description": "The first day, such as `2027-01-05`. It also says which day of the week it is.",
+          "type": "string"
+        },
+        "instructor_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "time": {
+          "description": "On the studio's clock, such as `09:30`.",
+          "type": "string"
+        },
+        "until": {
+          "default": null,
+          "description": "The last day it can be. Nothing means until someone ends it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "studio_id",
+        "appointment_option_id",
+        "instructor_id",
+        "person_id",
+        "from",
+        "time",
+        "every_weeks"
+      ],
+      "title": "StartStandingTime",
+      "type": "object"
+    },
+    "name": "start_standing_time",
+    "outputSchema": {
+      "properties": {
+        "not_free": {
+          "description": "Days of the next four months on which it cannot be, because something else is planned.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sessions": {
+          "description": "How many are booked already. More follow four weeks ahead.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "standing_id": {
+          "pattern": "^std_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "standing_id",
+        "sessions",
+        "not_free"
+      ],
+      "title": "StandingTimeStarted",
+      "type": "object"
+    },
+    "title": "Give a client a standing time"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Ends a standing time after a last day. What is booked after it is cancelled at no cost to the client. Instructors can end their own.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Ends a standing time. What was booked after the last day is cancelled at no cost.",
+      "properties": {
+        "last_day": {
+          "description": "Today at the earliest.",
+          "type": "string"
+        },
+        "standing_id": {
+          "pattern": "^std_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "studio_id",
+        "standing_id",
+        "last_day",
+        "version"
+      ],
+      "title": "EndStandingTime",
+      "type": "object"
+    },
+    "name": "end_standing_time",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "End a standing time"
   },
   {
     "annotations": {

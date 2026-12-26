@@ -10,14 +10,29 @@ use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::schedule::{
-    InSeries, Private, Profile, Resource, ScheduleRepo, SeriesRow, SessionRow, StaffName, Staging,
-    UsedBy,
+    InSeries, InStanding, Private, Profile, Resource, ScheduleRepo, SeriesRow, SessionRow,
+    StaffName, Staging, UsedBy,
 };
 
 use super::SqlRepos;
 use crate::columns::{
     as_json, at, chosen, first, json, maybe_parsed, number, parsed, saved, time, word,
 };
+
+/// All of a session, with what it needs of its option. `s` is the session.
+macro_rules! session_columns {
+    () => {
+        "s.session_id, s.service_id, s.studio_id, s.series_id, s.series_on, s.room_id,
+               s.starts_at, s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity,
+               s.state, s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
+               s.standing_id, s.standing_on,
+               o.before_minutes, o.after_minutes,
+               (SELECT person_id FROM session_staff AS t
+                WHERE t.session_id = s.session_id AND t.duty = 'lead') AS instructor_id
+             FROM sessions AS s LEFT JOIN appointment_options AS o USING (appointment_option_id)"
+    };
+}
+pub(super) use session_columns;
 
 fn staging(row: &dyn Row) -> Result<Staging, DbFault> {
     Ok(Staging {
@@ -56,7 +71,14 @@ fn private(row: &dyn Row) -> Result<Option<Private>, DbFault> {
         before: number(row, "before_minutes")?,
         after: number(row, "after_minutes")?,
     };
-    Ok(Some(Private { option, around }))
+    let standing = maybe_parsed(row, "standing_id")?;
+    let day = maybe_parsed(row, "standing_on")?;
+    let standing = standing.zip(day).map(|(id, day)| InStanding { id, day });
+    Ok(Some(Private {
+        option,
+        around,
+        standing,
+    }))
 }
 
 /// As it is stored.
@@ -92,7 +114,7 @@ pub(super) fn session(row: &dyn Row) -> Result<SessionRow, DbFault> {
     })
 }
 
-fn text(day: Date) -> SqlValue {
+pub(super) fn text(day: Date) -> SqlValue {
     SqlValue::Text(day.to_string())
 }
 
@@ -239,14 +261,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
 
     fn session(&self, id: &Id<Session>) -> Result<Option<SessionRow>, DbFault> {
         let found = self.0.rows(
-            "SELECT s.session_id, s.service_id, s.studio_id, s.series_id, s.series_on, s.room_id,
-               s.starts_at, s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity,
-               s.state, s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
-               o.before_minutes, o.after_minutes,
-               (SELECT person_id FROM session_staff AS t
-                WHERE t.session_id = s.session_id AND t.duty = 'lead') AS instructor_id
-             FROM sessions AS s LEFT JOIN appointment_options AS o USING (appointment_option_id)
-             WHERE s.session_id = ?",
+            concat!("SELECT ", session_columns!(), " WHERE s.session_id = ?"),
             &[id.as_str().into()],
             session,
         )?;
@@ -260,15 +275,13 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
         to: Date,
     ) -> Result<Vec<SessionRow>, DbFault> {
         self.0.rows(
-            "SELECT s.session_id, s.service_id, s.studio_id, s.series_id, s.series_on, s.room_id,
-               s.starts_at, s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity,
-               s.state, s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
-               o.before_minutes, o.after_minutes,
-               (SELECT person_id FROM session_staff AS t
-                WHERE t.session_id = s.session_id AND t.duty = 'lead') AS instructor_id
-             FROM sessions AS s LEFT JOIN appointment_options AS o USING (appointment_option_id)
+            concat!(
+                "SELECT ",
+                session_columns!(),
+                "
              WHERE s.studio_id = ? AND s.local_on BETWEEN ? AND ?
-             ORDER BY s.local_on, s.starts_at, s.session_id",
+             ORDER BY s.local_on, s.starts_at, s.session_id"
+            ),
             &[studio.as_str().into(), text(from), text(to)],
             session,
         )
@@ -276,15 +289,13 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
 
     fn sessions_of(&self, series: &Id<Series>, from: Date) -> Result<Vec<SessionRow>, DbFault> {
         self.0.rows(
-            "SELECT s.session_id, s.service_id, s.studio_id, s.series_id, s.series_on, s.room_id,
-               s.starts_at, s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity,
-               s.state, s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
-               o.before_minutes, o.after_minutes,
-               (SELECT person_id FROM session_staff AS t
-                WHERE t.session_id = s.session_id AND t.duty = 'lead') AS instructor_id
-             FROM sessions AS s LEFT JOIN appointment_options AS o USING (appointment_option_id)
+            concat!(
+                "SELECT ",
+                session_columns!(),
+                "
              WHERE s.series_id = ? AND s.series_on >= ?
-             ORDER BY s.series_on",
+             ORDER BY s.series_on"
+            ),
             &[series.as_str().into(), text(from)],
             session,
         )
@@ -292,13 +303,16 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
 
     fn add_session(&self, new: &SessionRow) -> Result<(), DbFault> {
         let in_series = new.in_series.as_ref();
+        let standing = new.private.as_ref();
+        let standing = standing.and_then(|private| private.standing.as_ref());
         self.0.run(
             "INSERT INTO sessions (session_id, service_id, studio_id, series_id, series_on,
                room_id, starts_at, ends_at, local_on, local_time, capacity, online_capacity,
-               state, changed_fields, appointment_option_id, place, version)
+               state, changed_fields, appointment_option_id, place, version, standing_id,
+               standing_on)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
                coalesce((SELECT place FROM appointment_options WHERE appointment_option_id = ?15),
-                 'studio'), ?16)",
+                 'studio'), ?16, ?17, ?18)",
             &[
                 new.id.as_str().into(),
                 new.service.as_str().into(),
@@ -316,6 +330,8 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
                 i64::from(new.changed.bits()).into(),
                 id_of(new.private.as_ref().map(|private| &private.option)),
                 i64::from(new.version).into(),
+                id_of(standing.map(|standing| &standing.id)),
+                standing.map_or(SqlValue::Null, |standing| text(standing.day)),
             ],
         )?;
         self.hold(new)
@@ -407,14 +423,21 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
                 "SELECT 1 AS n FROM sessions WHERE service_id = ?1 AND ends_at > ?2
                    AND state IN ('draft', 'open')
                  UNION ALL SELECT 1 FROM series WHERE service_id = ?1
-                   AND (until_on IS NULL OR until_on > max(made_until_on, from_on)) LIMIT 1",
+                   AND (until_on IS NULL OR until_on > max(made_until_on, from_on))
+                 UNION ALL SELECT 1 FROM standing_appointments JOIN appointment_options
+                   USING (appointment_option_id) WHERE service_id = ?1
+                   AND (until_on IS NULL OR
+                     (until_on > made_until_on AND until_on >= from_on)) LIMIT 1",
                 id.as_str(),
             ),
             UsedBy::Studio(id) => (
                 "SELECT 1 AS n FROM sessions WHERE studio_id = ?1 AND ends_at > ?2
                    AND state IN ('draft', 'open')
                  UNION ALL SELECT 1 FROM series WHERE studio_id = ?1
-                   AND (until_on IS NULL OR until_on > max(made_until_on, from_on)) LIMIT 1",
+                   AND (until_on IS NULL OR until_on > max(made_until_on, from_on))
+                 UNION ALL SELECT 1 FROM standing_appointments WHERE studio_id = ?1
+                   AND (until_on IS NULL OR
+                     (until_on > made_until_on AND until_on >= from_on)) LIMIT 1",
                 id.as_str(),
             ),
             UsedBy::Room(id) => (
@@ -422,7 +445,10 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
                    WHERE resource_kind = 'room' AND resource_id = ?1 AND ends_at > ?2
                      AND (hold_expires_at IS NULL OR hold_expires_at > ?2)
                  UNION ALL SELECT 1 FROM series WHERE room_id = ?1
-                   AND (until_on IS NULL OR until_on > max(made_until_on, from_on)) LIMIT 1",
+                   AND (until_on IS NULL OR until_on > max(made_until_on, from_on))
+                 UNION ALL SELECT 1 FROM standing_appointments WHERE room_id = ?1
+                   AND (until_on IS NULL OR
+                     (until_on > made_until_on AND until_on >= from_on)) LIMIT 1",
                 id.as_str(),
             ),
             UsedBy::Person(id) => (
@@ -430,7 +456,10 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
                    WHERE resource_kind = 'person' AND resource_id = ?1 AND ends_at > ?2
                      AND (hold_expires_at IS NULL OR hold_expires_at > ?2)
                  UNION ALL SELECT 1 FROM series WHERE instructor_id = ?1
-                   AND (until_on IS NULL OR until_on > max(made_until_on, from_on)) LIMIT 1",
+                   AND (until_on IS NULL OR until_on > max(made_until_on, from_on))
+                 UNION ALL SELECT 1 FROM standing_appointments WHERE instructor_id = ?1
+                   AND (until_on IS NULL OR
+                     (until_on > made_until_on AND until_on >= from_on)) LIMIT 1",
                 id.as_str(),
             ),
         };

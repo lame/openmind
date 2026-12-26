@@ -19,7 +19,9 @@ use openmind_ports::repos::bookings::{BookingRow, BookingSource, PaidWith};
 use super::cancel::found;
 use super::client::made;
 use super::settle::is_settled;
-use super::{Guest, Place, book, end, leads_it, sees_who_comes, step, waitlist, works_the_desk};
+use super::{
+    Guest, Place, book, end, later, leads_it, sees_who_comes, step, waitlist, works_the_desk,
+};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::passes;
 
@@ -112,7 +114,7 @@ fn take_again(
     }
 }
 
-fn used_for(
+pub(super) fn used_for(
     row: &BookingRow,
     place: &Place,
     wish: &Wish,
@@ -235,6 +237,9 @@ impl Command for MarkNoShow {
                 MissedRule::GiveBack => Uses::GiveBack,
             },
         };
+        if ended.uses == Uses::Keep {
+            later::pay_now(&row, &place, repos, ask)?;
+        }
         let over = end(row, ended, repos, ask)?;
         Ok(BookingCancelled {
             state: over.row.state,
@@ -281,7 +286,7 @@ impl Command for ForgiveBooking {
     }
 }
 
-fn is_paid(row: &BookingRow, repos: &dyn Repos) -> Result<bool, Stop> {
+pub(super) fn is_paid(row: &BookingRow, repos: &dyn Repos) -> Result<bool, Stop> {
     let roster = repos.bookings().roster(&row.session)?;
     let line = roster.into_iter().find(|line| line.booking.id == row.id);
     Ok(line.is_none_or(|line| line.payment != PaidWith::Nothing))

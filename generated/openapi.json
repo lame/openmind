@@ -3638,6 +3638,36 @@
         ],
         "type": "object"
       },
+      "EndStandingTime": {
+        "additionalProperties": false,
+        "description": "Ends a standing time. What was booked after the last day is cancelled at no cost.",
+        "properties": {
+          "last_day": {
+            "description": "Today at the earliest.",
+            "type": "string"
+          },
+          "standing_id": {
+            "pattern": "^std_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "standing_id",
+          "last_day",
+          "version"
+        ],
+        "type": "object"
+      },
       "EndTaxRate": {
         "additionalProperties": false,
         "description": "Its last day, today or later. Products that name it are sold without tax afterwards, until they\nname another. The day before it begins takes back one that has not begun.",
@@ -10057,6 +10087,127 @@
         ],
         "type": "object"
       },
+      "StandingTimeInfo": {
+        "properties": {
+          "appointment_option_id": {
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "every_weeks": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "instructor_id": {
+            "description": "Who it is with. A client learns it if the company shows them.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "standing_id": {
+            "pattern": "^std_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "The studio's clock, which `time` is of.",
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "weekday": {
+            "$ref": "#/components/schemas/Day"
+          }
+        },
+        "required": [
+          "standing_id",
+          "studio_id",
+          "appointment_option_id",
+          "person_id",
+          "given_name",
+          "family_name",
+          "weekday",
+          "time",
+          "time_zone",
+          "every_weeks",
+          "from",
+          "version"
+        ],
+        "type": "object"
+      },
+      "StandingTimeStarted": {
+        "properties": {
+          "not_free": {
+            "description": "Days of the next four months on which it cannot be, because something else is planned.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sessions": {
+            "description": "How many are booked already. More follow four weeks ahead.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "standing_id": {
+            "pattern": "^std_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "standing_id",
+          "sessions",
+          "not_free"
+        ],
+        "type": "object"
+      },
+      "StandingTimes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StandingTimeInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "StartAuthenticator": {
         "additionalProperties": false,
         "type": "object"
@@ -10144,6 +10295,61 @@
       },
       "StartPasskeySignIn": {
         "additionalProperties": false,
+        "type": "object"
+      },
+      "StartStandingTime": {
+        "additionalProperties": false,
+        "description": "Gives a client the same time every week, or every few weeks. Each session can be moved or\ncancelled without touching the others.",
+        "properties": {
+          "appointment_option_id": {
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "every_weeks": {
+            "description": "1 is every week.",
+            "format": "uint8",
+            "maximum": 8,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "from": {
+            "description": "The first day, such as `2027-01-05`. It also says which day of the week it is.",
+            "type": "string"
+          },
+          "instructor_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "time": {
+            "description": "On the studio's clock, such as `09:30`.",
+            "type": "string"
+          },
+          "until": {
+            "default": null,
+            "description": "The last day it can be. Nothing means until someone ends it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "studio_id",
+          "appointment_option_id",
+          "instructor_id",
+          "person_id",
+          "from",
+          "time",
+          "every_weeks"
+        ],
         "type": "object"
       },
       "StartsOn": {
@@ -11040,6 +11246,14 @@
           "session_id": {
             "pattern": "^ses_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "standing_id": {
+            "description": "Set when it is one of a standing time. Then its visit is taken from a pass only when it can\nno longer be cancelled for free.",
+            "pattern": "^std_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "state": {
             "$ref": "#/components/schemas/BookingState"
@@ -12710,6 +12924,166 @@
           }
         },
         "summary": "Set how someone is booked"
+      }
+    },
+    "/api/v1/appointments/standing": {
+      "get": {
+        "description": "The private sessions that clients of a studio have every week, or every few weeks. Instructors see their own.",
+        "operationId": "list_standing_times",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingTimes"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Standing times"
+      }
+    },
+    "/api/v1/appointments/standing/end": {
+      "post": {
+        "description": "Ends a standing time after a last day. What is booked after it is cancelled at no cost to the client. Instructors can end their own.",
+        "operationId": "end_standing_time",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "last_day": "2027-02-23",
+                "standing_id": "std_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndStandingTime"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End a standing time"
+      }
+    },
+    "/api/v1/appointments/standing/start": {
+      "post": {
+        "description": "Books a client the same private session every week, or every few weeks, four weeks ahead at a time. The first day must be free. The answer names the days on which it cannot be. A visit is taken from a pass when a session can no longer be cancelled for free. Instructors can do it for their own sessions.",
+        "operationId": "start_standing_time",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "appointment_option_id": "opt_00000000010000000000000000",
+                "every_weeks": 1,
+                "from": "2027-01-05",
+                "instructor_id": "per_00000000010000000000000000",
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "time": "10:00",
+                "until": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartStandingTime"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingTimeStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Give a client a standing time"
       }
     },
     "/api/v1/appointments/times": {
@@ -17858,6 +18232,50 @@
           }
         },
         "summary": "What I asked for"
+      }
+    },
+    "/api/v1/me/standing-times": {
+      "get": {
+        "description": "The private sessions that the person who asks, or someone they look after, has every week or every few weeks.",
+        "operationId": "list_my_standing_times",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingTimes"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My standing times"
       }
     },
     "/api/v1/me/update": {

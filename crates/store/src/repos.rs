@@ -24,6 +24,7 @@ use openmind_ports::repos::requests::RequestRepo;
 use openmind_ports::repos::schedule::ScheduleRepo;
 use openmind_ports::repos::services::ServiceRepo;
 use openmind_ports::repos::sign_in::SignInRepo;
+use openmind_ports::repos::standing::StandingRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
@@ -56,6 +57,7 @@ mod requests;
 mod schedule;
 mod services;
 mod sign_in;
+mod standing;
 mod tags;
 mod team;
 mod words;
@@ -99,6 +101,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn appointments(&self) -> &dyn AppointmentRepo {
+        self
+    }
+    fn standing(&self) -> &dyn StandingRepo {
         self
     }
     fn requests(&self) -> &dyn RequestRepo {
