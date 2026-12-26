@@ -149,7 +149,12 @@ fn check_offered(
     let studio = open_studio(&asked.studio_id, repos, ask)?;
     let option = option(&asked.appointment_option_id, repos)?;
     check_shown(asked.instructor_id.as_ref(), repos)?;
-    let home = home(&option, asked.client_place_id.as_ref(), person, repos)?;
+    let home = home(
+        &option,
+        asked.client_place_id.as_ref(),
+        person,
+        (repos, ask),
+    )?;
     let search = Search {
         option: &option,
         studio: &studio,
@@ -363,7 +368,7 @@ fn planned(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<SessionRow, Stop> {
-    let home = home(option, row.home.as_ref(), &row.person, repos)?;
+    let home = home(option, row.home.as_ref(), &row.person, (repos, ask))?;
     let search = Search {
         option,
         studio,
@@ -515,7 +520,7 @@ fn kept_for(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<SessionRow, Stop> {
-    let home = home(option, row.home.as_ref(), &row.person, repos)?;
+    let home = home(option, row.home.as_ref(), &row.person, (repos, ask))?;
     let search = Search {
         option,
         studio,
@@ -564,6 +569,9 @@ impl Command for AcceptOffer {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingMade, Stop> {
         let row = found(&self.request_id, repos)?;
         on_behalf_of(Some(&row.person), repos, ask)?;
+        if row.home.is_some() && ask.is_from_elsewhere() {
+            return Err(ask.on_our_pages("/bookings"));
+        }
         let state = row.state.by(ask.now, row.expires_at);
         let offer = row
             .offer

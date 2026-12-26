@@ -306,12 +306,36 @@ fn a_late_cancel_costs_the_visit_and_after_the_start_it_is_too_late() {
     let late = desk.act(EVE, &CancelBooking { booking_id });
     assert_eq!(code(late), Some(ProblemCode::BookingClosed));
     desk.at("2027-01-08T11:01:00Z");
+    // No website can cost someone a visit.
+    let booking_id = made.booking_id.clone();
+    let on_site = desk
+        .classes
+        .office
+        .act_on_site(EVE, &CancelBooking { booking_id });
+    assert_eq!(code(on_site), Some(ProblemCode::OnOurPagesOnly));
+    assert_eq!(desk.left(EVE), Some(4));
     let cancelled = desk.cancel(EVE, &made.booking_id);
     assert_eq!(cancelled.state, BookingState::LateCancelled);
     assert!(!cancelled.visit_returned);
     assert_eq!(desk.left(EVE), Some(4));
     let earned = "SELECT count(*) AS n FROM events WHERE kind = 'PassUseFinal'";
     assert_eq!(desk.classes.office.studio.count(earned), 1);
+}
+
+#[test]
+fn a_website_books_and_cancels_while_that_costs_nothing() {
+    let desk = Desk::open();
+    desk.give_pass(EVE, 5);
+    let class = desk.class("2027-01-08", 1);
+    let office = &desk.classes.office;
+    let made: BookingMade = read(office.act_on_site(EVE, &booking(&class)));
+    assert_eq!(desk.left(EVE), Some(4));
+    let cancel = CancelBooking {
+        booking_id: made.booking_id,
+    };
+    let cancelled: BookingCancelled = read(office.act_on_site(EVE, &cancel));
+    assert!(cancelled.visit_returned);
+    assert_eq!(desk.left(EVE), Some(5));
 }
 
 #[test]

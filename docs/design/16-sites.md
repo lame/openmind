@@ -45,7 +45,7 @@ An order that costs nothing is paid at once and needs no box. What the box says 
 An origin check only stops browsers. Any program can write any origin. So it never replaces the limits for each network and address, or the check of who is asking.
 
 - An origin is listed whole, with `https`. No wildcard, no `null`, and no address that many customers of a builder share, such as the one Wix uses for its HTML box. Otherwise anybody's page there would count as the studio's.
-- **How we know a shared address:** the public suffix list, and a checked-in list for the rest. A site at such an address can still link and be returned to.
+- **How we know a shared address:** the public suffix list (`crates/core/src/public_suffixes.txt`), and a short list of our own for the rest (`site.rs`). Both are of the day they were taken and never whole: bring the first up to date with each release that touches sites. A website whose address turns out to be shared keeps working until it is changed. Then the address has to go. A site at such an address can still link and be returned to.
 - **Return addresses** are a second, weaker list: whole addresses that the hosted page may send someone back to with `back=`. It gives them no power to call. An address on neither list is ignored, and the person stays on the hosted page.
 - `localhost` is never listed. A try-out studio takes it by itself.
 - Adding an origin has the risk `Access`: an agent gives a link, and a person adds it.
@@ -68,6 +68,7 @@ An origin check only stops browsers. Any program can write any origin. So it nev
 
 - See the name, classes, passes and orders of a visitor who is signed in there. The name of a class can say something about a person's health. A studio that does not want this links to the hosted page instead.
 - Book and cancel for them while the page is open. They get the usual email about each. A cancel that would cost a visit or a fee is possible only on the hosted page. A booking it makes can use up a visit if nobody notices in time; staff can give that back.
+- Spend the visitor's credit at this studio on something for that visitor, but not on a gift card. It lands in their own account, they get the usual email, and the studio can give it back.
 - Turn news by email on or off for them. Each choice is written down with its time and where it was made, and every such email can be stopped with one press.
 - Show another price than the real one around the box. The box shows the true one.
 - **Put a false card form in place of ours.** No frame, ours or Stripe's, can prevent that. Only the site can, with few scripts and a Content-Security-Policy. This is also true of every other shop that takes cards in its page.
@@ -170,7 +171,7 @@ It draws the version itself, from test settings it keeps for a minute, so a page
 ## What is built, and what changes
 
 - **`<openmind-feed>` goes.** It is in `web/src/elements` and at `/embed/v1.js`. No site uses it, because nothing is deployed. Its two public addresses stay: the posts as data and their pictures (section 14). Its code becomes one of the examples to copy, and the office shows the address and a text for an agent in place of the tag. It is taken out in M6, before anyone can depend on it.
-- **What a site may call** is marked in the code already, but not yet as decided here. The exact list, what changes in it, and the rules for CORS are in section 19.
+- **What a site may call** is marked in the code. The exact list and the rules for CORS are in section 19.
 
 ## Hosted site
 

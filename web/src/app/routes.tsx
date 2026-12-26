@@ -14,10 +14,13 @@ import { useState } from 'react';
 import { isDay } from '../domain/days.ts';
 import { isMonth } from '../domain/months.ts';
 import { AccountPage } from '../features/account/account-page.tsx';
+import { readBoardPlace } from '../features/board/place.ts';
+import { readHoursPlace } from '../features/time/place.ts';
 import type { Wish } from '../features/booking/private-page.tsx';
 import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
 import type { Asked } from '../features/consent/consent-page.tsx';
+import type { Asked as AskedForSite } from '../features/for-site/for-site-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
 import type { BooksPlace } from '../features/books/books-page.tsx';
 import type { SalesPlace } from '../features/sales/sales-page.tsx';
@@ -392,6 +395,26 @@ const consent = createRoute({
   },
 });
 
+const ForSite = lazyRouteComponent(
+  () => import('../features/for-site/for-site-page.tsx'),
+  'ForSitePage',
+);
+/** Where a website of the studio sends a person who signs in with more than an emailed code. */
+const forSite = createRoute({
+  getParentRoute: () => root,
+  path: '/sign-in/for-site',
+  validateSearch: (search): AskedForSite => ({
+    site_id: text(search['site_id']),
+    return_to: text(search['return_to']),
+    state: text(search['state']),
+    code_challenge: text(search['code_challenge']),
+    code_challenge_method: text(search['code_challenge_method']),
+  }),
+  component: function ForSiteRoute() {
+    return <ForSite asked={forSite.useSearch()} {...entry} />;
+  },
+});
+
 const Settings = lazyRouteComponent(
   () => import('../features/settings/settings-page.tsx'),
   'SettingsPage',
@@ -511,6 +534,38 @@ const settingsParts = [
     ),
   }),
 ] as const;
+
+const Board = lazyRouteComponent(() => import('../features/board/board-page.tsx'), 'BoardPage');
+const board = createRoute({
+  getParentRoute: () => root,
+  path: '/board',
+  validateSearch: readBoardPlace,
+  component: function BoardRoute() {
+    const navigate = useNavigate();
+    return (
+      <Board
+        place={board.useSearch()}
+        onGo={(place) => void navigate({ to: '/board', search: place })}
+      />
+    );
+  },
+});
+
+const Hours = lazyRouteComponent(() => import('../features/time/hours-page.tsx'), 'HoursPage');
+const hours = createRoute({
+  getParentRoute: () => root,
+  path: '/hours',
+  validateSearch: readHoursPlace,
+  component: function HoursRoute() {
+    const navigate = useNavigate();
+    return (
+      <Hours
+        place={hours.useSearch()}
+        onGo={(place) => void navigate({ to: '/hours', search: place })}
+      />
+    );
+  },
+});
 
 const Marketing = lazyRouteComponent(
   () => import('../features/marketing/marketing-page.tsx'),
@@ -713,7 +768,10 @@ const routeTree = root.addChildren([
   proposals,
   proposal,
   consent,
+  forSite,
   settings.addChildren(settingsParts),
+  board,
+  hours,
   marketing.addChildren(marketingParts),
   stop,
   setUp,

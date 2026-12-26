@@ -9,6 +9,7 @@ use openmind_app::checkout::news::{News, hear_news};
 use openmind_app::consents;
 use openmind_app::marketing::{clips, feeds, links, media, small};
 use openmind_app::mcp;
+use openmind_app::run::{check_page, failed};
 use openmind_contract::problem::{Problem, ProblemCode};
 use openmind_core::access::Actor;
 use openmind_platform::ambient::IDS;
@@ -45,6 +46,10 @@ pub async fn act(
     let Some(action) = find(kind, &request.path()).filter(|_| known) else {
         return problem(ProblemCode::NotFound);
     };
+    if let Err(stop) = check_page(ask, &action.facts) {
+        // Before anything is asked of another service for it.
+        return respond(Err(failed(stop, ask)));
+    }
     let input = match action.kind {
         Kind::Query => request.url()?.query().unwrap_or_default().to_owned(),
         Kind::Command => request.text().await?,

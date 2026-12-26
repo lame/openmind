@@ -65,6 +65,7 @@ const device: Platform = {
   cardForm: () => Promise.resolve(null),
   shrink: () => Promise.resolve(null),
   saveCode: () => Promise.resolve(false),
+  saveText: () => undefined,
   timeZone: 'America/New_York',
   now: () => new Date('2027-01-05T14:00:00Z'),
 };
@@ -117,7 +118,7 @@ export function open(
     '/api/v1/me/orders': { items: [] },
     '/api/v1/people/credit': { items: [] },
     '/api/v1/payment-methods': { items: [] },
-    '/api/v1/auth/sessions': { items: [] },
+    '/api/v1/auth/sessions': { items: [], sites: [] },
     '/api/v1/agents/grants': { items: [], scopes: [], address: 'https://studio.example/mcp' },
     ...answers,
   };

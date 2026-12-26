@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, SessionChange, Stop};
 use crate::form::{Form, LONGEST_NAME};
 use crate::levels::level_now;
+use crate::sign_in::on_site;
 use crate::sign_in::second_step::ways;
 use crate::team::{held, studio_of};
 
@@ -28,7 +29,7 @@ impl Query for GetMe {
         path: "/api/v1/me",
         title: "Who is signed in",
         description: "The name and roles of the person who asks.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
 
@@ -44,7 +45,7 @@ impl Query for GetMe {
         let person = ask.person()?;
         let name = repos.people().name(person)?.ok_or(ProblemCode::NotFound)?;
         let (roles, strong) = match ask.actor {
-            Actor::Visitor | Actor::Job(_) => (&[][..], false),
+            Actor::Visitor | Actor::OnSite { .. } | Actor::Job(_) => (&[][..], false),
             Actor::Person {
                 roles, strength, ..
             } => (roles.as_slice(), *strength == Strength::Strong),
@@ -145,7 +146,8 @@ impl Query for ListSessions {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Sessions, Stop> {
-        let rows = repos.sign_in().sessions_of(ask.person()?, ask.now)?;
+        let person = ask.person()?;
+        let rows = repos.sign_in().sessions_of(person, ask.now)?;
         let items = rows.into_iter().map(|row| SessionInfo {
             current: ask.session == Some(&row.id),
             session_id: row.id,
@@ -156,6 +158,7 @@ impl Query for ListSessions {
         });
         Ok(Sessions {
             items: items.collect(),
+            sites: on_site::sessions_of(person, repos, ask)?,
         })
     }
 }
@@ -208,7 +211,7 @@ impl Command for SignOut {
         path: "/api/v1/auth/sign-out",
         title: "Sign out",
         description: "Ends the sign-in that the request came with.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;

@@ -10,6 +10,10 @@ use openmind_contract::appointments::{
     MoveAppointmentForClient, SetBookableHours, SetTimeRules,
 };
 use openmind_contract::arrivals::{GetPlanResult, NoteArrival};
+use openmind_contract::board::{
+    ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard, GetTask,
+    ListClosedTasks, MoveTask, SetUpBoard,
+};
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
     GetBookingOptions, GetBookingRules, GetRoster, GoLive, ListClientBookings, ListClientPasses,
@@ -107,12 +111,21 @@ use openmind_contract::sign_in::{
     PasswordSignIn, RemoveAuthenticator, RemovePasskey, RenewRecoveryCodes, SetPassword, SetUp,
     StartAuthenticator, StartConfirm, StartEmailSignIn, StartPasskey, StartPasskeySignIn,
 };
+use openmind_contract::site_sessions::{
+    AllowSiteSignIn, EndMySiteSession, EndSiteSession, FinishSiteSignIn, GetSiteSignInAsked,
+    RenewSiteSession, StartSiteSignIn,
+};
+use openmind_contract::sites::{ChangeSite, CreateSite, RemoveSite};
 use openmind_contract::standing::{
     EndStandingTime, ListMyStandingTimes, ListStandingTimes, StartStandingTime,
 };
 use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
 use openmind_contract::telling::{GetMyReminders, SetMyReminders};
+use openmind_contract::time_card::{
+    ApproveWeek, GetPayHours, GetTimeCard, GiveBackWeek, ListTimeCards, RemoveTimeLine,
+    SaveTimeLine, SendWeek, SetHourLimits, SetPayPeriod,
+};
 use openmind_contract::upkeep::{MakeBackup, TryBackup};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Repos, Store};
@@ -150,7 +163,9 @@ use crate::products::{ListAtDesk, ListForSale, ListProducts};
 use crate::run::{self, Stepped};
 use crate::saved_cards::ListMyCards;
 use crate::services::ListServices;
+use crate::sign_in::on_site::{GetSiteHere, GetSiteVisitor};
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
+use crate::sites::ListSites;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
 
@@ -167,6 +182,8 @@ pub fn visit(visitor: &mut impl Visit) {
     offer(visitor);
     people(visitor);
     visit_marketing(visitor);
+    board(visitor);
+    time_cards(visitor);
     schedule(visitor);
     bookings(visitor);
     sales(visitor);
@@ -354,6 +371,19 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<DisconnectCardAccount>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
+    visitor.query::<ListSites>();
+    visitor.command::<StartSiteSignIn>();
+    visitor.command::<FinishSiteSignIn>();
+    visitor.command::<RenewSiteSession>();
+    visitor.query::<GetSiteVisitor>();
+    visitor.command::<EndSiteSession>();
+    visitor.query::<GetSiteHere>();
+    visitor.query::<GetSiteSignInAsked>();
+    visitor.command::<AllowSiteSignIn>();
+    visitor.command::<EndMySiteSession>();
+    visitor.command::<CreateSite>();
+    visitor.command::<ChangeSite>();
+    visitor.command::<RemoveSite>();
 }
 
 fn roles(visitor: &mut impl Visit) {
@@ -435,6 +465,32 @@ fn campaigns(visitor: &mut impl Visit) {
     visitor.command::<ChangeCampaign>();
     visitor.command::<ScheduleCampaign>();
     visitor.command::<CancelCampaign>();
+}
+
+fn time_cards(visitor: &mut impl Visit) {
+    visitor.query::<GetTimeCard>();
+    visitor.query::<ListTimeCards>();
+    visitor.query::<GetPayHours>();
+    visitor.command::<SaveTimeLine>();
+    visitor.command::<RemoveTimeLine>();
+    visitor.command::<SendWeek>();
+    visitor.command::<ApproveWeek>();
+    visitor.command::<GiveBackWeek>();
+    visitor.command::<SetHourLimits>();
+    visitor.command::<SetPayPeriod>();
+}
+
+fn board(visitor: &mut impl Visit) {
+    visitor.query::<GetBoard>();
+    visitor.query::<GetTask>();
+    visitor.query::<ListClosedTasks>();
+    visitor.command::<CreateTask>();
+    visitor.command::<ChangeTask>();
+    visitor.command::<MoveTask>();
+    visitor.command::<CommentOnTask>();
+    visitor.command::<CreateProject>();
+    visitor.command::<ChangeProject>();
+    visitor.command::<SetUpBoard>();
 }
 
 fn visit_marketing(visitor: &mut impl Visit) {

@@ -91,7 +91,7 @@ impl Command for FinishSecondStep {
         path: "/api/v1/auth/second-step/finish",
         title: "Show the second factor",
         description: "Ends a sign-in that asked for a second step, or makes a sign-in strong again for 10 minutes.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;

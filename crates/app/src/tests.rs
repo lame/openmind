@@ -24,6 +24,7 @@ mod agents;
 mod arrivals;
 mod backups;
 mod bills;
+mod board;
 mod book_checks;
 mod booking;
 mod books;
@@ -48,6 +49,7 @@ mod live;
 mod marketing;
 mod media;
 mod office;
+mod on_site;
 mod outside;
 mod passes;
 mod passkeys;
@@ -64,10 +66,12 @@ mod second_factor;
 mod series;
 mod services;
 mod sign_in;
+mod sites;
 mod sold;
 mod standing;
 mod tax_rates;
 mod telling;
+mod time_cards;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
@@ -178,6 +182,7 @@ impl Studio {
     fn ask<'a>(&'a self, actor: &'a Actor) -> Ask<'a> {
         Ask {
             actor,
+            page: None,
             now: Timestamp::UNIX_EPOCH,
             origin: "https://studio.example",
             ids: &self.ids,
@@ -391,6 +396,14 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("cancel_campaign", ProblemCode::NotFound),
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
+    // Nobody asks from a page of a website here.
+    ("start_site_sign_in", ProblemCode::OriginNotListed),
+    ("finish_site_sign_in", ProblemCode::OriginNotListed),
+    ("renew_site_session", ProblemCode::OriginNotListed),
+    ("end_site_session", ProblemCode::OriginNotListed),
+    ("get_site_sign_in_asked", ProblemCode::OriginNotListed),
+    ("allow_site_sign_in", ProblemCode::OriginNotListed),
+    ("end_my_site_session", ProblemCode::NotFound),
     ("sign_in_with_password", ProblemCode::WrongPassword),
     ("finish_passkey_sign_in", ProblemCode::CodeOver),
     ("finish_passkey", ProblemCode::CodeOver),
@@ -427,6 +440,25 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("end_price", ProblemCode::NotFound),
     ("change_discount", ProblemCode::NotFound),
     ("end_tax_rate", ProblemCode::NotFound),
+    ("get_board", ProblemCode::NotFound),
+    ("get_time_card", ProblemCode::NotFound),
+    ("list_time_cards", ProblemCode::NotFound),
+    ("get_pay_hours", ProblemCode::NotFound),
+    ("save_time_line", ProblemCode::NotFound),
+    ("remove_time_line", ProblemCode::NotFound),
+    ("send_week", ProblemCode::NotFound),
+    ("approve_week", ProblemCode::WrongMoment),
+    ("give_back_week", ProblemCode::WrongMoment),
+    ("set_hour_limits", ProblemCode::NotFound),
+    ("set_pay_period", ProblemCode::NotFound),
+    ("get_task", ProblemCode::NotFound),
+    ("list_closed_tasks", ProblemCode::NotFound),
+    ("create_task", ProblemCode::NotFound),
+    ("change_task", ProblemCode::NotFound),
+    ("move_task", ProblemCode::NotFound),
+    ("comment_on_task", ProblemCode::NotFound),
+    ("create_project", ProblemCode::NotFound),
+    ("change_project", ProblemCode::NotFound),
     ("change_service", ProblemCode::NotFound),
     ("archive_service", ProblemCode::NotFound),
     ("change_form", ProblemCode::NotFound),
@@ -480,6 +512,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_feed", ProblemCode::NotFound),
     ("change_feed", ProblemCode::NotFound),
     ("hide_feed_post", ProblemCode::NotFound),
+    ("change_site", ProblemCode::NotFound),
+    ("remove_site", ProblemCode::NotFound),
     ("remove_feed", ProblemCode::NotFound),
     ("show_feed", ProblemCode::NotFound),
     ("change_experiment", ProblemCode::NotFound),

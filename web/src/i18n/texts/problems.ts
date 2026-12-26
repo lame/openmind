@@ -20,6 +20,9 @@ export const problems = both<Texts>(
     needs_strong_sign_in: 'This needs a second step at sign-in. You can add one in your account.',
     not_allowed: 'Your role does not include this.',
     needs_person: 'Only a person can do this.',
+    on_our_pages_only: 'This is done on our own pages: {url}',
+    origin_not_listed: 'The studio has not added this website yet.',
+    turned_off_here: 'The studio has turned this off for this website.',
     not_found: 'It is not there any more.',
     changed_meanwhile: 'Someone else changed this meanwhile. Look at it again, then repeat it.',
     wrong_code: 'That is not the right code.',
@@ -65,6 +68,7 @@ export const problems = both<Texts>(
     no_postal_address:
       'Each of these emails has to show where the studio is. Add the address of the studio first.',
     their_own_no: 'They said no themselves, so only they can say yes again.',
+    needs_review: 'Someone else has to look at this task before it is done.',
     already_set_up: 'This studio is set up already.',
     not_set_up: 'This studio is not set up yet.',
     unavailable: broken,
@@ -82,6 +86,9 @@ export const problems = both<Texts>(
       'Para esto hace falta un segundo paso al entrar. Puedes agregarlo en tu cuenta.',
     not_allowed: 'Tu rol no incluye esto.',
     needs_person: 'Solo una persona puede hacer esto.',
+    on_our_pages_only: 'Esto se hace en nuestras propias páginas: {url}',
+    origin_not_listed: 'El estudio todavía no ha agregado este sitio web.',
+    turned_off_here: 'El estudio ha desactivado esto para este sitio web.',
     not_found: 'Ya no está ahí.',
     changed_meanwhile: 'Otra persona lo cambió mientras tanto. Míralo de nuevo y repítelo.',
     wrong_code: 'Ese no es el código correcto.',
@@ -127,6 +134,7 @@ export const problems = both<Texts>(
     no_postal_address:
       'Cada uno de estos correos tiene que decir dónde está el estudio. Agrega primero la dirección del estudio.',
     their_own_no: 'Esta persona dijo que no, así que solo ella puede volver a aceptar.',
+    needs_review: 'Otra persona tiene que revisar esta tarea antes de terminarla.',
     already_set_up: 'Este estudio ya está configurado.',
     not_set_up: 'Este estudio todavía no está configurado.',
     unavailable: roto,
@@ -142,6 +150,7 @@ export const wrongFields = both<FieldTexts>(
     wrong_form: 'This does not fit here.',
     well_known: 'Too many people use this one. Please choose another.',
     taken: 'Another one has this name.',
+    shared_address: 'Many people have pages at this address, so it cannot stand for you alone.',
   },
   {
     missing: 'Falta esto.',
@@ -150,5 +159,6 @@ export const wrongFields = both<FieldTexts>(
     wrong_form: 'Esto no va aquí.',
     well_known: 'Demasiada gente usa esta. Elige otra.',
     taken: 'Ya hay otro con este nombre.',
+    shared_address: 'Mucha gente tiene páginas en esta dirección, así que no puede ser solo tuya.',
   },
 );

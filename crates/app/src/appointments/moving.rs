@@ -80,7 +80,7 @@ pub fn times_to_move(
     let row = found(booking, repos)?;
     on_behalf_of(Some(&row.person), repos, ask)?;
     let (place, option) = coming(&row, repos)?;
-    let home = home(&option, at_home(&place.session), &row.person, repos)?;
+    let home = home(&option, at_home(&place.session), &row.person, (repos, ask))?;
     let search = Search {
         option: &option,
         studio: &place.studio,
@@ -181,7 +181,7 @@ impl Command for MoveAppointment {
         if old.slot.starts_at == self.starts_at && old.staging.instructor.as_ref() == Some(with) {
             return Ok(Done {});
         }
-        let home = home(&option, at_home(&place.session), &row.person, repos)?;
+        let home = home(&option, at_home(&place.session), &row.person, (repos, ask))?;
         let search = Search {
             option: &option,
             studio: &place.studio,
@@ -239,7 +239,7 @@ impl Command for MoveAppointmentForClient {
             // Into the calendar of someone else.
             require(ask.actor, &works_the_desk(&self.studio_id))?;
         }
-        let home = home(&option, at_home(&place.session), &row.person, repos)?;
+        let home = home(&option, at_home(&place.session), &row.person, (repos, ask))?;
         let search = Search {
             option: &option,
             studio: &place.studio,

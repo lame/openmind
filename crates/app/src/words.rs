@@ -30,14 +30,25 @@ pub struct Letter {
     pub text: String,
 }
 
-/// The code stands in the subject too, so a phone shows it without opening the email.
-pub fn sign_in_code(locale: &Locale, company: &str, code: &str) -> Letter {
+/// The code stands in the subject too, so a phone shows it without opening the email. It says at
+/// which address the code belongs, because any other page that asks for it is a trap.
+pub fn sign_in_code(
+    locale: &Locale,
+    (company, typed_at): (&str, Option<&str>),
+    code: &str,
+) -> Letter {
+    let place = typed_at.map(|origin| origin.trim_start_matches("https://"));
+    let only = match (language(locale), place) {
+        (_, None) => String::new(),
+        (Language::English, Some(place)) => format!(" Type it only at {place}."),
+        (Language::Spanish, Some(place)) => format!(" Escríbelo solo en {place}."),
+    };
     let (first, last) = code.split_at_checked(4).unwrap_or((code, ""));
     match language(locale) {
         Language::English => Letter {
             subject: format!("{first} {last} is your code for {company}"),
             text: format!(
-                "Your code for {company} is {first} {last}. It works for 10 minutes.\n\n\
+                "Your code for {company} is {first} {last}. It works for 10 minutes.{only}\n\n\
                  If you did not ask for it, you can ignore this email. Never give the code to \
                  anyone, not even to us.\n"
             ),
@@ -45,7 +56,7 @@ pub fn sign_in_code(locale: &Locale, company: &str, code: &str) -> Letter {
         Language::Spanish => Letter {
             subject: format!("{first} {last} es tu código para {company}"),
             text: format!(
-                "Tu código para {company} es {first} {last}. Funciona durante 10 minutos.\n\n\
+                "Tu código para {company} es {first} {last}. Funciona durante 10 minutos.{only}\n\n\
                  Si no lo pediste, puedes ignorar este correo. Nunca le des el código a nadie, \
                  ni siquiera a nosotros.\n"
             ),

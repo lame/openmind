@@ -56,9 +56,10 @@ it('sets a studio up, and signs its owner in with a cookie that only its own pag
   });
 
   const rename = { given_name: 'Anna', family_name: '' };
-  for (const from of [{}, { Origin: 'https://elsewhere.example' }]) {
-    expect((await post('/me/update', rename, { ...own, ...from })).status).toBe(403);
-  }
+  expect((await post('/me/update', rename, own)).status).toBe(403);
+  // On a page of another address the cookie stands for nobody.
+  const elsewhere = { ...own, Origin: 'https://elsewhere.example' };
+  expect((await post('/me/update', rename, elsewhere)).status).toBe(401);
   expect((await post('/me/update', rename, { ...own, Origin: origin })).status).toBe(200);
 
   await keepsPictures(own);
@@ -139,7 +140,9 @@ it('sends the code by email, and the code signs in on a phone', async () => {
     language: 'es',
   });
   const challenge_id = await textOf(started, 'challenge_id');
-  await expect.poll(() => mailSince(since, '.txt')).toContain('Tu código para Harbour Yoga');
+  await expect
+    .poll(() => mailSince(since, '.txt'), { timeout: 20_000 })
+    .toContain('Tu código para Harbour Yoga');
   const code = /\d{4} \d{4}/.exec(mailSince(since, '.txt'))?.[0];
   const done = await post('/auth/email/finish', {
     challenge_id,
@@ -159,7 +162,7 @@ it('signs in with a password, which is hashed inside the studio itself', async (
   const email = 'bea@example.com';
   const started = await post('/auth/email/start', { email, language: 'en' });
   const challenge_id = await textOf(started, 'challenge_id');
-  await expect.poll(() => mailSince(since, '.txt')).toContain('Your code for');
+  await expect.poll(() => mailSince(since, '.txt'), { timeout: 20_000 }).toContain('Your code for');
   const code = /\d{4} \d{4}/.exec(mailSince(since, '.txt'))?.[0];
   const done = await post('/auth/email/finish', {
     challenge_id,

@@ -45,6 +45,8 @@ pub enum FieldCode {
     WellKnown,
     /// Another one has the same name.
     Taken,
+    /// A web address where pages of many people stand, so anyone could speak for the studio.
+    SharedAddress,
 }
 
 /// New codes may be added. An app that does not know one shows a general sentence.
@@ -65,6 +67,12 @@ pub enum ProblemCode {
     NotAllowed,
     /// An agent asked for something only a person may do.
     NeedsPerson,
+    /// A website of the studio asked for something that is done on our own pages. `url` says where.
+    OnOurPagesOnly,
+    /// The page has another address than the ones that the studio wrote down. For its builder.
+    OriginNotListed,
+    /// The studio does not let visitors do this on that website. For its builder.
+    TurnedOffHere,
     NotFound,
     ChangedMeanwhile,
     /// The code is not the right one. It can be tried again.
@@ -144,6 +152,8 @@ pub enum ProblemCode {
     UnknownGiftCard,
     /// The gift card was used or paid back, or nobody used it in time.
     GiftCardOver,
+    /// A colleague who may has to look at it first.
+    NeedsReview,
     /// The set-up was done before, so it is closed for good.
     AlreadySetUp,
     /// The company has not finished its set-up.
@@ -161,7 +171,11 @@ impl ProblemCode {
             Self::NeedsFreshSignIn
             | Self::NeedsStrongSignIn
             | Self::NotAllowed
-            | Self::NeedsPerson => 403,
+            | Self::NeedsReview
+            | Self::NeedsPerson
+            | Self::OnOurPagesOnly
+            | Self::OriginNotListed
+            | Self::TurnedOffHere => 403,
             Self::NotFound => 404,
             Self::TooLarge => 413,
             Self::KeyUsedBefore

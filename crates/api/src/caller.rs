@@ -1,19 +1,53 @@
 //! How a request says who it is from, and how a browser is told to remember it.
 
 use openmind_app::action::SessionChange;
+use openmind_app::sign_in::on_site;
+use openmind_core::id::{Id, Site};
+use openmind_core::site_session::RENEWED_FOR;
 use worker::{Method, Request, Result};
 
 /// `__Host-` makes the browser keep it to this exact address, over HTTPS only.
 const COOKIE: &str = "__Host-openmind";
 /// The longest a browser allows. When a session really ends is decided by the database.
-const COOKIE_LASTS_SECONDS: u32 = 400 * 24 * 60 * 60;
+const COOKIE_LASTS_SECONDS: i64 = 400 * 24 * 60 * 60;
 
 /// What a request brought along.
 pub enum Brought {
     Nothing,
     Token(String),
-    /// A change sent with this browser's cookie by a page of another site.
+    /// A change sent with this browser's cookie, and no word of which page sent it.
     FromElsewhere,
+}
+
+/// What a page with another address than ours sent along.
+pub struct FromPage {
+    pub origin: String,
+    pub token: Option<String>,
+    /// What this browser keeps for websites here: the website's id, and what is kept.
+    pub cookies: Vec<(String, String)>,
+}
+
+/// The page that asks, if a browser says that it has another address than ours. Our own cookie
+/// does not count there, not even at an address under the same name.
+pub fn page(request: &Request) -> Result<Option<FromPage>> {
+    let headers = request.headers();
+    let own = request.url()?.origin().ascii_serialization();
+    let Some(origin) = headers.get("Origin")?.filter(|origin| *origin != own) else {
+        return Ok(None);
+    };
+    let sent = headers.get("Authorization")?;
+    let token = sent.and_then(|sent| sent.strip_prefix("Bearer ").map(str::to_owned));
+    let cookies = headers.get("Cookie")?.unwrap_or_default();
+    let kept = cookies.split(';').filter_map(|cookie| {
+        let (name, value) = cookie.trim().split_once('=')?;
+        let site = name.strip_prefix(on_site::COOKIE)?;
+        Some((site.to_owned(), value.to_owned()))
+    });
+    Ok(Some(FromPage {
+        origin,
+        token,
+        cookies: kept.collect(),
+    }))
 }
 
 /// A phone or a program sends its token itself. A browser sends the cookie even when another site
@@ -44,12 +78,18 @@ fn ours(cookie: &str) -> Option<String> {
 
 /// The `Set-Cookie` header, if the browser has something to remember or forget.
 pub fn cookie(change: &SessionChange) -> Option<String> {
-    let (value, seconds) = match change {
+    let ours = COOKIE.to_owned();
+    let of = |site: &Id<Site>| on_site::cookie_name(site);
+    let (name, value, seconds) = match change {
         SessionChange::None => return None,
-        SessionChange::Start(token) => (token.reveal(), COOKIE_LASTS_SECONDS),
-        SessionChange::End => ("", 0),
+        SessionChange::Start(token) => (ours, token.reveal(), COOKIE_LASTS_SECONDS),
+        SessionChange::End => (ours, "", 0),
+        SessionChange::StartOnSite(kept) => {
+            (of(&kept.site), kept.value.reveal(), RENEWED_FOR.as_secs())
+        }
+        SessionChange::EndOnSite(site) => (of(site), "", 0),
     };
     Some(format!(
-        "{COOKIE}={value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={seconds}"
+        "{name}={value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={seconds}"
     ))
 }

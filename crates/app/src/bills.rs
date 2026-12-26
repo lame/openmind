@@ -332,7 +332,7 @@ impl Query for ListMyBills {
         path: "/api/v1/me/bills",
         title: "My open bills",
         description: "What the caller still has to pay for private sessions, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
-        from: CalledFrom::OwnPages,
+        from: CalledFrom::StudioSites,
         scope: None,
     };
 

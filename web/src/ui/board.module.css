@@ -1,0 +1,103 @@
+.around {
+  display: grid;
+  gap: calc(var(--gap) * 1.5);
+  margin-top: var(--gap);
+}
+
+.row h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.columns {
+  display: grid;
+  gap: var(--gap);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.over {
+  composes: column;
+  outline: 3px dashed var(--accent);
+  outline-offset: -3px;
+}
+
+.column h4 {
+  margin: 0 0 0.5rem;
+  color: var(--quiet);
+  font-size: 0.95rem;
+}
+
+.column ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: 0.1rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.closed {
+  composes: card;
+  border-inline-start-color: var(--quiet);
+  color: var(--quiet);
+}
+
+.card:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.line {
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.urgent {
+  color: var(--warn);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+@media (min-width: 56rem) {
+  .columns {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .column {
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 6rem;
+  }
+}
+
+/* Under each other, empty columns only take space. Nobody drags a card there. */
+@media (max-width: 55.99rem) {
+  .column:not(:has(li)) {
+    display: none;
+  }
+}

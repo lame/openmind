@@ -79,7 +79,7 @@ impl Query for GetMyConsents {
         path: "/api/v1/me/consents",
         title: "What I agreed to",
         description: "Whether the person who asks agreed to get news and offers by email.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
 
@@ -103,7 +103,7 @@ impl Command for SetMyConsents {
         path: "/api/v1/me/consents/set",
         title: "Choose whether I get news by email",
         description: "Says yes or no to news and offers by email, for the person who asks. Emails about their own bookings come either way.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;
