@@ -74,12 +74,14 @@ Each is an enum with one function, `next(state, event) -> Result<State, NotAllow
 | held | hold ran out, or payment given up | cancelled |
 | waitlisted | a seat opens, policy is "book them" | booked |
 | waitlisted | a seat opens, policy is "ask them" | offered |
+| waitlisted | their turn comes, but they can no longer book | cancelled |
 | offered | accepted | booked |
 | offered | offer ran out or was declined | cancelled |
 | booked | cancelled in time | cancelled |
 | booked | cancelled late | late_cancelled |
 | booked, no_show | checked in | attended |
-| booked | class ended, not checked in, policy marks it | no_show |
+| booked | a day after the class, not checked in, policy marks it | no_show |
+| late_cancelled, no_show | staff let it pass | cancelled, and the use is returned |
 | attended | check-in undone within 24 h | booked |
 | any live state | the studio cancels the class | cancelled, and the use is returned |
 

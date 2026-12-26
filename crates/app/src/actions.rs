@@ -4,6 +4,11 @@
 use openmind_contract::agents::{
     AddProgram, AllowAgent, CreateApiKey, EndGrant, GetAccessAsked, RemoveProgram, StopAgents,
 };
+use openmind_contract::bookings::{
+    BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
+    GetBookingOptions, GetBookingRules, GetRoster, GoLive, ListClientBookings, ListClientPasses,
+    ListMyBookings, ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn, UsePass,
+};
 use openmind_contract::books::CloseMonth;
 use openmind_contract::change_sets::{
     ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
@@ -91,6 +96,7 @@ pub fn visit(visitor: &mut impl Visit) {
     people(visitor);
     visit_marketing(visitor);
     schedule(visitor);
+    bookings(visitor);
     change_sets(visitor);
     agents(visitor);
 }
@@ -105,6 +111,27 @@ fn agents(visitor: &mut impl Visit) {
     visitor.query::<ListPrograms>();
     visitor.command::<AddProgram>();
     visitor.command::<RemoveProgram>();
+}
+
+fn bookings(visitor: &mut impl Visit) {
+    visitor.query::<GetBookingOptions>();
+    visitor.command::<BookSession>();
+    visitor.command::<CancelBooking>();
+    visitor.query::<ListMyBookings>();
+    visitor.query::<ListMyPasses>();
+    visitor.query::<GetRoster>();
+    visitor.command::<BookForClient>();
+    visitor.command::<CancelForClient>();
+    visitor.command::<CheckIn>();
+    visitor.command::<UndoCheckIn>();
+    visitor.command::<MarkNoShow>();
+    visitor.command::<ForgiveBooking>();
+    visitor.command::<UsePass>();
+    visitor.query::<ListClientBookings>();
+    visitor.query::<ListClientPasses>();
+    visitor.query::<GetBookingRules>();
+    visitor.command::<SetBookingRules>();
+    visitor.command::<GoLive>();
 }
 
 fn change_sets(visitor: &mut impl Visit) {

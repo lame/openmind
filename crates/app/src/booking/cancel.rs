@@ -1,0 +1,147 @@
+//! Ends bookings: a client's own, one that staff end, and all of a session that is cancelled.
+
+use openmind_contract::bookings::{BookingCancelled, CancelBooking, CancelForClient};
+use openmind_contract::problem::ProblemCode;
+use openmind_core::access::{ApiScope, Need};
+use openmind_core::booking::{
+    BookingEvent, BookingState, CancelledBy, CannotCancel, decide_cancel,
+};
+use openmind_core::id::{Booking, Id};
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::bookings::BookingRow;
+use openmind_ports::repos::schedule::SessionRow;
+
+use super::{Over, Place, end, is_over, step, waitlist, works_the_desk};
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::family::on_behalf_of;
+use crate::passes;
+
+fn cancel(
+    row: BookingRow,
+    place: &Place,
+    by: CancelledBy,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<BookingCancelled, Stop> {
+    let when = (place.session.slot.starts_at, &place.rules.booking);
+    let ended = decide_cancel(row.state, when, by, ask.now).map_err(|why| match why {
+        CannotCancel::TooLate => ProblemCode::BookingClosed,
+        CannotCancel::NotBooked => ProblemCode::NotOpen,
+    })?;
+    let Over { row, returned } = end(row, ended, repos, ask)?;
+    if row.state == BookingState::LateCancelled {
+        // Nothing more can come of it, so what is kept is earned now.
+        passes::earned(&row.id, place, repos, ask)?;
+    }
+    waitlist::fill(place, repos, ask)?;
+    Ok(BookingCancelled {
+        state: row.state,
+        visit_returned: returned,
+    })
+}
+
+pub(super) fn found(id: &Id<Booking>, repos: &dyn Repos) -> Result<BookingRow, Stop> {
+    let row = repos.bookings().get(id)?;
+    row.ok_or_else(|| ProblemCode::NotFound.into())
+}
+
+impl Command for CancelBooking {
+    type Done = BookingCancelled;
+    const FACTS: Facts = Facts {
+        name: "cancel_booking",
+        path: "/api/v1/bookings/cancel",
+        title: "Cancel my booking",
+        description: "Cancels a booking of the person who asks, or of someone they look after. Also leaves a waitlist, and turns down an offered place. After the studio's limit the visit may be used up.",
+        from: CalledFrom::StudioSites,
+        scope: Some(ApiScope::BookForMe),
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            booking_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingCancelled, Stop> {
+        let row = found(&self.booking_id, repos)?;
+        on_behalf_of(Some(&row.person), repos, ask)?;
+        if row.state == BookingState::Cancelled || is_over(&row, ask.now) {
+            // Sent twice, or it ended by itself. Either way it is what they want.
+            return Ok(BookingCancelled {
+                state: BookingState::Cancelled,
+                visit_returned: false,
+            });
+        }
+        let place = Place::read(&row.session, repos)?;
+        cancel(row, &place, CancelledBy::Client, repos, ask)
+    }
+}
+
+impl Command for CancelForClient {
+    type Done = BookingCancelled;
+    const FACTS: Facts = Facts {
+        name: "cancel_for_client",
+        path: "/api/v1/desk/cancel",
+        title: "Cancel for a client",
+        description: "Cancels the booking of a client by the studio's rules, or without any cost to them.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::BookForPeople),
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            booking_id: Id::example(1),
+            forgive: false,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        works_the_desk(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingCancelled, Stop> {
+        let row = found(&self.booking_id, repos)?;
+        let place = Place::in_studio(&row.session, &self.studio_id, repos)?;
+        let by = if self.forgive {
+            CancelledBy::StaffForgiving
+        } else {
+            CancelledBy::Staff
+        };
+        cancel(row, &place, by, repos, ask)
+    }
+}
+
+/// The studio cancelled the session. Everyone gets their visit back, and a pass that would end
+/// soon lasts a little longer.
+pub fn session_cancelled(
+    session: &SessionRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let rows = repos.bookings().live_in(&session.id)?;
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let place = Place::of(session.clone(), repos)?;
+    for row in rows {
+        // Someone who was already marked as missing is not there to hear of it.
+        if row.state.next(BookingEvent::SessionCancelled).is_err() {
+            continue;
+        }
+        let row = step(row, BookingEvent::SessionCancelled, None, repos, ask)?;
+        let Some(held) = passes::give_back(&row.id, repos, ask)? else {
+            continue;
+        };
+        if let Some(pass) = repos.passes().get(&held.pass)? {
+            passes::extend(&held, pass.facts.window, &place, repos, ask)?;
+        }
+    }
+    Ok(())
+}

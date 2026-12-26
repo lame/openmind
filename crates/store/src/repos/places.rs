@@ -1,14 +1,23 @@
 //! Studios, their addresses, and the rooms there.
 
 use jiff::Timestamp;
+use openmind_core::booking::policy::BookingPolicy;
 use openmind_core::id::{Id, Location, Room, Studio};
 use openmind_core::studio::StudioState;
 use openmind_ports::database::{DbFault, Sql};
 use openmind_ports::repos::Saved;
-use openmind_ports::repos::places::{LocationRow, PlaceRepo, RoomRow, StudioRow};
+use openmind_ports::repos::places::{LocationRow, PlaceRepo, RoomRow, StudioRow, StudioRules};
+use serde::{Deserialize, Serialize};
 
 use super::SqlRepos;
-use crate::columns::{as_json, at, chosen, json, number, parsed, saved, word};
+use crate::columns::{as_json, at, chosen, first, json, number, parsed, saved, word};
+
+/// `policy_json`. What is not in it has its usual value.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Policy {
+    booking: BookingPolicy,
+}
 
 impl<S: Sql> PlaceRepo for SqlRepos<'_, S> {
     fn studios(&self) -> Result<Vec<StudioRow>, DbFault> {
@@ -65,6 +74,41 @@ impl<S: Sql> PlaceRepo for SqlRepos<'_, S> {
                 studio.locale.as_str().into(),
                 studio.id.as_str().into(),
                 i64::from(studio.version).into(),
+            ],
+        )?;
+        Ok(saved(changed))
+    }
+
+    fn rules(&self, studio: &Id<Studio>) -> Result<Option<StudioRules>, DbFault> {
+        let found = self.0.rows(
+            "SELECT merchant_id, policy_json, version FROM studios WHERE studio_id = ?",
+            &[studio.as_str().into()],
+            |row| {
+                let policy: Policy = json(row, "policy_json")?;
+                Ok(StudioRules {
+                    merchant: parsed(row, "merchant_id")?,
+                    booking: policy.booking,
+                    version: number(row, "version")?,
+                })
+            },
+        )?;
+        Ok(first(found))
+    }
+
+    fn set_booking_policy(
+        &self,
+        studio: &Id<Studio>,
+        policy: &BookingPolicy,
+        version: u32,
+    ) -> Result<Saved, DbFault> {
+        let policy = Policy { booking: *policy };
+        let changed = self.0.run(
+            "UPDATE studios SET policy_json = ?, version = version + 1
+             WHERE studio_id = ? AND version = ?",
+            &[
+                as_json(&policy)?,
+                studio.as_str().into(),
+                i64::from(version).into(),
             ],
         )?;
         Ok(saved(changed))

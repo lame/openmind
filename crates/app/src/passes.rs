@@ -1,0 +1,194 @@
+//! What people have a right to: taking a visit from a pass, and giving it back.
+
+use std::num::NonZeroU16;
+
+use openmind_contract::bookings::{ListClientPasses, ListMyPasses, PassInfo, Passes};
+use openmind_core::access::{ApiScope, Need, Permission};
+use openmind_core::id::{Booking, Id, Person};
+use openmind_core::money::Cents;
+use openmind_core::pass::{PassUse, UsesLeft, Window, end_after_cancelled_class};
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::passes::{HeldUse, NamedPass, UseReason, UseRow};
+use openmind_ports::repos::{DomainEvent, Repos};
+
+use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::booking::Place;
+use crate::family::on_behalf_of;
+
+fn note(event: &DomainEvent, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    repos.events().add(event, ask.actor, ask.now)
+}
+
+/// A booking uses a pass.
+pub fn take(
+    used: &PassUse,
+    booking: &Id<Booking>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let row = UseRow {
+        id: ask.new_id()?,
+        pass: used.pass.clone(),
+        booking: Some(booking.clone()),
+        uses: i64::from(used.uses.get()),
+        value: used.value,
+        reason: UseReason::Booking,
+        by: ask.person().ok().cloned(),
+    };
+    repos.passes().add_use(&row, ask.now)?;
+    let (pass, booking) = (row.pass, booking.clone());
+    note(&DomainEvent::PassUsed { pass, booking }, repos, ask)
+}
+
+/// Gives back what a booking still has of a pass. `None` if it has nothing.
+pub fn give_back(
+    booking: &Id<Booking>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<HeldUse>, DbFault> {
+    let Some(held) = repos.passes().used_by(booking)? else {
+        return Ok(None);
+    };
+    let row = UseRow {
+        id: ask.new_id()?,
+        pass: held.pass.clone(),
+        booking: Some(booking.clone()),
+        uses: i64::from(held.uses.get()).saturating_neg(),
+        value: Cents::ZERO
+            .minus(held.value)
+            .map_err(|_| DbFault::TooLarge)?,
+        reason: UseReason::Returned,
+        by: ask.person().ok().cloned(),
+    };
+    repos.passes().add_use(&row, ask.now)?;
+    let (pass, booking) = (row.pass, booking.clone());
+    note(&DomainEvent::PassUseReturned { pass, booking }, repos, ask)?;
+    Ok(Some(held))
+}
+
+/// The visit took place, or is lost: what was paid for it is earned. Nothing of a studio that is
+/// not live is, because its books are kept elsewhere.
+pub fn earned(
+    booking: &Id<Booking>,
+    place: &Place,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let held = repos.passes().used_by(booking)?;
+    let Some(HeldUse { pass, .. }) = held.filter(|_| place.live.is_some()) else {
+        return Ok(());
+    };
+    let booking = booking.clone();
+    note(&DomainEvent::PassUseFinal { pass, booking }, repos, ask)
+}
+
+/// It was earned, and will be given back after all. To be called before [`give_back`].
+pub fn not_earned(
+    booking: &Id<Booking>,
+    place: &Place,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let held = repos.passes().used_by(booking)?;
+    let Some(HeldUse { pass, .. }) = held.filter(|_| place.live.is_some()) else {
+        return Ok(());
+    };
+    let booking = booking.clone();
+    note(&DomainEvent::PassUseUndone { pass, booking }, repos, ask)
+}
+
+/// The studio cancelled a session, so a pass that would end soon lasts a little longer.
+pub fn extend(
+    given_back: &HeldUse,
+    window: Window,
+    place: &Place,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let Some(extra_days) = NonZeroU16::new(place.rules.booking.extra_days) else {
+        return Ok(());
+    };
+    let from = match window {
+        Window::Fixed { from, .. } => Some(from),
+        Window::FromFirstUse { used, .. } => used.map(|used| used.first),
+    };
+    let today = place.studio.time_zone.day(ask.now);
+    let until = end_after_cancelled_class(window.until(), today, extra_days);
+    let Some((from, until)) = from.zip(until) else {
+        return Ok(());
+    };
+    let pass = given_back.pass.clone();
+    repos.passes().set_days(&pass, from, until)?;
+    note(&DomainEvent::PassExtended { pass, until }, repos, ask)
+}
+
+pub fn told(pass: NamedPass) -> PassInfo {
+    PassInfo {
+        pass_id: pass.facts.id,
+        name: pass.name,
+        state: pass.facts.state,
+        left: match pass.facts.left {
+            UsesLeft::Unlimited => None,
+            UsesLeft::Count(left) => Some(left),
+        },
+        granted: pass.granted,
+        until: pass.facts.window.until(),
+    }
+}
+
+fn all_of(person: &Id<Person>, repos: &dyn Repos) -> Result<Passes, Stop> {
+    let passes = repos.passes().of(person)?;
+    Ok(Passes {
+        items: passes.into_iter().map(told).collect(),
+    })
+}
+
+impl Query for ListMyPasses {
+    type Answer = Passes;
+    const FACTS: Facts = Facts {
+        name: "list_my_passes",
+        path: "/api/v1/me/passes",
+        title: "My passes",
+        description: "The passes of the person who asks, or of someone they look after, with the visits that are left.",
+        from: CalledFrom::StudioSites,
+        scope: Some(ApiScope::MySchedule),
+    };
+
+    fn example() -> Self {
+        Self::default()
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Passes, Stop> {
+        all_of(&on_behalf_of(self.person_id.as_ref(), repos, ask)?, repos)
+    }
+}
+
+impl Query for ListClientPasses {
+    type Answer = Passes;
+    const FACTS: Facts = Facts {
+        name: "list_client_passes",
+        path: "/api/v1/people/passes",
+        title: "The passes of a client",
+        description: "The passes of one person, with the visits that are left.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadPeople),
+    };
+
+    fn example() -> Self {
+        Self {
+            person_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::CanSomewhere(Permission::PeopleView)
+    }
+
+    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Passes, Stop> {
+        all_of(&self.person_id, repos)
+    }
+}

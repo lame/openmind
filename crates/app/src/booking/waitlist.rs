@@ -1,0 +1,124 @@
+//! Who gets a place that became free.
+
+use openmind_contract::problem::ProblemCode;
+use openmind_core::booking::policy::{BookingPolicy, WaitlistRule};
+use openmind_core::booking::{
+    AskedBy, Attendance, BookingAsk, BookingEvent, BookingPlan, BookingRefusal, FreePlace, IfFull,
+    PayWish, PayWith, decide_booking, free_place,
+};
+use openmind_core::pass::Wish;
+use openmind_core::schedule::SessionState;
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::bookings::BookingRow;
+
+use super::{Place, facts, step};
+use crate::action::{Ask, Stop};
+use crate::passes;
+
+/// More than one session can ever keep for people who are paying or thinking.
+const ALL: u32 = 10_000;
+
+/// Whether to look at the next in line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Next {
+    Look,
+    Stop,
+}
+
+/// Ends the holds and offers that ran out, and gives what is free to those who wait. It is called
+/// in the same transaction as whatever freed a place, so no place is ever free and waited for.
+pub fn fill(place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let session = &place.session;
+    for row in repos.bookings().run_out(Some(&session.id), ask.now, ALL)? {
+        step(row, BookingEvent::RanOut, None, repos, ask)?;
+    }
+    let policy = &place.rules.booking;
+    let is_open = place.live.is_some()
+        && session.state == SessionState::Open
+        && ask.now < policy.closes_at(session.slot.starts_at);
+    if !is_open || free_place(policy, session.slot.starts_at, ask.now) == FreePlace::Leave {
+        return Ok(());
+    }
+    for mode in [Attendance::InPerson, Attendance::Online] {
+        while let Some(first) = repos.bookings().first_in_line(&session.id, mode)? {
+            if move_up(place, first, repos, ask)? == Next::Stop {
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Someone who can no longer come, or has nothing to pay with, is passed over.
+fn move_up(
+    place: &Place,
+    first: BookingRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Next, Stop> {
+    let facts = facts(place, &first.person, Some(&first), repos, ask.now)?;
+    let wish = BookingAsk {
+        by: AskedBy::Client,
+        mode: first.mode,
+        pay: PayWish::Pass(Wish::Best),
+        if_full: IfFull::Refuse,
+    };
+    let starts_at = place.session.slot.starts_at;
+    let policy = &place.rules.booking;
+    let how = match decide_booking(&facts, &wish, ask.now) {
+        Ok(BookingPlan::Confirm { pay }) => (free_place(policy, starts_at, ask.now), pay),
+        // They must pay first, so they cannot be booked without a word.
+        Ok(BookingPlan::HoldForPayment { .. }) => {
+            let asking = BookingPolicy {
+                waitlist: WaitlistRule::AskThem,
+                ..*policy
+            };
+            (free_place(&asking, starts_at, ask.now), PayWith::AtDesk)
+        }
+        Ok(BookingPlan::JoinWaitlist | BookingPlan::Already(_))
+        | Err(BookingRefusal::Full { .. } | BookingRefusal::NotOpenYet { .. }) => {
+            return Ok(Next::Stop);
+        }
+        Err(
+            BookingRefusal::Closed
+            | BookingRefusal::SessionCancelled
+            | BookingRefusal::NotHeldThatWay
+            | BookingRefusal::NoUsablePass(_)
+            | BookingRefusal::Clash { .. }
+            | BookingRefusal::PersonNotActive,
+        ) => {
+            step(first, BookingEvent::RanOut, None, repos, ask)?;
+            return Ok(Next::Look);
+        }
+    };
+    match how {
+        (FreePlace::Give, pay) => {
+            let row = step(first, BookingEvent::PlaceGiven, None, repos, ask)?;
+            if let PayWith::Pass(used) = pay {
+                passes::take(&used, &row.id, repos, ask)?;
+            }
+        }
+        (FreePlace::Offer { until }, _) => {
+            step(first, BookingEvent::PlaceOffered, Some(until), repos, ask)?;
+        }
+        (FreePlace::Leave, _) => return Ok(Next::Stop),
+    }
+    Ok(Next::Look)
+}
+
+/// The same after a change of the schedule, for a session that people wait for.
+pub fn after_change(
+    session: &openmind_ports::repos::schedule::SessionRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    if repos.bookings().line_ends(&session.id)?.is_none() {
+        return Ok(());
+    }
+    let session = repos.schedule().session(&session.id)?;
+    fill(
+        &Place::of(session.ok_or(ProblemCode::NotFound)?, repos)?,
+        repos,
+        ask,
+    )
+}

@@ -12,10 +12,19 @@ pub enum JobName {
     MakeSessions,
     /// Marks the sessions that are over.
     FinishSessions,
+    /// Ends the holds and offers that ran out, and gives the places to those who wait.
+    MoveWaitlists,
+    /// Settles who came, a day after the end.
+    SettleVisits,
 }
 
 impl JobName {
-    pub const ALL: [Self; 2] = [Self::MakeSessions, Self::FinishSessions];
+    pub const ALL: [Self; 4] = [
+        Self::MakeSessions,
+        Self::FinishSessions,
+        Self::MoveWaitlists,
+        Self::SettleVisits,
+    ];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,5 +37,12 @@ pub trait JobRepo {
     /// Those whose time has come. One that never ran is due at once.
     fn due(&self, now: Timestamp) -> Result<Vec<JobRow>, DbFault>;
     fn went_well(&self, job: JobName, now: Timestamp, next: Timestamp) -> Result<(), DbFault>;
+    /// Not later than this.
+    fn wake(&self, job: JobName, at: Timestamp) -> Result<(), DbFault>;
+    /// When the next one is due. `None` if one of them never ran.
+    fn next(&self) -> Result<Option<Timestamp>, DbFault>;
+    /// Where it has come to, as JSON of its own.
+    fn cursor(&self, job: JobName) -> Result<Option<String>, DbFault>;
+    fn set_cursor(&self, job: JobName, cursor: &str, now: Timestamp) -> Result<(), DbFault>;
     fn failed(&self, job: JobName, fault: &DbFault, next: Timestamp) -> Result<(), DbFault>;
 }

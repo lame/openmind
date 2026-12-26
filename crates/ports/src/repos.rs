@@ -5,11 +5,12 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
+use openmind_core::booking::BookingState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    ApiGrant, AuthSession, ChangeSet, Channel, ClientLevel, Company as CompanyKind, CustomRole,
-    Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Person, PersonLevel, RoleGrant,
-    Series, Service, Session, SocialPost, Studio, Tag,
+    ApiGrant, AuthSession, Booking, ChangeSet, Channel, ClientLevel, Company as CompanyKind,
+    CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Pass, Person,
+    PersonLevel, RoleGrant, Series, Service, Session, SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -26,6 +27,7 @@ use openmind_core::outside::Provider;
 use crate::effects::{EffectRepo, Notice};
 
 pub mod agents;
+pub mod bookings;
 pub mod books;
 pub mod change_sets;
 pub mod directory;
@@ -36,6 +38,7 @@ pub mod levels;
 pub mod marketing;
 pub mod media;
 pub mod outside;
+pub mod passes;
 pub mod people;
 pub mod places;
 pub mod schedule;
@@ -45,6 +48,7 @@ pub mod tags;
 pub mod team;
 
 use agents::AgentRepo;
+use bookings::BookingRepo;
 use books::BookRepo;
 use change_sets::ChangeSetRepo;
 use directory::DirectoryRepo;
@@ -55,6 +59,7 @@ use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use outside::OutsideRepo;
+use passes::PassRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
 use schedule::ScheduleRepo;
@@ -86,6 +91,7 @@ pub trait Store {
 pub trait Repos {
     fn agents(&self) -> &dyn AgentRepo;
     fn change_sets(&self) -> &dyn ChangeSetRepo;
+    fn bookings(&self) -> &dyn BookingRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
     fn directory(&self) -> &dyn DirectoryRepo;
@@ -99,6 +105,7 @@ pub trait Repos {
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
     fn outside(&self) -> &dyn OutsideRepo;
+    fn passes(&self) -> &dyn PassRepo;
     fn people(&self) -> &dyn PeopleRepo;
     fn places(&self) -> &dyn PlaceRepo;
     fn posts(&self) -> &dyn PostRepo;
@@ -262,6 +269,37 @@ pub enum DomainEvent {
         tag: Id<Tag>,
     },
     ClientLevelsChanged,
+    WentLive {
+        merchant: Id<Merchant>,
+    },
+    /// Also when it is new.
+    BookingMoved {
+        booking: Id<Booking>,
+        session: Id<Session>,
+        to: BookingState,
+    },
+    PassUsed {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    PassUseReturned {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    /// The visit took place or is lost, so what was paid for it is earned.
+    PassUseFinal {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    /// It was final, and is given back after all.
+    PassUseUndone {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    PassExtended {
+        pass: Id<Pass>,
+        until: Date,
+    },
     BooksClosed {
         merchant: Id<Merchant>,
         through: Date,
@@ -338,11 +376,19 @@ impl DomainEvent {
             Self::StudioChanged { studio }
             | Self::StudioOpened { studio }
             | Self::StudioClosed { studio } => ("studio", studio.as_str()),
-            Self::BooksClosed { merchant, .. } => ("merchant", merchant.as_str()),
+            Self::BooksClosed { merchant, .. } | Self::WentLive { merchant } => {
+                ("merchant", merchant.as_str())
+            }
             Self::SessionPlanned { session }
             | Self::SessionChanged { session }
             | Self::SessionOpened { session }
             | Self::SessionCancelled { session } => ("session", session.as_str()),
+            Self::BookingMoved { booking, .. } => ("booking", booking.as_str()),
+            Self::PassUsed { pass, .. }
+            | Self::PassUseReturned { pass, .. }
+            | Self::PassUseFinal { pass, .. }
+            | Self::PassUseUndone { pass, .. }
+            | Self::PassExtended { pass, .. } => ("pass", pass.as_str()),
             Self::SeriesStarted { series }
             | Self::SeriesEnded { series }
             | Self::SessionNotMade { series, .. } => ("series", series.as_str()),

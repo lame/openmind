@@ -133,6 +133,11 @@ fn name_query(prefix: &str) -> Option<&'static str> {
         "per" => {
             "SELECT trim(given_name || ' ' || family_name) AS name FROM people WHERE person_id = ?"
         }
+        "bkg" => {
+            "SELECT trim(given_name || ' ' || family_name) || ', ' || local_on AS name
+             FROM bookings JOIN people USING (person_id) JOIN sessions USING (session_id)
+             WHERE booking_id = ?"
+        }
         "svc" => {
             "SELECT json_extract(said.value, '$.name') AS name
              FROM services, json_each(services.copy_json) AS said

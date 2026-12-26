@@ -1,0 +1,125 @@
+//! Whether someone can book, and with what. It asks the same rule as the booking itself, so a
+//! screen never promises what is then refused.
+
+use openmind_contract::bookings::{BookingOptions, GetBookingOptions, Outlook, PassChoice};
+use openmind_contract::problem::ProblemCode;
+use openmind_core::access::{ApiScope, Need};
+use openmind_core::booking::policy::LateRule;
+use openmind_core::booking::{
+    AskedBy, BookingAsk, BookingPlan, BookingRefusal, BookingState, CanWait, IfFull, PayWish,
+    PayWith, decide_booking,
+};
+use openmind_core::id::{Id, Pass, Person};
+use openmind_core::pass::Wish;
+use openmind_ports::repos::Repos;
+
+use super::{Place, current, facts, refused};
+use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::family::on_behalf_of;
+use crate::passes::told;
+
+struct Found {
+    outlook: Outlook,
+    pass: Option<Id<Pass>>,
+    problem: Option<BookingRefusal>,
+}
+
+fn outlook(decided: Result<BookingPlan, BookingRefusal>, current: Option<BookingState>) -> Found {
+    let only = |outlook| Found {
+        outlook,
+        pass: None,
+        problem: None,
+    };
+    match decided {
+        Ok(BookingPlan::Confirm {
+            pay: PayWith::Pass(used),
+        }) => Found {
+            pass: Some(used.pass),
+            ..only(Outlook::UsesPass)
+        },
+        Ok(BookingPlan::Confirm {
+            pay: PayWith::AtDesk,
+        }) => only(Outlook::PayAtDesk),
+        Ok(BookingPlan::HoldForPayment { .. }) => only(Outlook::PayNow),
+        Ok(BookingPlan::Already(_)) => only(Outlook::Booked),
+        // Whoever waits already does not have to hear that it is full.
+        Err(_) if current.is_some() => only(Outlook::Booked),
+        Ok(BookingPlan::JoinWaitlist)
+        | Err(BookingRefusal::Full {
+            can_wait: CanWait::Yes,
+        }) => only(Outlook::CanWait),
+        Err(problem) => Found {
+            problem: Some(problem),
+            ..only(Outlook::NotPossible)
+        },
+    }
+}
+
+fn choices(place: &Place, person: &Id<Person>, repos: &dyn Repos) -> Result<Vec<PassChoice>, Stop> {
+    let session = place.facts();
+    let passes = repos.passes().of(person)?.into_iter();
+    let choices = passes.map(|pass| PassChoice {
+        problem: pass.facts.use_for(&session.cover, session.uses).err(),
+        pass: told(pass),
+    });
+    Ok(choices.collect())
+}
+
+impl Query for GetBookingOptions {
+    type Answer = BookingOptions;
+    const FACTS: Facts = Facts {
+        name: "get_booking_options",
+        path: "/api/v1/bookings/options",
+        title: "Can I book this?",
+        description: "Whether the person who asks, or someone they look after, can book a place now, which pass would be used, and until when it can be cancelled for free.",
+        from: CalledFrom::StudioSites,
+        scope: Some(ApiScope::MySchedule),
+    };
+
+    fn example() -> Self {
+        Self {
+            session_id: Id::example(1),
+            person_id: None,
+            attendance: None,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingOptions, Stop> {
+        let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
+        let place = Place::for_clients(&self.session_id, repos)?;
+        let current = current(&place, &person, repos, ask.now)?;
+        let facts = facts(&place, &person, current.as_ref(), repos, ask.now)?;
+        let wish = BookingAsk {
+            by: AskedBy::Client,
+            mode: self.attendance.unwrap_or(place.usual_mode()),
+            pay: PayWish::Pass(Wish::Best),
+            if_full: IfFull::Refuse,
+        };
+        let state = current.as_ref().map(|row| row.state);
+        let mut found = outlook(decide_booking(&facts, &wish, ask.now), state);
+        let mut problem = found.problem.as_ref().map(|why| refused(why).code);
+        if place.live.is_none() && state.is_none() {
+            (found.outlook, found.pass) = (Outlook::NotPossible, None);
+            problem = Some(ProblemCode::NotLive);
+        }
+        let policy = &place.rules.booking;
+        Ok(BookingOptions {
+            outlook: found.outlook,
+            state,
+            booking_id: current.map(|row| row.id),
+            problem,
+            opens_at: match found.problem {
+                Some(BookingRefusal::NotOpenYet { opens_at }) => Some(opens_at),
+                Some(_) | None => None,
+            },
+            pass_id: found.pass,
+            passes: choices(&place, &person, repos)?,
+            cancel_until: policy.cancel_until(place.session.slot.starts_at),
+            late_cancel_costs_visit: policy.late_cancel == LateRule::KeepUse,
+        })
+    }
+}

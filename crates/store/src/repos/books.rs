@@ -80,6 +80,14 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn go_live(&self, merchant: &Id<Merchant>, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE merchants SET state = 'live', live_from_at = ? WHERE merchant_id = ?",
+            &[at(now), merchant.as_str().into()],
+        )?;
+        Ok(())
+    }
+
     fn closed_through(&self, merchant: &Id<Merchant>) -> Result<Option<Date>, DbFault> {
         let found = self.0.rows(
             "SELECT max(through_on) AS through_on FROM book_closings WHERE merchant_id = ?",
