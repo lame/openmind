@@ -444,20 +444,32 @@ fn answers_are_forgotten_two_years_after_the_last_visit() {
 }
 
 #[test]
-fn staff_cannot_make_themselves_a_guardian_to_read_answers() {
+fn a_guardian_reads_only_the_sensitive_answers_they_gave() {
     let asking = Asking::open();
-    let guardian = |guardian| SetGuardian {
-        guardian_id: id(guardian),
+    let hers = asking.sign(EVE, 1);
+    let set = SetGuardian {
+        guardian_id: id(FLO),
         dependent_id: id(EVE),
         can_book: true,
         can_pay: false,
     };
-    for staff in [CY, BO] {
-        let by_desk = asking.desk.act(CY, &guardian(staff));
-        assert_eq!(code(by_desk), Some(ProblemCode::NotAllowed));
-    }
-    assert!(asking.desk.act(CY, &guardian(FLO)).is_ok());
-    assert!(asking.desk.act(ANA, &guardian(CY)).is_ok());
+    // The desk can make anyone a guardian, also someone it made up.
+    assert!(asking.desk.act(CY, &set).is_ok());
+    let sign = SignForm {
+        person_id: Some(id(EVE)),
+        ..asking.signs(1)
+    };
+    let by_flo: FormSigned = read(asking.desk.act(FLO, &sign));
+    let read_by_flo = |answer: &Id<FormAnswer>| {
+        let asked = format!("form_answer_id={answer}");
+        let office = &asking.desk.classes.office;
+        read::<FilledForm>(office.ask::<GetMyForm>(FLO, pairs(&asked)))
+    };
+    let form = read_by_flo(&hers);
+    assert_eq!(form.answers, Some(Answers::default()));
+    assert_eq!(form.hidden, ["injuries"]);
+    let form = read_by_flo(&by_flo.form_answer_id);
+    assert_eq!(form.answers, Some(answers()));
 }
 
 #[test]
@@ -512,7 +524,7 @@ fn a_form_good_for_a_day_is_asked_the_day_before() {
 }
 
 #[test]
-fn a_class_that_is_over_keeps_its_list_as_it_was() {
+fn a_class_that_is_over_says_of_nobody_that_a_form_is_missing() {
     let mut asking = Asking::open();
     assert!(asking.desk.book(EVE, &asking.class).is_ok());
     asking.sign(EVE, 1);

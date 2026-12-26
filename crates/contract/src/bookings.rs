@@ -280,7 +280,7 @@ pub struct RosterLine {
     pub payment: Payment,
     /// They have been to nothing here before.
     pub first_visit: bool,
-    /// They have yet to fill in a form, such as the waiver.
+    /// They have yet to fill in a form, such as the waiver. Said of nobody once the session is over.
     pub form_missing: bool,
 }
 

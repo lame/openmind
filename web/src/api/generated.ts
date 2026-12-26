@@ -2769,7 +2769,7 @@ export interface paths {
         };
         /**
          * A form I signed
-         * @description A form as the person who asks, or someone they look after, filled it in.
+         * @description A form as the person who asks, or someone they look after, filled it in. A guardian sees sensitive answers only if they gave them.
          */
         readonly get: operations["get_my_form"];
         readonly put?: never;
@@ -3611,7 +3611,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Let someone look after another
-         * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone. Someone who works here becomes a guardian only through who gives roles.
+         * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.
          */
         readonly post: operations["set_guardian"];
         readonly delete?: never;
@@ -8055,7 +8055,7 @@ export interface components {
             readonly family_name: string;
             /** @description They have been to nothing here before. */
             readonly first_visit: boolean;
-            /** @description They have yet to fill in a form, such as the waiver. */
+            /** @description They have yet to fill in a form, such as the waiver. Said of nobody once the session is over. */
             readonly form_missing: boolean;
             readonly given_name: string;
             readonly payment: components["schemas"]["Payment"];

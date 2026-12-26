@@ -291,7 +291,7 @@ impl Query for GetMyForm {
         name: "get_my_form",
         path: "/api/v1/me/forms/one",
         title: "A form I signed",
-        description: "A form as the person who asks, or someone they look after, filled it in.",
+        description: "A form as the person who asks, or someone they look after, filled it in. A guardian sees sensitive answers only if they gave them.",
         from: CalledFrom::StudioSites,
         scope: None,
     };
@@ -309,7 +309,16 @@ impl Query for GetMyForm {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FilledForm, Stop> {
         let row = signed(&self.form_answer_id, repos)?;
         on_behalf_of(Some(&row.answer.person), repos, ask)?;
-        filled(row, Sees::Everything, ask)
+        // Staff can make anyone a guardian, so that alone opens nothing sensitive.
+        let caller = ask.person()?;
+        let is_theirs =
+            row.answer.person == *caller || row.answer.how == SignedHow::Here(caller.clone());
+        let sees = if is_theirs {
+            Sees::Everything
+        } else {
+            Sees::NotSensitive
+        };
+        filled(row, sees, ask)
     }
 }
 

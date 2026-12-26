@@ -6757,7 +6757,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone. Someone who works here becomes a guardian only through who gives roles.",
+    "description": "Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "Lets one person look after another, such as a parent and a child, or changes what they may do.",
@@ -18063,7 +18063,7 @@
                 "type": "boolean"
               },
               "form_missing": {
-                "description": "They have yet to fill in a form, such as the waiver.",
+                "description": "They have yet to fill in a form, such as the waiver. Said of nobody once the session is over.",
                 "type": "boolean"
               },
               "given_name": {

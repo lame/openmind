@@ -91,6 +91,7 @@ agents: proposes with EditPeople
   give_client_level *
   end_client_level *
   archive_person
+  set_guardian
   remove_guardian *
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
@@ -310,7 +311,6 @@ agents: proposes with EditPeople
   add_contact
   remove_contact *
   make_main_contact *
-  set_guardian
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
