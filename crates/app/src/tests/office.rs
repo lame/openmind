@@ -43,7 +43,7 @@ impl Office {
         }
     }
 
-    fn person(&self, number: u8) -> Actor {
+    pub fn person(&self, number: u8) -> Actor {
         let mut roles = Vec::new();
         let store = &self.studio.store;
         let found = store.look(&mut |repos| {

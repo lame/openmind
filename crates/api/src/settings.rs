@@ -8,6 +8,7 @@ use openmind_app::action::Secrets;
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
 use openmind_platform::ambient::{WorkerClock, WorkerEntropy};
+use openmind_platform::files::BucketFiles;
 use openmind_platform::http::{WorkerHttp, WorkerPause};
 use openmind_platform::messages::CloudflareEmail;
 use openmind_ports::service::{CallReport, ServiceWatch};
@@ -42,6 +43,11 @@ pub fn outside_sign_in() -> OpenIdConnect {
         entropy: Rc::new(WorkerEntropy),
         watch: Rc::new(Log),
     })
+}
+
+/// Pictures need the bucket. Everything else works without it.
+pub fn files(env: &Env) -> BucketFiles {
+    BucketFiles(env.bucket("FILES").ok())
 }
 
 pub fn messages(env: &Env) -> CloudflareEmail {

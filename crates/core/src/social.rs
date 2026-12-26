@@ -351,6 +351,16 @@ pub struct PostMedia<'a> {
     /// `None` for a picture.
     pub video_seconds: Option<u32>,
     pub alt_text: &'a str,
+    pub people: PeopleShown,
+}
+
+/// Whether those who can be recognised said yes to being shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PeopleShown {
+    Nobody,
+    Agreed,
+    NotAskedYet,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -414,6 +424,10 @@ pub enum PostProblem {
     AltTextMissing {
         place: u32,
     },
+    /// Someone in it has not agreed to be shown.
+    PeopleNotAsked {
+        place: u32,
+    },
 }
 
 /// Everything that is wrong with a post for one network. Nothing means that it is ready.
@@ -439,6 +453,7 @@ pub fn check_post(draft: &PostDraft<'_>, rules: &NetworkRules) -> Vec<PostProble
     if rules.alt_text {
         problems.extend(missing_alt_text(draft.media));
     }
+    problems.extend(not_asked(draft.media));
     problems
 }
 
@@ -542,6 +557,14 @@ fn missing_alt_text(media: &[PostMedia<'_>]) -> impl Iterator<Item = PostProblem
         .map(|(place, _)| PostProblem::AltTextMissing { place })
 }
 
+/// Our own rule too, on every network.
+fn not_asked(media: &[PostMedia<'_>]) -> impl Iterator<Item = PostProblem> {
+    (1..)
+        .zip(media)
+        .filter(|(_, one)| one.people == PeopleShown::NotAskedYet)
+        .map(|(place, _)| PostProblem::PeopleNotAsked { place })
+}
+
 /// The length, if it is over the limit.
 fn over(text: &str, limit: TextLimit) -> Option<u32> {
     Some(limit.counting.length(text)).filter(|now| *now > limit.most)
@@ -580,12 +603,14 @@ mod tests {
     const PICTURE: PostMedia<'static> = PostMedia {
         video_seconds: None,
         alt_text: "A quiet room with mats",
+        people: PeopleShown::Nobody,
     };
 
     fn clip(seconds: u32) -> PostMedia<'static> {
         PostMedia {
             video_seconds: Some(seconds),
             alt_text: "",
+            people: PeopleShown::Agreed,
         }
     }
 
@@ -663,6 +688,18 @@ mod tests {
             ),
             []
         );
+    }
+
+    #[test]
+    fn nobody_is_shown_who_has_not_agreed() {
+        let not_asked = PostMedia {
+            people: PeopleShown::NotAskedYet,
+            ..PICTURE
+        };
+        let media = [PICTURE, not_asked];
+        let post = draft(PostKind::Carousel, "Hi", &media);
+        let wanted = [PostProblem::PeopleNotAsked { place: 2 }];
+        assert_eq!(check(Network::Instagram, &post), wanted);
     }
 
     #[test]

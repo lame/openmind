@@ -274,6 +274,8 @@ pub enum Effect {
     IngestVideo(Id<Video>), RemoveVideo(Id<Video>),
     OpenLiveRoom(Id<LiveRoom>), CloseLiveRoom(Id<LiveRoom>), ForgetLiveRoom(Id<LiveRoom>),
     AdmitToRoom { room: Id<LiveRoom>, person: Id<Person> },
+    ForgetVisitors(Id<Experiment>),
+    RemindToPost { post: Id<SocialPost>, at: Timestamp },
     PublishPost(Id<SocialPost>), ReplyToComment(Id<SocialReply>), RefreshFeed(Id<SocialFeed>),
     CallWebhook { target: Id<WebhookTarget>, seq: u64 }, RebuildSite(Id<Site>),
     ForgetOutside { connection: Id<Connection>, person: Id<Person> },
@@ -430,14 +432,11 @@ pub trait SocialChannel { // one for each network; section 14
 }
 
 #[async_trait(?Send)]
-pub trait Files {
-    async fn put(&self, key: &FileKey, body: Vec<u8>, about: &FileFacts) -> Result<(), FileFault>; // small files
-    async fn range(&self, key: &FileKey, from: u64, bytes: u32) -> Result<Vec<u8>, FileFault>;    // imports
-    async fn stream(&self, key: &FileKey, range: Option<ByteRange>) -> Result<FileStream, FileFault>; // masters, downloads
-    async fn delete(&self, key: &FileKey) -> Result<(), FileFault>;
-    async fn begin_parts(&self, key: &FileKey) -> Result<PartUpload, FileFault>;
-    async fn put_part(&self, upload: &PartUpload, number: u16, body: Vec<u8>) -> Result<PartTag, FileFault>;
-    async fn finish_parts(&self, upload: &PartUpload, parts: &[PartTag]) -> Result<(), FileFault>;
+pub trait Files { // the database knows what a file is; only its bytes are here
+    async fn put(&self, file: &Id<StoredFile>, bytes: Vec<u8>) -> Written<()>; // small files
+    async fn get(&self, file: &Id<StoredFile>) -> Result<Option<Vec<u8>>, ServiceFault>;
+    async fn delete(&self, file: &Id<StoredFile>) -> Written<()>;
+    // With imports and video: a part of a file, a stream of one, and sending one in parts.
 }
 
 pub trait Sealer { // encrypts credentials and push tokens before they are stored

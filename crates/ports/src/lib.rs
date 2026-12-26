@@ -4,6 +4,7 @@
 pub mod ambient;
 pub mod database;
 pub mod effects;
+pub mod files;
 pub mod http;
 pub mod messages;
 pub mod outside_sign_in;

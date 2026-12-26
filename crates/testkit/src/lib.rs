@@ -6,6 +6,7 @@ pub mod sqlite;
 
 pub mod ambient;
 pub mod database_suite;
+pub mod files;
 pub mod http;
 pub mod messages;
 pub mod stripe;

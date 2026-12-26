@@ -2,18 +2,20 @@
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
-use openmind_core::id::{Challenge, Id, Person};
+use openmind_core::id::{Challenge, Id, Person, SocialPost};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Notice};
+use openmind_ports::files::Files;
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
+use crate::marketing::reminders;
 use crate::words;
 
 /// How long one try may take before another copy of the runner may start it again.
@@ -32,6 +34,7 @@ pub struct Outside<'a> {
     pub clock: &'a dyn Clock,
     pub root: &'a RootKey,
     pub messages: &'a dyn MessageSender,
+    pub files: &'a dyn Files,
 }
 
 impl std::fmt::Debug for Outside<'_> {
@@ -93,16 +96,29 @@ fn in_time(result: EffectResult, give_up_at: Timestamp) -> EffectResult {
 }
 
 async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResult, DbFault> {
+    if let Effect::DeleteFile(file) = &claimed.effect {
+        let deleted = outside.files.delete(file).await;
+        return Ok(result(deleted, outside.clock.now(), claimed.attempt));
+    }
     let mut message = None;
-    outside.store.look(&mut |repos| {
+    // What it came to when there is nothing to send.
+    let mut without = EffectResult::Dropped;
+    outside.store.change(&mut |repos| {
         message = match &claimed.effect {
             Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge)?,
             Effect::SendNotice { person, notice } => notice_to(repos, person, *notice)?,
+            Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at)?,
+            Effect::DeleteFile(_) => None,
+            Effect::ForgetVisitors(experiment) => {
+                repos.experiments().forget_units(experiment)?;
+                without = EffectResult::Done;
+                None
+            }
         };
-        Ok(())
+        Ok(Ending::Keep)
     })?;
     let Some(message) = message else {
-        return Ok(EffectResult::Dropped);
+        return Ok(without);
     };
     let written = outside.messages.send(&message).await;
     Ok(result(written, outside.clock.now(), claimed.attempt))
@@ -144,6 +160,20 @@ fn notice_to(
             words::notice(&language, &company.name, notice),
         )
     }))
+}
+
+/// `None` when the post has another time by now, or nobody works on it any more.
+fn time_to_post(
+    repos: &dyn Repos,
+    outside: Outside<'_>,
+    post: &Id<SocialPost>,
+    at: Timestamp,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let Some(post) = reminders::come_due(repos, post, at, outside.clock.now())? else {
+        return Ok(None);
+    };
+    let letter = reminders::letter(repos, &post)?;
+    Ok(letter.map(|(mailbox, letter)| message(mailbox.email, letter)))
 }
 
 fn message(to: Email, letter: words::Letter) -> OutgoingMessage {

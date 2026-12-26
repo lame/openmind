@@ -55,6 +55,13 @@ pub fn json<T: DeserializeOwned>(row: &dyn Row, column: &'static str) -> Read<T>
     serde_json::from_str(&row.text(column)?).map_err(|_| DbFault::Corrupt { column })
 }
 
+pub fn maybe_json<T: DeserializeOwned>(row: &dyn Row, column: &'static str) -> Read<Option<T>> {
+    let text = row.maybe_text(column)?;
+    text.map(|text| serde_json::from_str(&text))
+        .transpose()
+        .map_err(|_| DbFault::Corrupt { column })
+}
+
 pub fn as_json(value: &impl Serialize) -> Read<SqlValue> {
     let text = serde_json::to_string(value).map_err(|_| DbFault::TooLarge)?;
     Ok(SqlValue::Text(text))

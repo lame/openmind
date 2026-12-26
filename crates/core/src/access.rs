@@ -63,6 +63,21 @@ pub enum Actor {
         grant: Id<ApiGrant>,
         scopes: Vec<ApiScope>,
     },
+    /// Openmind itself, when a time has come. It runs no commands.
+    Job(JobName),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobName {
+    RemindToPost,
+}
+
+impl JobName {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::RemindToPost => "remind_to_post",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,6 +132,7 @@ impl Actor {
     fn when(&self, fits: impl Fn(&Id<Person>, &[RoleAt]) -> bool) -> Result<(), Denied> {
         match self {
             Self::Visitor => Err(Denied::SignIn),
+            Self::Job(_) => Err(Denied::NotAllowed),
             Self::Person { id, roles, .. }
             | Self::Agent {
                 person: id, roles, ..
@@ -141,7 +157,7 @@ impl Actor {
     fn is_at_least(&self, least: Strength, denied: Denied) -> Result<(), Denied> {
         match self {
             Self::Visitor => Err(Denied::SignIn),
-            Self::Agent { .. } => Err(Denied::PersonOnly),
+            Self::Agent { .. } | Self::Job(_) => Err(Denied::PersonOnly),
             Self::Person { strength, .. } if *strength >= least => Ok(()),
             Self::Person { .. } => Err(denied),
         }
@@ -250,6 +266,14 @@ mod tests {
             agent.meets(&Need::Strong(Box::new(edit(Scope::Company)))),
             Err(Denied::PersonOnly)
         );
+    }
+
+    #[test]
+    fn a_job_meets_no_need_but_a_public_one() {
+        let job = Actor::Job(JobName::RemindToPost);
+        assert_eq!(job.meets(&Need::Public), Ok(()));
+        assert_eq!(job.meets(&Need::SignedIn), Err(Denied::NotAllowed));
+        assert_eq!(job.meets(&edit(Scope::Company)), Err(Denied::NotAllowed));
     }
 
     #[test]

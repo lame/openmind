@@ -5,12 +5,15 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
+use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    AuthSession, ClientLevel, Company as CompanyKind, CustomRole, Id, Merchant, Person,
-    PersonLevel, RoleGrant, Service, Studio, Tag,
+    AuthSession, Channel, ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea,
+    MarketingPlan, MediaItem, Merchant, Person, PersonLevel, RoleGrant, Service, SocialPost,
+    Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
+use openmind_core::posting::PostState;
 use openmind_core::sign_in::Proof;
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
@@ -24,8 +27,11 @@ use crate::effects::{EffectRepo, Notice};
 
 pub mod books;
 pub mod directory;
+pub mod experiments;
 pub mod factors;
 pub mod levels;
+pub mod marketing;
+pub mod media;
 pub mod outside;
 pub mod people;
 pub mod places;
@@ -36,8 +42,11 @@ pub mod team;
 
 use books::BookRepo;
 use directory::DirectoryRepo;
+use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use levels::LevelRepo;
+use marketing::{MarketingRepo, PostRepo};
+use media::MediaRepo;
 use outside::OutsideRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
@@ -72,11 +81,16 @@ pub trait Repos {
     fn directory(&self) -> &dyn DirectoryRepo;
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
+    fn experiments(&self) -> &dyn ExperimentRepo;
     fn factors(&self) -> &dyn FactorRepo;
     fn levels(&self) -> &dyn LevelRepo;
+    fn links(&self) -> &dyn LinkRepo;
+    fn marketing(&self) -> &dyn MarketingRepo;
+    fn media(&self) -> &dyn MediaRepo;
     fn outside(&self) -> &dyn OutsideRepo;
     fn people(&self) -> &dyn PeopleRepo;
     fn places(&self) -> &dyn PlaceRepo;
+    fn posts(&self) -> &dyn PostRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
     fn services(&self) -> &dyn ServiceRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
@@ -211,6 +225,29 @@ pub enum DomainEvent {
         merchant: Id<Merchant>,
         through: Date,
     },
+    ChannelChanged {
+        channel: Id<Channel>,
+    },
+    MarketingPlanChanged {
+        plan: Id<MarketingPlan>,
+    },
+    ShortLinkChanged {
+        code: String,
+    },
+    ExperimentChanged {
+        experiment: Id<Experiment>,
+        state: ExperimentState,
+    },
+    MediaChanged {
+        media: Id<MediaItem>,
+    },
+    IdeaChanged {
+        idea: Id<Idea>,
+    },
+    PostChanged {
+        post: Id<SocialPost>,
+        state: PostState,
+    },
     ClientLevelGiven {
         person: Id<Person>,
         level: Id<ClientLevel>,
@@ -243,6 +280,13 @@ impl DomainEvent {
             | Self::StudioClosed { studio } => ("studio", studio.as_str()),
             Self::BooksClosed { merchant, .. } => ("merchant", merchant.as_str()),
             Self::ServiceChanged { service } => ("service", service.as_str()),
+            Self::ChannelChanged { channel } => ("channel", channel.as_str()),
+            Self::MarketingPlanChanged { plan } => ("marketing_plan", plan.as_str()),
+            Self::ShortLinkChanged { code } => ("short_link", code),
+            Self::ExperimentChanged { experiment, .. } => ("experiment", experiment.as_str()),
+            Self::MediaChanged { media } => ("media", media.as_str()),
+            Self::IdeaChanged { idea } => ("idea", idea.as_str()),
+            Self::PostChanged { post, .. } => ("post", post.as_str()),
             Self::PersonJoined { person }
             | Self::PersonArchived { person }
             | Self::PersonRestored { person }

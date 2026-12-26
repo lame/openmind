@@ -1,8 +1,11 @@
 //! The sentences Openmind itself sends to people. A text that is missing in a language does not
 //! compile.
 
+use openmind_contract::marketing::PostBody;
 use openmind_core::locale::Locale;
+use openmind_core::social::Network;
 use openmind_ports::effects::Notice;
+use openmind_ports::repos::marketing::ChannelRow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Language {
@@ -82,5 +85,57 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
                 ),
             }
         }
+    }
+}
+
+/// Names are the same in every language.
+fn network(network: Network) -> &'static str {
+    match network {
+        Network::Instagram => "Instagram",
+        Network::Facebook => "Facebook",
+        Network::GoogleBusiness => "Google",
+        Network::Tiktok => "TikTok",
+        Network::Youtube => "YouTube",
+        Network::Threads => "Threads",
+        Network::Pinterest => "Pinterest",
+        Network::Linkedin => "LinkedIn",
+    }
+}
+
+/// The words of the post stand alone between two lines, so they are easy to copy.
+pub fn time_to_post(locale: &Locale, channel: &ChannelRow, body: &PostBody) -> Letter {
+    let (network, name) = (network(channel.network), &channel.name);
+    let link = channel.link.as_deref().map(|link| format!("\n{link}\n"));
+    let link = link.unwrap_or_default();
+    let (subject, start, first_comment, pictures, end) = match language(locale) {
+        Language::English => (
+            format!("Time to post on {network}: {name}"),
+            "This post is approved and its time has come. Copy the words and post them.",
+            "The first comment:",
+            "It has pictures. You find them with the post in the marketing calendar.",
+            "When it is out, mark it as posted in the marketing calendar.",
+        ),
+        Language::Spanish => (
+            format!("Es hora de publicar en {network}: {name}"),
+            "Esta publicación está aprobada y llegó su hora. Copia el texto y publícalo.",
+            "El primer comentario:",
+            "Lleva imágenes. Las encuentras con la publicación en el calendario de marketing.",
+            "Cuando esté publicada, márcala como publicada en el calendario de marketing.",
+        ),
+    };
+    let mut words = [body.title.as_str(), body.text.as_str()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    if !body.first_comment.is_empty() {
+        words = format!("{words}\n\n{first_comment}\n\n{}", body.first_comment);
+    }
+    if !body.media.is_empty() {
+        words = format!("{words}\n\n----\n\n{pictures}");
+    }
+    Letter {
+        subject,
+        text: format!("{start}\n{link}\n----\n\n{words}\n\n----\n\n{end}\n"),
     }
 }

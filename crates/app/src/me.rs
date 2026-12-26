@@ -44,7 +44,7 @@ impl Query for GetMe {
         let person = ask.person()?;
         let name = repos.people().name(person)?.ok_or(ProblemCode::NotFound)?;
         let (roles, strong) = match ask.actor {
-            Actor::Visitor => (&[][..], false),
+            Actor::Visitor | Actor::Job(_) => (&[][..], false),
             Actor::Person {
                 roles, strength, ..
             } => (roles.as_slice(), *strength == Strength::Strong),

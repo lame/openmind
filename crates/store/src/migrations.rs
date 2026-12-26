@@ -36,8 +36,20 @@ pub const ALL: &[Migration] = &[
         sql: include_str!("../migrations/0005_directory.sql"),
     },
     Migration {
+        name: "marketing",
+        sql: include_str!("../migrations/0006_marketing.sql"),
+    },
+    Migration {
+        name: "links_and_tests",
+        sql: include_str!("../migrations/0007_links_and_tests.sql"),
+    },
+    Migration {
+        name: "media",
+        sql: include_str!("../migrations/0008_media.sql"),
+    },
+    Migration {
         name: "books",
-        sql: include_str!("../migrations/0007_books.sql"),
+        sql: include_str!("../migrations/0011_books.sql"),
     },
 ];
 

@@ -3,17 +3,68 @@
 use crate::caller::cookie;
 use openmind_app::action::Ask;
 use openmind_app::actions::{Failed, Input, Kind, Outcome, Sent, find};
+use openmind_app::marketing::{links, media};
 use openmind_app::mcp;
 use openmind_app::sign_in::before;
 use openmind_contract::problem::{Problem, ProblemCode};
 use openmind_platform::ambient::IDS;
 use openmind_ports::ambient::IdSource;
+use openmind_ports::files::Files;
 use openmind_ports::outside_sign_in::OutsideSignIn;
 use openmind_ports::repos::Store;
 use worker::{FormEntry, Headers, Method, Request, Response, Result};
 
 /// No form or command is longer. Files take another way.
 pub const LONGEST_BODY: usize = 256 * 1024;
+
+pub fn longest_body(path: &str) -> usize {
+    if path == media::ADDRESS {
+        media::LARGEST_PICTURE
+    } else {
+        LONGEST_BODY
+    }
+}
+
+/// Takes in the bytes of a picture, or shows them.
+pub async fn picture(
+    store: &dyn Store,
+    files: &dyn Files,
+    ask: &Ask<'_>,
+    mut request: Request,
+) -> Result<Response> {
+    let url = request.url()?;
+    let said = |name| {
+        let mut pairs = url.query_pairs();
+        pairs.find_map(|(key, value)| (key == name).then(|| value.into_owned()))
+    };
+    if request.method() == Method::Get {
+        let media_id = said("media_id").unwrap_or_default();
+        return match media::show((store, files), ask, &media_id).await {
+            Ok((media_type, bytes)) => bytes_of(media_type, bytes),
+            Err(failed) => respond(Err(failed)),
+        };
+    }
+    if request.method() != Method::Post {
+        return problem(ProblemCode::NotFound);
+    }
+    let bytes = request.bytes().await?;
+    if bytes.len() > media::LARGEST_PICTURE {
+        return problem(ProblemCode::TooLarge);
+    }
+    let title = said("title").unwrap_or_default();
+    respond(media::upload((store, files), ask, &title, &bytes).await)
+}
+
+/// What people brought in is only ever shown as a picture, never run as a page.
+fn bytes_of(media_type: &str, bytes: Vec<u8>) -> Result<Response> {
+    let headers = Headers::new();
+    headers.set("Content-Type", media_type)?;
+    headers.set("X-Content-Type-Options", "nosniff")?;
+    headers.set("Content-Security-Policy", "default-src 'none'; sandbox")?;
+    // The bytes of a picture never change, but only this person may see them.
+    headers.set("Cache-Control", "private, max-age=86400, immutable")?;
+    Ok(Response::from_bytes(bytes)?.with_headers(headers))
+}
 
 /// Runs the action a request names.
 pub async fn act(
@@ -103,6 +154,26 @@ pub async fn come_back(mut request: Request) -> Result<Response> {
     page.set_query(None);
     page.set_fragment(said.as_deref());
     Response::redirect_with_status(page, 303)
+}
+
+/// Leads on from a short link. One that is not there leads to the start of the app, because a person
+/// who scanned it can do nothing with a problem.
+pub fn follow(store: &dyn Store, code: &str, request: &Request) -> Result<Response> {
+    if request.method() != Method::Get {
+        return Response::empty().map(|response| response.with_status(405));
+    }
+    let address = match links::follow(store, code) {
+        Ok(address) => address.unwrap_or_else(|| "/".to_owned()),
+        Err(fault) => {
+            worker::console_error!("short link: {fault}");
+            return problem(ProblemCode::Unavailable);
+        }
+    };
+    let headers = Headers::new();
+    headers.set("Location", &address)?;
+    // Each opening is counted, and the link may lead elsewhere tomorrow.
+    headers.set("Cache-Control", "no-store")?;
+    Ok(Response::empty()?.with_status(302).with_headers(headers))
 }
 
 /// A refusal that comes before any action.

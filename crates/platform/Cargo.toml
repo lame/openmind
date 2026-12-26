@@ -12,6 +12,7 @@ async-trait.workspace = true
 futures-util.workspace = true
 getrandom = { version = "0.4", features = ["wasm_js"] }
 jiff.workspace = true
+openmind-core.workspace = true
 openmind-ports.workspace = true
 worker.workspace = true
 

@@ -39,6 +39,14 @@ impl Zone {
     pub fn day(&self, at: Timestamp) -> Date {
         self.0.to_datetime(at).date()
     }
+
+    /// The first instant of a day. Where the clock skips midnight, that is a little later.
+    pub fn start_of(&self, day: Date) -> Option<Timestamp> {
+        let midnight = self
+            .0
+            .to_ambiguous_timestamp(day.to_datetime(Time::midnight()));
+        midnight.compatible().ok()
+    }
 }
 
 /// What a clock on the studio's wall shows: a day and a time.
@@ -134,6 +142,20 @@ mod tests {
             Err(ClockChange::Repeated)
         );
         assert_eq!(instant(Date::MAX, 23, 0), Err(ClockChange::OutOfRange));
+    }
+
+    #[test]
+    fn a_day_starts_when_its_clock_says_so() {
+        let start = |zone: &str, day| {
+            let start = zone.parse::<Zone>().unwrap().start_of(day);
+            start.unwrap().to_string()
+        };
+        assert_eq!(start(NEW_YORK, date(2027, 7, 1)), "2027-07-01T04:00:00Z");
+        // The clocks of Lebanon skip from midnight to one.
+        assert_eq!(
+            start("Asia/Beirut", date(2027, 3, 28)),
+            "2027-03-27T22:00:00Z"
+        );
     }
 
     #[test]

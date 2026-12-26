@@ -20,6 +20,7 @@ pub mod pass;
 pub mod passkey;
 pub mod password;
 pub mod payment;
+pub mod picture;
 pub mod posting;
 pub mod product;
 pub mod role;
