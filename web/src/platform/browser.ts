@@ -1,0 +1,87 @@
+import type { Schemas } from '../api/client.ts';
+import { toBytes, toText } from '../domain/bytes.ts';
+import type { NewPasskey, Platform } from './platform.ts';
+
+const known = (ids: readonly string[]): PublicKeyCredentialDescriptor[] =>
+  ids.map((id) => ({ type: 'public-key', id: toBytes(id) }));
+
+/** `null` for a person who closed it. The browser does not tell that apart from having none. */
+async function asked(credential: Promise<Credential | null>): Promise<PublicKeyCredential | null> {
+  try {
+    const given = await credential;
+    return given instanceof PublicKeyCredential ? given : null;
+  } catch {
+    return null;
+  }
+}
+
+async function use(ask: Schemas['PasskeyAsk']): Promise<Schemas['PasskeyProof'] | null> {
+  const given = await asked(
+    navigator.credentials.get({
+      publicKey: {
+        challenge: toBytes(ask.challenge),
+        rpId: ask.site,
+        allowCredentials: known(ask.credential_ids),
+        userVerification: 'required',
+      },
+    }),
+  );
+  if (!(given?.response instanceof AuthenticatorAssertionResponse)) {
+    return null;
+  }
+  return {
+    credential_id: toText(given.rawId),
+    client_data: toText(given.response.clientDataJSON),
+    authenticator_data: toText(given.response.authenticatorData),
+    signature: toText(given.response.signature),
+  };
+}
+
+async function make(started: Schemas['PasskeyStarted']): Promise<NewPasskey | null> {
+  const given = await asked(
+    navigator.credentials.create({
+      publicKey: {
+        challenge: toBytes(started.challenge),
+        rp: { id: started.site, name: started.company_name },
+        user: {
+          id: new TextEncoder().encode(started.person_id),
+          name: started.account,
+          displayName: started.person_name,
+        },
+        pubKeyCredParams: started.algorithms.map((alg) => ({ type: 'public-key', alg })),
+        excludeCredentials: known(started.credential_ids),
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        attestation: 'none',
+      },
+    }),
+  );
+  if (!(given?.response instanceof AuthenticatorAttestationResponse)) {
+    return null;
+  }
+  const key = given.response.getPublicKey();
+  return key === null
+    ? null
+    : {
+        client_data: toText(given.response.clientDataJSON),
+        authenticator_data: toText(given.response.getAuthenticatorData()),
+        public_key: toText(key),
+      };
+}
+
+export const browser: Platform = {
+  passkeys: { works: 'PublicKeyCredential' in window, use, make },
+  kept: {
+    put: (name, text) => {
+      sessionStorage.setItem(name, text);
+    },
+    take: (name) => {
+      const text = sessionStorage.getItem(name);
+      sessionStorage.removeItem(name);
+      return text;
+    },
+  },
+  leave: (address) => {
+    window.location.assign(address);
+  },
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+};

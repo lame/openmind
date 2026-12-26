@@ -1,0 +1,118 @@
+import { createMemoryHistory } from '@tanstack/react-router';
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { Schemas } from '../api/client.ts';
+import { App } from '../app/app.tsx';
+import type { AppLanguage } from '../i18n/messages.ts';
+import type { Platform } from '../platform/platform.ts';
+
+/** What the made-up server says to a path. A list is one answer after another; the last one stays. */
+export type Answers = Readonly<Record<string, unknown>>;
+
+/** What was sent, in order. */
+export interface Sent {
+  readonly path: string;
+  readonly input: unknown;
+  readonly key: string | null;
+}
+
+export const refused = (
+  code: Schemas['ProblemCode'],
+  fields: Schemas['FieldProblem'][] = [],
+  params: Record<string, string | number> = {},
+) => Response.json({ code, status: 409, reference: 'ref_1', fields, params }, { status: 409 });
+
+/** The connection is lost. */
+export const LOST = Symbol('lost');
+
+export const harbour: Schemas['Instance'] = {
+  name: 'Harbour Yoga',
+  brand: {},
+  languages: ['en', 'es'],
+  sign_in_with: [],
+  api: { oldest: 1, newest: 1 },
+  features: [],
+};
+
+export const ana: Schemas['Me'] = {
+  person_id: 'per_1',
+  given_name: 'Ana',
+  family_name: 'Diaz',
+  roles: [],
+  permissions: [],
+  has_password: false,
+  second_ways: [],
+  strong: false,
+};
+
+const device: Platform = {
+  passkeys: {
+    works: false,
+    use: () => Promise.resolve(null),
+    make: () => Promise.resolve(null),
+  },
+  kept: keeper(),
+  leave: () => undefined,
+  timeZone: 'America/New_York',
+};
+
+export function keeper(): Platform['kept'] {
+  const kept = new Map<string, string>();
+  return {
+    put: (name, text) => {
+      kept.set(name, text);
+    },
+    take: (name) => {
+      const text = kept.get(name) ?? null;
+      kept.delete(name);
+      return text;
+    },
+  };
+}
+
+function next(answer: unknown): unknown {
+  return Array.isArray(answer) ? (answer.length > 1 ? answer.shift() : answer[0]) : answer;
+}
+
+/** Shows the screen at an address, before a server that says what the test wants. */
+export function open(
+  address: string,
+  answers: Answers,
+  { language = 'en', ...platform }: { language?: AppLanguage } & Partial<Platform> = {},
+): Sent[] {
+  const all: Answers = {
+    '/api/instance': harbour,
+    '/api/v1/me': refused('needs_sign_in'),
+    '/api/v1/auth/passkeys': { items: [] },
+    '/api/v1/auth/sessions': { items: [] },
+    ...answers,
+  };
+  const sent: Sent[] = [];
+  const send = (path: RequestInfo | URL, request?: RequestInit): Promise<Response> => {
+    const at = typeof path === 'string' ? path : '';
+    if (request?.method === 'POST') {
+      const input: unknown = JSON.parse(typeof request.body === 'string' ? request.body : 'null');
+      sent.push({ path: at, input, key: new Headers(request.headers).get('Idempotency-Key') });
+    }
+    const answer = next(all[at] ?? all[at.split('?')[0] ?? ''] ?? refused('not_found'));
+    if (answer === LOST) {
+      return Promise.reject(new TypeError('lost'));
+    }
+    return Promise.resolve(answer instanceof Response ? answer.clone() : Response.json(answer));
+  };
+  const history = createMemoryHistory({ initialEntries: [address] });
+  render(
+    <App send={send} language={language} platform={{ ...device, ...platform }} history={history} />,
+  );
+  return sent;
+}
+
+export async function type(label: string, text: string): Promise<void> {
+  fireEvent.change(await screen.findByLabelText(label), { target: { value: text } });
+}
+
+export async function press(name: string): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name }));
+}
+
+export const alertText = async (): Promise<string | null> =>
+  (await screen.findByRole('alert')).textContent;

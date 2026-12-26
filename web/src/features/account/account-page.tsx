@@ -1,0 +1,152 @@
+import { useState } from 'react';
+import { useAct, useRead } from '../../api/hooks.ts';
+import { momentText } from '../../domain/days.ts';
+import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { Failed, Form, TextField } from '../../parts/form.tsx';
+import type { Me } from '../../parts/me.ts';
+import { Shown } from '../../parts/shown.tsx';
+import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
+import { Authenticator, Recovery } from './authenticator.tsx';
+import { Passkeys } from './passkeys.tsx';
+
+export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
+  const texts = useMessages().accountPage;
+  const [codes, setCodes] = useState<readonly string[]>([]);
+  return (
+    <Page title={texts.title}>
+      <Shown reading={useRead('/api/v1/me')}>
+        {(me) => (
+          <>
+            {me.level != null && <p>{texts.level(me.level.name)}</p>}
+            <Name me={me} />
+            <Password me={me} />
+            <Passkeys onCodes={setCodes} />
+            <Authenticator me={me} onCodes={setCodes} />
+            <Recovery me={me} codes={codes} onCodes={setCodes} />
+            <Sessions />
+            <SignOut onSignedOut={onSignedOut} />
+          </>
+        )}
+      </Shown>
+    </Page>
+  );
+}
+
+function Name({ me }: { me: Me }) {
+  const messages = useMessages();
+  const acting = useAct('/api/v1/me/update');
+  return (
+    <Section title={messages.accountPage.name}>
+      <Form
+        acting={acting}
+        submit={messages.save}
+        onSend={(typed) =>
+          void acting.act({
+            given_name: typed.text('given_name'),
+            family_name: typed.text('family_name'),
+          })
+        }
+      >
+        <TextField
+          name="given_name"
+          label={messages.signInPage.givenName}
+          value={me.given_name}
+          autoComplete="given-name"
+        />
+        <TextField
+          name="family_name"
+          label={messages.signInPage.familyName}
+          value={me.family_name}
+          autoComplete="family-name"
+        />
+      </Form>
+    </Section>
+  );
+}
+
+function Password({ me }: { me: Me }) {
+  const messages = useMessages();
+  const texts = messages.accountPage;
+  const acting = useAct('/api/v1/auth/password/set');
+  const [saved, setSaved] = useState(0);
+  const save = async (password: string) => {
+    const outcome = await acting.act({ password });
+    if (outcome.type === 'ok') {
+      setSaved((times) => times + 1);
+    }
+  };
+  return (
+    <Section title={texts.password}>
+      <Form
+        key={saved}
+        acting={acting}
+        submit={me.has_password ? texts.changePassword : texts.setPassword}
+        onSend={(typed) => void save(typed.exact('password'))}
+      >
+        <TextField
+          name="password"
+          type="password"
+          label={texts.newPassword}
+          hint={texts.passwordHint}
+          autoComplete="new-password"
+        />
+      </Form>
+      {saved > 0 && <p role="status">{messages.saved}</p>}
+    </Section>
+  );
+}
+
+function Sessions() {
+  const texts = useMessages().accountPage;
+  const language = useLanguage();
+  const ending = useAct('/api/v1/auth/sessions/end');
+  return (
+    <Section title={texts.sessions}>
+      <Shown reading={useRead('/api/v1/auth/sessions')}>
+        {({ items }) => (
+          <List>
+            {items.map((one) => (
+              <Item
+                key={one.session_id}
+                actions={
+                  one.current ? undefined : (
+                    <Button
+                      quiet
+                      busy={ending.busy}
+                      onPress={() => void ending.act({ session_id: one.session_id })}
+                    >
+                      {texts.end}
+                    </Button>
+                  )
+                }
+              >
+                {one.current ? texts.here : texts.clients[one.client]}
+                <Note>{texts.lastSeen(momentText(one.last_seen_at, language))}</Note>
+              </Item>
+            ))}
+          </List>
+        )}
+      </Shown>
+      <Failed failure={ending.failure} />
+    </Section>
+  );
+}
+
+function SignOut({ onSignedOut }: { onSignedOut: () => void }) {
+  const texts = useMessages().accountPage;
+  const leaving = useAct('/api/v1/auth/sign-out');
+  const leave = async () => {
+    const outcome = await leaving.act({});
+    if (outcome.type === 'ok') {
+      onSignedOut();
+    }
+  };
+  return (
+    <Section title={texts.signOut}>
+      <Button quiet busy={leaving.busy} onPress={() => void leave()}>
+        {texts.signOut}
+      </Button>
+      <Failed failure={leaving.failure} />
+    </Section>
+  );
+}

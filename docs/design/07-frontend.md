@@ -11,6 +11,7 @@ web/
     platform/   What differs by device, as interfaces. browser.ts, capacitor.ts, fake.ts
     domain/     Small pure helpers: money, days, sorting. No React.
     ui/         Our components and design tokens. No data fetching.
+    parts/      What several features share: forms, failures, who is signed in
     features/   booking, shop, me, desk, schedule, clients, money, pay, inbox, video, marketing, site, team, agents, imports, settings
     app/        Routes, shells, providers, start-up
     i18n/       Messages by language, typed keys
@@ -24,7 +25,7 @@ packages/
 
 Booking is not built twice. Its steps, states and texts are a small package without a screen (`packages/booking-flow`), used by the React app and by the Lit elements. Payment is always the instance's own page.
 
-`features` may use everything above it, but never another feature. `ui` and `domain` use nothing. `dependency-cruiser` checks this in the hooks.
+`features` may use everything above it, but never another feature. `parts` may use all but `features`. `ui` and `domain` use nothing. `dependency-cruiser` checks this in the hooks.
 
 ## Seams
 
@@ -67,6 +68,7 @@ export interface Api {
 - `ReadPath`, `ReadInput` and the rest are worked out from the generated OpenAPI types, so a wrong path or field does not compile.
 - Ids are branded types (`Brand<string, 'SessionId'>`), as on the server.
 - `offline` also covers an answer that is not ours, such as the sign-in page of a café's Wi-Fi.
+- `useAct` also asks for a fresh or strong sign-in when an action needs one, and then sends the action again. No screen does that itself.
 - `useAct` makes the idempotency key once for each time a person presses a button and keeps it across retries, so a double tap is one booking.
 - Answers are trusted for shape: they come from the same contract. An unknown union variant goes to a fallback that says "update the app", never to a crash.
 

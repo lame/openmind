@@ -6,6 +6,8 @@
   --line: light-dark(#dcd8d1, #363b41);
   --accent: light-dark(#2b5f5a, #8cc7bf);
   --on-accent: light-dark(#ffffff, #10201e);
+  --warn: light-dark(#a3401f, #f0a184);
+  --warn-paper: light-dark(#fbeee8, #33221c);
   --gap: 1rem;
   font-family: system-ui, sans-serif;
   line-height: 1.5;

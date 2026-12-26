@@ -24,7 +24,7 @@ async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
     if length.is_some_and(|length| length > routes::longest_body(&path)) {
         return routes::problem(ProblemCode::TooLarge);
     }
-    if let Some(limit) = limit_for(&path)
+    if let Some(limit) = limit_for(&request.method(), &path)
         && !within_limit(&request, &env, limit).await?
     {
         return routes::problem(ProblemCode::TooManyRequests);
@@ -44,8 +44,10 @@ fn is_ours(path: &str) -> bool {
 }
 
 /// The limit for what anyone may ask without signing in.
-fn limit_for(path: &str) -> Option<&'static str> {
-    if path.starts_with("/api/v1/auth/") || path == "/api/v1/set-up" {
+fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
+    // Reading a list there gives nothing to guess, and the account page does it often.
+    let is_try = *method == Method::Post;
+    if is_try && (path.starts_with("/api/v1/auth/") || path == "/api/v1/set-up") {
         Some("SIGN_IN_LIMIT")
     } else if path.starts_with("/api/v1/public/") || path.starts_with(FOLDER) {
         Some("PUBLIC_LIMIT")

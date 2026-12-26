@@ -11,9 +11,10 @@ export default {
   forbidden: [
     only('api', []),
     only('domain', []),
-    only('i18n', ['domain']),
-    only('platform', ['api']),
+    only('i18n', ['api', 'domain']),
+    only('platform', ['api', 'domain']),
     only('ui', []),
+    only('parts', ['api', 'domain', 'i18n', 'platform', 'ui']),
     {
       name: 'a-feature-uses-no-other-feature',
       severity: 'error',

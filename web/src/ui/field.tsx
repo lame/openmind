@@ -1,0 +1,187 @@
+import { type HTMLInputAutoCompleteAttribute, type ReactNode, useId } from 'react';
+import style from './field.module.css';
+
+interface FieldFacts {
+  readonly name: string;
+  readonly label: string;
+  readonly hint?: string | undefined;
+  /** What is wrong with what was typed. */
+  readonly wrong?: string | undefined;
+}
+
+interface Ids {
+  readonly id: string;
+  readonly 'aria-describedby': string | undefined;
+  readonly 'aria-invalid': boolean;
+}
+
+function Field({ facts, children }: { facts: FieldFacts; children: (ids: Ids) => ReactNode }) {
+  const id = useId();
+  const { hint, wrong } = facts;
+  const about = [hint && `${id}-hint`, wrong && `${id}-wrong`].filter(Boolean).join(' ');
+  return (
+    <div className={style['field']}>
+      <label className={style['name']} htmlFor={id}>
+        {facts.label}
+      </label>
+      {hint !== undefined && (
+        <span id={`${id}-hint`} className={style['hint']}>
+          {hint}
+        </span>
+      )}
+      {children({
+        id,
+        'aria-describedby': about || undefined,
+        'aria-invalid': wrong !== undefined,
+      })}
+      {wrong !== undefined && (
+        <span id={`${id}-wrong`} className={style['wrong']}>
+          {wrong}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export interface InputFacts extends FieldFacts {
+  readonly type?: 'text' | 'email' | 'tel' | 'password' | 'number' | 'date' | 'time' | 'color';
+  readonly value?: string | number | undefined;
+  readonly autoComplete?: HTMLInputAutoCompleteAttribute;
+  readonly inputMode?: 'numeric' | 'text';
+  readonly required?: boolean;
+  /** To choose from, or to type something else. */
+  readonly suggestions?: readonly string[];
+}
+
+export function Input({
+  type = 'text',
+  value,
+  autoComplete,
+  inputMode,
+  required = false,
+  suggestions,
+  ...facts
+}: InputFacts) {
+  const list = useId();
+  return (
+    <Field facts={facts}>
+      {(ids) => (
+        <>
+          <input
+            {...ids}
+            className={style['input']}
+            name={facts.name}
+            type={type}
+            defaultValue={value}
+            autoComplete={autoComplete}
+            inputMode={inputMode}
+            required={required}
+            list={suggestions === undefined ? undefined : list}
+          />
+          {suggestions !== undefined && (
+            <datalist id={list}>
+              {suggestions.map((one) => (
+                <option key={one} value={one} />
+              ))}
+            </datalist>
+          )}
+        </>
+      )}
+    </Field>
+  );
+}
+
+export function TextArea({ value, ...facts }: FieldFacts & { readonly value?: string }) {
+  return (
+    <Field facts={facts}>
+      {(ids) => (
+        <textarea
+          {...ids}
+          className={style['input']}
+          name={facts.name}
+          defaultValue={value}
+          rows={4}
+        />
+      )}
+    </Field>
+  );
+}
+
+export type Choice = readonly [value: string, label: string];
+
+export function Select({
+  value,
+  choices,
+  onPick,
+  ...facts
+}: FieldFacts & {
+  readonly value?: string | undefined;
+  readonly choices: readonly Choice[];
+  readonly onPick?: (value: string) => void;
+}) {
+  return (
+    <Field facts={facts}>
+      {(ids) => (
+        <select
+          {...ids}
+          className={style['input']}
+          name={facts.name}
+          defaultValue={value}
+          onChange={(event) => onPick?.(event.target.value)}
+        >
+          {choices.map(([one, label]) => (
+            <option key={one} value={one}>
+              {label}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
+/** Several boxes or dots under one name. */
+export function Choices({
+  kind,
+  chosen,
+  choices,
+  ...facts
+}: FieldFacts & {
+  readonly kind: 'one' | 'any';
+  readonly chosen: readonly string[];
+  readonly choices: readonly Choice[];
+}) {
+  return (
+    <fieldset className={style['field']}>
+      <legend className={style['name']}>{facts.label}</legend>
+      {facts.hint !== undefined && <span className={style['hint']}>{facts.hint}</span>}
+      <div className={style['choices']}>
+        {choices.map(([value, label]) => (
+          <label key={value} className={style['choice']}>
+            <input
+              type={kind === 'one' ? 'radio' : 'checkbox'}
+              name={facts.name}
+              value={value}
+              defaultChecked={chosen.includes(value)}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      {facts.wrong !== undefined && <span className={style['wrong']}>{facts.wrong}</span>}
+    </fieldset>
+  );
+}
+
+export function Tick({ name, label, on }: { name: string; label: string; on: boolean }) {
+  return (
+    <label className={style['choice']}>
+      <input type="checkbox" name={name} defaultChecked={on} />
+      {label}
+    </label>
+  );
+}
+
+export function FormBody({ children }: { children: ReactNode }) {
+  return <div className={style['form']}>{children}</div>;
+}

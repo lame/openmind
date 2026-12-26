@@ -5879,31 +5879,43 @@
         "description": "What a right first step leads to.",
         "oneOf": [
           {
-            "$ref": "#/components/schemas/SignedIn",
-            "properties": {
-              "type": {
-                "const": "signed_in",
-                "type": "string"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignedIn"
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "signed_in",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
               }
-            },
-            "required": [
-              "type"
-            ],
-            "type": "object"
+            ]
           },
           {
-            "$ref": "#/components/schemas/SecondStep",
-            "description": "The person has a second factor, and is not signed in before it was shown.",
-            "properties": {
-              "type": {
-                "const": "second_step",
-                "type": "string"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SecondStep"
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "second_step",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
               }
-            },
-            "required": [
-              "type"
             ],
-            "type": "object"
+            "description": "The person has a second factor, and is not signed in before it was shown."
           }
         ]
       },

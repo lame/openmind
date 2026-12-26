@@ -4219,7 +4219,13 @@ export interface components {
             readonly token?: string | null;
         };
         /** @description What a right first step leads to. */
-        readonly SignInAnswer: components["schemas"]["SignedIn"] | components["schemas"]["SecondStep"];
+        readonly SignInAnswer: (components["schemas"]["SignedIn"] & {
+            /** @constant */
+            readonly type: "signed_in";
+        }) | (components["schemas"]["SecondStep"] & {
+            /** @constant */
+            readonly type: "second_step";
+        });
         readonly SignInProviders: {
             /** @description Every service there could be. */
             readonly items: readonly components["schemas"]["ProviderInfo"][];
