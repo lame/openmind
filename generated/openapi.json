@@ -5475,16 +5475,18 @@
             "type": "string"
           },
           "public_key": {
-            "description": "What `getPublicKey()` gives.",
-            "type": "string"
+            "description": "What `getPublicKey()` gives. Nothing if the browser does not know this kind of key.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "challenge_id",
           "label",
           "client_data",
-          "authenticator_data",
-          "public_key"
+          "authenticator_data"
         ],
         "type": "object"
       },

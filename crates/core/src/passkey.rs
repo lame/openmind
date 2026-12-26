@@ -3,8 +3,13 @@
 //! We do not ask what kind of device made it, so its maker vouches for nothing ("none"
 //! attestation). Every use must have checked the face, the finger or the PIN of its owner, which is
 //! why a passkey counts as two factors.
+//!
+//! ML-DSA is the kind that a quantum computer cannot forge. A phone or browser that does not know it
+//! yet makes one of the older kinds, because its owner could not have a passkey otherwise.
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use ml_dsa::pkcs8::EncodePublicKey;
+use ml_dsa::{EncodedVerifyingKey, MlDsa44, MlDsa65, MlDsa87, MlDsaParams};
 use p256::ecdsa::signature::Verifier;
 use p256::pkcs8::DecodePublicKey;
 use rsa::traits::PublicKeyParts;
@@ -13,9 +18,10 @@ use sha2::{Digest, Sha256};
 
 use crate::keys::same;
 
-/// ES256, which phones and Macs use, and RS256, which some Windows PCs need. The numbers are from
-/// the list of COSE algorithms, with the best one first.
-pub const ALGORITHMS: [i32; 2] = [-7, -257];
+/// ML-DSA-87, 65 and 44, then ES256, which phones and Macs use, and RS256, which some Windows PCs
+/// need. The numbers are from the list of COSE algorithms, with the best one first: a device takes
+/// the first that it knows.
+pub const ALGORITHMS: [i32; 5] = [-50, -49, -48, -7, -257];
 /// RSA keys below this can be broken. In bytes.
 const SHORTEST_RSA: usize = 256;
 const LONGEST_ID: usize = 1023;
@@ -43,8 +49,9 @@ pub fn site(origin: &str) -> &str {
 pub struct Made<'a> {
     pub client_data: &'a str,
     pub authenticator_data: &'a str,
-    /// In the SPKI form that `getPublicKey()` gives.
-    pub public_key: &'a str,
+    /// In the SPKI form that `getPublicKey()` gives. A browser that does not know the kind of key
+    /// gives none, and then it is read from the authenticator data.
+    pub public_key: Option<&'a str>,
 }
 
 /// The use of a passkey, as the browser hands it over. All texts are base64url.
@@ -82,11 +89,13 @@ pub enum NotGood {
 pub fn check_new(made: Made<'_>, expected: Expected<'_>) -> Result<PublicPasskey, NotGood> {
     check_client(&bytes(made.client_data)?, "webauthn.create", expected)?;
     let data = AuthData::read(&bytes(made.authenticator_data)?, expected)?;
-    let credential_id = data.credential_id.ok_or(NotGood::Unreadable)?;
-    Key::read(&bytes(made.public_key)?)?;
+    let new = data.new.ok_or(NotGood::Unreadable)?;
+    let public_key = made.public_key.map_or(new.key, |text| bytes(text).ok());
+    let public_key = public_key.ok_or(NotGood::Key)?;
+    drop(checker(&public_key)?);
     Ok(PublicPasskey {
-        credential_id,
-        public_key: made.public_key.to_owned(),
+        credential_id: new.credential_id,
+        public_key: URL_SAFE_NO_PAD.encode(public_key),
         sign_count: data.sign_count,
     })
 }
@@ -102,8 +111,8 @@ pub fn check_use(
     let mut signed = bytes(shown.authenticator_data)?;
     let data = AuthData::read(&signed, expected)?;
     signed.extend_from_slice(&Sha256::digest(&client));
-    let key = Key::read(&bytes(&known.public_key)?)?;
-    if !key.signed(&signed, &bytes(shown.signature)?) {
+    let signed_by_it = checker(&bytes(&known.public_key)?)?;
+    if !signed_by_it(&signed, &bytes(shown.signature)?) {
         return Err(NotGood::Signature);
     }
     // A passkey that is shared between someone's devices does not count, and always says 0.
@@ -143,7 +152,13 @@ fn check_client(json: &[u8], step: &str, expected: Expected<'_>) -> Result<(), N
 
 struct AuthData {
     sign_count: u32,
-    credential_id: Option<String>,
+    new: Option<NewKey>,
+}
+
+struct NewKey {
+    credential_id: String,
+    /// In SPKI form, if it is of a kind that a browser may not know.
+    key: Option<Vec<u8>>,
 }
 
 impl AuthData {
@@ -160,56 +175,108 @@ impl AuthData {
         let holds_key = flags & HOLDS_KEY != 0;
         Ok(Self {
             sign_count: u32::from_be_bytes(*count),
-            credential_id: holds_key.then(|| credential_id(rest)).transpose()?,
+            new: holds_key.then(|| new_key(rest)).transpose()?,
         })
     }
 }
 
-/// After 16 bytes that name the kind of device come the length and the id.
-fn credential_id(data: &[u8]) -> Result<String, NotGood> {
+/// After 16 bytes that name the kind of device come the length, the id and the key.
+fn new_key(data: &[u8]) -> Result<NewKey, NotGood> {
     let (_, rest) = data.split_first_chunk::<16>().ok_or(NotGood::Unreadable)?;
     let (length, rest) = rest.split_first_chunk::<2>().ok_or(NotGood::Unreadable)?;
     let length = usize::from(u16::from_be_bytes(*length));
-    let id = rest
-        .get(..length)
-        .filter(|id| (1..=LONGEST_ID).contains(&id.len()));
-    id.map(|id| URL_SAFE_NO_PAD.encode(id))
-        .ok_or(NotGood::Unreadable)
+    let (id, key) = rest
+        .split_at_checked(length)
+        .filter(|(id, _)| (1..=LONGEST_ID).contains(&id.len()))
+        .ok_or(NotGood::Unreadable)?;
+    Ok(NewKey {
+        credential_id: URL_SAFE_NO_PAD.encode(id),
+        key: lattice_spki(key),
+    })
 }
 
-enum Key {
-    Curve(p256::ecdsa::VerifyingKey),
-    Rsa(rsa::pkcs1v15::VerifyingKey<Sha256>),
+/// How a device writes an ML-DSA key (RFC 9964): a CBOR map with key type 7, the algorithm and the
+/// bytes of the key. CTAP fixes the order, so the start is always the same. Extensions may follow.
+fn lattice_spki(cose: &[u8]) -> Option<Vec<u8>> {
+    let (start, rest) = cose.split_first_chunk::<8>()?;
+    let [0xa3, 0x01, 0x07, 0x03, 0x38, algorithm, 0x20, 0x59] = *start else {
+        return None;
+    };
+    let (length, rest) = rest.split_first_chunk::<2>()?;
+    let key = rest.get(..usize::from(u16::from_be_bytes(*length)))?;
+    // CBOR writes a negative number n as -1 - n.
+    match algorithm {
+        47 => spki::<MlDsa44>(key),
+        48 => spki::<MlDsa65>(key),
+        49 => spki::<MlDsa87>(key),
+        _ => None,
+    }
 }
 
-impl Key {
-    fn read(der: &[u8]) -> Result<Self, NotGood> {
-        if let Ok(key) = p256::ecdsa::VerifyingKey::from_public_key_der(der) {
-            return Ok(Self::Curve(key));
-        }
-        let key = rsa::PublicKey::from_public_key_der(der).map_err(|_| NotGood::Key)?;
-        if key.size() < SHORTEST_RSA {
-            return Err(NotGood::Key);
-        }
-        Ok(Self::Rsa(rsa::pkcs1v15::VerifyingKey::new(key)))
-    }
+fn spki<P>(key: &[u8]) -> Option<Vec<u8>>
+where
+    P: MlDsaParams,
+    ml_dsa::VerifyingKey<P>: EncodePublicKey,
+{
+    let key = EncodedVerifyingKey::<P>::try_from(key).ok()?;
+    let der = ml_dsa::VerifyingKey::<P>::decode(&key).to_public_key_der();
+    der.ok().map(|der| der.as_bytes().to_vec())
+}
 
-    fn signed(&self, message: &[u8], signature: &[u8]) -> bool {
-        match self {
-            Self::Curve(key) => p256::ecdsa::Signature::from_der(signature)
-                .is_ok_and(|signature| key.verify(message, &signature).is_ok()),
-            Self::Rsa(key) => rsa::pkcs1v15::Signature::try_from(signature)
-                .is_ok_and(|signature| key.verify(message, &signature).is_ok()),
-        }
+/// Says whether a message has this signature.
+type Checker = Box<dyn Fn(&[u8], &[u8]) -> bool>;
+
+/// Takes a public key in SPKI form, which names its own kind.
+fn checker(der: &[u8]) -> Result<Checker, NotGood> {
+    lattice::<MlDsa87>(der)
+        .or_else(|| lattice::<MlDsa65>(der))
+        .or_else(|| lattice::<MlDsa44>(der))
+        .or_else(|| curve(der))
+        .or_else(|| rsa(der))
+        .ok_or(NotGood::Key)
+}
+
+fn lattice<P>(der: &[u8]) -> Option<Checker>
+where
+    P: MlDsaParams + 'static,
+    ml_dsa::VerifyingKey<P>: DecodePublicKey,
+{
+    let key = ml_dsa::VerifyingKey::<P>::from_public_key_der(der).ok()?;
+    Some(Box::new(move |message, signature| {
+        ml_dsa::Signature::<P>::try_from(signature)
+            .is_ok_and(|signature| key.verify(message, &signature).is_ok())
+    }))
+}
+
+fn curve(der: &[u8]) -> Option<Checker> {
+    let key = p256::ecdsa::VerifyingKey::from_public_key_der(der).ok()?;
+    Some(Box::new(move |message, signature| {
+        p256::ecdsa::Signature::from_der(signature)
+            .is_ok_and(|signature| key.verify(message, &signature).is_ok())
+    }))
+}
+
+fn rsa(der: &[u8]) -> Option<Checker> {
+    let key = rsa::PublicKey::from_public_key_der(der).ok()?;
+    if key.size() < SHORTEST_RSA {
+        return None;
     }
+    let key = rsa::pkcs1v15::VerifyingKey::<Sha256>::new(key);
+    Some(Box::new(move |message, signature| {
+        rsa::pkcs1v15::Signature::try_from(signature)
+            .is_ok_and(|signature| key.verify(message, &signature).is_ok())
+    }))
 }
 
 #[cfg(test)]
 mod examples;
+#[cfg(test)]
+mod lattice_examples;
 
 #[cfg(test)]
 mod tests {
     use super::examples::*;
+    use super::lattice_examples::*;
     use super::*;
 
     const HERE: Expected<'static> = Expected {
@@ -221,7 +288,7 @@ mod tests {
         Made {
             client_data: CLIENT_CREATE,
             authenticator_data: DATA_CREATE,
-            public_key,
+            public_key: Some(public_key),
         }
     }
 
@@ -241,8 +308,14 @@ mod tests {
     }
 
     #[test]
-    fn both_kinds_of_key_are_taken_and_then_known() {
-        for (key, signature) in [(CURVE_KEY, CURVE_SIGNED), (RSA_KEY, RSA_SIGNED)] {
+    fn each_kind_of_key_is_taken_and_then_known() {
+        for (key, signature) in [
+            (LATTICE_87_KEY, LATTICE_87_SIGNED),
+            (LATTICE_65_KEY, LATTICE_65_SIGNED),
+            (LATTICE_44_KEY, LATTICE_44_SIGNED),
+            (CURVE_KEY, CURVE_SIGNED),
+            (RSA_KEY, RSA_SIGNED),
+        ] {
             let known = check_new(made(key), HERE).unwrap();
             assert_eq!(bytes(&known.credential_id).unwrap(), b"a-passkey-id");
             assert_eq!(check_use(shown(signature), &known, HERE), Ok(5));
@@ -252,6 +325,45 @@ mod tests {
         }
     }
 
+    /// The data of a new ML-DSA passkey, as a device writes it, with this many bytes left out.
+    fn lattice_data(algorithm: u8, spki: &str, cut: usize) -> String {
+        const SPKI_START: usize = 22;
+        let key = &bytes(spki).unwrap()[SPKI_START..];
+        let mut data = bytes(DATA_CREATE).unwrap();
+        data.pop();
+        data.extend([0xa3, 0x01, 0x07, 0x03, 0x38, algorithm, 0x20, 0x59]);
+        data.extend(u16::try_from(key.len()).unwrap().to_be_bytes());
+        data.extend(key);
+        data.truncate(data.len().saturating_sub(cut));
+        URL_SAFE_NO_PAD.encode(data)
+    }
+
+    #[test]
+    fn a_key_that_the_browser_does_not_know_is_read_from_the_data() {
+        let read = |data: &str| {
+            let made = Made {
+                authenticator_data: data,
+                public_key: None,
+                ..made("")
+            };
+            check_new(made, HERE)
+        };
+        for (algorithm, key, signature) in [
+            (49, LATTICE_87_KEY, LATTICE_87_SIGNED),
+            (48, LATTICE_65_KEY, LATTICE_65_SIGNED),
+            (47, LATTICE_44_KEY, LATTICE_44_SIGNED),
+        ] {
+            let known = read(&lattice_data(algorithm, key, 0)).unwrap();
+            assert_eq!(known.public_key, key);
+            assert_eq!(check_use(shown(signature), &known, HERE), Ok(5));
+            assert_eq!(read(&lattice_data(algorithm, key, 1)), Err(NotGood::Key));
+            assert_eq!(read(&lattice_data(46, key, 0)), Err(NotGood::Key));
+        }
+        let mismatch = lattice_data(49, LATTICE_44_KEY, 0);
+        assert_eq!(read(&mismatch), Err(NotGood::Key));
+        assert_eq!(read(DATA_CREATE), Err(NotGood::Key), "no key at all");
+    }
+
     #[test]
     fn only_the_right_key_and_the_same_data_fit() {
         let known = check_new(made(CURVE_KEY), HERE).unwrap();
@@ -259,6 +371,13 @@ mod tests {
             let used = check_use(shown(signature), &known, HERE);
             assert_eq!(used, Err(NotGood::Signature));
         }
+        let known = check_new(made(LATTICE_87_KEY), HERE).unwrap();
+        let bent = changed(LATTICE_87_SIGNED, 2000, 0);
+        for signature in [&bent, LATTICE_65_SIGNED, CURVE_SIGNED, ""] {
+            let used = check_use(shown(signature), &known, HERE);
+            assert_eq!(used, Err(NotGood::Signature));
+        }
+        let known = check_new(made(CURVE_KEY), HERE).unwrap();
         let more = changed(DATA_GET, 36, 6);
         let shown = Shown {
             authenticator_data: &more,

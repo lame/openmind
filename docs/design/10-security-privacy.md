@@ -31,7 +31,7 @@ Ryan asked for these ways on 2026-12-26: email and password, outside providers, 
 | Emailed code | one factor | Works for everyone from the first minute, with nothing to remember |
 | Email and password | one factor | At least 10 characters, no rules about signs, refused when it is a well-known one or only digits. Kept as Argon2id. A new password ends the other sessions, and stops every program and key that acts for the person |
 | Google, Apple and others | one factor | OpenID Connect, with a state, a nonce and PKCE. A provider is one row of data: address, keys, name. An address counts only if the provider says it is verified. Then it is the same person as before. Google vouches only for its own mailboxes: another address may have a new owner, so there the emailed code opens what is already here |
-| Passkey | **two factors** | The device checks the face, finger or PIN, and must say so. It belongs to one address: after a move to another domain, people add it again. We ask for no proof of the device's maker |
+| Passkey | **two factors** | The device checks the face, finger or PIN, and must say so. It belongs to one address: after a move to another domain, people add it again. We ask for no proof of the device's maker. We ask for a kind that a quantum computer cannot forge first, see "Cryptography" |
 | Authenticator app | the second factor | Six digits, each works once |
 | Recovery code | the second factor | Ten come with the first passkey or app, for a lost phone. Each works once |
 
@@ -48,6 +48,39 @@ Ryan asked for these ways on 2026-12-26: email and password, outside providers, 
 ## Keys
 
 Each instance has one 256-bit root secret, made at install and held as a Worker secret. Separate keys come from it by HKDF with a purpose: sealing, signed links, address hashes, backups. Sealed values carry a key number, so a new root can be brought in step by step: seal new values with the new key, reseal the old in a job, then drop the old. A purpose or key number that does not match fails to open. The installer prints a recovery sheet, because without the root secret a backup cannot be read. An owner who lost their email or passkey gets back in with the recovery sheet: for a self-hosted instance by setting a new `SETUP_CODE` in Cloudflare, which opens only the page that names a new owner email, and tells the other owners. For managed companies we keep an escrow copy, sealed to an offline key.
+
+## Cryptography
+
+Ryan decided on 2026-12-26 that all cryptography here follows post-quantum standards. Large quantum computers would break the usual pairs of keys (RSA and elliptic curves). They do not break ciphers, hashes and marks with 256-bit keys.
+
+**The standard for all we choose ourselves:**
+
+| For | We use | State |
+|---|---|---|
+| Sealing with our own key: backups, addresses, form answers, secrets of other services | XChaCha20-Poly1305, 256-bit key | in use |
+| Marks, signed links, keys made from the root | HMAC-SHA-256 and HKDF-SHA-256, 256-bit key | in use |
+| Tokens, sums of files and tables | SHA-256; tokens hold 256 random bits | in use |
+| Passwords | Argon2id | in use |
+| Passkeys | ML-DSA-87, 65 or 44 (FIPS 204, RFC 9964), when the device can | in use |
+| Sealing to a key whose other half is elsewhere, such as the escrow copy | ML-KEM-1024 (FIPS 203) with AES-256-GCM | when it is built |
+| Our signatures that others check: releases, support requests, events passed on by the relay | ML-DSA-87 | when it is built |
+
+A backup needs no pair of keys, because the instance that seals it also opens it, each night, to prove that it can be restored. ML-KEM there would add a step and no strength.
+
+**What stays outside it,** because someone else sets the rule. Each changes when they do:
+
+| Part | What it uses | Why, and what it means |
+|---|---|---|
+| Passkeys of phones and computers that do not know ML-DSA | ES256, or RS256 on some Windows PCs | Late in 2026 some password managers make ML-DSA passkeys, and we found no announcement for the ones built into Apple, Google and Windows devices. Refusing the older kinds would leave most people without a passkey. A passkey keeps its kind for life, so a better one means adding it again |
+| Signing in with Apple | ES256 | Apple takes our note to it only so. It lasts an hour |
+| Signing in with Google and Apple | their own signatures | We do not rely on them: the answer comes straight from the service over HTTPS |
+| Authenticator apps | HMAC-SHA-1 | The one kind that all apps know. A quantum computer gives no useful help against it; the six digits are the limit |
+| HTTPS, the exchange of keys | X25519 with ML-KEM-768, where both sides can | Cloudflare does this for every visitor with a browser that can. To Stripe, Google and others it does so if they can. It must not be required for calls out: a service that cannot would stop working |
+| HTTPS, the certificates | RSA or elliptic curves | Browsers trust no post-quantum certificates yet. This matters only once such a computer exists: what is recorded today stays closed because of the exchange above |
+| Webhooks from Stripe and others | HMAC-SHA-256 | Theirs, and good |
+| Push messages and the app stores | whatever Apple and Google ask for | when it is built |
+
+`check-cryptography` refuses the older kinds of key anywhere else. A new exception goes into its list and into this table.
 
 ## Personal and health data
 

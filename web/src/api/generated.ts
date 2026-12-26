@@ -7399,8 +7399,8 @@ export interface components {
             readonly client_data: string;
             /** @description What to call it, such as the name of the phone. */
             readonly label: string;
-            /** @description What `getPublicKey()` gives. */
-            readonly public_key: string;
+            /** @description What `getPublicKey()` gives. Nothing if the browser does not know this kind of key. */
+            readonly public_key?: string | null;
         };
         readonly FinishPasskeySignIn: {
             readonly challenge_id: string;

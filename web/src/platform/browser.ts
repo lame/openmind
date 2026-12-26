@@ -62,13 +62,12 @@ async function make(started: Schemas['PasskeyStarted']): Promise<NewPasskey | nu
     return null;
   }
   const key = given.response.getPublicKey();
-  return key === null
-    ? null
-    : {
-        client_data: toText(given.response.clientDataJSON),
-        authenticator_data: toText(given.response.getAuthenticatorData()),
-        public_key: toText(key),
-      };
+  return {
+    client_data: toText(given.response.clientDataJSON),
+    authenticator_data: toText(given.response.getAuthenticatorData()),
+    // A browser that does not know this kind of key gives none. The server then reads it itself.
+    public_key: key === null ? null : toText(key),
+  };
 }
 
 // eslint-disable-next-line no-restricted-syntax -- the one place where chance comes in
