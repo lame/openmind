@@ -2,6 +2,9 @@
 
 use jiff::civil::Date;
 use openmind_contract::board::TaskPlan;
+use openmind_contract::change_sets::{
+    ApplyChanges, ChangeSetInfo, GetChangeSet, ProposeChanges, ProposedChange,
+};
 use openmind_contract::time_card::{
     ApproveWeek, GetPayHours, GetTimeCard, GiveBackWeek, ListTimeCards, PayHours, RemoveTimeLine,
     SaveTimeLine, SendWeek, SetHourLimits, SetPayPeriod, TimeCard, TimeCards, TimeLinePlan,
@@ -39,8 +42,10 @@ fn on_task(task: &Id<Task>, minutes: u16) -> TimeLinePlan {
     }
 }
 
+/// On the card of Bo.
 fn save(plan: TimeLinePlan) -> SaveTimeLine {
     SaveTimeLine {
+        person_id: id(BO),
         plan,
         ..SaveTimeLine::example()
     }
@@ -78,13 +83,22 @@ impl Office {
     }
 
     fn hands_in(&self, reason: &str) -> Outcome {
+        self.hands_in_for(BO, reason)
+    }
+
+    /// Bo's week, sent by someone.
+    fn hands_in_for(&self, by: u8, reason: &str) -> Outcome {
+        let version = self
+            .studio
+            .count("SELECT coalesce(max(version), 0) AS n FROM time_weeks");
         let send = SendWeek {
+            person_id: id(BO),
             studio_id: id(HERE),
             monday: MONDAY,
             reason: reason.to_owned(),
-            version: self.card(BO).week.version,
+            version: version.try_into().unwrap(),
         };
-        self.act(BO, &send)
+        self.act(by, &send)
     }
 
     fn approves(&self, by: u8, version: u32) -> Outcome {
@@ -174,6 +188,7 @@ fn a_line_that_cannot_be_is_refused() {
     let office = Office::with_staff();
     let field = |plan| wrong(office.act(BO, &save(plan)))[0].0.clone();
     assert_eq!(field(something(TUESDAY.tomorrow().unwrap(), 15)), "day");
+    assert_eq!(field(something(Date::constant(26, 1, 5), 15)), "day");
     assert_eq!(field(something(MONDAY, 20)), "minutes");
     assert_eq!(field(something(MONDAY, 0)), "minutes");
     let silent = TimeLinePlan {
@@ -348,6 +363,8 @@ fn limits_that_contradict_each_other_are_refused() {
     let office = Office::with_staff();
     let refused = wrong(office.act(CY, &limits(900, 600)));
     assert_eq!(refused[0].0, "most_minutes");
+    let refused = wrong(office.act(CY, &limits(12_000, 12_600)));
+    assert_eq!(refused[0].0, "usual_minutes");
 }
 
 #[test]
@@ -358,11 +375,11 @@ fn a_card_is_for_its_person_and_for_who_looks_after_the_team() {
     assert!(office.card_of(BO, BO).is_ok());
     assert!(office.card_of(CY, BO).is_ok());
     let for_cy = SaveTimeLine {
-        person_id: Some(id(CY)),
+        person_id: id(CY),
         ..save(something(MONDAY, 15))
     };
     assert_eq!(code(office.act(BO, &for_cy)), no);
-    let line = office.act(CY, &save(something(MONDAY, 15)));
+    let line = office.act(CY, &for_cy);
     let line = read::<TimeLineSaved>(line).time_line_id;
     let remove = RemoveTimeLine {
         time_line_id: line.clone(),
@@ -372,6 +389,7 @@ fn a_card_is_for_its_person_and_for_who_looks_after_the_team() {
         time_line_id: Some(line),
         ..save(something(MONDAY, 30))
     };
+    // Naming oneself does not help.
     assert_eq!(code(office.act(BO, &change)), no);
     assert_eq!(code(office.approves(BO, 1)), no);
 }
@@ -379,16 +397,13 @@ fn a_card_is_for_its_person_and_for_who_looks_after_the_team() {
 #[test]
 fn a_manager_writes_for_someone_and_the_card_says_so() {
     let office = Office::with_staff();
-    let for_bo = SaveTimeLine {
-        person_id: Some(id(BO)),
-        ..save(something(MONDAY, 15))
-    };
+    let for_bo = save(something(MONDAY, 15));
     assert!(office.act(CY, &for_bo).is_ok());
     let card = office.card(BO);
     assert_eq!(card.lines[0].written_by.as_deref(), Some("Cy Fox"));
     // Nobody writes for someone who does not work there.
     let for_stranger = SaveTimeLine {
-        person_id: Some(id(9)),
+        person_id: id(9),
         ..for_bo
     };
     let nobody = Some(ProblemCode::NotFound);
@@ -401,6 +416,7 @@ fn who_leads_one_studio_sees_no_cards_of_another() {
     let office = Office::with_staff();
     let there = SaveTimeLine {
         studio_id: id(THERE),
+        person_id: id(ANA),
         ..save(something(MONDAY, 15))
     };
     let line = read::<TimeLineSaved>(office.act(ANA, &there)).time_line_id;
@@ -422,6 +438,7 @@ fn who_leads_one_studio_sees_no_cards_of_another() {
     let task = office.has(TaskState::Todo, "Order mats");
     let foreign = SaveTimeLine {
         studio_id: id(THERE),
+        person_id: id(ANA),
         ..save(on_task(&task, 15))
     };
     assert_eq!(wrong(office.act(ANA, &foreign))[0].0, "task_id");
@@ -455,17 +472,126 @@ fn the_card_proposes_what_was_finished_and_says_what_is_left() {
     assert_eq!(office.card(BO).suggestions.len(), 0);
 }
 
-#[test]
-fn someone_who_left_is_still_paid_for_what_they_wrote() {
+/// Bo wrote 45 minutes, and does not work there any more.
+fn bo_left() -> (Office, Id<TimeLine>) {
     let office = Office::with_staff();
-    office.logs(something(MONDAY, 45));
+    let line = office.logs(something(MONDAY, 45));
     office
         .studio
         .script("UPDATE role_grants SET revoked_at = 1 WHERE person_id LIKE 'per_0000000002%'");
-    assert!(office.card_of(CY, BO).is_ok());
+    (office, line)
+}
+
+#[test]
+fn someone_who_left_is_still_paid_for_what_they_wrote() {
+    let (office, _) = bo_left();
     let names = office.cards(CY).items.into_iter();
     let names: Vec<_> = names.map(|one| one.person).collect();
     assert_eq!(names, ["Ana Diaz", "Bo Eng", "Cy Fox"]);
+    // The manager writes down what is missing and sends the week for them.
+    assert!(office.act(CY, &save(something(TUESDAY, 15))).is_ok());
+    assert!(office.hands_in_for(CY, "").is_ok());
+    let card: TimeCard = read(office.card_of(CY, BO));
+    assert_eq!(card.week.state, WeekState::Sent);
+    assert!(office.approves(CY, card.week.version).is_ok());
+}
+
+#[test]
+fn someone_who_left_sees_and_changes_nothing_any_more() {
+    let (office, line) = bo_left();
+    let no = Some(ProblemCode::NotAllowed);
+    assert_eq!(code(office.card_of(BO, BO)), no);
+    assert_eq!(code(office.act(BO, &save(something(MONDAY, 15)))), no);
+    let change = SaveTimeLine {
+        time_line_id: Some(line.clone()),
+        ..save(something(MONDAY, 1440))
+    };
+    assert_eq!(code(office.act(BO, &change)), no);
+    let remove = RemoveTimeLine { time_line_id: line };
+    assert_eq!(code(office.act(BO, &remove)), no);
+    assert_eq!(code(office.hands_in_for(BO, "")), no);
+}
+
+#[test]
+fn nobody_but_a_manager_sends_the_week_of_someone_else() {
+    let office = Office::with_staff();
+    assert!(office.give(ANA, CY, Role::FrontDesk, Some(THERE)).is_ok());
+    let there = SaveTimeLine {
+        studio_id: id(THERE),
+        person_id: id(CY),
+        ..save(something(MONDAY, 15))
+    };
+    assert!(office.act(CY, &there).is_ok());
+    let send = SendWeek {
+        studio_id: id(HERE),
+        person_id: id(CY),
+        monday: MONDAY,
+        reason: String::new(),
+        version: 0,
+    };
+    let no = Some(ProblemCode::NotAllowed);
+    assert_eq!(code(office.act(BO, &send)), no);
+}
+
+#[test]
+fn hours_that_were_proposed_go_to_the_card_they_name() {
+    let office = Office::with_staff();
+    let Ok(serde_json::Value::Object(input)) = serde_json::to_value(save(something(MONDAY, 45)))
+    else {
+        panic!("no object");
+    };
+    let propose = ProposeChanges {
+        title: "Hours of Monday".to_owned(),
+        changes: vec![ProposedChange {
+            action: "save_time_line".to_owned(),
+            input,
+        }],
+    };
+    let set: ChangeSetInfo = read(office.act(BO, &propose));
+    let address = format!("change_set_id={}", set.about.change_set_id);
+    let set: ChangeSetInfo = read(office.asked::<GetChangeSet>(ANA, &address));
+    let apply = ApplyChanges {
+        change_set_id: set.about.change_set_id,
+        preview_hash: set.preview_hash.unwrap(),
+    };
+    assert!(office.act(ANA, &apply).is_ok());
+    assert_eq!(office.card(BO).lines.len(), 1);
+    assert_eq!(office.card(ANA).lines.len(), 0);
+}
+
+#[test]
+fn an_agent_reads_the_hours_of_others_only_if_it_may_read_about_money() {
+    let office = Office::with_staff();
+    let Actor::Person {
+        id: person, roles, ..
+    } = office.person(CY)
+    else {
+        panic!("no person");
+    };
+    let look = |scopes: &[ApiScope], of: u8| {
+        let agent = Actor::Agent {
+            person: person.clone(),
+            roles: roles.clone(),
+            grant: id(1),
+            scopes: scopes.to_vec(),
+        };
+        let studio = id::<StudioKind>(HERE);
+        let person = id::<openmind_core::id::Person>(of);
+        let address = format!("studio_id={studio}&person_id={person}");
+        let sent = Sent {
+            input: Input::Pairs(&address),
+            idempotency_key: None,
+        };
+        code(answer::<GetTimeCard>(
+            &office.studio.store,
+            &office.studio.ask(&agent),
+            sent,
+        ))
+    };
+    assert_eq!(look(&[ApiScope::ReadStudio], CY), None);
+    let no = Some(ProblemCode::NotAllowed);
+    assert_eq!(look(&[ApiScope::ReadStudio], BO), no);
+    assert_eq!(look(&[ApiScope::ReadStudio, ApiScope::ReadMoney], BO), None);
 }
 
 #[test]

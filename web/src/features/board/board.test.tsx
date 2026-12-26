@@ -442,3 +442,13 @@ it('writes time down for a task, and shows how much it took', async () => {
     expect(sent).toMatchObject([{ input: { plan: { task_id: 'tsk_2', minutes: 15 } } }]);
   });
 });
+
+it('takes no time for a task that was finished long ago', async () => {
+  const old = { ...mats, state: 'done', closed_at: '2026-12-01T12:00:00Z' };
+  open('/board?task=tsk_2', {
+    ...working(),
+    '/api/v1/tasks/one': { studio_id: 'stu_1', task: old, log: [] },
+  });
+  expect(await screen.findByRole('button', { name: 'Change' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Log time' })).toBeNull();
+});

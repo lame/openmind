@@ -76,8 +76,6 @@ sign-in: usual
 agents: with Draft
   create_task
   create_project
-  save_time_line *
-  send_week *
 
 people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: nobody
 sign-in: usual
@@ -342,6 +340,12 @@ agents: proposes with EditSchedule
   end_series *
   set_bookable_hours
   set_time_rules
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: usual
+agents: with Draft
+  save_time_line
+  send_week *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual

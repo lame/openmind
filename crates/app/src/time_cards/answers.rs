@@ -6,7 +6,7 @@ use openmind_contract::problem::ProblemCode;
 use openmind_contract::time_card::{ApproveWeek, GiveBackWeek, SetHourLimits};
 use openmind_core::access::Need;
 use openmind_core::id::Id;
-use openmind_core::time_card::{HourLimits, WeekStep};
+use openmind_core::time_card::{HourLimits, WeekStep, is_week};
 use openmind_ports::repos::time_cards::WeekRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
@@ -132,6 +132,8 @@ impl Command for SetHourLimits {
             return Err(ProblemCode::NotFound.into());
         }
         let mut form = Form::default();
+        form.check("usual_minutes", is_week(self.limits.usual_minutes));
+        form.check("most_minutes", is_week(self.limits.most_minutes));
         form.check("most_minutes", self.limits.is_in_order());
         form.finish()?;
         let cards = repos.time_cards();

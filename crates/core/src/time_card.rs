@@ -103,15 +103,15 @@ impl HourLimits {
 
     /// A normal week is no longer than the longest one.
     pub fn is_in_order(self) -> bool {
-        let longest = WEEK.unsigned_abs().saturating_mul(u32::from(DAY));
-        let fits = |minutes: Option<u16>| {
-            minutes.is_none_or(|minutes| minutes >= STEP && u32::from(minutes) <= longest)
-        };
         let both = self.usual_minutes.zip(self.most_minutes);
-        fits(self.usual_minutes)
-            && fits(self.most_minutes)
-            && both.is_none_or(|(usual, most)| usual <= most)
+        both.is_none_or(|(usual, most)| usual <= most)
     }
+}
+
+/// Whether a week can be this long. Nothing means that nobody said it.
+pub fn is_week(minutes: Option<u16>) -> bool {
+    let longest = WEEK.unsigned_abs().saturating_mul(u32::from(DAY));
+    minutes.is_none_or(|minutes| minutes >= STEP && u32::from(minutes) <= longest)
 }
 
 /// What is left to do of a task: what was planned, without what it took so far.
@@ -214,11 +214,14 @@ mod tests {
             ..limits
         };
         assert!(!turned.is_in_order());
-        let nothing = HourLimits {
-            usual_minutes: Some(0),
-            most_minutes: None,
-        };
-        assert!(!nothing.is_in_order());
+        for (minutes, fits) in [
+            (None, true),
+            (Some(0), false),
+            (Some(10_080), true),
+            (Some(10_081), false),
+        ] {
+            assert_eq!(is_week(minutes), fits, "{minutes:?}");
+        }
     }
 
     #[test]

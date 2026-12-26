@@ -57,12 +57,8 @@ function ToWork() {
   return (
     <>
       {can(me, 'people.view') && <Link to="/clients">{clientsPage.title}</Link>}
-      {can(me, 'tasks.edit') && (
-        <>
-          <Link to="/board">{boardPage.title}</Link>
-          <Link to="/hours">{timePage.title}</Link>
-        </>
-      )}
+      {can(me, 'tasks.edit') && <Link to="/board">{boardPage.title}</Link>}
+      {(can(me, 'tasks.edit') || can(me, 'team.view')) && <Link to="/hours">{timePage.title}</Link>}
       {can(me, 'marketing.edit') && <Link to="/marketing">{marketingPage.title}</Link>}
     </>
   );

@@ -32,12 +32,23 @@ fn sees_all(studio: &Id<Studio>) -> Need {
     Need::Can(Permission::TeamView, Scope::Studio(studio.clone()))
 }
 
-/// Everyone who works here has their own card. That of someone else needs `more`.
-fn whose_card(studio: &Id<Studio>, person: Option<&Id<Person>>, more: Need) -> Need {
-    match person {
-        None => works_in(studio),
-        Some(person) => Need::AnyOf(vec![Need::Own(person.clone()), more]),
-    }
+/// Who may ask for a card at all. Whose it is counts too, which [`check_card`] looks at.
+fn some_card(studio: &Id<Studio>, more: Need) -> Need {
+    Need::AnyOf(vec![works_in(studio), more])
+}
+
+/// Everyone who works here has their own card. That of someone else needs `more`. Whoever has left has
+/// no card of their own any more.
+fn check_card(
+    studio: &Id<Studio>,
+    person: &Id<Person>,
+    more: &Need,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let is_own = ask.person()? == person;
+    let own = is_own && ask.actor.meets(&works_in(studio)).is_ok();
+    let may = own || ask.actor.meets(more).is_ok();
+    Ok(may.then_some(()).ok_or(ProblemCode::NotAllowed)?)
 }
 
 /// The week as it is kept, or a new one.

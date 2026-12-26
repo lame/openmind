@@ -120,9 +120,8 @@ pub struct TimeSuggestion {
 #[serde(deny_unknown_fields)]
 pub struct SaveTimeLine {
     pub studio_id: Id<Studio>,
-    /// Nothing means the caller.
-    #[serde(default)]
-    pub person_id: Option<Id<Person>>,
+    /// Whose card it is. Always named, because someone else may apply it when it was proposed.
+    pub person_id: Id<Person>,
     /// Which one it replaces. Nothing means a new one.
     #[serde(default)]
     pub time_line_id: Option<Id<TimeLine>>,
@@ -140,11 +139,13 @@ pub struct RemoveTimeLine {
     pub time_line_id: Id<TimeLine>,
 }
 
-/// Says that one's own week is complete.
+/// Says that a week is complete.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SendWeek {
     pub studio_id: Id<Studio>,
+    /// Someone else, such as one who has left, only by those who look after the team.
+    pub person_id: Id<Person>,
     #[schemars(with = "String")]
     pub monday: Date,
     /// Needed when the week is longer than the longest one should be.

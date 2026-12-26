@@ -9,7 +9,7 @@ use openmind_contract::time_card::{
     ClassGiven, GetTimeCard, ListTimeCards, TaskToChoose, TimeCard, TimeCardSum, TimeCards,
     TimeLineInfo, TimeSuggestion,
 };
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{Actor, ApiScope, Need};
 use openmind_core::board::{TaskState, shown_since};
 use openmind_core::id::{Id, Person, Studio};
 use openmind_core::time_card::{DAY, STEP, Week, left};
@@ -20,7 +20,8 @@ use openmind_ports::repos::schedule::SessionRow;
 use openmind_ports::repos::time_cards::{LineRow, WeekKey};
 
 use super::{
-    class_minutes, classes, sees_all, taught, unwritten, week, week_info, whose_card, works_there,
+    check_card, class_minutes, classes, sees_all, some_card, taught, unwritten, week, week_info,
+    works_there,
 };
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::board::zone;
@@ -118,6 +119,19 @@ fn left_until(day: Date, tasks: &[TaskInfo], person: &Id<Person>) -> u32 {
         .fold(0, u32::saturating_add)
 }
 
+/// The hours of others are about pay, so an agent needs to be allowed to read that.
+fn check_reads_others(person: &Id<Person>, ask: &Ask<'_>) -> Result<(), Stop> {
+    let may = match ask.actor {
+        Actor::Agent {
+            person: own,
+            scopes,
+            ..
+        } => own == person || scopes.contains(&ApiScope::ReadMoney),
+        Actor::Visitor | Actor::Job(_) | Actor::Person { .. } => true,
+    };
+    Ok(may.then_some(()).ok_or(ProblemCode::NotAllowed)?)
+}
+
 impl Query for GetTimeCard {
     type Answer = TimeCard;
     const FACTS: Facts = Facts {
@@ -139,7 +153,7 @@ impl Query for GetTimeCard {
 
     fn needs(&self) -> Need {
         let more = sees_all(&self.studio_id);
-        whose_card(&self.studio_id, self.person_id.as_ref(), more)
+        some_card(&self.studio_id, more)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TimeCard, Stop> {
@@ -150,6 +164,8 @@ impl Query for GetTimeCard {
             Some(person) => person,
             None => ask.person()?,
         };
+        check_card(&self.studio_id, person, &sees_all(&self.studio_id), ask)?;
+        check_reads_others(person, ask)?;
         let key = WeekKey {
             studio: self.studio_id.clone(),
             person: person.clone(),

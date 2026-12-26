@@ -6511,7 +6511,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Send a week
-         * @description Says that the caller's own week is complete, so that a manager can approve it. A week that is longer than the longest one should be needs a reason, and is never refused for its length.
+         * @description Says that a week is complete, so that a manager can approve it. A week that is longer than the longest one should be needs a reason, and is never refused for its length. For someone else, such as one who has left, only those who look after the team can do it.
          */
         readonly post: operations["send_week"];
         readonly delete?: never;
@@ -10978,11 +10978,8 @@ export interface components {
         };
         /** @description Adds a line, or replaces one. A week that was sent has to be sent again after it. */
         readonly SaveTimeLine: {
-            /**
-             * @description Nothing means the caller.
-             * @default null
-             */
-            readonly person_id: string | null;
+            /** @description Whose card it is. Always named, because someone else may apply it when it was proposed. */
+            readonly person_id: string;
             readonly plan: components["schemas"]["TimeLinePlan"];
             readonly studio_id: string;
             /**
@@ -11046,9 +11043,11 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
-        /** @description Says that one's own week is complete. */
+        /** @description Says that a week is complete. */
         readonly SendWeek: {
             readonly monday: string;
+            /** @description Someone else, such as one who has left, only by those who look after the team. */
+            readonly person_id: string;
             /**
              * @description Needed when the week is longer than the longest one should be.
              * @default
@@ -25197,7 +25196,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "person_id": null,
+                 *       "person_id": "per_00000000010000000000000000",
                  *       "plan": {
                  *         "day": "2027-01-04",
                  *         "minutes": 45,
@@ -25357,6 +25356,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "monday": "2027-01-04",
+                 *       "person_id": "per_00000000010000000000000000",
                  *       "reason": "",
                  *       "studio_id": "stu_00000000010000000000000000",
                  *       "version": 1

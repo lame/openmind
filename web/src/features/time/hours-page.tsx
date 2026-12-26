@@ -22,6 +22,7 @@ export function HoursPage({ place, onGo }: Facts) {
       <OpenStudio
         chosen={place.studio}
         may={['tasks.edit', 'team.view']}
+        alsoClosed
         onPick={(studio) => {
           onGo(tidy({ studio, view: place.view }));
         }}
@@ -39,7 +40,9 @@ function OfStudio({
 }: Facts & { studio: Schemas['StudioInfo'] }) {
   const me = useMe();
   const seesAll = can(me, 'team.view', studio_id);
-  const view = seesAll ? (place.view ?? 'card') : 'card';
+  // Who keeps no card can still look after those of others.
+  const views = VIEWS.filter((one) => one !== 'card' || can(me, 'tasks.edit', studio_id));
+  const view = seesAll ? viewOf(place, views) : 'card';
   const around = {
     studioId: studio_id,
     zone: time_zone,
@@ -51,7 +54,7 @@ function OfStudio({
   };
   return (
     <>
-      {seesAll && <Views studioId={studio_id} place={place} view={view} />}
+      {seesAll && <Views studioId={studio_id} place={place} views={views} view={view} />}
       {view === 'card' && <TimeCard {...around} person={place.person ?? null} />}
       {view === 'team' && <Team {...around} />}
       {view === 'pay' && <PayHours {...around} />}
@@ -59,13 +62,19 @@ function OfStudio({
   );
 }
 
+/** The one that was asked for. Without a choice it is the first. */
+const viewOf = ({ view, person }: HoursPlace, views: readonly View[]): View =>
+  view ?? (person === undefined ? (views[0] ?? 'team') : 'card');
+
 function Views({
   studioId,
   place: { day, person },
+  views,
   view,
 }: {
   studioId: string;
   place: HoursPlace;
+  views: readonly View[];
   view: View;
 }) {
   const texts = useMessages().timePage;
@@ -73,7 +82,7 @@ function Views({
   const open = view === 'card' && person !== undefined ? 'team' : view;
   return (
     <Tabs label={texts.which}>
-      {VIEWS.map((one) => (
+      {views.map((one) => (
         <Link
           key={one}
           to="/hours"

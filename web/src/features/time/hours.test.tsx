@@ -35,7 +35,7 @@ it('writes time down for a task, in hours', async () => {
     {
       input: {
         studio_id: 'stu_1',
-        person_id: null,
+        person_id: 'per_1',
         time_line_id: null,
         plan: { day: '2027-01-05', task_id: 'tsk_2', minutes: 105, note: '' },
       },
@@ -97,7 +97,7 @@ it('sends a week, and asks why when it is longer than agreed with its classes', 
     ...atWork({ classes, limits, left_minutes: 75 }),
     '/api/v1/time-cards/send': {},
   });
-  const sums = await screen.findByRole('region', { name: 'The week together' });
+  const sums = await screen.findByRole('region', { name: 'Week total' });
   expect(sums.textContent).toContain('With classes2.75 h');
   expect(sums.textContent).toContain('usually 1 h · at most 2 h');
   expect(sums.textContent).toContain('1.25 h');
@@ -107,7 +107,7 @@ it('sends a week, and asks why when it is longer than agreed with its classes', 
   await type('Why it is longer', 'The open day');
   await press('Send the week');
   expect(sent).toMatchObject([
-    { input: { monday: '2027-01-04', reason: 'The open day', version: 3 } },
+    { input: { person_id: 'per_1', monday: '2027-01-04', reason: 'The open day', version: 3 } },
   ]);
 });
 
@@ -256,7 +256,7 @@ it('asks how often the studio pays before there is anything to pay', async () =>
     ...atWork({}, LEADS),
     '/api/v1/time-cards/pay-period': {},
   });
-  expect(await screen.findByText('Nobody said yet how often the studio pays.')).toBeTruthy();
+  expect(await screen.findByText('The pay period has not been set yet.')).toBeTruthy();
   await press('Set the pay period');
   pick('How long a pay period is', '4');
   await press('Save');
@@ -272,4 +272,21 @@ it('offers no week that is still to come', async () => {
   cleanup();
   open('/hours?day=2026-12-30', atWork({ monday: '2026-12-28', lines: card.lines }));
   expect(await screen.findByRole('button', { name: 'Later week' })).toBeTruthy();
+});
+
+it('lets a manager send the week of someone who has left', async () => {
+  const left = { ...bos, week };
+  const sent = open('/hours?person=per_2', {
+    ...atWork(left, LEADS),
+    '/api/v1/time-cards/send': {},
+  });
+  await press('Send the week');
+  expect(sent).toMatchObject([{ input: { person_id: 'per_2', version: 3 } }]);
+});
+
+it('shows who only looks after the team no card of their own', async () => {
+  open('/hours', atWork({}, ['team.view']));
+  expect(await screen.findByRole('region', { name: 'Waiting to be approved' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Hours' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'My hours' })).toBeNull();
 });

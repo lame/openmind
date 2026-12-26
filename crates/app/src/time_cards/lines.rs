@@ -7,20 +7,25 @@ use openmind_contract::problem::ProblemCode;
 use openmind_contract::time_card::{
     RemoveTimeLine, SaveTimeLine, SendWeek, TimeLinePlan, TimeLineSaved,
 };
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::board::{TaskState, shown_since};
 use openmind_core::id::{Id, Person, Studio, Task};
-use openmind_core::time_card::{DAY, Week, WeekStep, is_length};
+use openmind_core::time_card::{DAY, Week, WeekStep, after, is_length};
 use openmind_core::zone::Zone;
 use openmind_ports::repos::board::{TaskMove, TaskRow};
 use openmind_ports::repos::time_cards::{LineRow, WeekKey, WeekRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use super::{LONGEST_NOTE, classes, key, leads, step, taught, week, whose_card, works_there};
+use super::{
+    LONGEST_NOTE, check_card, classes, key, leads, some_card, step, taught, week, works_there,
+};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
-use crate::board::{changes, works, works_in, zone};
+use crate::board::{changes, works, zone};
 use crate::form::Form;
 use crate::places::kept;
+
+/// In days. Whoever finds something older tells the payroll.
+const FURTHEST_BACK: i32 = -366;
 
 /// Opens the week for a change: whoever changes a week that was sent has to send it again.
 fn write(key: WeekKey, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
@@ -35,10 +40,7 @@ fn write(key: WeekKey, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
 /// A line that is still there, of someone whose card the caller may write.
 fn line(row: Option<LineRow>, ask: &Ask<'_>) -> Result<LineRow, Stop> {
     let row = row.ok_or(ProblemCode::NotFound)?;
-    let need = whose_card(&row.studio, Some(&row.person), leads(&row.studio));
-    ask.actor
-        .meets(&need)
-        .map_err(|_| ProblemCode::NotAllowed)?;
+    check_card(&row.studio, &row.person, &leads(&row.studio), ask)?;
     if row.is_removed {
         return Err(ProblemCode::ChangedMeanwhile.into());
     }
@@ -100,8 +102,13 @@ impl Writing<'_> {
             form.must_be_there("note", &note);
         }
         let stays = |line: &LineRow| Week::of(line.plan.day).has(plan.day);
-        let is_over = plan.day <= zone.day(ask.now);
-        form.check("day", is_over && self.before.is_none_or(stays));
+        let today = zone.day(ask.now);
+        // A year that was typed wrong would hide the line in a week where nobody looks.
+        let is_near = plan.day <= today && plan.day >= after(today, FURTHEST_BACK);
+        form.check(
+            "day",
+            self.before.map_or(is_near, |line| is_near && stays(line)),
+        );
         let fits = is_length(plan.minutes) && self.fits_day(plan, repos)?;
         form.check("minutes", fits);
         let task = task.flatten();
@@ -183,12 +190,22 @@ fn replaced(
         return Ok(None);
     };
     let before = line(repos.time_cards().line(id)?, ask)?;
-    let person = asked.person_id.as_ref();
-    let is_theirs = person.is_none_or(|person| *person == before.person);
-    if before.studio != asked.studio_id || !is_theirs {
+    if before.studio != asked.studio_id || before.person != asked.person_id {
         return Err(ProblemCode::NotFound.into());
     }
     Ok(Some(before))
+}
+
+/// Whether the person works there, or did so in that week and has left.
+fn check_has_card(asked: &SaveTimeLine, repos: &dyn Repos) -> Result<(), Stop> {
+    let key = WeekKey {
+        studio: asked.studio_id.clone(),
+        person: asked.person_id.clone(),
+        monday: Week::of(asked.plan.day).monday(),
+    };
+    let has =
+        works_there(&key.studio, &key.person, repos)? || repos.time_cards().week(&key)?.is_some();
+    Ok(has.then_some(()).ok_or(ProblemCode::NotFound)?)
 }
 
 impl Command for SaveTimeLine {
@@ -206,7 +223,7 @@ impl Command for SaveTimeLine {
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
-            person_id: None,
+            person_id: Id::example(1),
             time_line_id: None,
             plan: TimeLinePlan {
                 day: Date::constant(2027, 1, 4),
@@ -219,19 +236,14 @@ impl Command for SaveTimeLine {
 
     fn needs(&self) -> Need {
         let more = leads(&self.studio_id);
-        whose_card(&self.studio_id, self.person_id.as_ref(), more)
+        some_card(&self.studio_id, more)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TimeLineSaved, Stop> {
         let before = replaced(self, repos, ask)?;
-        let named = before.as_ref().map(|line| &line.person);
-        let person = match named.or(self.person_id.as_ref()) {
-            Some(person) => person,
-            None => ask.person()?,
-        };
-        if before.is_none() && !works_there(&self.studio_id, person, repos)? {
-            return Err(ProblemCode::NotFound.into());
-        }
+        let person = &self.person_id;
+        check_card(&self.studio_id, person, &leads(&self.studio_id), ask)?;
+        check_has_card(self, repos)?;
         let writing = Writing {
             studio: &self.studio_id,
             person,
@@ -282,7 +294,8 @@ impl Command for RemoveTimeLine {
     }
 
     fn needs(&self) -> Need {
-        works()
+        let leads = Need::CanSomewhere(Permission::TeamEdit);
+        Need::AnyOf(vec![works(), leads])
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -309,7 +322,7 @@ impl Command for SendWeek {
         name: "send_week",
         path: "/api/v1/time-cards/send",
         title: "Send a week",
-        description: "Says that the caller's own week is complete, so that a manager can approve it. A week that is longer than the longest one should be needs a reason, and is never refused for its length.",
+        description: "Says that a week is complete, so that a manager can approve it. A week that is longer than the longest one should be needs a reason, and is never refused for its length. For someone else, such as one who has left, only those who look after the team can do it.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };
@@ -318,6 +331,7 @@ impl Command for SendWeek {
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
+            person_id: Id::example(1),
             monday: Date::constant(2027, 1, 4),
             reason: String::new(),
             version: 1,
@@ -325,11 +339,12 @@ impl Command for SendWeek {
     }
 
     fn needs(&self) -> Need {
-        works_in(&self.studio_id)
+        some_card(&self.studio_id, leads(&self.studio_id))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        let person = ask.person()?;
+        let person = &self.person_id;
+        check_card(&self.studio_id, person, &leads(&self.studio_id), ask)?;
         let key = key(&self.studio_id, person, self.monday)?;
         let (lines, minutes) = length(&key, repos)?;
         if lines == 0 {

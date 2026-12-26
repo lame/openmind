@@ -5,7 +5,7 @@ import { dayText, timeText, weekOf } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { LongTextField } from '../../parts/form.tsx';
-import { useMe } from '../../parts/me.ts';
+import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { TimeForm, type TimeLine } from '../../parts/time-form.tsx';
 import type { Choice } from '../../ui/field.tsx';
@@ -29,8 +29,10 @@ function Inside({ card, ...around }: Around & { card: Card }) {
   const texts = useMessages().timePage;
   const me = useMe();
   const isOwn = card.person_id === me?.person_id;
-  const mayWrite = (isOwn || around.leads) && card.week.state !== 'approved';
-  const writing = { studioId: around.studioId, card, isOwn };
+  const mayWrite =
+    card.week.state !== 'approved' &&
+    (around.leads || (isOwn && can(me, 'tasks.edit', around.studioId)));
+  const writing = { studioId: around.studioId, card };
   return (
     <>
       {!isOwn && <p>{texts.cardOf(card.person)}</p>}
@@ -42,7 +44,7 @@ function Inside({ card, ...around }: Around & { card: Card }) {
         <Sums card={card} />
         {around.leads && <Answer studioId={around.studioId} card={card} />}
       </Stack>
-      {isOwn && card.week.state === 'open' && card.lines.length > 0 && (
+      {mayWrite && card.week.state === 'open' && card.lines.length > 0 && (
         <Send studioId={around.studioId} card={card} />
       )}
     </>
@@ -84,7 +86,6 @@ function State({ card: { week } }: { card: Card }) {
 interface Writing {
   readonly studioId: string;
   readonly card: Card;
-  readonly isOwn: boolean;
 }
 
 /** With the one that was chosen, also where it is no longer among them. */
@@ -99,7 +100,6 @@ function choicesOf({ tasks }: Card, taskId: string | null, title: string | null)
 function Write({
   studioId,
   card,
-  isOwn,
   label,
   said,
   line,
@@ -117,7 +117,7 @@ function Write({
       {(close, cancel) => (
         <TimeForm
           studioId={studioId}
-          personId={isOwn ? null : card.person_id}
+          personId={card.person_id}
           today={card.today}
           line={line}
           taskId={task}
@@ -278,6 +278,7 @@ function Send({ studioId, card }: { studioId: string; card: Card }) {
       needs={() => (isLong ? ['reason'] : [])}
       read={(typed, version) => ({
         studio_id: studioId,
+        person_id: card.person_id,
         monday: card.monday,
         reason: typed.text('reason'),
         version,

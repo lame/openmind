@@ -6,6 +6,7 @@ import { useMessages } from '../i18n/context.ts';
 import type { Choice } from '../ui/field.tsx';
 import { ActForm } from './act.tsx';
 import { LongTextField, SelectField, TextField } from './form.tsx';
+import { useMe } from './me.ts';
 
 /** What a line already says, or what is proposed for a new one. */
 export interface TimeLine {
@@ -22,7 +23,7 @@ const misfits = (typed: Typed): string[] =>
 /** Writes time down: for one task, or for one of those to choose from. */
 export function TimeForm({
   studioId,
-  personId = null,
+  personId,
   today,
   line = {},
   taskId,
@@ -31,8 +32,8 @@ export function TimeForm({
   more,
 }: {
   studioId: string;
-  /** Someone else, whose card a manager fills in. */
-  personId?: string | null;
+  /** Whose card it is. Without it, the reader's own. */
+  personId?: string;
   today: string;
   line?: TimeLine;
   taskId: string | null;
@@ -42,6 +43,7 @@ export function TimeForm({
   more: ReactNode;
 }) {
   const texts = useMessages().timePage;
+  const me = useMe();
   const taskOf = (typed: Typed): string | null =>
     tasks === undefined ? taskId : typed.maybe('task_id');
   const planOf = (typed: Typed): Schemas['TimeLinePlan'] => ({
@@ -57,7 +59,7 @@ export function TimeForm({
       misfits={misfits}
       read={(typed) => ({
         studio_id: studioId,
-        person_id: personId,
+        person_id: personId ?? me?.person_id ?? '',
         time_line_id: line.id ?? null,
         plan: planOf(typed),
       })}

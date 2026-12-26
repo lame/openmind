@@ -69,7 +69,7 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | Agent sign-in | `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/authorize`, `/oauth/token`, `/oauth/revoke` |
 | MCP | `POST /mcp`, outside `/api/v1` |
 | Reports | `GET /reports/{name}?from&to&studio` S reports.view |
-| Hours | `GET /time-cards/one`, `POST /time-cards/lines/save`, `/lines/remove`, `/send` S own (tasks.edit), and for others S team.view to see and team.edit to write · `GET /time-cards`, `/time-cards/pay-hours` S team.view · `POST /time-cards/approve`, `/give-back`, `/limits`, `/pay-period` S team.edit |
+| Hours | `GET /time-cards/one`, `POST /time-cards/lines/save`, `/lines/remove`, `/send` S own (tasks.edit), or for others team.view to see and team.edit to write · `GET /time-cards`, `/time-cards/pay-hours` S team.view · `POST /time-cards/approve`, `/give-back`, `/limits`, `/pay-period` S team.edit |
 | Tasks | `GET /board`, `/tasks/one`, `/tasks/closed`, `POST /tasks/create`, `/change`, `/move`, `/comment`, `/projects/create`, `/projects/change` S tasks.edit · finishing what needs a review S tasks.approve · `POST /board/set-up` S tasks.approve for the whole company |
 | Team roles | `GET /team`, `GET /roles` S roles.edit · `POST /team/give-role`, `/team/take-role`, `/roles/create`, `/roles/change`, `/roles/archive` S roles.edit! |
 | Client levels | `GET /client-levels` S people.view · `POST /client-levels/create`, `/rename`, `/order`, `/archive` S company.edit · `POST /client-levels/give`, `/end` S people.edit |

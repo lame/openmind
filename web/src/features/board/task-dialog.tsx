@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { dateText, momentText } from '../../domain/days.ts';
+import { dateText, later, momentText, onClock } from '../../domain/days.ts';
 import { hoursText } from '../../domain/hours.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
@@ -39,6 +39,10 @@ export function TaskDialog({
     </Dialog>
   );
 }
+
+/** Time can be written for what is open or was finished in the last two weeks. */
+const takesTime = ({ state, closed_at: closed }: Task, { board, zone }: Around): boolean =>
+  state !== 'cancelled' && (closed == null || onClock(zone, closed).day >= later(board.today, -14));
 
 function Inside({
   task,
@@ -90,7 +94,7 @@ function Inside({
               {messages.boardPage[one]}
             </Button>
           ))}
-          {task.state !== 'cancelled' && (
+          {takesTime(task, around) && (
             <Button
               quiet
               onPress={() => {

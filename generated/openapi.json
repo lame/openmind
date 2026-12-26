@@ -14868,13 +14868,9 @@
         "description": "Adds a line, or replaces one. A week that was sent has to be sent again after it.",
         "properties": {
           "person_id": {
-            "default": null,
-            "description": "Nothing means the caller.",
+            "description": "Whose card it is. Always named, because someone else may apply it when it was proposed.",
             "pattern": "^per_[0-9a-z]{26}$",
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "plan": {
             "$ref": "#/components/schemas/TimeLinePlan"
@@ -14895,6 +14891,7 @@
         },
         "required": [
           "studio_id",
+          "person_id",
           "plan"
         ],
         "type": "object"
@@ -15160,9 +15157,14 @@
       },
       "SendWeek": {
         "additionalProperties": false,
-        "description": "Says that one's own week is complete.",
+        "description": "Says that a week is complete.",
         "properties": {
           "monday": {
+            "type": "string"
+          },
+          "person_id": {
+            "description": "Someone else, such as one who has left, only by those who look after the team.",
+            "pattern": "^per_[0-9a-z]{26}$",
             "type": "string"
           },
           "reason": {
@@ -15183,6 +15185,7 @@
         },
         "required": [
           "studio_id",
+          "person_id",
           "monday",
           "version"
         ],
@@ -35980,7 +35983,7 @@
           "content": {
             "application/json": {
               "example": {
-                "person_id": null,
+                "person_id": "per_00000000010000000000000000",
                 "plan": {
                   "day": "2027-01-04",
                   "minutes": 45,
@@ -36199,7 +36202,7 @@
     },
     "/api/v1/time-cards/send": {
       "post": {
-        "description": "Says that the caller's own week is complete, so that a manager can approve it. A week that is longer than the longest one should be needs a reason, and is never refused for its length.",
+        "description": "Says that a week is complete, so that a manager can approve it. A week that is longer than the longest one should be needs a reason, and is never refused for its length. For someone else, such as one who has left, only those who look after the team can do it.",
         "operationId": "send_week",
         "parameters": [
           {
@@ -36219,6 +36222,7 @@
             "application/json": {
               "example": {
                 "monday": "2027-01-04",
+                "person_id": "per_00000000010000000000000000",
                 "reason": "",
                 "studio_id": "stu_00000000010000000000000000",
                 "version": 1

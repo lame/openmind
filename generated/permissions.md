@@ -181,12 +181,12 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_project` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
 | `change_project` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
 | `set_up_board` | Draft | `Can(TasksApprove, Company)` | Draft | OwnPages |
-| `get_time_card` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `get_time_card` | Reads | `AnyOf([Can(TasksEdit, Studio(stu_00000000010000000000000000)), Can(TeamView, Studio(stu_00000000010000000000000000))])` | ReadStudio | OwnPages |
 | `list_time_cards` | Reads | `Can(TeamView, Studio(stu_00000000010000000000000000))` | ReadMoney | OwnPages |
 | `get_pay_hours` | Reads | `Can(TeamView, Studio(stu_00000000010000000000000000))` | ReadMoney | OwnPages |
-| `save_time_line` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
-| `remove_time_line` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
-| `send_week` | Change | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
+| `save_time_line` | Draft | `AnyOf([Can(TasksEdit, Studio(stu_00000000010000000000000000)), Can(TeamEdit, Studio(stu_00000000010000000000000000))])` | Draft | OwnPages |
+| `remove_time_line` | Draft | `AnyOf([CanSomewhere(TasksEdit), CanSomewhere(TeamEdit)])` | Draft | OwnPages |
+| `send_week` | Change | `AnyOf([Can(TasksEdit, Studio(stu_00000000010000000000000000)), Can(TeamEdit, Studio(stu_00000000010000000000000000))])` | Draft | OwnPages |
 | `approve_week` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `give_back_week` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `set_hour_limits` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |

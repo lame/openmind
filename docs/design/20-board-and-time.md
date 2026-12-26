@@ -32,12 +32,12 @@ Later: tasks about a person, a class or an order; playbooks; pictures and files.
 
 For work outside of teaching and the front desk. Classes and shifts are known already, so nobody writes them down twice.
 
-- **A line** is a person, a studio, a day, what it was for, and minutes in steps of 15. It is for a task, or for something else, which needs a note. One line is at most 24 hours, and so are all lines of one day together, in all studios. No line is for a day to come.
+- **A line** is a person, a studio, a day, what it was for, and minutes in steps of 15. It is for a task, or for something else, which needs a note. One line is at most 24 hours, and so are all lines of one day together, in all studios. No line is for a day to come, or for one more than a year ago.
 - **A week** runs from Monday to Sunday, for one person in one studio.
 
 | From | Event | To |
 |---|---|---|
-| open | the person sends it | sent |
+| open | the person sends it, or a manager for them | sent |
 | sent | a line is added, changed or taken away | open |
 | sent | a manager approves it | approved |
 | sent, approved | a manager gives it back, with a reason | open |
@@ -52,7 +52,8 @@ For work outside of teaching and the front desk. Classes and shifts are known al
 - **A person writes only their own lines.** Who has `team.edit` (owner, admin, manager) can also write for others, approves weeks and sets limits, and a line says who wrote it if that was someone else. Who has `team.view` (the bookkeeper too) sees the cards and the hours to pay.
 - **A line is never changed or deleted.** Another one takes its place, or it is marked as taken away. So all that was ever written is still in `time_lines`.
 - **An agent** can write lines and send the week of the person it works for. Only a person approves, gives back and sets limits.
-- Someone who has left is still on the cards of the weeks they wrote.
+- **Someone who has left** sees no card any more. Theirs stay, and a manager adds what is missing, sends the last week for them and approves it, so that they are paid.
+- **A line and a week that is sent always name the person.** When they were proposed, someone else may apply them, and the hours still go to the right card.
 
 There is no clock to start and stop. It invites to forget it, and the earlier project did well without one.
 
