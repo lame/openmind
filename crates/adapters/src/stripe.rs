@@ -1,0 +1,327 @@
+//! Stripe, for one merchant's own account.
+//!
+//! Written from the types of Stripe's own library, `stripe` 23.4.0 for Node, which are made from
+//! its API description. Not tried against Stripe itself yet: docs/design/13-open-points.md.
+
+use async_trait::async_trait;
+use jiff::{SignedDuration, Timestamp};
+use openmind_core::id::{Id, Payment, Person};
+use openmind_core::secret::Secret;
+use openmind_ports::http::{Answer, HeaderText, Method, Request, Url};
+use openmind_ports::payments::{
+    MethodSeen, MovesAsk, MovesPage, NotGenuine, PayHow, PaymentAsk, PaymentNotice, PaymentSeen,
+    Payments, ProviderCustomer, ProviderMethod, ProviderPayment, ProviderRefund, RefundAsk,
+    RefundSeen,
+};
+use openmind_ports::service::{
+    FaultKind, IdempotencyKey, Resend, SafeCode, Service, ServiceFault, Step, Written,
+};
+use serde::Deserialize;
+
+use crate::client::{Outside, Profile, ServiceClient, kind_of};
+
+mod cards;
+mod moves;
+mod notice;
+mod wire;
+
+use wire::{Intent, List, StripeRefund};
+
+/// The version whose types this file knows. Stripe keeps answering in it.
+const VERSION: &str = "2026-12-16.endive";
+const LIVE: &str = "https://api.stripe.com/v1";
+/// Which kinds of payment may be used, where not all of them can.
+const ONLY_KINDS: &str = "allowed_payment_method_types[]";
+/// The names of our own ids in Stripe's metadata.
+const OUR_PAYMENT: &str = "metadata[openmind_payment]";
+const OUR_REFUND: &str = "metadata[openmind_refund]";
+
+const CREATE: Step = Step("stripe.create_payment");
+const CONFIRM: Step = Step("stripe.confirm_payment");
+const LOOK: Step = Step("stripe.look_payment");
+const FIND: Step = Step("stripe.find_payment");
+const CANCEL: Step = Step("stripe.cancel_payment");
+const REFUND: Step = Step("stripe.refund");
+const LOOK_REFUND: Step = Step("stripe.look_refund");
+
+#[derive(Clone, Debug)]
+pub struct Stripe {
+    client: ServiceClient,
+    address: Url,
+    key: Secret,
+    webhook_secret: Secret,
+}
+
+#[derive(Deserialize)]
+struct Refusal {
+    error: RefusalFacts,
+}
+
+#[derive(Deserialize)]
+struct RefusalFacts {
+    code: Option<String>,
+    decline_code: Option<String>,
+}
+
+fn code(answer: &Answer) -> Option<SafeCode> {
+    let refusal: Refusal = serde_json::from_slice(&answer.body).ok()?;
+    let code = refusal.error.decline_code.or(refusal.error.code)?;
+    SafeCode::read(&code)
+}
+
+/// 409: another request with the same key is still being worked on.
+fn kind(answer: &Answer) -> FaultKind {
+    match answer.status {
+        409 => FaultKind::RateLimited,
+        status => kind_of(status),
+    }
+}
+
+fn changed(step: Step) -> ServiceFault {
+    ServiceFault {
+        service: Service::Stripe,
+        step,
+        kind: FaultKind::ChangedFormat,
+        status: None,
+        code: None,
+        retry_after: None,
+    }
+}
+
+/// How long before and after the first try a lost payment is looked for.
+const CLOCKS_DIFFER: SignedDuration = SignedDuration::from_mins(5);
+const TRIED_FOR: SignedDuration = SignedDuration::from_hours(3);
+const PAGE: &str = "100";
+/// A guard against a list that never ends.
+const MOST_PAGES: u8 = 100;
+
+impl Stripe {
+    /// `None` if the address of Stripe is not one, which only a test could bring about.
+    pub fn new(outside: Outside, key: Secret, webhook_secret: Secret) -> Option<Self> {
+        let profile = Profile {
+            read_kind: kind,
+            read_code: code,
+            ..Profile::of(Service::Stripe)
+        };
+        Some(Self {
+            client: ServiceClient::new(outside, profile),
+            address: Url::parse(LIVE)?,
+            key,
+            webhook_secret,
+        })
+    }
+
+    fn request(&self, method: Method, url: Url) -> Request {
+        let key = Secret::new(format!("Bearer {}", self.key.reveal()));
+        Request::new(method, url)
+            .header("authorization", HeaderText::Secret(key))
+            .header("stripe-version", HeaderText::Plain(VERSION.to_owned()))
+    }
+
+    fn intents(&self) -> Url {
+        self.address.clone().step("payment_intents")
+    }
+
+    async fn create(&self, ask: &PaymentAsk) -> Written<Intent> {
+        let amount = ask.money.amount.get().to_string();
+        let currency = ask.money.currency.to_string().to_ascii_lowercase();
+        let mut form = vec![
+            ("amount", amount.as_str()),
+            ("currency", currency.as_str()),
+            (OUR_PAYMENT, ask.payment.as_str()),
+        ];
+        match &ask.how {
+            PayHow::Form { customer } => {
+                form.push(("automatic_payment_methods[enabled]", "true"));
+                form.extend(customer.iter().map(|id| ("customer", id.as_str())));
+            }
+            PayHow::FormAndKeep { customer } => form.extend([
+                ("automatic_payment_methods[enabled]", "true"),
+                ("customer", customer.as_str()),
+                ("setup_future_usage", "off_session"),
+            ]),
+            PayHow::Saved { customer, method } => form.extend([
+                ("customer", customer.as_str()),
+                ("payment_method", method.as_str()),
+                (ONLY_KINDS, "card"),
+            ]),
+        }
+        let request = self.request(Method::Post, self.intents()).form(&form);
+        let key = IdempotencyKey(ask.payment.as_str().to_owned());
+        self.client
+            .write(CREATE, request, Resend::WithKey(key))
+            .await
+    }
+
+    /// Takes the money of a saved card. This is a step of its own, so that a declined payment has
+    /// a number by which it can be cancelled.
+    async fn confirm(&self, ask: &PaymentAsk, payment: &str) -> Written<Intent> {
+        let url = self.intents().step(payment).step("confirm");
+        let request = self
+            .request(Method::Post, url)
+            .form(&[("off_session", "true")]);
+        let key = IdempotencyKey(format!("{}-confirm", ask.payment));
+        self.client
+            .write(CONFIRM, request, Resend::WithKey(key))
+            .await
+    }
+
+    /// What is true after a clear no. Stripe refuses a declined card, and refuses to cancel what
+    /// was paid. Both are answers.
+    async fn after_refusal(
+        &self,
+        payment: &ProviderPayment,
+        fault: ServiceFault,
+    ) -> Written<PaymentSeen> {
+        if fault.kind != FaultKind::Refused {
+            return Written::Not(fault);
+        }
+        match self.look(payment).await {
+            Ok(seen) => Written::Done(seen),
+            Err(fault) => Written::Maybe(fault),
+        }
+    }
+}
+
+fn seen(step: Step, intent: Written<Intent>) -> Written<PaymentSeen> {
+    match intent {
+        Written::Done(intent) => match intent.seen() {
+            Some(seen) => Written::Done(seen),
+            None => Written::Maybe(changed(step)),
+        },
+        Written::Maybe(fault) => Written::Maybe(fault),
+        Written::Not(fault) => Written::Not(fault),
+    }
+}
+
+fn refund_seen(refund: Written<StripeRefund>) -> Written<RefundSeen> {
+    match refund {
+        Written::Done(refund) => match refund.seen() {
+            Some(seen) => Written::Done(seen),
+            None => Written::Maybe(changed(REFUND)),
+        },
+        Written::Maybe(fault) => Written::Maybe(fault),
+        Written::Not(fault) => Written::Not(fault),
+    }
+}
+
+#[async_trait(?Send)]
+impl Payments for Stripe {
+    async fn start(&self, ask: &PaymentAsk) -> Written<PaymentSeen> {
+        let created = match seen(CREATE, self.create(ask).await) {
+            Written::Done(created) => created,
+            other @ (Written::Maybe(_) | Written::Not(_)) => return other,
+        };
+        match ask.how {
+            PayHow::Form { .. } | PayHow::FormAndKeep { .. } => Written::Done(created),
+            PayHow::Saved { .. } => {
+                let confirmed = self.confirm(ask, created.payment.as_str()).await;
+                match seen(CONFIRM, confirmed) {
+                    Written::Not(fault) => self.after_refusal(&created.payment, fault).await,
+                    other @ (Written::Done(_) | Written::Maybe(_)) => other,
+                }
+            }
+        }
+    }
+
+    async fn look(&self, payment: &ProviderPayment) -> Result<PaymentSeen, ServiceFault> {
+        let url = self.intents().step(payment.as_str());
+        let request = self.request(Method::Get, url);
+        let intent: Intent = self.client.read(LOOK, request).await?;
+        intent.seen().ok_or_else(|| changed(LOOK))
+    }
+
+    async fn find(
+        &self,
+        payment: &Id<Payment>,
+        first_sent: Timestamp,
+    ) -> Result<Option<PaymentSeen>, ServiceFault> {
+        let from = first_sent.saturating_sub(CLOCKS_DIFFER);
+        let until = first_sent.saturating_add(TRIED_FOR);
+        let second = |at: Result<Timestamp, _>| at.map_or(0, Timestamp::as_second).to_string();
+        let first_page = self
+            .intents()
+            .query("limit", PAGE)
+            .query("created[gte]", &second(from))
+            .query("created[lte]", &second(until));
+        let mut url = first_page.clone();
+        for _ in 0..MOST_PAGES {
+            let request = self.request(Method::Get, url);
+            let page: List<Intent> = self.client.read(FIND, request).await?;
+            if let Some(found) = page.data.iter().find(|intent| intent.is(payment)) {
+                return found.seen().map(Some).ok_or_else(|| changed(FIND));
+            }
+            match page.data.last() {
+                Some(last) if page.has_more => {
+                    url = first_page.clone().query("starting_after", &last.id);
+                }
+                // More to come after nothing is not an answer.
+                None if page.has_more => return Err(changed(FIND)),
+                Some(_) | None => return Ok(None),
+            }
+        }
+        Err(changed(FIND))
+    }
+
+    async fn cancel(&self, payment: &ProviderPayment) -> Written<PaymentSeen> {
+        let url = self.intents().step(payment.as_str()).step("cancel");
+        let request = self.request(Method::Post, url);
+        let cancelled = self.client.write(CANCEL, request, Resend::SameResult).await;
+        match seen(CANCEL, cancelled) {
+            Written::Not(fault) => self.after_refusal(payment, fault).await,
+            other @ (Written::Done(_) | Written::Maybe(_)) => other,
+        }
+    }
+
+    async fn refund(&self, ask: &RefundAsk) -> Written<RefundSeen> {
+        let amount = ask.amount.get().to_string();
+        let url = self.address.clone().step("refunds");
+        let request = self.request(Method::Post, url).form(&[
+            ("payment_intent", ask.payment.as_str()),
+            ("amount", &amount),
+            (OUR_REFUND, ask.refund.as_str()),
+        ]);
+        let key = IdempotencyKey(ask.refund.as_str().to_owned());
+        let answer = self.client.write(REFUND, request, Resend::WithKey(key));
+        refund_seen(answer.await)
+    }
+
+    async fn look_refund(&self, refund: &ProviderRefund) -> Result<RefundSeen, ServiceFault> {
+        let url = self.address.clone().step("refunds").step(refund.as_str());
+        let request = self.request(Method::Get, url);
+        let refund: StripeRefund = self.client.read(LOOK_REFUND, request).await?;
+        refund.seen().ok_or_else(|| changed(LOOK_REFUND))
+    }
+
+    async fn customer(&self, person: &Id<Person>) -> Written<ProviderCustomer> {
+        self.make_customer(person).await
+    }
+
+    async fn save_method(&self, customer: &ProviderCustomer) -> Written<Secret> {
+        self.open_card_form(customer).await
+    }
+
+    async fn methods(&self, customer: &ProviderCustomer) -> Result<Vec<MethodSeen>, ServiceFault> {
+        self.saved_methods(customer).await
+    }
+
+    async fn remove_method(&self, method: &ProviderMethod) -> Written<()> {
+        self.detach(method).await
+    }
+
+    async fn moves(&self, ask: &MovesAsk) -> Result<MovesPage, ServiceFault> {
+        self.balance_lines(ask).await
+    }
+
+    fn read_notice(
+        &self,
+        signature: &str,
+        body: &[u8],
+        now: Timestamp,
+    ) -> Result<PaymentNotice, NotGenuine> {
+        notice::read(&self.webhook_secret, signature, body, now)
+    }
+}
+
+#[cfg(test)]
+mod tests;

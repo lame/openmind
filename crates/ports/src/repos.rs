@@ -25,6 +25,7 @@ use openmind_core::outside::Provider;
 
 use crate::effects::{EffectRepo, Notice};
 
+pub mod books;
 pub mod directory;
 pub mod experiments;
 pub mod factors;
@@ -41,6 +42,7 @@ pub mod sign_in;
 pub mod tags;
 pub mod team;
 
+use books::BookRepo;
 use directory::DirectoryRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
@@ -78,6 +80,7 @@ pub trait Store {
 
 /// Every repository, for one transaction.
 pub trait Repos {
+    fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
     fn directory(&self) -> &dyn DirectoryRepo;
     fn effects(&self) -> &dyn EffectRepo;
@@ -250,6 +253,10 @@ pub enum DomainEvent {
         tag: Id<Tag>,
     },
     ClientLevelsChanged,
+    BooksClosed {
+        merchant: Id<Merchant>,
+        through: Date,
+    },
     ChannelChanged {
         channel: Id<Channel>,
     },
@@ -303,6 +310,7 @@ impl DomainEvent {
             Self::StudioChanged { studio }
             | Self::StudioOpened { studio }
             | Self::StudioClosed { studio } => ("studio", studio.as_str()),
+            Self::BooksClosed { merchant, .. } => ("merchant", merchant.as_str()),
             Self::SessionPlanned { session }
             | Self::SessionChanged { session }
             | Self::SessionOpened { session }

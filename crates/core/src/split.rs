@@ -67,6 +67,24 @@ impl Cents {
         self.with_size(size)
     }
 
+    /// The share of `part` in `whole`, rounded half up. All of it when the part is the whole or
+    /// more, or when there is no whole. As the part grows the share never shrinks, so what was
+    /// given so far can be taken off the next share, and the last one gets the rest.
+    #[must_use]
+    pub fn portion(self, part: u64, whole: u64) -> Self {
+        if part >= whole {
+            return self;
+        }
+        let whole = i128::from(whole);
+        let doubled = i128::from(self.get())
+            .abs()
+            .saturating_mul(i128::from(part))
+            .saturating_mul(2)
+            .saturating_add(whole);
+        let size = doubled.checked_div(whole.saturating_mul(2)).unwrap_or(0);
+        self.with_size(size)
+    }
+
     /// An amount no larger than this one, with the same sign.
     fn with_size(self, size: i128) -> Self {
         let signed = size.saturating_mul(i128::from(self.get().signum()));
@@ -163,6 +181,25 @@ mod tests {
                 let given = i128::from(*part).saturating_mul(sum);
                 prop_assert!(given.abs_diff(exact) < sum.unsigned_abs());
             }
+        });
+    }
+
+    #[test]
+    fn shares_of_what_is_left_use_up_the_amount() {
+        for (part, whole, expected) in [(1, 3, 33), (1, 2, 50), (1, 8, 13), (0, 4, 0), (4, 4, 100)]
+        {
+            assert_eq!(cents(100).portion(part, whole), cents(expected));
+            assert_eq!(cents(-100).portion(part, whole), cents(-expected));
+        }
+        assert_eq!(cents(100).portion(0, 0), cents(100));
+        proptest!(|(total in 0..=Cents::MAX.get(), count in 1_u64..60)| {
+            let mut left = cents(total);
+            for uses_left in (1..=count).rev() {
+                let share = left.portion(1, uses_left);
+                prop_assert!((0..=left.get()).contains(&share.get()));
+                left = left.minus(share).unwrap();
+            }
+            prop_assert_eq!(left.get(), 0);
         });
     }
 

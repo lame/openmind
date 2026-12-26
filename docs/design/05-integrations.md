@@ -70,7 +70,7 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 
 | Case | What happens |
 |---|---|
-| Crash or lost answer in step 2 | Resent with the same idempotency key. After 23 hours the key may be forgotten by Stripe, so from then on we only look it up by the payment id in its metadata |
+| Crash or lost answer in step 2 | Resent with the same idempotency key for two hours. Stripe repeats even its own 500 answer under a key, and forgets keys after a day, so from then on we only look the payment up, in the list of that time, by the payment id in its metadata. The search of Stripe is not used, because it can be an hour behind |
 | Paid after the hold ran out, seats left | The booking is confirmed |
 | Paid after the hold ran out, class full | The pass is still given. The person goes to the front of the waitlist, is told at once, and can take a refund in one tap |
 | Paid, but the webhook never comes | The `SettlePayments` job looks at every payment that is not final after 2 minutes, then less often |
@@ -80,7 +80,7 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 | Another try while one is open | Refused by the rule, and by the `one_open_payment` index |
 | Stripe shows money for a payment with our metadata that we had closed | `late_money`: a task for staff the same hour. "Refund" sends it back. "Accept" makes a new order for the same goods, with this payment as its paid one, so the old order stays as it was. Sales without our metadata are not ours and make no task |
 
-Memberships charge a saved method off-session. "Needs the customer" is treated as a failed try with its own message and a link. Fees, our share and payouts are read from Stripe's balance list by cursor, never worked out by us.
+Memberships charge a saved method off-session. "Needs the customer" is treated as a failed try with its own message and a link. Fees, our share and payouts are read from Stripe's balance list, never worked out by us. Each read overlaps the last one, and a line already known is dropped by its number. A kind of line that we do not know becomes a task for staff.
 
 **In person:** cash, check and "paid elsewhere" from the first release. Card readers come later, as a second implementation of `start`. Tap to Pay needs Stripe's native SDK, so it needs a small native plugin **[check]**.
 

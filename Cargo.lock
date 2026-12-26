@@ -901,6 +901,7 @@ dependencies = [
  "openmind-core",
  "openmind-ports",
  "rusqlite",
+ "serde_json",
 ]
 
 [[package]]

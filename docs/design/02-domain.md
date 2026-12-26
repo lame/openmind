@@ -85,7 +85,7 @@ Each is an enum with one function, `next(state, event) -> Result<State, NotAllow
 
 **Order**: open → awaiting_payment → paid → part_refunded → refunded; open or awaiting_payment → void.
 **Payment**: starting → needs_client → processing → succeeded or failed; starting → uncertain → any state the provider shows; starting, needs_client → cancelling → cancelled or failed, or succeeded or processing if the person paid first.
-**Membership**: pending → active ⇄ frozen; active ⇄ past_due; active → ending → ended; past_due → ended.
+**Membership**: pending → active ⇄ frozen; active ⇄ past_due; active or frozen → ending → ended; ending → active when the member stays after all; pending or past_due → ended, since nothing is paid ahead.
 **Pay statement**: draft ⇄ held; draft → released → sent → paid; draft → dismissed.
 **Session**: draft → open → finished; draft or open → cancelled.
 **Merchant**: setup → shadow → live ⇄ paused; setup → live; shadow → setup (undo of an import).
@@ -145,7 +145,7 @@ Among passes that cover the service, the studio and the day, pick by: already pa
 
 ```rust
 pub enum ProductTerms {
-    DropIn     { uses: One },
+    DropIn     { valid: Validity },
     Pack       { uses: NonZeroU16, valid: Validity },
     Membership { every: BillingInterval, uses: UsesPerPeriod, commitment: Option<Months>,
                  freeze: FreezePolicy, sign_up_fee: Cents, rollover: Option<NonZeroU16> },
@@ -168,7 +168,8 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - A period is billed at most once, by three locks. The key `(membership_id, period_from_on)` is unique, and the database refuses two periods that overlap. Each period has one order. And one order can have only one payment that might still take money.
 - **A new try is a new payment with a new idempotency key, and may start only when the try before is final,** settled by reading from the provider. An `uncertain` try blocks the next one. A declined payment can stay open at Stripe, so a try is `failed` only after it was cancelled there and that was read back.
 - A failed charge is tried again after 1, 3, 5 and 7 days (`RetryPolicy`, data). "Card stolen" and similar final answers stop at once. The person is told each time and gets a link to change the card. After the last try the membership is `past_due`, and policy says whether it still opens doors.
-- The days of a period never change. A freeze in the middle ends billing at the next period, and the days left over become a period of $0 after the freeze. The billing job looks for a period before it adds one.
+- The days of a period never change. The paid days that a freeze takes become a period of $0 after it, and the billing day moves to the day after those. A price is earned over the days the member can really use, so a freeze changes nothing that was earned before. The billing job looks for a period before it adds one.
+- **A period that is over before it was billed is not charged by itself,** such as after a long pause. A person decides, so nobody finds three months on one card statement.
 - An imported membership is never billed for a period that starts before `not_before_on` (section 8).
 
 ### Money and the books
@@ -179,19 +180,24 @@ Every money event writes a balanced entry through one function per event, in `co
 
 | Event | Debit | Credit |
 |---|---|---|
-| Card sale of a pack, $120 with $0 tax | provider_clearing 120 | deferred_revenue 120 |
+| Sale of a pack, $120 with $0 tax | receivable 120 | deferred_revenue 120 |
+| Its payment by card | provider_clearing 120 | receivable 120 |
 | A use of that 10-pack | deferred_revenue 12 | revenue_classes 12 |
 | The pack runs out with 2 uses left | deferred_revenue 24 | breakage_income 24 |
 | Processing fee | processing_fees | provider_clearing |
 | Openmind Cloud's share of a card sale (a second line pair in the same fee entry) | platform_fees | provider_clearing |
 | That share returned (source: the refund or dispute) | provider_clearing | platform_fees |
 | Payout arrives | bank | provider_clearing |
-| Gift card sold | provider_clearing | gift_card_liability |
-| Gift card spent on a pack | gift_card_liability | deferred_revenue |
-| Membership month | provider_clearing | deferred_revenue, then revenue_memberships for each day passed |
-| Refund | deferred_revenue and revenue, in proportion | provider_clearing |
+| Gift card sold | receivable | gift_card_liability |
+| Paid with a gift card | gift_card_liability | receivable |
+| Membership month | receivable | deferred_revenue, then revenue_memberships for each day passed |
+| Refund | tax_payable in proportion; deferred_revenue and revenue by the rule below | provider_clearing, or how it is paid back |
 | Instructor statement released | instructor_cost | instructor_payable |
 
+- **A sale and its payments are separate entries that meet in `receivable`.** So an order paid with a gift card and a card, a deposit, or an invoice paid weeks later all follow the same two rules. Goods that are handed over at once, such as a mat, are income with the sale.
+- **What a use is worth:** an equal share of what is left on the pass. So the last use takes the last cent, also when a refund lowered the value halfway. Visits of a membership are worth nothing by themselves, because its days are.
+- **A refund of a partly used pass:** when the client keeps the pass, it is a lower price for all of it, so the used and the unused part shrink in proportion. When the pass ends, the unused part is paid back first; what is left of it and not paid back is breakage.
+- **Tax rates are in millionths,** because some are finer than a hundredth of a percent. Tax is worked out for each line and rounded half up. A gift card has no tax and no discount: what it buys is taxed.
 - **Splitting without losing a cent:** `allocate(total, weights)` gives each part its floor and hands the remainder out from the largest fraction down. Property test: the parts always sum to the total.
 - Breakage is recognised on expiry by default. Whether that is right for a company is an accountant's question, so it is a setting per merchant.
 - A wrong entry is reversed, then posted again with the next `revision`.

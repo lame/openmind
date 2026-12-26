@@ -1,12 +1,41 @@
 //! Money as whole cents, read digit by digit and never through a float.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::str::FromStr;
 
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::{Deserialize, Deserializer, Serialize, de};
+
 /// An amount in whole cents, at most [`Cents::MAX`] either way. `Display` writes plain decimal
 /// text, such as `-19.99`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub struct Cents(i64);
+
+impl<'de> Deserialize<'de> for Cents {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        Self::new(i64::deserialize(from)?).map_err(de::Error::custom)
+    }
+}
+
+impl JsonSchema for Cents {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        "Cents".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "integer",
+            "description": "Whole cents: 1999 is 19.99",
+            "minimum": -Self::MAX.0,
+            "maximum": Self::MAX.0,
+        })
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AmountError {
@@ -78,15 +107,34 @@ impl Cents {
     /// screen.
     pub const MAX: Self = Self((1 << 53) - 1);
 
-    pub fn new(cents: i64) -> Result<Self, AmountError> {
+    pub const fn new(cents: i64) -> Result<Self, AmountError> {
         if cents.unsigned_abs() > Self::MAX.0.unsigned_abs() {
             return Err(AmountError::TooLarge);
         }
         Ok(Self(cents))
     }
 
+    pub const ZERO: Self = Self(0);
+
     pub fn get(self) -> i64 {
         self.0
+    }
+
+    /// Its size, without the sign.
+    pub fn size(self) -> u64 {
+        self.0.unsigned_abs()
+    }
+
+    pub fn is_zero(self) -> bool {
+        self.0 == 0
+    }
+
+    pub fn sum(amounts: impl IntoIterator<Item = Self>) -> Result<Self, AmountError> {
+        amounts.into_iter().try_fold(Self::ZERO, Self::plus)
+    }
+
+    pub fn times(self, count: u32) -> Result<Self, AmountError> {
+        Self::new(self.0.saturating_mul(i64::from(count)))
     }
 
     pub fn plus(self, other: Self) -> Result<Self, AmountError> {
@@ -264,6 +312,25 @@ mod tests {
         assert_eq!(Cents::MAX.plus(one), Err(AmountError::TooLarge));
         assert_eq!(Cents::MAX.negated().minus(one), Err(AmountError::TooLarge));
         assert_eq!(one.minus(one).map(Cents::get), Ok(0));
+    }
+
+    #[test]
+    fn sums_and_multiples_are_checked_too() {
+        let five = Cents::new(5).unwrap();
+        assert_eq!(Cents::sum([five, five, five.negated()]), Ok(five));
+        assert_eq!(five.times(3).map(Cents::get), Ok(15));
+        assert_eq!(Cents::MAX.times(2), Err(AmountError::TooLarge));
+        assert_eq!(Cents::sum([Cents::MAX, five]), Err(AmountError::TooLarge));
+    }
+
+    #[test]
+    fn goes_over_the_wire_as_a_whole_number() {
+        let read = |text| serde_json::from_str::<Cents>(text).ok().map(Cents::get);
+        assert_eq!(serde_json::to_string(&Cents(1999)).unwrap(), "1999");
+        assert_eq!(read("-1999"), Some(-1999));
+        for text in ["19.99", "\"1999\"", "9007199254740992"] {
+            assert_eq!(read(text), None, "{text}");
+        }
     }
 
     #[test]

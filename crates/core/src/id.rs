@@ -41,6 +41,13 @@ kinds! {
     Studio = "stu",
     Person = "per",
     Session = "ses",
+    Tag = "tag",
+    CourseRun = "crn",
+    AppointmentOption = "opt",
+    Pass = "pas",
+    Payment = "pay",
+    Refund = "rfd",
+    JournalEntry = "jrn",
     EffectRow = "eff",
     ApiGrant = "grt",
     AuthSession = "aus",
@@ -62,7 +69,6 @@ kinds! {
     Location = "loc",
     Room = "roo",
     Service = "svc",
-    Tag = "tag",
     Series = "ser",
 }
 

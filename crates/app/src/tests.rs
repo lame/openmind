@@ -20,6 +20,7 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod books;
 mod clips;
 mod experiments;
 mod levels;
@@ -99,11 +100,11 @@ impl Studio {
         studio.script(
             "INSERT INTO company VALUES (1, 'com_1', 'Harbour Yoga', 'en', '{}', '{}', 1, 0);
              INSERT INTO merchants VALUES
-               ('mer_1', 'Harbour', 'USD', 'America/New_York', 'none', 'setup', NULL, 0);
+               ('mer_00000000010000000000000000', 'Harbour', 'USD', 'America/New_York', 'none', 'setup', NULL, 0);
              INSERT INTO studios VALUES
-               ('stu_00000000110000000000000000', 'both', 'mer_1', 'a', 'A', 'America/New_York', 'es-US', '{}', 'open', 0, 1),
-               ('stu_00000000120000000000000000', 'both', 'mer_1', 'b', 'B', 'America/New_York', 'en', '{}', 'open', 0, 1),
-               ('stu_00000000130000000000000000', 'both', 'mer_1', 'c', 'C', 'America/New_York', 'fr', '{}', 'closed', 0, 1);
+               ('stu_00000000110000000000000000', 'both', 'mer_00000000010000000000000000', 'a', 'A', 'America/New_York', 'es-US', '{}', 'open', 0, 1),
+               ('stu_00000000120000000000000000', 'both', 'mer_00000000010000000000000000', 'b', 'B', 'America/New_York', 'en', '{}', 'open', 0, 1),
+               ('stu_00000000130000000000000000', 'both', 'mer_00000000010000000000000000', 'c', 'C', 'America/New_York', 'fr', '{}', 'closed', 0, 1);
              INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
              VALUES ('per_00000000010000000000000000', 'Ana', 'Diaz', 'active', 0, 0);",
         );
@@ -366,6 +367,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("archive_room", ProblemCode::NotFound),
     ("change_service", ProblemCode::NotFound),
     ("archive_service", ProblemCode::NotFound),
+    // Its month is not over yet in 1970.
+    ("close_month", ProblemCode::WrongFields),
     ("remove_contact", ProblemCode::NotFound),
     ("make_main_contact", ProblemCode::NotFound),
     ("set_guardian", ProblemCode::NotFound),
