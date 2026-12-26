@@ -21,7 +21,7 @@ async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
     // Refused here by what it says of itself, so a large body never reaches the one object.
     let length = request.headers().get("Content-Length")?;
     let length = length.and_then(|length| length.parse::<usize>().ok());
-    if length.is_some_and(|length| length > routes::LONGEST_BODY) {
+    if length.is_some_and(|length| length > routes::longest_body(&path)) {
         return routes::problem(ProblemCode::TooLarge);
     }
     if let Some(limit) = limit_for(&path)

@@ -8,6 +8,7 @@ pub mod levels;
 pub mod links;
 pub mod marketing;
 pub mod me;
+pub mod media;
 pub mod outside;
 pub mod people;
 pub mod places;

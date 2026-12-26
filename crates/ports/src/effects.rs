@@ -2,7 +2,9 @@
 //! change that needs it, and carried out afterwards. So a crash loses neither.
 
 use jiff::Timestamp;
-use openmind_core::id::{Challenge, EffectRow, Experiment, Id, Merchant, Person, SocialPost};
+use openmind_core::id::{
+    Challenge, EffectRow, Experiment, Id, Merchant, Person, SocialPost, StoredFile,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -18,6 +20,8 @@ pub enum Effect {
         person: Id<Person>,
         notice: Notice,
     },
+    /// Deletes the bytes of a file that nothing shows any more.
+    DeleteFile(Id<StoredFile>),
     /// Deletes the marks of the visitors of a test that has ended.
     ForgetVisitors(Id<Experiment>),
     /// Tells a person that it is time to post by hand, if this is still the time of the post.
@@ -43,6 +47,7 @@ impl Effect {
         match self {
             Self::SendSignInCode(_) => "SendSignInCode",
             Self::SendNotice { .. } => "SendNotice",
+            Self::DeleteFile(_) => "DeleteFile",
             Self::ForgetVisitors(_) => "ForgetVisitors",
             Self::RemindToPost { .. } => "RemindToPost",
         }

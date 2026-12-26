@@ -1060,6 +1060,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/marketing/media": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Pictures
+         * @description The pictures for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.
+         */
+        readonly get: operations["list_media"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/media/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Describe a picture
+         * @description Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown.
+         */
+        readonly post: operations["change_media"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/media/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a picture
+         * @description Deletes a picture for good. Not one that a post still needs.
+         */
+        readonly post: operations["remove_media"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/marketing/networks": {
         readonly parameters: {
             readonly query?: never;
@@ -2430,6 +2490,17 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly ChangeMedia: {
+            /** @default  */
+            readonly alt_text: string;
+            /** @default  */
+            readonly credit: string;
+            readonly media_id: string;
+            readonly people: components["schemas"]["PeopleShown"];
+            readonly title: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         readonly ChangePerson: {
             readonly details: components["schemas"]["PersonDetails"];
             readonly person_id: string;
@@ -3013,8 +3084,32 @@ export interface components {
             /** @description Whether they may take serious steps now, such as a refund, without signing in again. */
             readonly strong: boolean;
         };
+        readonly MediaInfo: {
+            /** @description Where staff who are signed in can load it from. */
+            readonly address: string;
+            /** @description What a screen reader says in place of the picture. Empty until someone writes it. */
+            readonly alt_text: string;
+            /** @description Who took it. May be empty. */
+            readonly credit: string;
+            /** Format: uint32 */
+            readonly height: number;
+            readonly media_id: string;
+            readonly people: components["schemas"]["PeopleShown"];
+            readonly title: string;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+            /** Format: uint32 */
+            readonly width: number;
+        };
         /** @enum {string} */
         readonly MediaKinds: "pictures" | "videos" | "either";
+        readonly MediaList: {
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["MediaInfo"][];
+        };
         readonly MediaRule: {
             readonly kinds: components["schemas"]["MediaKinds"];
             /** Format: uint8 */
@@ -3166,6 +3261,11 @@ export interface components {
             readonly next?: string | null;
         };
         /**
+         * @description Whether those who can be recognised said yes to being shown.
+         * @enum {string}
+         */
+        readonly PeopleShown: "nobody" | "agreed" | "not_asked_yet";
+        /**
          * @description What a role can hold. Each one comes with the first command that needs it.
          * @enum {string}
          */
@@ -3237,6 +3337,11 @@ export interface components {
              * @default
              */
             readonly first_comment: string;
+            /**
+             * @description In the order they are shown.
+             * @default []
+             */
+            readonly media: readonly string[];
             /** @default  */
             readonly text: string;
             /**
@@ -3365,6 +3470,11 @@ export interface components {
             readonly place: number;
             /** @constant */
             readonly type: "alt_text_missing";
+        } | {
+            /** Format: uint32 */
+            readonly place: number;
+            /** @constant */
+            readonly type: "people_not_asked";
         };
         readonly Posts: {
             /** @description The newest first. */
@@ -3433,6 +3543,9 @@ export interface components {
         readonly RemoveGuardian: {
             readonly dependent_id: string;
             readonly guardian_id: string;
+        };
+        readonly RemoveMedia: {
+            readonly media_id: string;
         };
         readonly RemovePasskey: {
             readonly credential_id: string;
@@ -6009,6 +6122,122 @@ export interface operations {
             };
         };
     };
+    readonly list_media: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MediaList"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_media: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "alt_text": "An empty room with twelve mats in the morning sun",
+                 *       "credit": "",
+                 *       "media_id": "med_00000000010000000000000000",
+                 *       "people": "nobody",
+                 *       "title": "Morning light",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeMedia"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_media: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "media_id": "med_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveMedia"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_networks: {
         readonly parameters: {
             readonly query?: never;
@@ -6384,6 +6613,7 @@ export interface operations {
                  * @example {
                  *       "body": {
                  *         "first_comment": "",
+                 *         "media": [],
                  *         "text": "Three new morning classes start in January. See you on the mat!",
                  *         "title": ""
                  *       },
@@ -6433,6 +6663,7 @@ export interface operations {
                  * @example {
                  *       "body": {
                  *         "first_comment": "",
+                 *         "media": [],
                  *         "text": "Three new morning classes start in January. See you on the mat!",
                  *         "title": ""
                  *       },

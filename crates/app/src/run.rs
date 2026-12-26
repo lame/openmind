@@ -95,7 +95,7 @@ fn permitted<C: Command>(command: &C, repos: &dyn Repos, ask: &Ask<'_>) -> Resul
 }
 
 /// An agent also needs the grant, on top of what its person may do.
-fn allow(actor: &Actor, facts: &Facts, need: &Need) -> Result<(), Stop> {
+pub(crate) fn allow(actor: &Actor, facts: &Facts, need: &Need) -> Result<(), Stop> {
     let granted = match (actor, facts.scope) {
         (Actor::Agent { scopes, .. }, Some(scope)) if scopes.contains(&scope) => Ok(()),
         (Actor::Agent { .. }, Some(_)) => Err(Denied::NotAllowed),

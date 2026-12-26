@@ -19,6 +19,8 @@
   // ROOT_SECRET: 32 random bytes in base64url. SETUP_CODE: 16 letters or more, for the first set-up.
   // EMAIL_FROM: the address emails come from. Without it nothing is sent, and passkeys still work.
   "send_email": [{ "name": "EMAIL" }],
+  // The bytes of pictures. Make it once: npx wrangler r2 bucket create openmind-files
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "openmind-files" }],
   "ratelimits": [
     { "name": "SIGN_IN_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
     // Short links and what the studio's own site asks and counts.

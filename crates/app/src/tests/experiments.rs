@@ -9,6 +9,7 @@ use openmind_contract::experiments::{
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::Experiment;
 use openmind_testkit::ambient::SetClock;
+use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
 
 use super::office::{ANA, BO, CY, Office, wrong};
@@ -317,6 +318,7 @@ fn the_counts_say_who_is_ahead_and_the_marks_go_after_a_month() {
             clock: &SetClock::at(now.parse().unwrap()),
             root: &site.office.studio.secrets.root,
             messages: &Mailbox::default(),
+            files: &MemoryFiles::default(),
         };
         run_due(outside).now_or_never().unwrap().unwrap();
         assert_eq!(site.office.studio.count(marks), left);

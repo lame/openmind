@@ -8,10 +8,12 @@ use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::effects::{self, Outside};
 use openmind_app::marketing::links::FOLDER;
+use openmind_app::marketing::media;
 use openmind_app::sign_in::{Caller, caller};
 use openmind_contract::problem::ProblemCode;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::database::DurableDatabase;
+use openmind_platform::files::BucketFiles;
 use openmind_platform::messages::CloudflareEmail;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
@@ -34,6 +36,7 @@ pub struct CompanyStore {
     store: std::result::Result<SqlStore<DurableDatabase>, migrations::MigrateFault>,
     secrets: Option<Secrets>,
     messages: CloudflareEmail,
+    files: BucketFiles,
     outside_sign_in: OpenIdConnect,
 }
 
@@ -53,6 +56,7 @@ impl DurableObject for CompanyStore {
             store,
             secrets: settings::secrets(&env),
             messages: settings::messages(&env),
+            files: settings::files(&env),
             outside_sign_in: settings::outside_sign_in(),
         }
     }
@@ -115,6 +119,8 @@ impl CompanyStore {
         let changes = request.method() == Method::Post;
         let response = if request.path() == "/mcp" {
             routes::agent(store, &ask, request).await
+        } else if request.path() == media::ADDRESS {
+            routes::picture(store, &self.files, &ask, request).await
         } else {
             routes::act(store, &self.outside_sign_in, &ask, request).await
         };
@@ -135,6 +141,7 @@ impl CompanyStore {
             clock: &WorkerClock,
             root: &secrets.root,
             messages: &self.messages,
+            files: &self.files,
         }
     }
 
