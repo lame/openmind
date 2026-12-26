@@ -99,4 +99,7 @@ pub struct CardForm {
     pub client_secret: Option<Token>,
     /// The last card was refused. The form takes another one.
     pub declined: bool,
+    /// The card is kept, and memberships are charged to it from now on. The page must say so before
+    /// it is filled in.
+    pub keeps_card: bool,
 }

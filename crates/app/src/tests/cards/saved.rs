@@ -142,6 +142,22 @@ fn a_membership_is_charged_each_month_to_the_card_it_began_with() {
 }
 
 #[test]
+fn the_page_knows_whether_the_card_is_kept() {
+    let office = shop();
+    let month = office.sells(&membership());
+    for (shop, is_kept) in [(Shop::open(&[]), false), (Shop::of(office, month), true)] {
+        assert_eq!(shop.form(&shop.starts()).keeps_card, is_kept);
+    }
+    let shop = club();
+    shop.till.stripe.turns(EMPTY_CARD);
+    shop.on("2027-02-05");
+    let owes = shop.owes();
+    assert_eq!(owes.currency, "USD");
+    assert!(shop.pays(&owes.order_id).is_ok());
+    assert!(shop.form(&owes.order_id).keeps_card);
+}
+
+#[test]
 fn a_pack_leaves_no_card_behind() {
     let shop = Shop::open(&[]);
     shop.buys(None);

@@ -7,6 +7,8 @@ import type { Me } from '../../parts/me.ts';
 import { GrantList } from '../../parts/grants.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
+import { Cards } from './cards.tsx';
+import { Memberships, Passes } from './owned.tsx';
 import { Authenticator, Recovery } from './authenticator.tsx';
 import { Passkeys } from './passkeys.tsx';
 
@@ -19,6 +21,9 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
         {(me) => (
           <>
             {me.level != null && <p>{texts.level(me.level.name)}</p>}
+            <Memberships me={me} />
+            <Passes />
+            <Cards />
             <Name me={me} />
             <Password me={me} />
             <Passkeys onCodes={setCodes} />

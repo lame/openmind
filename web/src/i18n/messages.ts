@@ -9,6 +9,7 @@ import { proposals } from './texts/proposals.ts';
 import { schedule } from './texts/schedule.ts';
 import { setUp } from './texts/set-up.ts';
 import { settings } from './texts/settings.ts';
+import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
 
 export type AppLanguage = 'en' | 'es';
@@ -27,10 +28,16 @@ const inOne = (language: AppLanguage) => ({
   marketingPage: marketing[language],
   settingsPage: settings[language],
   clientsPage: clients[language],
+  shopPage: shop[language],
+  payPage: pay[language],
+  ownedPage: owned[language],
 });
 
 export type Messages = ReturnType<typeof inOne>;
-const MESSAGES: Readonly<Record<AppLanguage, Messages>> = { en: inOne('en'), es: inOne('es') };
+const MESSAGES: Readonly<Record<AppLanguage, Messages>> = {
+  en: inOne('en'),
+  es: inOne('es'),
+};
 
 export const messagesIn = (language: AppLanguage): Messages => MESSAGES[language];
 

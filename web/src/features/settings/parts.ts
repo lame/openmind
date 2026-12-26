@@ -4,6 +4,7 @@ const PARTS = [
   { to: '/settings/company', name: 'company', needs: 'company.edit' },
   { to: '/settings/studios', name: 'studios', needs: 'offer.edit' },
   { to: '/settings/offer', name: 'offer', needs: 'offer.edit' },
+  { to: '/settings/payments', name: 'payments', needs: 'connections.edit' },
   { to: '/settings/team', name: 'team', needs: 'roles.edit' },
   { to: '/settings/clients', name: 'clients', needs: 'people.edit' },
   { to: '/settings/programs', name: 'programs', needs: 'company.edit' },

@@ -6105,6 +6105,11 @@ export interface components {
             readonly client_secret?: string | null;
             /** @description The last card was refused. The form takes another one. */
             readonly declined: boolean;
+            /**
+             * @description The card is kept, and memberships are charged to it from now on. The page must say so before
+             *     it is filled in.
+             */
+            readonly keeps_card: boolean;
             /** @description Names the studio's account to Stripe. */
             readonly public_key: string;
             readonly state: components["schemas"]["PaymentState"];
@@ -8039,6 +8044,8 @@ export interface components {
         };
         /** @description A period that is not paid. */
         readonly OwedPeriod: {
+            /** @description Three letters, such as `USD`. */
+            readonly currency: string;
             /** @description What became of the last try by card. */
             readonly failure?: components["schemas"]["PaymentFailure"] | null;
             readonly from: string;

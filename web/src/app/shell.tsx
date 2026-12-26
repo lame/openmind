@@ -29,6 +29,7 @@ function Menu() {
       {can(me, 'marketing.edit') && <Link to="/marketing">{messages.marketingPage.title}</Link>}
       {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
       {me != null && <ToDecide />}
+      <Link to="/prices">{messages.shopPage.title}</Link>
       {me === null && <Link to="/sign-in">{messages.signIn}</Link>}
       {me != null && <Link to="/account">{messages.account}</Link>}
     </>

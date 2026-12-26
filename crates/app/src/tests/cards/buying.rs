@@ -81,7 +81,7 @@ impl Shop {
         read(self.till.act(BO, &LeaveCheckout { order_id }))
     }
 
-    fn form(&self, order_id: &Id<Order>) -> CardForm {
+    pub(super) fn form(&self, order_id: &Id<Order>) -> CardForm {
         let input = format!("order_id={order_id}");
         read(self.till.asks::<GetCardForm>(BO, &input))
     }

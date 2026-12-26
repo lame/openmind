@@ -234,6 +234,7 @@ impl Query for GetCardForm {
         let is_open = payment.card.is_none()
             && payment.state != PaymentState::Cancelling
             && payment.state.is_open();
+        let lines = repos.orders().lines(&order.id)?;
         let secret = seen.and_then(|seen| seen.client_secret.clone());
         Ok(CardForm {
             state: payment.state,
@@ -244,6 +245,7 @@ impl Query for GetCardForm {
                 .to_owned(),
             client_secret: secret.filter(|_| is_open).map(Token),
             declined: seen.is_some_and(|seen| seen.decline.is_some()),
+            keeps_card: settle::kept_for(&payment, &order, &lines).is_some(),
         })
     }
 }

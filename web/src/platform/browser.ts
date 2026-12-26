@@ -1,5 +1,6 @@
 import type { Schemas } from '../api/client.ts';
 import { toBytes, toText } from '../domain/bytes.ts';
+import { cardForm } from './card-form.ts';
 import { listen } from './listen.ts';
 import type { Kept, NewPasskey, Platform } from './platform.ts';
 
@@ -104,6 +105,7 @@ const kept: Kept = {
 
 export const browser: Platform = {
   copy,
+  cardForm,
   passkeys: { works: 'PublicKeyCredential' in window, use, make },
   kept,
   origin: window.location.origin,

@@ -63,14 +63,14 @@ export function ActButton<Path extends ActPath>({
   path: Path;
   input: ActInput<Path>;
   said?: string;
-  onDone?: () => void;
+  onDone?: (answer: ActAnswer<Path>) => void;
   children: ReactNode;
 }) {
   const acting = useAct(path);
   const send = async () => {
     const outcome = await acting.act(input);
     if (outcome.type === 'ok') {
-      onDone?.();
+      onDone?.(outcome.value);
     }
   };
   return (

@@ -54,6 +54,7 @@
     }
   },
   "dependencies": {
+    "@stripe/stripe-js": "10.5.1",
     "@tanstack/react-query": "5.108.10",
     "@tanstack/react-router": "1.172.1",
     "react": "19.3.1",

@@ -116,6 +116,49 @@ const client = createRoute({
   },
 });
 
+const Shop = lazyRouteComponent(() => import('../features/shop/shop-page.tsx'), 'ShopPage');
+const prices = createRoute({
+  getParentRoute: () => root,
+  path: '/prices',
+  validateSearch: (search: Record<string, unknown>): { studio?: string } => {
+    const studio = text(search['studio']);
+    return studio === '' ? {} : { studio };
+  },
+  component: function PricesRoute() {
+    const navigate = useNavigate();
+    return (
+      <Shop
+        studio={prices.useSearch().studio}
+        onStudio={(studio) => void navigate({ to: '/prices', search: { studio } })}
+      />
+    );
+  },
+});
+
+// Links to these load the page anew: only then may it show the form of Stripe.
+const SaveCard = lazyRouteComponent(
+  () => import('../features/pay/save-card-page.tsx'),
+  'SaveCardPage',
+);
+const saveCard = createRoute({
+  getParentRoute: () => root,
+  path: '/pay/card/$studio',
+  component: function SaveCardRoute() {
+    const { studio } = saveCard.useParams();
+    const { searchStr } = useLocation();
+    return <SaveCard studioId={studio} search={searchStr} />;
+  },
+});
+const Pay = lazyRouteComponent(() => import('../features/pay/pay-page.tsx'), 'PayPage');
+const pay = createRoute({
+  getParentRoute: () => root,
+  path: '/pay/$order',
+  component: function PayRoute() {
+    const { order } = pay.useParams();
+    return <Pay key={order} orderId={order} />;
+  },
+});
+
 const proposals = createRoute({
   getParentRoute: () => root,
   path: '/proposals',
@@ -217,6 +260,14 @@ const settingsParts = [
     component: lazyRouteComponent(
       () => import('../features/settings/offer-settings.tsx'),
       'OfferSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/payments',
+    component: lazyRouteComponent(
+      () => import('../features/settings/payment-settings.tsx'),
+      'PaymentSettings',
     ),
   }),
   createRoute({
@@ -386,6 +437,9 @@ const routeTree = root.addChildren([
   calendar,
   clients,
   client,
+  prices,
+  saveCard,
+  pay,
   proposals,
   proposal,
   consent,

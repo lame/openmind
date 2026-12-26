@@ -1829,6 +1829,10 @@
             "description": "The last card was refused. The form takes another one.",
             "type": "boolean"
           },
+          "keeps_card": {
+            "description": "The card is kept, and memberships are charged to it from now on. The page must say so before\nit is filled in.",
+            "type": "boolean"
+          },
           "public_key": {
             "description": "Names the studio's account to Stripe.",
             "type": "string"
@@ -1840,7 +1844,8 @@
         "required": [
           "state",
           "public_key",
-          "declined"
+          "declined",
+          "keeps_card"
         ],
         "type": "object"
       },
@@ -8418,6 +8423,10 @@
       "OwedPeriod": {
         "description": "A period that is not paid.",
         "properties": {
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          },
           "failure": {
             "anyOf": [
               {
@@ -8453,7 +8462,8 @@
         "required": [
           "order_id",
           "from",
-          "total"
+          "total",
+          "currency"
         ],
         "type": "object"
       },

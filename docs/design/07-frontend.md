@@ -25,6 +25,8 @@ packages/
 
 Booking is not built twice. Its steps, states and texts are a small package without a screen (`packages/booking-flow`), used by the React app and by the Lit elements. Payment is always the instance's own page.
 
+A card is filled in under `/pay/`, in a form that Stripe shows inside our page, so no card number comes near our code. Only those pages may load anything from Stripe (`web/public/_headers`). The rules of a page count from when it is loaded, so every link to them loads the page anew. Before the form, the page says when the card is kept and what it will be used for (`keeps_card`). What became of the payment is always asked from the server, never believed from the page.
+
 `features` may use everything above it, but never another feature. `parts` may use all but `features`. `ui` and `domain` use nothing. `dependency-cruiser` checks this in the hooks.
 
 ## Seams

@@ -9,6 +9,7 @@ export const settings = both(
     team: 'Team',
     programs: 'Assistants',
     backups: 'Backups',
+    payments: 'Payments',
     clients: 'Tags and levels',
     add: 'Add',
     change: 'Change',
@@ -108,6 +109,28 @@ export const settings = both(
     privateKey: 'Text of the .p8 file',
     turnOn: 'Turn it on',
     turnOff: 'Turn it off',
+    cardsWhy:
+      'Clients pay by card into your own Stripe account. The money goes from Stripe to your bank, and never through us.',
+    cardStates: {
+      connecting: 'It works. We are still asking Stripe to tell us its news.',
+      working: 'It works.',
+      paused: 'Stripe has paused this account. Look there for the reason.',
+      needs_sign_in: 'Stripe refuses the key. Enter a new one.',
+      removed: 'Not connected',
+    },
+    testMoney: 'This is a test key. No real money moves.',
+    connectStripe: 'Connect Stripe',
+    newKeys: 'Enter new keys',
+    secretKey: 'Restricted key',
+    secretKeyHint:
+      'It begins with rk_. In Stripe, make a restricted key that may write payment intents, refunds, customers, payment methods, setup intents and webhook endpoints, and read balance transactions.',
+    publicKey: 'Publishable key',
+    publicKeyHint: 'It begins with pk_.',
+    disconnect: 'Disconnect',
+    disconnectWhy:
+      'Nobody can pay by card after this, and memberships are no longer charged. The account and its money stay at Stripe.',
+    evenIfOpen:
+      'The key will never work again. Let go of payments that are under way, and look at Stripe what became of them.',
   },
   {
     title: 'Ajustes',
@@ -117,6 +140,7 @@ export const settings = both(
     team: 'Equipo',
     programs: 'Asistentes',
     backups: 'Copias de seguridad',
+    payments: 'Pagos',
     clients: 'Etiquetas y niveles',
     add: 'Agregar',
     change: 'Cambiar',
@@ -216,5 +240,27 @@ export const settings = both(
     privateKey: 'Texto del archivo .p8',
     turnOn: 'Activarlo',
     turnOff: 'Desactivarlo',
+    cardsWhy:
+      'Los clientes pagan con tarjeta en tu propia cuenta de Stripe. El dinero va de Stripe a tu banco y nunca pasa por nosotros.',
+    cardStates: {
+      connecting: 'Funciona. Todavía le estamos pidiendo a Stripe que nos avise de sus novedades.',
+      working: 'Funciona.',
+      paused: 'Stripe pausó esta cuenta. Allí puedes ver por qué.',
+      needs_sign_in: 'Stripe rechaza la clave. Escribe una nueva.',
+      removed: 'Sin conectar',
+    },
+    testMoney: 'Es una clave de prueba. No se mueve dinero real.',
+    connectStripe: 'Conectar Stripe',
+    newKeys: 'Escribir claves nuevas',
+    secretKey: 'Clave restringida',
+    secretKeyHint:
+      'Empieza con rk_. En Stripe, crea una clave restringida que pueda escribir pagos (payment intents), reembolsos, clientes, métodos de pago, setup intents y webhooks, y leer los movimientos del saldo.',
+    publicKey: 'Clave publicable',
+    publicKeyHint: 'Empieza con pk_.',
+    disconnect: 'Desconectar',
+    disconnectWhy:
+      'Después nadie puede pagar con tarjeta, y ya no se cobran las membresías. La cuenta y su dinero siguen en Stripe.',
+    evenIfOpen:
+      'La clave no volverá a funcionar. Suelta los pagos que están en marcha y mira en Stripe qué pasó con ellos.',
   },
 );

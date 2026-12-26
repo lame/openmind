@@ -42,6 +42,7 @@ pub fn owed(row: &MembershipRow, repos: &dyn Repos) -> Result<Vec<OwedPeriod>, D
                 order_id,
                 from: period.days.from,
                 total: order.total,
+                currency: order.currency.to_string(),
                 next_try_at: (period.state == PeriodState::Retrying)
                     .then_some(period.next_try_at)
                     .flatten(),

@@ -182,6 +182,8 @@ pub struct OwedPeriod {
     pub from: Date,
     /// With tax.
     pub total: Cents,
+    /// Three letters, such as `USD`.
+    pub currency: String,
     /// When the saved card is charged again.
     #[schemars(with = "Option<String>")]
     pub next_try_at: Option<Timestamp>,
