@@ -28,6 +28,26 @@ Other studio software has these, and this design named them without a milestone 
 
 An instructor asks, or the desk does for them. Everyone who can give that service, and is not taken then, is told by email, and by text or push where they have it. The first yes takes the class, or waits for a manager if the studio wants that. The clients are told, and pay follows who taught. If nobody has said yes by a time that the studio sets, the manager hears of it. `substitution_requests` holds it. This was M12.
 
+### Messages that send themselves (M7)
+
+A studio that has these today cannot lose them on the day it moves, so they come before the pilot. The first ones:
+
+| When | What it does |
+|---|---|
+| After a first visit | Thanks, and asks what the client hopes for |
+| A client has stayed away | Asks what got in the way, with answers to tap |
+| A pass ends soon, twice, such as 21 and 7 days before | Says what is left, and can offer more time |
+| A client stayed away for long | Offers a free class, given by us when they take it |
+| A client who comes often | Asks to bring a friend, and for a review |
+
+Later: welcome, the offer for new clients ends, a birthday. The rule is `due_messages` in [section 2](02-domain.md).
+
+- The studio changes the words, the days and the button of each, in every language of the company. A client gets the one they chose and can change it from the email.
+- Each is off until the studio turns it on and has seen its words and how many people it would have reached last month.
+- Those that sell something need a yes to marketing. One client gets at most one in three days, and none of the "stayed away" ones while a booking is still to come. The kindness rules of [section 17](17-journeys.md) hold.
+- An answer about health is never in a link, so no email service sees it.
+- Bounces and complaints are read before the first of these goes out, and stop further emails to that address.
+
 ### Text messages (M7)
 
 **An option, by Ryan's choice:** a studio connects its own Twilio account and pays Twilio. Without it all goes by email, and nothing else changes. It is a connection like the others, behind `MessageSender`.
@@ -39,10 +59,6 @@ An instructor asks, or the desk does for them. Everyone who can give that servic
 - In the United States the studio must register as a sender first. The page says so and shows how far it is **[check]**.
 
 ## With the marketing hub (M8)
-
-### Messages that send themselves
-
-Welcome, the offer for new clients ends, a pack runs out, "we miss you", a birthday. The rule is `due_messages` in [section 2](02-domain.md). Each is off until the studio turns it on and has seen its words and how many people it would have reached last month. Those that sell something need a yes to marketing. One client gets at most one such message in three days. The kindness rules of [section 17](17-journeys.md) hold.
 
 ### Leads
 
@@ -88,7 +104,6 @@ Each stands alone. One moves ahead when a studio that wants to start needs it.
 | Equipment | A third kind of resource in `allocations`, with a number of pieces |
 | Extras on a private session | An option names extras, each with a price and minutes that count for free times |
 | One pass for several adults | The owner of a pass names who may use it, up to a number. Who used it is on the visit |
-| Card readers, Tap to Pay | A second way to start a payment at Stripe, [section 5](05-integrations.md). Until then: the studio's own machine, noted as paid elsewhere |
 | Payment from a bank account | Stripe, for memberships first. It takes days and can come back, which `processing` and disputes already know |
 | Stock | `stock_moves` for each location, a count, a warning when low. Barcodes typed by a scanner. Then orders to suppliers |
 | Bundles | One price for several products. The price is shared out with `allocate`, so each part is earned in its own way |

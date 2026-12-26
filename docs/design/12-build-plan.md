@@ -54,23 +54,23 @@ The contract, its order of work and the trial are in [section 19](19-site-interf
 
 ## M7. Ready for the pilot (medium)
 
-What a real studio cannot be without on its first day: instructor pay statements, the month's money report and close, expenses, accountant export, the "we have moved" announcement with consent rules, shifts, playbooks, referrals, class sync to Google Calendar, guest passes for workshops, help pages. Also from [section 24](24-everyday-needs.md): reports, fees for late cancels and no-shows, finding a substitute, and text messages for studios that connect Twilio. Terms and the first plan of Openmind Cloud, if the pilot is hosted there. A security review of sign-in, money and agents.
+What a real studio cannot be without on its first day: instructor pay statements, the month's money report and close, expenses, accountant export, the "we have moved" announcement with consent rules, shifts, playbooks, referrals, class sync to Google Calendar, guest passes for workshops, help pages. Also from [section 24](24-everyday-needs.md): reports, fees for late cancels and no-shows, finding a substitute, messages that send themselves, text messages for studios that connect Twilio, and a card reader at the desk ([section 5](05-integrations.md)). Terms and the first plan of Openmind Cloud, if the pilot is hosted there. A security review of sign-in, money and agents.
 
 The board, projects and time cards ([section 20](20-board-and-time.md)) are built ahead of the rest, because Ryan asked for them. Pay statements then read the approved hours.
 
-**Done when:** made-up versions of the hardest pay terms match a hand calculation; an accountant has looked at the export; the reports match a count by hand on a made-up year; a fee is charged once and never without a yes; a substitute is found without a phone call; with no Twilio account nothing is missing but the texts; five people who do these jobs have tried the journeys of section 17; the pilot's checklist is green.
+**Done when:** made-up versions of the hardest pay terms match a hand calculation; an accountant has looked at the export; the reports match a count by hand on a made-up year; a fee is charged once and never without a yes; a substitute is found without a phone call; each message that sends itself goes once to a made-up client it is meant for, in their language, and to nobody else; with no Twilio account nothing is missing but the texts; a sale paid on a real reader is recorded once, also when the answer is lost or the client walks away; five people who do these jobs have tried the journeys of section 17; the pilot's checklist is green.
 
 **→ Pilot: one real studio.** In `shadow` beside its old system from the end of M5. It cuts over after M7, when Ryan and the studio say so. Later milestones follow what the pilot shows.
 
 ## M8. Marketing hub (large)
 
-Plans, ideas, composer, queue, approval, media, inbox, results. Instagram and Facebook first, reminders for the rest. The feed. A/B tests on outside sites and in emails. Campaigns, segments, recipes, short links, Mailchimp. Messages that send themselves, leads, the question after a visit, who may be leaving, and texts of marketing ([section 24](24-everyday-needs.md)). Then the other networks as their reviews pass.
+Plans, ideas, composer, queue, approval, media, inbox, results. Instagram and Facebook first, reminders for the rest. The feed. A/B tests on outside sites and in emails. Campaigns, segments, recipes, short links, Mailchimp. Leads, the question after a visit, who may be leaving, and texts of marketing ([section 24](24-everyday-needs.md)). Then the other networks as their reviews pass.
 
 **Done when:** a month can be planned, approved and published from one calendar; a post is published once when the answer is lost; a test on a site with the instance switched off shows the present version within 400 ms; `judge` agrees with known results; a marketing message without consent cannot be sent by any route; the pilot studio no longer needs Buffer or its feed service.
 
 ## M9. Phone apps (medium; may start after M5)
 
-Capacitor shells, studio picker, push through the relay, links, offline roster, clients who check themselves in with a code at the door, store listings.
+Capacitor shells, studio picker, push through the relay, links, offline roster, clients who check themselves in with a code at the door, Tap to Pay and pocket card readers for staff, store listings.
 
 **Done when:** both apps are accepted by the stores; a phone with two studios gets the right pushes; an app one release behind works with a newer instance, and the reverse.
 
@@ -96,7 +96,7 @@ An assistant for clients on the studio's website and by text, with the studio's 
 
 ## M13. When a studio needs it (many small parts)
 
-Spots, equipment, extras, shared passes, card readers, bank payments, stock, bundles, commission, card fees, room rental, points, ClassPass, franchise fees and apps under a studio's name: the table in [section 24](24-everyday-needs.md). Each may start once the pilot runs, or before it if the pilot's studio cannot start without it.
+Spots, equipment, extras, shared passes, bank payments, stock, bundles, commission, card fees, room rental, points, ClassPass, franchise fees and apps under a studio's name: the table in [section 24](24-everyday-needs.md). Each may start once the pilot runs, or before it if the pilot's studio cannot start without it.
 
 **Done when,** for each: a studio that asked for it uses it, and a studio that does not need it sees nothing of it.
 
