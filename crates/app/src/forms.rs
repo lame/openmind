@@ -321,7 +321,7 @@ impl Command for PublishForm {
         name: "publish_form",
         path: "/api/v1/forms/publish",
         title: "Publish a form",
-        description: "Puts the draft of a form before clients from now on. If its meaning changed, everyone fills it in again before their next visit.",
+        description: "Puts the draft of a form before clients from now on. If its meaning changed, everyone fills it in again before their next visit. It takes the text of the draft once more, and is refused if the draft says something else.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditOffer),
     };
@@ -330,6 +330,8 @@ impl Command for PublishForm {
     fn example() -> Self {
         Self {
             form_id: Id::example(1),
+            content: example_body(),
+            valid_days: Some(365),
             sign_again: SignAgain::Everyone,
             version: 1,
         }
@@ -342,9 +344,20 @@ impl Command for PublishForm {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = form(&self.form_id, repos)?;
         let latest = repos.forms().latest_edition(&row.id)?;
-        let edition = latest.ok_or(ProblemCode::NotFound)?.edition;
+        let latest = latest.ok_or(ProblemCode::NotFound)?;
+        let edition = latest.edition;
         if row.published.is_some_and(|one| one.edition == edition) {
             return Err(ProblemCode::WrongMoment.into());
+        }
+        let said = Said {
+            form: row.id.clone(),
+            kind: row.kind,
+            name: &row.name,
+            body: &self.content,
+            valid_days: self.valid_days,
+        };
+        if said.read(edition, repos)?.1 != latest {
+            return Err(ProblemCode::ChangedMeanwhile.into());
         }
         let counts_from = match (self.sign_again, row.published) {
             (SignAgain::Nobody, Some(before)) => before.counts_from,

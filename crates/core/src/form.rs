@@ -106,6 +106,21 @@ pub enum Answer {
 #[serde(transparent)]
 pub struct Answers(pub BTreeMap<String, Answer>);
 
+impl Answers {
+    /// With the line ends of every device alike, and no tabs, as they come with pasted text.
+    #[must_use]
+    pub fn tidied(&self) -> Self {
+        let tidy = |answer: &Answer| match answer {
+            Answer::Text { text } => Answer::Text {
+                text: text.replace("\r\n", "\n").replace('\t', " "),
+            },
+            Answer::YesNo { .. } | Answer::OneOf { .. } => answer.clone(),
+        };
+        let answers = self.0.iter();
+        Self(answers.map(|(key, one)| (key.clone(), tidy(one))).collect())
+    }
+}
+
 impl fmt::Debug for Answers {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Answers(..)")
@@ -180,16 +195,19 @@ impl FormBody {
             })
     }
 
+    /// Whether every answer is to one of its questions.
+    pub fn asks_all(&self, answers: &Answers) -> bool {
+        let is_asked = |key: &String| self.questions.iter().any(|one| one.key == *key);
+        answers.0.keys().all(is_asked)
+    }
+
     /// What is wrong with the answers, by the key of the question.
     pub fn check(&self, answers: &Answers) -> Vec<(String, WrongAnswer)> {
         let wrong = self.questions.iter().filter_map(|question| {
             let wrong = question.check(answers)?;
             Some((question.key.clone(), wrong))
         });
-        let is_asked = |key: &String| self.questions.iter().any(|one| one.key == *key);
-        let unasked = answers.0.keys().filter(|key| !is_asked(key));
-        let unasked = unasked.map(|key| (key.clone(), WrongAnswer::DoesNotFit));
-        wrong.chain(unasked).collect()
+        wrong.collect()
     }
 
     /// The answers without those to sensitive questions, and which questions that leaves out.
@@ -289,8 +307,17 @@ mod tests {
         assert_eq!(check(answers(text("a\u{7}"), 0)), of("injury"));
         let mut more = answers(text("A knee"), 0);
         more.0.insert("shoe".to_owned(), text("38"));
-        assert_eq!(check(more), of("shoe"));
-        assert_eq!(check(Answers::default()).len(), 3);
+        assert!(!body().asks_all(&more));
+        assert_eq!(check(more), []);
+    }
+
+    #[test]
+    fn pasted_text_is_tidied() {
+        let pasted = answers(text("A knee\r\n\tand a hip"), 0).tidied();
+        assert!(body().asks_all(&pasted));
+        assert_eq!(body().check(&pasted), []);
+        assert_eq!(pasted.0["injury"], text("A knee\n and a hip"));
+        assert_eq!(body().check(&Answers::default()).len(), 3);
         let mut relaxed = body();
         for question in &mut relaxed.questions {
             question.required = false;

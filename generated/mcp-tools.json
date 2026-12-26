@@ -2331,11 +2331,139 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Puts the draft of a form before clients from now on. If its meaning changed, everyone fills it in again before their next visit.",
+    "description": "Puts the draft of a form before clients from now on. If its meaning changed, everyone fills it in again before their next visit. It takes the text of the draft once more, and is refused if the draft says something else.",
     "inputSchema": {
       "additionalProperties": false,
-      "description": "Puts the draft before people.",
+      "description": "Puts the draft before people. It says once more what the draft says, so whoever agrees to it sees\nthe text that people will sign.",
       "properties": {
+        "content": {
+          "additionalProperties": false,
+          "description": "If the draft says something else, nothing is published.",
+          "properties": {
+            "copy": {
+              "additionalProperties": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "default": "",
+                    "description": "What is agreed to, or why it is asked.",
+                    "maxLength": 20000,
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "type": "object"
+              },
+              "description": "By language. It must have the company's own.",
+              "type": "object"
+            },
+            "questions": {
+              "default": [],
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "ask": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "By language, the same ones as the form.",
+                    "type": "object"
+                  },
+                  "key": {
+                    "description": "What the answer is kept under: small letters, digits and `_`.",
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "oneOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "text",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "yes_no",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "options": {
+                            "description": "Each by language.",
+                            "items": {
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "type": "object"
+                            },
+                            "maxItems": 20,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "type": {
+                            "const": "one_of",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "options"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "required": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "sensitive": {
+                    "default": false,
+                    "description": "Only for those who may see what is sensitive, and the instructor. Not for the front desk.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "key",
+                  "ask",
+                  "kind"
+                ],
+                "type": "object"
+              },
+              "maxItems": 40,
+              "type": "array"
+            }
+          },
+          "required": [
+            "copy"
+          ],
+          "type": "object"
+        },
         "form_id": {
           "pattern": "^frm_[0-9a-z]{26}$",
           "type": "string"
@@ -2356,6 +2484,16 @@
             }
           ]
         },
+        "valid_days": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 3650,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "version": {
           "format": "uint32",
           "minimum": 0,
@@ -2364,6 +2502,7 @@
       },
       "required": [
         "form_id",
+        "content",
         "sign_again",
         "version"
       ],
@@ -6618,7 +6757,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.",
+    "description": "Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone. Someone who works here becomes a guardian only through who gives roles.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "Lets one person look after another, such as a parent and a child, or changes what they may do.",

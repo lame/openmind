@@ -16,17 +16,21 @@ use crate::columns::{
     time, word,
 };
 
-/// The forms `f` that the person of booking `b` has yet to fill in for session `s`.
+/// The forms `f`, in edition `e`, that the person of booking `b` has yet to fill in for session
+/// `s`, which is not over. The time it is now is `?1`.
 macro_rules! asked {
     () => {
         "bookings AS b JOIN sessions AS s USING (session_id)
          JOIN forms AS f ON f.archived_at IS NULL AND f.edition IS NOT NULL
            AND (f.for_everything = 1 OR EXISTS (SELECT 1 FROM service_forms AS x
              WHERE x.service_id = s.service_id AND x.form_id = f.form_id))
+         JOIN form_editions AS e ON e.form_id = f.form_id AND e.edition = f.edition
+           AND (e.valid_days IS NULL OR s.starts_at < ?1 + e.valid_days * 86400000)
            AND NOT EXISTS (SELECT 1 FROM form_answers AS a
              WHERE a.person_id = b.person_id AND a.form_id = f.form_id
                AND a.edition >= f.counts_from
-               AND (a.expires_at IS NULL OR a.expires_at > s.starts_at))"
+               AND (a.expires_at IS NULL OR a.expires_at > s.starts_at))
+         WHERE s.ends_at > ?1 AND "
     };
 }
 
@@ -115,7 +119,8 @@ impl<S: Sql> FormRepo for SqlRepos<'_, S> {
 
     fn form_services(&self, form: &Id<ClientForm>) -> Result<Vec<Id<Service>>, DbFault> {
         self.0.rows(
-            "SELECT service_id FROM service_forms WHERE form_id = ? ORDER BY service_id",
+            "SELECT service_id FROM service_forms JOIN services USING (service_id)
+             WHERE form_id = ? AND archived_at IS NULL ORDER BY service_id",
             &[form.as_str().into()],
             |row| parsed(row, "service_id"),
         )
@@ -233,13 +238,12 @@ impl<S: Sql> FormRepo for SqlRepos<'_, S> {
             concat!(
                 "SELECT e.*, f.kind, min(s.starts_at) AS before FROM ",
                 asked!(),
-                " JOIN form_editions AS e ON e.form_id = f.form_id AND e.edition = f.edition
-                 WHERE b.person_id = ? AND b.state IN ('held', 'offered', 'booked', 'attended')
-                   AND (b.hold_expires_at IS NULL OR b.hold_expires_at > ?)
-                   AND s.state = 'open' AND s.ends_at > ?
+                "b.person_id = ?2 AND b.state IN ('held', 'offered', 'booked', 'attended')
+                   AND (b.hold_expires_at IS NULL OR b.hold_expires_at > ?1)
+                   AND s.state = 'open'
                  GROUP BY f.form_id ORDER BY before, f.form_id"
             ),
-            &[person.as_str().into(), at(now), at(now)],
+            &[at(now), person.as_str().into()],
             |row| {
                 Ok(AskedRow {
                     kind: chosen(row, "kind")?,
@@ -250,14 +254,18 @@ impl<S: Sql> FormRepo for SqlRepos<'_, S> {
         )
     }
 
-    fn unsigned(&self, session: &Id<Session>) -> Result<BTreeSet<Id<Person>>, DbFault> {
+    fn unsigned(
+        &self,
+        session: &Id<Session>,
+        now: Timestamp,
+    ) -> Result<BTreeSet<Id<Person>>, DbFault> {
         let people = self.0.rows(
             concat!(
                 "SELECT DISTINCT b.person_id FROM ",
                 asked!(),
-                " WHERE b.session_id = ?"
+                "b.session_id = ?2"
             ),
-            &[session.as_str().into()],
+            &[at(now), session.as_str().into()],
             |row| parsed(row, "person_id"),
         )?;
         Ok(people.into_iter().collect())
@@ -281,6 +289,15 @@ impl<S: Sql> FormRepo for SqlRepos<'_, S> {
             signed,
         )?;
         Ok(first(rows))
+    }
+
+    fn count_signed(&self, person: &Id<Person>, since: Timestamp) -> Result<usize, DbFault> {
+        let rows = self.0.rows(
+            "SELECT count(*) AS n FROM form_answers WHERE person_id = ? AND signed_at > ?",
+            &[person.as_str().into(), at(since)],
+            |row| number(row, "n"),
+        )?;
+        Ok(first(rows).unwrap_or(0))
     }
 
     fn add_answer(&self, row: &AnswerRow) -> Result<(), DbFault> {

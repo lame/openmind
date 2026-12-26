@@ -59,7 +59,7 @@ pub struct AnswerRow {
     pub edition: u32,
     pub person: Id<Person>,
     pub how: SignedHow,
-    /// Sealed for this id. `None` if there are none, or no longer.
+    /// Sealed for this id. `None` if nothing was asked, on paper, or once they are forgotten.
     pub answers: Option<String>,
     pub signed_name: Option<String>,
     pub signed_at: Timestamp,
@@ -79,6 +79,7 @@ pub struct SignedRow {
 pub trait FormRepo {
     /// Those that are not archived, by name.
     fn forms(&self) -> Result<Vec<FormRow>, DbFault>;
+    /// Those that are still offered.
     fn form_services(&self, form: &Id<ClientForm>) -> Result<Vec<Id<Service>>, DbFault>;
     fn latest_edition(&self, form: &Id<ClientForm>) -> Result<Option<EditionRow>, DbFault>;
     fn edition(&self, form: &Id<ClientForm>, edition: u32) -> Result<Option<EditionRow>, DbFault>;
@@ -100,13 +101,20 @@ pub trait FormRepo {
     ) -> Result<(), DbFault>;
     fn archive_form(&self, form: &Id<ClientForm>, now: Timestamp) -> Result<(), DbFault>;
 
-    /// What this person has yet to fill in before what they have booked.
+    /// What this person has yet to fill in before what they have booked. A form that is good for
+    /// a few days is asked only once signing it now covers the visit.
     fn asked_of(&self, person: &Id<Person>, now: Timestamp) -> Result<Vec<AskedRow>, DbFault>;
-    /// Who of a session has yet to fill something in.
-    fn unsigned(&self, session: &Id<Session>) -> Result<BTreeSet<Id<Person>>, DbFault>;
+    /// Who of a session has yet to fill something in. Nobody once it is over.
+    fn unsigned(
+        &self,
+        session: &Id<Session>,
+        now: Timestamp,
+    ) -> Result<BTreeSet<Id<Person>>, DbFault>;
     /// The newest first.
     fn signed_by(&self, person: &Id<Person>, most: u32) -> Result<Vec<SignedRow>, DbFault>;
     fn signed(&self, id: &Id<FormAnswer>) -> Result<Option<SignedRow>, DbFault>;
+    /// How many this person signed after `since`.
+    fn count_signed(&self, person: &Id<Person>, since: Timestamp) -> Result<usize, DbFault>;
     fn add_answer(&self, row: &AnswerRow) -> Result<(), DbFault>;
     /// Whether this person leads a session that this client booked and that ends after `since`.
     fn teaches(

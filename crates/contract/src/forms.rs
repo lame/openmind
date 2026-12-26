@@ -66,11 +66,17 @@ pub enum SignAgain {
     Nobody,
 }
 
-/// Puts the draft before people.
+/// Puts the draft before people. It says once more what the draft says, so whoever agrees to it sees
+/// the text that people will sign.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PublishForm {
     pub form_id: Id<ClientForm>,
+    /// If the draft says something else, nothing is published.
+    pub content: FormBody,
+    #[serde(default)]
+    #[schemars(range(min = 1, max = 3650))]
+    pub valid_days: Option<u16>,
     pub sign_again: SignAgain,
     pub version: u32,
 }
@@ -192,7 +198,7 @@ pub struct GetMyForm {
 pub struct FilledForm {
     pub kind: FormKind,
     pub content: FormBody,
-    /// `None` if it was on paper, or if they are kept no longer.
+    /// `None` if nothing was asked, if it was on paper, or if they are kept no longer.
     pub answers: Option<Answers>,
     /// Questions that were answered, but whoever asks may not see how.
     pub hidden: Vec<String>,

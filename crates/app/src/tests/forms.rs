@@ -55,10 +55,14 @@ impl Asking {
     }
 
     fn publish(&self, sign_again: SignAgain, version: u32) -> Outcome {
+        let draft = self.info().draft;
+        let example = PublishForm::example();
         let publish = PublishForm {
             form_id: self.form.clone(),
             sign_again,
             version,
+            content: draft.clone().map_or(example.content, |one| one.content),
+            valid_days: draft.and_then(|one| one.valid_days),
         };
         self.desk.act(ANA, &publish)
     }
@@ -392,7 +396,7 @@ fn wrong_forms_and_answers_are_refused() {
         ..asking.signs(1)
     };
     let refused = fields(asking.desk.act(EVE, &sign));
-    assert_eq!(refused, ["answers.smokes"]);
+    assert_eq!(refused, ["answers"]);
     let by_desk = asking.desk.act(CY, &CreateForm::example());
     assert_eq!(code(by_desk), Some(ProblemCode::NotAllowed));
     for _ in 0..20 {
@@ -437,4 +441,118 @@ fn answers_are_forgotten_two_years_after_the_last_visit() {
     assert!(!asking.mine(FLO).signed[0].counts);
     asking.desk.at("2029-01-09T00:00:00Z");
     assert_eq!(run(&asking), 0);
+}
+
+#[test]
+fn staff_cannot_make_themselves_a_guardian_to_read_answers() {
+    let asking = Asking::open();
+    let guardian = |guardian| SetGuardian {
+        guardian_id: id(guardian),
+        dependent_id: id(EVE),
+        can_book: true,
+        can_pay: false,
+    };
+    for staff in [CY, BO] {
+        let by_desk = asking.desk.act(CY, &guardian(staff));
+        assert_eq!(code(by_desk), Some(ProblemCode::NotAllowed));
+    }
+    assert!(asking.desk.act(CY, &guardian(FLO)).is_ok());
+    assert!(asking.desk.act(ANA, &guardian(CY)).is_ok());
+}
+
+#[test]
+fn only_the_text_that_was_agreed_to_is_published() {
+    let asking = Asking::open();
+    let mut change = ChangeForm {
+        form_id: asking.form.clone(),
+        version: 3,
+        ..ChangeForm::example()
+    };
+    change.content.copy.get_mut("en").unwrap().text = "Now we may do anything.".to_owned();
+    assert!(asking.desk.act(ANA, &change).is_ok());
+    let publish = PublishForm {
+        form_id: asking.form.clone(),
+        version: 4,
+        ..PublishForm::example()
+    };
+    let other = asking.desk.act(ANA, &publish);
+    assert_eq!(code(other), Some(ProblemCode::ChangedMeanwhile));
+    assert!(asking.publish(SignAgain::Everyone, 4).is_ok());
+}
+
+#[test]
+fn whoever_waits_is_asked_once_they_have_a_place() {
+    let asking = Asking::open();
+    let class = asking.desk.class("2027-01-09", 1);
+    asking.desk.give_pass(FLO, 5);
+    assert!(asking.desk.book(EVE, &class).is_ok());
+    asking.desk.wait(FLO, &class);
+    let asking = Asking { class, ..asking };
+    assert_eq!(asking.missing(), ["Eve"]);
+    assert!(!asking.is_asked(FLO));
+}
+
+#[test]
+fn a_form_good_for_a_day_is_asked_the_day_before() {
+    let mut asking = Asking::open();
+    let mut change = ChangeForm {
+        form_id: asking.form.clone(),
+        version: 3,
+        ..ChangeForm::example()
+    };
+    change.valid_days = Some(1);
+    assert!(asking.desk.act(ANA, &change).is_ok());
+    assert!(asking.publish(SignAgain::Everyone, 4).is_ok());
+    assert!(asking.desk.book(EVE, &asking.class).is_ok());
+    assert!(!asking.is_asked(EVE));
+    asking.desk.at("2027-01-08T09:00:00Z");
+    assert!(asking.is_asked(EVE));
+    asking.sign(EVE, 2);
+    assert!(!asking.is_asked(EVE));
+}
+
+#[test]
+fn a_class_that_is_over_keeps_its_list_as_it_was() {
+    let mut asking = Asking::open();
+    assert!(asking.desk.book(EVE, &asking.class).is_ok());
+    asking.sign(EVE, 1);
+    asking.desk.at("2027-01-10T14:00:00Z");
+    assert!(asking.change("Health", 3).is_ok());
+    assert!(asking.publish(SignAgain::Everyone, 4).is_ok());
+    assert_eq!(asking.missing(), [""; 0]);
+}
+
+#[test]
+fn a_removed_service_does_not_stand_in_the_way() {
+    let asking = Asking::open();
+    let service_ids = vec![asking.desk.classes.service.clone()];
+    let ours = AskedFor::Services { service_ids };
+    assert!(asking.ask_for(ours, 3).is_ok());
+    let studio = &asking.desk.classes.office.studio;
+    studio.script("UPDATE services SET archived_at = 1");
+    let service_ids = Vec::new();
+    let left = AskedFor::Services { service_ids };
+    assert_eq!(asking.info().asked_for, left);
+    assert!(asking.ask_for(left, 4).is_ok());
+}
+
+#[test]
+fn nobody_signs_for_someone_who_left() {
+    let asking = Asking::open();
+    let studio = &asking.desk.classes.office.studio;
+    studio.script("UPDATE people SET state = 'archived' WHERE given_name = 'Eve'");
+    let sign = asking.desk.act(EVE, &asking.signs(1));
+    assert_eq!(code(sign), Some(ProblemCode::NotFound));
+}
+
+#[test]
+fn saying_nothing_is_not_the_same_as_having_been_forgotten() {
+    let asking = Asking::open();
+    let empty = SignForm {
+        answers: Answers::default(),
+        ..asking.signs(1)
+    };
+    let signed: FormSigned = read(asking.desk.act(EVE, &empty));
+    let form: FilledForm = read(asking.opens(ANA, &signed.form_answer_id));
+    assert_eq!(form.answers, Some(Answers::default()));
 }

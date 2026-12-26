@@ -1771,7 +1771,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Publish a form
-         * @description Puts the draft of a form before clients from now on. If its meaning changed, everyone fills it in again before their next visit.
+         * @description Puts the draft of a form before clients from now on. If its meaning changed, everyone fills it in again before their next visit. It takes the text of the draft once more, and is refused if the draft says something else.
          */
         readonly post: operations["publish_form"];
         readonly delete?: never;
@@ -3371,7 +3371,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Let someone look after another
-         * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.
+         * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone. Someone who works here becomes a guardian only through who gives roles.
          */
         readonly post: operations["set_guardian"];
         readonly delete?: never;
@@ -6048,7 +6048,7 @@ export interface components {
         };
         /** @description A form as it was signed. */
         readonly FilledForm: {
-            /** @description `None` if it was on paper, or if they are kept no longer. */
+            /** @description `None` if nothing was asked, if it was on paper, or if they are kept no longer. */
             readonly answers?: components["schemas"]["Answers"] | null;
             /** @description Someone who looks after them signed. */
             readonly by_guardian: boolean;
@@ -7450,10 +7450,20 @@ export interface components {
             readonly session_id: string;
             readonly when: components["schemas"]["When"];
         };
-        /** @description Puts the draft before people. */
+        /**
+         * @description Puts the draft before people. It says once more what the draft says, so whoever agrees to it sees
+         *     the text that people will sign.
+         */
         readonly PublishForm: {
+            /** @description If the draft says something else, nothing is published. */
+            readonly content: components["schemas"]["FormBody"];
             readonly form_id: string;
             readonly sign_again: components["schemas"]["SignAgain"];
+            /**
+             * Format: uint16
+             * @default null
+             */
+            readonly valid_days: number | null;
             /** Format: uint32 */
             readonly version: number;
         };
@@ -12180,8 +12190,30 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "content": {
+                 *         "copy": {
+                 *           "en": {
+                 *             "text": "It helps your instructor to know.",
+                 *             "title": "Before your first visit"
+                 *           }
+                 *         },
+                 *         "questions": [
+                 *           {
+                 *             "ask": {
+                 *               "en": "Is there anything we should be careful with?"
+                 *             },
+                 *             "key": "injuries",
+                 *             "kind": {
+                 *               "type": "text"
+                 *             },
+                 *             "required": false,
+                 *             "sensitive": true
+                 *           }
+                 *         ]
+                 *       },
                  *       "form_id": "frm_00000000010000000000000000",
                  *       "sign_again": "everyone",
+                 *       "valid_days": 365,
                  *       "version": 1
                  *     }
                  */

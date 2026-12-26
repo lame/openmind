@@ -42,16 +42,18 @@ fn payment(row: &BookingRow, paid: PaidWith) -> Payment {
 }
 
 fn line(row: RosterRow, unsigned: &BTreeSet<Id<Person>>) -> RosterLine {
-    let will_come = match row.booking.state {
+    let has_place = match row.booking.state {
         BookingState::Held
         | BookingState::Booked
         | BookingState::Attended
-        | BookingState::Waitlisted
         | BookingState::Offered => true,
-        BookingState::Cancelled | BookingState::LateCancelled | BookingState::NoShow => false,
+        BookingState::Waitlisted
+        | BookingState::Cancelled
+        | BookingState::LateCancelled
+        | BookingState::NoShow => false,
     };
     RosterLine {
-        form_missing: will_come && unsigned.contains(&row.booking.person),
+        form_missing: has_place && unsigned.contains(&row.booking.person),
         payment: payment(&row.booking, row.payment),
         booking_id: row.booking.id,
         person_id: row.booking.person,
@@ -92,7 +94,7 @@ impl Query for GetRoster {
         rows.retain(|row| !is_over(&row.booking, ask.now));
         // The order of the names stays, but for those who wait.
         rows.sort_by_key(|row| row.booking.waitlist_order);
-        let unsigned = repos.forms().unsigned(&place.session.id)?;
+        let unsigned = repos.forms().unsigned(&place.session.id, ask.now)?;
         let items = rows.into_iter().map(|row| line(row, &unsigned));
         Ok(Roster {
             items: items.collect(),

@@ -247,11 +247,16 @@ it('says when someone can be booked and how', async () => {
 it('says what a form asks, in each language', async () => {
   const ask = { en: 'Do you smoke?', es: '¿Fumas?' };
   const question = { key: 'smokes', ask, kind: { type: 'yes_no' }, required: true };
+  const options = [{ en: 'Never' }, { en: 'Often' }];
+  const choice = { key: 'how', ask: { en: 'How?' }, kind: { type: 'one_of', options } };
   const copy = { en: { title: 'Before you come' }, es: { title: 'Antes de venir' } };
   const changes = [
     change('create_form', { kind: 'intake', content: { copy, questions: [question] } }),
     change('set_form_services', { asked_for: { type: 'everything' } }),
-    change('publish_form', { sign_again: 'nobody' }),
+    change('publish_form', {
+      sign_again: 'nobody',
+      content: { copy, questions: [choice, choice] },
+    }),
   ];
   open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes } });
   expect(await region('1. Add a form for clients')).toMatchObject({
@@ -266,7 +271,12 @@ it('says what a form asks, in each language', async () => {
   expect(await region('2. Choose when a form is asked')).toEqual({
     'Is asked before': 'Every visit',
   });
-  expect(await region('3. Publish a form')).toEqual({ 'Who signs it again': 'Nobody' });
+  expect(await region('3. Publish a form')).toMatchObject({
+    'Who signs it again': 'Nobody',
+    'Title (en)': 'Before you come',
+    'Option (1) (2) (en)': 'Often',
+    'Option (2) (1) (en)': 'Never',
+  });
 });
 
 it('has words for every change that can be proposed', () => {

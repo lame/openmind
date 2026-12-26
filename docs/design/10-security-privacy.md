@@ -54,7 +54,7 @@ Each instance has one 256-bit root secret, made at install and held as a Worker 
 A yoga or prenatal studio's notes can say a lot about a person's health. So:
 
 - Notes and answers can be marked sensitive. Then they are left out of search, exports by default, the event log and everything a front-desk role sees.
-- Answers to forms are stored sealed, all of them. The client reads them, and so do staff with `people.sensitive` who also book for clients (owner, admin, manager), and the instructor of something the client has booked, until a day after it. The desk sees the answers that are not sensitive, and that the others were given. Programs and agents can neither read answers nor sign.
+- Answers to forms are stored sealed, all of them. The client reads them, and so do staff with `people.sensitive` who also book for clients (owner, admin, manager), and the instructor of something the client has booked, until a day after it. The desk sees the answers that are not sensitive, and that the others were given. This holds for the whole company, as the list of clients does. Programs and agents can neither read answers nor sign. Someone who works here becomes a guardian only through an owner or admin, because a guardian reads and signs. Still open: the desk can change the email of a client, and so could sign in as them. Later the old address is told of the change.
 - Logs hold ids, codes and times. `Email`, `Phone` and `Secret` print as their type name, and a test sends marked values through every route and searches the logs for them.
 - A private session and a client's home address never appear on a public route, in a message or in a calendar (section 18).
 - Children have no sign-in, no marketing and no public name.

@@ -121,7 +121,7 @@ function read(field: string, value: unknown, reader: Reader, more = ''): Fact[] 
     return made === undefined ? inside(field, value, reader, more) : [[label, made]];
   }
   if (Array.isArray(value) && value.some((one) => isPart(one, reader))) {
-    return value.flatMap((one, at) => read(field, one, reader, ` (${String(at + 1)})`));
+    return value.flatMap((one, at) => read(field, one, reader, `${more} (${String(at + 1)})`));
   }
   const text = Array.isArray(value)
     ? value.map((one) => said(one, field, reader)).join(', ')

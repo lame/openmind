@@ -118,17 +118,28 @@ fn current(
     Ok((row.kind, edition.ok_or(ProblemCode::NotFound)?))
 }
 
+fn check_active(person: &Id<Person>, repos: &dyn Repos) -> Result<(), Stop> {
+    if known(person, repos)?.presence == Presence::Active {
+        Ok(())
+    } else {
+        Err(ProblemCode::NotFound.into())
+    }
+}
+
 /// Nobody has a reason to fill in forms all day.
 fn check_pace(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    let rows = repos.forms().signed_by(person, MOST_SIGNED)?.into_iter();
-    let today = rows.filter(|row| ask.now.duration_since(row.answer.signed_at) < DAY);
-    if today.count() >= MOST_A_DAY {
+    let since = ask.now.checked_sub(DAY).unwrap_or(ask.now);
+    if repos.forms().count_signed(person, since)? >= MOST_A_DAY {
         return Err(too_many(DAY));
     }
     Ok(())
 }
 
 fn check_answers(body: &FormBody, answers: &Answers) -> Result<(), Refusal> {
+    // Not said which, because an answer may stand where the key belongs.
+    if !body.asks_all(answers) {
+        return Err(Refusal::wrong("answers"));
+    }
     let wrong = body.check(answers).into_iter().map(|(key, wrong)| {
         let code = match wrong {
             WrongAnswer::Missing => FieldCode::Missing,
@@ -144,12 +155,14 @@ fn check_answers(body: &FormBody, answers: &Answers) -> Result<(), Refusal> {
     Err(Refusal::fields(&fields.collect::<Vec<_>>()))
 }
 
+/// Also if all of it was left empty, which is not the same as nothing being asked.
 fn sealed(
     answers: &Answers,
+    body: &FormBody,
     id: &Id<FormAnswer>,
     ask: &Ask<'_>,
 ) -> Result<Option<String>, DbFault> {
-    if answers.0.is_empty() {
+    if body.questions.is_empty() {
         return Ok(None);
     }
     let plain = serde_json::to_string(answers).map_err(|_| DbFault::TooLarge)?;
@@ -217,7 +230,9 @@ impl Command for SignForm {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FormSigned, Stop> {
         let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
         let (kind, edition) = current(&self.form_id, self.edition, repos)?;
-        check_answers(&edition.body, &self.answers)?;
+        check_active(&person, repos)?;
+        let answers = self.answers.tidied();
+        check_answers(&edition.body, &answers)?;
         let mut form = Form::default();
         let name = form.maybe_text("signed_name", &self.signed_name, LONGEST_NAME);
         if kind == FormKind::Waiver {
@@ -227,7 +242,7 @@ impl Command for SignForm {
         check_pace(&person, repos, ask)?;
         let id = ask.new_id()?;
         let row = AnswerRow {
-            answers: sealed(&self.answers, &id, ask)?,
+            answers: sealed(&answers, &edition.body, &id, ask)?,
             id,
             form: edition.form,
             edition: edition.edition,
@@ -425,16 +440,13 @@ impl Command for NotePaperForm {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FormSigned, Stop> {
         setting(&self.studio_id, repos, ask)?;
-        let person = known(&self.person_id, repos)?;
-        if person.presence != Presence::Active {
-            return Err(ProblemCode::NotFound.into());
-        }
+        check_active(&self.person_id, repos)?;
         let (_, edition) = current(&self.form_id, self.edition, repos)?;
         let row = AnswerRow {
             id: ask.new_id()?,
             form: edition.form,
             edition: edition.edition,
-            person: person.id,
+            person: self.person_id.clone(),
             how: SignedHow::OnPaper(ask.person()?.clone()),
             answers: None,
             signed_name: None,

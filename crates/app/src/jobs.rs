@@ -166,7 +166,7 @@ fn forget_answers(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault
         .forms()
         .forget_answers(before, ask.now, ANSWERS_AT_ONCE)?;
     let more = forgotten >= u64::from(ANSWERS_AT_ONCE);
-    Ok(after(ask.now, if more { PAUSE } else { QUARTER }))
+    Ok(after(ask.now, if more { PAUSE } else { DAY }))
 }
 
 /// One minute, two, four and so on.

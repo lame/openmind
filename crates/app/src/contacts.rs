@@ -159,7 +159,7 @@ impl Command for SetGuardian {
         name: "set_guardian",
         path: "/api/v1/people/guardians/set",
         title: "Let someone look after another",
-        description: "Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.",
+        description: "Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone. Someone who works here becomes a guardian only through who gives roles.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditPeople),
     };
@@ -183,6 +183,9 @@ impl Command for SetGuardian {
         let guardian = known(&self.guardian_id, repos)?;
         let dependent = known(&self.dependent_id, repos)?.id;
         check_reach(&dependent, repos, ask)?;
+        // Whoever looks after someone reads what they said in forms, and signs for them. So the
+        // desk does not make itself or a colleague a guardian.
+        check_reach(&guardian.id, repos, ask)?;
         // Nobody looks after themselves, not even by way of the other.
         let mut own = directory.guardians(&guardian.id)?.into_iter();
         if guardian.id == dependent || own.any(|row| row.guardian == dependent) {
