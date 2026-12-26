@@ -11,23 +11,22 @@ use openmind_contract::services::{
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Service};
-use openmind_core::locale::Locale;
 use openmind_core::service::{Delivery, ServiceKind};
 use openmind_core::slug::Slug;
+use openmind_ports::repos::schedule::UsedBy;
 use openmind_ports::repos::services::ServiceRow;
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
-use crate::form::{Form, LONGEST_NAME};
+use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME, LONGEST_SUMMARY};
 use crate::places::MOST_PLACES;
+use crate::plan::check_unused;
 
-const LONGEST_SUMMARY: usize = 300;
-const LONGEST_DESCRIPTION: usize = 5000;
-const SHORTEST_MINUTES: u32 = 5;
+pub const SHORTEST_MINUTES: u32 = 5;
 /// A whole day.
-const LONGEST_MINUTES: u32 = 1440;
+pub const LONGEST_MINUTES: u32 = 1440;
 
 fn runs_offer() -> Need {
     Need::Can(Permission::OfferEdit, Scope::Company)
@@ -76,26 +75,14 @@ impl Query for ListServices {
 
 /// What is said in one language.
 fn read_copy(form: &mut Form, copy: &ServiceCopy) -> ServiceCopy {
-    // Lines are part of a description, and nowhere else.
-    let lines: Vec<_> = copy.description.lines().map(str::trim_end).collect();
-    let lines = lines.iter();
-    let fits = lines.clone().all(|line| !line.contains(char::is_control));
-    form.check("copy.description", fits);
-    let words = lines.copied().collect::<Vec<_>>().join("\n");
-    let words = words.trim().to_owned();
-    form.check(
-        "copy.description",
-        words.chars().count() <= LONGEST_DESCRIPTION,
-    );
     ServiceCopy {
         name: form.text("copy.name", &copy.name, LONGEST_NAME),
         summary: form.maybe_text("copy.summary", &copy.summary, LONGEST_SUMMARY),
-        description: words,
+        description: form.lines("copy.description", &copy.description, LONGEST_DESCRIPTION),
     }
 }
 
-/// The service `row` as it was described. It must have the company's own language, because that is
-/// shown to whoever reads none of the others.
+/// The service `row` as it was described.
 fn described(
     copy: &BTreeMap<String, ServiceCopy>,
     row: ServiceRow,
@@ -103,11 +90,7 @@ fn described(
 ) -> Result<ServiceRow, Stop> {
     let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
     let mut form = Form::default();
-    form.check("copy", copy.contains_key(company.default_locale.as_str()));
-    form.check(
-        "copy",
-        copy.keys().all(|name| name.parse::<Locale>().is_ok()),
-    );
+    form.languages("copy", copy, &company.default_locale);
     form.check(
         "minutes",
         (SHORTEST_MINUTES..=LONGEST_MINUTES).contains(&row.minutes),
@@ -263,6 +246,7 @@ impl Command for ArchiveService {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let id = service(&self.service_id, repos)?.id;
+        check_unused(UsedBy::Service(&id), repos, ask)?;
         repos.services().archive(&id, ask.now)?;
         note(id, repos, ask)
     }

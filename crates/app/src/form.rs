@@ -1,14 +1,18 @@
 //! Reads what a person typed, and gathers every wrong field, so a form can show them together.
 
+use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use jiff::SignedDuration;
 use openmind_contract::problem::{FieldCode, Param, ProblemCode};
+use openmind_core::locale::Locale;
 
 use crate::action::{Refusal, Stop};
 
 /// Of a company, a studio, a room or a class.
 pub const LONGEST_NAME: usize = 80;
+pub const LONGEST_SUMMARY: usize = 300;
+pub const LONGEST_DESCRIPTION: usize = 5000;
 
 /// Try again later, `within` at the longest.
 pub fn too_many(within: SignedDuration) -> Stop {
@@ -70,6 +74,14 @@ impl Form {
         let text = typed.map(str::trim).filter(|text| !text.is_empty())?;
         self.check(field, is_web_address(text));
         Some(text.to_owned())
+    }
+
+    /// What is said in several languages. It must have the company's own, because that is shown to
+    /// whoever reads none of the others.
+    pub fn languages<T>(&mut self, field: &'static str, said: &BTreeMap<String, T>, own: &Locale) {
+        self.check(field, said.contains_key(own.as_str()));
+        let mut names = said.keys();
+        self.check(field, names.all(|name| name.parse::<Locale>().is_ok()));
     }
 
     /// Something with a form of its own, such as an address or a language. After

@@ -8,6 +8,7 @@ use jiff::Timestamp;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::effects::{self, Outside};
+use openmind_app::jobs;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::sign_in::{Caller, caller};
 use openmind_contract::problem::ProblemCode;
@@ -87,11 +88,16 @@ impl DurableObject for CompanyStore {
         let (Ok(store), Some(secrets)) = (&self.store, &self.secrets) else {
             return self.wake_in(TRY_AGAIN).await;
         };
+        // Jobs first, because what they wish for can then go out at once.
+        let later = jobs::run_due(store, &ask(&Caller::JOB, WorkerClock.now(), "", secrets));
         let next = effects::run_due(self.outside(store, secrets)).await;
-        if let Err(fault) = &next {
-            worker::console_error!("effects: {fault}");
+        for (part, went) in [("jobs", &later), ("effects", &next)] {
+            if let Err(fault) = went {
+                worker::console_error!("{part}: {fault}");
+            }
         }
-        self.wake_at(next).await
+        self.wake_at(later.and_then(|later| Ok(next?.min(later))))
+            .await
     }
 }
 
