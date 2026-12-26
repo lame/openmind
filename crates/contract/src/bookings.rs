@@ -5,18 +5,20 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::booking::policy::{
-    BookingPolicy, LateRule, MissedRule, WaitlistRule, WithoutPass,
+    BookingPolicy, FeeFor, LateRule, MissedRule, WaitlistRule, WithoutPass,
 };
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{
     AppointmentOption, Booking, ClientPlace, Id, Merchant, Pass, Person, Product, Service, Session,
     StandingTime, Studio,
 };
+use openmind_core::money::Cents;
 use openmind_core::pass::{PassProblem, PassState};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::problem::ProblemCode;
+use crate::saved_cards::SavedCard;
 use crate::schedule::When;
 
 /// Books a place, or takes one that was offered. Doing it twice books it once.
@@ -36,6 +38,42 @@ pub struct BookSession {
     /// Wait in line if it is full.
     #[serde(default)]
     pub wait: bool,
+    /// What they agreed to have charged to their card. Counts only on our own pages.
+    #[serde(default)]
+    pub agrees_to_fees: Option<AgreedFees>,
+}
+
+/// The fees that stood beside the button when the person said yes to them, with their tax. Their
+/// saved card is never charged more than this by itself. Without a yes, a fee is a bill.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AgreedFees {
+    #[serde(default)]
+    pub late_cancel: Option<Cents>,
+    #[serde(default)]
+    pub no_show: Option<Cents>,
+}
+
+/// What a late cancel or a missed visit costs in this studio, before someone books.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetFeeTerms {
+    pub studio_id: Id<Studio>,
+    /// Someone the caller looks after. Without it, the caller.
+    #[serde(default)]
+    pub person_id: Option<Id<Person>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FeeTerms {
+    /// With its tax. Nothing if there is no such fee.
+    pub late_cancel: Option<Cents>,
+    pub no_show: Option<Cents>,
+    pub fee_for: FeeFor,
+    pub currency: String,
+    /// The card of the caller that a fee can be charged to, if they agree. Nothing if they have
+    /// none, or if someone else pays for this person.
+    pub card: Option<SavedCard>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -140,6 +178,9 @@ pub struct BookingCancelled {
     pub state: BookingState,
     /// The visit was given back to the pass it came from.
     pub visit_returned: bool,
+    /// What they will be asked to pay for it, before tax that is added, unless the desk lets it
+    /// pass.
+    pub fee: Option<Cents>,
 }
 
 /// What the caller, or someone they look after, has booked.
@@ -360,6 +401,8 @@ pub struct GetBookingRules {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct BookingRules {
     pub rules: RuleSet,
+    /// Of the fees.
+    pub currency: String,
     /// To send with the next change.
     pub version: u32,
 }
@@ -385,6 +428,13 @@ pub struct RuleSet {
     pub cancel_minutes: u32,
     pub late_cancel: LateRule,
     pub no_show: MissedRule,
+    /// Where `late_cancel` is `fee`: how much, before tax that is added.
+    #[serde(default)]
+    pub late_fee: Cents,
+    #[serde(default)]
+    pub no_show_fee: Cents,
+    #[serde(default = "usual_fee_for")]
+    pub fee_for: FeeFor,
     pub waitlist: WaitlistRule,
     /// How many can wait for one session.
     pub waitlist_most: u16,
@@ -401,6 +451,10 @@ pub struct RuleSet {
     pub remind_hours: u16,
 }
 
+fn usual_fee_for() -> FeeFor {
+    BookingPolicy::default().fee_for
+}
+
 fn usual_reminder() -> u16 {
     BookingPolicy::default().remind_hours
 }
@@ -415,6 +469,9 @@ macro_rules! same_rules {
                     cancel_minutes: rules.cancel_minutes,
                     late_cancel: rules.late_cancel,
                     no_show: rules.no_show,
+                    late_fee: rules.late_fee,
+                    no_show_fee: rules.no_show_fee,
+                    fee_for: rules.fee_for,
                     waitlist: rules.waitlist,
                     waitlist_most: rules.waitlist_most,
                     offer_minutes: rules.offer_minutes,

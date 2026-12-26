@@ -8,6 +8,7 @@ import { useLanguage, useMessages } from '../i18n/context.ts';
 import { explain } from '../i18n/explain.ts';
 import { ActForm } from './act.tsx';
 import { useOffer } from './company.ts';
+import { type ReadYes, WithFees } from './fees.tsx';
 import { SelectField } from './form.tsx';
 import { type Entry, Known } from './known.tsx';
 import { Shown } from './shown.tsx';
@@ -181,8 +182,27 @@ function WithPass({ options, ...about }: About & { options: Options }) {
   );
 }
 
+type PlaceFacts = About & {
+  options: Options;
+  submit: string;
+  waits?: boolean;
+  children?: ReactNode;
+};
+
 /** The one button, and what it costs to change one's mind. */
-function Place({
+function Place(facts: PlaceFacts) {
+  const { studioId, person, options } = facts;
+  const hasNoLimit = options.passes.some(
+    ({ pass, problem }) => problem == null && pass.left == null,
+  );
+  return (
+    <WithFees studioId={studioId} person={person} hasNoLimit={hasNoLimit}>
+      {(fees, readYes) => <PlaceForm {...facts} fees={fees} readYes={readYes} />}
+    </WithFees>
+  );
+}
+
+function PlaceForm({
   session,
   person,
   attendance,
@@ -190,8 +210,10 @@ function Place({
   options,
   submit,
   waits = false,
+  fees,
+  readYes,
   children,
-}: About & { options: Options; submit: string; waits?: boolean; children?: ReactNode }) {
+}: PlaceFacts & { fees: ReactNode; readYes: ReadYes }) {
   const texts = useMessages().bookingPage;
   const language = useLanguage();
   const read = (typed: Typed) => ({
@@ -200,6 +222,7 @@ function Place({
     attendance,
     pass_id: typed.maybe('pass_id'),
     wait: waits,
+    agrees_to_fees: readYes(typed),
   });
   const { now } = usePlatform();
   const isFree = now() <= new Date(options.cancel_until);
@@ -211,6 +234,7 @@ function Place({
         {isFree ? texts.cancelUntil(until) : texts.neverFree}{' '}
         {options.late_cancel_costs_visit && (isFree ? texts.lateCosts : texts.costsNow)}
       </Note>
+      {fees}
     </ActForm>
   );
 }

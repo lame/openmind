@@ -4,6 +4,7 @@ use jiff::{SignedDuration, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::money::Cents;
 use crate::telling::EARLIEST_REMINDER_HOURS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -23,7 +24,30 @@ pub enum LateRule {
     /// The visit is used up.
     KeepUse,
     GiveBack,
+    /// They pay a fee, and keep the visit.
+    Fee,
 }
+
+/// Who pays a fee.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FeeFor {
+    Everyone,
+    /// Only those whose pass has no limit, because a visit less costs them nothing. The others lose
+    /// the visit.
+    NoLimit,
+}
+
+/// What a fee is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FeeReason {
+    LateCancel,
+    NoShow,
+}
+
+/// The largest fee, so that a slip of the hand costs nobody thousands.
+const MOST_FEE_CENTS: i64 = 50_000;
 
 /// When someone does not come.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -33,6 +57,8 @@ pub enum MissedRule {
     KeepUse,
     /// They are marked as a no-show, and get the visit back.
     GiveBack,
+    /// They are marked as a no-show, pay a fee, and get the visit back.
+    Fee,
     /// Nobody is marked. For studios that do not check people in: whoever booked counts as there.
     DoNotMark,
 }
@@ -60,6 +86,10 @@ pub struct BookingPolicy {
     pub cancel_minutes: u32,
     pub late_cancel: LateRule,
     pub no_show: MissedRule,
+    /// Before tax that is added. It counts only where the rule is a fee, and so does the next one.
+    pub late_fee: Cents,
+    pub no_show_fee: Cents,
+    pub fee_for: FeeFor,
     pub waitlist: WaitlistRule,
     /// How many can wait for one session.
     pub waitlist_most: u16,
@@ -83,6 +113,9 @@ impl Default for BookingPolicy {
             cancel_minutes: 12 * 60,
             late_cancel: LateRule::KeepUse,
             no_show: MissedRule::KeepUse,
+            late_fee: Cents::ZERO,
+            no_show_fee: Cents::ZERO,
+            fee_for: FeeFor::NoLimit,
             waitlist: WaitlistRule::BookThem,
             waitlist_most: 20,
             offer_minutes: 60,
@@ -118,7 +151,40 @@ impl BookingPolicy {
         let wrong = limits
             .into_iter()
             .find(|(_, number, least, most)| !(least..=most).contains(&number));
-        wrong.map(|(field, ..)| field)
+        wrong.map(|(field, ..)| field).or_else(|| self.wrong_fee())
+    }
+
+    fn wrong_fee(&self) -> Option<&'static str> {
+        let fees = [
+            ("late_fee", self.late_fee, self.late_cancel == LateRule::Fee),
+            (
+                "no_show_fee",
+                self.no_show_fee,
+                self.no_show == MissedRule::Fee,
+            ),
+        ];
+        let is_wrong = |(_, fee, is_asked): &(&str, Cents, bool)| {
+            !(i64::from(*is_asked)..=MOST_FEE_CENTS).contains(&fee.get())
+        };
+        fees.into_iter().find(is_wrong).map(|(field, ..)| field)
+    }
+
+    /// For anyone. With a fee for passes without a limit, others lose the visit.
+    pub fn late_cancel_costs_visit(&self) -> bool {
+        match self.late_cancel {
+            LateRule::KeepUse => true,
+            LateRule::GiveBack => false,
+            LateRule::Fee => self.fee_for == FeeFor::NoLimit,
+        }
+    }
+
+    /// The fee, if the rule is one.
+    pub fn fee(&self, reason: FeeReason) -> Option<Cents> {
+        let (is_asked, fee) = match reason {
+            FeeReason::LateCancel => (self.late_cancel == LateRule::Fee, self.late_fee),
+            FeeReason::NoShow => (self.no_show == MissedRule::Fee, self.no_show_fee),
+        };
+        is_asked.then_some(fee)
     }
 
     pub fn opens_at(&self, starts_at: Timestamp) -> Timestamp {

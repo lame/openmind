@@ -35,6 +35,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use crate::action::{Ask, Refusal, Stop};
 use crate::card_accounts::takes_cards;
 use crate::deposits::{ask_for, deposit_of};
+use crate::fees::no_fee;
 use crate::passes;
 use crate::places::kept;
 use crate::run::require;
@@ -303,23 +304,29 @@ fn late_use(
     person: &Id<Person>,
     repos: &dyn Repos,
 ) -> Result<Option<LateUse>, DbFault> {
-    let session = &place.session;
-    let rows = match &session.private {
-        None => repos.bookings().late(&session.id, Some(person))?,
-        // Its session went with the booking, so the same time is another session now.
-        Some(private) => {
-            let starts_at = session.slot.starts_at;
-            repos
-                .bookings()
-                .late_at(&private.option, starts_at, person)?
-        }
-    };
-    for row in rows {
+    for row in late_ones(place, person, repos)? {
         if let Some(held) = repos.passes().used_by(&row.id)? {
             return Ok(Some((row.id, held)));
         }
     }
     Ok(None)
+}
+
+/// What they cancelled late of this session.
+fn late_ones(
+    place: &Place,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+) -> Result<Vec<BookingRow>, DbFault> {
+    let session = &place.session;
+    match &session.private {
+        None => repos.bookings().late(&session.id, Some(person)),
+        // Its session went with the booking, so the same time is another session now.
+        Some(private) => {
+            let starts_at = session.slot.starts_at;
+            repos.bookings().late_at(&private.option, starts_at, person)
+        }
+    }
 }
 
 pub fn with_use_back(pass: &PassFacts, held: &HeldUse) -> Result<PassFacts, DbFault> {
@@ -343,9 +350,12 @@ pub fn late_goes_back(
     person: &Id<Person>,
     repos: &dyn Repos,
     ask: &Ask<'_>,
-) -> Result<(), DbFault> {
+) -> Result<(), Stop> {
     if let Some((late, _)) = late_use(place, person, repos)? {
         passes::give_back(&late, repos, ask)?;
+    }
+    for late in late_ones(place, person, repos)? {
+        no_fee(&late.id, repos, ask)?;
     }
     Ok(())
 }

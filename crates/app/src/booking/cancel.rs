@@ -15,11 +15,12 @@ use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::schedule::{SessionRow, Staging};
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use super::{Over, Place, end, is_over, later, step, waitlist, works_the_desk};
+use super::{Over, Place, is_over, later, step, waitlist, works_the_desk};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::bills::bill;
 use crate::deposits::or_kept;
 use crate::family::on_behalf_of;
+use crate::fees::{Cost, end_with_fee, no_fee};
 use crate::passes;
 use crate::places::kept;
 use crate::telling;
@@ -37,8 +38,7 @@ pub fn cancel(
         CannotCancel::NotBooked => ProblemCode::NotOpen,
     })?;
     let ended = or_kept(ended, &row.id, place, repos)?;
-    let is_kept = ended.uses == Uses::Keep;
-    if is_kept {
+    if ended.uses == Uses::Keep {
         if by == CancelledBy::Client && ask.is_from_elsewhere() {
             // A script on the website could do it, and nobody could undo it.
             return Err(ask.on_our_pages("/bookings"));
@@ -48,7 +48,8 @@ pub fn cancel(
     let waited = row.state != BookingState::Booked;
     // Whoever gives the place up does not want it back with a payment that still comes.
     repos.bookings().untie(&row.id)?;
-    let Over { row, returned } = end(row, ended, repos, ask)?;
+    let Cost { over, is_kept, fee } = end_with_fee(row, ended, place, repos, ask)?;
+    let Over { row, returned } = over;
     if waited && by != CancelledBy::Client {
         // They still count on the place that they wait for, or that is kept for them.
         telling::of_booking(&row, BookingNews::Cancelled, repos, ask)?;
@@ -68,6 +69,7 @@ pub fn cancel(
     Ok(BookingCancelled {
         state: row.state,
         visit_returned: returned,
+        fee,
     })
 }
 
@@ -134,6 +136,7 @@ impl Command for CancelBooking {
             return Ok(BookingCancelled {
                 state: BookingState::Cancelled,
                 visit_returned: false,
+                fee: None,
             });
         }
         let place = Place::read(&row.session, repos)?;
@@ -199,6 +202,7 @@ pub fn session_cancelled(
         ended.push(step(row, BookingEvent::SessionCancelled, None, repos, ask)?.id);
     }
     for booking in &ended {
+        no_fee(booking, repos, ask)?;
         let Some(held) = passes::give_back(booking, repos, ask)? else {
             continue;
         };

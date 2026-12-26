@@ -25,6 +25,7 @@ pub mod discounts;
 mod due;
 pub mod effects;
 mod family;
+mod fees;
 pub mod flags;
 mod form;
 mod forms;

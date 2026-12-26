@@ -1,3 +1,4 @@
+import { LateFee } from '../../parts/fees.tsx';
 import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
@@ -138,7 +139,14 @@ function Coming({ visit, person }: { visit: Visit; person: string }) {
             {state === 'offered' && (
               <ActButton
                 path="/api/v1/bookings/create"
-                input={{ session_id, person_id: person, attendance, pass_id: null, wait: false }}
+                input={{
+                  session_id,
+                  person_id: person,
+                  attendance,
+                  pass_id: null,
+                  wait: false,
+                  agrees_to_fees: null,
+                }}
               >
                 {texts.takePlace}
               </ActButton>
@@ -158,7 +166,9 @@ function Coming({ visit, person }: { visit: Visit; person: string }) {
             )}
             {visit.can_move && <MoveIt visit={visit} />}
             {/* Someone who is checked in already has nothing to cancel. */}
-            {state !== 'attended' && state !== 'no_show' && <Cancel visit={visit} />}
+            {state !== 'attended' && state !== 'no_show' && (
+              <Cancel visit={visit} person={person} />
+            )}
           </>
         )
       }
@@ -190,7 +200,7 @@ function PayFor({ visit, person }: { visit: Visit; person: string }) {
   );
 }
 
-function Cancel({ visit }: { visit: Visit }) {
+function Cancel({ visit, person }: { visit: Visit; person: string }) {
   const messages = useMessages();
   const texts = messages.bookingPage;
   const nameOf = useOptionNames();
@@ -221,6 +231,7 @@ function Cancel({ visit }: { visit: Visit }) {
                 : texts.lateNow}
             </p>
           )}
+          {state === 'booked' && !isFree && <LateFee studioId={visit.studio_id} person={person} />}
         </ActForm>
       )}
     </OpenForm>

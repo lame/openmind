@@ -5,7 +5,7 @@ use jiff::civil::Date;
 use openmind_contract::bookings::{BookingOptions, GetBookingOptions, Outlook, PassChoice};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
-use openmind_core::booking::policy::{LateRule, WaitlistRule};
+use openmind_core::booking::policy::WaitlistRule;
 use openmind_core::booking::{
     AskedBy, BookingAsk, BookingFacts, BookingPlan, BookingRefusal, BookingState, CanWait, IfFull,
     PayWish, PayWith, decide_booking,
@@ -145,7 +145,7 @@ impl Query for GetBookingOptions {
             pass_id: found.pass,
             passes: choices(&facts, &person, repos, earliest_today(repos, ask.now)?)?,
             cancel_until: policy.cancel_until(place.session.slot.starts_at),
-            late_cancel_costs_visit: policy.late_cancel == LateRule::KeepUse,
+            late_cancel_costs_visit: policy.late_cancel_costs_visit(),
             waitlist_books: policy.waitlist == WaitlistRule::BookThem,
             offers: if found.outlook == Outlook::PayNow || state == Some(BookingState::Held) {
                 offers(&place, &person, repos, ask)?

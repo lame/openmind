@@ -476,7 +476,8 @@ pub fn decide_cancel(
         Ended {
             event: BookingEvent::CancelledLate,
             uses: match policy.late_cancel {
-                LateRule::KeepUse => Uses::Keep,
+                // Whoever pays the fee gets the visit back. That depends on the pass.
+                LateRule::KeepUse | LateRule::Fee => Uses::Keep,
                 LateRule::GiveBack => Uses::GiveBack,
             },
         }
@@ -540,7 +541,7 @@ pub fn missed(state: BookingState, policy: &BookingPolicy) -> Option<Ended> {
         uses,
     };
     match (state, policy.no_show) {
-        (BookingState::Booked, MissedRule::KeepUse) => Some(not_seen(Uses::Keep)),
+        (BookingState::Booked, MissedRule::KeepUse | MissedRule::Fee) => Some(not_seen(Uses::Keep)),
         (BookingState::Booked, MissedRule::GiveBack) => Some(not_seen(Uses::GiveBack)),
         (BookingState::Held | BookingState::Waitlisted | BookingState::Offered, _) => Some(Ended {
             event: BookingEvent::RanOut,

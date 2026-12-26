@@ -14,7 +14,7 @@ use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::orders::{BookingPart, OrderRow, SoldThrough};
 
 use crate::action::{Ask, Stop};
-use crate::bills::{Due, let_go, make, price_of};
+use crate::bills::{Due, is_open_bill, let_go, make, price_of};
 use crate::booking::Place;
 use crate::due::is_for_a_booking;
 use crate::sales::refund::all_back;
@@ -60,11 +60,7 @@ pub fn was_asked(booking: &Id<Booking>, repos: &dyn Repos) -> Result<bool, DbFau
     Ok(!parts(booking, BookingPart::Deposit, repos)?.is_empty())
 }
 
-fn is_owed(order: &OrderRow) -> bool {
-    order.through == SoldThrough::Billing && order.state == OrderState::AwaitingPayment
-}
-
-fn has_money(order: &OrderRow) -> bool {
+pub fn has_money(order: &OrderRow) -> bool {
     matches!(order.state, OrderState::Paid | OrderState::PartRefunded)
 }
 
@@ -122,7 +118,7 @@ pub fn ask_for_the_rest(
         tell_at: once_settled(place, ask),
         days: 0,
     };
-    if is_owed(&deposit) {
+    if is_open_bill(&deposit) {
         let_go(deposit, repos, ask)?;
         let whole = due(BookingPart::Whole, price, Fulfilment::Pass);
         return make(row, place, &whole, repos, ask);
@@ -138,7 +134,7 @@ pub fn ask_for_the_rest(
 /// The rest is not owed any more. What was paid of it stays until staff pay it back.
 fn no_rest(booking: &Id<Booking>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let rest = parts(booking, BookingPart::Rest, repos)?.into_iter();
-    for order in rest.filter(is_owed) {
+    for order in rest.filter(is_open_bill) {
         let id = order.id.clone();
         let_go(order, repos, ask)?;
         // It is asked for again if they are checked in again.
@@ -158,7 +154,7 @@ pub fn not_there(
     let before = parts(&row.id, BookingPart::Deposit, repos)?;
     // There is at most one of each part.
     let mut whole = parts(&row.id, BookingPart::Whole, repos)?.into_iter();
-    let whole = whole.find(is_owed);
+    let whole = whole.find(is_open_bill);
     let (false, Some(whole)) = (before.is_empty(), whole) else {
         return Ok(());
     };

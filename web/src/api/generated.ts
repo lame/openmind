@@ -1160,6 +1160,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/bookings/fees": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What a late cancel costs
+         * @description The fees of a studio for a late cancel and a missed visit, with their tax, and the card of the caller that they can be charged to if the caller agrees when booking.
+         */
+        readonly get: operations["get_fee_terms"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/bookings/options": {
         readonly parameters: {
             readonly query?: never;
@@ -1871,7 +1891,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Let go of a bill
-         * @description Nobody has to pay for this private session any more. It is no income. A bill of a membership is let go with `waive_period`.
+         * @description Nobody has to pay for this private session, or this fee, any more. It is no income. A bill of a membership is let go with `waive_period`.
          */
         readonly post: operations["let_bill_go"];
         readonly delete?: never;
@@ -4149,7 +4169,7 @@ export interface paths {
         };
         /**
          * My open bills
-         * @description What the caller still has to pay for private sessions, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
+         * @description What the caller still has to pay for private sessions and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
          */
         readonly get: operations["list_my_bills"];
         readonly put?: never;
@@ -7753,6 +7773,22 @@ export interface components {
             /** @description Where to send the person now. It holds a code that works once. */
             readonly address: string;
         };
+        /**
+         * @description The fees that stood beside the button when the person said yes to them, with their tax. Their
+         *     saved card is never charged more than this by itself. Without a yes, a fee is a bill.
+         */
+        readonly AgreedFees: {
+            /**
+             * @description Whole cents: 1999 is 19.99
+             * @default null
+             */
+            readonly late_cancel: number | null;
+            /**
+             * @description Whole cents: 1999 is 19.99
+             * @default null
+             */
+            readonly no_show: number | null;
+        };
         /** @description The person says yes. */
         readonly AllowAgent: {
             readonly asked: components["schemas"]["GetAccessAsked"];
@@ -8108,6 +8144,11 @@ export interface components {
         };
         /** @description Books a free time. The session and its place are made together, or not at all. */
         readonly BookAppointment: {
+            /**
+             * @description What they agreed to have charged to their card. Counts only on our own pages.
+             * @default null
+             */
+            readonly agrees_to_fees: components["schemas"]["AgreedFees"] | null;
             readonly appointment_option_id: string;
             /**
              * @description Where, if the option is held at the client's place. One of the client's own places.
@@ -8176,6 +8217,11 @@ export interface components {
             readonly when_full: components["schemas"]["WhenFull"];
         };
         readonly BookingCancelled: {
+            /**
+             * @description What they will be asked to pay for it, before tax that is added, unless the desk lets it
+             *     pass.
+             */
+            readonly fee?: number | null;
             readonly state: components["schemas"]["BookingState"];
             /** @description The visit was given back to the pass it came from. */
             readonly visit_returned: boolean;
@@ -8213,6 +8259,8 @@ export interface components {
             readonly waitlist_books: boolean;
         };
         readonly BookingRules: {
+            /** @description Of the fees. */
+            readonly currency: string;
             readonly rules: components["schemas"]["RuleSet"];
             /**
              * Format: uint32
@@ -8242,6 +8290,11 @@ export interface components {
         };
         /** @description Books a place, or takes one that was offered. Doing it twice books it once. */
         readonly BookSession: {
+            /**
+             * @description What they agreed to have charged to their card. Counts only on our own pages.
+             * @default null
+             */
+            readonly agrees_to_fees: components["schemas"]["AgreedFees"] | null;
             /**
              * @description Without it, in the room if there is one.
              * @default null
@@ -10005,6 +10058,21 @@ export interface components {
             readonly link?: string | null;
             readonly network: components["schemas"]["Network"];
         };
+        /** @description Who pays a fee. */
+        readonly FeeFor: "everyone" | "no_limit";
+        readonly FeeTerms: {
+            /**
+             * @description The card of the caller that a fee can be charged to, if they agree. Nothing if they have
+             *     none, or if someone else pays for this person.
+             */
+            readonly card?: components["schemas"]["SavedCard"] | null;
+            readonly currency: string;
+            readonly fee_for: components["schemas"]["FeeFor"];
+            /** @description With its tax. Nothing if there is no such fee. */
+            readonly late_cancel?: number | null;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly no_show?: number | null;
+        };
         readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known" | "taken" | "shared_address";
         readonly FieldProblem: {
             readonly code: components["schemas"]["FieldCode"];
@@ -10748,7 +10816,7 @@ export interface components {
             readonly type: "forever";
         };
         /** @description After a late cancel. */
-        readonly LateRule: "give_back" | "keep_use";
+        readonly LateRule: "give_back" | "keep_use" | "fee";
         /** @description Gives up the order, so that its form takes no money any more. */
         readonly LeaveCheckout: {
             readonly order_id: string;
@@ -11001,7 +11069,7 @@ export interface components {
             readonly part: components["schemas"]["CheckedPart"];
         };
         /** @description When someone does not come. */
-        readonly MissedRule: "keep_use" | "give_back" | "do_not_mark";
+        readonly MissedRule: "keep_use" | "give_back" | "fee" | "do_not_mark";
         readonly MissingForm: {
             readonly before: string;
             /** Format: uint32 */
@@ -12754,8 +12822,20 @@ export interface components {
              * @description Days added to a pass that ends within a week, when the studio cancels a session.
              */
             readonly extra_days: number;
+            /** @default no_limit */
+            readonly fee_for: components["schemas"]["FeeFor"];
             readonly late_cancel: components["schemas"]["LateRule"];
+            /**
+             * @description Where `late_cancel` is `fee`: how much, before tax that is added.
+             * @default 0
+             */
+            readonly late_fee: number;
             readonly no_show: components["schemas"]["MissedRule"];
+            /**
+             * @description Whole cents: 1999 is 19.99
+             * @default 0
+             */
+            readonly no_show_fee: number;
             /**
              * Format: uint32
              * @description How long an offered place is kept.
@@ -14803,6 +14883,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "agrees_to_fees": null,
                  *       "appointment_option_id": "opt_00000000010000000000000000",
                  *       "client_place_id": null,
                  *       "instructor_id": null,
@@ -16733,6 +16814,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "agrees_to_fees": null,
                  *       "attendance": null,
                  *       "pass_id": null,
                  *       "person_id": null,
@@ -16751,6 +16833,38 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["BookingMade"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_fee_terms: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id?: string | null;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FeeTerms"];
                 };
             };
             /** @description A problem */
@@ -28145,8 +28259,11 @@ export interface operations {
                  *         "cancel_minutes": 720,
                  *         "closes_minutes": 0,
                  *         "extra_days": 7,
+                 *         "fee_for": "no_limit",
                  *         "late_cancel": "keep_use",
+                 *         "late_fee": 0,
                  *         "no_show": "keep_use",
+                 *         "no_show_fee": 0,
                  *         "offer_minutes": 60,
                  *         "opens_days": 60,
                  *         "quiet_minutes": 120,

@@ -22,6 +22,7 @@ use crate::booking::waitlist::fill;
 use crate::books::check_next;
 use crate::checkout::balance::read_all;
 use crate::checkout::in_box;
+use crate::fees::make_due;
 use crate::flags::plans;
 use crate::forms::signing::ANSWERS_KEPT;
 use crate::gift_cards;
@@ -83,7 +84,9 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::FinishSessions => again(finish_sessions(repos, ask)?, ask),
                 JobName::MoveWaitlists => move_waitlists(repos, ask)?,
                 JobName::SettleVisits => {
-                    again(settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?, ask)
+                    let more = settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?;
+                    let more_fees = make_due(SETTLED_AT_ONCE, repos, ask).map_err(fault)?;
+                    again(more || more_fees, ask)
                 }
                 JobName::KeepStandingTimes => again(keep(repos, ask).map_err(fault)?, ask),
                 JobName::PayStandingTimes => {

@@ -252,6 +252,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `end_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `get_booking_options` | Reads | `SignedIn` | MySchedule | StudioSites |
+| `get_fee_terms` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `book_session` | Change | `SignedIn` | BookForMe | StudioSites |
 | `cancel_booking` | Change | `SignedIn` | BookForMe | StudioSites |
 | `get_my_family` | Reads | `SignedIn` | MySchedule | StudioSites |

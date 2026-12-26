@@ -11,6 +11,7 @@ use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::bills::merchant_of;
 use crate::books::merchant;
 use crate::card_accounts::takes_cards;
 use crate::places::kept;
@@ -41,7 +42,9 @@ impl Query for GetBookingRules {
         setting(&self.studio_id, repos, ask)?;
         let rules = repos.places().rules(&self.studio_id)?;
         let rules = rules.ok_or(ProblemCode::NotFound)?;
+        let currency = merchant_of(&rules.merchant, repos)?.currency.to_string();
         Ok(BookingRules {
+            currency,
             rules: rules.booking.into(),
             version: rules.version,
         })

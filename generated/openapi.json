@@ -361,6 +361,33 @@
         ],
         "type": "object"
       },
+      "AgreedFees": {
+        "additionalProperties": false,
+        "description": "The fees that stood beside the button when the person said yes to them, with their tax. Their\nsaved card is never charged more than this by itself. Without a yes, a fee is a bill.",
+        "properties": {
+          "late_cancel": {
+            "default": null,
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "no_show": {
+            "default": null,
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AllowAgent": {
         "additionalProperties": false,
         "description": "The person says yes.",
@@ -1495,6 +1522,18 @@
         "additionalProperties": false,
         "description": "Books a free time. The session and its place are made together, or not at all.",
         "properties": {
+          "agrees_to_fees": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgreedFees"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What they agreed to have charged to their card. Counts only on our own pages."
+          },
           "appointment_option_id": {
             "pattern": "^opt_[0-9a-z]{26}$",
             "type": "string"
@@ -1679,6 +1718,18 @@
         "additionalProperties": false,
         "description": "Books a place, or takes one that was offered. Doing it twice books it once.",
         "properties": {
+          "agrees_to_fees": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgreedFees"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What they agreed to have charged to their card. Counts only on our own pages."
+          },
           "attendance": {
             "anyOf": [
               {
@@ -1758,6 +1809,15 @@
       },
       "BookingCancelled": {
         "properties": {
+          "fee": {
+            "description": "What they will be asked to pay for it, before tax that is added, unless the desk lets it\npass.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/BookingState"
           },
@@ -1882,6 +1942,10 @@
       },
       "BookingRules": {
         "properties": {
+          "currency": {
+            "description": "Of the fees.",
+            "type": "string"
+          },
           "rules": {
             "$ref": "#/components/schemas/RuleSet"
           },
@@ -1894,6 +1958,7 @@
         },
         "required": [
           "rules",
+          "currency",
           "version"
         ],
         "type": "object"
@@ -7295,6 +7360,66 @@
         ],
         "type": "object"
       },
+      "FeeFor": {
+        "description": "Who pays a fee.",
+        "oneOf": [
+          {
+            "enum": [
+              "everyone"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "no_limit",
+            "description": "Only those whose pass has no limit, because a visit less costs them nothing. The others lose\nthe visit.",
+            "type": "string"
+          }
+        ]
+      },
+      "FeeTerms": {
+        "properties": {
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavedCard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card of the caller that a fee can be charged to, if they agree. Nothing if they have\nnone, or if someone else pays for this person."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fee_for": {
+            "$ref": "#/components/schemas/FeeFor"
+          },
+          "late_cancel": {
+            "description": "With its tax. Nothing if there is no such fee.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "no_show": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "fee_for",
+          "currency"
+        ],
+        "type": "object"
+      },
       "FeedChoice": {
         "description": "A post that the feed shows, or would show if it were not hidden.",
         "properties": {
@@ -10245,6 +10370,11 @@
             "const": "keep_use",
             "description": "The visit is used up.",
             "type": "string"
+          },
+          {
+            "const": "fee",
+            "description": "They pay a fee, and keep the visit.",
+            "type": "string"
           }
         ]
       },
@@ -11211,6 +11341,11 @@
           {
             "const": "give_back",
             "description": "They are marked as a no-show, and get the visit back.",
+            "type": "string"
+          },
+          {
+            "const": "fee",
+            "description": "They are marked as a no-show, pay a fee, and get the visit back.",
             "type": "string"
           },
           {
@@ -17430,11 +17565,29 @@
             "minimum": 0,
             "type": "integer"
           },
+          "fee_for": {
+            "$ref": "#/components/schemas/FeeFor",
+            "default": "no_limit"
+          },
           "late_cancel": {
             "$ref": "#/components/schemas/LateRule"
           },
+          "late_fee": {
+            "default": 0,
+            "description": "Where `late_cancel` is `fee`: how much, before tax that is added.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "no_show": {
             "$ref": "#/components/schemas/MissedRule"
+          },
+          "no_show_fee": {
+            "default": 0,
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
           },
           "offer_minutes": {
             "description": "How long an offered place is kept.",
@@ -23224,6 +23377,7 @@
           "content": {
             "application/json": {
               "example": {
+                "agrees_to_fees": null,
                 "appointment_option_id": "opt_00000000010000000000000000",
                 "client_place_id": null,
                 "instructor_id": null,
@@ -25815,6 +25969,7 @@
           "content": {
             "application/json": {
               "example": {
+                "agrees_to_fees": null,
                 "attendance": null,
                 "pass_id": null,
                 "person_id": null,
@@ -25851,6 +26006,60 @@
           }
         },
         "summary": "Book a place"
+      }
+    },
+    "/api/v1/bookings/fees": {
+      "get": {
+        "description": "The fees of a studio for a late cancel and a missed visit, with their tax, and the card of the caller that they can be charged to if the caller agrees when booking.",
+        "operationId": "get_fee_terms",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Someone the caller looks after. Without it, the caller.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeeTerms"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a late cancel costs"
       }
     },
     "/api/v1/bookings/options": {
@@ -27667,7 +27876,7 @@
     },
     "/api/v1/desk/bill/let-go": {
       "post": {
-        "description": "Nobody has to pay for this private session any more. It is no income. A bill of a membership is let go with `waive_period`.",
+        "description": "Nobody has to pay for this private session, or this fee, any more. It is no income. A bill of a membership is let go with `waive_period`.",
         "operationId": "let_bill_go",
         "parameters": [
           {
@@ -33844,7 +34053,7 @@
     },
     "/api/v1/me/bills": {
       "get": {
-        "description": "What the caller still has to pay for private sessions, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
+        "description": "What the caller still has to pay for private sessions and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
         "operationId": "list_my_bills",
         "responses": {
           "200": {
@@ -40844,8 +41053,11 @@
                   "cancel_minutes": 720,
                   "closes_minutes": 0,
                   "extra_days": 7,
+                  "fee_for": "no_limit",
                   "late_cancel": "keep_use",
+                  "late_fee": 0,
                   "no_show": "keep_use",
+                  "no_show_fee": 0,
                   "offer_minutes": 60,
                   "opens_days": 60,
                   "quiet_minutes": 120,

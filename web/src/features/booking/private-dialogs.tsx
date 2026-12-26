@@ -7,6 +7,7 @@ import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { AppLanguage, Messages } from '../../i18n/messages.ts';
 import { ActForm } from '../../parts/act.tsx';
+import { WithFees } from '../../parts/fees.tsx';
 import { LongTextField, TextField } from '../../parts/form.tsx';
 import { PayWhatIsDue } from '../../parts/offers.tsx';
 import { useInstructors } from '../../parts/instructors.ts';
@@ -179,21 +180,31 @@ function Book({ startsAt, ...acting }: Acting & { startsAt: string }) {
   const messages = useMessages();
   const texts = messages.bookingPage;
   const language = useLanguage();
-  const { option, onDone } = acting;
+  const { option, studio, person, onDone } = acting;
   return (
-    <ActForm
-      path="/api/v1/appointments/book"
-      submit={texts.book}
-      read={() => ({ ...wishOf(acting), starts_at: startsAt, pass_id: null })}
-      onDone={({ state, booking_id }) => {
-        onDone(state === 'held' ? { toPay: booking_id } : 'booked');
-      }}
-    >
-      <p>
-        {howPaid(acting, messages, language)} {option.uses > 1 && texts.usesVisits(option.uses)}
-      </p>
-      <Note>{texts.cancelLater}</Note>
-    </ActForm>
+    <WithFees studioId={studio.studio_id} person={person}>
+      {(fees, readYes) => (
+        <ActForm
+          path="/api/v1/appointments/book"
+          submit={texts.book}
+          read={(typed) => ({
+            ...wishOf(acting),
+            starts_at: startsAt,
+            pass_id: null,
+            agrees_to_fees: readYes(typed),
+          })}
+          onDone={({ state, booking_id }) => {
+            onDone(state === 'held' ? { toPay: booking_id } : 'booked');
+          }}
+        >
+          <p>
+            {howPaid(acting, messages, language)} {option.uses > 1 && texts.usesVisits(option.uses)}
+          </p>
+          <Note>{texts.cancelLater}</Note>
+          {fees}
+        </ActForm>
+      )}
+    </WithFees>
   );
 }
 

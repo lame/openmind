@@ -31,6 +31,7 @@ mod codes;
 mod courses;
 mod credit;
 mod failing;
+mod fees;
 mod gifts;
 mod giving_back;
 mod keeping;

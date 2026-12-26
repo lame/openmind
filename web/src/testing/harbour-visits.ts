@@ -43,6 +43,15 @@ export const usesPass: Schemas['BookingOptions'] = {
   offers: [],
 };
 
+/** Nothing but the visit is lost. */
+export const noFees: Schemas['FeeTerms'] = {
+  late_cancel: null,
+  no_show: null,
+  fee_for: 'no_limit',
+  currency: 'USD',
+  card: null,
+};
+
 export const visit: Schemas['Visit'] = {
   booking_id: 'bok_1',
   session_id,
@@ -117,6 +126,7 @@ export const client = {
   ...outside,
   '/api/v1/me': ana,
   '/api/v1/me/family': { items: [] },
+  '/api/v1/bookings/fees': noFees,
   '/api/v1/me/bookings': { coming: [], past: [] },
   '/api/v1/me/forms': { to_sign: [], signed: [] },
   '/api/v1/me/requests': { items: [] },

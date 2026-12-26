@@ -10,7 +10,7 @@ use openmind_contract::sales::{
 };
 use openmind_contract::saved_cards::PayMyBill;
 use openmind_core::appointment::PaidWhen;
-use openmind_core::booking::policy::{BookingPolicy, LateRule, MissedRule};
+use openmind_core::booking::policy::{BookingPolicy, FeeFor, LateRule, MissedRule};
 use openmind_core::id::Booking;
 use openmind_core::order::OrderState;
 use openmind_ports::messages::OutgoingMessage;
@@ -483,4 +483,36 @@ fn a_bill_that_is_let_go_closes_the_form_for_the_card() {
     let studio = &shop.till.office.studio;
     let books = ["receivable", "revenue_classes"].map(|account| studio.holds(account));
     assert_eq!(books, [0, 0]);
+}
+
+#[test]
+fn a_private_session_that_was_missed_costs_the_fee_and_no_more() {
+    let room = Room::booked(GUS, after());
+    let rules = BookingPolicy {
+        no_show: MissedRule::Fee,
+        no_show_fee: cents(2_500),
+        fee_for: FeeFor::Everyone,
+        ..BookingPolicy::default()
+    };
+    assert!(room.private.desk.rules(rules).is_ok());
+    room.comes_to(NEXT_DAY);
+    let bills = room.bills(EVE);
+    let owed: Vec<_> = bills.iter().map(|bill| bill.total.get()).collect();
+    assert_eq!((owed, room.bills(GUS).len()), (vec![2_500], 0));
+    assert_eq!(room.books(), [2_500, 0, 0]);
+}
+
+#[test]
+fn a_private_session_without_a_pass_is_billed_whole_where_fees_are_for_passes_without_a_limit() {
+    let room = Room::booked(FLO, after());
+    let rules = BookingPolicy {
+        no_show: MissedRule::Fee,
+        no_show_fee: cents(2_500),
+        ..BookingPolicy::default()
+    };
+    assert!(room.private.desk.rules(rules).is_ok());
+    room.comes_to(NEXT_DAY);
+    let bills = room.bills(FLO);
+    let owed: Vec<_> = bills.iter().map(|bill| bill.total.get()).collect();
+    assert_eq!(owed, [9_000]);
 }

@@ -31,11 +31,11 @@ macro_rules! booking_columns {
          CASE
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
              WHERE o.booking_id = b.booking_id AND orders.state = 'awaiting_payment'
-               AND orders.channel = 'billing')
+               AND orders.channel = 'billing' AND o.part <> 'fee')
              THEN 'bill'
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
              WHERE o.booking_id = b.booking_id AND orders.state IN ('paid', 'part_refunded')
-               AND o.part <> 'deposit'
+               AND o.part NOT IN ('deposit', 'fee')
                AND NOT EXISTS (SELECT 1 FROM order_lines AS l WHERE l.order_id = o.order_id
                  AND l.fulfil_json IN ('\"pass\"', '\"membership\"')))
              THEN 'order'
@@ -47,7 +47,7 @@ macro_rules! booking_columns {
              THEN 'pass'
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
              WHERE o.booking_id = b.booking_id AND orders.state = 'void'
-               AND orders.channel = 'billing')
+               AND orders.channel = 'billing' AND o.part <> 'fee')
              THEN 'let_go'
            ELSE 'nothing'
          END AS payment"

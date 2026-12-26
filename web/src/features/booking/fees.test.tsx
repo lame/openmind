@@ -1,0 +1,88 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import type { Schemas } from '../../api/client.ts';
+import { client, noFees, tenVisits, usesPass, visit } from '../../testing/harbour-visits.ts';
+import { open, press } from '../../testing/screen.tsx';
+
+afterEach(cleanup);
+
+const OPTIONS = '/api/v1/bookings/options';
+const CREATE = '/api/v1/bookings/create';
+const FEES = '/api/v1/bookings/fees';
+const card: Schemas['SavedCard'] = {
+  card_id: 'pmt_1',
+  merchant_id: 'mer_1',
+  brand: 'visa',
+  last4: '4242',
+  expires: '2028-04',
+  is_in_use: true,
+};
+const fees: Schemas['FeeTerms'] = {
+  ...noFees,
+  late_cancel: 1_500,
+  no_show: 2_000,
+  fee_for: 'everyone',
+  card,
+};
+const made = { booking_id: 'bok_1', state: 'booked', kept_until: null };
+const YES = /Charge a fee to my card \(Visa •••• 4242\)/;
+
+const openTheClass = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: /Slow Flow/ }));
+};
+
+it('asks before a card may be charged, and sends the fees that stood there', async () => {
+  const sent = open('/', { ...client, [OPTIONS]: usesPass, [FEES]: fees, [CREATE]: made });
+  await openTheClass();
+  expect(
+    await screen.findByText(/late cancel costs \$15.00.*Not coming costs \$20.00/),
+  ).toBeTruthy();
+  const yes = await screen.findByRole<HTMLInputElement>('checkbox', { name: YES });
+  expect(yes.checked).toBe(false);
+  fireEvent.click(yes);
+  await press('Book');
+  expect(sent[0]?.input).toMatchObject({ agrees_to_fees: { late_cancel: 1_500, no_show: 2_000 } });
+});
+
+it('books without a yes, and then a fee is a bill', async () => {
+  const sent = open('/', { ...client, [OPTIONS]: usesPass, [FEES]: fees, [CREATE]: made });
+  await openTheClass();
+  await screen.findByRole('checkbox', { name: YES });
+  await press('Book');
+  expect(sent[0]?.input).toMatchObject({ agrees_to_fees: null });
+});
+
+it('says that a bill would come where no card is saved', async () => {
+  open('/', { ...client, [OPTIONS]: usesPass, [FEES]: { ...fees, card: null } });
+  await openTheClass();
+  expect(await screen.findByText(/You would get a bill for it/)).toBeTruthy();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+});
+
+it('speaks of a fee for a pass without a limit only to who has one', async () => {
+  const forNoLimit = { ...fees, fee_for: 'no_limit' };
+  open('/', { ...client, [OPTIONS]: usesPass, [FEES]: forNoLimit });
+  await openTheClass();
+  expect(await screen.findByRole('button', { name: 'Book' })).toBeTruthy();
+  expect(screen.queryByText(/costs \$15.00/)).toBeNull();
+  cleanup();
+  const unlimited = {
+    ...usesPass,
+    passes: [{ pass: { ...tenVisits, left: null }, problem: null }],
+  };
+  open('/', { ...client, [OPTIONS]: unlimited, [FEES]: forNoLimit });
+  await openTheClass();
+  expect(await screen.findByText(/costs \$15.00.*only with a pass that has no limit/)).toBeTruthy();
+});
+
+it('names the fee before a late cancel', async () => {
+  const late = { ...visit, cancel_until: '2027-01-05T13:00:00Z' };
+  open('/bookings', {
+    ...client,
+    '/api/v1/me/bookings': { coming: [late], past: [] },
+    [FEES]: fees,
+  });
+  await press('Cancel it: Slow Flow');
+  expect(await screen.findByText(/A late cancel costs \$15.00/)).toBeTruthy();
+});

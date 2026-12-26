@@ -24,6 +24,7 @@ use crate::booking::waitlist::fill;
 use crate::booking::{Guest, Place, book, is_over, works_the_desk};
 use crate::due::due_now;
 use crate::family::on_behalf_of;
+use crate::fees::agree;
 use crate::homes::home;
 use crate::plan::{check_free, on_day, setting};
 
@@ -186,6 +187,7 @@ impl Command for BookAppointment {
             person_id: None,
             pass_id: None,
             client_place_id: None,
+            agrees_to_fees: None,
         }
     }
 
@@ -222,6 +224,7 @@ impl Command for BookAppointment {
         };
         let how = (AskedBy::Client, wish(self.pass_id.as_ref()));
         if let Some(row) = booked_before(&search, &person, self.starts_at, repos, ask)? {
+            agree(&row.id, self.agrees_to_fees.as_ref(), repos, ask)?;
             return Ok(made(pay_for(row, &guest, how.1, repos, ask)?));
         }
         let time = pick(&search, self.starts_at, repos, ask.now)?;
@@ -233,6 +236,7 @@ impl Command for BookAppointment {
         let row = session(&search, taken, ask.new_id()?);
         let row = begin(row, &guest, how, repos, ask)?;
         check_not_too_many(&row, repos, ask)?;
+        agree(&row.id, self.agrees_to_fees.as_ref(), repos, ask)?;
         Ok(made(row))
     }
 }

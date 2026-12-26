@@ -1,7 +1,9 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import { amountOf, amountText, moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
-import { useMessages } from '../../i18n/context.ts';
+import { useLanguage, useMessages } from '../../i18n/context.ts';
+import type { Messages } from '../../i18n/messages.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
@@ -11,12 +13,14 @@ import { Item, List, Note, Row, Section } from '../../ui/page.tsx';
 
 type Rules = Schemas['RuleSet'];
 
-const LATE = ['keep_use', 'give_back'] as const satisfies readonly Rules['late_cancel'][];
+const LATE = ['keep_use', 'give_back', 'fee'] as const satisfies readonly Rules['late_cancel'][];
 const MISSED = [
   'keep_use',
   'give_back',
   'do_not_mark',
+  'fee',
 ] as const satisfies readonly Rules['no_show'][];
+const PAYERS = ['no_limit', 'everyone'] as const satisfies readonly Rules['fee_for'][];
 const LINES = ['book_them', 'ask_them', 'off'] as const satisfies readonly Rules['waitlist'][];
 const WITHOUT = [
   'refuse',
@@ -54,12 +58,13 @@ export function RulesSettings() {
 function RulesOf({ studio: { studio_id, name } }: { studio: Schemas['StudioInfo'] }) {
   const messages = useMessages();
   const texts = messages.rulesPage;
+  const reading = useRead('/api/v1/studios/booking-rules', { studio_id });
   return (
     <Section title={name}>
-      <Shown reading={useRead('/api/v1/studios/booking-rules', { studio_id })}>
-        {({ rules, version }) => (
+      <Shown reading={reading}>
+        {({ rules, version, currency }) => (
           <>
-            <Told rules={rules} />
+            <Told rules={rules} currency={currency} />
             <Row>
               <OpenForm label={messages.settingsPage.change} title={`${texts.title} · ${name}`}>
                 {(close, cancel) => (
@@ -70,13 +75,14 @@ function RulesOf({ studio: { studio_id, name } }: { studio: Schemas['StudioInfo'
                     read={(typed, opened) => ({
                       studio_id,
                       version: opened,
-                      rules: readRules(typed, rules),
+                      rules: readRules(typed, rules, currency),
                     })}
                     onDone={close}
                     more={cancel}
                   >
                     <Note>{texts.countNow}</Note>
                     <WhenFields rules={rules} />
+                    <FeeFields rules={rules} currency={currency} />
                     <WaitFields rules={rules} />
                   </ActForm>
                 )}
@@ -89,13 +95,18 @@ function RulesOf({ studio: { studio_id, name } }: { studio: Schemas['StudioInfo'
   );
 }
 
-function Told({ rules }: { rules: Rules }) {
+function Told({ rules, currency }: { rules: Rules; currency: string }) {
   const texts = useMessages().rulesPage;
+  const language = useLanguage();
+  const lost = (rule: Rules['no_show'], fee: number) =>
+    rule === 'fee' ? texts.feeOf(moneyText(fee, currency, language)) : usedTexts(texts)[rule];
   const spanText = useSpanText();
   const told = [
     [texts.opens, String(rules.opens_days)],
     [texts.cancel, spanText(rules.cancel_minutes)],
-    [texts.lateCancel, rules.late_cancel === 'keep_use' ? texts.keepUse : texts.giveBack],
+    [texts.lateCancel, lost(rules.late_cancel, rules.late_fee)],
+    [texts.noShow, lost(rules.no_show, rules.no_show_fee)],
+    ...(hasFee(rules) ? [[texts.feeFor, texts.feesFor[rules.fee_for]] as const] : []),
     [texts.waitlist, texts.waitlists[rules.waitlist]],
     [texts.withoutPass, texts.withoutPasses[rules.without_pass]],
     [texts.remind, String(rules.remind_hours)],
@@ -112,12 +123,25 @@ function Told({ rules }: { rules: Rules }) {
   );
 }
 
-const readRules = (typed: Typed, before: Rules): Rules => ({
+const hasFee = ({ late_cancel, no_show }: Rules): boolean =>
+  late_cancel === 'fee' || no_show === 'fee';
+
+const usedTexts = (texts: Messages['rulesPage']) => ({
+  keep_use: texts.keepUse,
+  give_back: texts.giveBack,
+  do_not_mark: texts.doNotMark,
+  fee: texts.fee,
+});
+
+const readRules = (typed: Typed, before: Rules, currency: string): Rules => ({
   opens_days: typed.number('rules.opens_days'),
   closes_minutes: readSpan(typed, 'rules.closes_minutes'),
   cancel_minutes: readSpan(typed, 'rules.cancel_minutes'),
   late_cancel: LATE.find((one) => one === typed.text('rules.late_cancel')) ?? before.late_cancel,
   no_show: MISSED.find((one) => one === typed.text('rules.no_show')) ?? before.no_show,
+  late_fee: amountOf(typed.text('rules.late_fee'), currency) ?? 0,
+  no_show_fee: amountOf(typed.text('rules.no_show_fee'), currency) ?? 0,
+  fee_for: PAYERS.find((one) => one === typed.text('rules.fee_for')) ?? before.fee_for,
   waitlist: LINES.find((one) => one === typed.text('rules.waitlist')) ?? before.waitlist,
   waitlist_most: typed.number('rules.waitlist_most'),
   offer_minutes: readSpan(typed, 'rules.offer_minutes'),
@@ -130,7 +154,7 @@ const readRules = (typed: Typed, before: Rules): Rules => ({
 
 function WhenFields({ rules }: { rules: Rules }) {
   const texts = useMessages().rulesPage;
-  const used = { keep_use: texts.keepUse, give_back: texts.giveBack, do_not_mark: texts.doNotMark };
+  const used = usedTexts(texts);
   return (
     <>
       <TextField
@@ -166,6 +190,33 @@ function WhenFields({ rules }: { rules: Rules }) {
         label={texts.remind}
         hint={texts.remindHint}
         value={rules.remind_hours}
+      />
+    </>
+  );
+}
+
+function FeeFields({ rules, currency }: { rules: Rules; currency: string }) {
+  const texts = useMessages().rulesPage;
+  const typed = (fee: number) => (fee === 0 ? '' : amountText(fee, currency));
+  return (
+    <>
+      <TextField
+        name="rules.late_fee"
+        label={`${texts.lateFee} (${currency})`}
+        hint={texts.feeHint}
+        value={typed(rules.late_fee)}
+      />
+      <TextField
+        name="rules.no_show_fee"
+        label={`${texts.missedFee} (${currency})`}
+        hint={texts.feeHint}
+        value={typed(rules.no_show_fee)}
+      />
+      <SelectField
+        name="rules.fee_for"
+        label={texts.feeFor}
+        value={rules.fee_for}
+        choices={PAYERS.map((one) => [one, texts.feesFor[one]])}
       />
     </>
   );

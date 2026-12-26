@@ -8,6 +8,7 @@ use openmind_contract::sales::{
     DeskPayment, DeskTender, GetOrder, LetBillGo, OrderInfo, PaySale, RefundOrder,
 };
 use openmind_core::appointment::{Deposit, DepositKept, PaidWhen};
+use openmind_core::booking::policy::{BookingPolicy, FeeFor, LateRule};
 use openmind_core::order::{AfterRefund, BackTo};
 
 use super::bills::{LATER, NEXT_DAY, Room};
@@ -440,4 +441,22 @@ fn a_deposit_that_staff_paid_back_leaves_the_rest_to_pay() {
     });
     room.comes();
     assert_eq!(room.owes(), [6_000]);
+}
+
+#[test]
+fn whoever_loses_a_deposit_pays_no_fee_besides() {
+    for (kept, earned) in [(DepositKept::LateOrNoShow, -3_000), (DepositKept::Never, 0)] {
+        let mut room = booked(kept);
+        let rules = BookingPolicy {
+            late_cancel: LateRule::Fee,
+            late_fee: cents(2_500),
+            fee_for: FeeFor::Everyone,
+            ..BookingPolicy::default()
+        };
+        assert!(room.private.desk.rules(rules).is_ok());
+        room.pays();
+        room.cancels_late();
+        room.comes_to(LATER);
+        assert_eq!((room.owes(), room.books()), (vec![], [0, 0, earned]));
+    }
 }

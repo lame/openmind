@@ -9,10 +9,11 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::{BookingRow, Reached};
 use openmind_ports::repos::jobs::JobName;
 
-use super::{Place, end, later};
+use super::{Place, later};
 use crate::action::{Ask, Stop};
 use crate::bills::bill;
 use crate::deposits::{ask_for_the_rest, or_kept, was_asked};
+use crate::fees::{end_with_fee, has_fee};
 use crate::passes;
 
 const JOB: JobName = JobName::SettleVisits;
@@ -61,7 +62,8 @@ pub fn settle(repos: &dyn Repos, ask: &Ask<'_>, most: u32) -> Result<bool, Stop>
 /// Marked as missing by hand, where that costs nothing, or no more than a deposit.
 fn was_free(row: &BookingRow, place: &Place, repos: &dyn Repos) -> Result<bool, DbFault> {
     let costs_nothing = place.rules.booking.no_show == MissedRule::GiveBack;
-    Ok(row.state == BookingState::NoShow && (costs_nothing || was_asked(&row.id, repos)?))
+    Ok(row.state == BookingState::NoShow
+        && (costs_nothing || was_asked(&row.id, repos)? || has_fee(&row.id, repos)?))
 }
 
 fn visit(row: BookingRow, place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
@@ -75,9 +77,12 @@ fn visit(row: BookingRow, place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Re
     if !is_free && row.state != BookingState::NoShow {
         later::pay_now(&row, place, repos, ask)?;
     }
-    let row = match ended {
-        Some(ended) => end(row, ended, repos, ask)?.row,
-        None => row,
+    let (row, is_free) = match ended {
+        Some(ended) => {
+            let cost = end_with_fee(row, ended, place, repos, ask)?;
+            (cost.over.row, !cost.is_kept)
+        }
+        None => (row, false),
     };
     let took_place = matches!(
         row.state,
