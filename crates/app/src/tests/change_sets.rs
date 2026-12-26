@@ -1,5 +1,7 @@
 //! What is proposed, what trying it shows, and who may make it happen.
 
+use std::collections::BTreeSet;
+
 use openmind_contract::change_sets::{
     ApplyChanges, ChangeSetInfo, ChangeSetState, ChangeSets, ChangesApplied, GetChangeSet,
     ListChangeSets, ProposeChanges, ProposedChange, RefuseChanges,
@@ -7,6 +9,7 @@ use openmind_contract::change_sets::{
 use openmind_contract::problem::Param;
 use openmind_contract::tags::CreateTag;
 use openmind_core::id::{ApiGrant, ChangeSet};
+use openmind_store::repos::change_sets::NAMED;
 use serde_json::{Map, Value, json};
 
 use super::code;
@@ -15,6 +18,7 @@ use super::schedule::Classes;
 use super::second_factor::read;
 use super::*;
 use crate::mcp::{Post, reply};
+use crate::proposal;
 
 fn change(action: &str, input: Value) -> ProposedChange {
     let Value::Object(input) = input else {
@@ -177,11 +181,16 @@ fn applying_makes_everything_at_once() {
 fn what_is_no_longer_the_same_has_to_be_looked_at_again() {
     let classes = Classes::open();
     let set: ChangeSetInfo = read(classes.office.act(ANA, &proposal(new_class())));
-    let mut other = apply(&set);
-    other.preview_hash = "something-else".to_owned();
-    let refused = classes.office.act(ANA, &other);
+    // What the set speaks of gets another name.
+    classes
+        .office
+        .studio
+        .script("UPDATE studios SET name = 'Y' WHERE name = 'X'");
+    let refused = classes.office.act(ANA, &apply(&set));
     assert_eq!(code(refused), Some(ProblemCode::ChangedMeanwhile));
     assert_eq!(classes.count("SELECT count(*) AS n FROM sessions"), 0);
+    let now: ChangeSetInfo = read(classes.get(ANA, &set.about.change_set_id));
+    assert!(classes.office.act(ANA, &apply(&now)).is_ok());
 
     let tag = CreateTag::example();
     let input = serde_json::to_value(&tag).unwrap();
@@ -357,4 +366,140 @@ fn an_assistant_finds_an_action_and_reads_how_to_use_it() {
     assert_eq!(action["example"]["repeats"]["every_weeks"], json!(1));
     let (none, failed) = assistant.call("describe_action", &json!({ "name": "set_up" }));
     assert_eq!((failed, &none["code"]), (true, &json!("not_found")));
+}
+
+#[test]
+fn a_class_that_was_moved_is_not_cancelled_with_the_old_yes() {
+    let classes = Classes::open();
+    let set: ChangeSetInfo = read(classes.office.act(ANA, &proposal(new_class())));
+    let done: ChangesApplied = read(classes.office.act(ANA, &apply(&set)));
+    let first = classes.all("2027-01-08", "2027-01-08").remove(0);
+    assert_eq!(done.answers.len(), 2);
+    let cancel = change(
+        "cancel_session",
+        json!({
+            "studio_id": "stu_00000000010000000000000000",
+            "session_id": first.session_id, "reason": "",
+        }),
+    );
+    let set: ChangeSetInfo = read(classes.office.act(ANA, &proposal(vec![cancel])));
+    let name = &set.names[first.session_id.as_str()];
+    assert_eq!(name, "Slow Flow, 2027-01-08 09:30, X");
+    let studio = &classes.office.studio;
+    studio.script("UPDATE sessions SET local_on = '2027-01-20' WHERE local_on = '2027-01-08'");
+    let refused = classes.office.act(ANA, &apply(&set));
+    assert_eq!(code(refused), Some(ProblemCode::ChangedMeanwhile));
+    assert_eq!(
+        classes.count("SELECT count(*) AS n FROM sessions WHERE state = 'cancelled'"),
+        0
+    );
+}
+
+#[test]
+fn whoever_decides_sees_where_messages_would_go() {
+    let classes = Classes::open();
+    classes.office.studio.script(
+        "INSERT INTO contact_points VALUES ('cnt_00000000010000000000000000',
+           'per_00000000020000000000000000', 'email', 'bo@example.com', 0, 0, NULL);",
+    );
+    let mut assistant = classes.assistant();
+    assistant.scopes.push(ApiScope::EditPeople);
+    let input = json!({
+        "person_id": "per_00000000020000000000000000",
+        "contact_point_id": "cnt_00000000010000000000000000",
+    });
+    let run = json!({ "name": "make_main_contact", "input": input, "idempotency_key": KEY });
+    let (proposed, _) = assistant.call("run_action", &run);
+    let set = &proposed["change_set"];
+    // It may not read about people, and learns nothing from its own proposal.
+    assert_eq!(set["names"], json!({}));
+    // The same request again finds the same proposal.
+    assert_eq!(
+        assistant.call("run_action", &run),
+        (proposed.clone(), false)
+    );
+
+    let id: Id<ChangeSet> = serde_json::from_value(set["change_set_id"].clone()).unwrap();
+    let seen: ChangeSetInfo = read(classes.get(ANA, &id));
+    assert_eq!(
+        seen.names["cnt_00000000010000000000000000"],
+        "bo@example.com"
+    );
+    assert_eq!(seen.names["per_00000000020000000000000000"], "Bo Eng");
+}
+
+#[test]
+fn a_set_says_that_it_needs_a_person_also_when_only_trying_it_shows_that() {
+    let classes = Classes::open();
+    let mut assistant = classes.assistant();
+    assistant.scopes.push(ApiScope::EditPeople);
+    classes.office.studio.script(
+        "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+         VALUES ('per_00000000050000000000000000', 'Flo', 'Ito', 'active', 0, 0)",
+    );
+    // Bo works here, so how to reach Bo is not for an agent to change.
+    for (person, needs_person) in [(BO, true), (5, false)] {
+        let add = json!({
+            "person_id": id::<openmind_core::id::Person>(person),
+            "address": { "type": "email", "email": "new@example.com" },
+        });
+        let run = json!({
+            "name": "propose_changes",
+            "input": { "title": "A", "changes": [{ "action": "add_contact", "input": add }] },
+            "idempotency_key": format!("{KEY}-{person}"),
+        });
+        let (done, _) = assistant.call("run_action", &run);
+        assert_eq!(done["answer"]["needs_person"], needs_person, "{done}");
+    }
+}
+
+#[test]
+fn an_agent_sees_only_what_it_proposed() {
+    let classes = Classes::open();
+    let set: ChangeSetInfo = read(classes.office.act(ANA, &proposal(new_class())));
+    let assistant = classes.assistant();
+    let one = json!({ "change_set_id": set.about.change_set_id });
+    for (tool, input) in [("get_change_set", &one), ("refuse_changes", &one)] {
+        let run = json!({ "name": tool, "input": input, "idempotency_key": KEY });
+        let (problem, is_problem) = assistant.call("run_action", &run);
+        assert!(
+            is_problem && problem["code"] == "not_found",
+            "{tool}: {problem}"
+        );
+    }
+    let (sets, _) = assistant.call("run_action", &json!({ "name": "list_change_sets" }));
+    assert_eq!(sets["answer"]["items"], json!([]));
+}
+
+/// A person could not see what a change is about if one of its ids had no name.
+#[test]
+fn everything_a_change_can_speak_of_has_a_name() {
+    let tools: Vec<Value> =
+        serde_json::from_str(include_str!("../../../../generated/mcp-tools.json")).unwrap();
+    let mut kinds = BTreeSet::new();
+    for tool in &tools {
+        let name = tool["name"].as_str().unwrap();
+        if proposal::action(name).is_some() {
+            let schema = tool["inputSchema"].to_string();
+            let ids = schema
+                .split("\"^")
+                .skip(1)
+                .filter_map(|rest| rest.split_once("_["));
+            kinds.extend(ids.map(|(kind, _)| kind.to_owned()));
+        }
+    }
+    assert!(kinds.len() > 10, "{kinds:?}");
+    let database = &Studio::set_up().store.0;
+    for kind in kinds {
+        let (_, sql) = NAMED
+            .iter()
+            .find(|(named, _)| *named == kind)
+            .unwrap_or_else(|| {
+                panic!("{kind} needs a line in NAMED");
+            });
+        let nobody =
+            database.look(|tx| tx.rows(sql, &["none".into()], |row| row.maybe_text("name")));
+        let nobody: Result<Vec<Option<String>>, DbFault> = nobody;
+        assert_eq!(nobody, Ok(vec![]), "{kind}");
+    }
 }

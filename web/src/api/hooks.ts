@@ -123,6 +123,9 @@ export interface Acting<Path extends ActPath> {
   readonly failure: Failure | undefined;
 }
 
+/** Where one comes in and goes out. */
+const SIGNING = '/api/v1/auth/';
+
 /** One button's worth of change. After it, everything on the screen is read again. */
 export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
   const api = useApi();
@@ -143,6 +146,10 @@ export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
     }
     lost.current = outcome.type === 'offline' ? { text, key } : null;
     if (outcome.type === 'ok') {
+      if (path.startsWith(SIGNING)) {
+        // Someone else may sit here now, who must not see what the last person read.
+        queries.removeQueries({ type: 'inactive' });
+      }
       await queries.invalidateQueries();
       setState({ busy: false });
     } else {

@@ -3,6 +3,7 @@
 
 use openmind_contract::change_sets::{ProposeChanges, ProposedChange};
 use openmind_contract::problem::{Problem, ProblemCode};
+use openmind_core::keys::Purpose;
 use openmind_ports::repos::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -186,7 +187,13 @@ fn propose(
     let proposal = proposal.as_object().unwrap_or(&nothing);
     let propose = self::action("propose_changes");
     let propose = propose.ok_or_else(|| problem(ProblemCode::NotFound, ask))?;
-    send(&propose, proposal, key, store, ask)
+    // The key belongs to the action itself. Its proposal has another, made from it, so the same
+    // request sent twice finds the same proposal.
+    let key = key.map(|key| {
+        let root = &ask.secrets.root;
+        root.mark_text(Purpose::Request, &format!("the proposal of {key}"))
+    });
+    send(&propose, proposal, key.as_deref(), store, ask)
 }
 
 /// A tool as the protocol wants it.

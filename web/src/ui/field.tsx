@@ -91,7 +91,10 @@ export function Input({
   );
 }
 
-export function TextArea({ value, ...facts }: FieldFacts & { readonly value?: string }) {
+export function TextArea({
+  value,
+  ...facts
+}: FieldFacts & { readonly value?: string | undefined }) {
   return (
     <Field facts={facts}>
       {(ids) => (

@@ -27,11 +27,12 @@ Android apps; it is not started yet.
 | `tools/gen` | Makes the files in `generated` |
 | `tools/gates` | The checks of our own that run before a commit |
 | `tools/hooks` | Tests that bad commits are refused |
+| `docs/ci-and-releases.md` | How a change is checked, reviewed, merged and released |
 | `docs/design` | The design and build plan. Start with its README |
 
 ## Commands
 
-You need [rustup](https://rustup.rs) and Node 22.18 or newer. The Rust version is pinned in
+You need [rustup](https://rustup.rs) and Node 22.18 or newer (CI uses Node 22.24.0). The Rust version is pinned in
 `rust-toolchain.toml`. `npm install` also sets up the commit hooks.
 
 ```bash
@@ -58,6 +59,8 @@ echo "EMAIL_FROM=studio@example.com" >> crates/api/.dev.vars
 ```
 
 Emails are not sent there: Wrangler writes each to a file and prints its path.
+
+How a change gets from a draft to `main`: `docs/ci-and-releases.md`.
 
 Nothing deploys yet: `crates/api/wrangler.jsonc` has no public address on purpose.
 

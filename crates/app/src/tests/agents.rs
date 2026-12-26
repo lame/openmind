@@ -9,6 +9,7 @@ use openmind_contract::agents::{
     AccessAsked, AccessInfo, AddProgram, AgentAllowed, AllowAgent, ApiKeyMade, CreateApiKey,
     EndGrant, GetAccessAsked, Grants, ProgramInfo, RemoveProgram, ReturnPlace, StopAgents,
 };
+use openmind_contract::sign_in::SetPassword;
 use openmind_core::agent::Program;
 use openmind_ports::http::Url;
 use openmind_ports::outside_sign_in::{CodeExchange, OutsideSignIn};
@@ -471,6 +472,23 @@ fn a_person_stops_their_own_programs_and_the_owner_all() {
     assert_ne!(office.whose(&anas), Actor::Visitor);
     assert!(office.act(ANA, &everyone).is_ok());
     assert_eq!(office.whose(&anas), Actor::Visitor);
+}
+
+#[test]
+fn stopping_all_and_a_new_password_also_end_what_has_only_just_been_allowed() {
+    let ways: [fn(&Office) -> Outcome; 2] = [
+        |office| office.act(ANA, &StopAgents { everyone: false }),
+        |office| office.act(ANA, &SetPassword::example()),
+    ];
+    for end in ways {
+        let office = Office::open();
+        let (program, tokens) = office.connected(ANA);
+        let code = office.code(ANA, &yes(&program));
+        assert!(end(&office).is_ok());
+        assert_eq!(office.exchange(&program, &code).status, 400);
+        let access = field(&tokens, "access_token");
+        assert_eq!(office.whose(&access), Actor::Visitor);
+    }
 }
 
 #[test]

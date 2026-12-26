@@ -79,6 +79,7 @@ function Password({ me }: { me: Me }) {
   };
   return (
     <Section title={texts.password}>
+      <p>{texts.passwordEnds}</p>
       <Form
         key={saved}
         acting={acting}

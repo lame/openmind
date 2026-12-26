@@ -1,6 +1,6 @@
 # 11. Quality gates
 
-Requested: strict types, a cap on function complexity, linting, and unit and integration tests, all as pre-commit hooks. Every gate below runs before a commit, and again in CI with the same commands, because a hook can be skipped on one computer.
+Requested: strict types, a cap on function complexity, linting, and unit and integration tests, all as pre-commit hooks. Every gate below runs before a commit, and again in CI with the same commands once a pull request is ready for review, because a hook can be skipped on one computer. How a change is reviewed, merged and released: [docs/ci-and-releases.md](../ci-and-releases.md).
 
 ## Hooks
 

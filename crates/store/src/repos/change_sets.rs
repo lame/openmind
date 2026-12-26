@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use openmind_core::id::{ChangeSet, Id, Person};
+use openmind_core::id::{ChangeSet, Id};
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::change_sets::{
-    ChangeSetRepo, ChangeSetRow, Decision, Mark, NewChangeSet,
+    ChangeSetRepo, ChangeSetRow, Decision, Mark, NewChangeSet, Whose,
 };
 
 use super::SqlRepos;
@@ -20,7 +20,7 @@ const SELECT_ALL: &str = "
 SELECT s.*, p.given_name || ' ' || p.family_name AS person_name, c.name AS program
 FROM change_sets s JOIN people p USING (person_id)
 LEFT JOIN api_grants g USING (api_grant_id) LEFT JOIN api_clients c USING (api_client_id)
-WHERE ?1 IS NULL OR s.person_id = ?1
+WHERE (?1 IS NULL OR s.person_id = ?1) AND (?2 IS NULL OR s.api_grant_id = ?2)
 ORDER BY s.created_at DESC, s.change_set_id DESC LIMIT 100";
 
 fn read(row: &dyn Row) -> Result<ChangeSetRow, DbFault> {
@@ -68,8 +68,14 @@ impl<S: Sql> ChangeSetRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
-    fn change_sets(&self, of: Option<&Id<Person>>) -> Result<Vec<ChangeSetRow>, DbFault> {
-        self.0.rows(SELECT_ALL, &[of.map(Id::as_str).into()], read)
+    fn change_sets(&self, of: Whose<'_>) -> Result<Vec<ChangeSetRow>, DbFault> {
+        let (person, grant) = match of {
+            Whose::Everyone => (None, None),
+            Whose::Person(person) => (Some(person.as_str()), None),
+            Whose::Grant(grant) => (None, Some(grant.as_str())),
+        };
+        self.0
+            .rows(SELECT_ALL, &[person.into(), grant.into()], read)
     }
 
     fn decide(&self, id: &Id<ChangeSet>, decision: &Decision<'_>) -> Result<(), DbFault> {
@@ -112,7 +118,8 @@ impl<S: Sql> ChangeSetRepo for SqlRepos<'_, S> {
     }
 
     fn name_of(&self, id: &str) -> Result<Option<String>, DbFault> {
-        let Some(sql) = id.split('_').next().and_then(name_query) else {
+        let kind = id.split('_').next();
+        let Some((_, sql)) = NAMED.iter().find(|(named, _)| Some(*named) == kind) else {
             return Ok(None);
         };
         let found = self
@@ -122,35 +129,93 @@ impl<S: Sql> ChangeSetRepo for SqlRepos<'_, S> {
     }
 }
 
-/// By the start of the id. A service is called by its name in the company's own language.
-fn name_query(prefix: &str) -> Option<&'static str> {
-    Some(match prefix {
-        "stu" => "SELECT name FROM studios WHERE studio_id = ?",
-        "loc" => "SELECT name FROM locations WHERE location_id = ?",
-        "roo" => "SELECT name FROM rooms WHERE room_id = ?",
-        "tag" => "SELECT name FROM tags WHERE tag_id = ?",
-        "lev" => "SELECT name FROM client_levels WHERE client_level_id = ?",
-        "per" => {
-            "SELECT trim(given_name || ' ' || family_name) AS name FROM people WHERE person_id = ?"
-        }
-        "svc" => {
-            "SELECT json_extract(said.value, '$.name') AS name
-             FROM services, json_each(services.copy_json) AS said
-             LEFT JOIN company ON company.default_locale = said.key
-             WHERE service_id = ? ORDER BY company.default_locale IS NULL LIMIT 1"
-        }
-        "ser" => {
-            "SELECT json_extract(said.value, '$.name') AS name
-             FROM series JOIN services USING (service_id), json_each(services.copy_json) AS said
-             LEFT JOIN company ON company.default_locale = said.key
-             WHERE series_id = ? ORDER BY company.default_locale IS NULL LIMIT 1"
-        }
-        "ses" => {
-            "SELECT json_extract(said.value, '$.name') || ', ' || local_on AS name
-             FROM sessions JOIN services USING (service_id), json_each(services.copy_json) AS said
-             LEFT JOIN company ON company.default_locale = said.key
-             WHERE session_id = ? ORDER BY company.default_locale IS NULL LIMIT 1"
-        }
-        _ => return None,
-    })
-}
+/// How each kind of thing is named, by the start of its id. A service is called by its name in the
+/// company's own language. A change may name only these, so a new kind needs a line here.
+pub const NAMED: &[(&str, &str)] = &[
+    ("stu", "SELECT name FROM studios WHERE studio_id = ?"),
+    ("loc", "SELECT name FROM locations WHERE location_id = ?"),
+    ("roo", "SELECT name FROM rooms WHERE room_id = ?"),
+    ("tag", "SELECT name FROM tags WHERE tag_id = ?"),
+    (
+        "lev",
+        "SELECT name FROM client_levels WHERE client_level_id = ?",
+    ),
+    ("chn", "SELECT name FROM channels WHERE channel_id = ?"),
+    ("mpl", "SELECT name FROM marketing_plans WHERE plan_id = ?"),
+    ("ide", "SELECT title AS name FROM ideas WHERE idea_id = ?"),
+    (
+        "med",
+        "SELECT title AS name FROM media_items WHERE media_item_id = ?",
+    ),
+    (
+        "per",
+        "SELECT trim(given_name || ' ' || family_name) AS name FROM people WHERE person_id = ?",
+    ),
+    (
+        "cnt",
+        "SELECT value AS name FROM contact_points WHERE contact_point_id = ?",
+    ),
+    (
+        "ple",
+        "SELECT client_levels.name || ', ' || trim(given_name || ' ' || family_name) AS name
+         FROM person_levels JOIN client_levels USING (client_level_id) JOIN people USING (person_id)
+         WHERE person_level_id = ?",
+    ),
+    (
+        "svc",
+        "SELECT json_extract(said.value, '$.name') AS name
+         FROM services, json_each(services.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE service_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
+        "ser",
+        // The first day also tells the weekday, which may be all that sets two of them apart.
+        "SELECT json_extract(said.value, '$.name') || ', ' || series.local_time || ', '
+           || coalesce((SELECT min(local_on) FROM sessions WHERE series_id = series.series_id),
+                series.from_on)
+           || ', ' || studios.name || coalesce(', ' || rooms.name, '') AS name
+         FROM series JOIN services USING (service_id) JOIN studios USING (studio_id)
+         LEFT JOIN rooms USING (room_id), json_each(services.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE series_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
+        "ses",
+        "SELECT json_extract(said.value, '$.name') || ', ' || local_on || ' ' || local_time || ', '
+           || studios.name || coalesce(', ' || rooms.name, '') AS name
+         FROM sessions JOIN services USING (service_id) JOIN studios USING (studio_id)
+         LEFT JOIN rooms USING (room_id), json_each(services.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE session_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
+        "pst",
+        "SELECT channels.name || ': '
+           || trim(coalesce(json_extract(body_json, '$.title'), '') || char(10)
+             || coalesce(json_extract(body_json, '$.text'), '') || char(10)
+             || coalesce(json_extract(body_json, '$.first_comment'), ''), char(10))
+           || coalesce(' [' || (SELECT group_concat(media_items.title, ', ')
+                FROM json_each(body_json, '$.media') AS shown
+                JOIN media_items ON media_item_id = shown.value) || ']', '') AS name
+         FROM social_posts JOIN channels USING (channel_id) WHERE social_post_id = ?",
+    ),
+    (
+        "exp",
+        "SELECT experiments.name || coalesce(' (' || group_concat(experiment_versions.name || ': '
+           || coalesce(json_extract(content_json, '$.heading'), '') || ' '
+           || coalesce(json_extract(content_json, '$.text'), '') || ' '
+           || coalesce(json_extract(content_json, '$.button'), '') || ' '
+           || coalesce(json_extract(content_json, '$.link'), ''), '; ') || ')', '') AS name
+         FROM experiments LEFT JOIN experiment_versions USING (experiment_id)
+         WHERE experiment_id = ? GROUP BY experiment_id",
+    ),
+    (
+        "exv",
+        "SELECT name || ': ' || trim(coalesce(json_extract(content_json, '$.heading'), '') || ' '
+           || coalesce(json_extract(content_json, '$.text'), '') || ' '
+           || coalesce(json_extract(content_json, '$.button'), '') || ' '
+           || coalesce(json_extract(content_json, '$.link'), '')) AS name
+         FROM experiment_versions WHERE experiment_version_id = ?",
+    ),
+];

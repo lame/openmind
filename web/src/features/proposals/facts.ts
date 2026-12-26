@@ -1,5 +1,5 @@
 import type { Schemas } from '../../api/client.ts';
-import { dateText, isDay, timeText } from '../../domain/days.ts';
+import { dateText, instantText, isDay, isInstant, timeText } from '../../domain/days.ts';
 import type { AppLanguage, Messages } from '../../i18n/messages.ts';
 
 type Change = Schemas['ChangePreview'];
@@ -15,7 +15,10 @@ export interface Reader {
 export type Fact = readonly [label: string, value: string];
 
 /** Of use to the server, not to a person who decides. */
-const LEFT_OUT = new Set(['version', 'position', 'contact_point_id', 'type']);
+const LEFT_OUT = new Set(['version', 'position', 'type']);
+
+/** As every id of ours. */
+const ID = /^[a-z]{3}_[0-9a-z]{26}$/;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -29,8 +32,9 @@ export const actionText = (action: string, { messages }: Reader): string =>
 /** What a plain value means to a person. An id is shown as the name of its thing. */
 function plain(value: unknown, field: string, reader: Reader): string {
   const { messages, language, names } = reader;
+  const texts = messages.proposalsPage;
   if (typeof value === 'boolean') {
-    return value ? messages.proposalsPage.yes : messages.proposalsPage.no;
+    return value ? texts.yes : texts.no;
   }
   if (typeof value !== 'string') {
     return typeof value === 'number' ? String(value) : '';
@@ -38,9 +42,12 @@ function plain(value: unknown, field: string, reader: Reader): string {
   if (isDay(value)) {
     return dateText(value, language);
   }
+  if (isInstant(value)) {
+    return instantText(value, language);
+  }
   return field === 'time'
     ? timeText(value, language)
-    : (names[value] ?? word(value, field, messages));
+    : (names[value] ?? (ID.test(value) ? texts.nameless : word(value, field, messages)));
 }
 
 /** A word from one of our own lists, in the reader's language. */
@@ -62,28 +69,44 @@ function madeText(value: Record<string, unknown>, { messages, names }: Reader): 
     : undefined;
 }
 
+/** One value as text. An object is what an earlier change makes. */
+const said = (value: unknown, field: string, reader: Reader): string =>
+  (isObject(value) ? madeText(value, reader) : undefined) ?? plain(value, field, reader);
+
 function read(field: string, value: unknown, reader: Reader, more = ''): Fact[] {
   if (LEFT_OUT.has(field)) {
     return [];
   }
-  const label = `${textIn(reader.messages.proposalsPage.fields, field)}${more}`;
+  const texts = reader.messages.proposalsPage;
+  const label = `${textIn(texts.fields, field)}${more}`;
   if (isObject(value)) {
     const made = madeText(value, reader);
-    return made === undefined ? inside(field, value, reader) : [[label, made]];
+    return made === undefined ? inside(field, value, reader, more) : [[label, made]];
+  }
+  if (Array.isArray(value) && value.some((one) => isPart(one, reader))) {
+    return value.flatMap((one, at) => read(field, one, reader, ` (${String(at + 1)})`));
   }
   const text = Array.isArray(value)
-    ? value.map((one) => plain(one, field, reader)).join(', ')
+    ? value.map((one) => said(one, field, reader)).join(', ')
     : plain(value, field, reader);
-  return text === '' ? [] : [[label, text]];
+  // Said too, because a change may take something away.
+  return [[label, text === '' ? texts.nothing : text]];
 }
 
+const isPart = (value: unknown, reader: Reader): boolean =>
+  isObject(value) && madeText(value, reader) === undefined;
+
 /** The fields of a part. Texts in several languages say which one they are in. */
-function inside(field: string, part: Record<string, unknown>, reader: Reader): Fact[] {
+function inside(field: string, part: Record<string, unknown>, reader: Reader, more = ''): Fact[] {
+  const texts = reader.messages.proposalsPage;
+  if (part['type'] === 'next_free_time') {
+    return [[textIn(texts.fields, field), texts.nextFreeTime]];
+  }
   return Object.entries(part).flatMap(([name, value]) => {
     if (field === 'copy' && isObject(value)) {
       return Object.entries(value).flatMap(([key, text]) => read(key, text, reader, ` (${name})`));
     }
-    return read(name, value, reader);
+    return read(name, value, reader, more);
   });
 }
 

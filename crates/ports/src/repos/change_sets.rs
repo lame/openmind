@@ -48,16 +48,25 @@ pub struct Mark {
     pub planned_sessions: i32,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub enum Whose<'a> {
+    Everyone,
+    Person(&'a Id<Person>),
+    /// What one agent proposed.
+    Grant(&'a Id<ApiGrant>),
+}
+
 pub trait ChangeSetRepo {
     fn propose(&self, new: &NewChangeSet) -> Result<(), DbFault>;
     fn change_set(&self, id: &Id<ChangeSet>) -> Result<Option<ChangeSetRow>, DbFault>;
-    /// The newest first: those of one person, or all.
-    fn change_sets(&self, of: Option<&Id<Person>>) -> Result<Vec<ChangeSetRow>, DbFault>;
+    /// The newest first.
+    fn change_sets(&self, of: Whose<'_>) -> Result<Vec<ChangeSetRow>, DbFault>;
     fn decide(&self, id: &Id<ChangeSet>, decision: &Decision<'_>) -> Result<(), DbFault>;
 
     fn mark(&self) -> Result<Mark, DbFault>;
     /// How many events of each kind there were since.
     fn happened_since(&self, mark: Mark) -> Result<BTreeMap<String, u32>, DbFault>;
-    /// What people call the thing with this id. `None` for one that has no name.
+    /// What a person needs to read to know which thing this is, or what it says: the name of a room,
+    /// the address of a contact, the text of a post. `None` for one that is not there.
     fn name_of(&self, id: &str) -> Result<Option<String>, DbFault>;
 }

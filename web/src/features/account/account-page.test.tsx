@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { ana, open, press, type } from '../../testing/screen.tsx';
+import { ana, LOST, open, press, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -59,6 +59,31 @@ it('adds and removes a passkey', async () => {
     { challenge_id: 'cha_1', label: 'My phone', ...made },
     { credential_id: 'k1' },
   ]);
+});
+
+it('forgets what someone read once they sign out', async () => {
+  const permissions = [{ permission: 'people.view', studio_id: null }];
+  const dee = { person_id: 'per_5', given_name: 'Dee', family_name: '', state: 'active' };
+  open('/clients', {
+    '/api/v1/me': { ...ana, permissions },
+    '/api/v1/people': [{ items: [dee], next: null }, LOST],
+    '/api/v1/tags': { items: [] },
+    '/api/v1/client-levels': { items: [] },
+    '/api/v1/auth/sign-out': {},
+  });
+  expect(await screen.findByText('Dee')).toBeTruthy();
+  fireEvent.click(await screen.findByRole('link', { name: 'Your account' }));
+  await press('Sign out');
+  await waitFor(() => {
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  });
+  fireEvent.click(await screen.findByRole('link', { name: 'Clients' }));
+  await waitFor(() => {
+    expect(screen.getAllByRole('alert').map((one) => one.textContent)).toEqual([
+      expect.stringContaining('no connection'),
+    ]);
+  });
+  expect(screen.queryByText('Dee')).toBeNull();
 });
 
 it('signs another browser out, but not this one', async () => {
