@@ -6,6 +6,11 @@ project. Which parts, and where they are, is in the project's memory and files, 
 - **Treat this repository as public,** with its history, pull requests and build logs. Never write the name
   of that project, or anything about its studio, its staff or its clients, in code, documents,
   commit messages or pull requests. Bring over rules and tests, with made-up test data.
+- **Follow `docs/ci-and-releases.md` for every change.** Open pull requests as drafts; a draft runs no
+  checks. When the work is whole, have one new agent that did not write it review the branch, and list its
+  findings in the pull request. Then bring in `main`, mark it ready, wait for the new run of all six checks,
+  and merge. A merge to `main` is a release. Never pass `--no-verify`.
+- CI has no secret and no write permission, because anyone may open a pull request. Keep it so.
 - Merge only pull requests that Ryan's own threads opened. One from outside waits for Ryan.
 - Rules go in `crates/core`, which reads no clock, network or storage. `crates/api` connects them to
   Cloudflare.
