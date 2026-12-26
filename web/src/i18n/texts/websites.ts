@@ -55,6 +55,7 @@ export const websites = both(
     copyKey: 'Copy the key',
     keyHow:
       'The server sends it in Openmind-Site-Key, with the address of the website in Origin and the network address of the visitor in Openmind-Visitor.',
+    keysFull: 'End a key to make another one.',
     keyEndsSoon:
       'Make a new key and give it to the server. With one that is over, visitors can no longer sign in, book or buy there.',
     keyUntil: (day: string) => `until ${day}`,
@@ -118,6 +119,7 @@ export const websites = both(
     copyKey: 'Copiar la clave',
     keyHow:
       'El servidor la envía en Openmind-Site-Key, con la dirección del sitio web en Origin y la dirección de red del visitante en Openmind-Visitor.',
+    keysFull: 'Termina una clave para crear otra.',
     keyEndsSoon:
       'Crea una clave nueva y dásela al servidor. Con una vencida, los visitantes ya no pueden entrar, reservar ni comprar ahí.',
     keyUntil: (day) => `hasta el ${day}`,

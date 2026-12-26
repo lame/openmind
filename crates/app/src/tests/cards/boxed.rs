@@ -301,6 +301,8 @@ fn a_card_is_kept_only_when_the_person_types_their_own_email() {
 #[test]
 fn a_ticket_opens_one_order_until_its_time_is_over() {
     let mut frame = Frame::open();
+    let after_a_reload = at_box(&frame.checks());
+    assert_eq!(after_a_reload.ticket.reveal(), frame.at_box.ticket.reveal());
     frame.shop.waits(minutes(31));
     let refused = frame.pays("ctoken_good");
     assert_eq!(code(refused), Some(ProblemCode::NeedsSignIn));

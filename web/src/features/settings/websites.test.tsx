@@ -155,3 +155,16 @@ it('makes a key for the server of a website, shows it once, and ends one', async
     expect(sent.at(-1)).toMatchObject({ path: END, input: { site_key_id: 'sik_1' } });
   });
 });
+
+it('offers no sixth key', async () => {
+  const keys = Array.from({ length: 5 }, (_, number) => ({
+    site_key_id: `sik_${String(number)}`,
+    name: `Server ${String(number)}`,
+    ends_at: '2028-01-05T12:00:00Z',
+    ends_soon: false,
+  }));
+  open('/settings/websites', { ...office, '/api/v1/sites': { items: [{ ...site, keys }] } });
+  await press('Keys for the server of Our website');
+  expect(await screen.findByText('End a key to make another one.')).toBeTruthy();
+  expect(screen.queryByLabelText('Where it is used')).toBeNull();
+});

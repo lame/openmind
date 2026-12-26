@@ -137,7 +137,7 @@ POST /api/v1/checkout/check
 - **`box` is missing** when nothing is left to pay. Then the order is paid at once.
 - *New:* the ticket also opens `/checkout/check` for its order, in case the sign-in ended while the person was paying.
 - **Declined cards:** after five, the order is given up and its payment cancelled at Stripe. After ten in a day a person, and after twenty in an hour a network, has to wait, or to begin again on our own pages. Every attempt goes through our server, so none escapes the count, with a new card or a saved one. The network is that of the box's own call. *New:* when limits are near, the box shows Turnstile, which it can, being our page. Stripe's own protection stands behind all this.
-- After a reload, the page asks `GET /me/orders` for an open order and `POST /checkout/box` *new* for a new ticket.
+- After a reload, the page asks `/checkout/check` about the order that it kept the id of (in `sessionStorage`). While something is left to pay, the answer brings the `box` again.
 - Every `POST` has an `Idempotency-Key`. A second press or a lost answer does not buy twice.
 
 **Everything that can be bought**
@@ -355,7 +355,7 @@ Each is one pull request with its tests, in this order. Nothing is reachable fro
 2. **Sites.** *Built.* Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
 3. **Site sessions.** *Built.* The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for every call from another page in the one place where permissions are checked. The bad script of R7 tries every action there is, which proves the marks; tests of their own cover what a marked action leaves out. Besides the marks, `/bookings/cancel`, `/appointments/…` and requests refuse what costs something or is at a client's home, and `/me/memberships` leaves the saved card out. Still open: an instance with two addresses takes the one it is called at for its own.
 4. **Kept places in the checkout.** *Built, for classes.* `booking_id`, with the hold of section 2, and `site_data`. Our own booking page uses it too.
-5. **The payment box.** *Built, but for a new ticket after a reload, Turnstile, and bills.* With its ticket, messages, policy and limits, and `continue_outside`. A payment is created at Stripe without a way for a browser to confirm it, and our server confirms it in a second request. Tried in Chromium with a made-up Stripe. Still to come: the parts above, and the hosted page's links with `back`.
+5. **The payment box.** *Built, but for Turnstile and bills.* With its ticket, messages, policy and limits, and `continue_outside`. A payment is created at Stripe without a way for a browser to confirm it, and our server confirms it in a second request. Tried in Chromium with a made-up Stripe. Still to come: the parts above, and the hosted page's links with `back`.
 6. **The try-out studio:** the kind `try_out`, made-up cards and mail, the local command. The local one needs the signed release of M5.
 7. **SDK and `booking-flow`.** Our own app moves onto both, so they are used every day.
 8. **The guide,** `studio.json`, `problems.json`, `Next`, and the examples as tests.

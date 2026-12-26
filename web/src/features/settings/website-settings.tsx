@@ -259,6 +259,7 @@ function OneSite({ site }: { site: Site }) {
 }
 
 const YEAR = 365;
+const MOST_KEYS = 5;
 
 /** Of the website's own server, if it has one. */
 function Keys({ site: { site_id, keys } }: { site: Site }) {
@@ -291,7 +292,8 @@ function Keys({ site: { site_id, keys } }: { site: Site }) {
         </List>
       )}
       <p role="status">{made === undefined ? '' : texts.keyOnce}</p>
-      {made === undefined ? (
+      {made === undefined && keys.length >= MOST_KEYS && <Note>{texts.keysFull}</Note>}
+      {made === undefined && keys.length < MOST_KEYS && (
         <ActForm
           path="/api/v1/sites/keys/create"
           read={(typed) => ({ site_id, name: typed.text('name'), days: YEAR })}
@@ -302,7 +304,8 @@ function Keys({ site: { site_id, keys } }: { site: Site }) {
         >
           <TextField name="name" label={texts.keyName} hint={texts.keyNameHint} />
         </ActForm>
-      ) : (
+      )}
+      {made !== undefined && (
         <>
           <Code>{made}</Code>
           <CopyButton text={made} label={texts.copyKey} />
