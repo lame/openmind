@@ -231,9 +231,7 @@ fn still_open(
     {
         return Ok(Some(before.id));
     }
-    if !is_ending
-        && payment.is_some_and(|payment| payment.state.is_open() && !gives_up(payment.state))
-    {
+    if !is_ending && payment.is_some_and(|payment| is_at_work(&payment)) {
         return Err(ProblemCode::WrongMoment.into());
     }
     leave(&before.id, repos, ask)?;
@@ -297,6 +295,13 @@ fn buys_the_same(wanted: &[SaleLine], before: &[SoldLine]) -> bool {
     wanted.iter().all(|(_, _, left)| *left == 0)
 }
 
+/// Whether money may still come from it, so that nobody should begin to pay in another way.
+fn is_at_work(payment: &CardPaymentRow) -> bool {
+    // In the payment box, the card is asked for the money right after the start.
+    let was_sent = payment.here.is_some() && payment.state == PaymentState::Starting;
+    payment.state.is_open() && (was_sent || !gives_up(payment.state))
+}
+
 /// Whether no money comes any more once we ask for that. A bank that is at work cannot be stopped,
 /// and a lost answer is found out first.
 fn gives_up(state: PaymentState) -> bool {
@@ -308,6 +313,7 @@ fn gives_up(state: PaymentState) -> bool {
 
 /// Gives up an order that waits for a card.
 pub fn leave(order: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    repos.payment_box().note_left(order, ask.now)?;
     let payment = repos.card_payments().last_of(order)?;
     if payment
         .as_ref()

@@ -46,10 +46,22 @@ pub fn hear(
     {
         row.failure = Some(why_declined(decline.reason));
     }
+    if is_untried(&row, seen) {
+        return Ok(());
+    }
     if is_declined_here(&row, seen) {
         return decline(row, seen, repos, ask);
     }
     happens(row, PaymentEvent::Shows(seen.shown), repos, ask)
+}
+
+/// In the payment box, a payment is there before anyone asks the card for money. So its number is
+/// known before any money can move, and nothing is asked of the card once the person has left.
+pub fn is_untried(row: &CardPaymentRow, seen: &PaymentSeen) -> bool {
+    row.here.is_some()
+        && matches!(row.state, PaymentState::Starting | PaymentState::Uncertain)
+        && seen.waits_for == Some(WaitsFor::Card)
+        && seen.decline.is_none()
 }
 
 /// In the payment box each card is a payment of its own, so a refused one is over.
@@ -153,7 +165,7 @@ pub fn ends(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result
     if order.state != OrderState::AwaitingPayment {
         return Ok(());
     }
-    if in_box::takes_another(&row, &order, ask.now) {
+    if in_box::takes_another(&row, &order, repos, ask)? {
         return Ok(());
     }
     if order.through == SoldThrough::Web {

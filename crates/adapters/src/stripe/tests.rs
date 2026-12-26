@@ -472,18 +472,28 @@ fn typed(token: &str, keep_for: Option<&str>) -> PaymentAsk {
     })
 }
 
+/// Makes the payment, and then asks the card for the money.
+fn takes(scene: &Scene, ask: &PaymentAsk) -> Written<PaymentSeen> {
+    let PayHow::Here { typed, keep_for } = &ask.how else {
+        panic!("not in the box");
+    };
+    let made = done(block_on(scene.stripe.start(ask)));
+    assert_eq!((made.waits_for, made.decline), (Some(WaitsFor::Card), None));
+    let keeps = keep_for.is_some();
+    block_on(scene.stripe.take(&ask.payment, &made.payment, typed, keeps))
+}
+
 #[test]
 fn only_our_key_confirms_what_was_typed_on_a_website() {
     let scene = scene(&[]);
-    let paid = done(block_on(
-        scene.stripe.start(&typed("ctoken_good", Some("cus_000"))),
-    ));
+    let paid = done(takes(&scene, &typed("ctoken_good", Some("cus_000"))));
     assert_eq!((paid.shown, paid.waits_for), (Shown::Succeeded, None));
     assert_eq!(scene.fake.cards(), 1);
-    let declined = done(block_on(scene.stripe.start(&PaymentAsk {
+    let second = PaymentAsk {
         payment: Id::example(2),
         ..typed("ctoken_empty", None)
-    })));
+    };
+    let declined = done(takes(&scene, &second));
     assert_eq!(declined.waits_for, Some(WaitsFor::Card));
     assert_eq!(declined.decline.unwrap().reason, DeclineReason::MayPass);
     // With the public key and the secret of the payment, a script gets nowhere.
@@ -495,10 +505,10 @@ fn after_the_bank_has_checked_someone_we_confirm_once_more() {
     let scene = scene(&[Mishap::None, Mishap::None, Mishap::LoseAnswer]);
     let ask = typed("ctoken_careful", None);
     assert!(matches!(
-        block_on(scene.stripe.start(&ask)),
+        takes(&scene, &ask),
         Written::Maybe(_) | Written::Done(_)
     ));
-    let waits = done(block_on(scene.stripe.start(&ask)));
+    let waits = done(takes(&scene, &ask));
     assert_eq!(waits.waits_for, Some(WaitsFor::Bank));
     assert!(waits.client_secret.is_some());
     scene.fake.bank_checks(waits.payment.as_str(), true);
@@ -513,8 +523,8 @@ fn after_the_bank_has_checked_someone_we_confirm_once_more() {
 fn a_saved_card_or_one_to_keep_does_not_slip_in() {
     for token in ["ctoken_saved", "ctoken_keep"] {
         let scene = scene(&[]);
-        let outcome = block_on(scene.stripe.start(&typed(token, None)));
+        let outcome = takes(&scene, &typed(token, None));
         assert!(matches!(outcome, Written::Not(_)), "{token}");
-        assert_eq!(scene.fake.open(), 0);
+        assert_eq!(scene.fake.paid(), 0);
     }
 }

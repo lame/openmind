@@ -185,7 +185,7 @@ it('says each time that the bank said no', async () => {
   says(hello);
   const declined = () => told().filter(({ type }) => type === 'declined').length;
   await press('Pay $96.30');
-  expect(await alertText()).toContain('said no');
+  expect(await alertText()).toContain('was not charged');
   await waitFor(() => {
     expect(declined()).toBe(1);
   });
@@ -198,17 +198,39 @@ it('says each time that the bank said no', async () => {
 it('ends when the bank said no too often, and when the time is over', async () => {
   open({ [SHOW]: [at({ type: 'declined', try_again: false })] });
   says(hello);
-  expect(await alertText()).toContain('too often');
+  expect(await alertText()).toContain('this order is over');
   expect(screen.queryByRole('button')).toBeNull();
   cleanup();
   open({ [SHOW]: [at({ type: 'over' })] });
   says(hello);
   expect(await alertText()).toContain('time to pay is over');
   expect(told()).toContainEqual({ v: 1, type: 'over' });
-  cleanup();
+});
+
+it('never says that nothing was charged when it does not know', async () => {
   open({ [SHOW]: [refused('needs_sign_in')] });
   says(hello);
-  expect(await alertText()).toContain('time to pay is over');
+  expect(await alertText()).toContain('Look in your account before you pay again');
+  expect(told()).toEqual([{ v: 1, type: 'look_now' }]);
+});
+
+it('keeps what became of it when someone comes back to the tab', async () => {
+  const sent = open({ [SHOW]: [at({ type: 'paid' }), refused('needs_sign_in')] });
+  says(hello);
+  await screen.findByText(/^It is paid/);
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  await Promise.resolve();
+  expect(sent.filter(({ path }) => path === SHOW)).toHaveLength(1);
+});
+
+it('leads on when the check of the bank can not be shown', async () => {
+  const bank = at({ type: 'bank_check', client_secret: 'secret_1' });
+  open({ [SHOW]: [bank] }, () => Promise.resolve(null));
+  says(hello);
+  expect(await screen.findByRole('link', { name: 'Pay on a page of its own' })).toBeTruthy();
 });
 
 it('asks for the email address before a card is kept', async () => {

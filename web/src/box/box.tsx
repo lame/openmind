@@ -25,7 +25,6 @@ export interface Around {
 
 /** Nothing is shown to a page that the order did not begin on. */
 export function PayBox(around: Around) {
-  const texts = useMessages().payPage;
   const { outcome, again } = useRead('/api/v1/checkout/box/show');
   if (outcome === undefined) {
     return null;
@@ -34,12 +33,21 @@ export function PayBox(around: Around) {
     return <Unreached again={again} />;
   }
   if (outcome.type === 'problem') {
-    return <Alert>{texts.boxOver}</Alert>;
+    return <Gone page={around.page} />;
   }
   const { origin } = around.page;
   return origin === null || origin === outcome.value.page ? (
     <Known shown={outcome.value} again={again} {...around} />
   ) : null;
+}
+
+/** We can't say what became of it, so nothing here may make someone pay twice. */
+function Gone({ page: { tell } }: { page: PageAround }) {
+  const texts = useMessages().payPage;
+  useEffect(() => {
+    tell({ v: 1, type: 'look_now' });
+  }, [tell]);
+  return <Alert>{texts.boxGone}</Alert>;
 }
 
 function Unreached({ again }: { again: () => void }) {
@@ -123,9 +131,15 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
   const texts = useMessages().payPage;
   const { page, outside } = around;
   const stripe = useStripe(around.stripe, shown.public_key);
-  const onSend = useTelling(page, shown);
+  const tellAgain = useTelling(page, shown);
+  const [sent, setSent] = useState(0);
+  const onSend = () => {
+    tellAgain();
+    setSent((before) => before + 1);
+  };
   const { now, order, buyer } = shown;
-  useAgainWhile(now.type === 'working' || now.type === 'bank_check', again);
+  const isUnderWay = now.type === 'working' || now.type === 'bank_check';
+  useAgainWhile(isUnderWay, again, `${now.type} ${String(sent)}`);
   return (
     <>
       <h1>{shown.studio}</h1>
@@ -142,6 +156,7 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
           onSend={onSend}
         />
       )}
+      {now.type === 'bank_check' && stripe === null && <Outside page={page} address={outside} />}
       {now.type === 'bank_check' && stripe != null && (
         <BankCheck
           key={now.client_secret}
@@ -149,6 +164,7 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
           stripe={stripe}
           page={page}
           outside={outside}
+          onSend={onSend}
         />
       )}
     </>
@@ -332,7 +348,12 @@ function BankCheck({
   stripe,
   page,
   outside,
-}: Pick<Around, 'page' | 'outside'> & { secret: string; stripe: BoxStripe }) {
+  onSend,
+}: Pick<Around, 'page' | 'outside'> & {
+  secret: string;
+  stripe: BoxStripe;
+  onSend: () => void;
+}) {
   const texts = useMessages().payPage;
   const { act } = useAct('/api/v1/checkout/box/go-on');
   const [state, setState] = useState<'open' | 'closed' | 'failed'>('open');
@@ -341,6 +362,7 @@ function BankCheck({
     page.tell({ v: 1, type: 'busy', busy: true });
     const wasShown = await stripe.bankCheck(secret).catch(() => false);
     await act({});
+    onSend();
     setState(wasShown ? 'closed' : 'failed');
     page.tell({ v: 1, type: 'busy', busy: false });
   };

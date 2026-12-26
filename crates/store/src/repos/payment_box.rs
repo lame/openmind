@@ -27,6 +27,23 @@ impl<S: Sql> PaymentBoxRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
+    fn note_left(&self, order: &Id<Order>, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE box_orders SET left_at = ? WHERE order_id = ? AND left_at IS NULL",
+            &[at(now), order.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn was_left(&self, order: &Id<Order>) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM box_orders WHERE order_id = ? AND left_at IS NOT NULL",
+            &[order.as_str().into()],
+            |row| number::<u32>(row, "n"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
     fn note_decline(
         &self,
         payment: &Id<Payment>,

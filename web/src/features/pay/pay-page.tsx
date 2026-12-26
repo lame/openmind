@@ -6,6 +6,7 @@ import { hereText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
+import { useAgainWhile } from '../../parts/again-while.ts';
 import { OrderLines } from '../../parts/order-lines.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
@@ -14,33 +15,6 @@ import { useCleanAddress } from './clean-address.ts';
 import { StripeForm } from './stripe-form.tsx';
 
 type CardForm = Schemas['CardForm'];
-
-const FIRST_WAIT = 2_000;
-const LONGEST_WAIT = 60_000;
-
-/** Reads again after a while, and then after twice as long, for as long as something is under way. */
-function useAgainWhile(isUnderWay: boolean, again: () => void): void {
-  const latest = useRef(again);
-  useEffect(() => {
-    latest.current = again;
-  });
-  useEffect(() => {
-    if (!isUnderWay) {
-      return;
-    }
-    let timer: ReturnType<typeof setTimeout>;
-    const wait = (time: number) => {
-      timer = setTimeout(() => {
-        latest.current();
-        wait(Math.min(time * 2, LONGEST_WAIT));
-      }, time);
-    };
-    wait(FIRST_WAIT);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [isUnderWay]);
-}
 
 export type Stage = 'fill_in' | 'preparing' | 'working' | 'closing' | 'paid' | 'over';
 

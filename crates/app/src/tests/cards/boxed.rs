@@ -5,7 +5,7 @@ use openmind_contract::payment_box::{BoxAnswer, BoxNow, BoxShown, GoOnInBox, Pay
 use openmind_contract::products::CreateProduct;
 use openmind_core::id::Order;
 use openmind_core::order::OrderState;
-use openmind_testkit::stripe::GOOD_CARD;
+use openmind_testkit::stripe::{GOOD_CARD, Mishap};
 
 use super::super::office::on_website;
 use super::super::products::{on_sale, shop};
@@ -15,8 +15,8 @@ use crate::action::AtBox;
 use crate::checkout::in_box::ShowBox;
 
 /// Bo on the studio's website, with an order for the pack.
-struct Frame {
-    shop: Shop,
+pub struct Frame {
+    pub shop: Shop,
     order: Id<Order>,
     at_box: AtBox,
 }
@@ -73,7 +73,7 @@ impl Frame {
         Self::of(shop, &wanted)
     }
 
-    fn of(shop: Shop, wanted: &StartCheckout) -> Self {
+    pub fn of(shop: Shop, wanted: &StartCheckout) -> Self {
         let begun = starts(&shop, wanted);
         assert_eq!(begun.order.state, OrderState::AwaitingPayment);
         assert_eq!(begun.payment, None);
@@ -288,9 +288,9 @@ fn a_card_is_kept_only_when_the_person_types_their_own_email() {
 fn a_ticket_opens_one_order_until_its_time_is_over() {
     let mut frame = Frame::open();
     frame.shop.waits(minutes(31));
-    assert_eq!(code(frame.looks()), Some(ProblemCode::NeedsSignIn));
     let refused = frame.pays("ctoken_good");
     assert_eq!(code(refused), Some(ProblemCode::NeedsSignIn));
+    assert_eq!(frame.now(), BoxNow::Over, "it still says what became of it");
     assert_eq!(frame.checks().payment_box, None);
     let begun = starts(&frame.shop, &frame.shop.wants());
     frame.at_box = at_box(&begun);
@@ -330,4 +330,96 @@ fn the_box_closes_when_the_owner_turns_payment_off() {
     assert_eq!(code(frame.looks()), Some(ProblemCode::TurnedOffHere));
     let refused = frame.pays("ctoken_good");
     assert_eq!(code(refused), Some(ProblemCode::TurnedOffHere));
+}
+
+impl Frame {
+    fn leaves(&self) {
+        let order_id = self.order.clone();
+        assert!(on_site(&self.shop, &LeaveCheckout { order_id }).is_ok());
+    }
+
+    /// They press the button, and nothing was sent yet.
+    pub fn presses(&self, token: &str) {
+        let answer: BoxAnswer = read(self.pays(token));
+        assert_eq!(answer.now, BoxNow::Working);
+    }
+
+    /// Nothing was taken, nothing can be, and the order is over.
+    fn is_over(&self) {
+        assert_eq!(self.now(), BoxNow::Over);
+        assert_eq!(self.checks().order.state, OrderState::Void);
+        let stripe = &self.shop.till.stripe;
+        assert_eq!((stripe.paid(), stripe.open()), (0, 0));
+        assert_eq!(self.shop.passes(), 0);
+    }
+}
+
+#[test]
+fn who_leaves_right_after_pressing_pays_nothing() {
+    let frame = Frame::open();
+    frame.presses("ctoken_good");
+    frame.leaves();
+    frame.shop.till.works();
+    frame.is_over();
+}
+
+#[test]
+fn a_card_is_not_asked_for_money_after_the_time_is_over() {
+    let frame = Frame::open();
+    frame.presses("ctoken_good");
+    // Nothing worked for a while.
+    frame.shop.till.clock.pass(minutes(40));
+    frame.shop.till.works();
+    frame.shop.till.works();
+    frame.is_over();
+}
+
+#[test]
+fn an_order_that_was_left_takes_no_other_card() {
+    // Five requests tell that the card is refused, and the next one would cancel the payment.
+    let frame = Frame::open();
+    frame.presses("ctoken_empty");
+    frame.shop.till.stripe.meets(&lost_from(5));
+    frame.shop.till.works();
+    assert_eq!(frame.now(), BoxNow::Working);
+    frame.leaves();
+    frame.shop.till.stripe.meets(&[]);
+    frame.shop.waits(minutes(5));
+    frame.is_over();
+    let late = frame.pays("ctoken_good");
+    assert_eq!(code(late), Some(ProblemCode::WrongMoment));
+}
+
+/// All goes well before the request with this number. Then nothing arrives any more.
+fn lost_from(number: usize) -> Vec<Mishap> {
+    let mut mishaps = vec![Mishap::None; number];
+    mishaps.extend([Mishap::LoseRequest; 30]);
+    mishaps
+}
+
+#[test]
+fn a_lost_answer_never_loses_the_money_or_takes_it_twice() {
+    for mishap in [Mishap::LoseRequest, Mishap::LoseAnswer, Mishap::Fail] {
+        for number in 0..5 {
+            let frame = Frame::open();
+            let mut mishaps = vec![Mishap::None; number];
+            mishaps.push(mishap);
+            frame.shop.till.stripe.meets(&mishaps);
+            frame.presses("ctoken_good");
+            frame.shop.till.works();
+            frame.shop.waits(minutes(5));
+            let now = frame.now();
+            let is_paid = now == BoxNow::Paid;
+            // Stripe repeats its own failure, so then it takes another try.
+            let is_stuck = mishap == Mishap::Fail && [0, 3].contains(&number);
+            assert_eq!(is_paid, !is_stuck, "{mishap:?} {number}: {now:?}");
+            assert!(is_paid || now == REFUSED, "{now:?}");
+            let stripe = &frame.shop.till.stripe;
+            assert_eq!((stripe.paid(), stripe.open()), (usize::from(is_paid), 0));
+            assert_eq!(frame.shop.passes(), usize::from(is_paid));
+            if !is_paid {
+                assert_eq!(frame.tries("ctoken_good"), BoxNow::Paid);
+            }
+        }
+    }
 }

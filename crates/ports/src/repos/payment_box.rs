@@ -21,6 +21,9 @@ pub trait PaymentBoxRepo {
     fn open_box(&self, order: &Id<Order>, credit: Cents) -> Result<(), DbFault>;
     /// `None`: it is not paid in the box.
     fn credit_in_box(&self, order: &Id<Order>) -> Result<Option<Cents>, DbFault>;
+    /// The person gave it up, so no other card is tried, whatever becomes of the last one.
+    fn note_left(&self, order: &Id<Order>, at: Timestamp) -> Result<(), DbFault>;
+    fn was_left(&self, order: &Id<Order>) -> Result<bool, DbFault>;
     fn note_decline(
         &self,
         payment: &Id<Payment>,

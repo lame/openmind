@@ -118,8 +118,11 @@ export const pay = both(
     boxNoForm: 'The form can not be shown here.',
     boxOutside: 'Pay on a page of its own',
     boxOver: 'The time to pay is over. Nothing was charged. Go back and begin again.',
-    boxDeclined: 'Your bank said no to this card. You can try again, or use another one.',
-    boxNoMore: 'Your bank said no too often, so this order is over. Nothing was charged.',
+    boxDeclined: 'This card was not charged. You can try again, or use another one.',
+    boxNoMore:
+      'This card was not charged, and this order is over. Go back if you want to begin again.',
+    boxGone:
+      'This can not be shown any more. Look in your account before you pay again: if you paid, it is there.',
     keepsCard:
       'We keep this card with Stripe. From now on, all memberships that you pay for here are charged to it by themselves, also a bill that failed before. You can change that in your account.',
     saveTitle: 'Save a card',
@@ -173,8 +176,11 @@ export const pay = both(
     boxNoForm: 'El formulario no se puede mostrar aquí.',
     boxOutside: 'Pagar en una página aparte',
     boxOver: 'Se acabó el tiempo para pagar. No se cobró nada. Vuelve atrás y empieza de nuevo.',
-    boxDeclined: 'Tu banco rechazó esta tarjeta. Puedes intentarlo de nuevo o usar otra.',
-    boxNoMore: 'Tu banco la rechazó demasiadas veces, y este pedido terminó. No se cobró nada.',
+    boxDeclined: 'No se cobró nada a esta tarjeta. Puedes intentarlo de nuevo o usar otra.',
+    boxNoMore:
+      'No se cobró nada a esta tarjeta, y este pedido terminó. Vuelve atrás si quieres empezar de nuevo.',
+    boxGone:
+      'Esto ya no se puede mostrar. Mira en tu cuenta antes de pagar otra vez: si pagaste, está ahí.',
     keepsCard:
       'Guardamos esta tarjeta en Stripe. Desde ahora se le cobran solas todas las membresías que pagas aquí, también una cuenta que falló antes. Puedes cambiarlo en tu cuenta.',
     saveTitle: 'Guardar una tarjeta',

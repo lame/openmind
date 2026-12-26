@@ -1,6 +1,7 @@
 CREATE TABLE box_orders (
   order_id TEXT PRIMARY KEY REFERENCES orders,
-  credit_cents INTEGER NOT NULL CHECK (credit_cents >= 0)
+  credit_cents INTEGER NOT NULL CHECK (credit_cents >= 0),
+  left_at INTEGER                           -- the person gave it up. No other card is tried
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE box_payments (

@@ -22,7 +22,7 @@ use openmind_testkit::stripe::GOOD_CARD;
 use super::super::booking::{Desk, EVE, booking};
 use super::super::office::CY;
 use super::super::products::on_sale;
-use super::boxed::on_site;
+use super::boxed::{Frame, on_site};
 use super::buying::{PAID, Shop, minutes, stands};
 use super::*;
 
@@ -585,4 +585,18 @@ fn a_place_is_paid_in_the_box_on_a_website_too() {
     let left = studio.shop.checks(&again.order.order_id);
     assert_eq!(left.order.state, OrderState::Void, "nobody pays in it now");
     assert!(left.payment_box.is_none());
+}
+
+#[test]
+fn no_second_order_begins_while_a_card_is_asked() {
+    let studio = open(1);
+    studio.shop.till.office.lists_the_website();
+    let mut wanted = studio.wants(&studio.keeps(0));
+    let frame = Frame::of(studio.shop, &wanted);
+    frame.presses("ctoken_good");
+    wanted.lines[0].quantity = 2;
+    let second = on_site(&frame.shop, &wanted);
+    assert_eq!(code(second), Some(ProblemCode::WrongMoment));
+    frame.shop.till.works();
+    assert_eq!(frame.shop.till.stripe.paid(), 1);
 }

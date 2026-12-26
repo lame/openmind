@@ -276,8 +276,17 @@ pub trait Payments {
     /// Asks for the news of payments at this address of ours. Sent again with the same `once`, it
     /// is asked once. The answer is the secret that signs them.
     async fn send_news_to(&self, address: &str, once: &str) -> Written<Secret>;
-    /// Sent again with the same payment, it is the same payment.
+    /// Sent again with the same payment, it is the same payment. One made with [`PayHow::Here`] takes
+    /// no money before [`Payments::take`].
     async fn start(&self, ask: &PaymentAsk) -> Written<PaymentSeen>;
+    /// Takes the money with what was typed, of a payment that has not been tried yet.
+    async fn take(
+        &self,
+        ours: &Id<Payment>,
+        payment: &ProviderPayment,
+        typed: &ConfirmationToken,
+        keeps: bool,
+    ) -> Written<PaymentSeen>;
     /// After the bank has checked the person: takes the money of a payment made with
     /// [`PayHow::Here`].
     async fn confirm_again(

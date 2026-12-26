@@ -38,7 +38,10 @@ const withTicket =
 export function BoxApp({ window, hear, send, ticket, language, stripe }: Surroundings) {
   const [api] = useState(() => connect(withTicket(send, ticket)));
   const [queries] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+      }),
   );
   const [page, setPage] = useState<PageAround>();
   const [look, setLook] = useState<Drawn>();

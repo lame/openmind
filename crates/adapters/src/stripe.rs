@@ -268,22 +268,33 @@ impl Payments for Stripe {
     }
 
     async fn start(&self, ask: &PaymentAsk) -> Written<PaymentSeen> {
-        if let PayHow::Here { typed, keep_for } = &ask.how
-            && let Err(fault) = self.check_typed(typed, keep_for.is_some()).await
-        {
-            return Written::Not(fault);
-        }
         let created = match seen(CREATE, self.create(ask).await) {
             Written::Done(created) => created,
             other @ (Written::Maybe(_) | Written::Not(_)) => return other,
         };
         let form = match &ask.how {
-            PayHow::Form { .. } | PayHow::FormAndKeep { .. } => return Written::Done(created),
+            PayHow::Form { .. } | PayHow::FormAndKeep { .. } | PayHow::Here { .. } => {
+                return Written::Done(created);
+            }
             PayHow::Saved { .. } => ("off_session", "true"),
-            PayHow::Here { typed, .. } => ("confirmation_token", typed.as_str()),
         };
         let key = format!("{}-confirm", ask.payment);
         self.confirm(&created.payment, key, &[form]).await
+    }
+
+    async fn take(
+        &self,
+        ours: &Id<Payment>,
+        payment: &ProviderPayment,
+        typed: &ConfirmationToken,
+        keeps: bool,
+    ) -> Written<PaymentSeen> {
+        if let Err(fault) = self.check_typed(typed, keeps).await {
+            return Written::Not(fault);
+        }
+        let form = [("confirmation_token", typed.as_str())];
+        self.confirm(payment, format!("{ours}-confirm"), &form)
+            .await
     }
 
     async fn confirm_again(

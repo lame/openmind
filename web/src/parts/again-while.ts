@@ -3,8 +3,11 @@ import { useEffect, useRef } from 'react';
 const FIRST_WAIT = 2_000;
 const LONGEST_WAIT = 60_000;
 
-/** Reads again after a while, and then after twice as long, for as long as something is under way. */
-export function useAgainWhile(isUnderWay: boolean, again: () => void): void {
+/**
+ * Reads again after a while, and then after twice as long, for as long as something is under way.
+ * The waits are short again when it comes to another `step`.
+ */
+export function useAgainWhile(isUnderWay: boolean, again: () => void, step = ''): void {
   const latest = useRef(again);
   useEffect(() => {
     latest.current = again;
@@ -24,5 +27,5 @@ export function useAgainWhile(isUnderWay: boolean, again: () => void): void {
     return () => {
       clearTimeout(timer);
     };
-  }, [isUnderWay]);
+  }, [isUnderWay, step]);
 }

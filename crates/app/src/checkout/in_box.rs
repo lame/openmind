@@ -1,6 +1,8 @@
 //! The payment box on a website of the studio. Any script there can read its ticket, so there is
 //! nothing at Stripe that a browser could confirm: our own key does it, each time.
 
+use std::net::IpAddr;
+
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::checkout::BoxTicket;
 use openmind_contract::payment_box::{BoxAnswer, BoxBuyer, BoxNow, BoxShown, GoOnInBox, PayInBox};
@@ -64,10 +66,20 @@ fn at_box<'a>(ask: &Ask<'a>) -> Result<&'a AtBox, Stop> {
     Ok(ask.at_box.ok_or(ProblemCode::NeedsSignIn)?)
 }
 
-/// The order of the ticket. Once its time is over, the ticket opens nothing.
+/// The order of the ticket, to pay it.
+fn order_to_pay(repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
+    order_until(ask.now, repos, ask)
+}
+
+/// To see what became of it. A card can be asked for the money in the last second, so the box
+/// still answers for a day after the time to pay.
 pub fn order(repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
+    order_until(before(ask.now, DAY), repos, ask)
+}
+
+fn order_until(now: Timestamp, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
     let ticket = at_box(ask)?.ticket.reveal();
-    let id = read_ticket(&ask.secrets.root, ticket, ask.now).ok_or(ProblemCode::NeedsSignIn)?;
+    let id = read_ticket(&ask.secrets.root, ticket, now).ok_or(ProblemCode::NeedsSignIn)?;
     Ok(repos.orders().get(&id)?.ok_or(ProblemCode::NotFound)?)
 }
 
@@ -89,7 +101,12 @@ fn page_of(order: &Id<Order>, repos: &dyn Repos) -> Result<String, Stop> {
 }
 
 /// Whether another card can be tried after this one. The order stays open for it.
-pub fn takes_another(row: &CardPaymentRow, order: &OrderRow, now: Timestamp) -> bool {
+pub fn takes_another(
+    row: &CardPaymentRow,
+    order: &OrderRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<bool, DbFault> {
     let was_refused = match row.failure {
         Some(
             PaymentFailure::Declined
@@ -99,10 +116,11 @@ pub fn takes_another(row: &CardPaymentRow, order: &OrderRow, now: Timestamp) -> 
         ) => true,
         Some(PaymentFailure::GivenUp | PaymentFailure::SentBack) | None => false,
     };
-    row.here.is_some()
+    let is_open = row.here.is_some()
         && was_refused
         && row.attempt < MOST_TRIES
-        && order.expires_at.is_some_and(|until| until > now)
+        && order.expires_at.is_some_and(|until| until > ask.now);
+    Ok(is_open && !repos.payment_box().was_left(&order.id)?)
 }
 
 /// Gives up an order for which no payment is under way.
@@ -113,6 +131,17 @@ pub fn leave(id: &Id<Order>, repos: &dyn Repos) -> Result<(), Stop> {
         return Ok(());
     }
     moves(&mut { order }, OrderEvent::GivenUp, repos)
+}
+
+/// One household has a whole range of the newer addresses, so they count as one.
+fn network_of(address: &str) -> String {
+    match address.parse() {
+        Ok(IpAddr::V6(address)) => {
+            let [one, two, three, four, ..] = address.segments();
+            format!("{one:x}:{two:x}:{three:x}:{four:x}")
+        }
+        Ok(IpAddr::V4(_)) | Err(_) => address.to_owned(),
+    }
 }
 
 fn before(at: Timestamp, time: SignedDuration) -> Timestamp {
@@ -140,7 +169,6 @@ fn check_declines(
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     let repo = repos.payment_box();
-    repo.forget_networks(before(ask.now, DAY))?;
     if repo.declines_of(buyer, before(ask.now, DAY))? >= MOST_IN_A_DAY {
         return Err(too_many(DAY));
     }
@@ -182,8 +210,17 @@ fn bank_check(row: &CardPaymentRow, seen: Option<&PaymentSeen>) -> Option<BoxNow
     })
 }
 
+/// The networks that cards were typed in, and the declines. Called once a day.
+pub fn forget_old(repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    repos.payment_box().forget_networks(before(ask.now, DAY))
+}
+
 fn stands(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BoxNow, DbFault> {
     let payment = repos.card_payments().last_of(&order.id)?;
+    let is_open = payment.as_ref().is_some_and(|row| row.state.is_open());
+    if !is_open && order.paid_at.is_none() && repos.payment_box().was_left(&order.id)? {
+        return Ok(BoxNow::Over);
+    }
     let seen = match ask.outside {
         Some(Said::Payment(seen)) => Some(&**seen),
         Some(_) | None => None,
@@ -304,7 +341,7 @@ impl Command for PayInBox {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BoxAnswer, Stop> {
-        let order = order(repos, ask)?;
+        let order = order_to_pay(repos, ask)?;
         page_of(&order.id, repos)?;
         let credit = repos.payment_box().credit_in_box(&order.id)?;
         let credit = credit.ok_or(ProblemCode::NotFound)?;
@@ -324,7 +361,7 @@ impl Command for PayInBox {
             check_email(self.email.as_deref(), buyer, repos)?;
         }
         let root = &ask.secrets.root;
-        let network = root.mark_text(Purpose::NetworkHash, &at_box(ask)?.network);
+        let network = root.mark_text(Purpose::NetworkHash, &network_of(&at_box(ask)?.network));
         check_declines(buyer, &network, repos, ask)?;
         let here = InBox {
             typed: typed(&self.confirmation_token)?,
