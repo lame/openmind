@@ -1,0 +1,293 @@
+//! Passes: whether one can be used for a session, which one is, and what the use is worth.
+
+use std::cmp::Ordering;
+use std::num::NonZeroU16;
+
+use jiff::civil::Date;
+use jiff::{Span, Timestamp};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::id::{CourseRun, Id, Pass};
+use crate::money::Cents;
+use crate::product::{Coverage, Lasts, SessionToCover};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PassState {
+    Active,
+    /// Its membership is frozen, or staff stopped it for a while.
+    Paused,
+    Expired,
+    /// Taken back, such as after a refund.
+    Void,
+}
+
+/// Where a pass comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PassSource {
+    Order,
+    /// One for each period. Its price is earned by the day, not by the visit.
+    Membership,
+    Gift,
+    Import,
+    /// Given by staff for nothing.
+    Courtesy,
+}
+
+/// The days a pass is good for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Window {
+    /// From a day, up to and with another. `None`: with no end.
+    Fixed { from: Date, until: Option<Date> },
+    /// It starts with the earliest session it is used for.
+    FromFirstUse {
+        lasts: Lasts,
+        used: Option<UsedDays>,
+    },
+}
+
+/// The first and last day of the sessions a pass is used for now. Uses given back do not count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UsedDays {
+    pub first: Date,
+    pub last: Date,
+}
+
+impl Window {
+    /// The last good day, once it is known.
+    pub fn until(self) -> Option<Date> {
+        match self {
+            Self::Fixed { until, .. } => until,
+            Self::FromFirstUse { lasts, used } => lasts.last_day(used?.first),
+        }
+    }
+
+    /// The window once the pass is also used on `day`. Someone who booked Friday first may still
+    /// take Wednesday, as long as both fit in one window.
+    fn with(self, day: Date) -> Result<Self, PassProblem> {
+        let after = match self {
+            Self::Fixed { from, .. } if day < from => return Err(PassProblem::StartsOn(from)),
+            Self::Fixed { .. } => self,
+            Self::FromFirstUse { lasts, used } => Self::FromFirstUse {
+                lasts,
+                used: Some(used.map_or(
+                    UsedDays {
+                        first: day,
+                        last: day,
+                    },
+                    |used| UsedDays {
+                        first: used.first.min(day),
+                        last: used.last.max(day),
+                    },
+                )),
+            },
+        };
+        let last_use = match after {
+            Self::Fixed { .. } => day,
+            Self::FromFirstUse { used, .. } => used.map_or(day, |used| used.last),
+        };
+        match after.until() {
+            Some(until) if last_use > until => Err(PassProblem::EndedOn(until)),
+            Some(_) | None => Ok(after),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UsesLeft {
+    Unlimited,
+    Count(u32),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PassFacts {
+    pub id: Id<Pass>,
+    pub state: PassState,
+    pub source: PassSource,
+    pub window: Window,
+    pub left: UsesLeft,
+    /// What was paid for it, without tax, and is not yet used up.
+    pub value_left: Cents,
+    /// A course pass is for the sessions of its own run and needs no coverage.
+    pub course: Option<Id<CourseRun>>,
+    pub covers: Vec<Coverage>,
+    pub created_at: Timestamp,
+}
+
+/// Why a pass cannot be used for a session.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PassProblem {
+    NotActive(PassState),
+    /// It is for other sessions.
+    NotForThis,
+    StartsOn(#[schemars(with = "String")] Date),
+    EndedOn(#[schemars(with = "String")] Date),
+    TooFewUses {
+        left: u32,
+    },
+}
+
+/// A pass that will be used, and how it is after.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PassUse {
+    pub pass: Id<Pass>,
+    pub uses: NonZeroU16,
+    /// Earned by this use. Zero for a membership.
+    pub value: Cents,
+    pub left: UsesLeft,
+    pub window: Window,
+}
+
+impl PassFacts {
+    pub fn use_for(
+        &self,
+        session: &SessionToCover,
+        uses: NonZeroU16,
+    ) -> Result<PassUse, PassProblem> {
+        if self.state != PassState::Active {
+            return Err(PassProblem::NotActive(self.state));
+        }
+        if !self.is_for(session) {
+            return Err(PassProblem::NotForThis);
+        }
+        let window = self.window.with(session.local_on)?;
+        let left = self.left.less(uses)?;
+        Ok(PassUse {
+            pass: self.id.clone(),
+            uses,
+            value: self.value_of(uses),
+            left,
+            window,
+        })
+    }
+
+    fn is_for(&self, session: &SessionToCover) -> bool {
+        match &self.course {
+            Some(run) => session.course.as_ref() == Some(run),
+            None => self.covers.iter().any(|line| line.covers(session)),
+        }
+    }
+
+    /// An equal share of what is left. So the last use takes the last cent, also when a refund
+    /// lowered the value halfway.
+    fn value_of(&self, uses: NonZeroU16) -> Cents {
+        match (self.source, self.left) {
+            (PassSource::Membership, _) | (_, UsesLeft::Unlimited) => Cents::ZERO,
+            (_, UsesLeft::Count(left)) => self
+                .value_left
+                .portion(u64::from(uses.get()), u64::from(left)),
+        }
+    }
+
+    /// For sorting: paid for this course, then a membership, then the first to end, then the
+    /// fewest uses left, then the oldest.
+    fn before(&self, other: &Self) -> Ordering {
+        let last_if_none = |day: Option<Date>| (day.is_none(), day);
+        let rank = |pass: &Self| {
+            (
+                pass.course.is_none(),
+                pass.source != PassSource::Membership,
+                last_if_none(pass.window.until()),
+                pass.left.count(),
+                pass.created_at,
+            )
+        };
+        rank(self)
+            .cmp(&rank(other))
+            .then_with(|| self.id.cmp(&other.id))
+    }
+}
+
+impl UsesLeft {
+    fn less(self, uses: NonZeroU16) -> Result<Self, PassProblem> {
+        match self {
+            Self::Unlimited => Ok(self),
+            Self::Count(left) => left
+                .checked_sub(u32::from(uses.get()))
+                .map(Self::Count)
+                .ok_or(PassProblem::TooFewUses { left }),
+        }
+    }
+
+    fn count(self) -> u32 {
+        match self {
+            Self::Unlimited => u32::MAX,
+            Self::Count(left) => left,
+        }
+    }
+}
+
+/// Which pass the client wants to use.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Wish {
+    /// The one the rules pick.
+    Best,
+    This(Id<Pass>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unusable {
+    pub pass: Id<Pass>,
+    pub problem: PassProblem,
+}
+
+/// The pass to use, or why none of them can be.
+pub fn choose(
+    passes: &[PassFacts],
+    session: &SessionToCover,
+    uses: NonZeroU16,
+    wish: &Wish,
+) -> Result<PassUse, Vec<Unusable>> {
+    let mut wanted: Vec<_> = passes
+        .iter()
+        .filter(|pass| match wish {
+            Wish::Best => true,
+            Wish::This(id) => pass.id == *id,
+        })
+        .collect();
+    wanted.sort_by(|a, b| a.before(b));
+    let mut problems = Vec::new();
+    for pass in wanted {
+        match pass.use_for(session, uses) {
+            Ok(found) => return Ok(found),
+            Err(problem) => problems.push(Unusable {
+                pass: pass.id.clone(),
+                problem,
+            }),
+        }
+    }
+    Err(problems)
+}
+
+/// Whether a pass is over. `earliest_today` is the day in the studio zone that is furthest behind,
+/// so no pass ends while it is still its last day somewhere.
+pub fn is_over(window: Window, earliest_today: Date) -> bool {
+    window.until().is_some_and(|until| until < earliest_today)
+}
+
+/// How close to its end a pass must be for a cancelled class to move that end.
+const NEAR_THE_END: i32 = 7;
+
+/// The new last day of a pass after the studio cancelled a class it was used for. `None`: it stays
+/// as it is.
+pub fn end_after_cancelled_class(
+    until: Option<Date>,
+    cancelled_on: Date,
+    extra_days: NonZeroU16,
+) -> Option<Date> {
+    let until = until?;
+    let near = cancelled_on.saturating_add(Span::new().days(NEAR_THE_END));
+    (until <= near).then(|| until.saturating_add(Span::new().days(extra_days.get())))
+}
+
+/// Visits for the next period of a membership: its own, and those that move on.
+pub fn granted_for_period(own: NonZeroU16, rollover: Option<NonZeroU16>, left_before: u32) -> u32 {
+    let most = rollover.map_or(0, |most| u32::from(most.get()));
+    u32::from(own.get()).saturating_add(left_before.min(most))
+}
+
+#[cfg(test)]
+mod tests;

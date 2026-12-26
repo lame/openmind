@@ -39,6 +39,10 @@ pub enum Permission {
     PeopleView,
     #[serde(rename = "people.edit")]
     PeopleEdit,
+    #[serde(rename = "money.view")]
+    MoneyView,
+    #[serde(rename = "money.edit")]
+    MoneyEdit,
     #[serde(rename = "marketing.edit")]
     MarketingEdit,
     #[serde(rename = "marketing.approve")]
@@ -46,7 +50,7 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::CompanyEdit,
         Self::ConnectionsEdit,
         Self::RolesEdit,
@@ -55,6 +59,8 @@ impl Permission {
         Self::OfferEdit,
         Self::PeopleView,
         Self::PeopleEdit,
+        Self::MoneyView,
+        Self::MoneyEdit,
         Self::MarketingEdit,
         Self::MarketingApprove,
     ];
@@ -68,6 +74,8 @@ impl Permission {
             | Self::OfferEdit
             | Self::PeopleView
             | Self::PeopleEdit
+            | Self::MoneyView
+            | Self::MoneyEdit
             | Self::MarketingEdit
             | Self::MarketingApprove => false,
         }
@@ -100,6 +108,9 @@ impl Role {
             }
             Permission::PeopleView | Permission::PeopleEdit => {
                 self.is_administrator() || matches!(self, Self::Manager | Self::FrontDesk)
+            }
+            Permission::MoneyView | Permission::MoneyEdit => {
+                self.is_administrator() || matches!(self, Self::Manager | Self::Bookkeeper)
             }
         }
     }
@@ -218,6 +229,14 @@ mod tests {
             assert_eq!(role.holds(Permission::RolesEdit), company, "{role:?}");
             assert_eq!(role.holds(Permission::PeopleView), people, "{role:?}");
         }
+    }
+
+    #[test]
+    fn money_is_not_for_the_desk() {
+        let may = |role: &Role| role.holds(Permission::MoneyView);
+        let found: Vec<_> = Role::ALL.into_iter().filter(may).collect();
+        let expected = [Role::Owner, Role::Admin, Role::Manager, Role::Bookkeeper];
+        assert_eq!(found, expected);
     }
 
     #[test]

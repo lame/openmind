@@ -1,6 +1,7 @@
 //! The one list of everything Openmind can do. The routes, the API description, the web types and
 //! the agent tools all come from it.
 
+use openmind_contract::books::CloseMonth;
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, NoteGoalReached,
@@ -48,6 +49,7 @@ use openmind_ports::repos::Store;
 use schemars::JsonSchema;
 
 use crate::action::{Ask, Command, Facts, Query, SessionChange};
+use crate::books::GetMoneyStatement;
 use crate::company::GetInstance;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
@@ -149,6 +151,12 @@ fn offer(visitor: &mut impl Visit) {
     visitor.command::<CreateService>();
     visitor.command::<ChangeService>();
     visitor.command::<ArchiveService>();
+    money(visitor);
+}
+
+fn money(visitor: &mut impl Visit) {
+    visitor.query::<GetMoneyStatement>();
+    visitor.command::<CloseMonth>();
 }
 
 fn visit_marketing(visitor: &mut impl Visit) {

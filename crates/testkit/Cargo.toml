@@ -12,6 +12,7 @@ async-trait.workspace = true
 jiff.workspace = true
 openmind-core.workspace = true
 openmind-ports.workspace = true
+serde_json.workspace = true
 
 # A worker cannot hold it: SQLite is written in C.
 [target."cfg(not(target_arch = \"wasm32\"))".dependencies]
