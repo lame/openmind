@@ -4,12 +4,19 @@
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
+  add_tax_rate
+  end_tax_rate *
   close_month
 
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadMoney
   money_statement
+
+people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  list_tax_rates
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: Owner Admin Manager FrontDesk Instructor Marketer
 sign-in: usual
@@ -149,12 +156,22 @@ sign-in: usual
 agents: proposes with EditOffer
   change_service *
   archive_service *
+  create_product
+  change_product *
+  archive_product *
+  set_price *
+  end_price *
   set_instructor
 
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with EditOffer
   create_service
+
+people: Owner Admin Manager; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  list_products
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
@@ -236,6 +253,7 @@ agents: with ReadPublic
   get_instance
   list_studios
   list_services
+  list_for_sale
   choose_version
   list_instructors
   get_schedule

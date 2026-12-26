@@ -48,6 +48,7 @@ const info: Schemas['ChangeSetInfo'] = {
     ),
   ],
   names: { '1.service_id': 'Slow Flow', stu_1: 'Bay', roo_1: 'Blue room' },
+  currency: 'USD',
   preview_hash: 'hash-1',
 };
 const answers = {
@@ -153,6 +154,56 @@ it('says what stands in the way, and can only be dropped then', async () => {
   await press('Drop them');
   await waitFor(() => {
     expect(sent.at(-1)?.path).toBe('/api/v1/change-sets/refuse');
+  });
+});
+
+it('says what would be sold, for how much and to whom', async () => {
+  const [tag, product] = [`tag_${'0'.repeat(26)}`, `prd_${'0'.repeat(26)}`];
+  const changes = [
+    change('create_product', {
+      merchant_id: null,
+      terms: {
+        type: 'pack',
+        uses: 10,
+        valid: { starts: 'first_use', lasts: { type: 'months', count: 6 } },
+      },
+      coverage: [{ service_id: null, service_tag_id: tag, includes_video: false }],
+      price: 15_000,
+      on_sale: true,
+    }),
+    change('set_price', {
+      product_id: product,
+      amount: 9_000,
+      from: null,
+      until: '2027-02-01T05:00:00Z',
+      audience: { type: 'new_clients' },
+    }),
+  ];
+  const names = { [tag]: 'Gentle', [product]: '10 classes' };
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes, names } });
+  const region = async (name: string) => {
+    const part = within(await screen.findByRole('region', { name }));
+    const labels = part.getAllByRole('term').map((term) => term.textContent);
+    const values = part.getAllByRole('definition').map((fact) => fact.textContent);
+    return Object.fromEntries(labels.map((label, at) => [label, values[at]]));
+  };
+  expect(await region('1. Add something to sell')).toEqual({
+    'Who sells it': 'The only one',
+    'What it is': 'A pack of visits',
+    Visits: '10',
+    'Counts from': 'The first visit',
+    'Good for': '6 months',
+    'What is offered (1)': 'Any',
+    'Services with the tag (1)': 'Gentle',
+    'Also the videos (1)': 'No',
+    Price: '$150.00',
+    'Clients can buy it': 'Yes',
+  });
+  expect(await region('2. Set a price')).toMatchObject({
+    'What is sold': '10 classes',
+    Price: '$90.00',
+    'Holds from': 'Now',
+    'For whom': 'New clients',
   });
 });
 

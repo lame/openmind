@@ -7,7 +7,10 @@ import { readFiles, staleFiles } from './generated.ts';
 
 // Writes the files made from the list of actions. With --check it only says which are out of date.
 const files = readFiles(
-  execFileSync('cargo', ['run', '--locked', '-q', '-p', 'openmind-gen'], { encoding: 'utf8' }),
+  execFileSync('cargo', ['run', '--locked', '-q', '-p', 'openmind-gen'], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  }),
 );
 const description = files.get('generated/openapi.json');
 if (description === undefined) {
