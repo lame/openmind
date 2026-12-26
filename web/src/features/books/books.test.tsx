@@ -31,6 +31,7 @@ const january: Schemas['MoneyStatement'] = {
     line('deferred_revenue', 'owes', 9_000),
   ],
   closed_through: '2026-11-30',
+  check: { at: '2027-01-05T09:00:00Z', off: [] },
   merchants: [{ merchant_id: 'mer_1', name: 'Harbour' }],
 };
 const odd = (
@@ -74,6 +75,27 @@ const COUNT = '/api/v1/money/cash/count';
 const office = { '/api/v1/me': keeper, [STATEMENT]: january, [PAYOUTS]: atStripe };
 const rows = async () => (await screen.findAllByRole('row')).map((row) => row.textContent);
 const items = async () => (await screen.findAllByRole('listitem')).map((one) => one.textContent);
+
+it('says whether the books added up when they were counted a second time', async () => {
+  open('/books', office);
+  await screen.findByText(/All is well/);
+  cleanup();
+  const off: Schemas['Mismatch'][] = [
+    { part: 'client_credit', over: 300 },
+    { part: 'receivable', over: 200 },
+    { part: 'entries', over: 100 },
+  ];
+  const at = '2027-01-05T09:00:00Z';
+  open('/books', { ...office, [STATEMENT]: { ...january, check: { at, off } } });
+  await screen.findByRole('heading', { name: 'The books do not add up' });
+  expect(await items()).toEqual(
+    expect.arrayContaining([
+      'Credit of clients: $3.00 too little',
+      'Sold and not paid yet: $2.00 too much',
+      'Entries whose two sides differ: $1.00 too much',
+    ]),
+  );
+});
 
 it('shows what a month brought, and what the studio has and owes', async () => {
   open('/books', office);

@@ -4,7 +4,7 @@
 use jiff::Timestamp;
 use openmind_core::id::{
     AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, Id,
-    Merchant, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
+    Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -65,6 +65,11 @@ pub enum Effect {
         request: Id<AppointmentRequest>,
         /// Of the answer. Empty for a request that waits for one, however it changed since then.
         version: Option<u32>,
+    },
+    /// Sends the buyer the receipt of an order, or tells them of money that went back.
+    SendReceipt {
+        order: Id<Order>,
+        refund: Option<Id<Refund>>,
     },
     /// Asks a provider to send its news of payments to this address of ours.
     SetUpCardAccount {
@@ -144,6 +149,7 @@ impl Effect {
             Self::TellOfBookings(_) => "TellOfBookings",
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",
+            Self::SendReceipt { .. } => "SendReceipt",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",

@@ -66,6 +66,15 @@ pub(super) fn day(day: Date, locale: &Locale) -> String {
     }
 }
 
+/// The same with the year, for what is kept for long.
+pub(super) fn day_of_year(on: Date, locale: &Locale) -> String {
+    let (day, year) = (day(on, locale), on.year());
+    match language(locale) {
+        Language::English => format!("{day}, {year}"),
+        Language::Spanish => format!("{day} de {year}"),
+    }
+}
+
 /// "6:00 PM", "6:00 p. m.", and "18:00" where that is usual.
 pub(super) fn time(time: Time, locale: &Locale) -> String {
     let (hour, minute) = (time.hour(), time.minute());
@@ -115,6 +124,8 @@ mod tests {
         let [english, spanish, spain] = ["en", "es-US", "es-ES"].map(|it| it.parse().unwrap());
         assert_eq!(day(friday, &english), "Friday, January 8");
         assert_eq!(day(friday, &spanish), "viernes 8 de enero");
+        assert_eq!(day_of_year(friday, &english), "Friday, January 8, 2027");
+        assert_eq!(day_of_year(friday, &spanish), "viernes 8 de enero de 2027");
         let times = [(0, 5), (12, 0), (18, 30)].map(|(hour, minute)| {
             let at = Time::constant(hour, minute, 0, 0);
             [&english, &spanish, &spain].map(|locale| time(at, locale))
