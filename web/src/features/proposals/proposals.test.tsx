@@ -210,6 +210,30 @@ it('says what would be sold, for how much and to whom', async () => {
   });
 });
 
+it('says what a discount code does', async () => {
+  const plan = { from: null, until: null, most_uses: null, most_each: 1 };
+  const changes = [
+    change('create_discount', {
+      merchant_id: null,
+      plan: { ...plan, code: 'SUMMER', off: { type: 'percent', bps: 1_250 } },
+    }),
+    change('create_discount', {
+      merchant_id: null,
+      plan: { ...plan, code: 'FIVE', off: { type: 'amount', amount: 500 } },
+    }),
+  ];
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes } });
+  expect(await region('1. Make a discount code')).toMatchObject({
+    Code: 'SUMMER',
+    'What is off': 'A part of the price',
+    'How much': '12.5%',
+    'Holds from': 'Now',
+    'For how many sales': 'No limit',
+    'For how many sales of each client': '1',
+  });
+  expect(await region('2. Make a discount code')).toMatchObject({ 'How much': '$5.00' });
+});
+
 it('says when someone can be booked and how', async () => {
   const anyone = 'per_00000000010000000000000000';
   const changes = [

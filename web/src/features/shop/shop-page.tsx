@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
 import type { Failure, Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
 import { inLanguage } from '../../domain/copy.ts';
@@ -10,7 +11,7 @@ import { Failed } from '../../parts/form.tsx';
 import { useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Select } from '../../ui/field.tsx';
+import { Input, Select } from '../../ui/field.tsx';
 import { Alert, Button, Item, List, Note, Page } from '../../ui/page.tsx';
 
 type Offer = Schemas['Offer'];
@@ -57,7 +58,11 @@ export function ShopPage({
 }
 
 function Offers({ studioId }: { studioId: string }) {
-  const texts = useMessages().shopPage;
+  const messages = useMessages();
+  const texts = messages.shopPage;
+  const { haveOne, haveOneHint } = messages.discountsPage;
+  const me = useMe();
+  const [code, setCode] = useState('');
   return (
     <Shown reading={useRead('/api/v1/products', { studio_id: studioId })}>
       {({ items }) => {
@@ -65,11 +70,16 @@ function Offers({ studioId }: { studioId: string }) {
         return offers.length === 0 ? (
           <Note>{texts.nothing}</Note>
         ) : (
-          <List>
-            {offers.map((offer) => (
-              <OneOffer key={offer.product_id} offer={offer} studioId={studioId} />
-            ))}
-          </List>
+          <>
+            {me !== null && (
+              <Input name="code" value={code} label={haveOne} hint={haveOneHint} onType={setCode} />
+            )}
+            <List>
+              {offers.map((offer) => (
+                <OneOffer key={offer.product_id} offer={offer} place={{ studioId, code }} />
+              ))}
+            </List>
+          </>
         );
       }}
     </Shown>
@@ -139,7 +149,13 @@ function usePrice(offer: Offer) {
   };
 }
 
-function OneOffer({ offer, studioId }: { offer: Offer; studioId: string }) {
+/** Where it is bought, and the code that was typed. */
+interface Place {
+  readonly studioId: string;
+  readonly code: string;
+}
+
+function OneOffer({ offer, place }: { offer: Offer; place: Place }) {
   const texts = useMessages().shopPage;
   const language = useLanguage();
   const own = useOwnLanguage();
@@ -148,7 +164,7 @@ function OneOffer({ offer, studioId }: { offer: Offer; studioId: string }) {
   const facts = [...factsOf(offer.terms, money, texts), ...more].filter((fact) => fact !== '');
   const name = copy?.name ?? '';
   return (
-    <Item actions={<Buy productId={offer.product_id} name={name} studioId={studioId} />}>
+    <Item actions={<Buy productId={offer.product_id} name={name} place={place} />}>
       <strong>{name}</strong> · {price}
       {copy?.summary != null && copy.summary !== '' && <p>{copy.summary}</p>}
       {facts.length > 0 && <Note>{facts.join(' · ')}</Note>}
@@ -156,21 +172,21 @@ function OneOffer({ offer, studioId }: { offer: Offer; studioId: string }) {
   );
 }
 
-function Buy({ productId, name, studioId }: { productId: string; name: string; studioId: string }) {
+function Buy({ productId, name, place }: { productId: string; name: string; place: Place }) {
   const texts = useMessages().shopPage;
   const me = useMe();
   if (me === null) {
     return (
       <Link
         to="/sign-in"
-        search={{ to: `/prices?studio=${studioId}` }}
+        search={{ to: `/prices?studio=${place.studioId}` }}
         aria-label={`${texts.signIn}: ${name}`}
       >
         {texts.signIn}
       </Link>
     );
   }
-  return <BuyIt productId={productId} name={name} studioId={studioId} />;
+  return <BuyIt productId={productId} name={name} place={place} />;
 }
 
 /** The fields that the server marks, in words. There is no form here in which to mark them. */
@@ -183,22 +199,15 @@ const whyNot = (failure: Failure, texts: Texts): string | undefined => {
   return names.includes('lines.for_person_id') ? texts.hasIt : undefined;
 };
 
-function BuyIt({
-  productId,
-  name,
-  studioId,
-}: {
-  productId: string;
-  name: string;
-  studioId: string;
-}) {
+function BuyIt({ productId, name, place }: { productId: string; name: string; place: Place }) {
   const texts = useMessages().shopPage;
   const { leave } = usePlatform();
   const { act, busy, failure } = useAct('/api/v1/checkout/start');
   const buy = async () => {
     const outcome = await act({
-      studio_id: studioId,
+      studio_id: place.studioId,
       lines: [{ product_id: productId, quantity: 1, for_person_id: null }],
+      code: place.code.trim() === '' ? null : place.code.trim(),
     });
     if (outcome.type === 'ok') {
       // That page may load a form of Stripe, and only a page that is loaded anew may.

@@ -73,6 +73,7 @@ const seller = {
 const office = {
   '/api/v1/me': owner,
   '/api/v1/products/office': { items: [pack], sellers: [seller] },
+  '/api/v1/discounts': { items: [] },
   '/api/v1/tax-rates': {
     // The newer one of the same name holds now.
     items: [rate, { ...rate, tax_rate_id: 'tax_2', rate_millionths: 88_750, from: '2026-07-01' }],

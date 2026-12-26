@@ -19,9 +19,9 @@ export const sales = both(
     less: 'One less',
     basket: 'What they take',
     empty: 'Nothing yet.',
-    discount: (currency: string) => `Discount, in ${currency} or percent`,
+    discount: (currency: string) => `Discount, in ${currency} or percent, or a code`,
     discountHint: (amount: string) =>
-      `Such as ${amount} or 10%. Leave it empty for none. Only who may give passes away can take off all of the price of one.`,
+      `Such as ${amount} or 10%. Leave it empty for none. Without a code, only who may give passes away can take off all of the price of one.`,
     tip: (currency: string) => `Tip, in ${currency}`,
     workOut: 'Work out the total',
     change: 'Change something',
@@ -108,9 +108,9 @@ export const sales = both(
     less: 'Uno menos',
     basket: 'Lo que se lleva',
     empty: 'Nada todavía.',
-    discount: (currency) => `Descuento, en ${currency} o por ciento`,
+    discount: (currency) => `Descuento, en ${currency} o por ciento, o un código`,
     discountHint: (amount) =>
-      `Por ejemplo ${amount} o 10%. Déjalo vacío si no hay. Solo quien puede regalar pases puede descontar todo el precio de uno.`,
+      `Por ejemplo ${amount} o 10%. Déjalo vacío si no hay. Sin un código, solo quien puede regalar pases puede descontar todo el precio de uno.`,
     tip: (currency) => `Propina, en ${currency}`,
     workOut: 'Calcular el total',
     change: 'Cambiar algo',

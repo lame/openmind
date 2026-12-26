@@ -12,18 +12,18 @@ use openmind_contract::checkout::{
     CardForm, CardPayment, CheckCheckout, Checkout, GetCardForm, LeaveCheckout, StartCheckout,
 };
 use openmind_contract::problem::ProblemCode;
-use openmind_contract::sales::{SaleLine, StartSale};
+use openmind_contract::sales::{SaleDiscount, SaleLine, StartSale};
 use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
 use openmind_core::id::{Id, Order, PaymentMethod};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
-use openmind_core::order::OrderEvent;
+use openmind_core::order::{Fulfilment, OrderEvent};
 use openmind_core::payment::{PaymentEvent, PaymentFailure, PaymentState, PaymentStep};
 use openmind_ports::database::DbFault;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::card_payments::CardPaymentRow;
-use openmind_ports::repos::orders::{OrderRow, SoldThrough};
+use openmind_ports::repos::orders::{OrderRow, SoldLine, SoldThrough};
 use openmind_ports::repos::{Repos, Store};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
@@ -111,9 +111,19 @@ fn wanted(checkout: &StartCheckout, repos: &dyn Repos, ask: &Ask<'_>) -> Result<
         studio_id: checkout.studio_id.clone(),
         buyer_id: Some(ask.person()?.clone()),
         lines: lines.collect::<Result<_, Stop>>()?,
-        discount: None,
+        discount: checkout
+            .code
+            .clone()
+            .map(|code| SaleDiscount::Code { code }),
         tip: Cents::ZERO,
     })
+}
+
+/// A client alone gets one thing for nothing with a code, or it could empty the shop. A membership
+/// needs a card for what comes later, and nobody is asked for one when there is nothing to pay.
+fn check_free(lines: &[SoldLine]) -> Result<(), ProblemCode> {
+    let is_one = matches!(lines, [one] if one.line.quantity == 1 && one.line.gives != Fulfilment::Membership);
+    is_one.then_some(()).ok_or(ProblemCode::DiscountNotForThis)
 }
 
 impl Command for StartCheckout {
@@ -122,7 +132,7 @@ impl Command for StartCheckout {
         name: "start_checkout",
         path: "/api/v1/checkout/start",
         title: "Start to buy",
-        description: "Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
+        description: "Works out what the caller pays for visits, packs, memberships, courses and things, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -136,6 +146,7 @@ impl Command for StartCheckout {
                 quantity: 1,
                 for_person_id: None,
             }],
+            code: None,
         }
     }
 
@@ -156,6 +167,9 @@ impl Command for StartCheckout {
         let mut order = work_out(&wanted, seller, SoldThrough::Web, repos, ask)?;
         if order.total == Cents::ZERO {
             let lines = repos.orders().lines(&order.id)?;
+            if self.code.is_some() {
+                check_free(&lines)?;
+            }
             check_people(&order, &lines, repos)?;
             let books = KeepsBooks::from(&live);
             complete(&mut order, &lines, &books, repos, ask)?;

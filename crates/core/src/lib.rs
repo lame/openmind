@@ -14,6 +14,7 @@ pub mod card_account;
 pub mod clip;
 pub mod contact;
 pub mod course;
+pub mod discount;
 pub mod experiment;
 pub mod feed;
 pub mod form;

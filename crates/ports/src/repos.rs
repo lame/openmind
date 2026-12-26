@@ -11,9 +11,10 @@ use openmind_core::card_account::AccountState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, ChangeSet, Channel,
-    ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Experiment, Id, Idea,
-    MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person, PersonLevel, Product,
-    Refund, RoleGrant, Series, Service, Session, SocialFeed, SocialPost, StandingTime, Studio, Tag,
+    ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Discount, Experiment,
+    Id, Idea, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person, PersonLevel,
+    Product, Refund, RoleGrant, Series, Service, Session, SocialFeed, SocialPost, StandingTime,
+    Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -42,6 +43,7 @@ pub mod change_sets;
 pub mod connections;
 pub mod courses;
 pub mod directory;
+pub mod discounts;
 pub mod experiments;
 pub mod factors;
 pub mod feeds;
@@ -81,6 +83,7 @@ use change_sets::ChangeSetRepo;
 use connections::ConnectionRepo;
 use courses::CourseRepo;
 use directory::DirectoryRepo;
+use discounts::DiscountRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use feeds::FeedRepo;
@@ -141,6 +144,7 @@ pub trait Repos {
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
+    fn discounts(&self) -> &dyn DiscountRepo;
     fn card_payments(&self) -> &dyn CardPaymentRepo;
     fn card_refunds(&self) -> &dyn CardRefundRepo;
     fn connections(&self) -> &dyn ConnectionRepo;
@@ -432,6 +436,10 @@ pub enum DomainEvent {
     ProductChanged {
         product: Id<Product>,
     },
+    /// A code, or when it works.
+    DiscountChanged {
+        discount: Id<Discount>,
+    },
     TaxRatesChanged {
         merchant: Id<Merchant>,
     },
@@ -558,6 +566,7 @@ impl DomainEvent {
             appointment_request request: RequestMoved;
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
+            discount discount: DiscountChanged;
             merchant merchant: BooksClosed | TaxRatesChanged | WentLive | CardAccountMoved;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;

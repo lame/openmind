@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { alertText, ana, open, press, refused } from '../../testing/screen.tsx';
+import { alertText, ana, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -80,7 +80,22 @@ it('begins to buy, and goes on to where one pays', async () => {
   expect(sent[0]?.input).toEqual({
     studio_id: 'stu_2',
     lines: [{ product_id: 'prd_1', quantity: 1, for_person_id: null }],
+    code: null,
   });
+});
+
+it('takes a code, and says when it is over', async () => {
+  const sent = open('/prices', { ...shop, '/api/v1/checkout/start': refused('discount_over') });
+  await type('Do you have a code?', ' summer ');
+  await press('Buy Five visits');
+  expect(await alertText()).toContain('This code no longer works');
+  expect(sent[0]?.input).toMatchObject({ code: 'summer' });
+  // What is sent is what one sees, also at another studio.
+  fireEvent.change(screen.getByLabelText('Studio'), { target: { value: 'stu_2' } });
+  await waitFor(() => {
+    expect(screen.queryByLabelText('Do you have a code?')).toBeNull();
+  });
+  expect(await screen.findByLabelText('Do you have a code?')).toHaveProperty('value', ' summer ');
 });
 
 it('buys at the studio that was chosen', async () => {

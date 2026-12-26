@@ -10,7 +10,7 @@ import { PersonPicker } from '../../parts/person-picker.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Note, Page, Row, Section } from '../../ui/page.tsx';
 import { TakePayment } from './take-payment.tsx';
-import { type Basket, type Picked, Wares } from './wares.tsx';
+import { type Basket, type Extra, type Picked, Wares } from './wares.tsx';
 
 type Order = Schemas['OrderInfo'];
 type Client = Schemas['PersonRecord'];
@@ -64,9 +64,17 @@ interface AtCounter {
 /** What was picked stays while the total is looked at, so something can still be changed. */
 function Counter(facts: AtCounter) {
   const [basket, setBasket] = useState<Basket>(new Map());
+  const [extra, setExtra] = useState<Extra>({ discount: '', tip: '' });
   const [order, setOrder] = useState<Order>();
   return order === undefined ? (
-    <Picking {...facts} basket={basket} onBasket={setBasket} onStarted={setOrder} />
+    <Picking
+      {...facts}
+      basket={basket}
+      onBasket={setBasket}
+      extra={extra}
+      onExtra={setExtra}
+      onStarted={setOrder}
+    />
   ) : (
     <Paying
       order={order}

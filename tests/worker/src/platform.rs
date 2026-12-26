@@ -122,10 +122,11 @@ impl Platform {
         Response::from_websocket(pair.client)
     }
 
-    /// Waits long enough for another request to come in between.
+    /// Waits long enough for another request to come in between, also on a busy computer. The panic
+    /// ends the wait.
     async fn slow(&self) -> Result<Response> {
         self.note()?;
-        Delay::from(Duration::from_millis(300)).await;
+        Delay::from(Duration::from_secs(5)).await;
         Response::ok("done")
     }
 

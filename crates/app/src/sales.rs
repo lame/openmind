@@ -13,7 +13,7 @@ use openmind_contract::sales::{
 };
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::books::{Sale, SoldAs, SourceKind, payment, sale};
-use openmind_core::id::{Id, Merchant, Order, Person, Studio};
+use openmind_core::id::{Discount as DiscountKind, Id, Merchant, Order, Person, Studio};
 use openmind_core::merchant::{KeepsBooks, LiveMerchant};
 use openmind_core::money::Cents;
 use openmind_core::order::{
@@ -31,6 +31,7 @@ use openmind_ports::repos::{DomainEvent, Repos, Saved};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::books::{Happened, sums, write};
 use crate::courses::joining::join;
+use crate::discounts;
 use crate::form::Form;
 use crate::memberships::period::{self, Joined};
 use crate::passes::right_of;
@@ -67,22 +68,45 @@ pub fn seller(id: &Id<Merchant>, repos: &dyn Repos) -> Result<(MerchantRow, Live
     Ok((row, live.ok_or(ProblemCode::NotLive)?))
 }
 
-fn discount_of(wanted: &StartSale) -> Result<Option<Discount>, Stop> {
+/// What a sale gets off, and the code that says so.
+struct TakenOff {
+    discount: Discount,
+    code: Option<Id<DiscountKind>>,
+}
+
+fn discount_of(
+    wanted: &StartSale,
+    merchant: &Id<Merchant>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<TakenOff>, Stop> {
     let wrong = || Refusal::wrong("discount");
-    match wanted.discount {
+    let by_hand = |discount| TakenOff {
+        discount,
+        code: None,
+    };
+    match &wanted.discount {
         None => Ok(None),
-        Some(SaleDiscount::Percent { bps }) if bps > 0 => {
-            let bps = Bps::new(bps).map_err(|_| wrong())?;
-            Ok(Some(Discount::Percent(bps)))
+        Some(SaleDiscount::Percent { bps }) if *bps > 0 => {
+            let bps = Bps::new(*bps).map_err(|_| wrong())?;
+            Ok(Some(by_hand(Discount::Percent(bps))))
         }
-        Some(SaleDiscount::Amount { amount }) if amount > Cents::ZERO => {
-            Ok(Some(Discount::Amount(amount)))
+        Some(SaleDiscount::Amount { amount }) if *amount > Cents::ZERO => {
+            Ok(Some(by_hand(Discount::Amount(*amount))))
         }
-        Some(_) => Err(wrong().into()),
+        Some(SaleDiscount::Code { code }) => {
+            let row = discounts::find(code, merchant, wanted.buyer_id.as_ref(), repos, ask)?;
+            Ok(Some(TakenOff {
+                discount: row.off,
+                code: Some(row.id),
+            }))
+        }
+        Some(SaleDiscount::Percent { .. } | SaleDiscount::Amount { .. }) => Err(wrong().into()),
     }
 }
 
 /// A whole discount on a pass or a membership gives it away, and that takes the right to give passes.
+/// Whoever made a code has said so already.
 fn check_gift(
     wanted: &StartSale,
     picked: &[Picked],
@@ -139,9 +163,10 @@ pub fn work_out(
     if through == SoldThrough::Web && !picked.iter().all(is_shown) {
         return Err(Refusal::wrong("lines.product_id").into());
     }
+    let off = discount_of(wanted, &merchant, repos, ask)?;
     let asked = OrderAsk {
         lines: picked.iter().map(|one| one.ask).collect(),
-        discount: discount_of(wanted)?,
+        discount: off.as_ref().map(|off| off.discount),
         tax: mode,
         tip: wanted.tip,
     };
@@ -149,7 +174,10 @@ pub fn work_out(
         OrderRefusal::Empty | OrderRefusal::Amount(_) => Refusal::wrong("lines"),
         OrderRefusal::BelowZero => Refusal::wrong("tip"),
     })?;
-    check_gift(wanted, &picked, &priced.lines, ask)?;
+    let code = off.and_then(|off| off.code);
+    if code.is_none() {
+        check_gift(wanted, &picked, &priced.lines, ask)?;
+    }
     let order = OrderRow {
         id: ask.new_id()?,
         number: repos.orders().next_number()?,
@@ -175,6 +203,10 @@ pub fn work_out(
         .map(|(picked, priced)| line_row(picked, priced, ask))
         .collect::<Result<Vec<_>, _>>()?;
     repos.orders().add(&order, &lines)?;
+    if let Some(code) = code.filter(|_| order.discount > Cents::ZERO) {
+        let (buyer, amount) = (order.buyer.as_ref(), order.discount);
+        repos.discounts().add_use(&code, &order.id, buyer, amount)?;
+    }
     Ok(order)
 }
 

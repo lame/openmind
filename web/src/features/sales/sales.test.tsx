@@ -122,7 +122,7 @@ it('sells to a client, for someone they look after', async () => {
   await press('Add Mat');
   await press('One less of Mat');
   fireEvent.change(await screen.findByLabelText('Who gets it'), { target: { value: 'per_6' } });
-  await type('Discount, in USD or percent', '10%');
+  await type('Discount, in USD or percent, or a code', '10%');
   await type('Tip, in USD', '2');
   await press('Work out the total');
   await press('They paid $101.00');
@@ -148,8 +148,10 @@ it('sells to a client, for someone they look after', async () => {
 it('keeps what was picked when something is changed after all', async () => {
   const sent = open('/sell', { ...counter, '/api/v1/desk/sale/drop': {} });
   await press('Add Mat');
+  await type('Tip, in USD', '2');
   await press('Work out the total');
   await press('Change something');
+  expect(await screen.findByDisplayValue('2')).toBeTruthy();
   expect(await screen.findByRole('button', { name: 'One less of Mat' })).toBeTruthy();
   expect(inputs(sent, '/api/v1/desk/sale/drop')).toEqual([{ order_id: 'ord_1' }]);
 });
@@ -161,13 +163,33 @@ it('says in words what the server marks on a line', async () => {
   ]);
   const sent = open('/sell', { ...counter, [START]: wrong });
   await press('Add Ten visits');
-  await type('Discount, in USD or percent', 'ten');
+  await type('Discount, in USD or percent, or a code', 'te');
   await press('Work out the total');
   expect(await screen.findByText('This does not fit here.')).toBeTruthy();
   expect(inputs(sent, START)).toEqual([]);
-  await type('Discount, in USD or percent', '200');
+  await type('Discount, in USD or percent, or a code', '200');
   await press('Work out the total');
   expect(await screen.findByText(/One of these needs to know who gets it/)).toBeTruthy();
+});
+
+it('asks who buys when a code has a limit for each client', async () => {
+  const wrong = refused('wrong_fields', [{ field: 'buyer_id', code: 'missing' }]);
+  const sent = open('/sell', { ...counter, [START]: wrong });
+  await press('Add Mat');
+  await type('Discount, in USD or percent, or a code', 'summer');
+  await press('Work out the total');
+  expect(await screen.findByText(/Say who buys/)).toBeTruthy();
+  const discount = { type: 'code', code: 'summer' };
+  expect(inputs(sent, START)).toMatchObject([{ buyer_id: null, discount }]);
+  // The code is still there for whoever is picked then.
+  await type('Name, email or phone', 'eve');
+  await press('Search');
+  await press('Choose');
+  await screen.findByRole('button', { name: 'Someone else' });
+  await press('Work out the total');
+  await waitFor(() => {
+    expect(inputs(sent, START)[1]).toMatchObject({ buyer_id: 'per_5', discount });
+  });
 });
 
 it('takes money in several ways', async () => {
@@ -271,7 +293,8 @@ it('has nothing for someone who may not sell here', async () => {
 it('reads a discount as an amount or as percent', () => {
   expect(discountOf('5.50', 'USD')).toEqual({ type: 'amount', amount: 550 });
   expect(discountOf('12.5 %', 'USD')).toEqual({ type: 'percent', bps: 1_250 });
-  for (const no of ['0', '0%', '101%', '1.005%', '5.005', 'half']) {
+  expect(discountOf('Summer-10', 'USD')).toEqual({ type: 'code', code: 'Summer-10' });
+  for (const no of ['0', '0%', '101%', '1.005%', '5.005', 'ab', '10 off']) {
     expect(discountOf(no, 'USD')).toBeNull();
   }
 });

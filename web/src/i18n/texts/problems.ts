@@ -50,6 +50,12 @@ export const problems = both<Texts>(
     course_only: 'This is part of a course. You join the whole course, not one session.',
     already_joined: 'They are in this course already.',
     not_live: 'This studio does not take bookings or payments here at the moment.',
+    unknown_discount: 'This code does not work here. Look at how it is written.',
+    discount_over: 'This code no longer works.',
+    discount_used:
+      'This code was used as often as it can be. A purchase that you began and did not finish counts for half an hour.',
+    discount_not_for_this:
+      'With this code there is nothing to pay, so it works for one thing at a time and for no membership. Ask the studio.',
     no_cards: 'This studio does not take cards here at the moment.',
     pass_frozen: 'This pass is frozen. Unfreeze it first.',
     already_set_up: 'This studio is set up already.',
@@ -98,6 +104,12 @@ export const problems = both<Texts>(
     course_only: 'Es parte de un curso. Te apuntas al curso completo, no a una sola sesión.',
     already_joined: 'Ya está en este curso.',
     not_live: 'Este estudio no recibe reservas ni pagos aquí por ahora.',
+    unknown_discount: 'Este código no funciona aquí. Revisa cómo está escrito.',
+    discount_over: 'Este código ya no funciona.',
+    discount_used:
+      'Este código ya se usó todas las veces que se puede. Una compra que empezaste y no terminaste cuenta por media hora.',
+    discount_not_for_this:
+      'Con este código no hay nada que pagar, así que sirve para una sola cosa a la vez y para ninguna membresía. Pregunta en el estudio.',
     no_cards: 'Este estudio no acepta tarjetas aquí por ahora.',
     pass_frozen: 'Este pase está congelado. Descongélalo primero.',
     already_set_up: 'Este estudio ya está configurado.',
