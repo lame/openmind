@@ -1860,6 +1860,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/desk/products": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What the desk can sell
+         * @description What can be sold at the desk of a studio today, also fees and what clients cannot buy by themselves, with today's price for everyone and for someone new. Without either price, it is only for people with some tag, who pay the price of that.
+         */
+        readonly get: operations["list_at_desk"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/desk/roster": {
         readonly parameters: {
             readonly query?: never;
@@ -6300,8 +6320,19 @@ export interface components {
             readonly client_secret?: string | null;
             /** @description The last card was refused. The form takes another one. */
             readonly declined: boolean;
-            /** @description Names the studio's account to Stripe. */
-            readonly public_key: string;
+            readonly failure?: components["schemas"]["PaymentFailure"] | null;
+            /** @description A bill of a membership. It is still owed when this payment comes to nothing. */
+            readonly is_bill: boolean;
+            /**
+             * @description The card is kept, and memberships are charged to it from now on. The page must say so before
+             *     it is filled in.
+             */
+            readonly keeps_card: boolean;
+            /** @description What is paid for, so that the page can say how much before the card is filled in. */
+            readonly order: components["schemas"]["OrderInfo"];
+            /** @description Names the studio's account to Stripe. Missing if there is none any more. */
+            readonly public_key?: string | null;
+            /** @description An order that is paid has succeeded, also if it cost nothing. */
             readonly state: components["schemas"]["PaymentState"];
         };
         readonly CardPayment: {
@@ -7565,6 +7596,23 @@ export interface components {
             /** @constant */
             readonly type: "days_in_a_year";
         };
+        /** @description What the buyer gets once a line is paid. */
+        readonly Fulfilment: {
+            /** @constant */
+            readonly type: "pass";
+        } | {
+            /** @constant */
+            readonly type: "membership";
+        } | {
+            /** @constant */
+            readonly type: "sign_up_fee";
+        } | {
+            /** @constant */
+            readonly type: "course";
+        } | {
+            /** @constant */
+            readonly type: "nothing";
+        };
         /** @description What a program sent the person here with, as it stands in the address (OAuth 2.1). */
         readonly GetAccessAsked: {
             readonly client_id: string;
@@ -8122,7 +8170,7 @@ export interface components {
             readonly new_client_price?: number | null;
             /**
              * @description What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing
-             *     for what only new clients can buy.
+             *     for what only new clients can buy, or only people with some tag.
              */
             readonly price?: number | null;
             readonly product_id: string;
@@ -8333,6 +8381,8 @@ export interface components {
             readonly subtotal: number;
             /** @description Whole cents: 1999 is 19.99 */
             readonly tax: number;
+            /** @description The clock of the studio, such as `America/New_York`. */
+            readonly time_zone: string;
             /** @description Whole cents: 1999 is 19.99 */
             readonly tip: number;
             /** @description Whole cents: 1999 is 19.99 */
@@ -8344,6 +8394,8 @@ export interface components {
             /** @description Whole cents: 1999 is 19.99 */
             readonly discount: number;
             readonly for_person_id?: string | null;
+            /** @description Tells a membership from signing up for it, which have the same name. */
+            readonly gives: components["schemas"]["Fulfilment"];
             /** @description By language. */
             readonly name: {
                 readonly [key: string]: string;
@@ -8387,6 +8439,8 @@ export interface components {
         };
         /** @description A period that is not paid. */
         readonly OwedPeriod: {
+            /** @description Three letters, such as `USD`. */
+            readonly currency: string;
             /** @description What became of the last try by card. */
             readonly failure?: components["schemas"]["PaymentFailure"] | null;
             readonly from: string;
@@ -8418,6 +8472,11 @@ export interface components {
         };
         readonly PassInfo: {
             /**
+             * @description The first good day, while that is still to come. A member has the pass of the next period
+             *     ahead of it.
+             */
+            readonly from?: string | null;
+            /**
              * Format: uint32
              * @description Visits it had at first.
              */
@@ -8431,6 +8490,8 @@ export interface components {
             readonly name: {
                 readonly [key: string]: string;
             };
+            /** @description It follows the membership, so it is not changed by itself. */
+            readonly of_membership: boolean;
             readonly pass_id: string;
             readonly state: components["schemas"]["PassState"];
             /** @description The last good day, once it is known. */
@@ -9458,6 +9519,8 @@ export interface components {
             readonly currency: string;
             readonly merchant_id: string;
             readonly name: string;
+            /** @description The clock that their prices and taxes begin and end by. */
+            readonly time_zone: string;
         };
         readonly SendPostBack: {
             /** @description What should change. */
@@ -14036,6 +14099,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Orders"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_at_desk: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ForSale"];
                 };
             };
             /** @description A problem */
@@ -19602,7 +19696,9 @@ export interface operations {
     };
     readonly list_for_sale: {
         readonly parameters: {
-            readonly query?: never;
+            readonly query?: {
+                readonly studio_id?: string | null;
+            };
             readonly header?: never;
             readonly path?: never;
             readonly cookie?: never;

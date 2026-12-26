@@ -22,6 +22,7 @@ agents: with ReadMoney
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadStudio
+  list_products
   list_tax_rates
 
 people: Owner Admin Manager FrontDesk Bookkeeper; of the studio: Owner Admin Manager FrontDesk Bookkeeper; of another: Owner Admin Manager FrontDesk Bookkeeper
@@ -37,10 +38,14 @@ agents: with ReadMoney
   list_owed
   list_unused_money
 
-people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: Owner Admin Manager FrontDesk Instructor Marketer
+people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer
 sign-in: usual
 agents: with ReadStudio
   list_places
+
+people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: Owner Admin Manager FrontDesk Instructor Marketer
+sign-in: usual
+agents: with ReadStudio
   list_office_options
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
@@ -132,6 +137,7 @@ agents: with more than one scope
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual
 agents: never
+  list_at_desk
   start_sale
   add_client_place
   remove_client_place *
@@ -305,7 +311,6 @@ people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadStudio
   list_forms
-  list_products
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: again, with all factors

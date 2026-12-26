@@ -39,6 +39,23 @@ it('says in one shape what is wrong, and never lets it be kept', async () => {
   }
 });
 
+it('lets the form of Stripe in only where someone pays', async () => {
+  for (const [path, isAllowed] of [
+    ['/', false],
+    ['/prices', false],
+    ['/payday', false],
+    ['/pay/ord_1', true],
+    ['/pay/card/stu_1', true],
+  ] as const) {
+    const response = await server.fetch(path);
+    // Two of them would both count, and the stricter one would win.
+    const rules = response.headers.get('Content-Security-Policy') ?? '';
+    expect(rules.match(/default-src/g), path).toHaveLength(1);
+    expect(rules.includes('https://js.stripe.com'), path).toBe(isAllowed);
+    expect(response.headers.get('Referrer-Policy'), path).toBeTruthy();
+  }
+});
+
 it('leads an unknown short link to the start, and takes only an opening', async () => {
   const opened = await server.fetch('/l/7k3mx9a', { redirect: 'manual' });
   expect([opened.status, opened.headers.get('Location')]).toEqual([302, '/']);
@@ -110,6 +127,7 @@ it("runs every action's example on the platform's database", async () => {
     'publish_form failed: NotFound',
     'set_form_services failed: NotFound',
     'archive_form failed: NotFound',
+    'list_at_desk failed: NotFound',
     'change_product failed: NotFound',
     'archive_product failed: NotFound',
     'set_price failed: NotFound',

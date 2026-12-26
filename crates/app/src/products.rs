@@ -11,10 +11,10 @@ use openmind_contract::products::{
     ProductCopy, ProductCreated, ProductInfo, Products, Seller,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::id::{CourseRun, Id, Merchant, Product, TaxRate as TaxRateKind};
+use openmind_core::id::{CourseRun, Id, Merchant, Product, Studio, TaxRate as TaxRateKind};
 use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
-use openmind_core::order::TaxRate;
+use openmind_core::order::{TaxRate, sold_at_desk};
 use openmind_core::product::{
     Audience, Buyer, Digital, History, Price, ProductKind, ProductTerms, Validity, is_over,
     price_now,
@@ -30,7 +30,8 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::books::merchant;
 use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
-use crate::prices::versions;
+use crate::prices::{sets_tax, versions};
+use crate::sales::sells_at;
 
 const MOST_LINES: usize = 50;
 
@@ -70,7 +71,8 @@ impl Query for ListProducts {
     }
 
     fn needs(&self) -> Need {
-        runs_offer()
+        // Who sets the taxes has to see for which seller, and what is sold with them.
+        Need::AnyOf(vec![runs_offer(), sets_tax()])
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Products, Stop> {
@@ -84,6 +86,7 @@ impl Query for ListProducts {
             merchant_id: one.id,
             name: one.name,
             currency: one.currency.to_string(),
+            time_zone: one.zone.name().to_owned(),
         });
         Ok(Products {
             items,
@@ -143,9 +146,13 @@ fn price_info(row: &PriceRow) -> PriceInfo {
     }
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ListForSale {}
+pub struct ListForSale {
+    /// Only what this studio sells. Studios of one company can have different merchants.
+    #[serde(default)]
+    pub studio_id: Option<Id<Studio>>,
+}
 
 impl Query for ListForSale {
     type Answer = ForSale;
@@ -159,7 +166,7 @@ impl Query for ListForSale {
     };
 
     fn example() -> Self {
-        Self {}
+        Self::default()
     }
 
     fn needs(&self) -> Need {
@@ -167,23 +174,91 @@ impl Query for ListForSale {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ForSale, Stop> {
-        let sellers = repos.books().merchants()?;
-        let prices = repos.products().prices(ask.now)?;
-        let rates = repos.products().tax_rates()?;
-        let mut items = Vec::new();
-        for row in repos.products().all()? {
-            let seller = seller(&row, &sellers)?;
-            // Before a merchant is live, and while it is paused, nobody can buy from it.
-            if seller.state != MerchantState::Live || !row.on_sale {
-                continue;
-            }
-            let Some(row) = still_of_use(row, repos, ask.now)? else {
-                continue;
-            };
-            items.extend(offer(row, seller, &prices, &rates, ask));
+        let mut sellers = repos.books().merchants()?;
+        if let Some(studio) = &self.studio_id {
+            let rules = repos.places().rules(studio)?.ok_or(ProblemCode::NotFound)?;
+            sellers.retain(|one| one.id == rules.merchant);
         }
-        Ok(ForSale { items })
+        let picked = |row: &ProductRow| row.on_sale && row.terms.kind().is_picked();
+        sellers.retain(|one| one.state == MerchantState::Live);
+        all_offers(&sellers, (picked, ForWhom::Anyone), repos, ask)
     }
+}
+
+/// The same, for whoever sells at the desk. Not everything there is for clients to buy alone.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListAtDesk {
+    pub studio_id: Id<Studio>,
+}
+
+impl Query for ListAtDesk {
+    type Answer = ForSale;
+    const FACTS: Facts = Facts {
+        name: "list_at_desk",
+        path: "/api/v1/desk/products",
+        title: "What the desk can sell",
+        description: "What can be sold at the desk of a studio today, also fees and what clients cannot buy by themselves, with today's price for everyone and for someone new. Without either price, it is only for people with some tag, who pay the price of that.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        sells_at(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ForSale, Stop> {
+        let rules = repos.places().rules(&self.studio_id)?;
+        let rules = rules.ok_or(ProblemCode::NotFound)?;
+        let mut sellers = repos.books().merchants()?;
+        sellers.retain(|one| one.id == rules.merchant);
+        // Before a seller is live, passes can be given already.
+        let is_ready =
+            |one: &MerchantRow| matches!(one.state, MerchantState::Setup | MerchantState::Live);
+        if !sellers.iter().all(is_ready) {
+            return Err(ProblemCode::NotLive.into());
+        }
+        let sold = |row: &ProductRow| sold_at_desk(row.terms.kind()).is_some();
+        all_offers(&sellers, (sold, ForWhom::AlsoTagged), repos, ask)
+    }
+}
+
+/// Whether to list what only people with some tag can have. Its price is not said.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ForWhom {
+    Anyone,
+    AlsoTagged,
+}
+
+/// What these sell today.
+fn all_offers(
+    sellers: &[MerchantRow],
+    (is_shown, whom): (impl Fn(&ProductRow) -> bool, ForWhom),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<ForSale, Stop> {
+    let prices = repos.products().prices(ask.now)?;
+    let rates = repos.products().tax_rates()?;
+    let mut items = Vec::new();
+    for row in repos.products().all()? {
+        let Some(seller) = sellers.iter().find(|one| one.id == row.merchant) else {
+            continue;
+        };
+        if !is_shown(&row) {
+            continue;
+        }
+        if let Some(row) = still_of_use(row, repos, ask.now)? {
+            let offer = offer(row, seller, &prices, &rates, ask);
+            items.extend(offer.filter(|one| whom == ForWhom::AlsoTagged || is_for_anyone(one)));
+        }
+    }
+    Ok(ForSale { items })
 }
 
 /// Without the lines whose service is gone. `None`: it would let the buyer into nothing.
@@ -204,11 +279,18 @@ fn still_of_use(
     }
     row.coverage = lines;
     let kind = row.terms.kind();
-    let of_use = kind.is_picked() && !(kind.has_coverage() && row.coverage.is_empty());
+    let of_use = !(kind.has_coverage() && row.coverage.is_empty());
     Ok(of_use.then_some(row))
 }
 
-/// `None`: nobody without a tag can buy it now.
+/// Whether someone without a tag can buy it now. The buyer of a gift card chooses the amount.
+fn is_for_anyone(offer: &Offer) -> bool {
+    offer.price.is_some()
+        || offer.new_client_price.is_some()
+        || offer.terms.kind() == ProductKind::GiftCard
+}
+
+/// `None`: it has no price now, for nobody.
 fn offer(
     row: ProductRow,
     seller: &MerchantRow,
@@ -220,7 +302,8 @@ fn offer(
     let own: Vec<_> = own.map(|price| price.price.clone()).collect();
     let price = pays(&own, History::Known, ask);
     let new_client = pays(&own, History::New, ask);
-    if new_client.is_none() && row.terms.kind() != ProductKind::GiftCard {
+    let has_price = own.iter().any(|price| for_whom_it_is(price, &own, ask));
+    if !has_price && row.terms.kind() != ProductKind::GiftCard {
         return None;
     }
     let rate = row.tax_rate.as_ref();
@@ -239,6 +322,16 @@ fn offer(
         tax_mode: seller.tax_mode,
         tax_rate_millionths: rate.get(),
     })
+}
+
+/// Whether the people of a price can have it now, at this price or a lower one.
+fn for_whom_it_is(price: &Price, all: &[Price], ask: &Ask<'_>) -> bool {
+    let tags = match &price.audience {
+        Audience::Tagged(tag) => std::collections::BTreeSet::from([tag.clone()]),
+        Audience::Everyone | Audience::NewClients => std::collections::BTreeSet::new(),
+    };
+    let history = History::New;
+    price_now(all, &Buyer { history, tags }, ask.now).is_some()
 }
 
 /// What everyone pays for it now.

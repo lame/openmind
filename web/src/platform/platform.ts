@@ -8,7 +8,7 @@ export interface Platform {
   readonly kept: Kept;
   /** Where this instance lives, such as `https://studio.example`. */
   readonly origin: string;
-  /** Goes to a page of another site. */
+  /** Goes to a page of another site, or loads one of ours anew. */
   readonly leave: (address: string) => void;
   /** Calls `onChange` when something changed at the studio, until the answer is called. */
   readonly listen: (onChange: () => void) => () => void;
@@ -21,7 +21,26 @@ export interface Platform {
   /** Saves a QR code, given by its rows of dark dots, as a picture. Answers whether that worked. */
   readonly saveCode: (rows: readonly (readonly boolean[])[], name: string) => Promise<boolean>;
   readonly timeZone: string;
+  /** Puts a form of Stripe in the page. `null` if it cannot be shown. */
+  readonly cardForm: (asked: CardFormAsk) => Promise<CardForm | null>;
   readonly now: () => Date;
+}
+
+export interface CardFormAsk {
+  readonly publicKey: string;
+  readonly clientSecret: string;
+  readonly place: HTMLElement;
+  readonly language: string;
+  /** To pay now, or only to save a card. */
+  readonly goal: 'pay' | 'save';
+  /** Where a bank sends the person back to, if it has to see them. */
+  readonly back: string;
+}
+
+export interface CardForm {
+  /** `null` once Stripe took what was filled in, or else why not, in words for the person. */
+  send(): Promise<string | null>;
+  close(): void;
 }
 
 export interface Passkeys {

@@ -6,7 +6,7 @@ use jiff::Timestamp;
 use openmind_core::books::Tender;
 use openmind_core::id::{Id, Order, OrderLine, Pass, Payment, Person, Product, Refund, Studio};
 use openmind_core::money::Cents;
-use openmind_core::order::{AfterRefund, BackTo, OrderState};
+use openmind_core::order::{AfterRefund, BackTo, Fulfilment, OrderState};
 use openmind_core::payment::RefundState;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -169,6 +169,8 @@ pub struct OrderInfo {
     /// The one to say aloud.
     pub number: i64,
     pub studio_id: Id<Studio>,
+    /// The clock of the studio, such as `America/New_York`.
+    pub time_zone: String,
     pub state: OrderState,
     pub buyer_id: Option<Id<Person>>,
     pub buyer_name: Option<String>,
@@ -195,6 +197,8 @@ pub struct OrderLineInfo {
     pub product_id: Id<Product>,
     /// By language.
     pub name: BTreeMap<String, String>,
+    /// Tells a membership from signing up for it, which have the same name.
+    pub gives: Fulfilment,
     pub for_person_id: Option<Id<Person>>,
     pub quantity: u32,
     pub unit: Cents,

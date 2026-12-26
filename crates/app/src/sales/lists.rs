@@ -27,7 +27,7 @@ pub fn sees_sales(studio: &Id<Studio>) -> Need {
     ])
 }
 
-fn sees_some_sales() -> Need {
+pub fn sees_some_sales() -> Need {
     Need::AnyOf(vec![
         Need::CanSomewhere(Permission::SalesCreate),
         Need::CanSomewhere(Permission::MoneyView),
@@ -40,6 +40,7 @@ fn line(sold: SoldLine) -> OrderLineInfo {
         order_line_id: sold.line.id,
         product_id: sold.line.product,
         name: sold.name,
+        gives: sold.line.gives,
         for_person_id: sold.line.for_person,
         quantity: sold.line.quantity,
         unit: sold.line.unit,
@@ -84,7 +85,11 @@ pub fn info(order: OrderRow, repos: &dyn Repos) -> Result<OrderInfo, Stop> {
         let name = buyer.details.name;
         format!("{} {}", name.given, name.family).trim().to_owned()
     });
+    let mut studios = repos.places().studios()?.into_iter();
+    let studio = studios.find(|one| one.id == order.studio);
+    let studio = studio.ok_or(ProblemCode::NotFound)?;
     Ok(OrderInfo {
+        time_zone: studio.time_zone.name().to_owned(),
         tip_refunded: repos.orders().tip_refunded(&order.id)?,
         order_id: order.id,
         number: order.number,

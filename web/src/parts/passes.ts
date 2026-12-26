@@ -9,10 +9,11 @@ export function usePassText(): (pass: Schemas['PassInfo']) => string {
   const texts = useMessages().bookingPage;
   const language = useLanguage();
   const own = useOwnLanguage();
-  return ({ name, left, until }) =>
+  return ({ name, left, from, until }) =>
     [
       inLanguage(name, language, own),
       left == null ? texts.noLimit : texts.left(left),
+      from == null ? undefined : texts.from(dateText(from, language)),
       until == null ? undefined : texts.until(dateText(until, language)),
     ]
       .filter((fact) => fact !== undefined)

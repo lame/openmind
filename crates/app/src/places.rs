@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME};
 use crate::plan::check_unused;
+use crate::sales::lists::sees_some_sales;
 
 const MOST_LINES: usize = 3;
 const LONGEST_LINE: usize = 120;
@@ -147,7 +148,11 @@ impl Query for ListPlaces {
     }
 
     fn needs(&self) -> Need {
-        Need::CanSomewhere(Permission::ScheduleView)
+        // The sales of a studio stay to be seen after it closed.
+        Need::AnyOf(vec![
+            Need::CanSomewhere(Permission::ScheduleView),
+            sees_some_sales(),
+        ])
     }
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Places, Stop> {

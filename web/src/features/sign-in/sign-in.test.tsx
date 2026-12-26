@@ -13,7 +13,7 @@ import {
   refused,
   type,
 } from '../../testing/screen.tsx';
-import { KEPT } from './sign-in.tsx';
+import { cameFrom, KEPT } from './sign-in.tsx';
 
 afterEach(cleanup);
 
@@ -185,4 +185,27 @@ it('tells staff to add a second step when they have none', async () => {
   expect(await screen.findByText(/Staff need a second step/)).toBeTruthy();
   await press('Cancel');
   expect(await alertText()).toContain('You can add one in your account');
+});
+
+it('goes on where someone was before, and never to another site', async () => {
+  const here = 'https://studio.example';
+  const from = (to: string) => cameFrom(`?${new URLSearchParams({ to }).toString()}`, here);
+  expect(from('/prices?studio=stu_1')).toBe('/prices?studio=stu_1');
+  for (const other of [
+    '//evil.example',
+    '/\\evil.example',
+    'https://evil.example/',
+    'javascript:1',
+  ]) {
+    expect(from(other), other).toBe('/');
+  }
+  expect(cameFrom('', here)).toBe('/');
+  const leave = vi.fn();
+  open('/sign-in?to=%2Fpay%2Ford_1', { '/api/v1/auth/password/sign-in': signedIn }, { leave });
+  await press('Use a password');
+  await press('Continue');
+  // The page to pay in has to be loaded anew.
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('/pay/ord_1');
+  });
 });

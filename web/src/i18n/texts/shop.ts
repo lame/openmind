@@ -1,0 +1,231 @@
+import { both } from '../both.ts';
+
+type Every = 'weeks' | 'months' | 'years';
+
+const EVERY = {
+  en: {
+    weeks: ['week', 'weeks'],
+    months: ['month', 'months'],
+    years: ['year', 'years'],
+  },
+  es: {
+    weeks: ['semana', 'semanas'],
+    months: ['mes', 'meses'],
+    years: ['año', 'años'],
+  },
+} as const;
+
+const visits = {
+  en: (count: number) => (count === 1 ? '1 visit' : `${count} visits`),
+  es: (count: number) => (count === 1 ? '1 visita' : `${count} visitas`),
+};
+
+const oneOrMore = ([one, more]: readonly [string, string], count: number): string =>
+  count === 1 ? one : `${count} ${more}`;
+
+export const shop = both(
+  {
+    title: 'Prices',
+    nothing: 'There is nothing to buy here yet.',
+    where: 'Studio',
+    buy: 'Buy',
+    buyThis: (name: string) => `Buy ${name}`,
+    signIn: 'Sign in to buy',
+    forNew: (price: string) => `${price} if you are new here`,
+    forNewAtFirst: (price: string) => `${price} the first time if you are new here`,
+    onlyNew: 'only if you are new here',
+    hasIt: 'You have this already.',
+    notForYou: 'You cannot buy this now. Some offers are only for people who are new here.',
+    plusTax: 'plus tax',
+    signUpFee: (price: string) => `${price} once, when you join`,
+    stay: (months: number) =>
+      months === 1 ? 'You stay for at least a month' : `You stay for at least ${months} months`,
+    every: (every: Every, count: number) => `every ${oneOrMore(EVERY.en[every], count)}`,
+    visits: visits.en,
+    visitsEach: (count: number) => `${visits.en(count)} each time`,
+    unlimited: 'As many visits as you like',
+    goodFor: (count: number, unit: 'days' | 'months') =>
+      unit === 'days' ? `Good for ${count} days` : `Good for ${oneOrMore(EVERY.en.months, count)}`,
+  },
+  {
+    title: 'Precios',
+    nothing: 'Todavía no hay nada que comprar aquí.',
+    where: 'Estudio',
+    buy: 'Comprar',
+    buyThis: (name) => `Comprar ${name}`,
+    signIn: 'Entra para comprar',
+    forNew: (price) => `${price} si es tu primera vez aquí`,
+    forNewAtFirst: (price) => `${price} el primer cobro si es tu primera vez aquí`,
+    onlyNew: 'solo si es tu primera vez aquí',
+    hasIt: 'Ya tienes esto.',
+    notForYou:
+      'No puedes comprar esto ahora. Algunas ofertas son solo para quien viene por primera vez.',
+    plusTax: 'más impuestos',
+    signUpFee: (price) => `${price} una sola vez, al inscribirte`,
+    stay: (months) =>
+      months === 1 ? 'Te quedas al menos un mes' : `Te quedas al menos ${months} meses`,
+    every: (every, count) => `cada ${oneOrMore(EVERY.es[every], count)}`,
+    visits: visits.es,
+    visitsEach: (count) => `${visits.es(count)} cada vez`,
+    unlimited: 'Todas las visitas que quieras',
+    goodFor: (count, unit) =>
+      unit === 'days' ? `Vale ${count} días` : `Vale ${oneOrMore(EVERY.es.months, count)}`,
+  },
+);
+
+export const pay = both(
+  {
+    title: 'Pay',
+    total: 'Total',
+    tax: 'Tax',
+    tip: 'Tip',
+    lessThan: (price: string) => `instead of ${price}`,
+    taxWithin: (price: string) => `with ${price} tax in it`,
+    signingUp: (name: string) => `Joining ${name}, once`,
+    pay: (price: string) => `Pay ${price}`,
+    preparing: 'The form is being made. It takes a few seconds.',
+    noForm: 'The form of Stripe could not be shown. Check your connection.',
+    declined: 'Your bank said no to the last card. You can try again, or use another one.',
+    failed: 'It did not work. If anything was charged after all, this page says so in a moment.',
+    working: 'Your bank is working on it. You can close this page, and we go on by ourselves.',
+    closing: 'It is being called off.',
+    paid: 'It is paid. Thank you!',
+    free: 'It is yours, and costs nothing.',
+    sentBack:
+      'You paid, but what you wanted was no longer there. Your money is on its way back to you.',
+    over: 'This was not paid, and is over.',
+    stillOwed: 'This was not paid now, so the bill is still open. You find it in your account.',
+    leave: 'Do not pay',
+    toShop: 'Back to the prices',
+    toAccount: 'See what you have',
+    keepsCard:
+      'We keep this card with Stripe. From now on, all memberships that you pay for here are charged to it by themselves, also a bill that failed before. You can change that in your account.',
+    saveTitle: 'Save a card',
+    save: 'Save the card',
+    saved: 'The card is saved.',
+    notSaved:
+      'Your bank said no, so the card was not saved. You can try again, or use another one.',
+    notThereYet: 'The card is not there yet.',
+  },
+  {
+    title: 'Pagar',
+    total: 'Total',
+    tax: 'Impuestos',
+    tip: 'Propina',
+    lessThan: (price) => `en vez de ${price}`,
+    taxWithin: (price) => `incluye ${price} de impuestos`,
+    signingUp: (name) => `Inscripción en ${name}, una sola vez`,
+    pay: (price) => `Pagar ${price}`,
+    preparing: 'Estamos preparando el formulario. Tarda unos segundos.',
+    noForm: 'No pudimos mostrar el formulario de Stripe. Revisa tu conexión.',
+    declined: 'Tu banco rechazó la última tarjeta. Puedes intentarlo de nuevo o usar otra.',
+    failed: 'No funcionó. Si de todos modos se cobró algo, esta página lo dirá en un momento.',
+    working:
+      'Tu banco lo está procesando. Puedes cerrar esta página, y seguimos por nuestra cuenta.',
+    closing: 'Se está anulando.',
+    paid: 'Está pagado. ¡Gracias!',
+    free: 'Ya es tuyo, y no cuesta nada.',
+    sentBack: 'Pagaste, pero lo que querías ya no estaba disponible. Tu dinero va de regreso.',
+    over: 'Esto no se pagó y ya terminó.',
+    stillOwed:
+      'Esto no se pagó ahora, así que la cuenta sigue abierta. La encuentras en tu cuenta.',
+    leave: 'No pagar',
+    toShop: 'Volver a los precios',
+    toAccount: 'Ver lo que tienes',
+    keepsCard:
+      'Guardamos esta tarjeta en Stripe. Desde ahora se le cobran solas todas las membresías que pagas aquí, también una cuenta que falló antes. Puedes cambiarlo en tu cuenta.',
+    saveTitle: 'Guardar una tarjeta',
+    save: 'Guardar la tarjeta',
+    saved: 'La tarjeta está guardada.',
+    notSaved:
+      'Tu banco dijo que no, y la tarjeta no se guardó. Puedes intentarlo de nuevo o usar otra.',
+    notThereYet: 'La tarjeta todavía no está.',
+  },
+);
+
+export const owned = both(
+  {
+    memberships: 'Memberships',
+    states: {
+      pending: 'Begins soon',
+      active: 'Active',
+      frozen: 'On a break',
+      past_due: 'On hold until it is paid',
+      ending: 'Ends soon',
+      ended: 'Ended',
+    },
+    nextBill: (day: string) => `Next bill on ${day}`,
+    endsOn: (day: string) => `Until ${day}`,
+    paysWith: (card: string) => `Paid with ${card}`,
+    owed: (price: string, day: string) => `${price} is not paid yet, for the time from ${day}.`,
+    nextTry: (day: string) => `We try the card again on ${day}.`,
+    failures: {
+      declined: 'Your bank said no to the card.',
+      declined_for_good: 'Your bank says that the card will not work again.',
+      needs_person: 'Your bank wants you to confirm it. Pay it here to do that.',
+    },
+    payNow: 'Pay it now',
+    onHold: 'The studio is looking at it, and nothing is charged until then',
+    leave: 'Leave',
+    leaveThis: (name: string) => `Leave ${name}`,
+    keep: 'Stay after all',
+    passes: 'What you can use',
+    left: (count: number) => `${visits.en(count)} left`,
+    unlimited: 'As many visits as you like',
+    usableUntil: (day: string) => `until ${day}`,
+    paused: 'On hold',
+    cards: 'Saved cards',
+    inUse: 'Memberships are charged to this one',
+    use: 'Use for memberships',
+    useThis: (card: string) => `Use for memberships: ${card}`,
+    useWhy:
+      'All memberships that you pay for at this business are charged to this card from now on. A bill that is not paid yet is charged to it at once.',
+    removeThis: (card: string) => `Remove ${card}`,
+    removeWhy:
+      'If you have another card here, memberships are charged to that one from now on, and a bill that is not paid yet is charged to it at once.',
+    addCard: 'Save another card',
+    ends: (month: string) => `Ends ${month}`,
+  },
+  {
+    memberships: 'Membresías',
+    states: {
+      pending: 'Empieza pronto',
+      active: 'Activa',
+      frozen: 'En descanso',
+      past_due: 'En pausa hasta que se pague',
+      ending: 'Termina pronto',
+      ended: 'Terminada',
+    },
+    nextBill: (day) => `Próximo cobro el ${day}`,
+    endsOn: (day) => `Hasta el ${day}`,
+    paysWith: (card) => `Se paga con ${card}`,
+    owed: (price, day) => `Faltan por pagar ${price}, por el tiempo desde el ${day}.`,
+    nextTry: (day) => `Probamos la tarjeta otra vez el ${day}.`,
+    failures: {
+      declined: 'Tu banco rechazó la tarjeta.',
+      declined_for_good: 'Tu banco dice que la tarjeta no volverá a funcionar.',
+      needs_person: 'Tu banco quiere que lo confirmes. Págalo aquí para hacerlo.',
+    },
+    payNow: 'Pagarlo ahora',
+    onHold: 'El estudio lo está revisando, y hasta entonces no se cobra nada',
+    leave: 'Dejarla',
+    leaveThis: (name) => `Dejar ${name}`,
+    keep: 'Quedarme',
+    passes: 'Lo que puedes usar',
+    left: (count) => (count === 1 ? 'Queda 1 visita' : `Quedan ${count} visitas`),
+    unlimited: 'Todas las visitas que quieras',
+    usableUntil: (day) => `hasta el ${day}`,
+    paused: 'En pausa',
+    cards: 'Tarjetas guardadas',
+    inUse: 'Las membresías se cobran a esta',
+    use: 'Usar para las membresías',
+    useThis: (card) => `Usar para las membresías: ${card}`,
+    useWhy:
+      'Desde ahora se cobran a esta tarjeta todas las membresías que pagas en este negocio. Una cuenta que falta por pagar se le cobra enseguida.',
+    removeThis: (card) => `Quitar ${card}`,
+    removeWhy:
+      'Si tienes otra tarjeta aquí, desde ahora las membresías se cobran a esa, y una cuenta que falta por pagar se le cobra enseguida.',
+    addCard: 'Guardar otra tarjeta',
+    ends: (month) => `Vence ${month}`,
+  },
+);

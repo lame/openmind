@@ -10,7 +10,7 @@ use openmind_contract::bookings::{ListClientPasses, ListMyPasses, PassInfo, Pass
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Booking, Id, Person};
 use openmind_core::money::Cents;
-use openmind_core::pass::{PassUse, UsesLeft, Window, end_after_cancelled_class};
+use openmind_core::pass::{PassSource, PassUse, UsesLeft, Window, end_after_cancelled_class};
 use openmind_core::product::{ProductTerms, Validity};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::passes::{HeldUse, NamedPass, UseReason, UseRow};
@@ -156,6 +156,7 @@ pub fn extend(
 pub fn told(pass: NamedPass, today: Date) -> PassInfo {
     PassInfo {
         state: state_shown(&pass.facts, today),
+        of_membership: pass.facts.source == PassSource::Membership,
         pass_id: pass.facts.id,
         name: pass.name,
         left: match pass.facts.left {
@@ -163,6 +164,10 @@ pub fn told(pass: NamedPass, today: Date) -> PassInfo {
             UsesLeft::Count(left) => Some(left),
         },
         granted: pass.granted,
+        from: match pass.facts.window {
+            Window::Fixed { from, .. } => Some(from).filter(|from| *from > today),
+            Window::FromFirstUse { .. } => None,
+        },
         until: pass.facts.window.until(),
     }
 }

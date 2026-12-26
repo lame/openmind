@@ -402,6 +402,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_room", ProblemCode::NotFound),
     ("change_room", ProblemCode::NotFound),
     ("archive_room", ProblemCode::NotFound),
+    ("list_at_desk", ProblemCode::NotFound),
     ("change_product", ProblemCode::NotFound),
     ("archive_product", ProblemCode::NotFound),
     ("set_price", ProblemCode::NotFound),

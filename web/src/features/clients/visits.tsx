@@ -6,7 +6,6 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
 import { useOffer, useOwnLanguage } from '../../parts/company.ts';
 import { OwnStudio } from '../../parts/own-studios.tsx';
-import { usePassText } from '../../parts/passes.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { useOfficeOptions } from '../../parts/staff.ts';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
@@ -57,34 +56,6 @@ function OneVisit({ visit }: { visit: Schemas['Visit'] }) {
           .join(' · ')}
       </Note>
     </Item>
-  );
-}
-
-export function PassesOf({ person }: { person: string }) {
-  const messages = useMessages();
-  const texts = messages.deskPage;
-  const passText = usePassText();
-  return (
-    <Section title={texts.passes}>
-      <Shown reading={useRead('/api/v1/people/passes', { person_id: person })}>
-        {({ items }) =>
-          items.length === 0 ? (
-            <p>{texts.noPasses}</p>
-          ) : (
-            <List>
-              {items.map((pass) => (
-                <Item key={pass.pass_id}>
-                  {passText(pass)}
-                  {pass.state !== 'active' && (
-                    <Note>{messages.bookingPage.passStates[pass.state]}</Note>
-                  )}
-                </Item>
-              ))}
-            </List>
-          )
-        }
-      </Shown>
-    </Section>
   );
 }
 

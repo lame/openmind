@@ -4,8 +4,7 @@ import { useRead } from '../../api/hooks.ts';
 import { toBps } from '../../domain/percent.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
-import { wrongIn } from '../../parts/act.tsx';
-import { Failed, Form, TextField } from '../../parts/form.tsx';
+import { Failed, Form, TextField, wrongIn } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Note } from '../../ui/page.tsx';
 

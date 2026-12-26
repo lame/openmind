@@ -16,6 +16,10 @@ import { rules } from './texts/rules.ts';
 import { schedule } from './texts/schedule.ts';
 import { setUp } from './texts/set-up.ts';
 import { settings } from './texts/settings.ts';
+import { products } from './texts/products.ts';
+import { held } from './texts/held.ts';
+import { sales } from './texts/sales.ts';
+import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
 import { testsPage } from './texts/tests.ts';
 
@@ -43,10 +47,19 @@ const inOne = (language: AppLanguage) => ({
   testsPage: testsPage[language],
   settingsPage: settings[language],
   clientsPage: clients[language],
+  shopPage: shop[language],
+  salesPage: sales[language],
+  heldPage: held[language],
+  productsPage: products[language],
+  payPage: pay[language],
+  ownedPage: owned[language],
 });
 
 export type Messages = ReturnType<typeof inOne>;
-const MESSAGES: Readonly<Record<AppLanguage, Messages>> = { en: inOne('en'), es: inOne('es') };
+const MESSAGES: Readonly<Record<AppLanguage, Messages>> = {
+  en: inOne('en'),
+  es: inOne('es'),
+};
 
 export const messagesIn = (language: AppLanguage): Messages => MESSAGES[language];
 
