@@ -8,20 +8,24 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 
 | # | Gate | Command | Runs when |
 |---|---|---|---|
-| 1 | Format | `cargo fmt --check`, `biome format` | always |
-| 2 | Rust types, lints, complexity | `cargo clippy --workspace --all-targets --locked -- -D warnings`, and once more for wasm | Rust changed |
-| 3 | TypeScript types | `tsc -b` | TypeScript or contract changed |
+| 1 | Format | `cargo fmt --check`, `biome format` (not Markdown) | always |
+| 2 | Rust types and lints | `cargo clippy --workspace --all-targets --locked -- -D warnings`, and once more for wasm | Rust changed |
+| 3 | TypeScript types | `tsc -b` | TypeScript changed |
 | 4 | TypeScript lints, complexity | `eslint --max-warnings 0` | TypeScript changed |
-| 5 | Borders between modules, Rust complexity | `check-layers` and `complexity` (Rust), `dependency-cruiser` (web) | code changed |
-| 6 | Generated files are current | `gen --check`: OpenAPI, TypeScript types, schema | contract or migrations changed |
-| 7 | Unit tests | `cargo nextest run`, `vitest run` | always |
-| 8 | Integration tests, native | `cargo nextest run --profile integration` | always |
-| 9 | Integration tests, in the Workers runtime | `vitest run --project worker` | api, store, adapters, web/api or config changed |
-| 10 | No secrets, no private data, no large files | `gitleaks`, `check-private` | always |
+| 5 | Rust complexity; borders between modules | `tools/complexity`; `check-layers` (Rust) and `dependency-cruiser` (web), each with the first code that has borders | Rust changed; always |
+| 6 | Generated files are current | `gen --check`: OpenAPI, TypeScript types, schema. Comes with the command registry | contract or migrations changed |
+| 7 | Unit and integration tests, native | `cargo test`, `vitest run --project unit` | always |
+| 8 | Integration tests, in the Workers runtime | `vitest run --project worker`. Comes with the first command | api, store, adapters, web/api or config changed |
+| 9 | No secrets, no private data, no large files | `secretlint`, `check-private` | always |
+| 10 | Exceptions to a rule are listed | `check-exceptions` | always |
+
+`cargo test` is used instead of `cargo nextest`, and `secretlint` instead of `gitleaks`, so `npm install` and rustup are all a new computer needs. If the time budget below is passed, `nextest` is the first thing to try.
 
 **Time budget:** 90 seconds for a usual commit on a laptop with a warm cache, 5 seconds for text only. CI reports the times. M0 measures it with real code, on a cold and a warm cache. If the budget is passed, the hook first runs only the tests of changed crates and those that depend on them (`cargo nextest -E 'rdeps(...)'`, `vitest --changed`), and CI runs all. Unit and integration tests both stay in the commit hook. Moving any gate out of it is Ryan's decision.
 
-**In CI only,** because they take minutes: browser tests on three engines, accessibility, speed budgets, dependency checks, coverage, mutation tests on `core` (weekly), release build, and the self-hosted and managed install tests.
+`tools/hooks` tests the hooks: it makes real commits in a copy of the repository and checks that each kind of bad commit is refused, for the right reason.
+
+**In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines, accessibility, speed budgets, dependency checks, coverage, mutation tests on `core` (weekly), release build, and the self-hosted and managed install tests.
 
 `--no-verify` is not used. CI is required to merge, and it checks everything again.
 
@@ -57,6 +61,7 @@ wildcard_enum_match_arm = "deny"
 let_underscore_must_use = "deny"
 disallowed_methods = "deny"
 disallowed_types = "deny"
+allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
 ```
 ```toml
@@ -83,7 +88,7 @@ disallowed-types = [
 
 **The cap is 10.** Mat & Maternity uses 15 for JavaScript. New code can start lower, and 10 is the level where a function still fits in one reading. I checked that clippy 1.100 stops a commit on this lint. It is in clippy's experimental group, and it lets a long `match` or a chain of `?` pass. So `tools/complexity` also counts on its own, for Rust, the way ESLint does for TypeScript: 1, plus 1 for each `if`, `else if`, `let ... else`, loop, `&&`, `||`, match guard and match arm with logic in it. An arm that is only a value or one call does not count, so a full state table stays allowed. More than 10 stops the commit.
 
-An exception needs `#[expect(..., reason = "...")]` on one item, never a file or crate. A script lists all of them, and a test fails if the list grows without an entry in `docs/lint-exceptions.md`. The composition root and wasm glue are the expected places.
+An exception needs `#[expect(..., reason = "...")]` on one item, never a file or crate. Gate 10 compares all of them with `docs/lint-exceptions.md`, in both directions. The composition root and wasm glue are the expected places.
 
 ## TypeScript settings
 
@@ -102,7 +107,7 @@ complexity: ['error', 10], 'max-depth': ['error', 3], 'max-params': ['error', 4]
 'no-restricted-syntax': [/* new Date() without an argument, Date.now, Math.random */],
 ```
 
-Type assertions are banned, with one exempt file for brands. `eslint-disable` needs a reason and is counted like the Rust exceptions. TypeScript 7 is new, so milestone 0 checks that `typescript-eslint` works with it, and stays on the last 6.x if not.
+Type assertions are banned, with one exempt file for brands. `eslint-disable` needs a reason and is counted like the Rust exceptions. TypeScript stays on 6.0: `typescript-eslint` 8.77 accepts no version from 6.1 on (checked 2026-12-25).
 
 ## Tests
 

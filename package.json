@@ -1,0 +1,29 @@
+{
+  "name": "openmind",
+  "private": true,
+  "type": "module",
+  "license": "Elastic-2.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "prepare": "lefthook install",
+    "gate": "lefthook run pre-commit --all-files --force",
+    "format": "biome format --write . && cargo fmt --all",
+    "types": "tsc -b",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run --project unit",
+    "test:hooks": "vitest run --project hooks"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
+    "@types/node": "22.20.8",
+    "eslint": "10.17.0",
+    "lefthook": "2.3.3",
+    "secretlint": "15.2.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

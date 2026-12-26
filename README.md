@@ -14,19 +14,27 @@ Android apps; it is not started yet.
 | `crates/core` | The rules: money, days and time zones, signed links, busy feeds. No network, storage or clock |
 | `crates/api` | The Cloudflare Worker. Today it answers only `/api/health` |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
+| `tools/gates` | The checks of our own that run before a commit |
+| `tools/hooks` | Tests that bad commits are refused |
 | `docs/design` | The design and build plan. Start with its README |
 | `docs/reuse-map.md` | What comes over from the Mat & Maternity code, in what order, and what stays behind |
 
 ## Commands
 
-You need [rustup](https://rustup.rs) and Node. The Rust version is pinned in `rust-toolchain.toml`.
+You need [rustup](https://rustup.rs) and Node 22.18 or newer. The Rust version is pinned in
+`rust-toolchain.toml`. `npm install` also sets up the commit hooks.
 
 ```bash
-cargo test                                       # the rules
-cargo clippy --workspace --all-targets -- -D warnings
-cargo run -q -p openmind-complexity -- 10 crates tools   # no function over the cap
-cd crates/api && npx wrangler@4 dev              # the Worker, on your machine
+npm install
+npm run gate                   # everything a commit must pass
+npm run format                 # fix the format
+npm run test:hooks             # does the hook refuse bad commits? takes minutes
+cd crates/api && npx wrangler@4 dev
 ```
+
+A commit is refused for a type error, a lint, a function with more than 10 branches, a failing test,
+a secret or a real person's details. Why each gate is there: `docs/design/11-quality-gates.md`. An
+exception to a lint rule needs a row in `docs/lint-exceptions.md`.
 
 Nothing deploys yet: `crates/api/wrangler.jsonc` has no public address on purpose.
 

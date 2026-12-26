@@ -11,20 +11,38 @@ concurrency:
 env:
   WORKER_BUILD: "0.10.0" # the same version as in crates/api/wrangler.jsonc
 jobs:
-  core:
+  gate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
       - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
             target
-          key: core-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - run: cargo fmt --all --check
-      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: cargo run --locked -q -p openmind-complexity -- 10 crates tools
-      - run: cargo test --locked
+          key: gate-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: npm ci
+      - run: npm run gate
+  hooks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: hooks-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: npm ci
+      - run: npm run test:hooks
   api:
     runs-on: ubuntu-latest
     steps:
@@ -38,6 +56,5 @@ jobs:
             ~/.cargo/.crates2.json
             target
           key: api-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - run: cargo clippy --locked -p openmind-api --target wasm32-unknown-unknown -- -D warnings
       - run: npx --yes wrangler@4.177.0 deploy --dry-run
         working-directory: crates/api
