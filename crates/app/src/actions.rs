@@ -2,6 +2,7 @@
 //! the agent tools all come from it.
 
 use openmind_contract::company::ChangeCompany;
+use openmind_contract::instructors::{ListStaff, SetInstructor};
 use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
     RenameClientLevel,
@@ -19,6 +20,10 @@ use openmind_contract::places::{
     CreateLocation, CreateRoom, CreateStudio, OpenStudio,
 };
 use openmind_contract::problem::Problem;
+use openmind_contract::schedule::{
+    CancelSession, ChangeSeries, ChangeSession, CreateSeries, CreateSession, EndSeries,
+    GetOfficeSchedule, GetSchedule, ListSeries, OpenSession,
+};
 use openmind_contract::services::{ArchiveService, ChangeService, CreateService};
 use openmind_contract::sign_in::{
     ConfirmAuthenticator, FinishEmailSignIn, FinishPasskey, FinishPasskeySignIn, FinishSecondStep,
@@ -33,6 +38,7 @@ use schemars::JsonSchema;
 
 use crate::action::{Ask, Command, Facts, Query, SessionChange};
 use crate::company::GetInstance;
+use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
 use crate::me::{GetMe, ListSessions};
 use crate::places::{ListPlaces, ListStudios};
@@ -54,6 +60,7 @@ pub fn visit(visitor: &mut impl Visit) {
     roles(visitor);
     offer(visitor);
     people(visitor);
+    schedule(visitor);
 }
 
 fn sign_in(visitor: &mut impl Visit) {
@@ -142,6 +149,22 @@ fn people(visitor: &mut impl Visit) {
     visitor.command::<ArchiveTag>();
     visitor.command::<TagPerson>();
     visitor.command::<UntagPerson>();
+}
+
+fn schedule(visitor: &mut impl Visit) {
+    visitor.query::<ListInstructors>();
+    visitor.query::<ListStaff>();
+    visitor.command::<SetInstructor>();
+    visitor.query::<GetSchedule>();
+    visitor.query::<GetOfficeSchedule>();
+    visitor.command::<CreateSession>();
+    visitor.command::<ChangeSession>();
+    visitor.command::<OpenSession>();
+    visitor.command::<CancelSession>();
+    visitor.query::<ListSeries>();
+    visitor.command::<CreateSeries>();
+    visitor.command::<ChangeSeries>();
+    visitor.command::<EndSeries>();
 }
 
 /// The input of an action, still as text.

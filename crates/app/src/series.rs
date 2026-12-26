@@ -1,0 +1,429 @@
+//! Plans what repeats. The sessions of a series are made some months ahead, and more follow as time
+//! goes on.
+
+use jiff::ToSpan;
+use jiff::civil::Date;
+use openmind_contract::me::Done;
+use openmind_contract::problem::ProblemCode;
+use openmind_contract::schedule::{
+    ChangeSeries, CreateSeries, EndSeries, Plan, Repeats, SeriesCreated,
+};
+use openmind_core::access::{ApiScope, Need};
+use openmind_core::id::{Id, Series, Service, Studio};
+use openmind_core::schedule::{Changed, Day, Days, Rule, SessionState};
+use openmind_core::zone::Zone;
+use openmind_ports::repos::schedule::{InSeries, SeriesRow, SessionRow, Staging};
+use openmind_ports::repos::{DomainEvent, Repos};
+
+use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use crate::form::Form;
+use crate::places::kept;
+use crate::plan::{Setting, check_free, edits, example_plan, read_plan, setting, slot_on};
+
+/// How far ahead the sessions are made.
+const DAYS_AHEAD: i32 = 120;
+/// Over a year, so both clock changes of a year are in it.
+const DAYS_CHECKED: i32 = 400;
+const LONGEST_TURN: u8 = 8;
+
+pub fn horizon(today: Date) -> Date {
+    today.saturating_add(DAYS_AHEAD.days())
+}
+
+/// What a person says about a series.
+struct Said<'a> {
+    from: &'a str,
+    /// The first day it can start.
+    earliest: Date,
+    repeats: &'a Repeats,
+    plan: &'a Plan,
+    service: &'a Id<Service>,
+}
+
+/// The series as it was described, not kept yet.
+fn read(
+    said: &Said<'_>,
+    setting: &Setting,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<SeriesRow, Stop> {
+    let (studio, repeats) = (&setting.studio, said.repeats);
+    let mut form = Form::default();
+    let from: Date = form.read("from", said.from).unwrap_or(said.earliest);
+    form.check("from", from >= said.earliest);
+    let days = Days::of(&repeats.days);
+    form.check("repeats.days", days.is_ok());
+    let fits = (1..=LONGEST_TURN).contains(&repeats.every_weeks);
+    form.check("repeats.every_weeks", fits);
+    let until = repeats.until.as_deref();
+    let until: Option<Date> = until.and_then(|day| form.read("repeats.until", day).ok());
+    let planned = read_plan(&mut form, said.plan, said.service, &studio.id, repos)?;
+    form.finish()?;
+    let row = SeriesRow {
+        id: ask.new_id()?,
+        service: said.service.clone(),
+        studio: studio.id.clone(),
+        rule: Rule {
+            days: days.map_err(|_| ProblemCode::WrongFields)?,
+            every_weeks: repeats.every_weeks,
+            time: planned.time,
+            from_on: from,
+            until_on: until,
+        },
+        minutes: planned.minutes,
+        staging: planned.staging,
+        made_until: horizon(setting.today),
+        version: 1,
+    };
+    check_days(&row, &studio.time_zone)?;
+    Ok(row)
+}
+
+/// It is held at least once, and never at a time that the clocks skip or show twice.
+fn check_days(row: &SeriesRow, zone: &Zone) -> Result<(), Refusal> {
+    let from = row.rule.from_on;
+    let last = from.saturating_add(DAYS_CHECKED.days());
+    let days = row.rule.days_between(from, last);
+    let mut form = Form::default();
+    form.check("repeats.until", !days.is_empty());
+    form.finish()?;
+    for day in days {
+        slot_on(zone, day, row.rule.time, row.minutes)?;
+    }
+    Ok(())
+}
+
+/// The session of a series on one of its days.
+pub fn on_day(
+    series: &SeriesRow,
+    day: Date,
+    zone: &Zone,
+    ask: &Ask<'_>,
+) -> Result<SessionRow, Stop> {
+    Ok(SessionRow {
+        id: ask.new_id()?,
+        service: series.service.clone(),
+        studio: series.studio.clone(),
+        in_series: Some(InSeries {
+            series: series.id.clone(),
+            day,
+        }),
+        slot: slot_on(zone, day, series.rule.time, series.minutes)?,
+        staging: series.staging.clone(),
+        state: SessionState::Open,
+        changed: Changed::default(),
+        cancelled_reason: None,
+        version: 1,
+    })
+}
+
+/// The days up to the horizon that the series still needs.
+fn days_to_make(series: &SeriesRow) -> Vec<Date> {
+    let rule = &series.rule;
+    rule.days_between(rule.from_on, series.made_until)
+}
+
+fn made(
+    series: &SeriesRow,
+    zone: &Zone,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<SeriesCreated, Stop> {
+    repos.schedule().add_series(series)?;
+    let mut sessions = 0_u32;
+    for day in days_to_make(series) {
+        let session = on_day(series, day, zone, ask)?;
+        if session.slot.ends_at > ask.now {
+            check_free(&session, repos)?;
+            repos.schedule().add_session(&session)?;
+            sessions = sessions.saturating_add(1);
+        }
+    }
+    Ok(SeriesCreated {
+        series_id: series.id.clone(),
+        sessions,
+    })
+}
+
+fn note(event: &DomainEvent, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    Ok(repos.events().add(event, ask.actor, ask.now)?)
+}
+
+fn example_repeats() -> Repeats {
+    Repeats {
+        days: vec![Day::Tuesday, Day::Thursday],
+        every_weeks: 1,
+        until: None,
+    }
+}
+
+impl Command for CreateSeries {
+    type Done = SeriesCreated;
+    const FACTS: Facts = Facts {
+        name: "create_series",
+        path: "/api/v1/series/create",
+        title: "Plan what repeats",
+        description: "Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditSchedule),
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            service_id: Id::example(1),
+            from: "2027-01-05".to_owned(),
+            repeats: example_repeats(),
+            plan: example_plan(),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        edits(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SeriesCreated, Stop> {
+        let setting = setting(&self.studio_id, repos, ask)?;
+        let said = Said {
+            from: &self.from,
+            earliest: setting.today,
+            repeats: &self.repeats,
+            plan: &self.plan,
+            service: &self.service_id,
+        };
+        let row = read(&said, &setting, repos, ask)?;
+        let done = made(&row, &setting.studio.time_zone, repos, ask)?;
+        note(&DomainEvent::SeriesStarted { series: row.id }, repos, ask)?;
+        Ok(done)
+    }
+}
+
+/// One of this studio that still goes on after a day.
+fn going_on(
+    id: &Id<Series>,
+    (studio, day): (&Id<Studio>, Date),
+    repos: &dyn Repos,
+) -> Result<SeriesRow, Stop> {
+    let row = repos.schedule().series(id)?;
+    let row = row
+        .filter(|row| row.studio == *studio)
+        .ok_or(ProblemCode::NotFound)?;
+    let ended = row.rule.until_on.is_some_and(|until| until <= day);
+    if ended {
+        return Err(ProblemCode::NotOpen.into());
+    }
+    Ok(row)
+}
+
+fn is_coming(row: &SessionRow) -> bool {
+    matches!(row.state, SessionState::Draft | SessionState::Open)
+}
+
+/// The session `old` as the series now has it, but for what a person changed.
+fn renewed(old: SessionRow, new: SessionRow) -> SessionRow {
+    if !is_coming(&old) {
+        // It only moves over, so that the day is not planned again.
+        return SessionRow {
+            in_series: new.in_series,
+            ..old
+        };
+    }
+    let is_own = |what| old.changed.has(what);
+    let places = if is_own(Changed::PLACES) {
+        &old.staging
+    } else {
+        &new.staging
+    };
+    let staging = Staging {
+        capacity: places.capacity,
+        online_capacity: places.online_capacity,
+        room: if is_own(Changed::ROOM) {
+            old.staging.room.clone()
+        } else {
+            new.staging.room
+        },
+        instructor: if is_own(Changed::INSTRUCTOR) {
+            old.staging.instructor.clone()
+        } else {
+            new.staging.instructor
+        },
+    };
+    SessionRow {
+        slot: if is_own(Changed::TIME) {
+            old.slot
+        } else {
+            new.slot
+        },
+        in_series: new.in_series,
+        staging,
+        ..old
+    }
+}
+
+/// Splits what is planned into what stays on a day of the new series, and what does not.
+fn sorted(rows: Vec<SessionRow>, days: &[Date]) -> (Vec<SessionRow>, Vec<SessionRow>) {
+    let has_day = |row: &SessionRow| {
+        let day = row.in_series.as_ref().map(|place| place.day);
+        day.is_some_and(|day| days.contains(&day))
+    };
+    rows.into_iter().partition(has_day)
+}
+
+/// Gives the days of `new` to the sessions that were planned, and plans the others.
+fn replan(
+    planned: Vec<SessionRow>,
+    new: &SeriesRow,
+    zone: &Zone,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let days = days_to_make(new);
+    let (mut staying, leaving) = sorted(planned, &days);
+    for row in leaving.iter().filter(|row| is_coming(row)) {
+        repos.schedule().remove_session(&row.id)?;
+    }
+    // First all let go, so that none is in the way of another that moves.
+    for row in staying.iter().filter(|row| is_coming(row)) {
+        repos.schedule().release(&row.id)?;
+    }
+    for day in days {
+        let session = on_day(new, day, zone, ask)?;
+        let own = |row: &SessionRow| row.in_series.as_ref().is_some_and(|it| it.day == day);
+        let old = staying
+            .iter()
+            .position(own)
+            .map(|at| staying.swap_remove(at));
+        put(old, session, repos)?;
+    }
+    Ok(())
+}
+
+fn put(old: Option<SessionRow>, new: SessionRow, repos: &dyn Repos) -> Result<(), Stop> {
+    let Some(old) = old else {
+        check_free(&new, repos)?;
+        return Ok(repos.schedule().add_session(&new)?);
+    };
+    let row = renewed(old, new);
+    if is_coming(&row) {
+        check_free(&row, repos)?;
+    }
+    Ok(kept(repos.schedule().change_session(&row)?)?)
+}
+
+impl Command for ChangeSeries {
+    type Done = SeriesCreated;
+    const FACTS: Facts = Facts {
+        name: "change_series",
+        path: "/api/v1/series/change",
+        title: "Change what repeats",
+        description: "Changes a series from a day on. It goes on as a new series. What was changed on a single time by hand stays.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditSchedule),
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            series_id: Id::example(1),
+            from: "2027-02-02".to_owned(),
+            repeats: example_repeats(),
+            plan: example_plan(),
+            version: 1,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        edits(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SeriesCreated, Stop> {
+        let setting = setting(&self.studio_id, repos, ask)?;
+        let tomorrow = setting.today.saturating_add(1.day());
+        let old = going_on(&self.series_id, (&self.studio_id, setting.today), repos)?;
+        let said = Said {
+            from: &self.from,
+            earliest: tomorrow,
+            repeats: &self.repeats,
+            plan: &self.plan,
+            service: &old.service,
+        };
+        let new = read(&said, &setting, repos, ask)?;
+        let from = new.rule.from_on;
+        if old.rule.until_on.is_some_and(|until| until < from) {
+            return Err(ProblemCode::NotOpen.into());
+        }
+        let planned = repos.schedule().sessions_of(&old.id, from)?;
+        let old = SeriesRow {
+            version: self.version,
+            ..old
+        };
+        let last_day = from.saturating_sub(1.day());
+        let last_day = old
+            .rule
+            .until_on
+            .map_or(last_day, |until| until.min(last_day));
+        kept(repos.schedule().end_series(&old, last_day)?)?;
+        repos.schedule().add_series(&new)?;
+        replan(planned, &new, &setting.studio.time_zone, repos, ask)?;
+        note(&DomainEvent::SeriesEnded { series: old.id }, repos, ask)?;
+        let series = new.id.clone();
+        note(&DomainEvent::SeriesStarted { series }, repos, ask)?;
+        Ok(SeriesCreated {
+            sessions: u32::try_from(days_to_make(&new).len()).unwrap_or(u32::MAX),
+            series_id: new.id,
+        })
+    }
+}
+
+impl Command for EndSeries {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "end_series",
+        path: "/api/v1/series/end",
+        title: "End what repeats",
+        description: "Takes every time after a last day out of the schedule.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditSchedule),
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            series_id: Id::example(1),
+            last_day: "2027-02-25".to_owned(),
+            version: 1,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        edits(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let setting = setting(&self.studio_id, repos, ask)?;
+        let row = going_on(&self.series_id, (&self.studio_id, setting.today), repos)?;
+        let mut form = Form::default();
+        let last_day: Result<Date, _> = form.read("last_day", &self.last_day);
+        let fits = |day: &Date| {
+            *day >= setting.today && row.rule.until_on.is_none_or(|until| *day <= until)
+        };
+        form.check("last_day", last_day.as_ref().map_or(true, fits));
+        form.finish()?;
+        let last_day = last_day?;
+        let row = SeriesRow {
+            version: self.version,
+            ..row
+        };
+        kept(repos.schedule().end_series(&row, last_day)?)?;
+        let after = last_day.saturating_add(1.day());
+        let rows = repos.schedule().sessions_of(&row.id, after)?;
+        for session in rows.iter().filter(|session| is_coming(session)) {
+            repos.schedule().remove_session(&session.id)?;
+        }
+        note(&DomainEvent::SeriesEnded { series: row.id }, repos, ask)?;
+        Ok(Done {})
+    }
+}

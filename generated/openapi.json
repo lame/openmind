@@ -213,6 +213,30 @@
         },
         "type": "object"
       },
+      "CancelSession": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "default": "",
+            "description": "For staff.",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "session_id"
+        ],
+        "type": "object"
+      },
       "ChangeCompany": {
         "additionalProperties": false,
         "description": "The company's name, language and look, all replaced at once.",
@@ -374,6 +398,44 @@
         ],
         "type": "object"
       },
+      "ChangeSeries": {
+        "additionalProperties": false,
+        "description": "Changes a series from a day on. What was before keeps its shape.",
+        "properties": {
+          "from": {
+            "description": "A day after today.",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "repeats": {
+            "$ref": "#/components/schemas/Repeats"
+          },
+          "series_id": {
+            "pattern": "^ser_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "series_id",
+          "from",
+          "repeats",
+          "plan",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeService": {
         "additionalProperties": false,
         "description": "Replaces what is said about a service. Times that are planned already keep their length and\ntheir places.",
@@ -415,6 +477,39 @@
           "minutes",
           "default_capacity",
           "delivery",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeSession": {
+        "additionalProperties": false,
+        "description": "Changes one time. If it belongs to a series, the series leaves alone what was changed here.",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "session_id",
+          "day",
+          "plan",
           "version"
         ],
         "type": "object"
@@ -801,6 +896,37 @@
         ],
         "type": "object"
       },
+      "CreateSeries": {
+        "additionalProperties": false,
+        "description": "Plans something for certain days of the week, from a day on.",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "repeats": {
+            "$ref": "#/components/schemas/Repeats"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "service_id",
+          "from",
+          "repeats",
+          "plan"
+        ],
+        "type": "object"
+      },
       "CreateService": {
         "additionalProperties": false,
         "properties": {
@@ -838,6 +964,38 @@
           "minutes",
           "default_capacity",
           "delivery"
+        ],
+        "type": "object"
+      },
+      "CreateSession": {
+        "additionalProperties": false,
+        "description": "Plans one time.",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "draft": {
+            "default": false,
+            "description": "Only staff see it until it is opened.",
+            "type": "boolean"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "service_id",
+          "day",
+          "plan"
         ],
         "type": "object"
       },
@@ -916,6 +1074,18 @@
         ],
         "type": "object"
       },
+      "Day": {
+        "enum": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
+        ],
+        "type": "string"
+      },
       "Delivery": {
         "description": "Where people take part.",
         "oneOf": [
@@ -948,6 +1118,36 @@
         },
         "required": [
           "person_level_id"
+        ],
+        "type": "object"
+      },
+      "EndSeries": {
+        "additionalProperties": false,
+        "description": "Takes what comes after a day out of the schedule.",
+        "properties": {
+          "last_day": {
+            "description": "The last day it can be held. Today or later.",
+            "type": "string"
+          },
+          "series_id": {
+            "pattern": "^ser_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "series_id",
+          "last_day",
+          "version"
         ],
         "type": "object"
       },
@@ -1340,6 +1540,70 @@
         ],
         "type": "object"
       },
+      "InstructorCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "name": {
+            "description": "As clients know them.",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "InstructorInfo": {
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/InstructorCopy"
+            },
+            "description": "By language.",
+            "type": "object"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "slug": {
+            "description": "Their part of a web address.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "slug",
+          "copy"
+        ],
+        "type": "object"
+      },
+      "Instructors": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InstructorInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "LevelNow": {
         "description": "The level that counts for someone today.",
         "properties": {
@@ -1501,6 +1765,97 @@
         "required": [
           "role",
           "permissions"
+        ],
+        "type": "object"
+      },
+      "OfficeSchedule": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OfficeSession"
+            },
+            "type": "array"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "items"
+        ],
+        "type": "object"
+      },
+      "OfficeSession": {
+        "properties": {
+          "cancelled_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changed": {
+            "description": "Someone changed it apart from its series.",
+            "type": "boolean"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "series_id": {
+            "pattern": "^ser_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SessionState"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "session_id",
+          "service_id",
+          "when",
+          "plan",
+          "state",
+          "changed",
+          "version"
+        ],
+        "type": "object"
+      },
+      "OpenSession": {
+        "additionalProperties": false,
+        "description": "Shows a draft to everyone.",
+        "properties": {
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "session_id"
         ],
         "type": "object"
       },
@@ -1821,6 +2176,7 @@
           "connections.edit",
           "roles.edit",
           "schedule.view",
+          "schedule.edit",
           "offer.edit",
           "people.view",
           "people.edit"
@@ -2009,6 +2365,59 @@
         ],
         "type": "object"
       },
+      "Plan": {
+        "additionalProperties": false,
+        "description": "How something is held. A session has it, and so does a series.",
+        "properties": {
+          "capacity": {
+            "description": "How many people can come. Never more than fit in the room.",
+            "format": "uint32",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "instructor_id": {
+            "default": null,
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "format": "uint32",
+            "maximum": 1440,
+            "minimum": 5,
+            "type": "integer"
+          },
+          "online_capacity": {
+            "default": 0,
+            "description": "How many people can join from elsewhere.",
+            "format": "uint32",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "room_id": {
+            "default": null,
+            "pattern": "^roo_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "description": "On the studio's clock, such as `09:30`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "minutes",
+          "capacity"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -2122,7 +2531,27 @@
           },
           {
             "const": "in_use",
-            "description": "Someone still has it.",
+            "description": "Someone still has it, or something is still planned with it.",
+            "type": "string"
+          },
+          {
+            "const": "room_taken",
+            "description": "Something else is in the room then. `day` says when.",
+            "type": "string"
+          },
+          {
+            "const": "instructor_taken",
+            "description": "The instructor does something else then. `day` says when.",
+            "type": "string"
+          },
+          {
+            "const": "clock_change",
+            "description": "The clocks change on `day`, and this time is skipped or comes twice.",
+            "type": "string"
+          },
+          {
+            "const": "not_open",
+            "description": "It is cancelled or over.",
             "type": "string"
           },
           {
@@ -2299,6 +2728,39 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "Repeats": {
+        "additionalProperties": false,
+        "description": "The days of a series.",
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "every_weeks": {
+            "description": "1 is every week, 2 is every second week.",
+            "format": "uint8",
+            "maximum": 8,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "until": {
+            "default": null,
+            "description": "The last day it can be held. Without one, it goes on until someone ends it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "every_weeks"
+        ],
+        "type": "object"
+      },
       "RestorePerson": {
         "additionalProperties": false,
         "properties": {
@@ -2463,6 +2925,25 @@
         ],
         "type": "object"
       },
+      "Schedule": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SessionInfo2"
+            },
+            "type": "array"
+          },
+          "time_zone": {
+            "description": "The studio's clock, which `day` and `time` are of.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "items"
+        ],
+        "type": "object"
+      },
       "SecondProof": {
         "oneOf": [
           {
@@ -2569,6 +3050,75 @@
           "recovery_code"
         ],
         "type": "string"
+      },
+      "SeriesCreated": {
+        "properties": {
+          "series_id": {
+            "pattern": "^ser_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "sessions": {
+            "description": "How many times are in the schedule now. More follow as time goes on.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "series_id",
+          "sessions"
+        ],
+        "type": "object"
+      },
+      "SeriesInfo": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "repeats": {
+            "$ref": "#/components/schemas/Repeats"
+          },
+          "series_id": {
+            "pattern": "^ser_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "series_id",
+          "service_id",
+          "from",
+          "repeats",
+          "plan",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SeriesList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "ServiceCopy": {
         "additionalProperties": false,
@@ -2750,6 +3300,18 @@
         ],
         "type": "object"
       },
+      "SessionCreated": {
+        "properties": {
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
       "SessionInfo": {
         "description": "One place where the person is signed in.",
         "properties": {
@@ -2783,6 +3345,68 @@
           "current"
         ],
         "type": "object"
+      },
+      "SessionInfo2": {
+        "description": "One time as everyone sees it.",
+        "properties": {
+          "cancelled": {
+            "description": "Shown, so nobody comes for nothing.",
+            "type": "boolean"
+          },
+          "instructor_id": {
+            "description": "Missing while nobody was chosen, or when they do not want to be public.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "room": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "session_id",
+          "service_id",
+          "when",
+          "online",
+          "cancelled"
+        ],
+        "type": "object"
+      },
+      "SessionState": {
+        "oneOf": [
+          {
+            "enum": [
+              "open",
+              "cancelled",
+              "finished"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "draft",
+            "description": "Only staff see it.",
+            "type": "string"
+          }
+        ]
       },
       "Sessions": {
         "properties": {
@@ -2822,6 +3446,39 @@
           "dependent_id",
           "can_book",
           "can_pay"
+        ],
+        "type": "object"
+      },
+      "SetInstructor": {
+        "additionalProperties": false,
+        "description": "Writes what clients see about someone who teaches.",
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/InstructorCopy"
+            },
+            "description": "By language. It must have the company's own.",
+            "type": "object"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "position": {
+            "description": "The lower, the earlier in the list.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "published": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "person_id",
+          "copy",
+          "position",
+          "published"
         ],
         "type": "object"
       },
@@ -2982,6 +3639,61 @@
         "required": [
           "person_id",
           "needs_name"
+        ],
+        "type": "object"
+      },
+      "Staff": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StaffLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "StaffLine": {
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/InstructorCopy"
+            },
+            "description": "What clients see. Missing until someone writes it.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "position": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "published": {
+            "description": "Clients see them.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name",
+          "position",
+          "published"
         ],
         "type": "object"
       },
@@ -3325,6 +4037,30 @@
         "required": [
           "given_name",
           "family_name"
+        ],
+        "type": "object"
+      },
+      "When": {
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "ends_at": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "time": {
+            "description": "Such as `09:30`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at",
+          "day",
+          "time"
         ],
         "type": "object"
       }
@@ -4900,6 +5636,139 @@
         "summary": "Change the company"
       }
     },
+    "/api/v1/instructors": {
+      "get": {
+        "description": "The instructors that the company shows, in its order.",
+        "operationId": "list_instructors",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instructors"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who teaches"
+      }
+    },
+    "/api/v1/instructors/set": {
+      "post": {
+        "description": "Writes what clients see about someone who teaches, and whether they see it at all.",
+        "operationId": "set_instructor",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "copy": {
+                  "en": {
+                    "description": "",
+                    "name": "Ana",
+                    "summary": "Teaches slow classes."
+                  }
+                },
+                "person_id": "per_00000000010000000000000000",
+                "position": 1,
+                "published": true
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetInstructor"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Describe an instructor"
+      }
+    },
+    "/api/v1/instructors/staff": {
+      "get": {
+        "description": "Everyone with a role in a studio, with what clients see about them.",
+        "operationId": "list_staff",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Staff"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who can teach here"
+      }
+    },
     "/api/v1/locations/archive": {
       "post": {
         "description": "Removes a location and its rooms.",
@@ -6339,6 +7208,391 @@
         "summary": "Add a room"
       }
     },
+    "/api/v1/schedule": {
+      "get": {
+        "description": "What a studio holds between two days, by time, with what was cancelled. At most 62 days at once.",
+        "operationId": "get_schedule",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "A day, such as `2027-01-05`.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instructor_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "service_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^svc_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "The last day, included.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The schedule"
+      }
+    },
+    "/api/v1/schedule/office": {
+      "get": {
+        "description": "Everything a studio holds between two days, also drafts, with its places, room and instructor.",
+        "operationId": "get_office_schedule",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeSchedule"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The schedule for staff"
+      }
+    },
+    "/api/v1/series": {
+      "get": {
+        "description": "What a studio holds every week, or every few weeks, and still goes on.",
+        "operationId": "list_series",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesList"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What repeats"
+      }
+    },
+    "/api/v1/series/change": {
+      "post": {
+        "description": "Changes a series from a day on. It goes on as a new series. What was changed on a single time by hand stays.",
+        "operationId": "change_series",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "from": "2027-02-02",
+                "plan": {
+                  "capacity": 12,
+                  "instructor_id": null,
+                  "minutes": 60,
+                  "online_capacity": 0,
+                  "room_id": null,
+                  "time": "09:30"
+                },
+                "repeats": {
+                  "days": [
+                    "tuesday",
+                    "thursday"
+                  ],
+                  "every_weeks": 1,
+                  "until": null
+                },
+                "series_id": "ser_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSeries"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change what repeats"
+      }
+    },
+    "/api/v1/series/create": {
+      "post": {
+        "description": "Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months.",
+        "operationId": "create_series",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "from": "2027-01-05",
+                "plan": {
+                  "capacity": 12,
+                  "instructor_id": null,
+                  "minutes": 60,
+                  "online_capacity": 0,
+                  "room_id": null,
+                  "time": "09:30"
+                },
+                "repeats": {
+                  "days": [
+                    "tuesday",
+                    "thursday"
+                  ],
+                  "every_weeks": 1,
+                  "until": null
+                },
+                "service_id": "svc_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateSeries"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Plan what repeats"
+      }
+    },
+    "/api/v1/series/end": {
+      "post": {
+        "description": "Takes every time after a last day out of the schedule.",
+        "operationId": "end_series",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "last_day": "2027-02-25",
+                "series_id": "ser_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndSeries"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End what repeats"
+      }
+    },
     "/api/v1/services": {
       "get": {
         "description": "The classes, courses and private sessions there are, in every language they are described in.",
@@ -6552,6 +7806,251 @@
           }
         },
         "summary": "Add to the offer"
+      }
+    },
+    "/api/v1/sessions/cancel": {
+      "post": {
+        "description": "Cancels one time and gives its room and instructor back. It stays in the schedule as cancelled.",
+        "operationId": "cancel_session",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "reason": "",
+                "session_id": "ses_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CancelSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Cancel one time"
+      }
+    },
+    "/api/v1/sessions/change": {
+      "post": {
+        "description": "Replaces the day, time, places, room and instructor of one time. The rest of its series stays as it is.",
+        "operationId": "change_session",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "day": "2027-01-05",
+                "plan": {
+                  "capacity": 12,
+                  "instructor_id": null,
+                  "minutes": 60,
+                  "online_capacity": 0,
+                  "room_id": null,
+                  "time": "09:30"
+                },
+                "session_id": "ses_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change one time"
+      }
+    },
+    "/api/v1/sessions/create": {
+      "post": {
+        "description": "Plans a class, workshop or course once. A room and an instructor are never in two places at the same time.",
+        "operationId": "create_session",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "day": "2027-01-05",
+                "draft": false,
+                "plan": {
+                  "capacity": 12,
+                  "instructor_id": null,
+                  "minutes": 60,
+                  "online_capacity": 0,
+                  "room_id": null,
+                  "time": "09:30"
+                },
+                "service_id": "svc_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Plan one time"
+      }
+    },
+    "/api/v1/sessions/open": {
+      "post": {
+        "description": "Shows a planned time to everyone.",
+        "operationId": "open_session",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "session_id": "ses_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/OpenSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Show a draft"
       }
     },
     "/api/v1/set-up": {

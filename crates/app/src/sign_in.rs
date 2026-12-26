@@ -209,6 +209,11 @@ impl Caller {
         actor: Actor::Visitor,
         session: None,
     };
+    /// Our own timed work.
+    pub const JOB: Self = Self {
+        actor: Actor::Job,
+        session: None,
+    };
 }
 
 /// The person whose session a token is, with the roles they have now. A visitor if it is no

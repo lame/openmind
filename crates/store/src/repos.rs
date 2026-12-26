@@ -4,10 +4,12 @@ use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_ports::effects::EffectRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::factors::FactorRepo;
+use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
+use openmind_ports::repos::schedule::ScheduleRepo;
 use openmind_ports::repos::services::ServiceRepo;
 use openmind_ports::repos::sign_in::SignInRepo;
 use openmind_ports::repos::tags::TagRepo;
@@ -19,11 +21,13 @@ mod directory;
 mod effects;
 mod events;
 mod factors;
+mod jobs;
 mod levels;
 mod outside;
 mod people;
 mod places;
 mod receipts;
+mod schedule;
 mod services;
 mod sign_in;
 mod tags;
@@ -90,6 +94,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn places(&self) -> &dyn PlaceRepo {
+        self
+    }
+    fn jobs(&self) -> &dyn JobRepo {
+        self
+    }
+    fn schedule(&self) -> &dyn ScheduleRepo {
         self
     }
     fn services(&self) -> &dyn ServiceRepo {

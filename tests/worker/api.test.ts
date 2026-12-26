@@ -96,5 +96,15 @@ it("runs every action's example on the platform's database", async () => {
     'change_tag failed: NotFound',
     'archive_tag failed: NotFound',
     'tag_person failed: NotFound',
+    'get_schedule failed: NotFound',
+    'get_office_schedule failed: NotFound',
+    'create_session failed: NotFound',
+    'change_session failed: NotFound',
+    'open_session failed: NotFound',
+    'cancel_session failed: NotFound',
+    'list_series failed: NotFound',
+    'create_series failed: NotFound',
+    'change_series failed: NotFound',
+    'end_series failed: NotFound',
   ]);
 });

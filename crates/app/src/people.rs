@@ -17,10 +17,12 @@ use openmind_ports::repos::directory::{
     ContactRow, Details, DirectoryLine, DirectoryRow, GuardianRow, Page, Presence, Reach,
 };
 use openmind_ports::repos::people::PersonName;
+use openmind_ports::repos::schedule::UsedBy;
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME};
+use crate::plan::check_unused;
 use crate::run::require;
 
 const LONGEST_PRONOUNS: usize = 40;
@@ -382,6 +384,7 @@ impl Command for ArchivePerson {
         if !repos.people().roles(&person)?.is_empty() {
             return Err(ProblemCode::InUse.into());
         }
+        check_unused(UsedBy::Person(&person), repos, ask)?;
         repos
             .directory()
             .set_presence(&person, Presence::Archived, ask.now)?;

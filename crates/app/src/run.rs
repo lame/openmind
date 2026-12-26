@@ -100,7 +100,7 @@ fn allow(actor: &Actor, facts: &Facts, need: &Need) -> Result<(), Stop> {
         (Actor::Agent { scopes, .. }, Some(scope)) if scopes.contains(&scope) => Ok(()),
         (Actor::Agent { .. }, Some(_)) => Err(Denied::NotAllowed),
         (Actor::Agent { .. }, None) => Err(Denied::PersonOnly),
-        (Actor::Visitor | Actor::Person { .. }, _) => Ok(()),
+        (Actor::Visitor | Actor::Person { .. } | Actor::Job, _) => Ok(()),
     };
     permit(actor.meets(need).and(granted))
 }
@@ -138,7 +138,7 @@ impl Once {
             .filter(|key| (SHORTEST_KEY..=LONGEST_KEY).contains(&key.len()) && key.is_ascii())
             .ok_or(ProblemCode::NeedsIdempotencyKey)?;
         let actor = match ask.actor {
-            Actor::Visitor => None,
+            Actor::Visitor | Actor::Job => None,
             Actor::Person { id, .. } => Some(id.as_str()),
             Actor::Agent { grant, .. } => Some(grant.as_str()),
         };

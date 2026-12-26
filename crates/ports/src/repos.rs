@@ -2,11 +2,12 @@
 //! implementation; it runs in the Durable Object and, in tests, on rusqlite.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::id::{
     AuthSession, ClientLevel, Company as CompanyKind, CustomRole, Id, Merchant, Person,
-    PersonLevel, RoleGrant, Service, Studio, Tag,
+    PersonLevel, RoleGrant, Series, Service, Session, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -23,10 +24,12 @@ use crate::effects::{EffectRepo, Notice};
 
 pub mod directory;
 pub mod factors;
+pub mod jobs;
 pub mod levels;
 pub mod outside;
 pub mod people;
 pub mod places;
+pub mod schedule;
 pub mod services;
 pub mod sign_in;
 pub mod tags;
@@ -34,10 +37,12 @@ pub mod team;
 
 use directory::DirectoryRepo;
 use factors::FactorRepo;
+use jobs::JobRepo;
 use levels::LevelRepo;
 use outside::OutsideRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
+use schedule::ScheduleRepo;
 use services::ServiceRepo;
 use sign_in::SignInRepo;
 use tags::TagRepo;
@@ -69,11 +74,13 @@ pub trait Repos {
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
     fn factors(&self) -> &dyn FactorRepo;
+    fn jobs(&self) -> &dyn JobRepo;
     fn levels(&self) -> &dyn LevelRepo;
     fn outside(&self) -> &dyn OutsideRepo;
     fn people(&self) -> &dyn PeopleRepo;
     fn places(&self) -> &dyn PlaceRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
+    fn schedule(&self) -> &dyn ScheduleRepo;
     fn services(&self) -> &dyn ServiceRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
     fn tags(&self) -> &dyn TagRepo;
@@ -193,6 +200,31 @@ pub enum DomainEvent {
     GuardiansChanged {
         person: Id<Person>,
     },
+    SessionPlanned {
+        session: Id<Session>,
+    },
+    SessionChanged {
+        session: Id<Session>,
+    },
+    SessionOpened {
+        session: Id<Session>,
+    },
+    SessionCancelled {
+        session: Id<Session>,
+    },
+    SeriesStarted {
+        series: Id<Series>,
+    },
+    SeriesEnded {
+        series: Id<Series>,
+    },
+    SessionNotMade {
+        series: Id<Series>,
+        day: Date,
+    },
+    InstructorChanged {
+        person: Id<Person>,
+    },
     TagsChanged,
     PersonTagged {
         person: Id<Person>,
@@ -233,8 +265,16 @@ impl DomainEvent {
             Self::StudioChanged { studio }
             | Self::StudioOpened { studio }
             | Self::StudioClosed { studio } => ("studio", studio.as_str()),
+            Self::SessionPlanned { session }
+            | Self::SessionChanged { session }
+            | Self::SessionOpened { session }
+            | Self::SessionCancelled { session } => ("session", session.as_str()),
+            Self::SeriesStarted { series }
+            | Self::SeriesEnded { series }
+            | Self::SessionNotMade { series, .. } => ("series", series.as_str()),
             Self::ServiceChanged { service } => ("service", service.as_str()),
             Self::PersonJoined { person }
+            | Self::InstructorChanged { person }
             | Self::PersonArchived { person }
             | Self::PersonRestored { person }
             | Self::ContactsChanged { person }

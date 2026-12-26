@@ -3,12 +3,14 @@
 
 pub mod company;
 pub mod instance;
+pub mod instructors;
 pub mod levels;
 pub mod me;
 pub mod outside;
 pub mod people;
 pub mod places;
 pub mod problem;
+pub mod schedule;
 pub mod services;
 pub mod sign_in;
 pub mod tags;

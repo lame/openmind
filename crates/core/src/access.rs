@@ -63,6 +63,8 @@ pub enum Actor {
         grant: Id<ApiGrant>,
         scopes: Vec<ApiScope>,
     },
+    /// Our own timed work. It runs no command, so it meets no need but that of the public.
+    Job,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,6 +119,7 @@ impl Actor {
     fn when(&self, fits: impl Fn(&Id<Person>, &[RoleAt]) -> bool) -> Result<(), Denied> {
         match self {
             Self::Visitor => Err(Denied::SignIn),
+            Self::Job => Err(Denied::NotAllowed),
             Self::Person { id, roles, .. }
             | Self::Agent {
                 person: id, roles, ..
@@ -141,7 +144,7 @@ impl Actor {
     fn is_at_least(&self, least: Strength, denied: Denied) -> Result<(), Denied> {
         match self {
             Self::Visitor => Err(Denied::SignIn),
-            Self::Agent { .. } => Err(Denied::PersonOnly),
+            Self::Agent { .. } | Self::Job => Err(Denied::PersonOnly),
             Self::Person { strength, .. } if *strength >= least => Ok(()),
             Self::Person { .. } => Err(denied),
         }

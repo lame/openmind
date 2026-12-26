@@ -83,8 +83,16 @@ pub enum ProblemCode {
     AlreadyThere,
     /// The company would have no owner left.
     LastOwner,
-    /// Someone still has it.
+    /// Someone still has it, or something is still planned with it.
     InUse,
+    /// Something else is in the room then. `day` says when.
+    RoomTaken,
+    /// The instructor does something else then. `day` says when.
+    InstructorTaken,
+    /// The clocks change on `day`, and this time is skipped or comes twice.
+    ClockChange,
+    /// It is cancelled or over.
+    NotOpen,
     /// The set-up was done before, so it is closed for good.
     AlreadySetUp,
     /// The company has not finished its set-up.
@@ -112,8 +120,15 @@ impl ProblemCode {
             | Self::UseEmailCode
             | Self::LastOwner
             | Self::InUse
+            | Self::RoomTaken
+            | Self::InstructorTaken
+            | Self::NotOpen
             | Self::AlreadyThere => 409,
-            Self::WrongFields | Self::WrongCode | Self::WrongPassword | Self::CodeOver => 422,
+            Self::WrongFields
+            | Self::ClockChange
+            | Self::WrongCode
+            | Self::WrongPassword
+            | Self::CodeOver => 422,
             Self::TooManyRequests => 429,
             Self::NotSetUp | Self::Unavailable | Self::ServiceUnavailable => 503,
         }

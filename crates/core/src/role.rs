@@ -31,6 +31,8 @@ pub enum Permission {
     RolesEdit,
     #[serde(rename = "schedule.view")]
     ScheduleView,
+    #[serde(rename = "schedule.edit")]
+    ScheduleEdit,
     #[serde(rename = "offer.edit")]
     OfferEdit,
     #[serde(rename = "people.view")]
@@ -40,11 +42,12 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::CompanyEdit,
         Self::ConnectionsEdit,
         Self::RolesEdit,
         Self::ScheduleView,
+        Self::ScheduleEdit,
         Self::OfferEdit,
         Self::PeopleView,
         Self::PeopleEdit,
@@ -54,7 +57,11 @@ impl Permission {
     pub fn is_for_administrators(self) -> bool {
         match self {
             Self::CompanyEdit | Self::ConnectionsEdit | Self::RolesEdit => true,
-            Self::ScheduleView | Self::OfferEdit | Self::PeopleView | Self::PeopleEdit => false,
+            Self::ScheduleView
+            | Self::ScheduleEdit
+            | Self::OfferEdit
+            | Self::PeopleView
+            | Self::PeopleEdit => false,
         }
     }
 }
@@ -77,7 +84,9 @@ impl Role {
                 self.is_administrator()
             }
             Permission::ScheduleView => !matches!(self, Self::Bookkeeper),
-            Permission::OfferEdit => self.is_administrator() || self == Self::Manager,
+            Permission::ScheduleEdit | Permission::OfferEdit => {
+                self.is_administrator() || self == Self::Manager
+            }
             Permission::PeopleView | Permission::PeopleEdit => {
                 self.is_administrator() || matches!(self, Self::Manager | Self::FrontDesk)
             }

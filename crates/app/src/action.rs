@@ -55,7 +55,7 @@ impl Ask<'_> {
     /// The person who asks, or for whom an agent asks.
     pub fn person(&self) -> Result<&Id<Person>, Stop> {
         match self.actor {
-            Actor::Visitor => Err(ProblemCode::NeedsSignIn.into()),
+            Actor::Visitor | Actor::Job => Err(ProblemCode::NeedsSignIn.into()),
             Actor::Person { id, .. } | Actor::Agent { person: id, .. } => Ok(id),
         }
     }

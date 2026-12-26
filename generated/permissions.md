@@ -80,3 +80,16 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `archive_tag` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `tag_person` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `untag_person` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `list_instructors` | Reads | `Public` | ReadPublic | StudioSites |
+| `list_staff` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `set_instructor` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `get_schedule` | Reads | `Public` | ReadPublic | StudioSites |
+| `get_office_schedule` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `create_session` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `change_session` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `open_session` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `cancel_session` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `list_series` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `create_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `change_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `end_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |

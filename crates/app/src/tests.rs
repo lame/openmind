@@ -27,7 +27,9 @@ mod passkeys;
 mod people;
 mod places;
 mod roles;
+mod schedule;
 mod second_factor;
+mod series;
 mod services;
 mod sign_in;
 
@@ -367,6 +369,16 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("archive_tag", ProblemCode::NotFound),
     ("tag_person", ProblemCode::NotFound),
     ("sign_out", ProblemCode::NotFound),
+    ("get_schedule", ProblemCode::NotFound),
+    ("get_office_schedule", ProblemCode::NotFound),
+    ("create_session", ProblemCode::NotFound),
+    ("change_session", ProblemCode::NotFound),
+    ("open_session", ProblemCode::NotFound),
+    ("cancel_session", ProblemCode::NotFound),
+    ("list_series", ProblemCode::NotFound),
+    ("create_series", ProblemCode::NotFound),
+    ("change_series", ProblemCode::NotFound),
+    ("end_series", ProblemCode::NotFound),
 ];
 
 struct Examples(Vec<String>);
