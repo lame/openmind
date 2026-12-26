@@ -1,0 +1,266 @@
+//! The words of the emails about bookings.
+
+use jiff::Timestamp;
+use openmind_core::locale::Locale;
+use openmind_core::telling::{Audience, BookingNews};
+
+use super::dates::{city, day, moment, time};
+use super::visit::{Visit, Where};
+use crate::words::{Language, Letter, language};
+
+/// With more, the maps are left out.
+const IN_FULL: usize = 3;
+
+/// Why the email is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum About {
+    News(BookingNews),
+    Reminder,
+}
+
+/// Who gets it, and from whom.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Header<'a> {
+    pub given_name: &'a str,
+    pub company: &'a str,
+    pub locale: &'a Locale,
+    pub now: Timestamp,
+}
+
+impl Header<'_> {
+    pub(super) fn say(&self, english: &str, spanish: &str) -> String {
+        let words = match language(self.locale) {
+            Language::English => english,
+            Language::Spanish => spanish,
+        };
+        words.to_owned()
+    }
+
+    /// The whole email, with a greeting and who it is from.
+    pub(super) fn letter(&self, subject: String, parts: &[String]) -> Letter {
+        let hello = self.say("Hi", "Hola");
+        Letter {
+            subject,
+            text: format!(
+                "{hello} {},\n\n{}\n\n{}\n",
+                self.given_name,
+                parts.join("\n\n"),
+                self.company
+            ),
+        }
+    }
+}
+
+pub(super) type Told = (Audience, About, Visit);
+
+fn heading(audience: Audience, about: About, header: &Header<'_>) -> String {
+    use BookingNews as N;
+    let (english, spanish) = match (audience, about) {
+        (_, About::Reminder) => ("Reminder", "Recordatorio"),
+        (Audience::Client, About::News(N::Booked)) => ("You are booked", "Reserva confirmada"),
+        (Audience::Client, About::News(N::PlaceGiven)) => {
+            ("You have a place now", "Ya tienes un lugar")
+        }
+        (Audience::Client, About::News(N::PlaceOffered)) => {
+            ("A place is free for you", "Hay un lugar libre para ti")
+        }
+        (Audience::Client, About::News(N::Moved)) => {
+            ("Your booking has changed", "Tu reserva cambió")
+        }
+        (Audience::Client, About::News(N::Cancelled)) => {
+            ("Your booking is cancelled", "Tu reserva está cancelada")
+        }
+        (Audience::Client, About::News(N::CalledOff)) => {
+            ("Cancelled by the studio", "Cancelada por el estudio")
+        }
+        (Audience::Instructor, About::News(N::Booked | N::PlaceGiven | N::PlaceOffered)) => {
+            ("New booking", "Nueva reserva")
+        }
+        (Audience::Instructor, About::News(N::Moved)) => {
+            ("A booking has changed", "Una reserva cambió")
+        }
+        (Audience::Instructor, About::News(N::Cancelled | N::CalledOff)) => {
+            ("A booking was cancelled", "Se canceló una reserva")
+        }
+    };
+    header.say(english, spanish)
+}
+
+/// They come, or are asked to, so they need to know where.
+fn is_on(about: About) -> bool {
+    use BookingNews as N;
+    match about {
+        About::Reminder | About::News(N::Booked | N::PlaceGiven | N::PlaceOffered | N::Moved) => {
+            true
+        }
+        About::News(N::Cancelled | N::CalledOff) => false,
+    }
+}
+
+/// "Friday, January 8, 6:00 PM to 7:00 PM".
+fn when(visit: &Visit, header: &Header<'_>) -> String {
+    let (zone, locale) = (&visit.place.studio.time_zone, header.locale);
+    let on = day(visit.place.session.slot.day, locale);
+    let [from, until] = [visit.starts_at, visit.ends_at].map(|at| time(zone.time(at), locale));
+    let line = match language(locale) {
+        Language::English => format!("{on}, {from} to {until}"),
+        Language::Spanish => format!("{on}, de {from} a {until}"),
+    };
+    if visit.place_kind != Where::Online {
+        return line;
+    }
+    let city = city(zone);
+    match language(locale) {
+        Language::English => format!("{line} ({city} time)"),
+        Language::Spanish => format!("{line} (hora de {city})"),
+    }
+}
+
+fn digit(half: u8) -> char {
+    let digit = char::from_digit(u32::from(half), 16).unwrap_or_default();
+    digit.to_ascii_uppercase()
+}
+
+/// So that a phone opens its map.
+fn map(address: &str) -> String {
+    let mut query = String::new();
+    for byte in address.bytes() {
+        if byte.is_ascii_alphanumeric() {
+            query.push(char::from(byte));
+        } else {
+            query.extend(['%', digit(byte >> 4), digit(byte & 15)]);
+        }
+    }
+    format!("https://www.google.com/maps/search/?api=1&query={query}")
+}
+
+fn place(audience: Audience, visit: &Visit, header: &Header<'_>) -> Option<String> {
+    match (visit.place_kind, audience) {
+        (Where::Online, _) => Some(header.say("Online", "En línea")),
+        (Where::AtClient, Audience::Client) => Some(header.say("At your place", "En tu casa")),
+        (Where::AtClient, Audience::Instructor) => Some(header.say(
+            "At the client's place. You find the address in your calendar in Openmind.",
+            "En casa del cliente. La dirección está en tu calendario en Openmind.",
+        )),
+        (Where::Studio, _) => {
+            let parts = [visit.room.as_deref(), visit.address.as_deref()];
+            let parts: Vec<_> = parts.into_iter().flatten().collect();
+            (!parts.is_empty()).then(|| parts.join(", "))
+        }
+    }
+}
+
+/// What it is, for whom, when, with whom and where.
+fn facts((audience, about, visit): &Told, header: &Header<'_>) -> Vec<String> {
+    let mut lines = vec![visit.what.clone()];
+    if let Some(who) = &visit.who {
+        lines.push(match audience {
+            Audience::Client => format!("{} {who}", header.say("For", "Para")),
+            Audience::Instructor => who.clone(),
+        });
+    }
+    lines.push(when(visit, header));
+    if !is_on(*about) {
+        return lines;
+    }
+    if let Some(with) = &visit.with {
+        lines.push(format!("{} {with}", header.say("With", "Con")));
+    }
+    lines.extend(place(*audience, visit, header));
+    lines
+}
+
+/// What they can still do about it, or what it cost them.
+fn rule((audience, about, visit): &Told, header: &Header<'_>) -> Option<String> {
+    use BookingNews as N;
+    if *audience == Audience::Instructor {
+        return None;
+    }
+    let moment = |at| moment(at, &visit.place.studio.time_zone, header.locale);
+    match about {
+        About::Reminder | About::News(N::Booked | N::PlaceGiven | N::Moved) => {
+            let until = visit.place.rules.booking.cancel_until(visit.starts_at);
+            let free = header.say(
+                "You can cancel for free until",
+                "Puedes cancelar gratis hasta el",
+            );
+            (header.now < until).then(|| sentence(&format!("{free} {}", moment(until))))
+        }
+        About::News(N::PlaceOffered) => visit.kept_until.map(|until| {
+            let kept = header.say("It is kept for you until", "Lo guardamos para ti hasta el");
+            let take = header.say(
+                "Take it in your account, or it goes to the next in line.",
+                "Acéptalo en tu cuenta, o pasará a la siguiente persona.",
+            );
+            format!("{} {take}", sentence(&format!("{kept} {}", moment(until))))
+        }),
+        About::News(N::Cancelled) => visit.used_up.then(|| {
+            header.say(
+                "It was too late to cancel for free, so the visit is used up.",
+                "Ya había pasado el plazo para cancelar gratis, así que la visita se descuenta.",
+            )
+        }),
+        About::News(N::CalledOff) => Some(header.say(
+            "If you used a pass, the visit is back on it.",
+            "Si usaste un pase, la visita vuelve a estar disponible.",
+        )),
+    }
+}
+
+/// With a full stop, unless "p. m." already ends with one.
+pub(super) fn sentence(words: &str) -> String {
+    let stop = if words.ends_with('.') { "" } else { "." };
+    format!("{words}{stop}")
+}
+
+fn map_line((_, about, visit): &Told, header: &Header<'_>) -> Option<String> {
+    let address = visit.address.as_deref().filter(|_| is_on(*about))?;
+    Some(format!("{}: {}", header.say("Map", "Mapa"), map(address)))
+}
+
+fn subject(told: &[Told], header: &Header<'_>) -> String {
+    let mut headings = told
+        .iter()
+        .map(|(audience, about, _)| heading(*audience, *about, header));
+    let first = headings.next().unwrap_or_default();
+    if let [(_, _, visit)] = told {
+        let zone = &visit.place.studio.time_zone;
+        let at = moment(visit.starts_at, zone, header.locale);
+        return format!("{first}: {}, {at}", visit.what);
+    }
+    if headings.all(|heading| heading == first) {
+        return format!("{first} ({})", told.len());
+    }
+    let news = header.say(
+        "News about your bookings at",
+        "Novedades de tus reservas en",
+    );
+    format!("{news} {}", header.company)
+}
+
+/// One email for all of it. What is of one kind stands together.
+pub(super) fn letter(told: &[Told], header: &Header<'_>) -> Letter {
+    let mut parts = Vec::new();
+    let mut last = String::new();
+    let mut coming = told.iter().skip(1);
+    for one in told {
+        let (audience, about, _) = one;
+        let heading = heading(*audience, *about, header);
+        if heading != last {
+            parts.push(format!("{heading}:"));
+            last = heading;
+        }
+        let mut lines = facts(one, header);
+        if told.len() <= IN_FULL {
+            lines.extend(map_line(one, header));
+        }
+        let rule = rule(one, header);
+        // What is the same for several is said after the last of them.
+        let is_said_later = coming
+            .next()
+            .is_some_and(|next| next.1 == *about && self::rule(next, header) == rule);
+        lines.extend(rule.filter(|_| !is_said_later));
+        parts.push(lines.join("\n"));
+    }
+    header.letter(subject(told, header), &parts)
+}

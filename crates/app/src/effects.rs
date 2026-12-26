@@ -17,6 +17,7 @@ use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
 use crate::marketing::clips;
 use crate::marketing::reminders;
+use crate::telling::{self, sending};
 use crate::words;
 
 /// How long one try may take before another copy of the runner may start it again.
@@ -112,6 +113,24 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
         message = match &claimed.effect {
             Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge)?,
             Effect::SendNotice { person, notice } => notice_to(repos, person, *notice)?,
+            Effect::SendLastNotice {
+                person,
+                address,
+                notice,
+            } => last_notice(repos, outside, (person, address), *notice)?,
+            Effect::TellOfBookings(person) => {
+                sending::news(repos, person, &claimed.id, outside.clock.now())?
+            }
+            Effect::RemindOfVisit { booking, starts_at } => {
+                sending::reminder(repos, booking, *starts_at, outside.clock.now())?
+            }
+            Effect::TellOfRequest {
+                person,
+                request,
+                version,
+            } => {
+                telling::requests::letter(repos, person, (request, *version), outside.clock.now())?
+            }
             Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at)?,
             Effect::DeleteFile { .. } | Effect::GiveUpClip(_) => None,
             Effect::ForgetVisitors(experiment) => {
@@ -179,6 +198,30 @@ fn notice_to(
     }))
 }
 
+/// To the address that was theirs. They may be the only one who knows that this is wrong.
+fn last_notice(
+    repos: &dyn Repos,
+    outside: Outside<'_>,
+    (person, sealed): (&Id<Person>, &str),
+    notice: Notice,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let Some(company) = repos.company().get()? else {
+        return Ok(None);
+    };
+    let fault = DbFault::Corrupt {
+        column: "effect_json",
+    };
+    let opened = outside
+        .root
+        .open(Purpose::OldAddress, person.as_str(), sealed);
+    let to: Option<Email> = opened.ok().and_then(|to| to.reveal().parse().ok());
+    let mailbox = repos.people().mailbox(person)?;
+    let language = mailbox.and_then(|mailbox| mailbox.language);
+    let language = language.unwrap_or(company.default_locale);
+    let letter = words::notice(&language, &company.name, notice);
+    Ok(Some(message(to.ok_or(fault)?, letter)))
+}
+
 /// `None` when the post has another time by now, or nobody works on it any more.
 fn time_to_post(
     repos: &dyn Repos,
@@ -198,6 +241,7 @@ fn message(to: Email, letter: words::Letter) -> OutgoingMessage {
         to,
         subject: letter.subject,
         text: letter.text,
+        calendar: None,
     }
 }
 

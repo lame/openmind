@@ -8,13 +8,13 @@ use openmind_ports::effects::Notice;
 use openmind_ports::repos::marketing::ChannelRow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Language {
+pub(crate) enum Language {
     English,
     Spanish,
 }
 
 /// English for a language we have no words in.
-fn language(locale: &Locale) -> Language {
+pub(crate) fn language(locale: &Locale) -> Language {
     match locale.as_str().split('-').next() {
         Some("es") => Language::Spanish,
         Some(_) | None => Language::English,
@@ -60,6 +60,8 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
                 Notice::SecondFactorRemoved => "Your authenticator app was removed",
                 Notice::PasskeyAdded => "A passkey was added",
                 Notice::PasskeyRemoved => "A passkey was removed",
+                Notice::EmailAdded => "Another email address was added for you",
+                Notice::EmailRemoved => "This email address was removed from your account",
             };
             Letter {
                 subject: format!("{what} at {company}"),
@@ -76,6 +78,8 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
                 Notice::SecondFactorRemoved => "Se quitó tu aplicación de autenticación",
                 Notice::PasskeyAdded => "Se añadió una llave de acceso",
                 Notice::PasskeyRemoved => "Se quitó una llave de acceso",
+                Notice::EmailAdded => "Se añadió otra dirección de correo para ti",
+                Notice::EmailRemoved => "Se quitó esta dirección de correo de tu cuenta",
             };
             Letter {
                 subject: format!("{what} en {company}"),

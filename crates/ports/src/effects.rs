@@ -3,7 +3,8 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{
-    Challenge, EffectRow, Experiment, Id, Merchant, Person, SocialPost, StoredFile,
+    AppointmentRequest, Booking, Challenge, EffectRow, Experiment, Id, Merchant, Person,
+    SocialPost, StoredFile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +21,12 @@ pub enum Effect {
         person: Id<Person>,
         notice: Notice,
     },
+    /// The same to an address that is no longer theirs, sealed.
+    SendLastNotice {
+        person: Id<Person>,
+        address: String,
+        notice: Notice,
+    },
     /// Deletes the bytes of a file that nothing shows any more.
     DeleteFile {
         file: Id<StoredFile>,
@@ -34,6 +41,20 @@ pub enum Effect {
         post: Id<SocialPost>,
         at: Timestamp,
     },
+    /// Tells a person all the news about bookings that waits for them.
+    TellOfBookings(Id<Person>),
+    /// Reminds of a visit, if it still begins then.
+    RemindOfVisit {
+        booking: Id<Booking>,
+        starts_at: Timestamp,
+    },
+    /// Tells someone what became of a request for a private session, if it is still so.
+    TellOfRequest {
+        person: Id<Person>,
+        request: Id<AppointmentRequest>,
+        /// Each step of a request has its own.
+        version: u32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,6 +65,10 @@ pub enum Notice {
     SecondFactorRemoved,
     PasskeyAdded,
     PasskeyRemoved,
+    /// Written down by staff.
+    EmailAdded,
+    /// By staff too.
+    EmailRemoved,
 }
 
 impl Effect {
@@ -52,10 +77,14 @@ impl Effect {
         match self {
             Self::SendSignInCode(_) => "SendSignInCode",
             Self::SendNotice { .. } => "SendNotice",
+            Self::SendLastNotice { .. } => "SendLastNotice",
             Self::DeleteFile { .. } => "DeleteFile",
             Self::GiveUpClip(_) => "GiveUpClip",
             Self::ForgetVisitors(_) => "ForgetVisitors",
             Self::RemindToPost { .. } => "RemindToPost",
+            Self::TellOfBookings(_) => "TellOfBookings",
+            Self::RemindOfVisit { .. } => "RemindOfVisit",
+            Self::TellOfRequest { .. } => "TellOfRequest",
         }
     }
 }

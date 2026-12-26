@@ -25,6 +25,7 @@ use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
+use crate::telling::reminders::plan_reminders;
 
 /// In one go, so a request never waits long for a job.
 const SERIES_AT_ONCE: u32 = 5;
@@ -37,6 +38,7 @@ const BILLED_AT_ONCE: u32 = 20;
 const EARNED_AT_ONCE: u32 = 200;
 const PASSES_AT_ONCE: u32 = 200;
 const ANSWERS_AT_ONCE: u32 = 200;
+const REMINDED_AT_ONCE: u32 = 200;
 /// Between two parts of a longer job.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
@@ -87,6 +89,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     after(ask.now, DAY)
                 }
                 JobName::ForgetAnswers => forget_answers(repos, ask)?,
+                JobName::PlanReminders => again(plan_reminders(REMINDED_AT_ONCE, repos, ask)?, ask),
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
                 // Not among those asked for: they wait for others, which no transaction may.

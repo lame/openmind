@@ -4,6 +4,8 @@ use jiff::{SignedDuration, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::telling::EARLIEST_REMINDER_HOURS;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WaitlistRule {
@@ -68,6 +70,9 @@ pub struct BookingPolicy {
     /// Days added to a pass that ends within a week, when the studio cancels a session.
     pub extra_days: u16,
     pub without_pass: WithoutPass,
+    /// How many hours before the start clients are reminded, unless they chose for themselves. 0 is
+    /// never.
+    pub remind_hours: u16,
 }
 
 impl Default for BookingPolicy {
@@ -84,6 +89,7 @@ impl Default for BookingPolicy {
             quiet_minutes: 2 * 60,
             extra_days: 7,
             without_pass: WithoutPass::Refuse,
+            remind_hours: 24,
         }
     }
 }
@@ -102,6 +108,12 @@ impl BookingPolicy {
             ("offer_minutes", self.offer_minutes, 5, 2 * DAY_MINUTES),
             ("quiet_minutes", self.quiet_minutes, 0, 2 * DAY_MINUTES),
             ("extra_days", u32::from(self.extra_days), 0, YEAR),
+            (
+                "remind_hours",
+                u32::from(self.remind_hours),
+                0,
+                u32::from(EARLIEST_REMINDER_HOURS),
+            ),
         ];
         let wrong = limits
             .into_iter()

@@ -285,6 +285,9 @@ pub enum Effect {
     AdmitToRoom { room: Id<LiveRoom>, person: Id<Person> },
     ForgetVisitors(Id<Experiment>),
     RemindToPost { post: Id<SocialPost>, at: Timestamp },
+    TellOfBookings(Id<Person>), RemindOfVisit { booking: Id<Booking>, starts_at: Timestamp },
+    TellOfRequest { person: Id<Person>, request: Id<AppointmentRequest>, version: u32 },
+    SendLastNotice { person: Id<Person>, address: Sealed, notice: Notice }, // to an address that was removed
     PublishPost(Id<SocialPost>), ReplyToComment(Id<SocialReply>), RefreshFeed(Id<SocialFeed>),
     CallWebhook { target: Id<WebhookTarget>, seq: u64 }, RebuildSite(Id<Site>),
     ForgetOutside { connection: Id<Connection>, person: Id<Person> },

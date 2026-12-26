@@ -42,6 +42,7 @@ pub mod sessions;
 pub mod sign_in;
 pub mod tags;
 pub mod team;
+pub mod telling;
 mod words;
 
 #[cfg(test)]

@@ -19,6 +19,7 @@ use openmind_core::pass::{PassFacts, UsesLeft, Wish};
 use openmind_core::product::SessionToCover;
 use openmind_core::schedule::SessionState;
 use openmind_core::studio::StudioState;
+use openmind_core::telling::BookingNews;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource};
@@ -34,6 +35,7 @@ use crate::action::{Ask, Refusal, Stop};
 use crate::passes;
 use crate::places::kept;
 use crate::run::require;
+use crate::telling;
 
 pub mod cancel;
 pub mod client;
@@ -462,7 +464,8 @@ fn begin(
         version: 1,
     };
     repos.bookings().add(&row)?;
-    moved(&row, repos, ask)?;
+    let news = matches!(start, Start::HasPlace).then_some(BookingNews::Booked);
+    moved(&row, news, repos, ask)?;
     Ok(row)
 }
 
@@ -500,14 +503,19 @@ pub fn step(
         ..row
     };
     kept(repos.bookings().change(&row)?)?;
-    moved(&row, repos, ask)?;
+    moved(&row, BookingNews::of(event), repos, ask)?;
     Ok(BookingRow {
         version: row.version.saturating_add(1),
         ..row
     })
 }
 
-fn moved(row: &BookingRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+fn moved(
+    row: &BookingRow,
+    news: Option<BookingNews>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
     if let Some(until) = row.runs_out_at {
         repos.jobs().wake(JobName::MoveWaitlists, until)?;
     }
@@ -516,7 +524,11 @@ fn moved(row: &BookingRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFau
         session: row.session.clone(),
         to: row.state,
     };
-    repos.events().add(&event, ask.actor, ask.now)
+    repos.events().add(&event, ask.actor, ask.now)?;
+    match news {
+        Some(news) => telling::of_booking(row, news, repos, ask),
+        None => Ok(()),
+    }
 }
 
 /// What came of ending a booking.

@@ -24,7 +24,7 @@ use crate::live::{newest, news};
 const THREE: &str = "2027-01-08T20:00:00Z";
 
 impl Private {
-    fn asks_for(&self, times: &[&str], message: &str) -> RequestAppointment {
+    pub fn asks_for(&self, times: &[&str], message: &str) -> RequestAppointment {
         RequestAppointment {
             appointment_option_id: self.option.clone(),
             times: times.iter().map(|time| time.parse().unwrap()).collect(),

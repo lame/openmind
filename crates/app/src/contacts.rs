@@ -8,12 +8,14 @@ use openmind_contract::people::{
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{ContactPoint, Id, Person};
+use openmind_ports::effects::Notice;
 use openmind_ports::repos::directory::{ContactRow, GuardianRow, Reach};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::form::Form;
 use crate::people::{check_reach, known};
+use crate::sign_in::{tell, tell_at};
 
 fn reach(address: &ContactAddress) -> Result<Reach, Refusal> {
     let mut form = Form::default();
@@ -77,6 +79,11 @@ impl Command for AddContact {
             return Err(ProblemCode::AlreadyThere.into());
         }
         let contact_point_id = ask.new_id()?;
+        let had_email = own.iter().any(|row| matches!(row.reach, Reach::Email(_)));
+        if had_email && matches!(reach, Reach::Email(_)) {
+            // It goes to the main address, which is still the one from before.
+            tell(&person, Notice::EmailAdded, repos, ask)?;
+        }
         repos
             .directory()
             .add_contact(&person, &contact_point_id, &reach)?;
@@ -112,6 +119,9 @@ impl Command for RemoveContact {
         let person = &self.person_id;
         let row = contact(person, &self.contact_point_id, repos, ask)?;
         repos.directory().remove_contact(person, &row)?;
+        if let Reach::Email(address) = &row.reach {
+            tell_at(address, (person, Notice::EmailRemoved), repos, ask)?;
+        }
         note(person, repos, ask)
     }
 }
