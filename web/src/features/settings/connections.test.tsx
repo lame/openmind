@@ -13,6 +13,7 @@ const calendar: Schemas['AppInfo'] = {
   provider: 'google',
   provider_name: 'Google',
   registered: true,
+  takes_key: false,
 };
 const connection: Schemas['ConnectionInfo'] = {
   connection_id: 'con_1',
@@ -25,6 +26,7 @@ const office = (info: Schemas['AppInfo']) => ({
   '/api/v1/me': { ...ana, permissions },
   '/api/v1/connections': {
     items: [info],
+    is_test: false,
     return_address: 'https://studio.example/connections/return',
   },
 });
@@ -126,4 +128,31 @@ it('says how to register an app where there is none', async () => {
   expect(await screen.findByText('https://studio.example/connections/return')).toBeTruthy();
   const enter = screen.getByRole('link', { name: 'Enter the ID and the secret' });
   expect(enter.getAttribute('href')).toBe('/settings/variables#GOOGLE_APP_ID');
+});
+
+it('takes a key where the provider has them, without an app of our own', async () => {
+  const mailchimp: Schemas['AppInfo'] = {
+    app: 'mailchimp',
+    name: 'Mailchimp',
+    provider: 'mailchimp',
+    provider_name: 'Mailchimp',
+    registered: false,
+    takes_key: true,
+  };
+  const connected = { apps: ['mailchimp'] };
+  const sent = open(PAGE, { ...office(mailchimp), '/api/v1/connections/key': connected });
+  await press('Connect Mailchimp with a key');
+  fireEvent.change(await screen.findByLabelText('API key'), { target: { value: '0123-us19' } });
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.submit(dialog.querySelector('form') ?? dialog);
+  await waitFor(() => {
+    const input = { app: 'mailchimp', key: '0123-us19' };
+    expect(sent.find(({ path }) => path.endsWith('/key'))?.input).toEqual(input);
+  });
+});
+
+it('says what a person can do about who was not taken', async () => {
+  const mailchimp = { ...calendar, app: 'mailchimp', name: 'Mailchimp' } as const;
+  open(PAGE, office({ ...mailchimp, connection: { ...connection, trouble: 'refused' } }));
+  expect(await screen.findByText(/only come back through the sign-up form/)).toBeTruthy();
 });

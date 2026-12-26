@@ -120,7 +120,7 @@ use gift_cards::GiftCardRepo;
 use homes::HomeRepo;
 use jobs::JobRepo;
 use levels::LevelRepo;
-use linked::{CalendarLinkRepo, LinkedRepo};
+use linked::{AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo};
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use memberships::MembershipRepo;
@@ -201,6 +201,8 @@ pub trait Repos {
     fn jobs(&self) -> &dyn JobRepo;
     fn levels(&self) -> &dyn LevelRepo;
     fn calendar_links(&self) -> &dyn CalendarLinkRepo;
+    fn audience_links(&self) -> &dyn AudienceLinkRepo;
+    fn folder_files(&self) -> &dyn FolderFileRepo;
     fn linked(&self) -> &dyn LinkedRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn feeds(&self) -> &dyn FeedRepo;

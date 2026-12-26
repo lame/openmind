@@ -587,6 +587,10 @@
           "registered": {
             "description": "Whether an app is registered with the provider for this instance. Nobody can connect before.",
             "type": "boolean"
+          },
+          "takes_key": {
+            "description": "Whether a person can paste a key of their account instead. Then nothing has to be registered.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -594,14 +598,16 @@
           "name",
           "provider",
           "provider_name",
-          "registered"
+          "registered",
+          "takes_key"
         ],
         "type": "object"
       },
       "AppProvider": {
         "description": "Where a person says yes. One visit is enough for all apps of one provider.",
         "enum": [
-          "google"
+          "google",
+          "mailchimp"
         ],
         "type": "string"
       },
@@ -4917,6 +4923,23 @@
         ],
         "type": "object"
       },
+      "ConnectWithKey": {
+        "additionalProperties": false,
+        "description": "Connects an app with a key that the person made in their account there.",
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/LinkedApp"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "key"
+        ],
+        "type": "object"
+      },
       "Connected": {
         "properties": {
           "apps": {
@@ -5000,6 +5023,10 @@
       },
       "Connections": {
         "properties": {
+          "is_test": {
+            "description": "This is a deployment for tests. It still writes in the account that is connected here.",
+            "type": "boolean"
+          },
           "items": {
             "description": "Every app there could be.",
             "items": {
@@ -5013,6 +5040,7 @@
           }
         },
         "required": [
+          "is_test",
           "items",
           "return_address"
         ],
@@ -10648,7 +10676,9 @@
       "LinkedApp": {
         "description": "A new one is a line here, and what it is in [`LinkedApp::facts`].",
         "enum": [
-          "google_calendar"
+          "google_calendar",
+          "mailchimp",
+          "google_drive"
         ],
         "type": "string"
       },
@@ -22192,7 +22222,8 @@
         "oneOf": [
           {
             "enum": [
-              "GOOGLE_APP_SECRET"
+              "GOOGLE_APP_SECRET",
+              "MAILCHIMP_APP_SECRET"
             ],
             "type": "string"
           },
@@ -22214,6 +22245,11 @@
           {
             "const": "GOOGLE_APP_ID",
             "description": "The app registered with Google, to connect apps of Google.",
+            "type": "string"
+          },
+          {
+            "const": "MAILCHIMP_APP_ID",
+            "description": "The app registered with Mailchimp. A pasted key works without.",
             "type": "string"
           }
         ]
@@ -27580,6 +27616,62 @@
           }
         },
         "summary": "Connect an app"
+      }
+    },
+    "/api/v1/connections/key": {
+      "post": {
+        "description": "Connects an app with a key that the person made in their account there, for providers that have such keys. No app has to be registered for it.",
+        "operationId": "connect_with_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "app": "mailchimp",
+                "key": "0123456789abcdef-us19"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ConnectWithKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connected"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connect an app with a key"
       }
     },
     "/api/v1/connections/start": {

@@ -20,6 +20,8 @@ use crate::http::{Reply, answer};
 use crate::stripe::{Fields, Mishap};
 
 const CALENDARS: &str = "https://www.googleapis.com/calendar/v3/calendars";
+const FILES: &str = "https://www.googleapis.com/drive/v3/files";
+const UPLOAD: &str = "https://www.googleapis.com/upload/drive/v3/files";
 /// How long an access key lasts, in seconds.
 const LASTS: i64 = 3_599;
 
@@ -44,6 +46,17 @@ struct Calendar {
     deleted: BTreeSet<String>,
 }
 
+/// A file or a folder.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DriveFile {
+    account: String,
+    pub name: String,
+    pub kind: String,
+    parent: Option<String>,
+    is_in_bin: bool,
+    pub content: String,
+}
+
 #[derive(Debug)]
 struct Access {
     account: String,
@@ -60,7 +73,8 @@ pub struct FakeGoogle {
     lasting: RefCell<BTreeMap<String, (String, String)>>,
     access: RefCell<BTreeMap<String, Access>>,
     calendars: RefCell<BTreeMap<String, Calendar>>,
-    refuses: RefCell<BTreeSet<String>>,
+    files: RefCell<BTreeMap<String, DriveFile>>,
+    refuses: RefCell<BTreeMap<String, (u16, &'static str)>>,
     is_down: Cell<bool>,
     is_turned_off: Cell<bool>,
     made: Cell<u32>,
@@ -129,6 +143,7 @@ impl FakeGoogle {
             lasting: RefCell::default(),
             access: RefCell::default(),
             calendars: RefCell::default(),
+            files: RefCell::default(),
             refuses: RefCell::default(),
             is_down: Cell::default(),
             is_turned_off: Cell::default(),
@@ -198,9 +213,32 @@ impl FakeGoogle {
         self.calendars.borrow_mut().clear();
     }
 
-    /// Never takes an event with this title.
+    /// Every file and folder, by its id, also those in the bin.
+    pub fn files(&self) -> Vec<DriveFile> {
+        self.files.borrow().values().cloned().collect()
+    }
+
+    /// The person puts everything with this in its name in the bin, and what is in a folder with it.
+    pub fn bins(&self, name: &str) {
+        for file in self.files.borrow_mut().values_mut() {
+            file.is_in_bin |= file.name.contains(name);
+        }
+    }
+
+    /// The person deletes everything with this in its name for good.
+    pub fn deletes(&self, name: &str) {
+        let mut files = self.files.borrow_mut();
+        files.retain(|_, file| !file.name.contains(name));
+    }
+
+    /// Never takes an event or a file with this title.
     pub fn refuses(&self, title: &str) {
-        self.refuses.borrow_mut().insert(title.to_owned());
+        self.refuses_with(title, (400, "invalid"));
+    }
+
+    /// The same, with an answer and a reason of its own.
+    pub fn refuses_with(&self, title: &str, answer: (u16, &'static str)) {
+        self.refuses.borrow_mut().insert(title.to_owned(), answer);
     }
 
     /// Takes every title again.
@@ -302,7 +340,7 @@ impl FakeGoogle {
     }
 
     /// The account that the request may work in.
-    fn account(&self, request: &Request) -> Result<String, Refusal> {
+    fn account(&self, request: &Request, right: &str) -> Result<String, Refusal> {
         let mut headers = request.headers.iter();
         let key = headers.find(|(name, _)| *name == "authorization");
         let key = key.and_then(|(_, text)| text.reveal().strip_prefix("Bearer "));
@@ -311,7 +349,7 @@ impl FakeGoogle {
         let now = self.clock.now().as_second();
         let access = access.filter(|access| access.until > now);
         let access = access.ok_or_else(|| refusal(401, "authError"))?;
-        if !access.rights.contains("calendar.app.created") {
+        if !access.rights.contains(right) {
             return Err(refusal(403, "insufficientPermissions"));
         }
         Ok(access.account.clone())
@@ -321,7 +359,7 @@ impl FakeGoogle {
         if self.is_turned_off.get() {
             return Err(refusal(403, "accessNotConfigured"));
         }
-        let account = self.account(request)?;
+        let account = self.account(request, "calendar.app.created")?;
         let sent = request.body.as_ref().map_or(&b"{}"[..], |body| &body.bytes);
         let sent: Value = serde_json::from_slice(sent).map_err(|_| refusal(400, "parseError"))?;
         let mut calendars = self.calendars.borrow_mut();
@@ -343,10 +381,68 @@ impl FakeGoogle {
         let calendar = calendar.filter(|calendar| calendar.account == account);
         let calendar = calendar.ok_or_else(|| refusal(404, "notFound"))?;
         let title = word(&sent, "summary");
-        if self.refuses.borrow().contains(title) {
-            return Err(refusal(400, "invalid"));
+        if let Some((status, reason)) = self.refuses.borrow().get(title) {
+            return Err(refusal(*status, reason));
         }
         calendar.change((request.method, rest), sent)
+    }
+
+    fn drive(&self, request: &Request, path: &str) -> Outcome {
+        if self.is_turned_off.get() {
+            return Err(refusal(403, "accessNotConfigured"));
+        }
+        let account = self.account(request, "drive.file")?;
+        let path = path.split_once('?').map_or(path, |(path, _)| path);
+        let sent = request.body.as_ref().map_or(&b"{}"[..], |body| &body.bytes);
+        let mut files = self.files.borrow_mut();
+        match (request.method, path.trim_start_matches('/')) {
+            (Method::Get, "generateIds") => {
+                Ok(json!({ "ids": [format!("file-{}", self.number())] }))
+            }
+            (Method::Get, id) => {
+                let file = files.get(id).filter(|file| file.account == account);
+                let file = file.ok_or_else(|| refusal(404, "notFound"))?;
+                Ok(json!({ "trashed": file.is_in_bin }))
+            }
+            (Method::Post, "") => {
+                let sent: Value =
+                    serde_json::from_slice(sent).map_err(|_| refusal(400, "parseError"))?;
+                let parent = sent.pointer("/parents/0").and_then(Value::as_str);
+                if parent.is_some_and(|parent| !files.contains_key(parent)) {
+                    return Err(refusal(404, "notFound"));
+                }
+                if let Some((status, reason)) = self.refuses.borrow().get(word(&sent, "name")) {
+                    return Err(refusal(*status, reason));
+                }
+                let id = word(&sent, "id");
+                if files.contains_key(id) {
+                    return Err(refusal(409, "fileIdInUse"));
+                }
+                let file = DriveFile {
+                    account,
+                    name: word(&sent, "name").to_owned(),
+                    kind: word(&sent, "mimeType").to_owned(),
+                    parent: parent.map(str::to_owned),
+                    ..DriveFile::default()
+                };
+                files.insert(id.to_owned(), file);
+                Ok(json!({ "id": id }))
+            }
+            _ => Err(refusal(404, "notFound")),
+        }
+    }
+
+    fn upload(&self, request: &Request, path: &str) -> Outcome {
+        let account = self.account(request, "drive.file")?;
+        let path = path.split_once('?').map_or(path, |(path, _)| path);
+        let mut files = self.files.borrow_mut();
+        let file = files.get_mut(path.trim_start_matches('/'));
+        let file = file.filter(|file| file.account == account);
+        let file = file.ok_or_else(|| refusal(404, "notFound"))?;
+        let sent = request.body.as_ref().map(|body| body.bytes.clone());
+        let sent = sent.and_then(|sent| String::from_utf8(sent).ok());
+        file.content = sent.ok_or_else(|| refusal(400, "invalid"))?;
+        Ok(json!({ "id": path }))
     }
 
     fn carry_out(&self, request: &Request) -> Reply {
@@ -365,7 +461,11 @@ impl FakeGoogle {
                     let steps = path.split('/').filter(|step| !step.is_empty());
                     self.calendar(request, &steps.collect::<Vec<_>>())
                 }
-                None => Err(refusal(404, "notFound")),
+                None => match (address.strip_prefix(FILES), address.strip_prefix(UPLOAD)) {
+                    (Some(path), _) => self.drive(request, path),
+                    (_, Some(path)) => self.upload(request, path),
+                    (None, None) => Err(refusal(404, "notFound")),
+                },
             },
         };
         match outcome {
@@ -377,9 +477,9 @@ impl FakeGoogle {
     }
 }
 
-#[async_trait(?Send)]
-impl Http for FakeGoogle {
-    async fn send(&self, request: &Request, _: Limits) -> Reply {
+impl FakeGoogle {
+    /// What comes back for one request, for a test that puts several providers side by side.
+    pub fn reply(&self, request: &Request) -> Reply {
         self.asked.set(self.asked.get().saturating_add(1));
         let mishap = self.mishaps.borrow_mut().pop_front();
         match mishap.unwrap_or(Mishap::None) {
@@ -391,5 +491,12 @@ impl Http for FakeGoogle {
             Mishap::Fail => answer(503, "{}"),
             Mishap::None => self.carry_out(request),
         }
+    }
+}
+
+#[async_trait(?Send)]
+impl Http for FakeGoogle {
+    async fn send(&self, request: &Request, _: Limits) -> Reply {
+        self.reply(request)
     }
 }

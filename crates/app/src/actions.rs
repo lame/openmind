@@ -65,7 +65,7 @@ use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
     RenameClientLevel,
 };
-use openmind_contract::linked::{DisconnectApp, FinishConnection, StartConnection};
+use openmind_contract::linked::{ConnectWithKey, DisconnectApp, FinishConnection, StartConnection};
 use openmind_contract::links::{ChangeShortLink, CreateShortLink};
 use openmind_contract::marketing::{
     ApprovePost, ArchiveChannel, ArchiveIdea, ArchiveMarketingPlan, AskApproval, CancelPost,
@@ -405,6 +405,7 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<DisconnectCardAccount>();
     visitor.command::<StartConnection>();
     visitor.command::<FinishConnection>();
+    visitor.command::<ConnectWithKey>();
     visitor.command::<DisconnectApp>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();

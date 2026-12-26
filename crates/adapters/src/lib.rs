@@ -4,6 +4,7 @@ pub mod client;
 pub mod google;
 pub mod linked;
 pub mod live_variables;
+pub mod mailchimp;
 pub mod outside_sign_in;
 pub mod programs;
 pub mod resend;

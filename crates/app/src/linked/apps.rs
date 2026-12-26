@@ -17,6 +17,8 @@ use openmind_ports::repos::{Repos, Store};
 use openmind_ports::service::ServiceFault;
 
 mod google_calendar;
+mod google_drive;
+mod mailchimp;
 
 /// What a look at our own database says of an app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +77,12 @@ pub trait ConnectedApp: Sync {
         place: &str,
     ) -> Result<Result<Reached, ServiceFault>, DbFault>;
 
+    /// Hears once more what the account knows and we do not, before the key is given back. After a
+    /// fault it is asked again.
+    async fn last_words(&self, _: &Turn<'_>, _: &str) -> Result<Result<(), ServiceFault>, DbFault> {
+        Ok(Ok(()))
+    }
+
     /// Forgets what the account held, because the place is gone or new.
     fn forget(&self, link: &Id<Connection>, repos: &dyn Repos) -> Result<(), DbFault>;
 }
@@ -85,6 +93,14 @@ pub fn of(app: LinkedApp, version: u16) -> Option<&'static dyn ConnectedApp> {
     match app {
         LinkedApp::GoogleCalendar => match version {
             1 => Some(&google_calendar::First),
+            _ => None,
+        },
+        LinkedApp::GoogleDrive => match version {
+            1 => Some(&google_drive::First),
+            _ => None,
+        },
+        LinkedApp::Mailchimp => match version {
+            1 => Some(&mailchimp::First),
             _ => None,
         },
     }

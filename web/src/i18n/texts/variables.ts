@@ -21,8 +21,11 @@ export const variables = both(
       EMAIL_FROM: 'The address that sign-in codes, bookings and receipts come from.',
       MARKETING_FROM: 'The address that news and offers come from.',
       RESEND_KEY: 'The key of your account at Resend, which sends news and offers.',
-      GOOGLE_APP_ID: 'The ID of the app you registered with Google, to connect Google Calendar.',
+      GOOGLE_APP_ID:
+        'The ID of the app you registered with Google, to connect Google Calendar and Google Drive.',
       GOOGLE_APP_SECRET: 'The secret that belongs to that ID.',
+      MAILCHIMP_APP_ID: 'The ID of the app you registered with Mailchimp.',
+      MAILCHIMP_APP_SECRET: 'The secret that belongs to that ID.',
     },
     without: {
       EMAIL_FROM: 'Without it, no email is sent. People can still sign in with a passkey.',
@@ -30,6 +33,8 @@ export const variables = both(
       RESEND_KEY: 'Without it, no news or offers are sent.',
       GOOGLE_APP_ID: 'Without it, no app of Google can be connected.',
       GOOGLE_APP_SECRET: 'Without it, no app of Google can be connected.',
+      MAILCHIMP_APP_ID: 'Without it, Mailchimp can only be connected with a pasted key.',
+      MAILCHIMP_APP_SECRET: 'Without it, Mailchimp can only be connected with a pasted key.',
     },
     hints: {
       EMAIL_FROM: 'Such as studio@example.com. Cloudflare must be allowed to send from it.',
@@ -38,6 +43,8 @@ export const variables = both(
       GOOGLE_APP_ID:
         'It ends with .apps.googleusercontent.com. Connected apps says how to register one.',
       GOOGLE_APP_SECRET: 'Google shows it when you make the client.',
+      MAILCHIMP_APP_ID: 'A long number. Connected apps says how to register one.',
+      MAILCHIMP_APP_SECRET: 'Mailchimp shows it when you register the app.',
     },
     value: 'Value',
     set: 'Set',
@@ -119,8 +126,11 @@ export const variables = both(
         'La dirección desde la que salen los códigos para entrar, las reservas y los recibos.',
       MARKETING_FROM: 'La dirección desde la que salen las noticias y ofertas.',
       RESEND_KEY: 'La clave de tu cuenta de Resend, que envía las noticias y ofertas.',
-      GOOGLE_APP_ID: 'El ID de la app que registraste con Google, para conectar Google Calendar.',
+      GOOGLE_APP_ID:
+        'El ID de la app que registraste con Google, para conectar Google Calendar y Google Drive.',
       GOOGLE_APP_SECRET: 'El secreto que corresponde a ese ID.',
+      MAILCHIMP_APP_ID: 'El ID de la app que registraste con Mailchimp.',
+      MAILCHIMP_APP_SECRET: 'El secreto que corresponde a ese ID.',
     },
     without: {
       EMAIL_FROM:
@@ -129,6 +139,8 @@ export const variables = both(
       RESEND_KEY: 'Sin ella no se envían noticias ni ofertas.',
       GOOGLE_APP_ID: 'Sin él no se puede conectar ninguna app de Google.',
       GOOGLE_APP_SECRET: 'Sin él no se puede conectar ninguna app de Google.',
+      MAILCHIMP_APP_ID: 'Sin él, Mailchimp solo se conecta con una clave pegada.',
+      MAILCHIMP_APP_SECRET: 'Sin él, Mailchimp solo se conecta con una clave pegada.',
     },
     hints: {
       EMAIL_FROM:
@@ -139,6 +151,8 @@ export const variables = both(
       GOOGLE_APP_ID:
         'Termina en .apps.googleusercontent.com. En Apps conectadas dice cómo registrar una.',
       GOOGLE_APP_SECRET: 'Google lo muestra cuando creas el cliente.',
+      MAILCHIMP_APP_ID: 'Un número largo. En Apps conectadas dice cómo registrar una.',
+      MAILCHIMP_APP_SECRET: 'Mailchimp lo muestra cuando registras la app.',
     },
     value: 'Valor',
     set: 'Poner',

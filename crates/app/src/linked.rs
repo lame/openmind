@@ -6,8 +6,8 @@
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use openmind_contract::linked::{
-    AppInfo, Connected, ConnectionInfo, ConnectionStarted, Connections, DisconnectApp,
-    FinishConnection, StartConnection,
+    AppInfo, ConnectWithKey, Connected, ConnectionInfo, ConnectionStarted, Connections,
+    DisconnectApp, FinishConnection, StartConnection,
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
@@ -15,7 +15,7 @@ use openmind_contract::sign_in::Token;
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::id::{Challenge, Connection, Id};
 use openmind_core::keys::{Purpose, same};
-use openmind_core::linked::{AppProvider, LinkState, LinkedApp, Registration};
+use openmind_core::linked::{AppProvider, LinkState, LinkVia, LinkedApp, Registration};
 use openmind_core::outside::code_challenge;
 use openmind_core::secret::Secret;
 use openmind_core::variable::Variable;
@@ -54,6 +54,7 @@ fn manages() -> Need {
 fn registration(provider: AppProvider, secrets: &Secrets) -> Option<Registration> {
     let (id, secret) = match provider {
         AppProvider::Google => (Variable::GoogleAppId, Variable::GoogleAppSecret),
+        AppProvider::Mailchimp => (Variable::MailchimpAppId, Variable::MailchimpAppSecret),
     };
     Some(Registration {
         id: secrets.variables.get(id)?.reveal().to_owned(),
@@ -126,10 +127,12 @@ impl Query for ListConnections {
                 provider: facts.provider,
                 provider_name: facts.provider.facts().name.to_owned(),
                 registered: registration(facts.provider, ask.secrets).is_some(),
+                takes_key: facts.provider.facts().takes_key,
                 connection: at.map(|at| shown(links.swap_remove(at))),
             }
         });
         Ok(Connections {
+            is_test: ask.secrets.is_test,
             items: items.collect(),
             return_address: return_address(ask),
         })
@@ -152,15 +155,20 @@ fn way_there(
     let facts = provider.facts();
     let of_apps = apps.iter().flat_map(|app| app.facts().newest.rights);
     let rights: Vec<&str> = facts.rights.iter().chain(of_apps).copied().collect();
-    let verifier = mark(Purpose::OutsideVerifier, id, ask);
-    let address = Url::parse(facts.authorize)?
+    let mut address = Url::parse(facts.authorize)?
         .query("response_type", "code")
         .query("client_id", &registration.id)
         .query("redirect_uri", &return_address(ask))
-        .query("scope", &rights.join(" "))
-        .query("state", id.as_str())
-        .query("code_challenge", &code_challenge(verifier.reveal()))
-        .query("code_challenge_method", "S256");
+        .query("state", id.as_str());
+    if !rights.is_empty() {
+        address = address.query("scope", &rights.join(" "));
+    }
+    if facts.pkce {
+        let verifier = mark(Purpose::OutsideVerifier, id, ask);
+        address = address
+            .query("code_challenge", &code_challenge(verifier.reveal()))
+            .query("code_challenge_method", "S256");
+    }
     let more = facts.more.iter();
     Some(more.fold(address, |address, (name, text)| address.query(name, text)))
 }
@@ -257,22 +265,55 @@ pub(crate) async fn exchange(
         Err(fault) if fault.kind == FaultKind::SignIn => return Err(ProblemCode::WrongCode.into()),
         Err(_) => return Err(ProblemCode::ServiceUnavailable.into()),
     };
+    if let Err(stop) = check(&asked, &granted, store) {
+        if !is_in_use(provider, &granted, store)? {
+            let keys = &granted.keys;
+            let key = keys.lasting.as_ref().unwrap_or(&keys.access.key);
+            match sign_in.give_back(key).await {
+                // If it fails, the person still sees the right on the provider's own page.
+                Written::Done(()) | Written::Maybe(_) | Written::Not(_) => {}
+            }
+        }
+        return Err(stop);
+    }
+    Ok(Said::Granted(granted))
+}
+
+fn check(asked: &[LinkedApp], granted: &Granted, store: &dyn Store) -> Result<(), Stop> {
     let mut of_use = Ok(Vec::new());
+    store.look(&mut |repos| {
+        of_use = allowed(asked, granted, repos);
+        Ok(())
+    })?;
+    of_use.map(|_| ())
+}
+
+fn is_in_use(provider: AppProvider, granted: &Granted, store: &dyn Store) -> Result<bool, DbFault> {
     let mut is_used = true;
     store.look(&mut |repos| {
-        of_use = allowed(&asked, &granted, repos);
         is_used = keys::is_used(provider, &granted.account, repos)?;
         Ok(())
     })?;
-    if of_use.is_err() && !is_used {
-        let keys = &granted.keys;
-        let key = keys.lasting.as_ref().unwrap_or(&keys.access.key);
-        match sign_in.give_back(key).await {
-            // If it fails, the person still sees the right on the provider's own page.
-            Written::Done(()) | Written::Maybe(_) | Written::Not(_) => {}
-        }
-    }
-    of_use?;
+    Ok(is_used)
+}
+
+/// Asks the provider whose account a pasted key opens, before the change begins.
+pub(crate) async fn try_key(
+    outside: &dyn OutsideApps,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    input: &str,
+) -> Result<Said, Stop> {
+    let sent: ConnectWithKey = read(Input::Json(input))?;
+    require(ask.actor, &sent.needs())?;
+    let keys = outside.keys(sent.app.facts().provider);
+    let keys = keys.ok_or_else(|| Refusal::wrong("app"))?;
+    let granted = match keys.read(&sent.key.0).await {
+        Ok(granted) => granted,
+        Err(fault) if fault.kind == FaultKind::SignIn => return Err(Refusal::wrong("key").into()),
+        Err(_) => return Err(ProblemCode::ServiceUnavailable.into()),
+    };
+    check(&[sent.app], &granted, store)?;
     Ok(Said::Granted(granted))
 }
 
@@ -298,7 +339,7 @@ fn allowed(
 /// The row that the account gets. One that was connected before goes on where it stopped.
 fn link_for(
     app: LinkedApp,
-    granted: &Granted,
+    (granted, via): (&Granted, LinkVia),
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<LinkRow, Stop> {
@@ -319,12 +360,35 @@ fn link_for(
         app,
         version,
         account: granted.account.clone(),
+        via: Some(via),
         place,
         sealed: Some(sealed),
         state: LinkState::Working,
         last_ok_at: None,
         trouble: None,
     })
+}
+
+/// Connects what the provider said yes to, and starts its first work.
+fn connect(
+    asked: &[LinkedApp],
+    via: LinkVia,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Connected, Stop> {
+    let Some(Said::Granted(granted)) = ask.outside else {
+        return Err(ProblemCode::ServiceUnavailable.into());
+    };
+    let apps = allowed(asked, granted, repos)?;
+    for app in &apps {
+        let row = link_for(*app, (granted, via), repos, ask)?;
+        repos.linked().keep_link(&row, ask.now)?;
+        moved(&row, repos, ask)?;
+        // What waits in its lane, such as giving an earlier right back, must not hold it up.
+        repos.effects().hurry_lane(&lane(&row.id), ask.now)?;
+    }
+    repos.jobs().hurry(JobName::CompareApps, ask.now)?;
+    Ok(Connected { apps })
 }
 
 impl Command for FinishConnection {
@@ -356,20 +420,37 @@ impl Command for FinishConnection {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Connected, Stop> {
         let asked = opened(self, repos, ask)?;
-        let Some(Said::Granted(granted)) = ask.outside else {
-            return Err(ProblemCode::ServiceUnavailable.into());
-        };
-        let apps = allowed(&asked, granted, repos)?;
-        for app in &apps {
-            let row = link_for(*app, granted, repos, ask)?;
-            repos.linked().keep_link(&row, ask.now)?;
-            moved(&row, repos, ask)?;
-            // What waits in its lane, such as giving an earlier right back, must not hold it up.
-            repos.effects().hurry_lane(&lane(&row.id), ask.now)?;
-        }
+        let connected = connect(&asked, LinkVia::OwnApp, repos, ask)?;
         repos.sign_in().use_up(&self.challenge_id, ask.now)?;
-        repos.jobs().hurry(JobName::CompareApps, ask.now)?;
-        Ok(Connected { apps })
+        Ok(connected)
+    }
+}
+
+impl Command for ConnectWithKey {
+    type Done = Connected;
+    const FACTS: Facts = Facts {
+        name: "connect_with_key",
+        path: "/api/v1/connections/key",
+        title: "Connect an app with a key",
+        description: "Connects an app with a key that the person made in their account there, for providers that have such keys. No app has to be registered for it.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Access;
+
+    fn example() -> Self {
+        Self {
+            app: LinkedApp::Mailchimp,
+            key: Token(Secret::new("0123456789abcdef-us19".to_owned())),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Strong(Box::new(manages()))
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Connected, Stop> {
+        connect(&[self.app], LinkVia::Key, repos, ask)
     }
 }
 

@@ -10,6 +10,8 @@ use openmind_ports::repos::marketing::ChannelRow;
 
 use crate::marketing::sending::EndOfLetter;
 
+pub(crate) mod books;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Language {
     English,

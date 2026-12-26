@@ -35,6 +35,9 @@ pub enum Variable {
     /// The app registered with Google, to connect apps of Google.
     GoogleAppId,
     GoogleAppSecret,
+    /// The app registered with Mailchimp. A pasted key works without.
+    MailchimpAppId,
+    MailchimpAppSecret,
 }
 
 /// What a value has to look like.
@@ -44,19 +47,21 @@ pub enum ValueForm {
     Address,
     /// The same, or `Studio <news@studio.example>`.
     NamedAddress,
-    /// One word that ends with this.
+    /// One word that ends with this, where that is known.
     EndsWith(&'static str),
     /// Never shown again. It begins with this, where that is known.
     Key(&'static str),
 }
 
 impl Variable {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::EmailFrom,
         Self::MarketingFrom,
         Self::ResendKey,
         Self::GoogleAppId,
         Self::GoogleAppSecret,
+        Self::MailchimpAppId,
+        Self::MailchimpAppSecret,
     ];
 
     /// As it is called at Cloudflare too.
@@ -67,6 +72,8 @@ impl Variable {
             Self::ResendKey => "RESEND_KEY",
             Self::GoogleAppId => "GOOGLE_APP_ID",
             Self::GoogleAppSecret => "GOOGLE_APP_SECRET",
+            Self::MailchimpAppId => "MAILCHIMP_APP_ID",
+            Self::MailchimpAppSecret => "MAILCHIMP_APP_SECRET",
         }
     }
 
@@ -81,7 +88,8 @@ impl Variable {
             Self::MarketingFrom => ValueForm::NamedAddress,
             Self::ResendKey => ValueForm::Key("re_"),
             Self::GoogleAppId => ValueForm::EndsWith(".apps.googleusercontent.com"),
-            Self::GoogleAppSecret => ValueForm::Key(""),
+            Self::MailchimpAppId => ValueForm::EndsWith(""),
+            Self::GoogleAppSecret | Self::MailchimpAppSecret => ValueForm::Key(""),
         }
     }
 

@@ -19,6 +19,7 @@ pub mod consent;
 pub mod contact;
 pub mod course;
 pub mod credit;
+pub mod csv;
 pub mod discount;
 pub mod experiment;
 pub mod feed;

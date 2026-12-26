@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use futures_executor::block_on;
 use openmind_core::outside::code_challenge;
-use openmind_ports::linked::{Calendar, CalendarEvent, OurCalendar, Put};
+use openmind_ports::linked::{Calendar, CalendarEvent, Folder, OurCalendar, OurFolder, Put};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::google::{APP_ID, APP_SECRET, FakeGoogle};
 use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
@@ -17,6 +17,7 @@ struct Scene {
     google: Rc<FakeGoogle>,
     sign_in: GoogleSignIn,
     calendar: GoogleCalendar,
+    drive: GoogleDrive,
 }
 
 fn outside(clock: &Rc<SetClock>, http: Rc<dyn openmind_ports::http::Http>) -> Outside {
@@ -40,7 +41,8 @@ fn scene() -> Scene {
     Scene {
         google,
         sign_in: GoogleSignIn::new(outside.clone()),
-        calendar: GoogleCalendar::new(outside),
+        calendar: GoogleCalendar::new(outside.clone()),
+        drive: GoogleDrive::new(outside),
     }
 }
 
@@ -174,7 +176,7 @@ fn an_event_is_put_replaced_and_removed() {
     assert_eq!(scene.google.events().len(), 0);
     scene.google.deletes_calendars();
     let put = block_on(scene.calendar.put(calendar, &event("Slow yoga")));
-    assert_eq!(put, Written::Done(Put::CalendarGone));
+    assert_eq!(put, Written::Done(Put::PlaceGone));
 }
 
 #[test]
@@ -185,6 +187,73 @@ fn a_calendar_is_never_asked_for_twice() {
     let made = block_on(scene.calendar.make(&access, "Classes", "America/New_York"));
     assert!(matches!(made, Written::Maybe(_)), "{made:?}");
     assert_eq!(scene.google.calendars().len(), 1);
+}
+
+impl Scene {
+    fn opens_drive(&self) -> Secret {
+        let right = "https://www.googleapis.com/auth/";
+        let address = address().replace(
+            &query(&format!("{right}calendar.app.created")),
+            &query(&format!("{right}drive.file")),
+        );
+        let code = self.google.says_yes(&address, "a@example.com", None);
+        let granted = block_on(self.sign_in.exchange(&brings(&code))).unwrap();
+        granted.keys.access.key
+    }
+
+    fn folder(&self, access: &Secret) -> String {
+        let made = block_on(self.drive.make(access, "Harbour Yoga"));
+        let Written::Done(id) = made else {
+            panic!("{made:?}");
+        };
+        id
+    }
+}
+
+/// As it stands in an address.
+fn query(text: &str) -> String {
+    let url = Url::fixed("https://a.example").query("x", text);
+    url.as_str().split_once("x=").unwrap().1.to_owned()
+}
+
+#[test]
+fn a_table_is_added_once_and_filled_again() {
+    let scene = scene();
+    let access = scene.opens_drive();
+    let id = scene.folder(&access);
+    let folder = OurFolder {
+        access: &access,
+        id: &id,
+    };
+    assert_eq!(block_on(scene.drive.is_there(folder)), Ok(true));
+    let file = block_on(scene.drive.new_id(&access)).unwrap();
+    for table in ["a,1", "a,2"] {
+        let added = block_on(scene.drive.add(folder, &file, "May.csv"));
+        assert_eq!(added, Written::Done(Put::Done));
+        let filled = block_on(scene.drive.fill(&access, &file, table));
+        assert_eq!(filled, Written::Done(Put::Done));
+        assert_eq!(scene.google.files().len(), 2);
+    }
+    scene.google.deletes("May");
+    let filled = block_on(scene.drive.fill(&access, &file, "a,3"));
+    assert_eq!(filled, Written::Done(Put::PlaceGone));
+}
+
+#[test]
+fn a_folder_is_made_once_though_the_answer_is_lost() {
+    let scene = scene();
+    let access = scene.opens_drive();
+    scene.google.meets(&[Mishap::None, Mishap::LoseAnswer]);
+    let id = scene.folder(&access);
+    assert_eq!(scene.google.files().len(), 1);
+    let folder = OurFolder {
+        access: &access,
+        id: &id,
+    };
+    scene.google.bins("Harbour");
+    assert_eq!(block_on(scene.drive.is_there(folder)), Ok(false));
+    scene.google.deletes("Harbour");
+    assert_eq!(block_on(scene.drive.is_there(folder)), Ok(false));
 }
 
 #[test]

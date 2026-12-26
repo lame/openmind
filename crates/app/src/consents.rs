@@ -1,12 +1,13 @@
 //! Who agreed to get marketing email: what people choose themselves, what staff write down, and the
 //! way out at the end of each email.
 
+use jiff::Timestamp;
 use openmind_contract::consents::{
     Consents, GetPersonConsents, SetMyConsents, SetPersonConsents, StopMarketing,
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{ApiScope, Need, Permission};
+use openmind_core::access::{Actor, ApiScope, Need, Permission};
 use openmind_core::consent::{Consent, ConsentState, Evidence, read_stop_token, staff_may_note};
 use openmind_core::id::{Id, Person};
 use openmind_ports::database::DbFault;
@@ -38,8 +39,8 @@ fn wanted(yes: bool) -> ConsentState {
 fn note(
     person: &Id<Person>,
     (state, evidence): (ConsentState, Evidence),
+    (by, at): (&Actor, Timestamp),
     repos: &dyn Repos,
-    ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
     let now = repos.consents().marketing_email(person)?;
     if now.is_some_and(|now| (now.state, now.evidence) == (state, evidence)) {
@@ -48,7 +49,7 @@ fn note(
     let consent = Consent {
         state,
         evidence,
-        at: ask.now,
+        at,
     };
     repos.consents().set_marketing_email(person, &consent)?;
     let event = DomainEvent::ConsentChanged {
@@ -56,14 +57,18 @@ fn note(
         state,
         evidence,
     };
-    repos.events().add(&event, ask.actor, ask.now)
+    repos.events().add(&event, by, at)
 }
 
 /// For everyone whose emails go to the same address: whoever reads it can't tell them apart.
-fn stop(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+pub(crate) fn stop(
+    person: &Id<Person>,
+    by: (&Actor, Timestamp),
+    repos: &dyn Repos,
+) -> Result<(), DbFault> {
     let said = (ConsentState::Refused, Evidence::UnsubscribeLink);
     for person in repos.consents().same_mailbox(person)? {
-        note(&person, said, repos, ask)?;
+        note(&person, said, by, repos)?;
     }
     Ok(())
 }
@@ -120,7 +125,7 @@ impl Command for SetMyConsents {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let said = (wanted(self.marketing_email), Evidence::Settings);
-        note(ask.person()?, said, repos, ask)?;
+        note(ask.person()?, said, (ask.actor, ask.now), repos)?;
         Ok(Done {})
     }
 }
@@ -182,7 +187,8 @@ impl Command for SetPersonConsents {
         staff_may_note(now.as_ref(), to).map_err(|_| ProblemCode::TheirOwnNo)?;
         // What they chose themselves says more than what staff would write down over it.
         if now.is_none_or(|now| now.state != to) {
-            note(&person, (to, Evidence::Staff), repos, ask)?;
+            let by = (ask.actor, ask.now);
+            note(&person, (to, Evidence::Staff), by, repos)?;
         }
         Ok(Done {})
     }
@@ -214,7 +220,7 @@ impl Command for StopMarketing {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let person = read_stop_token(&ask.secrets.root, &self.token);
         let person = person.ok_or(ProblemCode::NotFound)?;
-        stop(&person, repos, ask)?;
+        stop(&person, (ask.actor, ask.now), repos)?;
         Ok(Done {})
     }
 }
@@ -226,7 +232,7 @@ pub fn stop_at_once(store: &dyn Store, ask: &Ask<'_>, token: &str) -> Result<boo
         return Ok(false);
     };
     store.change(&mut |repos| {
-        stop(&person, repos, ask)?;
+        stop(&person, (ask.actor, ask.now), repos)?;
         Ok(Ending::Keep)
     })?;
     Ok(true)

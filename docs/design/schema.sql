@@ -1485,6 +1485,37 @@ CREATE TABLE calendar_links (
   PRIMARY KEY (connection_id, session_id)
 ) STRICT, WITHOUT ROWID;
 
+-- Who is in the list of people that a connected newsletter tool has. Only of people of the company:
+-- an address that is nobody's here is never written down.
+CREATE TABLE audience_links (
+  connection_id TEXT NOT NULL REFERENCES connections,
+  address TEXT NOT NULL,                    -- in small letters
+  state TEXT NOT NULL CHECK (state IN ('on','left')),
+  people_json TEXT NOT NULL,                -- Id<Person>[]: for whom it was sent. A no there is theirs, wherever they moved
+  said_at INTEGER,                          -- the answer here that this stands for. NULL if it is nobody's any more
+  left_at INTEGER,                          -- when they left, by the clock there
+  content_hash TEXT NOT NULL,               -- of what was sent. Empty if it was not we who sent it
+  refused_at INTEGER,                       -- this content was not taken. It is tried again hours later
+  PRIMARY KEY (connection_id, address)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE audience_reads (
+  connection_id TEXT PRIMARY KEY REFERENCES connections,
+  read_json TEXT NOT NULL                   -- AudienceRead: how far we have read what people chose there
+) STRICT, WITHOUT ROWID;
+
+-- The files that a connected drive has from us.
+CREATE TABLE folder_files (
+  connection_id TEXT NOT NULL REFERENCES connections,
+  file_key TEXT NOT NULL,                   -- what it is, such as 'money/<merchant>/2026-11'
+  outside_file TEXT,                        -- its id there. NULL while there is nothing to say
+  content_hash TEXT NOT NULL,               -- of what was sent. Empty until we know that it arrived
+  is_final INTEGER NOT NULL CHECK (is_final IN (0,1)), -- it never changes again, or a person removed it there
+  checked_at INTEGER NOT NULL,              -- when it was last compared with what we have here
+  refused_at INTEGER,                       -- it was not taken. It is tried again hours later
+  PRIMARY KEY (connection_id, file_key)
+) STRICT, WITHOUT ROWID;
+
 ---------------------------------------------------------------- marketing hub (section 14)
 -- A page or profile at a network. Until the network lets us post, a person does it by hand.
 CREATE TABLE channels (

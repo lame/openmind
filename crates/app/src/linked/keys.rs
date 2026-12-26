@@ -12,11 +12,11 @@ use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::linked::{OutsideAccount, Renewed};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::linked::LinkRow;
-use openmind_ports::service::Written;
+use openmind_ports::service::{FaultKind, ServiceFault, Written};
 use serde::{Deserialize, Serialize};
 
-use super::catch_up::{Trouble, lane, revise};
-use super::registration;
+use super::catch_up::{TURN, Trouble, lane, revise, turn};
+use super::{apps, registration};
 use crate::action::Ask;
 use crate::effects::Outside;
 
@@ -127,6 +127,30 @@ pub fn plan_to_give_back(row: &LinkRow, repos: &dyn Repos, ask: &Ask<'_>) -> Res
     repos.effects().add(&effect, ask.now)
 }
 
+/// Why the key is still needed. A key that opens nothing any more is not.
+async fn last_words(
+    outside: Outside<'_>,
+    link: &LinkRow,
+    access: &Secret,
+) -> Result<Option<ServiceFault>, DbFault> {
+    let app = apps::of(link.app, link.version);
+    let Some((app, place)) = app.zip(link.place.as_deref()) else {
+        return Ok(None);
+    };
+    let until = after(outside.clock.now(), TURN);
+    let turn = turn(outside, link, (access, until));
+    Ok(match app.last_words(&turn, place).await? {
+        Ok(()) => None,
+        Err(fault) => match fault.kind {
+            FaultKind::Down | FaultKind::RateLimited => Some(fault),
+            FaultKind::SignIn
+            | FaultKind::Refused
+            | FaultKind::NotFound
+            | FaultKind::ChangedFormat => None,
+        },
+    })
+}
+
 /// `None` if there is nothing to give back any more, such as when the same account was connected
 /// again meanwhile. Its new right would end too.
 pub(crate) async fn give_back(
@@ -149,6 +173,9 @@ pub(crate) async fn give_back(
     let kept = sealed.and_then(|sealed| unseal(id, sealed, &outside.secrets.root));
     let given = match kept.filter(|_| !is_used) {
         Some(kept) => {
+            if let Some(fault) = last_words(outside, &link, &kept.access.0).await? {
+                return Ok(Some(Written::Not(fault)));
+            }
             let key = kept.lasting.unwrap_or(kept.access).0;
             Some(outside.apps.sign_in(provider).give_back(&key).await)
         }

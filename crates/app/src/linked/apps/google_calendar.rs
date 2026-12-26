@@ -292,7 +292,7 @@ async fn take(
     };
     let refused_at = match google.put(calendar, &wanted.event).await {
         Written::Done(Put::Done) => None,
-        Written::Done(Put::CalendarGone) => return Ok(Ok(Put::CalendarGone)),
+        Written::Done(Put::PlaceGone) => return Ok(Ok(Put::PlaceGone)),
         // Something in this one class. It must not keep the others waiting.
         Written::Not(fault) if fault.status == Some(400) => Some(turn.clock.now()),
         Written::Maybe(fault) | Written::Not(fault) => return Ok(Err(fault)),
@@ -375,7 +375,7 @@ impl ConnectedApp for First {
             }
             match take(step, calendar, turn).await? {
                 Ok(Put::Done) => {}
-                Ok(Put::CalendarGone) => return Ok(Ok(Reached::PlaceGone)),
+                Ok(Put::PlaceGone) => return Ok(Ok(Reached::PlaceGone)),
                 Err(fault) => return Ok(Err(fault)),
             }
         }

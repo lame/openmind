@@ -219,6 +219,14 @@ pub const ALL: &[Migration] = &[
         name: "linked_apps",
         sql: include_str!("../migrations/0070_linked_apps.sql"),
     },
+    Migration {
+        name: "audiences",
+        sql: include_str!("../migrations/0071_audiences.sql"),
+    },
+    Migration {
+        name: "folder_files",
+        sql: include_str!("../migrations/0072_folder_files.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "
