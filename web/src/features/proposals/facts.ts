@@ -80,11 +80,18 @@ function written(value: string, field: string, { messages, language, names }: Re
 function word(
   value: string,
   field: string,
-  { emailsPage, flagsPage, proposalsPage, schedulePage, settingsPage }: Messages,
+  { boardPage, emailsPage, flagsPage, proposalsPage, schedulePage, settingsPage }: Messages,
 ): string {
   const lists: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     ...flagsPage.proposed.words,
     of: emailsPage.ofs,
+    state: {
+      ...flagsPage.proposed.words.state,
+      ...boardPage.projectStates,
+      ...boardPage.states,
+    },
+    priority: boardPage.priorities,
+    review: { needed: boardPage.needed, not_needed: boardPage.not_needed },
     days: schedulePage.weekdays,
     kind: {
       ...settingsPage.kinds,
@@ -224,6 +231,50 @@ function forFlags(reader: Reader): Reader {
   return { ...reader, messages: { ...messages, proposalsPage } };
 }
 
+/** Tasks and projects, with the words of the board. */
+function forTasks(reader: Reader): Reader {
+  const { messages } = reader;
+  const { boardPage: board, proposalsPage: page } = messages;
+  const { parts } = board;
+  const fields = {
+    ...page.fields,
+    ...parts,
+    notes: board.notes,
+    minutes: page.fields.minutes,
+    task_id: board.title,
+    text: parts.comment,
+    before: board.place,
+    task_lane_id: parts.lane,
+    task_kind_id: parts.kind,
+    project_id: parts.project,
+    person_id: parts.person,
+    led_by: board.ledBy,
+    lanes: board.rows,
+    kinds: board.kinds,
+  };
+  return { ...reader, messages: { ...messages, proposalsPage: { ...page, fields } } };
+}
+
+/** Hours, with the words of the time cards. */
+function forHoursWorked(reader: Reader): Reader {
+  const { messages } = reader;
+  const { boardPage: board, timePage: time, proposalsPage: page } = messages;
+  const fields = {
+    ...page.fields,
+    day: time.day,
+    monday: time.monday,
+    task_id: board.title,
+    time_line_id: time.line,
+    note: time.note,
+    reason: time.reason,
+  };
+  const whenNothing = { ...page.whenNothing, task_id: time.other };
+  return {
+    ...reader,
+    messages: { ...messages, proposalsPage: { ...page, fields, whenNothing } },
+  };
+}
+
 const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
   set_price: forPrices,
   create_discount: forDiscounts,
@@ -236,6 +287,16 @@ const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
   save_flag_segment: forFlags,
   remove_flag_segment: forFlags,
   list_in_segment: forFlags,
+  create_task: forTasks,
+  change_task: forTasks,
+  move_task: forTasks,
+  comment_on_task: forTasks,
+  create_project: forTasks,
+  change_project: forTasks,
+  set_up_board: forTasks,
+  save_time_line: forHoursWorked,
+  remove_time_line: forHoursWorked,
+  send_week: forHoursWorked,
 };
 
 export function factsOf({ action, input }: Change, asked: Reader): Fact[] {

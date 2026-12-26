@@ -50,6 +50,20 @@ function ToSales() {
   );
 }
 
+/** Clients, tasks, hours and marketing. */
+function ToWork() {
+  const { clientsPage, boardPage, timePage, marketingPage } = useMessages();
+  const me = useMe();
+  return (
+    <>
+      {can(me, 'people.view') && <Link to="/clients">{clientsPage.title}</Link>}
+      {can(me, 'tasks.edit') && <Link to="/board">{boardPage.title}</Link>}
+      {(can(me, 'tasks.edit') || can(me, 'team.view')) && <Link to="/hours">{timePage.title}</Link>}
+      {can(me, 'marketing.edit') && <Link to="/marketing">{marketingPage.title}</Link>}
+    </>
+  );
+}
+
 /** Where this person may go. */
 function Menu() {
   const messages = useMessages();
@@ -68,8 +82,7 @@ function Menu() {
         </>
       )}
       <ToSales />
-      {can(me, 'people.view') && <Link to="/clients">{messages.clientsPage.title}</Link>}
-      {can(me, 'marketing.edit') && <Link to="/marketing">{messages.marketingPage.title}</Link>}
+      <ToWork />
       {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
       {me != null && <ToDecide />}
       {me != null && <Link to="/bookings">{messages.bookingPage.title}</Link>}

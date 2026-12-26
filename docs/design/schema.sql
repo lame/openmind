@@ -2069,18 +2069,129 @@ CREATE TABLE referrals (
   created_at INTEGER NOT NULL
 ) STRICT;
 
+-- The rows of the board, such as "Marketing", and the kinds of task, such as "Newsletter". The company
+-- chooses both. One change writes the whole list, so both have one version.
+CREATE TABLE board_settings (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  version INTEGER NOT NULL
+) STRICT;
+CREATE TABLE task_lanes (
+  task_lane_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  archived_at INTEGER
+) STRICT;
+CREATE TABLE task_kinds (
+  task_kind_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  minutes INTEGER NOT NULL CHECK (minutes > 0), -- what one usually takes
+  position INTEGER NOT NULL,
+  archived_at INTEGER
+) STRICT;
+
+-- Something larger, which takes several tasks.
+CREATE TABLE projects (
+  project_id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL REFERENCES studios,
+  name TEXT NOT NULL,
+  led_by TEXT REFERENCES people,
+  starts_on TEXT,
+  due_on TEXT,
+  state TEXT NOT NULL CHECK (state IN ('open','done','dropped')),
+  created_at INTEGER NOT NULL,
+  version INTEGER NOT NULL
+) STRICT;
+CREATE INDEX projects_studio ON projects (studio_id);
+
 CREATE TABLE tasks (
   task_id TEXT PRIMARY KEY,
-  studio_id TEXT REFERENCES studios,
+  studio_id TEXT NOT NULL REFERENCES studios,
   title TEXT NOT NULL,
-  about_kind TEXT,
-  about_id TEXT,
-  assigned_to TEXT REFERENCES people,
+  notes TEXT NOT NULL,
+  task_lane_id TEXT REFERENCES task_lanes,  -- NULL: in no lane
+  task_kind_id TEXT REFERENCES task_kinds,
+  project_id TEXT REFERENCES projects,
+  assigned_to TEXT REFERENCES people,       -- NULL: nobody yet
+  state TEXT NOT NULL CHECK (state IN ('backlog','todo','in_progress','in_review','done','cancelled')),
+  place INTEGER NOT NULL,                   -- its order in the column
+  priority TEXT NOT NULL CHECK (priority IN ('high','medium','low')),
+  review TEXT NOT NULL CHECK (review IN ('needed','not_needed')),
+  starts_on TEXT,
   due_on TEXT,
-  made_by TEXT NOT NULL CHECK (made_by IN ('person','rule','playbook','agent')),
-  playbook_id TEXT REFERENCES playbooks,
-  once_key TEXT UNIQUE,
-  done_at INTEGER
+  minutes INTEGER CHECK (minutes > 0),      -- NULL: what its kind usually takes
+  created_at INTEGER NOT NULL,
+  closed_at INTEGER,                        -- when it was done or cancelled
+  version INTEGER NOT NULL,
+  CHECK ((closed_at IS NOT NULL) = (state IN ('done','cancelled')))
+) STRICT;
+CREATE INDEX tasks_column ON tasks (studio_id, state, place);
+CREATE INDEX tasks_closed ON tasks (studio_id, closed_at);
+CREATE INDEX tasks_project ON tasks (project_id, state);
+
+-- What was said about a task, and what was changed: from what, to what. Never changed itself.
+CREATE TABLE task_log (
+  task_log_id INTEGER PRIMARY KEY,
+  task_id TEXT NOT NULL REFERENCES tasks,
+  person_id TEXT NOT NULL REFERENCES people,
+  by_program INTEGER NOT NULL CHECK (by_program IN (0,1)), -- an agent did it for the person
+  at INTEGER NOT NULL,
+  what TEXT NOT NULL CHECK (what IN ('comment','made','state','title','notes','lane','kind','project','person','priority','review','starts_on','due_on','minutes')),
+  was TEXT,
+  is_now TEXT                               -- a value, an id, or the words of a comment
+) STRICT;
+CREATE INDEX task_log_task ON task_log (task_id, task_log_id);
+
+-- The hours someone works outside of classes and the front desk. A week begins when its first line is
+-- written.
+CREATE TABLE time_weeks (
+  studio_id TEXT NOT NULL REFERENCES studios,
+  person_id TEXT NOT NULL REFERENCES people,
+  monday TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('open','sent','approved')),
+  reason TEXT,                              -- why it is longer than the longest week should be
+  returned_because TEXT,
+  sent_at INTEGER,
+  decided_by TEXT REFERENCES people,        -- who approved it, or gave it back
+  decided_at INTEGER,
+  version INTEGER NOT NULL,
+  PRIMARY KEY (studio_id, person_id, monday)
+) STRICT;
+CREATE INDEX time_weeks_waiting ON time_weeks (studio_id, state, monday);
+
+-- A line is never changed or deleted: a new one takes its place, and the old one is taken away. So all
+-- that was ever written is still here.
+CREATE TABLE time_lines (
+  time_line_id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL REFERENCES studios,
+  person_id TEXT NOT NULL REFERENCES people,
+  day TEXT NOT NULL,
+  task_id TEXT REFERENCES tasks,            -- NULL: something else, which the note says
+  minutes INTEGER NOT NULL CHECK (minutes BETWEEN 15 AND 1440 AND minutes % 15 = 0),
+  note TEXT NOT NULL,
+  replaces TEXT REFERENCES time_lines,
+  written_by TEXT NOT NULL REFERENCES people,
+  written_at INTEGER NOT NULL,
+  removed_by TEXT REFERENCES people,
+  removed_at INTEGER,
+  CHECK (task_id IS NOT NULL OR note <> ''),
+  CHECK ((removed_at IS NULL) = (removed_by IS NULL))
+) STRICT;
+CREATE INDEX time_lines_day ON time_lines (person_id, day) WHERE removed_at IS NULL;
+CREATE INDEX time_lines_studio ON time_lines (studio_id, day) WHERE removed_at IS NULL;
+CREATE INDEX time_lines_task ON time_lines (task_id, minutes) WHERE removed_at IS NULL;
+
+CREATE TABLE hour_limits (
+  studio_id TEXT NOT NULL REFERENCES studios,
+  person_id TEXT NOT NULL REFERENCES people,
+  usual_minutes INTEGER,
+  most_minutes INTEGER,                     -- more than this needs a reason
+  PRIMARY KEY (studio_id, person_id)
+) STRICT;
+
+CREATE TABLE pay_periods (
+  studio_id TEXT PRIMARY KEY REFERENCES studios,
+  first_monday TEXT NOT NULL,               -- of any one of them
+  weeks INTEGER NOT NULL CHECK (weeks BETWEEN 1 AND 5)
 ) STRICT;
 
 -- Daily numbers, rebuilt from the tables above for any day; never the only copy of a fact.

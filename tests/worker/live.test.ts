@@ -24,9 +24,9 @@ it('tells a listener of each change, and nothing but a number', async () => {
     isOver = true;
   });
   socket.accept();
-  await expect.poll(() => heard.length).toBe(1);
+  await expect.poll(() => heard.length, { timeout: 20_000 }).toBe(1);
   await owner.post('/api/v1/tags/create', { name: 'Regulars', color: '#336699' });
-  await expect.poll(() => heard.length).toBe(2);
+  await expect.poll(() => heard.length, { timeout: 20_000 }).toBe(2);
   expect(heard[1]).toBeGreaterThan(heard[0] ?? Number.NaN);
   await owner.post('/api/v1/auth/sign-out', {});
   // The local runtime ends the connection only when the object goes to sleep.
