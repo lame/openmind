@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { expect } from 'vitest';
 import { SETUP_CODE } from './server.ts';
 
 /** Reads a field of an answer that must have it. */
@@ -111,6 +112,19 @@ export function mailSince(since: number, ending: string): string {
     .filter(({ at }) => at >= since)
     .toSorted((a, b) => b.at - a.at);
   return files.map(({ path }) => readFileSync(path, 'utf8')).join('\n');
+}
+
+/**
+ * The code to type at this address, from the email that was sent since then. Files of tests run side
+ * by side and write their emails to one folder, so any other code may be of another test.
+ */
+export async function codeSince(since: number, typedAt: string): Promise<string> {
+  const line = () =>
+    mailSince(since, '.txt')
+      .split('\n')
+      .find((one) => one.includes(`${typedAt}.`));
+  await expect.poll(line, { timeout: 20_000 }).toBeDefined();
+  return /\d{4} \d{4}/.exec(line() ?? '')?.[0] ?? '';
 }
 
 /** A class in three days for this many people, and the studio it is in. */

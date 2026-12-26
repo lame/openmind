@@ -154,6 +154,8 @@ pub enum ProblemCode {
     UnknownGiftCard,
     /// The gift card was used or paid back, or nobody used it in time.
     GiftCardOver,
+    /// A colleague who may has to look at it first.
+    NeedsReview,
     /// The set-up was done before, so it is closed for good.
     AlreadySetUp,
     /// The company has not finished its set-up.
@@ -171,6 +173,7 @@ impl ProblemCode {
             Self::NeedsFreshSignIn
             | Self::NeedsStrongSignIn
             | Self::NotAllowed
+            | Self::NeedsReview
             | Self::NeedsPerson
             | Self::OnOurPagesOnly
             | Self::OriginNotListed

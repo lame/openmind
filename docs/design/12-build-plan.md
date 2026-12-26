@@ -54,7 +54,9 @@ The contract, its order of work and the trial are in [section 19](19-site-interf
 
 ## M7. Ready for the pilot (medium)
 
-What a real studio cannot be without on its first day: instructor pay statements, the month's money report and close, expenses, accountant export, the "we have moved" announcement with consent rules, shifts, tasks, referrals, class sync to Google Calendar, guest passes for workshops, help pages. Terms and the first plan of Openmind Cloud, if the pilot is hosted there. A security review of sign-in, money and agents.
+What a real studio cannot be without on its first day: instructor pay statements, the month's money report and close, expenses, accountant export, the "we have moved" announcement with consent rules, shifts, playbooks, referrals, class sync to Google Calendar, guest passes for workshops, help pages. Terms and the first plan of Openmind Cloud, if the pilot is hosted there. A security review of sign-in, money and agents.
+
+The board, projects and time cards ([section 20](20-board-and-time.md)) are built ahead of the rest, because Ryan asked for them. Pay statements then read the approved hours.
 
 **Done when:** made-up versions of the hardest pay terms match a hand calculation; an accountant has looked at the export; five people who do these jobs have tried the journeys of section 17; the pilot's checklist is green.
 

@@ -4,6 +4,7 @@
 pub mod agents;
 pub mod appointments;
 pub mod arrivals;
+pub mod board;
 pub mod bookings;
 pub mod books;
 pub mod campaigns;
@@ -46,4 +47,5 @@ pub mod standing;
 pub mod tags;
 pub mod team;
 pub mod telling;
+pub mod time_card;
 pub mod upkeep;
