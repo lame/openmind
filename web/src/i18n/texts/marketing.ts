@@ -73,7 +73,15 @@ export const marketing = both(
     lastDay: 'Last day',
     goal: 'Goal',
     noGoal: 'No goal',
-    measures: { visits: 'Visits to the site', sign_ups: 'Sign-ups', bookings: 'Bookings' },
+    measures: {
+      visits: 'Visits to the site',
+      sign_ups: 'Sign-ups',
+      bookings: 'Bookings',
+      sales: 'Sales',
+      new_clients: 'New clients',
+    },
+    income: 'Money that came in',
+    byCode: 'With a code, without a link',
     howMany: 'How many',
     removesPlan: 'It leaves this list. Its posts stay as they are.',
     belongsTo: 'Plan',
@@ -229,7 +237,7 @@ export const marketing = both(
     noResult: 'Nothing to count yet. Make a link below and put it in your posts.',
     together: 'Together',
     resultMeans:
-      'New accounts and bookings are those of people who came through a link of this plan. A booking counts for 30 days. It came after the plan, which does not always mean because of it. Visits also include programs that look ahead for a preview.',
+      'New accounts, bookings and sales are those of people who came through a link of this plan, for 30 days. Every sale with a discount code of this plan counts too. New clients bought something for the first time. The money is what came in and stayed, without tax and tips. Sales and money are those of the studios where you do marketing. All of it came after the plan, which does not always mean because of it. Visits also include programs that look ahead for a preview.',
     links: 'Links',
     linksMean:
       'Use one link for each place. Then you see which place brought people in. A printed code stays good, because you can lead it elsewhere later.',
@@ -276,7 +284,15 @@ export const marketing = both(
     lastDay: 'Último día',
     goal: 'Meta',
     noGoal: 'Sin meta',
-    measures: { visits: 'Visitas al sitio', sign_ups: 'Registros', bookings: 'Reservas' },
+    measures: {
+      visits: 'Visitas al sitio',
+      sign_ups: 'Registros',
+      bookings: 'Reservas',
+      sales: 'Ventas',
+      new_clients: 'Clientes nuevos',
+    },
+    income: 'Dinero que entró',
+    byCode: 'Con un código, sin enlace',
     howMany: 'Cantidad',
     removesPlan: 'Desaparece de esta lista. Sus publicaciones quedan como están.',
     belongsTo: 'Plan',
@@ -433,7 +449,7 @@ export const marketing = both(
     noResult: 'Todavía no hay nada que contar. Crea un enlace abajo y ponlo en tus publicaciones.',
     together: 'En total',
     resultMeans:
-      'Las cuentas nuevas y las reservas son de personas que llegaron por un enlace de este plan. Una reserva cuenta durante 30 días. Vino después del plan, y eso no siempre quiere decir que fue por él. Las visitas incluyen también programas que miran la página de antemano.',
+      'Las cuentas nuevas, las reservas y las ventas son de personas que llegaron por un enlace de este plan, durante 30 días. También cuenta cada venta con un código de descuento de este plan. Los clientes nuevos compraron algo por primera vez. El dinero es lo que entró y se quedó, sin impuestos ni propinas. Las ventas y el dinero son de los estudios donde haces marketing. Todo vino después del plan, y eso no siempre quiere decir que fue por él. Las visitas incluyen también programas que miran la página de antemano.',
     links: 'Enlaces',
     linksMean:
       'Usa un enlace para cada lugar. Así ves qué lugar trajo gente. Un código impreso sigue sirviendo, porque después puedes llevarlo a otra página.',

@@ -12,6 +12,12 @@ sign-in: again, with all factors
 agents: never
   change_credit
 
+people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: nobody
+sign-in: usual
+agents: with ReadMoney
+  list_time_cards
+  get_pay_hours *
+
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
@@ -52,8 +58,31 @@ agents: with ReadMoney
 
 people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer
 sign-in: usual
+agents: with Draft
+  change_task *
+  move_task *
+  comment_on_task *
+  change_project *
+  remove_time_line *
+
+people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer
+sign-in: usual
 agents: with ReadStudio
   list_places
+  get_task *
+
+people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: nobody
+sign-in: usual
+agents: with Draft
+  create_task
+  create_project
+
+people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  get_board
+  list_closed_tasks
+  get_time_card *
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: Owner Admin Manager FrontDesk Instructor Marketer
 sign-in: usual
@@ -206,12 +235,19 @@ agents: with Draft
   change_media *
   remove_media *
   start_clip
+  set_plan_of_code *
   create_short_link
   create_feed *
   create_experiment
   change_experiment *
   pause_experiment *
   cancel_experiment *
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
+agents: with ReadMoney
+  plan_result *
+  code_results
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -225,7 +261,7 @@ agents: with ReadStudio
   list_campaigns
   count_audience *
   list_media
-  plan_result *
+  list_marketing_codes
   list_short_links
   list_feeds
   list_feed_posts *
@@ -281,6 +317,14 @@ agents: with Draft
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
+agents: never
+  approve_week
+  give_back_week
+  set_hour_limits
+  set_pay_period
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: usual
 agents: proposes with EditOffer
   change_location *
   archive_location *
@@ -303,6 +347,12 @@ agents: proposes with EditSchedule
   end_series *
   set_bookable_hours
   set_time_rules
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: usual
+agents: with Draft
+  save_time_line
+  send_week *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
@@ -331,6 +381,11 @@ agents: proposes with EditOffer
   create_appointment_option
   change_appointment_option *
   archive_appointment_option *
+
+people: Owner Admin Manager; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with Draft
+  set_up_board
 
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual

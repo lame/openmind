@@ -19,7 +19,7 @@ fn make(office: &Office, target: &str) -> ShortLinkInfo {
 }
 
 fn leads_to(office: &Office, link: &ShortLinkInfo) -> Option<String> {
-    follow(&office.studio.store, &link.code).unwrap()
+    follow(&office.studio.store, &link.code, office.now).unwrap()
 }
 
 #[test]
@@ -79,7 +79,10 @@ fn each_opening_counts_and_a_printed_link_can_lead_elsewhere() {
     let links: ShortLinks = read(office.look::<ListShortLinks>(ANA));
     let clicks: Vec<_> = links.items.iter().map(|link| link.clicks).collect();
     assert_eq!(clicks, [2]);
-    assert_eq!(follow(&office.studio.store, "nothing").unwrap(), None);
+    assert_eq!(
+        follow(&office.studio.store, "nothing", office.now).unwrap(),
+        None
+    );
 }
 
 #[test]
@@ -98,4 +101,10 @@ fn a_link_leads_only_to_a_web_page_and_is_made_only_by_marketing() {
         let made = office.act(person, &CreateShortLink::example());
         assert_eq!(code(made), Some(ProblemCode::NotAllowed));
     }
+    let as_a_code = CreateShortLink {
+        source: "code".to_owned(),
+        medium: "code".to_owned(),
+        ..CreateShortLink::example()
+    };
+    assert_eq!(wrong(office.act(ANA, &as_a_code))[0].0, "source");
 }

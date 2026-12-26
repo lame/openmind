@@ -116,6 +116,19 @@ export const network = (name: Schemas['Network'], most: number): Schemas['Networ
   },
 });
 
+export const summer: Schemas['MarketingCodeInfo'] = {
+  discount_id: 'dis_1',
+  code: 'SUMMER-10',
+  off: { type: 'percent', bps: 1000 },
+  merchant_name: 'Harbour',
+  currency: 'USD',
+  time_zone: 'America/New_York',
+  from: '2027-01-01T05:00:00Z',
+  until: '2027-02-01T05:00:00Z',
+  works: true,
+  plan_id: null,
+};
+
 const posts = '/api/v1/marketing/posts';
 
 /** `waits` stand under the calendar, by their state. */
@@ -133,6 +146,7 @@ export const hub = (
   '/api/v1/marketing/ideas': { items: [idea] },
   '/api/v1/marketing/channels': { items: [instagram] },
   '/api/v1/marketing/media': { items: [mats, film] },
+  '/api/v1/marketing/codes': { items: [] },
   '/api/v1/marketing/calendar': { time_zone: 'America/New_York', plans: [], posts: week },
   ...Object.fromEntries(
     (['failed', 'reminded', 'waiting_approval', 'draft'] as const).map((state) => [

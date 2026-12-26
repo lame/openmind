@@ -161,8 +161,11 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_media` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `remove_media` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `start_clip` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
-| `plan_result` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `plan_result` | Reads | `CanSomewhere(MarketingEdit)` | ReadMoney | OwnPages |
 | `note_arrival` | Draft | `SignedIn` | only a person | StudioSites |
+| `list_marketing_codes` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `code_results` | Reads | `CanSomewhere(MarketingEdit)` | ReadMoney | OwnPages |
+| `set_plan_of_code` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `list_short_links` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `create_short_link` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `change_short_link` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
@@ -184,6 +187,26 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `choose_version` | Reads | `Public` | ReadPublic | StudioSites |
 | `note_version_seen` | Draft | `Public` | only a person | StudioSites |
 | `note_goal_reached` | Draft | `Public` | only a person | StudioSites |
+| `get_board` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `get_task` | Reads | `CanSomewhere(TasksEdit)` | ReadStudio | OwnPages |
+| `list_closed_tasks` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `create_task` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
+| `change_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `move_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `comment_on_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `create_project` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
+| `change_project` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `set_up_board` | Draft | `Can(TasksApprove, Company)` | Draft | OwnPages |
+| `get_time_card` | Reads | `AnyOf([Can(TasksEdit, Studio(stu_00000000010000000000000000)), Can(TeamView, Studio(stu_00000000010000000000000000))])` | ReadStudio | OwnPages |
+| `list_time_cards` | Reads | `Can(TeamView, Studio(stu_00000000010000000000000000))` | ReadMoney | OwnPages |
+| `get_pay_hours` | Reads | `Can(TeamView, Studio(stu_00000000010000000000000000))` | ReadMoney | OwnPages |
+| `save_time_line` | Draft | `AnyOf([Can(TasksEdit, Studio(stu_00000000010000000000000000)), Can(TeamEdit, Studio(stu_00000000010000000000000000))])` | Draft | OwnPages |
+| `remove_time_line` | Draft | `AnyOf([CanSomewhere(TasksEdit), CanSomewhere(TeamEdit)])` | Draft | OwnPages |
+| `send_week` | Change | `AnyOf([Can(TasksEdit, Studio(stu_00000000010000000000000000)), Can(TeamEdit, Studio(stu_00000000010000000000000000))])` | Draft | OwnPages |
+| `approve_week` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `give_back_week` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `set_hour_limits` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `set_pay_period` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `list_instructors` | Reads | `Public` | ReadPublic | StudioSites |
 | `list_staff` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `set_instructor` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |

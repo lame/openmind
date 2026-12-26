@@ -17,6 +17,8 @@ const MEASURES = [
   'visits',
   'sign_ups',
   'bookings',
+  'sales',
+  'new_clients',
 ] as const satisfies readonly Schemas['PlanMeasure'][];
 
 export function PlansTab() {
