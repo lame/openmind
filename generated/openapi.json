@@ -1960,6 +1960,212 @@
         ],
         "type": "object"
       },
+      "BoxAnswer": {
+        "properties": {
+          "now": {
+            "$ref": "#/components/schemas/BoxNow"
+          }
+        },
+        "required": [
+          "now"
+        ],
+        "type": "object"
+      },
+      "BoxBuyer": {
+        "description": "Shortened, because a script of the website can read it too.",
+        "properties": {
+          "email": {
+            "description": "Such as \"a…@example.com\".",
+            "type": "string"
+          },
+          "name": {
+            "description": "Such as \"Ana D.\"",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "BoxNow": {
+        "description": "Where the payment stands.",
+        "oneOf": [
+          {
+            "description": "A card can be typed.",
+            "properties": {
+              "type": {
+                "const": "ready",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Stripe or a bank is at work. Ask again in a moment.",
+            "properties": {
+              "type": {
+                "const": "working",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The bank wants to check the person. The secret opens that, and can't take money.",
+            "properties": {
+              "client_secret": {
+                "type": "string"
+              },
+              "type": {
+                "const": "bank_check",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "client_secret"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The card was refused.",
+            "properties": {
+              "try_again": {
+                "type": "boolean"
+              },
+              "type": {
+                "const": "declined",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "try_again"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "paid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "It was paid, but what it was for is gone. The money is on its way back.",
+            "properties": {
+              "type": {
+                "const": "sent_back",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The time is over, or the person left.",
+            "properties": {
+              "type": {
+                "const": "over",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "BoxShown": {
+        "properties": {
+          "buyer": {
+            "$ref": "#/components/schemas/BoxBuyer",
+            "description": "Whose account it is, so that nobody pays for someone else without knowing."
+          },
+          "by_card": {
+            "description": "What is paid here. Credit pays the rest of the order, once this is paid.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "ends_at": {
+            "description": "Until then the price holds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keeps_card": {
+            "description": "The card is kept, and memberships are charged to it from now on. Then the email address has\nto be typed.",
+            "type": "boolean"
+          },
+          "now": {
+            "$ref": "#/components/schemas/BoxNow"
+          },
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo"
+          },
+          "page": {
+            "description": "The one address of a page that this box speaks with.",
+            "type": "string"
+          },
+          "public_key": {
+            "description": "Names the studio's account to Stripe. Missing if there is none any more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio": {
+            "description": "Where it is sold.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio",
+          "page",
+          "order",
+          "by_card",
+          "buyer",
+          "keeps_card",
+          "now"
+        ],
+        "type": "object"
+      },
+      "BoxTicket": {
+        "description": "Opens our payment box in a frame of the website.",
+        "properties": {
+          "ends_at": {
+            "description": "The price and the ticket hold until then.",
+            "type": "string"
+          },
+          "url": {
+            "description": "The address of the frame. What stands after `#` is the ticket for this one order.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "ends_at"
+        ],
+        "type": "object"
+      },
       "Brand": {
         "description": "How the company looks. Everything may be missing: the app has its own look.",
         "properties": {
@@ -4034,6 +4240,17 @@
       },
       "Checkout": {
         "properties": {
+          "box": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoxTicket"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From a website, while something is left to pay by card. No payment has begun yet."
+          },
           "order": {
             "$ref": "#/components/schemas/OrderInfo"
           },
@@ -9283,6 +9500,11 @@
         },
         "type": "object"
       },
+      "GoOnInBox": {
+        "additionalProperties": false,
+        "description": "The bank has checked the person, or they gave up.",
+        "type": "object"
+      },
       "GrantInfo": {
         "properties": {
           "api_grant_id": {
@@ -13097,6 +13319,31 @@
           "from",
           "until",
           "lines"
+        ],
+        "type": "object"
+      },
+      "PayInBox": {
+        "additionalProperties": false,
+        "description": "Takes the money of what was typed into the form of Stripe.",
+        "properties": {
+          "confirmation_token": {
+            "description": "Stripe's name for it, which only our key can use.",
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "email": {
+            "default": null,
+            "description": "Where the card is kept, the buyer types their email address. It shows that they pay into\ntheir own account.",
+            "maxLength": 254,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "confirmation_token"
         ],
         "type": "object"
       },
@@ -25689,6 +25936,144 @@
           }
         },
         "summary": "Drop the proposed changes"
+      }
+    },
+    "/api/v1/checkout/box/go-on": {
+      "post": {
+        "description": "For our payment box only, with its ticket: the bank has checked the person, or they gave up. We ask Stripe, and confirm the payment once more if it is our turn.",
+        "operationId": "go_on_in_box",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/GoOnInBox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoxAnswer"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Go on after the bank's check"
+      }
+    },
+    "/api/v1/checkout/box/pay": {
+      "post": {
+        "description": "For our payment box only, with its ticket: begins to take the money from the card that was typed.",
+        "operationId": "pay_in_box",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "confirmation_token": "ctoken_1Example",
+                "email": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PayInBox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoxAnswer"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Pay in the payment box"
+      }
+    },
+    "/api/v1/checkout/box/show": {
+      "get": {
+        "description": "For our payment box only, with its ticket: what is paid, for whose account, whether the card is kept, and where the payment stands.",
+        "operationId": "show_payment_box",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoxShown"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What the payment box shows"
       }
     },
     "/api/v1/checkout/card-form": {

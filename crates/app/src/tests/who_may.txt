@@ -646,5 +646,8 @@ agents: with MySchedule
 people: nobody; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
+  show_payment_box
+  pay_in_box
+  go_on_in_box
   read_test_variables
 

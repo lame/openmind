@@ -1340,6 +1340,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/checkout/box/go-on": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Go on after the bank's check
+         * @description For our payment box only, with its ticket: the bank has checked the person, or they gave up. We ask Stripe, and confirm the payment once more if it is our turn.
+         */
+        readonly post: operations["go_on_in_box"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/checkout/box/pay": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Pay in the payment box
+         * @description For our payment box only, with its ticket: begins to take the money from the card that was typed.
+         */
+        readonly post: operations["pay_in_box"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/checkout/box/show": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What the payment box shows
+         * @description For our payment box only, with its ticket: what is paid, for whose account, whether the card is kept, and where the payment stands.
+         */
+        readonly get: operations["show_payment_box"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/checkout/card-form": {
         readonly parameters: {
             readonly query?: never;
@@ -8120,6 +8180,69 @@ export interface components {
              */
             readonly wait: boolean;
         };
+        readonly BoxAnswer: {
+            readonly now: components["schemas"]["BoxNow"];
+        };
+        /** @description Shortened, because a script of the website can read it too. */
+        readonly BoxBuyer: {
+            /** @description Such as "a…@example.com". */
+            readonly email: string;
+            /** @description Such as "Ana D." */
+            readonly name: string;
+        };
+        /** @description Where the payment stands. */
+        readonly BoxNow: {
+            /** @constant */
+            readonly type: "ready";
+        } | {
+            /** @constant */
+            readonly type: "working";
+        } | {
+            readonly client_secret: string;
+            /** @constant */
+            readonly type: "bank_check";
+        } | {
+            readonly try_again: boolean;
+            /** @constant */
+            readonly type: "declined";
+        } | {
+            /** @constant */
+            readonly type: "paid";
+        } | {
+            /** @constant */
+            readonly type: "sent_back";
+        } | {
+            /** @constant */
+            readonly type: "over";
+        };
+        readonly BoxShown: {
+            /** @description Whose account it is, so that nobody pays for someone else without knowing. */
+            readonly buyer: components["schemas"]["BoxBuyer"];
+            /** @description What is paid here. Credit pays the rest of the order, once this is paid. */
+            readonly by_card: number;
+            /** @description Until then the price holds. */
+            readonly ends_at?: string | null;
+            /**
+             * @description The card is kept, and memberships are charged to it from now on. Then the email address has
+             *     to be typed.
+             */
+            readonly keeps_card: boolean;
+            readonly now: components["schemas"]["BoxNow"];
+            readonly order: components["schemas"]["OrderInfo"];
+            /** @description The one address of a page that this box speaks with. */
+            readonly page: string;
+            /** @description Names the studio's account to Stripe. Missing if there is none any more. */
+            readonly public_key?: string | null;
+            /** @description Where it is sold. */
+            readonly studio: string;
+        };
+        /** @description Opens our payment box in a frame of the website. */
+        readonly BoxTicket: {
+            /** @description The price and the ticket hold until then. */
+            readonly ends_at: string;
+            /** @description The address of the frame. What stands after `#` is the ticket for this one order. */
+            readonly url: string;
+        };
         /** @description How the company looks. Everything may be missing: the app has its own look. */
         readonly Brand: {
             /** @description The main colour, such as `#336699`. */
@@ -8762,6 +8885,8 @@ export interface components {
             readonly studio_id: string;
         };
         readonly Checkout: {
+            /** @description From a website, while something is left to pay by card. No payment has begun yet. */
+            readonly box?: components["schemas"]["BoxTicket"] | null;
             readonly order: components["schemas"]["OrderInfo"];
             /** @description Nothing for an order without a rest to pay by card. It is paid at once. */
             readonly payment?: components["schemas"]["CardPayment"] | null;
@@ -10325,6 +10450,8 @@ export interface components {
              */
             readonly merchant_id: string | null;
         };
+        /** @description The bank has checked the person, or they gave up. */
+        readonly GoOnInBox: Record<string, never>;
         readonly GrantInfo: {
             readonly api_grant_id: string;
             readonly expires_at: string;
@@ -11422,6 +11549,17 @@ export interface components {
             /** @description By person, then by day. */
             readonly lines: readonly components["schemas"]["PayLine"][];
             readonly until: string;
+        };
+        /** @description Takes the money of what was typed into the form of Stripe. */
+        readonly PayInBox: {
+            /** @description Stripe's name for it, which only our key can use. */
+            readonly confirmation_token: string;
+            /**
+             * @description Where the card is kept, the buyer types their email address. It shows that they pay into
+             *     their own account.
+             * @default null
+             */
+            readonly email: string | null;
         };
         readonly PayLine: {
             readonly day: string;
@@ -16754,6 +16892,114 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly go_on_in_box: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["GoOnInBox"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["BoxAnswer"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly pay_in_box: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "confirmation_token": "ctoken_1Example",
+                 *       "email": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayInBox"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["BoxAnswer"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly show_payment_box: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["BoxShown"];
                 };
             };
             /** @description A problem */

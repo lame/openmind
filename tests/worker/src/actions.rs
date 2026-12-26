@@ -79,6 +79,7 @@ fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor, secrets: &Secrets) 
     actions::visit(&mut examples);
     let ask = Ask {
         page: None,
+        at_box: None,
         actor,
         session: None,
         entropy: &WorkerEntropy,

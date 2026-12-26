@@ -7,7 +7,7 @@ use openmind_core::id::{Id, Kind, Payment, Refund};
 use openmind_core::money::{Cents, Currency, Money};
 use openmind_core::payment::{Closed, RefundState, Shown};
 use openmind_core::secret::Secret;
-use openmind_ports::payments::{Decline, DeclineReason, PaymentSeen, RefundSeen};
+use openmind_ports::payments::{Decline, DeclineReason, PaymentSeen, RefundSeen, WaitsFor};
 use openmind_ports::service::SafeCode;
 use serde::Deserialize;
 
@@ -113,6 +113,15 @@ impl Intent {
         }
     }
 
+    fn waits_for(&self) -> Option<WaitsFor> {
+        match self.status.as_str() {
+            "requires_payment_method" => Some(WaitsFor::Card),
+            "requires_action" => Some(WaitsFor::Bank),
+            "requires_confirmation" => Some(WaitsFor::Us),
+            _ => None,
+        }
+    }
+
     pub fn seen(&self) -> Option<PaymentSeen> {
         let shown = self.shown()?;
         let open = shown == Shown::NeedsClient;
@@ -125,6 +134,7 @@ impl Intent {
                 currency: currency(&self.currency)?,
             },
             shown,
+            waits_for: self.waits_for(),
             decline: self
                 .last_payment_error
                 .as_ref()
@@ -132,6 +142,28 @@ impl Intent {
                 .map(LastError::decline),
             client_secret: secret.map(Secret::new),
         })
+    }
+}
+
+/// What a person typed into the form, before it is used.
+#[derive(Deserialize)]
+pub struct Typed {
+    payment_method_preview: Option<Preview>,
+    setup_future_usage: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Preview {
+    customer: Option<String>,
+}
+
+impl Typed {
+    /// A card that someone has just typed, to be kept only if our page said so. One that is kept
+    /// already is used in another way, with a code.
+    pub fn may_be_used(&self, keeps: bool) -> bool {
+        let card = self.payment_method_preview.as_ref();
+        card.is_some_and(|card| card.customer.is_none())
+            && (keeps || self.setup_future_usage.is_none())
     }
 }
 
