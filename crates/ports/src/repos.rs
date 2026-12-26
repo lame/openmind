@@ -4,7 +4,10 @@
 use jiff::Timestamp;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
-use openmind_core::id::{AuthSession, Company as CompanyKind, Id, Merchant, Person, Studio};
+use openmind_core::id::{
+    AuthSession, ClientLevel, Company as CompanyKind, CustomRole, Id, Merchant, Person,
+    PersonLevel, RoleGrant, Service, Studio,
+};
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
 use openmind_core::sign_in::Proof;
@@ -19,14 +22,22 @@ use openmind_core::outside::Provider;
 use crate::effects::{EffectRepo, Notice};
 
 pub mod factors;
+pub mod levels;
 pub mod outside;
 pub mod people;
+pub mod places;
+pub mod services;
 pub mod sign_in;
+pub mod team;
 
 use factors::FactorRepo;
+use levels::LevelRepo;
 use outside::OutsideRepo;
 use people::PeopleRepo;
+use places::PlaceRepo;
+use services::ServiceRepo;
 use sign_in::SignInRepo;
+use team::TeamRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -53,10 +64,14 @@ pub trait Repos {
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
     fn factors(&self) -> &dyn FactorRepo;
+    fn levels(&self) -> &dyn LevelRepo;
     fn outside(&self) -> &dyn OutsideRepo;
     fn people(&self) -> &dyn PeopleRepo;
+    fn places(&self) -> &dyn PlaceRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
+    fn services(&self) -> &dyn ServiceRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
+    fn team(&self) -> &dyn TeamRepo;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,6 +110,9 @@ pub trait CompanyRepo {
     fn get(&self) -> Result<Option<Company>, DbFault>;
     /// The languages of its studios, each one once.
     fn studio_locales(&self) -> Result<Vec<Locale>, DbFault>;
+    /// The clock of what belongs to no studio: that of the first merchant.
+    fn time_zone(&self) -> Result<Zone, DbFault>;
+    fn has_studio(&self, studio: &Id<Studio>) -> Result<bool, DbFault>;
     /// Writes only if the version is still `company.version`, and adds one to it.
     fn change(&self, company: &Company) -> Result<Saved, DbFault>;
 }
@@ -130,6 +148,42 @@ pub enum DomainEvent {
     SignInProviderRemoved {
         provider: Provider,
     },
+    CustomRoleSaved {
+        role: Id<CustomRole>,
+    },
+    CustomRoleArchived {
+        role: Id<CustomRole>,
+    },
+    RoleGiven {
+        person: Id<Person>,
+        grant: Id<RoleGrant>,
+    },
+    RoleTaken {
+        person: Id<Person>,
+        grant: Id<RoleGrant>,
+    },
+    /// The studio, one of its locations or one of its rooms.
+    StudioChanged {
+        studio: Id<Studio>,
+    },
+    StudioOpened {
+        studio: Id<Studio>,
+    },
+    StudioClosed {
+        studio: Id<Studio>,
+    },
+    ServiceChanged {
+        service: Id<Service>,
+    },
+    ClientLevelsChanged,
+    ClientLevelGiven {
+        person: Id<Person>,
+        level: Id<ClientLevel>,
+    },
+    ClientLevelEnded {
+        person: Id<Person>,
+        held: Id<PersonLevel>,
+    },
     SignInWaysChanged {
         person: Id<Person>,
         notice: Notice,
@@ -142,9 +196,21 @@ impl DomainEvent {
         match self {
             Self::CompanyFounded { .. }
             | Self::CompanyChanged { .. }
+            | Self::ClientLevelsChanged
             | Self::SignInProviderSet { .. }
             | Self::SignInProviderRemoved { .. } => ("company", "company"),
+            Self::CustomRoleSaved { role } | Self::CustomRoleArchived { role } => {
+                ("custom_role", role.as_str())
+            }
+            Self::StudioChanged { studio }
+            | Self::StudioOpened { studio }
+            | Self::StudioClosed { studio } => ("studio", studio.as_str()),
+            Self::ServiceChanged { service } => ("service", service.as_str()),
             Self::PersonJoined { person }
+            | Self::RoleGiven { person, .. }
+            | Self::RoleTaken { person, .. }
+            | Self::ClientLevelGiven { person, .. }
+            | Self::ClientLevelEnded { person, .. }
             | Self::PersonChanged { person }
             | Self::SignedIn { person, .. }
             | Self::SessionEnded { person, .. }

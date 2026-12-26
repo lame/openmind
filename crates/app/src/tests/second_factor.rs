@@ -324,7 +324,7 @@ fn what_is_shown_once_is_neither_kept_nor_shown_again() {
     desk.set_password(&session, GOOD).unwrap();
     let send = || {
         let sent = Sent {
-            input: "{}",
+            input: Input::Json("{}"),
             idempotency_key: Some(KEY),
         };
         desk.with(Some(&session), |ask| {

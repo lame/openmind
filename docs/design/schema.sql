@@ -52,7 +52,8 @@ CREATE TABLE studios (
   locale TEXT NOT NULL,
   policy_json TEXT NOT NULL,                -- StudioPolicy (booking window, cancellation, waitlist)
   state TEXT NOT NULL CHECK (state IN ('setup','open','closed')),
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  version INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE locations (
@@ -60,7 +61,8 @@ CREATE TABLE locations (
   studio_id TEXT NOT NULL REFERENCES studios,
   name TEXT NOT NULL,
   address_json TEXT NOT NULL,               -- PostalAddress
-  archived_at INTEGER
+  archived_at INTEGER,
+  version INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE rooms (
@@ -69,7 +71,8 @@ CREATE TABLE rooms (
   name TEXT NOT NULL,
   capacity INTEGER NOT NULL CHECK (capacity > 0),
   rentable INTEGER NOT NULL DEFAULT 0 CHECK (rentable IN (0,1)),
-  archived_at INTEGER
+  archived_at INTEGER,
+  version INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE tax_rates (
@@ -126,12 +129,13 @@ CREATE TABLE guardianships (
 -- A role the company made itself, with the permissions it chose, such as "Weekend desk".
 CREATE TABLE custom_roles (
   custom_role_id TEXT PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  name TEXT NOT NULL,
   permissions_json TEXT NOT NULL,           -- list of Permission; never one that is only for owners and admins
   version INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
   archived_at INTEGER
 ) STRICT;
+CREATE UNIQUE INDEX custom_role_names ON custom_roles (name COLLATE NOCASE) WHERE archived_at IS NULL;
 
 -- A role is held in one scope: the whole company or one studio.
 CREATE TABLE role_grants (
@@ -147,6 +151,28 @@ CREATE TABLE role_grants (
   CHECK ((role = 'custom') = (custom_role_id IS NOT NULL))
 ) STRICT;
 CREATE UNIQUE INDEX role_once ON role_grants (person_id, role, coalesce(custom_role_id, ''), coalesce(studio_id, '')) WHERE revoked_at IS NULL;
+
+-- Levels of clients, such as "Member" and "Gold". A higher rank is a better level.
+CREATE TABLE client_levels (
+  client_level_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  rank INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  archived_at INTEGER
+) STRICT;
+CREATE UNIQUE INDEX client_level_names ON client_levels (name COLLATE NOCASE) WHERE archived_at IS NULL;
+
+-- Levels that staff gave by hand. The level of a membership is on its product, and is not copied here.
+CREATE TABLE person_levels (
+  person_level_id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL REFERENCES people,
+  client_level_id TEXT NOT NULL REFERENCES client_levels,
+  last_day TEXT,                            -- NULL: until someone ends it
+  given_by TEXT NOT NULL REFERENCES people,
+  given_at INTEGER NOT NULL,
+  ended_at INTEGER
+) STRICT;
+CREATE UNIQUE INDEX level_once ON person_levels (person_id, client_level_id) WHERE ended_at IS NULL;
 
 CREATE TABLE auth_challenges (
   challenge_id TEXT PRIMARY KEY,
@@ -320,7 +346,8 @@ CREATE TABLE services (
   default_capacity INTEGER NOT NULL CHECK (default_capacity > 0),
   delivery TEXT NOT NULL CHECK (delivery IN ('in_person','online_one_to_one','online_group','hybrid')),
   image_file_id TEXT REFERENCES files,
-  archived_at INTEGER
+  archived_at INTEGER,
+  version INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE service_tags (
@@ -607,6 +634,7 @@ CREATE TABLE products (
   copy_json TEXT NOT NULL,                  -- LocalizedCopy
   terms_json TEXT NOT NULL,                 -- ProductTerms, a tagged union by kind
   digital TEXT NOT NULL CHECK (digital IN ('none','one_to_one','group','recorded','mixed')),
+  client_level_id TEXT REFERENCES client_levels, -- memberships only: the level it gives while it is active
   tax_rate_id TEXT REFERENCES tax_rates,
   on_sale INTEGER NOT NULL CHECK (on_sale IN (0,1)),
   version INTEGER NOT NULL,

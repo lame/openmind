@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sign_in::{Owner, SetUp, SignedIn};
-use openmind_core::access::{Need, Role};
+use openmind_core::access::{HeldRole, Need, Role, RoleAt, Scope};
 use openmind_core::contact::Email;
 use openmind_core::keys::{Purpose, same};
 use openmind_core::sign_in::{Client, Proof, TRIES};
@@ -11,6 +11,7 @@ use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind, NewChallenge};
+use openmind_ports::repos::team::NewGrant;
 use openmind_ports::repos::{DomainEvent, NewCompany, Repos};
 
 use super::{add_person, start_session, started};
@@ -71,10 +72,16 @@ impl Command for SetUp {
         repos.events().add(&event, ask.actor, ask.now)?;
         // The address is not proven yet. The first code sent to it does that.
         let person = add_person(repos, ask, name, &email, None)?;
-        let grant = ask.new_id()?;
-        repos
-            .people()
-            .add_company_role(&grant, &person, Role::Owner, ask.now)?;
+        let first = NewGrant {
+            id: ask.new_id()?,
+            person: person.clone(),
+            role: RoleAt {
+                role: HeldRole::Named(Role::Owner),
+                at: Scope::Company,
+            },
+            by: None,
+        };
+        repos.team().give(&first, ask.now)?;
         start_session(repos, ask, person, (Client::Web, Proof::EmailCode))
     }
 

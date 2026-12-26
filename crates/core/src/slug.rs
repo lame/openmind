@@ -4,6 +4,8 @@ use std::fmt;
 use std::str::FromStr;
 
 const LONGEST: usize = 60;
+/// Leaves room for a dash and a number.
+const LONGEST_START: usize = 49;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Slug(String);
@@ -55,6 +57,21 @@ impl Slug {
         slug.parse().unwrap_or_else(|_| otherwise.clone())
     }
 
+    /// This slug, or the first one with a number behind it that is not taken.
+    #[must_use]
+    pub fn apart_from(self, taken: &[Self]) -> Self {
+        if !taken.contains(&self) {
+            return self;
+        }
+        let start = self.0.get(..LONGEST_START).unwrap_or(&self.0);
+        let start = start.trim_end_matches('-');
+        (2_usize..)
+            .take(taken.len().saturating_add(1))
+            .map(|number| Self(format!("{start}-{number}")))
+            .find(|slug| !taken.contains(slug))
+            .unwrap_or(self)
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -104,6 +121,20 @@ mod tests {
         ] {
             assert_eq!(text.parse::<Slug>(), Err(NotASlug), "{text}");
         }
+    }
+
+    #[test]
+    fn a_taken_slug_gets_the_next_number() {
+        let slug = |text: &str| text.parse::<Slug>().unwrap();
+        let taken = [slug("flow"), slug("flow-2")];
+        assert_eq!(slug("flow").apart_from(&taken), slug("flow-3"));
+        assert_eq!(slug("rest").apart_from(&taken), slug("rest"));
+        let long = slug(&format!("{}-b", "a".repeat(58)));
+        let next = long.clone().apart_from(std::slice::from_ref(&long));
+        assert_eq!(next, slug(&format!("{}-2", "a".repeat(49))));
+        let dash = slug(&format!("{}-bbbbbbbb", "a".repeat(48)));
+        let next = dash.clone().apart_from(std::slice::from_ref(&dash));
+        assert_eq!(next, slug(&format!("{}-2", "a".repeat(48))));
     }
 
     #[test]
