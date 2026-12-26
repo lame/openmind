@@ -1,0 +1,95 @@
+//! What a website does after a failure. It is the same for each code, so that a page needs few cases.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::problem::ProblemCode;
+
+/// New ones may be added. A page that does not know one does what it does for `give_up`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Next {
+    /// Ask for the email address, and send a code.
+    SignIn,
+    /// Something has changed. Read again, and show what is possible now.
+    AskAgain,
+    /// It can't be had in this way. Offer another: sell a pass that covers it, ask the studio for the
+    /// time, or join the whole course.
+    OtherWay,
+    /// Wait for `params.minutes`, or for some seconds where that is missing, then send the same again
+    /// with the same key. Don't do it by itself when it is more than a minute: say it, with a button.
+    Wait,
+    /// Say what is wrong beside the field, and let the visitor change it.
+    Correct,
+    /// Only our own pages do this. Link to `params.url`.
+    GoToInstance,
+    /// The page itself is wrong, or not listed. Write the code to the console.
+    TellBuilder,
+    /// Link to the studio's own pages.
+    GiveUp,
+}
+
+impl ProblemCode {
+    pub fn next(self) -> Next {
+        match self {
+            Self::NeedsSignIn | Self::CodeOver => Next::SignIn,
+            Self::ChangedMeanwhile
+            | Self::WrongMoment
+            | Self::SessionFull
+            | Self::TimeTaken
+            | Self::NotFound
+            | Self::NotOpen
+            | Self::NotOpenYet
+            | Self::BookingClosed
+            | Self::BookedElsewhere
+            | Self::AlreadyJoined
+            | Self::AlreadyThere => Next::AskAgain,
+            Self::NoUsablePass | Self::AskFirst | Self::CourseOnly => Next::OtherWay,
+            Self::TooManyRequests | Self::Unavailable | Self::ServiceUnavailable => Next::Wait,
+            Self::WrongFields
+            | Self::WrongCode
+            | Self::DoesNotFit
+            | Self::UnknownDiscount
+            | Self::DiscountOver
+            | Self::DiscountUsed
+            | Self::OnlyNewClients
+            | Self::CodeGivesNothing
+            | Self::DiscountNotForThis
+            | Self::UnknownGiftCard
+            | Self::GiftCardOver => Next::Correct,
+            Self::OnOurPagesOnly => Next::GoToInstance,
+            Self::OriginNotListed
+            | Self::SiteKeyOver
+            | Self::TurnedOffHere
+            | Self::NeedsIdempotencyKey
+            | Self::KeyUsedBefore
+            | Self::TooLarge
+            | Self::UnreadableRequest => Next::TellBuilder,
+            Self::NeedsFreshSignIn
+            | Self::NeedsStrongSignIn
+            | Self::NotAllowed
+            | Self::NeedsPerson
+            | Self::WrongPassword
+            | Self::ShownOnce
+            | Self::UseEmailCode
+            | Self::UnknownProgram
+            | Self::LastOwner
+            | Self::PostNotReady
+            | Self::DailyLimit
+            | Self::InUse
+            | Self::RoomTaken
+            | Self::InstructorTaken
+            | Self::ClockChange
+            | Self::PassFrozen
+            | Self::NotLive
+            | Self::NeedsSecondPerson
+            | Self::NoCards
+            | Self::NoMarketingEmail
+            | Self::NoPostalAddress
+            | Self::TheirOwnNo
+            | Self::NeedsReview
+            | Self::AlreadySetUp
+            | Self::NotSetUp => Next::GiveUp,
+        }
+    }
+}

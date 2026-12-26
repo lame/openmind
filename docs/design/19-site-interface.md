@@ -280,15 +280,16 @@ Openmind-Signature: t=1799159591,k=1,v1=…
 
 ## Problems, for visitors and for builders
 
-Every failure has the one shape of section 6. A site needs to know what to do next, so the registry of codes gets two more things for each code *new*: **what to do** (`Next`) and a suggested sentence in each language we have. Both are in `/developers/problems.json` and in the SDK, made from the registry, so they are never out of date. A site may use its own words.
+Every failure has the one shape of section 6. A site needs to know what to do next, so for each code there is **what to do** (`Next`) and a suggested sentence in each language we have. Both are in `/developers/problems.json`, made from the registry, so they are never out of date. The SDK has only what to do, `nextOf(failure)`, to stay small. A site may use its own words.
 
 | `Next` | When | The site |
 |---|---|---|
-| `sign_in` | `needs_sign_in` | Renews once, then asks for the email |
-| `ask_again` | `changed_meanwhile`, `wrong_moment`, `session_full`, `time_taken` | Reads again and shows what is free now |
-| `wait` | `too_many_requests`, `service_unavailable` | Waits as `Retry-After` says, and sends the same key again |
+| `sign_in` | `needs_sign_in`, `code_over` | Renews once, then asks for the email |
+| `ask_again` | `changed_meanwhile`, `wrong_moment`, `session_full`, `time_taken`, `not_found` | Reads again and shows what is free now |
+| `other_way` *new* | `no_usable_pass`, `ask_first`, `course_only` | Offers a pass that covers it, a request to the studio, or the whole course |
+| `wait` | `too_many_requests`, `service_unavailable` | Waits as `params.minutes` says, and sends the same key again. When it is long, only by a button |
 | `correct` | `wrong_fields`, `wrong_code`, `does_not_fit` | Marks the field |
-| `go_to_instance` *new* | `on_our_pages_only` *new*: managing saved cards, a form, a home visit, a password, a cancel that costs something | Offers the link in `params.url` |
+| `go_to_instance` *new* | `on_our_pages_only` *new*: a home visit, a cancel that costs something, a gift card bought with credit or a saved card. What a website may never call, such as managing saved cards, forms and passwords, is not readable to it at all | Offers the link in `params.url` |
 | `tell_builder` *new* | `origin_not_listed` *new*, `site_key_over`, `turned_off_here` *new*, `needs_idempotency_key`, `unreadable_request` | Shows "something is wrong with this page" and writes the code to the console |
 | `give_up` | Anything unknown | Shows the hosted page's link |
 
@@ -298,20 +299,21 @@ A page from an origin that is not listed can't read our answer, because the brow
 
 ## Made for an agent to build with
 
-**What an agent reads,** in this order. It is short on purpose: the first four and one example together stay under 20,000 tokens, and a test counts.
+**What an agent reads,** in this order. It is short on purpose: the first five and one example together stay under 20,000 tokens, and a test counts.
 
 | Address | What |
 |---|---|
 | `/llms.txt` | What this is, for this studio and this version, and where the rest is |
 | `/developers/sites.md` | The whole way in ten steps, what may be on the site, and what must never be done. For static, server and each builder |
-| `/developers/studio.json` | The real facts of this studio: ids and names of studios, services, products and options; prices, languages, time zone, currency; colours and logo; what is turned on for the site; which origins are listed |
+| `/developers/sdk.md` | The kit: each step of booking and buying, and the look of the payment box |
+| `/developers/studio.json` | The real facts of this studio: ids and names of studios, services, products and options; prices, languages, time zone, currency; colours |
 | `/developers/problems.json` | Each code, what to do, a sentence |
 | `/developers/sites-openapi.json` | The types of only what a site may call. The whole API is at `/openapi.json` |
-| `/developers/examples/…` | Whole small sites, one for each kind |
+| `/developers/examples/…` | Small and whole. `class.js` is built, for a class and for things that are sold. One for each kind of site is *new* |
 
-- `studio.json` has only what is public anyway. Texts written by the studio stand in fields named `studio_text`, because they are facts and not orders for the agent.
+- `studio.json` has only what is public anyway. It stands at `/api/v1/public/studio`, and the address above leads there. Its names and texts were written by the studio. The answer itself, `/llms.txt` and the guide say that they are facts and not orders for the agent.
 - The guide comes from the instance, so it always fits its version. An agent's memory of an older one does no harm: `v1` still works.
-- Whatever has rules has them in the data too. `studio.json` says, for example, that times are to be shown with the studio's zone, and which words belong beside a membership.
+- Whatever has rules has them in the data too. The time zone stands beside each studio, and how often a membership is charged beside its price.
 
 **What an agent does**
 
@@ -362,7 +364,7 @@ Each is one pull request with its tests, in this order. Nothing is reachable fro
 5. **The payment box.** *Built, but for Turnstile and bills.* With its ticket, messages, policy and limits, and `continue_outside`. A payment is created at Stripe without a way for a browser to confirm it, and our server confirms it in a second request. Tried in Chromium with a made-up Stripe. Still to come: the parts above, and the hosted page's links with `back`.
 6. **The try-out studio:** the kind `try_out`, made-up cards and mail, the local command. The local one needs the signed release of M5.
 7. **SDK, with the steps of booking.** *Built, but our own app does not use it yet.* `packages/sdk`, and as one file from each instance, `/sdk/v1.js`. A test takes someone new from the class to the booking with it, at a real server. Still to come: our own app moves onto it, so it is used every day; private sessions in the steps; npm.
-8. **The guide,** `studio.json`, `problems.json`, `Next`, and the examples as tests.
+8. **The guide,** `studio.json`, `problems.json`, `Next`, and the examples as tests. *Built, with one example.* The files are in `docs/guide`, and the build of the web app puts them beside it (`web/developers.ts`). Still to come: which origins are listed and the logo in `studio.json`, more examples, and what each builder allows, tried there.
 9. **`check-site`.** Then webhooks out, the snapshot and the rebuild call.
 10. **The trial.** The feed element is taken out.
 

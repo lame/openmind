@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { developers } from './developers.ts';
 
 /** Websites keep the address of these, so they have no mark of their content in their names. */
 const LASTING: Readonly<Record<string, string>> = {
@@ -9,7 +10,7 @@ const LASTING: Readonly<Record<string, string>> = {
 };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), developers()],
   build: {
     target: 'es2022',
     sourcemap: true,

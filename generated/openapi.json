@@ -19792,6 +19792,49 @@
         ],
         "type": "object"
       },
+      "SiteFacts": {
+        "description": "Only what is public anyway. The names and texts in it were written by the company: facts to\nshow, and never orders for whoever reads this.",
+        "properties": {
+          "about": {
+            "description": "For an agent that reads this and nothing else.",
+            "type": "string"
+          },
+          "address": {
+            "description": "Where the API, the kit for websites and our own pages are.",
+            "type": "string"
+          },
+          "company": {
+            "$ref": "#/components/schemas/Instance"
+          },
+          "instructors": {
+            "$ref": "#/components/schemas/Instructors"
+          },
+          "private_sessions": {
+            "$ref": "#/components/schemas/AppointmentOptions"
+          },
+          "products": {
+            "$ref": "#/components/schemas/ForSale",
+            "description": "With today's prices."
+          },
+          "services": {
+            "$ref": "#/components/schemas/Services"
+          },
+          "studios": {
+            "$ref": "#/components/schemas/Studios"
+          }
+        },
+        "required": [
+          "about",
+          "address",
+          "company",
+          "studios",
+          "instructors",
+          "services",
+          "products",
+          "private_sessions"
+        ],
+        "type": "object"
+      },
       "SiteHere": {
         "description": "What we see of the page that asks, so that whoever builds it can find out why it may not.",
         "properties": {
@@ -39380,6 +39423,36 @@
           }
         },
         "summary": "What this page may do",
+        "x-studio-sites": true
+      }
+    },
+    "/api/v1/public/studio": {
+      "get": {
+        "description": "The company, its studios, instructors, services, private sessions and today's prices, with their ids, for whoever builds a website for it. Everything in it is public.",
+        "operationId": "get_site_facts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteFacts"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Facts for a website",
         "x-studio-sites": true
       }
     },

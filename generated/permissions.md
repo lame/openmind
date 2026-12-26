@@ -43,6 +43,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_site_visitor` | Reads | `SignedIn` | only a person | StudioSites |
 | `end_site_session` | Change | `Public` | only a person | StudioSites |
 | `get_site_here` | Reads | `Public` | only a person | StudioSites |
+| `get_site_facts` | Reads | `Public` | ReadPublic | StudioSites |
 | `get_site_sign_in_asked` | Reads | `Public` | only a person | OwnPages |
 | `allow_site_sign_in` | Access | `SignedIn` | only a person | OwnPages |
 | `end_my_site_session` | Access | `SignedIn` | only a person | OwnPages |

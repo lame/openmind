@@ -6080,6 +6080,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/public/studio": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Facts for a website
+         * @description The company, its studios, instructors, services, private sessions and today's prices, with their ids, for whoever builds a website for it. Everything in it is public.
+         */
+        readonly get: operations["get_site_facts"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/roles": {
         readonly parameters: {
             readonly query?: never;
@@ -13603,6 +13623,23 @@ export interface components {
         };
         readonly SiteCreated: {
             readonly site_id: string;
+        };
+        /**
+         * @description Only what is public anyway. The names and texts in it were written by the company: facts to
+         *     show, and never orders for whoever reads this.
+         */
+        readonly SiteFacts: {
+            /** @description For an agent that reads this and nothing else. */
+            readonly about: string;
+            /** @description Where the API, the kit for websites and our own pages are. */
+            readonly address: string;
+            readonly company: components["schemas"]["Instance"];
+            readonly instructors: components["schemas"]["Instructors"];
+            readonly private_sessions: components["schemas"]["AppointmentOptions"];
+            /** @description With today's prices. */
+            readonly products: components["schemas"]["ForSale"];
+            readonly services: components["schemas"]["Services"];
+            readonly studios: components["schemas"]["Studios"];
         };
         /** @description What we see of the page that asks, so that whoever builds it can find out why it may not. */
         readonly SiteHere: {
@@ -26756,6 +26793,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["SiteHere"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_site_facts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SiteFacts"];
                 };
             };
             /** @description A problem */

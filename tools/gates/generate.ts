@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import openapiTS, { astToString } from 'openapi-typescript';
 import { report } from './files.ts';
 import { readFiles, staleFiles } from './generated.ts';
+import { nextTable, readProblems } from './problems.ts';
 import { forSites } from './site-part.ts';
 
 // Writes the files made from the list of actions. With --check it only says which are out of date.
@@ -19,6 +20,10 @@ if (description === undefined) {
 }
 files.set('web/src/api/generated.ts', await typesOf(description));
 files.set('packages/sdk/src/generated.ts', await typesOf(forSites(description), false));
+files.set(
+  'packages/sdk/src/next/generated.ts',
+  nextTable(readProblems(files.get('generated/problems.json') ?? '')),
+);
 
 if (process.argv.includes('--check')) {
   report('generate', staleFiles(files, read));

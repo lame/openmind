@@ -184,6 +184,7 @@ use crate::saved_cards::ListMyCards;
 use crate::services::ListServices;
 use crate::sign_in::on_site::{GetSiteHere, GetSiteVisitor};
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
+use crate::site_facts::GetSiteFacts;
 use crate::sites::ListSites;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
@@ -412,6 +413,7 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<GetSiteVisitor>();
     visitor.command::<EndSiteSession>();
     visitor.query::<GetSiteHere>();
+    visitor.query::<GetSiteFacts>();
     visitor.query::<GetSiteSignInAsked>();
     visitor.command::<AllowSiteSignIn>();
     visitor.command::<EndMySiteSession>();

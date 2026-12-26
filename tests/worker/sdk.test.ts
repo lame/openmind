@@ -142,5 +142,25 @@ it('gives websites without a build step the kit in one piece', async () => {
   }
   // Another file would come without leave to be read there.
   expect(text).not.toMatch(/\bimport\s*(?:\(|["'{*]|\w+\s+from)/);
-  expect(text.length).toBeLessThan(15_000);
+  expect(text.length).toBeLessThan(20_000);
+});
+
+it('leads an agent from one address to the facts of the studio', async () => {
+  const start = await server.fetch('/llms.txt');
+  expect(start.headers.get('Content-Type')).toContain('text/plain');
+  expect(await start.text()).toContain('/developers/sites.md');
+  const about = await server.fetch('/developers/sites.md');
+  expect(about.headers.get('Content-Type')).toContain('text/markdown');
+  const problems = await server.fetch('/developers/problems.json');
+  expect(problems.headers.get('Access-Control-Allow-Origin')).toBe('*');
+  const leads = await server.fetch('/developers/studio.json', { redirect: 'manual' });
+  expect(leads.headers.get('Location')).toBe('/api/v1/public/studio');
+  expect(leads.headers.get('Access-Control-Allow-Origin')).toBe('*');
+  const facts = await server.fetch('/developers/studio.json');
+  expect(await facts.json()).toMatchObject({
+    address: owner.origin,
+    company: { name: 'Harbour Yoga' },
+    studios: { items: [{ time_zone: 'America/New_York' }] },
+    services: { items: [{ copy: { en: { name: 'Morning flow' } } }] },
+  });
 });

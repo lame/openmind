@@ -1,12 +1,15 @@
-import { bookingFlow, mountPaymentBox, openmind } from 'https://book.example.com/sdk/v1.js';
+import { bookingFlow, mountPaymentBox, nextOf, openmind } from 'https://book.example.com/sdk/v1.js';
 
 const place = document.querySelector('#book');
 const studio = openmind('https://book.example.com');
-const flow = bookingFlow(studio, {
-  type: 'class',
-  studioId: place.dataset.studio,
-  sessionId: place.dataset.session,
-});
+const { studio: studioId, session: sessionId, product } = place.dataset;
+// A class, or something that is sold, such as a pass.
+const flow = bookingFlow(
+  studio,
+  product
+    ? { type: 'products', studioId, lines: [{ product_id: product }] }
+    : { type: 'class', studioId, sessionId },
+);
 
 const say = (text) => {
   const line = document.createElement('p');
@@ -42,21 +45,62 @@ const form = (fields, submit, send) => {
 const link = (label, url) =>
   Object.assign(document.createElement('a'), { textContent: label, href: url });
 
-/** What is for sale here, by name and price. */
-const offers = async (ids) => {
+/** Amounts are whole cents. */
+const money = (cents, currency) =>
+  new Intl.NumberFormat('en', { style: 'currency', currency }).format(cents / 100);
+
+/** Name and price, and for a membership what the visitor agrees to. */
+const describe = ({ copy, price, new_client_price: first, currency, tax_mode, terms }) => {
+  const { name } = copy.en ?? Object.values(copy)[0];
+  const tax = tax_mode === 'exclusive' ? ' plus tax' : '';
+  const prices = [
+    price != null && `${money(price, currency)}${tax}`,
+    first != null && `${money(first, currency)}${tax} for new clients`,
+  ].filter(Boolean);
+  const { type, every } = terms;
+  const time = every?.count === 1 ? every.type.slice(0, -1) : `${every?.count} ${every?.type}`;
+  const charged =
+    type === 'membership'
+      ? ` Charged every ${time} until you end it. Your card is kept for that.`
+      : '';
+  return `${name}, ${prices.join(', ')}.${charged}`;
+};
+
+/** What is for sale here, each with a button. */
+const offers = async (ids, buy) => {
   const products = await studio.read('/api/v1/products');
   const known = products.type === 'ok' ? products.value.items : [];
   return known
     .filter(({ product_id }) => ids.includes(product_id))
-    .map(({ product_id, copy }) =>
-      button(`Buy: ${(copy.en ?? Object.values(copy)[0]).name}`, () => flow.buy(product_id)),
-    );
+    .flatMap((one) => [say(describe(one)), button('Buy', () => buy(one.product_id))]);
+};
+
+/** The sentence for visitors that Openmind has for each problem. */
+const sentence = async ({ code, params = {}, reference }) => {
+  const known = await fetch(`${studio.address}/developers/problems.json`)
+    .then((answer) => answer.json())
+    .catch(() => ({ codes: [] }));
+  const { say: said } = known.codes.find((one) => one.code === code) ?? {};
+  const facts = { ...params, reference };
+  return (said?.en ?? 'That did not work.').replace(/\{(\w+)\}/g, (_, name) => facts[name] ?? '');
+};
+/** What to say, and where to go when this page can't help. */
+const explain = async (failure) => {
+  const next = nextOf(failure);
+  if (next === 'tell_builder') console.error(failure);
+  if (failure.type !== 'problem') {
+    return [next === 'wait' ? 'No connection. Please try again.' : 'This page is not set up yet.'];
+  }
+  const { problem } = failure;
+  const ours = problem.params?.url ?? studio.address;
+  const isElsewhere = next === 'go_to_instance' || next === 'give_up';
+  return [await sentence(problem), ...(isElsewhere ? [link('Go on', ours)] : [])];
 };
 
 /** What can be done by someone who is signed in. */
 const choices = async ({ outlook, state, offers: ids }) => {
   if (outlook === 'can_wait') return [button('Wait for a place', () => flow.wait())];
-  if (outlook === 'pay_now' || state === 'held') return offers(ids);
+  if (outlook === 'pay_now' || state === 'held') return offers(ids, (id) => flow.buy(id));
   if (outlook === 'uses_pass') return [button('Book with my pass', () => flow.book())];
   if (outlook === 'pay_at_desk') return [button('Book, and pay at the studio', () => flow.book())];
   return [button('Take the place', () => flow.book())];
@@ -89,8 +133,17 @@ const draw = {
     ),
   ],
   how: ({ options }) => choices(options),
+  order: () => offers([product], () => flow.order()),
   asking: () => [say('Your bank is still working on it.'), button('Look again', () => flow.look())],
-  done: ({ booking }) => [say(booking ? 'You are booked.' : 'You have your pass, but no place.')],
+  done: ({ booking }) => [
+    say(
+      booking
+        ? 'You are booked.'
+        : product
+          ? 'Thank you, it is yours.'
+          : 'You have your pass, but no place.',
+    ),
+  ],
   waiting: () => [say('You are in line for a place.')],
   elsewhere: ({ url }) => [link('Go on', url)],
   stopped: ({ why }) => [
@@ -133,11 +186,10 @@ flow.subscribe(async ({ step, isBusy, failure }) => {
   }
   place.querySelector('[role=alert]')?.remove();
   if (failure) {
-    const alert = say(
-      failure.type === 'problem'
-        ? `That did not work (${failure.problem.code}).`
-        : 'No connection.',
-    );
+    const alert = document.createElement('p');
+    alert.append(...(await explain(failure)));
+    if (step !== shown) return;
+    place.querySelector('[role=alert]')?.remove();
     alert.setAttribute('role', 'alert');
     place.append(alert);
     if (step.type === 'pay') alert.append(button('Look again', () => flow.look()));

@@ -5,4 +5,6 @@ export { type Options, openmind, type Studio } from './client.ts';
 export { bookingFlow, type FlowOptions } from './flow/flow.ts';
 export type { BookingFlow, Extras, FlowState, Step, Stopped, Wanted } from './flow/steps.ts';
 export type { Keep } from './keep.ts';
+export type { Next } from './next/generated.ts';
+export { nextOf } from './next/next.ts';
 export type { SignIn } from './sign-in.ts';
