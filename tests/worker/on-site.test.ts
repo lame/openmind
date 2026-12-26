@@ -8,12 +8,14 @@ const WEBSITE = 'https://www.example.com';
 const ELSEWHERE = 'https://elsewhere.example';
 let siteId = '';
 let cookie = '';
+let ourOrigin = '';
 let pulledAt = '';
 
 beforeAll(async () => {
   mkdirSync('.wrangler/tmp/email', { recursive: true });
   const owner = await openStudio(server);
   cookie = owner.cookie();
+  ourOrigin = owner.origin;
   const site = await owner.post('/api/v1/sites/create', {
     name: 'Our website',
     origins: [WEBSITE],
@@ -172,6 +174,48 @@ it('keeps the sign-in in a cookie where the website is under the same name as we
   const out = await at(`${session}/end`, {}, kept);
   expect(out.headers.get('Set-Cookie')).toMatch(/^__Host-openmind-site-sit_\w{26}=; .*Max-Age=0$/);
   expect((await at(`${session}/renew`, {}, kept)).status).toBe(401);
+});
+
+it('counts in a test on a flag what a page of any website says', async () => {
+  const ours = (path: string, input?: object) => call(ourOrigin, path, input, { cookie });
+  const shares = ['on', 'off'].map((variation) => ({ variation, share_bps: 5000 }));
+  const split = { type: 'set_otherwise', serve: { type: 'split', shares } };
+  const test = { key: 'help', environment: 'test' };
+  const steps = [{ type: 'turn_on' }, split];
+  await ours('/api/v1/flags/set', { ...test, steps, version: 1, flag_version: 1 });
+  const counting = { type: 'happened', event: 'asked' };
+  const measure = { counting, more_is_better: true, hours: 24 };
+  await ours('/api/v1/flags/metrics/create', { key: 'asked', name: 'Asked', measure });
+  const judging = { method: 'sequential', sure_at_bps: 9500 };
+  const plan = {
+    name: 'Help',
+    present: 'off',
+    metrics: ['asked'],
+    judging,
+    days: 14,
+    visitors: 20,
+  };
+  const made = await ours('/api/v1/flags/tests/create', { ...test, plan });
+  const flag_test_id = textAt(await made.json(), 'flag_test_id');
+  const started = await ours('/api/v1/flags/tests/start', { flag_test_id, version: 1 });
+  expect(started.status).toBe(200);
+
+  const asked = await call(ELSEWHERE, '/api/v1/flags/evaluate?visitor=v&environment=test');
+  const given: unknown = await asked.json();
+  expect(given).toMatchObject({ flags: { help: { flag_test_id } } });
+  for (const variation of ['on', 'off']) {
+    const saw = { flag_test_id, variation, visitor: `v-${variation}` };
+    const seen = await call(ELSEWHERE, '/api/v1/flags/seen', saw);
+    expect([seen.status, ...reads(seen)]).toEqual([200, '*', null]);
+  }
+  const tracked = await call(ELSEWHERE, '/api/v1/flags/track', { event: 'asked', visitor: 'v-on' });
+  expect(tracked.status).toBe(200);
+  const results = `/api/v1/flags/tests/results?flag_test_id=${flag_test_id}`;
+  const found = await ours(results);
+  const readings = [{ variation: 'on' }, { variation: 'off' }];
+  expect(await found.json()).toMatchObject({
+    found: { seen: [1, 1], metrics: [{ key: 'asked', readings }] },
+  });
 });
 
 it('turns a flag off for a service that calls its address, and not for one that only looks', async () => {

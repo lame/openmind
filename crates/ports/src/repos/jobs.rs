@@ -44,10 +44,12 @@ pub enum JobName {
     CheckBooks,
     /// Makes the changes to flags whose time has come.
     ChangeFlags,
+    /// Looks whether a test on a flag did harm, and forgets the visitors of old ones.
+    WatchFlagTests,
 }
 
 impl JobName {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -64,11 +66,12 @@ impl JobName {
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,
+        Self::WatchFlagTests,
         Self::BackUp,
         Self::TryBackup,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 16] = [
+    pub const INSIDE: [Self; 17] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -85,6 +88,7 @@ impl JobName {
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,
+        Self::WatchFlagTests,
     ];
     pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }

@@ -8,6 +8,7 @@ use jiff::Timestamp;
 use super::clause::fits;
 use super::{By, Clause, Gradual, Segment, SegmentRule, Serve, Setting, Share, Test, Who};
 use crate::experiment::Draw;
+use crate::split::Bps;
 
 /// How far flags and segments may point to each other. Fewer are allowed when they are saved, so
 /// this only stops what came in some other way.
@@ -28,6 +29,8 @@ pub trait Known {
 pub struct Decision<'a> {
     pub variation: &'a str,
     pub why: Why<'a>,
+    /// Whether a test on this place counts them: the draw decided, and both sides of it are alike.
+    pub is_compared: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,6 +112,7 @@ impl<'a> Deciding<'a> {
             Some(Decision {
                 variation: &setting.off,
                 why,
+                is_compared: false,
             })
         };
         if !setting.is_on {
@@ -135,6 +139,7 @@ impl<'a> Deciding<'a> {
             return Decision {
                 variation: &chosen.variation,
                 why: Why::Chosen,
+                is_compared: false,
             };
         }
         let mut rules = setting.rules.iter();
@@ -148,9 +153,11 @@ impl<'a> Deciding<'a> {
             let text = format!("{flag}:{}:{}:{drawn}", setting.draw, by.kind);
             Some(self.known.draw(&text))
         };
+        let (variation, is_compared) = served(serve, &draw, now);
         Decision {
-            variation: served(serve, &draw, now),
+            variation,
             why,
+            is_compared,
         }
     }
 
@@ -189,13 +196,33 @@ impl<'a> Deciding<'a> {
 }
 
 /// Someone who cannot be drawn gets what most would call the safe one: the first of a split, and
-/// the old one while it changes.
-fn served<'a>(serve: &'a Serve, draw: &dyn Fn(&By) -> Option<Draw>, now: Timestamp) -> &'a str {
+/// the old one while it changes. Also says whether a test compares them.
+fn served<'a>(
+    serve: &'a Serve,
+    draw: &dyn Fn(&By) -> Option<Draw>,
+    now: Timestamp,
+) -> (&'a str, bool) {
     match serve {
-        Serve::One { variation } => variation,
-        Serve::Split { by, shares } => split(shares, draw(by)),
-        Serve::Gradual(gradual) => changing(gradual, draw(&gradual.by), now),
+        Serve::One { variation } => (variation, false),
+        Serve::Split { by, shares } => {
+            let draw = draw(by);
+            (split(shares, draw), draw.is_some())
+        }
+        Serve::Gradual(gradual) => {
+            let draw = draw(&gradual.by);
+            let share = gradual.share_at(now);
+            let is_compared = draw.is_some_and(|draw| is_like(draw, share));
+            (changing(gradual, draw, now), is_compared)
+        }
     }
+}
+
+/// During a gradual change, those with the new variation are compared with as many who get it last.
+/// So both sides come at the same time, and nobody changes sides before half of all have it.
+fn is_like(draw: Draw, share: Bps) -> bool {
+    let share = share.get();
+    let last = Bps::WHOLE.get().saturating_sub(share);
+    share <= last && (draw.is_below(share) || !draw.is_below(last))
 }
 
 fn split(shares: &[Share], draw: Option<Draw>) -> &str {

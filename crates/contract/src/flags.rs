@@ -6,7 +6,7 @@ use jiff::Timestamp;
 use openmind_core::flag::{
     Environment, FlagStep, Purpose, SegmentRule, Setting, ValueKind, Variation,
 };
-use openmind_core::id::{FlagPlan, FlagTrigger, Id, Person};
+use openmind_core::id::{FlagPlan, FlagTest, FlagTrigger, Id, Person};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -179,6 +179,9 @@ pub struct FlagValues {
 pub struct FlagValue {
     pub variation: String,
     pub value: Value,
+    /// The test that counts this visitor. Tell `note_flag_seen` when the value is on their screen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flag_test_id: Option<Id<FlagTest>>,
 }
 
 /// What the flags would give someone, and why.

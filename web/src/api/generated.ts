@@ -2300,6 +2300,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/flags/metrics": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Metrics
+         * @description What tests on a flag can be judged by: whether something happened, how often, an amount, or several steps in a row.
+         */
+        readonly get: operations["list_metrics"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/metrics/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Rename or archive a metric
+         * @description Changes what a metric is called, or keeps it from new tests. How it counts stays, or the results so far would mean something else.
+         */
+        readonly post: operations["change_metric"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/metrics/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a metric
+         * @description Says what a test on a flag is judged by. Pages send their own events with `track_flag_event`. Openmind itself sends `order-paid`, with the amount in cents, and `class-booked`. How a metric counts never changes afterwards.
+         */
+        readonly post: operations["create_metric"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/flags/plans": {
         readonly parameters: {
             readonly query?: never;
@@ -2374,6 +2434,26 @@ export interface paths {
          * @description Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none. The step `replace` can't be planned.
          */
         readonly post: operations["plan_flag_change"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/seen": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * What a flag gave was seen
+         * @description Counts a visitor once in the test that came with the value of the flag, when it was on their screen. Say it again after they sign in, so that what they buy counts too.
+         */
+        readonly post: operations["note_flag_seen"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -2514,6 +2594,146 @@ export interface paths {
          * @description Says whether a flag is in use, not to be used for anything new, or archived, and whether web pages may ask for it. An archived flag decides nothing: pages show what they have. One that another flag needs can't be archived. One that points to what is not there any more comes back only after it was set anew.
          */
         readonly post: operations["set_flag_state"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/tests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Tests on flags
+         * @description The tests that compare the variations of a flag, the newest first. What one found is in `get_flag_test_results`.
+         */
+        readonly get: operations["list_flag_tests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/tests/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a test on a flag
+         * @description Replaces the plan of a test that was not started. Afterwards it stays, or one could pick what fits the numbers.
+         */
+        readonly post: operations["change_flag_test"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/tests/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a test on a flag
+         * @description Compares the variations that a split or a gradual change of a flag gives, by metrics. Nothing is counted before it is started. With `when_worse` the flag goes back or stands still by itself when a measure gets worse. Prices are never tested.
+         */
+        readonly post: operations["create_flag_test"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/tests/results": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What a test on a flag found
+         * @description How many visitors saw each variation, each metric with how sure the difference is, and in one word what the test says. The first metric decides.
+         */
+        readonly get: operations["get_flag_test_results"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/tests/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Start a test on a flag
+         * @description Begins to count. Nobody sees anything else because of it: the flag must be on and already split its visitors, or change step by step with no step above half. Whoever changes what is tested ends the test.
+         */
+        readonly post: operations["start_flag_test"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/tests/stop": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End a test on a flag
+         * @description Stops counting and keeps what was found. With `keep`, everyone whom the test was about gets that variation from now on. A test that never started is cancelled.
+         */
+        readonly post: operations["stop_flag_test"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/track": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Something happened that a test counts
+         * @description Tells the running tests what a visitor did after they saw what a flag gave. It counts for each test that has a metric with this event. `order-paid` and `class-booked` come from Openmind itself.
+         */
+        readonly post: operations["track_flag_event"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -7625,6 +7845,7 @@ export interface components {
         readonly AllowSiteSignIn: {
             readonly asked: components["schemas"]["GetSiteSignInAsked"];
         };
+        readonly AmountOf: "total" | "average";
         readonly Answer: {
             readonly text: string;
             /** @constant */
@@ -8441,6 +8662,13 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        /** @description Only before the start. */
+        readonly ChangeFlagTest: {
+            readonly flag_test_id: string;
+            readonly plan: components["schemas"]["FlagTestPlan"];
+            /** Format: uint32 */
+            readonly version: number;
+        };
         /** @description Replaces the name and the draft. What is published stays as it is until the draft is. */
         readonly ChangeForm: {
             readonly content: components["schemas"]["FormBody"];
@@ -8496,6 +8724,16 @@ export interface components {
              */
             readonly tags: readonly string[];
             readonly title: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly ChangeMetric: {
+            /** @default  */
+            readonly description: string;
+            /** @description Not to be used for new tests any more. Those that run go on with it. */
+            readonly is_archived: boolean;
+            readonly key: string;
+            readonly name: string;
             /** Format: uint32 */
             readonly version: number;
         };
@@ -8980,6 +9218,11 @@ export interface components {
             readonly type: "phone";
         };
         /**
+         * @description Many comparisons find something by chance sooner or later. How that is made up for. It does not
+         *     touch `chances`.
+         */
+        readonly Correction: "none" | "bonferroni" | "benjamini_hochberg";
+        /**
          * @description Says what is in the drawer of a studio. The books follow it, and a difference is a cost, or takes
          *     one away.
          */
@@ -9002,6 +9245,34 @@ export interface components {
         };
         /** @description How a network counts the length of a text. */
         readonly Counting: ("characters" | "bytes") | "utf16" | "emoji_as_bytes";
+        /** @description What is counted of each visitor. */
+        readonly Counting2: {
+            readonly event: string;
+            /** @constant */
+            readonly type: "happened";
+        } | {
+            readonly event: string;
+            /** @constant */
+            readonly type: "how_often";
+        } | {
+            readonly event: string;
+            /** @description Whether a visitor without the event counts as 0. Otherwise they are left out. */
+            readonly nothing_is_zero: boolean;
+            readonly of: components["schemas"]["AmountOf"];
+            /**
+             * Format: uint8
+             * @description Instead of the average of all visitors, the value that this part of them stays under,
+             *     from 1 to 99. For how long something takes, 95 is usual.
+             * @default null
+             */
+            readonly percentile: number | null;
+            /** @constant */
+            readonly type: "amount";
+        } | {
+            readonly events: readonly string[];
+            /** @constant */
+            readonly type: "steps";
+        };
         readonly CoursePeople: {
             /** @description By family name. Also those who left, or whose course was cancelled. */
             readonly items: readonly components["schemas"]["CoursePerson"][];
@@ -9229,6 +9500,18 @@ export interface components {
              */
             readonly variations: readonly components["schemas"]["Variation"][];
         };
+        /** @description A test counts what comes of a split or of a gradual change that the flag already has. */
+        readonly CreateFlagTest: {
+            readonly environment: components["schemas"]["Environment"];
+            /** @description Of the flag. */
+            readonly key: string;
+            readonly plan: components["schemas"]["FlagTestPlan"];
+            /**
+             * @description The rule whose split or gradual change is tested. Without it, that of everyone else.
+             * @default null
+             */
+            readonly rule_id: string | null;
+        };
         /** @description Makes an address that turns a flag on or off when another service calls it. */
         readonly CreateFlagTrigger: {
             readonly environment: components["schemas"]["Environment"];
@@ -9267,6 +9550,15 @@ export interface components {
             /** @default null */
             readonly goal: components["schemas"]["PlanGoal"] | null;
             readonly last_day: string;
+            readonly name: string;
+        };
+        /** @description What tests are judged by. How it counts never changes, so make another one for that. */
+        readonly CreateMetric: {
+            /** @default  */
+            readonly description: string;
+            /** @description Such as `trial-booked`. Small letters, digits and dashes. It never changes. */
+            readonly key: string;
+            readonly measure: components["schemas"]["Measure"];
             readonly name: string;
         };
         /** @description Adds someone. Look first whether they are here already. */
@@ -10028,6 +10320,78 @@ export interface components {
             /** @description The segments they are in. */
             readonly segments: readonly string[];
         };
+        readonly FlagTestCreated: {
+            readonly flag_test_id: string;
+        };
+        /** @description What a test found so far, or in the end. */
+        readonly FlagTestFound: {
+            /** Format: uint16 */
+            readonly days: number;
+            readonly metrics: readonly components["schemas"]["MetricFound"][];
+            readonly says: components["schemas"]["Says"];
+            /** @description How many saw each variation, in the order of `compared`. */
+            readonly seen: readonly number[];
+            /**
+             * Format: double
+             * @description How likely chance alone makes these numbers as uneven as they are.
+             */
+            readonly shares_fit: number;
+        };
+        readonly FlagTestInfo: {
+            /** @description The variations that are compared, with their shares. Empty before the start. */
+            readonly compared: readonly components["schemas"]["Share"][];
+            readonly ended_at?: string | null;
+            readonly environment: components["schemas"]["Environment"];
+            readonly flag_test_id: string;
+            readonly key: string;
+            readonly plan: components["schemas"]["FlagTestPlan"];
+            readonly rule_id?: string | null;
+            readonly started_at?: string | null;
+            readonly state: components["schemas"]["FlagTestState"];
+            /** Format: uint32 */
+            readonly version: number;
+            readonly why_ended?: components["schemas"]["WhyEnded"] | null;
+            /** @description The metric that got worse. */
+            readonly worse_metric?: string | null;
+        };
+        /** @description Everything about a test that a person decides. */
+        readonly FlagTestPlan: {
+            /**
+             * Format: uint16
+             * @description How long it must run before `chances` and `fixed` say anything. Two full weeks are usual.
+             */
+            readonly days: number;
+            /**
+             * @description What we expect, and why. Write it down before the start.
+             * @default
+             */
+            readonly hypothesis: string;
+            readonly judging: components["schemas"]["Judging"];
+            /** @description The keys of 1 to 10 metrics. The first one decides, and the others must not get worse. */
+            readonly metrics: readonly string[];
+            readonly name: string;
+            /** @description The variation that is there today, which the others are compared with. */
+            readonly present: string;
+            /**
+             * Format: uint32
+             * @description How many visitors each variation needs before anything is said.
+             */
+            readonly visitors: number;
+            /**
+             * @description Checked every few minutes while it runs, once there are enough visitors.
+             * @default null
+             */
+            readonly when_worse: components["schemas"]["WhenWorse"] | null;
+        };
+        readonly FlagTestResults: {
+            /** @description Missing before the start. */
+            readonly found?: components["schemas"]["FlagTestFound"] | null;
+            readonly test: components["schemas"]["FlagTestInfo"];
+        };
+        readonly FlagTests: {
+            readonly items: readonly components["schemas"]["FlagTestInfo"][];
+        };
+        readonly FlagTestState: ("draft" | "running" | "ended") | "cancelled";
         readonly FlagTried: {
             readonly key: string;
             readonly value: unknown;
@@ -10057,6 +10421,8 @@ export interface components {
             readonly items: readonly components["schemas"]["FlagTriggerInfo"][];
         };
         readonly FlagValue: {
+            /** @description The test that counts this visitor. Tell `note_flag_seen` when the value is on their screen. */
+            readonly flag_test_id?: string | null;
             readonly value: unknown;
             readonly variation: string;
         };
@@ -10454,6 +10820,16 @@ export interface components {
         readonly Instructors: {
             readonly items: readonly components["schemas"]["InstructorInfo"][];
         };
+        readonly Judging: {
+            /** @default none */
+            readonly correction: components["schemas"]["Correction"];
+            readonly method: components["schemas"]["Method"];
+            /**
+             * Format: uint16
+             * @description How sure it must be, in hundredths of a percent. Usually 9,500.
+             */
+            readonly sure_at_bps: number;
+        };
         /** @description The member stays after all. */
         readonly KeepMembership: {
             readonly membership_id: string;
@@ -10671,6 +11047,15 @@ export interface components {
             /** @description Whether they may take serious steps now, such as a refund, without signing in again. */
             readonly strong: boolean;
         };
+        readonly Measure: {
+            readonly counting: components["schemas"]["Counting2"];
+            /**
+             * Format: uint32
+             * @description How long after they first saw what is tested an event still counts.
+             */
+            readonly hours: number;
+            readonly more_is_better: boolean;
+        };
         readonly MediaInfo: {
             /** @description Where staff who are signed in can load it from. A clip also in pieces. */
             readonly address: string;
@@ -10767,6 +11152,28 @@ export interface components {
             readonly state: components["schemas"]["MerchantState"];
         };
         readonly MerchantState: ("setup" | "live" | "paused") | "shadow";
+        /** @description How a test is judged. */
+        readonly Method: "chances" | "fixed" | "sequential";
+        readonly MetricCreated: {
+            readonly key: string;
+        };
+        readonly MetricFound: {
+            readonly key: string;
+            readonly readings: readonly components["schemas"]["Reading"][];
+            readonly versus: readonly components["schemas"]["Versus"][];
+        };
+        readonly MetricInfo: {
+            readonly description: string;
+            readonly is_archived: boolean;
+            readonly key: string;
+            readonly measure: components["schemas"]["Measure"];
+            readonly name: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly Metrics: {
+            readonly items: readonly components["schemas"]["MetricInfo"][];
+        };
         readonly Mismatch: {
             /** @description How much more the books say. A debt counts as below zero. */
             readonly over: number;
@@ -10912,6 +11319,18 @@ export interface components {
             readonly medium: string;
             /** @description `utm_source`, such as `instagram`. It counts as `other` when no link of the plan has it. */
             readonly source: string;
+        };
+        /** @description A visitor had on their screen what the flag gave them. */
+        readonly NoteFlagSeen: {
+            /** @description As it came with the value of the flag. */
+            readonly flag_test_id: string;
+            readonly variation: string;
+            /**
+             * @description The same random id as the flag was asked with. Not needed for someone who is signed in,
+             *     where the flag draws by person.
+             * @default null
+             */
+            readonly visitor: string | null;
         };
         readonly NoteGoalReached: {
             readonly goal: components["schemas"]["ExperimentGoal"];
@@ -12050,6 +12469,22 @@ export interface components {
             /** @constant */
             readonly type: "one_of";
         };
+        /** @description One number of a variation: a part of the visitors, an average, or a percentile. */
+        readonly Reading: {
+            /**
+             * Format: uint16
+             * @description How likely it is to be the best of all, in hundredths of a percent.
+             */
+            readonly best_bps?: number | null;
+            /** Format: uint32 */
+            readonly counted: number;
+            /**
+             * Format: double
+             * @description Missing with fewer than two visitors.
+             */
+            readonly value?: number | null;
+            readonly variation: string;
+        };
         /** @description Sent by a test deployment itself. */
         readonly ReadTestVariables: {
             /** @description The name of the one that asks. Without one, it gets what counts for all. */
@@ -12526,6 +12961,37 @@ export interface components {
             readonly name: components["schemas"]["Variable"];
             readonly place: components["schemas"]["VariablePlace"];
             readonly value: string;
+        };
+        readonly Says: {
+            /**
+             * Format: uint16
+             * @description Always 0 for `sequential`, which may be looked at any day.
+             */
+            readonly more_days_needed: number;
+            /**
+             * Format: uint32
+             * @description Over all variations together.
+             */
+            readonly more_visitors_needed: number;
+            /** @constant */
+            readonly type: "too_early";
+        } | {
+            /** @constant */
+            readonly type: "shares_wrong";
+        } | {
+            /** @constant */
+            readonly type: "better";
+            readonly variation: string;
+        } | {
+            /** @constant */
+            readonly type: "mixed";
+            readonly variation: string;
+        } | {
+            /** @constant */
+            readonly type: "present_is_best";
+        } | {
+            /** @constant */
+            readonly type: "nothing_sure";
         };
         readonly Schedule: {
             readonly items: readonly components["schemas"]["PublicSession"][];
@@ -13282,6 +13748,11 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly StartFlagTest: {
+            readonly flag_test_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         readonly StartOutsideSignIn: {
             readonly provider: components["schemas"]["Provider"];
         };
@@ -13365,6 +13836,17 @@ export interface components {
         readonly StopAgents: {
             /** @description Those of everyone, not only one's own. */
             readonly everyone: boolean;
+        };
+        readonly StopFlagTest: {
+            readonly flag_test_id: string;
+            /**
+             * @description Everyone whom the test was about gets this variation from now on. Without it, the flag stays
+             *     as it is.
+             * @default null
+             */
+            readonly keep: string | null;
+            /** Format: uint32 */
+            readonly version: number;
         };
         readonly StopMarketing: {
             /** @description From the link at the end of the email. */
@@ -13688,6 +14170,18 @@ export interface components {
         } | {
             readonly needed: components["schemas"]["TextLimit"];
         };
+        readonly TrackFlagEvent: {
+            /**
+             * Format: int64
+             * @description A whole number for metrics that add up amounts: money in cents, time in milliseconds.
+             * @default null
+             */
+            readonly amount: number | null;
+            /** @description Such as `trial-form-sent`. Not one of Openmind's own, `order-paid` and `class-booked`. */
+            readonly event: string;
+            /** @default null */
+            readonly visitor: string | null;
+        };
         readonly TravelTimeSet: {
             /** @description Days of the next four months on which a standing time there cannot be. */
             readonly not_free: readonly string[];
@@ -13898,6 +14392,36 @@ export interface components {
             readonly share_bps: number;
             readonly version_id: string;
         };
+        /** @description A variation against what is there today. */
+        readonly Versus: {
+            /**
+             * Format: uint16
+             * @description How likely it is to be better, in hundredths of a percent.
+             */
+            readonly better_bps: number;
+            /**
+             * Format: double
+             * @description How likely chance alone gives such a difference, after the correction. Not for `chances`.
+             */
+            readonly by_chance?: number | null;
+            /** Format: double */
+            readonly difference: number;
+            /** Format: double */
+            readonly high: number;
+            readonly is_better: boolean;
+            readonly is_worse: boolean;
+            /**
+             * Format: double
+             * @description The difference as a part of the value of today. Missing where that is 0.
+             */
+            readonly lift?: number | null;
+            /**
+             * Format: double
+             * @description Between these two the true difference lies, as sure as was asked for.
+             */
+            readonly low: number;
+            readonly variation: string;
+        };
         readonly Visit: {
             /** @description Set for a private session. */
             readonly appointment_option_id?: string | null;
@@ -13970,6 +14494,9 @@ export interface components {
         };
         /** @description What staff want when there is no place left. */
         readonly WhenFull: ("refuse" | "wait") | "add_place";
+        /** @description What happens by itself when a measure gets worse. */
+        readonly WhenWorse: "go_back" | "hold";
+        readonly WhyEnded: "stopped" | "got_worse" | "shares_wrong" | "flag_changed" | "finished";
         /** @description Takes a request back, or says no to what the studio offered. */
         readonly WithdrawRequest: {
             readonly request_id: string;
@@ -18681,6 +19208,131 @@ export interface operations {
             };
         };
     };
+    readonly list_metrics: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Metrics"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_metric: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "description": "",
+                 *       "is_archived": false,
+                 *       "key": "trial-booked",
+                 *       "name": "First class booked",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeMetric"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_metric: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "description": "The form for a first class was sent.",
+                 *       "key": "trial-booked",
+                 *       "measure": {
+                 *         "counting": {
+                 *           "event": "trial-form-sent",
+                 *           "type": "happened"
+                 *         },
+                 *         "hours": 168,
+                 *         "more_is_better": true
+                 *       },
+                 *       "name": "Trial booked"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateMetric"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MetricCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_flag_plans: {
         readonly parameters: {
             readonly query?: {
@@ -18830,6 +19482,49 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["FlagChangePlanned"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_flag_seen: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "flag_test_id": "fts_00000000010000000000000000",
+                 *       "variation": "on",
+                 *       "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NoteFlagSeen"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */
@@ -19128,6 +19823,313 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SetFlagState"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_flag_tests: {
+        readonly parameters: {
+            readonly query?: {
+                readonly key?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagTests"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_flag_test: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "flag_test_id": "fts_00000000010000000000000000",
+                 *       "plan": {
+                 *         "days": 14,
+                 *         "hypothesis": "Naming the free class brings more trials.",
+                 *         "judging": {
+                 *           "correction": "none",
+                 *           "method": "chances",
+                 *           "sure_at_bps": 9500
+                 *         },
+                 *         "metrics": [
+                 *           "trial-booked"
+                 *         ],
+                 *         "name": "New heading",
+                 *         "present": "off",
+                 *         "visitors": 100,
+                 *         "when_worse": "go_back"
+                 *       },
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeFlagTest"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_flag_test: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "environment": "live",
+                 *       "key": "new-heading",
+                 *       "plan": {
+                 *         "days": 14,
+                 *         "hypothesis": "Naming the free class brings more trials.",
+                 *         "judging": {
+                 *           "correction": "none",
+                 *           "method": "chances",
+                 *           "sure_at_bps": 9500
+                 *         },
+                 *         "metrics": [
+                 *           "trial-booked"
+                 *         ],
+                 *         "name": "New heading",
+                 *         "present": "off",
+                 *         "visitors": 100,
+                 *         "when_worse": "go_back"
+                 *       },
+                 *       "rule_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateFlagTest"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagTestCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_flag_test_results: {
+        readonly parameters: {
+            readonly query: {
+                readonly flag_test_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagTestResults"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_flag_test: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "flag_test_id": "fts_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StartFlagTest"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly stop_flag_test: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "flag_test_id": "fts_00000000010000000000000000",
+                 *       "keep": "on",
+                 *       "version": 2
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StopFlagTest"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly track_flag_event: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "amount": null,
+                 *       "event": "trial-form-sent",
+                 *       "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TrackFlagEvent"];
             };
         };
         readonly responses: {

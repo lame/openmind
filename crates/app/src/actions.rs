@@ -46,6 +46,10 @@ use openmind_contract::experiments::{
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
 };
 use openmind_contract::feeds::{ChangeFeed, CreateFeed, HideFeedPost, RemoveFeed};
+use openmind_contract::flag_tests::{
+    ChangeFlagTest, ChangeMetric, CreateFlagTest, CreateMetric, NoteFlagSeen, StartFlagTest,
+    StopFlagTest, TrackFlagEvent,
+};
 use openmind_contract::flags::{
     ApproveFlagPlan, CancelFlagPlan, ChangeFlag, CreateFlag, CreateFlagTrigger, GetFlagHistory,
     GetSegmentKeys, ListInSegment, PlanFlagChange, RemoveFlagSegment, RemoveFlagTrigger,
@@ -153,6 +157,8 @@ use crate::consents::GetMyConsents;
 use crate::discounts::ListDiscounts;
 use crate::flags::ListFlags;
 use crate::flags::asking::{EvaluateFlags, TryFlags};
+use crate::flags::comparing::{GetFlagTestResults, ListFlagTests};
+use crate::flags::metrics::ListMetrics;
 use crate::flags::plans::ListFlagPlans;
 use crate::flags::segments::ListFlagSegments;
 use crate::flags::triggers::ListFlagTriggers;
@@ -593,6 +599,17 @@ fn flags(visitor: &mut impl Visit) {
     visitor.command::<PlanFlagChange>();
     visitor.command::<ApproveFlagPlan>();
     visitor.command::<CancelFlagPlan>();
+    visitor.query::<ListMetrics>();
+    visitor.command::<CreateMetric>();
+    visitor.command::<ChangeMetric>();
+    visitor.query::<ListFlagTests>();
+    visitor.query::<GetFlagTestResults>();
+    visitor.command::<CreateFlagTest>();
+    visitor.command::<ChangeFlagTest>();
+    visitor.command::<StartFlagTest>();
+    visitor.command::<StopFlagTest>();
+    visitor.command::<NoteFlagSeen>();
+    visitor.command::<TrackFlagEvent>();
     visitor.query::<ListFlagTriggers>();
     visitor.command::<CreateFlagTrigger>();
     visitor.command::<RemoveFlagTrigger>();

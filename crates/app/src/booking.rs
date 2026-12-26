@@ -5,7 +5,7 @@ use std::num::NonZeroU16;
 
 use jiff::Timestamp;
 use openmind_contract::problem::{Param, ProblemCode};
-use openmind_core::access::{Need, Permission, Scope};
+use openmind_core::access::{Actor, Need, Permission, Scope};
 use openmind_core::appointment::PaidWhen;
 use openmind_core::booking::policy::{BookingPolicy, WaitlistRule, WithoutPass};
 use openmind_core::booking::{
@@ -13,6 +13,7 @@ use openmind_core::booking::{
     CanWait, Ended, PayWish, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
 };
 use openmind_core::id::{Booking, Id, Person, Session, Studio};
+use openmind_core::measure::CLASS_BOOKED;
 use openmind_core::merchant::{KeepsBooks, LiveMerchant, MerchantState};
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassFacts, UsesLeft, Wish};
@@ -33,6 +34,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, Refusal, Stop};
 use crate::deposits::{ask_for, deposit_of};
+use crate::flags::counting::happened;
 use crate::passes;
 use crate::places::kept;
 use crate::run::require;
@@ -540,6 +542,9 @@ fn moved(
         to: row.state,
     };
     repos.events().add(&event, ask.actor, ask.now)?;
+    if news == Some(BookingNews::Booked) && !matches!(ask.actor, Actor::Job(_)) {
+        happened(&row.person, CLASS_BOOKED, None, repos, ask)?;
+    }
     match news {
         Some(news) => telling::of_booking(row, news, repos, ask),
         None => Ok(()),

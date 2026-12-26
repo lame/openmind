@@ -16,6 +16,7 @@ use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::books::{Sale, SoldAs, SourceKind, Tender, payment, sale};
 use openmind_core::credit::CreditReason;
 use openmind_core::id::{Discount as DiscountKind, Id, Merchant, Order, Person, Studio};
+use openmind_core::measure::ORDER_PAID;
 use openmind_core::merchant::{KeepsBooks, LiveMerchant};
 use openmind_core::money::Cents;
 use openmind_core::order::{
@@ -35,6 +36,7 @@ use crate::books::{Happened, sums, write};
 use crate::courses::joining::join;
 use crate::credit::moves_with;
 use crate::discounts;
+use crate::flags::counting::happened;
 use crate::form::Form;
 use crate::gift_cards;
 use crate::memberships::period::{self, Joined};
@@ -389,6 +391,14 @@ pub fn check_people(order: &OrderRow, lines: &[SoldLine], repos: &dyn Repos) -> 
     Ok(())
 }
 
+/// Whether someone decided to buy it just now, unlike the next period of a membership.
+fn is_bought(order: &OrderRow) -> bool {
+    match order.through {
+        SoldThrough::Web | SoldThrough::Ios | SoldThrough::Android | SoldThrough::Desk => true,
+        SoldThrough::Billing | SoldThrough::Import => false,
+    }
+}
+
 /// Gives what was bought, once the whole order is paid. How it was paid is written elsewhere.
 pub fn complete(
     order: &mut OrderRow,
@@ -427,6 +437,10 @@ pub fn complete(
     };
     write(repos, ask, &what, sums(sale(&sold))?)?;
     receipts::plan(order, None, repos, ask)?;
+    if let Some(buyer) = order.buyer.as_ref().filter(|_| is_bought(order)) {
+        let amount = order.subtotal.get().saturating_sub(order.discount.get());
+        happened(buyer, ORDER_PAID, Some(amount), repos, ask)?;
+    }
     let paid = DomainEvent::OrderPaid {
         order: order.id.clone(),
     };

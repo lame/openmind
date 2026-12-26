@@ -1,0 +1,246 @@
+//! What the visitors of a test see and do. They are known only by keyed hashes.
+
+use jiff::SignedDuration;
+use openmind_contract::flag_tests::{FlagTestState, MetricInfo, NoteFlagSeen, TrackFlagEvent};
+use openmind_contract::me::Done;
+use openmind_core::access::{Actor, Need};
+use openmind_core::flag::{PERSON, VISITOR};
+use openmind_core::id::{FlagTest, Id, Person};
+use openmind_core::keys::Purpose;
+use openmind_core::measure::is_own_event;
+use openmind_core::sign_in::after;
+use openmind_core::slug::Slug;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::flag_tests::{FlagTestRow, TestUnit};
+
+use super::asking::check_visitor;
+use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use crate::form::Form;
+use crate::marketing::choosing::is_staff;
+
+const EXAMPLE_VISITOR: &str = "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a";
+
+/// Where any page may send what it counts, as it may ask for flags.
+pub const COUNTS: [&str; 2] = [NoteFlagSeen::FACTS.path, TrackFlagEvent::FACTS.path];
+
+/// A mark that says nothing to anyone without the root key, and is another one in each test.
+fn mark(test: &Id<FlagTest>, kind: &str, key: &str, ask: &Ask<'_>) -> String {
+    let whose = format!("unit {test}:{kind}:{key}");
+    ask.secrets.root.mark_text(Purpose::FlagDraw, &whose)
+}
+
+/// Who looks at the page, if they signed in.
+fn client<'a>(ask: &'a Ask<'_>) -> Option<&'a Id<Person>> {
+    match ask.actor {
+        Actor::Person { id, .. } | Actor::OnSite { person: id, .. } => Some(id),
+        Actor::Visitor | Actor::Agent { .. } | Actor::Job(_) => None,
+    }
+}
+
+/// The marks of whoever looks at the page: the one that counts, and that of the person.
+struct Marks {
+    unit: Option<String>,
+    person: Option<String>,
+}
+
+impl Marks {
+    fn of(test: &FlagTestRow, visitor: Option<&str>, ask: &Ask<'_>) -> Self {
+        let person = client(ask).map(|id| mark(&test.id, PERSON, id.as_str(), ask));
+        let unit = if test.by_person {
+            person.clone()
+        } else {
+            visitor.map(|visitor| mark(&test.id, VISITOR, visitor, ask))
+        };
+        Self { unit, person }
+    }
+}
+
+impl Command for NoteFlagSeen {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "note_flag_seen",
+        path: "/api/v1/flags/seen",
+        title: "What a flag gave was seen",
+        description: "Counts a visitor once in the test that came with the value of the flag, when it was on their screen. Say it again after they sign in, so that what they buy counts too.",
+        from: CalledFrom::StudioSites,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Draft;
+
+    fn example() -> Self {
+        Self {
+            flag_test_id: Id::example(1),
+            variation: "on".to_owned(),
+            visitor: Some(EXAMPLE_VISITOR.to_owned()),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Public
+    }
+
+    /// Says nothing about what it did not count, because the page can do nothing about it.
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        self.visitor.as_deref().map_or(Ok(()), check_visitor)?;
+        let test = repos.flag_tests().test(&self.flag_test_id)?;
+        let is_counted = |test: &FlagTestRow| {
+            let mut compared = test.compared.iter();
+            test.state == FlagTestState::Running
+                && compared.any(|share| share.variation == self.variation)
+        };
+        let Some(test) = test.filter(|test| is_counted(test) && !is_staff(ask)) else {
+            return Ok(Done {});
+        };
+        let marks = Marks::of(&test, self.visitor.as_deref(), ask);
+        let Some(hash) = marks.unit else {
+            return Ok(Done {});
+        };
+        let before = repos.flag_tests().unit(&test.id, &hash)?;
+        match (before, marks.person) {
+            (None, person_hash) => {
+                let unit = TestUnit {
+                    hash,
+                    person_hash,
+                    variation: self.variation.clone(),
+                    seen_at: ask.now,
+                };
+                repos.flag_tests().add_unit(&test.id, &unit)?;
+            }
+            (Some(unit), Some(person)) if unit.person_hash.is_none() => {
+                repos.flag_tests().is_person(&test.id, &hash, &person)?;
+            }
+            (Some(_), _) => {}
+        }
+        Ok(Done {})
+    }
+}
+
+/// Something that happened, for the metrics that listen to it.
+#[derive(Clone, Copy)]
+struct Happened<'a> {
+    event: &'a str,
+    amount: Option<i64>,
+    /// Those that listen to it.
+    metrics: &'a [MetricInfo],
+}
+
+/// Adds it to each metric of this test, if it is in time.
+fn count(
+    test: &FlagTestRow,
+    unit: &TestUnit,
+    what: Happened<'_>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    for metric in what.metrics {
+        let measure = &metric.measure;
+        let ends = after(
+            unit.seen_at,
+            SignedDuration::from_hours(measure.hours.into()),
+        );
+        if !test.plan.metrics.contains(&metric.key) || ask.now > ends {
+            continue;
+        }
+        let before = repos
+            .flag_tests()
+            .tally(&test.id, &unit.hash, &metric.key)?;
+        let tally = measure.with(before.unwrap_or_default(), what.event, what.amount);
+        if let Some(tally) = tally {
+            let of = (unit.hash.as_str(), metric.key.as_str());
+            let value = measure.value(tally);
+            repos.flag_tests().set_tally(&test.id, of, tally, value)?;
+        }
+    }
+    Ok(())
+}
+
+fn listening(event: &str, repos: &dyn Repos) -> Result<Vec<MetricInfo>, DbFault> {
+    let mut metrics = repos.flag_tests().metrics()?;
+    metrics.retain(|metric| metric.measure.events().iter().any(|own| own == event));
+    Ok(metrics)
+}
+
+/// Something that only Openmind itself knows. It counts for whoever saw a test and signed in.
+pub fn happened(
+    person: &Id<Person>,
+    event: &str,
+    amount: Option<i64>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let tests = repos.flag_tests().running()?;
+    if tests.is_empty() {
+        return Ok(());
+    }
+    let metrics = listening(event, repos)?;
+    let what = Happened {
+        event,
+        amount,
+        metrics: &metrics,
+    };
+    for test in tests {
+        let hash = mark(&test.id, PERSON, person.as_str(), ask);
+        // With two browsers they are two visitors. The first one gets all of it.
+        if let Some(unit) = repos.flag_tests().unit_of_person(&test.id, &hash)? {
+            count(&test, &unit, what, repos, ask)?;
+        }
+    }
+    Ok(())
+}
+
+impl Command for TrackFlagEvent {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "track_flag_event",
+        path: "/api/v1/flags/track",
+        title: "Something happened that a test counts",
+        description: "Tells the running tests what a visitor did after they saw what a flag gave. It counts for each test that has a metric with this event. `order-paid` and `class-booked` come from Openmind itself.",
+        from: CalledFrom::StudioSites,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Draft;
+
+    fn example() -> Self {
+        Self {
+            event: "trial-form-sent".to_owned(),
+            amount: None,
+            visitor: Some(EXAMPLE_VISITOR.to_owned()),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Public
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        self.visitor.as_deref().map_or(Ok(()), check_visitor)?;
+        let mut form = Form::default();
+        let event = form.read::<Slug>("event", &self.event)?;
+        if is_own_event(event.as_str()) {
+            return Err(Refusal::wrong("event").into());
+        }
+        if is_staff(ask) {
+            return Ok(Done {});
+        }
+        let metrics = listening(event.as_str(), repos)?;
+        if metrics.is_empty() {
+            return Ok(Done {});
+        }
+        let what = Happened {
+            event: event.as_str(),
+            amount: self.amount,
+            metrics: &metrics,
+        };
+        for test in repos.flag_tests().running()? {
+            let marks = Marks::of(&test, self.visitor.as_deref(), ask);
+            let Some(hash) = marks.unit else {
+                continue;
+            };
+            if let Some(unit) = repos.flag_tests().unit(&test.id, &hash)? {
+                count(&test, &unit, what, repos, ask)?;
+            }
+        }
+        Ok(Done {})
+    }
+}

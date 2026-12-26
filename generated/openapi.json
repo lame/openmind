@@ -402,6 +402,20 @@
         ],
         "type": "object"
       },
+      "AmountOf": {
+        "oneOf": [
+          {
+            "const": "total",
+            "description": "All of one visitor added up.",
+            "type": "string"
+          },
+          {
+            "const": "average",
+            "description": "The average of one visitor.",
+            "type": "string"
+          }
+        ]
+      },
       "Answer": {
         "oneOf": [
           {
@@ -2925,6 +2939,30 @@
         ],
         "type": "object"
       },
+      "ChangeFlagTest": {
+        "additionalProperties": false,
+        "description": "Only before the start.",
+        "properties": {
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/FlagTestPlan"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flag_test_id",
+          "plan",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeForm": {
         "additionalProperties": false,
         "description": "Replaces the name and the draft. What is published stays as it is until the draft is.",
@@ -3125,6 +3163,39 @@
           "media_id",
           "title",
           "people",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeMetric": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "type": "string"
+          },
+          "is_archived": {
+            "description": "Not to be used for new tests any more. Those that run go on with it.",
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "is_archived",
           "version"
         ],
         "type": "object"
@@ -4714,6 +4785,27 @@
           }
         ]
       },
+      "Correction": {
+        "description": "Many comparisons find something by chance sooner or later. How that is made up for. It does not\ntouch `chances`.",
+        "oneOf": [
+          {
+            "enum": [
+              "none"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "bonferroni",
+            "description": "Hardly any wrong answer among all comparisons.",
+            "type": "string"
+          },
+          {
+            "const": "benjamini_hochberg",
+            "description": "Only a small part of the answers is wrong. Finds more.",
+            "type": "string"
+          }
+        ]
+      },
       "CountCash": {
         "additionalProperties": false,
         "description": "Says what is in the drawer of a studio. The books follow it, and a difference is a cost, or takes\none away.",
@@ -4775,6 +4867,106 @@
             "const": "emoji_as_bytes",
             "description": "Characters, but each emoji by its bytes.",
             "type": "string"
+          }
+        ]
+      },
+      "Counting2": {
+        "description": "What is counted of each visitor.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Whether it happened at all.",
+            "properties": {
+              "event": {
+                "type": "string"
+              },
+              "type": {
+                "const": "happened",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "event"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "How many times it happened.",
+            "properties": {
+              "event": {
+                "type": "string"
+              },
+              "type": {
+                "const": "how_often",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "event"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The numbers that came with it, such as money in cents or milliseconds.",
+            "properties": {
+              "event": {
+                "type": "string"
+              },
+              "nothing_is_zero": {
+                "description": "Whether a visitor without the event counts as 0. Otherwise they are left out.",
+                "type": "boolean"
+              },
+              "of": {
+                "$ref": "#/components/schemas/AmountOf"
+              },
+              "percentile": {
+                "default": null,
+                "description": "Instead of the average of all visitors, the value that this part of them stays under,\nfrom 1 to 99. For how long something takes, 95 is usual.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "type": {
+                "const": "amount",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "event",
+              "of",
+              "nothing_is_zero"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether all of these happened, one after the other.",
+            "properties": {
+              "events": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "steps",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "events"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -5382,6 +5574,36 @@
         ],
         "type": "object"
       },
+      "CreateFlagTest": {
+        "additionalProperties": false,
+        "description": "A test counts what comes of a split or of a gradual change that the flag already has.",
+        "properties": {
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "key": {
+            "description": "Of the flag.",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/FlagTestPlan"
+          },
+          "rule_id": {
+            "default": null,
+            "description": "The rule whose split or gradual change is tested. Without it, that of everyone else.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "environment",
+          "plan"
+        ],
+        "type": "object"
+      },
       "CreateFlagTrigger": {
         "additionalProperties": false,
         "description": "Makes an address that turns a flag on or off when another service calls it.",
@@ -5520,6 +5742,34 @@
           "name",
           "first_day",
           "last_day"
+        ],
+        "type": "object"
+      },
+      "CreateMetric": {
+        "additionalProperties": false,
+        "description": "What tests are judged by. How it counts never changes, so make another one for that.",
+        "properties": {
+          "description": {
+            "default": "",
+            "type": "string"
+          },
+          "key": {
+            "description": "Such as `trial-booked`. Small letters, digits and dashes. It never changes.",
+            "type": "string"
+          },
+          "measure": {
+            "$ref": "#/components/schemas/Measure"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "measure"
         ],
         "type": "object"
       },
@@ -8191,6 +8441,255 @@
           }
         ]
       },
+      "FlagTestCreated": {
+        "properties": {
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_test_id"
+        ],
+        "type": "object"
+      },
+      "FlagTestFound": {
+        "description": "What a test found so far, or in the end.",
+        "properties": {
+          "days": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricFound"
+            },
+            "type": "array"
+          },
+          "says": {
+            "$ref": "#/components/schemas/Says"
+          },
+          "seen": {
+            "description": "How many saw each variation, in the order of `compared`.",
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "shares_fit": {
+            "description": "How likely chance alone makes these numbers as uneven as they are.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "says",
+          "seen",
+          "shares_fit",
+          "days",
+          "metrics"
+        ],
+        "type": "object"
+      },
+      "FlagTestInfo": {
+        "properties": {
+          "compared": {
+            "description": "The variations that are compared, with their shares. Empty before the start.",
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "type": "array"
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/FlagTestPlan"
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/FlagTestState"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "why_ended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhyEnded"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worse_metric": {
+            "description": "The metric that got worse.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "flag_test_id",
+          "key",
+          "environment",
+          "plan",
+          "state",
+          "compared",
+          "version"
+        ],
+        "type": "object"
+      },
+      "FlagTestPlan": {
+        "additionalProperties": false,
+        "description": "Everything about a test that a person decides.",
+        "properties": {
+          "days": {
+            "description": "How long it must run before `chances` and `fixed` say anything. Two full weeks are usual.",
+            "format": "uint16",
+            "maximum": 92,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "hypothesis": {
+            "default": "",
+            "description": "What we expect, and why. Write it down before the start.",
+            "type": "string"
+          },
+          "judging": {
+            "$ref": "#/components/schemas/Judging"
+          },
+          "metrics": {
+            "description": "The keys of 1 to 10 metrics. The first one decides, and the others must not get worse.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "present": {
+            "description": "The variation that is there today, which the others are compared with.",
+            "type": "string"
+          },
+          "visitors": {
+            "description": "How many visitors each variation needs before anything is said.",
+            "format": "uint32",
+            "maximum": 1000000,
+            "minimum": 20,
+            "type": "integer"
+          },
+          "when_worse": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhenWorse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Checked every few minutes while it runs, once there are enough visitors."
+          }
+        },
+        "required": [
+          "name",
+          "present",
+          "metrics",
+          "judging",
+          "days",
+          "visitors"
+        ],
+        "type": "object"
+      },
+      "FlagTestResults": {
+        "properties": {
+          "found": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlagTestFound"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing before the start."
+          },
+          "test": {
+            "$ref": "#/components/schemas/FlagTestInfo"
+          }
+        },
+        "required": [
+          "test"
+        ],
+        "type": "object"
+      },
+      "FlagTestState": {
+        "oneOf": [
+          {
+            "enum": [
+              "draft",
+              "running",
+              "ended"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "cancelled",
+            "description": "It never ran.",
+            "type": "string"
+          }
+        ]
+      },
+      "FlagTests": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagTestInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "FlagTried": {
         "properties": {
           "key": {
@@ -8297,6 +8796,14 @@
       },
       "FlagValue": {
         "properties": {
+          "flag_test_id": {
+            "description": "The test that counts this visitor. Tell `note_flag_seen` when the value is on their screen.",
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "value": true,
           "variation": {
             "type": "string"
@@ -9729,6 +10236,30 @@
         ],
         "type": "object"
       },
+      "Judging": {
+        "additionalProperties": false,
+        "properties": {
+          "correction": {
+            "$ref": "#/components/schemas/Correction",
+            "default": "none"
+          },
+          "method": {
+            "$ref": "#/components/schemas/Method"
+          },
+          "sure_at_bps": {
+            "description": "How sure it must be, in hundredths of a percent. Usually 9,500.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "method",
+          "sure_at_bps"
+        ],
+        "type": "object"
+      },
       "KeepMembership": {
         "additionalProperties": false,
         "description": "The member stays after all.",
@@ -10524,6 +11055,30 @@
         ],
         "type": "object"
       },
+      "Measure": {
+        "additionalProperties": false,
+        "properties": {
+          "counting": {
+            "$ref": "#/components/schemas/Counting2"
+          },
+          "hours": {
+            "description": "How long after they first saw what is tested an event still counts.",
+            "format": "uint32",
+            "maximum": 2160,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "more_is_better": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "counting",
+          "more_is_better",
+          "hours"
+        ],
+        "type": "object"
+      },
       "MediaInfo": {
         "properties": {
           "address": {
@@ -10885,6 +11440,109 @@
             "type": "string"
           }
         ]
+      },
+      "Method": {
+        "description": "How a test is judged.",
+        "oneOf": [
+          {
+            "const": "chances",
+            "description": "How likely each variation is to be better, after the planned days.",
+            "type": "string"
+          },
+          {
+            "const": "fixed",
+            "description": "Whether chance alone could explain the difference, once, after the planned days.",
+            "type": "string"
+          },
+          {
+            "const": "sequential",
+            "description": "The same, but right at any moment, so one may look every day and stop. It needs more\nvisitors for the same answer.",
+            "type": "string"
+          }
+        ]
+      },
+      "MetricCreated": {
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "MetricFound": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/Reading"
+            },
+            "type": "array"
+          },
+          "versus": {
+            "items": {
+              "$ref": "#/components/schemas/Versus"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "readings",
+          "versus"
+        ],
+        "type": "object"
+      },
+      "MetricInfo": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "is_archived": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "measure": {
+            "$ref": "#/components/schemas/Measure"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "measure",
+          "is_archived",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Metrics": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MetricInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "Mismatch": {
         "properties": {
@@ -11400,6 +12058,33 @@
           "campaign",
           "source",
           "medium"
+        ],
+        "type": "object"
+      },
+      "NoteFlagSeen": {
+        "additionalProperties": false,
+        "description": "A visitor had on their screen what the flag gave them.",
+        "properties": {
+          "flag_test_id": {
+            "description": "As it came with the value of the flag.",
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "variation": {
+            "type": "string"
+          },
+          "visitor": {
+            "default": null,
+            "description": "The same random id as the flag was asked with. Not needed for someone who is signed in,\nwhere the flag draws by person.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "flag_test_id",
+          "variation"
         ],
         "type": "object"
       },
@@ -15668,6 +16353,42 @@
         ],
         "type": "object"
       },
+      "Reading": {
+        "description": "One number of a variation: a part of the visitors, an average, or a percentile.",
+        "properties": {
+          "best_bps": {
+            "description": "How likely it is to be the best of all, in hundredths of a percent.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "counted": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "value": {
+            "description": "Missing with fewer than two visitors.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "variation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "variation",
+          "counted"
+        ],
+        "type": "object"
+      },
       "RecoveryCodes": {
         "description": "For the day the phone is lost. They are shown once, and each works once. Empty if the person has\nsome already, from another second factor.",
         "properties": {
@@ -17102,6 +17823,109 @@
           "items"
         ],
         "type": "object"
+      },
+      "Says": {
+        "oneOf": [
+          {
+            "properties": {
+              "more_days_needed": {
+                "description": "Always 0 for `sequential`, which may be looked at any day.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "more_visitors_needed": {
+                "description": "Over all variations together.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "too_early",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "more_visitors_needed",
+              "more_days_needed"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The numbers of visitors are not as the shares say. Something counts wrong, so the rest means\nnothing.",
+            "properties": {
+              "type": {
+                "const": "shares_wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Better on the first measure, and worse on none.",
+            "properties": {
+              "type": {
+                "const": "better",
+                "type": "string"
+              },
+              "variation": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "variation"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Better on the first measure, but worse on another one.",
+            "properties": {
+              "type": {
+                "const": "mixed",
+                "type": "string"
+              },
+              "variation": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "variation"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Every other variation is worse than what is there today.",
+            "properties": {
+              "type": {
+                "const": "present_is_best",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "nothing_sure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Schedule": {
         "properties": {
@@ -19451,6 +20275,25 @@
         ],
         "type": "object"
       },
+      "StartFlagTest": {
+        "additionalProperties": false,
+        "properties": {
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flag_test_id",
+          "version"
+        ],
+        "type": "object"
+      },
       "StartOutsideSignIn": {
         "additionalProperties": false,
         "properties": {
@@ -19685,6 +20528,33 @@
         },
         "required": [
           "everyone"
+        ],
+        "type": "object"
+      },
+      "StopFlagTest": {
+        "additionalProperties": false,
+        "properties": {
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "keep": {
+            "default": null,
+            "description": "Everyone whom the test was about gets this variation from now on. Without it, the flag stays\nas it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flag_test_id",
+          "version"
         ],
         "type": "object"
       },
@@ -20850,6 +21720,35 @@
           }
         ]
       },
+      "TrackFlagEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "default": null,
+            "description": "A whole number for metrics that add up amounts: money in cents, time in milliseconds.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "event": {
+            "description": "Such as `trial-form-sent`. Not one of Openmind's own, `order-paid` and `class-booked`.",
+            "type": "string"
+          },
+          "visitor": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "event"
+        ],
+        "type": "object"
+      },
       "TravelTimeSet": {
         "properties": {
           "not_free": {
@@ -21531,6 +22430,66 @@
         ],
         "type": "object"
       },
+      "Versus": {
+        "description": "A variation against what is there today.",
+        "properties": {
+          "better_bps": {
+            "description": "How likely it is to be better, in hundredths of a percent.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "by_chance": {
+            "description": "How likely chance alone gives such a difference, after the correction. Not for `chances`.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "difference": {
+            "format": "double",
+            "type": "number"
+          },
+          "high": {
+            "format": "double",
+            "type": "number"
+          },
+          "is_better": {
+            "type": "boolean"
+          },
+          "is_worse": {
+            "type": "boolean"
+          },
+          "lift": {
+            "description": "The difference as a part of the value of today. Missing where that is 0.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "low": {
+            "description": "Between these two the true difference lies, as sure as was asked for.",
+            "format": "double",
+            "type": "number"
+          },
+          "variation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "variation",
+          "difference",
+          "low",
+          "high",
+          "better_bps",
+          "is_better",
+          "is_worse"
+        ],
+        "type": "object"
+      },
       "Visit": {
         "properties": {
           "appointment_option_id": {
@@ -21826,6 +22785,50 @@
           {
             "const": "add_place",
             "description": "Book one more than there are places.",
+            "type": "string"
+          }
+        ]
+      },
+      "WhenWorse": {
+        "description": "What happens by itself when a measure gets worse.",
+        "oneOf": [
+          {
+            "const": "go_back",
+            "description": "Everyone gets the variation of today again.",
+            "type": "string"
+          },
+          {
+            "const": "hold",
+            "description": "A gradual change stays at the share it has.",
+            "type": "string"
+          }
+        ]
+      },
+      "WhyEnded": {
+        "oneOf": [
+          {
+            "const": "stopped",
+            "description": "A person stopped it.",
+            "type": "string"
+          },
+          {
+            "const": "got_worse",
+            "description": "A measure got worse, and the flag went back or was held.",
+            "type": "string"
+          },
+          {
+            "const": "shares_wrong",
+            "description": "The numbers of visitors were not as the shares say, so the change was held.",
+            "type": "string"
+          },
+          {
+            "const": "flag_changed",
+            "description": "Someone changed what was tested.",
+            "type": "string"
+          },
+          {
+            "const": "finished",
+            "description": "The gradual change reached everyone.",
             "type": "string"
           }
         ]
@@ -28181,6 +29184,159 @@
         "summary": "How a flag was set before"
       }
     },
+    "/api/v1/flags/metrics": {
+      "get": {
+        "description": "What tests on a flag can be judged by: whether something happened, how often, an amount, or several steps in a row.",
+        "operationId": "list_metrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Metrics"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Metrics"
+      }
+    },
+    "/api/v1/flags/metrics/change": {
+      "post": {
+        "description": "Changes what a metric is called, or keeps it from new tests. How it counts stays, or the results so far would mean something else.",
+        "operationId": "change_metric",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "description": "",
+                "is_archived": false,
+                "key": "trial-booked",
+                "name": "First class booked",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeMetric"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Rename or archive a metric"
+      }
+    },
+    "/api/v1/flags/metrics/create": {
+      "post": {
+        "description": "Says what a test on a flag is judged by. Pages send their own events with `track_flag_event`. Openmind itself sends `order-paid`, with the amount in cents, and `class-booked`. How a metric counts never changes afterwards.",
+        "operationId": "create_metric",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "description": "The form for a first class was sent.",
+                "key": "trial-booked",
+                "measure": {
+                  "counting": {
+                    "event": "trial-form-sent",
+                    "type": "happened"
+                  },
+                  "hours": 168,
+                  "more_is_better": true
+                },
+                "name": "Trial booked"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateMetric"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a metric"
+      }
+    },
     "/api/v1/flags/plans": {
       "get": {
         "description": "The changes to flags that wait for approval or for their time, and the last ones that were made, cancelled or did not fit any more.",
@@ -28395,6 +29551,63 @@
           }
         },
         "summary": "Plan a change to a flag"
+      }
+    },
+    "/api/v1/flags/seen": {
+      "post": {
+        "description": "Counts a visitor once in the test that came with the value of the flag, when it was on their screen. Say it again after they sign in, so that what they buy counts too.",
+        "operationId": "note_flag_seen",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_test_id": "fts_00000000010000000000000000",
+                "variation": "on",
+                "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NoteFlagSeen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a flag gave was seen"
       }
     },
     "/api/v1/flags/segments": {
@@ -28793,6 +30006,404 @@
           }
         },
         "summary": "Archive a feature flag, or bring it back"
+      }
+    },
+    "/api/v1/flags/tests": {
+      "get": {
+        "description": "The tests that compare the variations of a flag, the newest first. What one found is in `get_flag_test_results`.",
+        "operationId": "list_flag_tests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTests"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Tests on flags"
+      }
+    },
+    "/api/v1/flags/tests/change": {
+      "post": {
+        "description": "Replaces the plan of a test that was not started. Afterwards it stays, or one could pick what fits the numbers.",
+        "operationId": "change_flag_test",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_test_id": "fts_00000000010000000000000000",
+                "plan": {
+                  "days": 14,
+                  "hypothesis": "Naming the free class brings more trials.",
+                  "judging": {
+                    "correction": "none",
+                    "method": "chances",
+                    "sure_at_bps": 9500
+                  },
+                  "metrics": [
+                    "trial-booked"
+                  ],
+                  "name": "New heading",
+                  "present": "off",
+                  "visitors": 100,
+                  "when_worse": "go_back"
+                },
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFlagTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a test on a flag"
+      }
+    },
+    "/api/v1/flags/tests/create": {
+      "post": {
+        "description": "Compares the variations that a split or a gradual change of a flag gives, by metrics. Nothing is counted before it is started. With `when_worse` the flag goes back or stands still by itself when a measure gets worse. Prices are never tested.",
+        "operationId": "create_flag_test",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "environment": "live",
+                "key": "new-heading",
+                "plan": {
+                  "days": 14,
+                  "hypothesis": "Naming the free class brings more trials.",
+                  "judging": {
+                    "correction": "none",
+                    "method": "chances",
+                    "sure_at_bps": 9500
+                  },
+                  "metrics": [
+                    "trial-booked"
+                  ],
+                  "name": "New heading",
+                  "present": "off",
+                  "visitors": 100,
+                  "when_worse": "go_back"
+                },
+                "rule_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateFlagTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTestCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a test on a flag"
+      }
+    },
+    "/api/v1/flags/tests/results": {
+      "get": {
+        "description": "How many visitors saw each variation, each metric with how sure the difference is, and in one word what the test says. The first metric decides.",
+        "operationId": "get_flag_test_results",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "flag_test_id",
+            "required": true,
+            "schema": {
+              "pattern": "^fts_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTestResults"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a test on a flag found"
+      }
+    },
+    "/api/v1/flags/tests/start": {
+      "post": {
+        "description": "Begins to count. Nobody sees anything else because of it: the flag must be on and already split its visitors, or change step by step with no step above half. Whoever changes what is tested ends the test.",
+        "operationId": "start_flag_test",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_test_id": "fts_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartFlagTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start a test on a flag"
+      }
+    },
+    "/api/v1/flags/tests/stop": {
+      "post": {
+        "description": "Stops counting and keeps what was found. With `keep`, everyone whom the test was about gets that variation from now on. A test that never started is cancelled.",
+        "operationId": "stop_flag_test",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_test_id": "fts_00000000010000000000000000",
+                "keep": "on",
+                "version": 2
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StopFlagTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End a test on a flag"
+      }
+    },
+    "/api/v1/flags/track": {
+      "post": {
+        "description": "Tells the running tests what a visitor did after they saw what a flag gave. It counts for each test that has a metric with this event. `order-paid` and `class-booked` come from Openmind itself.",
+        "operationId": "track_flag_event",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": null,
+                "event": "trial-form-sent",
+                "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TrackFlagEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Something happened that a test counts"
       }
     },
     "/api/v1/flags/triggers": {

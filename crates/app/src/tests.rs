@@ -42,6 +42,7 @@ mod discounts;
 mod experiments;
 mod feeds;
 mod flag_plans;
+mod flag_tests;
 mod flags;
 mod forms;
 mod gift_cards;
@@ -401,6 +402,12 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_campaign", ProblemCode::NotFound),
     ("schedule_campaign", ProblemCode::NotFound),
     ("cancel_campaign", ProblemCode::NotFound),
+    ("change_metric", ProblemCode::NotFound),
+    ("get_flag_test_results", ProblemCode::NotFound),
+    ("create_flag_test", ProblemCode::WrongFields),
+    ("change_flag_test", ProblemCode::NotFound),
+    ("start_flag_test", ProblemCode::NotFound),
+    ("stop_flag_test", ProblemCode::NotFound),
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
     // Nobody asks from a page of a website here.

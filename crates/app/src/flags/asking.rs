@@ -10,7 +10,9 @@ use openmind_core::flag::{
 };
 use openmind_core::id::{Id, Person};
 use openmind_core::pass::{PassState, UsesLeft};
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
+use openmind_ports::repos::flag_tests::FlagTestRow;
 use openmind_ports::repos::flags::Audience;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -20,6 +22,7 @@ use super::known::Read;
 use super::makes;
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
 use crate::levels::level_now;
+use crate::marketing::choosing::is_staff;
 use crate::passes::worth::{earliest_today, state_shown};
 use crate::run::require;
 
@@ -48,6 +51,13 @@ pub struct EvaluateFlags {
     pub flags: Option<String>,
     #[serde(default = "live")]
     pub environment: Environment,
+}
+
+pub(super) fn check_visitor(visitor: &str) -> Result<(), Refusal> {
+    if visitor.is_empty() || visitor.len() > LONGEST_VISITOR {
+        return Err(Refusal::wrong("visitor"));
+    }
+    Ok(())
 }
 
 fn read_who(typed: Option<&str>) -> Result<Who, Refusal> {
@@ -100,6 +110,35 @@ fn value(variations: &[Variation], wanted: &str) -> Option<Value> {
     Some(found.value.clone())
 }
 
+/// Those that run there. Who works here looks at the site often, and would spoil the counts.
+fn tests(
+    environment: Environment,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Vec<FlagTestRow>, DbFault> {
+    if is_staff(ask) {
+        return Ok(Vec::new());
+    }
+    let mut tests = repos.flag_tests().running()?;
+    tests.retain(|test| test.environment == environment);
+    Ok(tests)
+}
+
+/// The test of the place that decided, if it compares this visitor with others.
+fn counted_in<'a>(
+    tests: &'a [FlagTestRow],
+    flag: &str,
+    decision: Decision<'_>,
+) -> Option<&'a FlagTestRow> {
+    let rule = match decision.why {
+        Why::Rule { id } => Some(id),
+        Why::Otherwise => None,
+        Why::Off | Why::Needs { .. } | Why::Chosen => return None,
+    };
+    let mut tests = tests.iter().filter(|_| decision.is_compared);
+    tests.find(|test| test.flag == flag && test.rule.as_deref() == rule)
+}
+
 impl Query for EvaluateFlags {
     type Answer = FlagValues;
     const FACTS: Facts = Facts {
@@ -129,9 +168,7 @@ impl Query for EvaluateFlags {
         // A page can say anything, so who someone is comes from their sign-in alone.
         who.0.remove(PERSON);
         if let Some(visitor) = &self.visitor {
-            if visitor.is_empty() || visitor.len() > LONGEST_VISITOR {
-                return Err(Refusal::wrong("visitor").into());
-            }
+            check_visitor(visitor)?;
             let traits = who.0.entry(VISITOR.to_owned()).or_default();
             traits.key.clone_from(visitor);
         }
@@ -142,6 +179,7 @@ impl Query for EvaluateFlags {
         let only = listed(self.flags.as_deref());
         let read = Read::of(self.environment, only.as_deref(), &who, repos, ask)?;
         let flags = repos.flags().variations(Audience::Sites, only.as_deref())?;
+        let tests = tests(self.environment, repos, ask)?;
         let mut deciding = Deciding::new(&who, &read);
         let mut given = BTreeMap::new();
         for (key, variations) in &flags {
@@ -150,7 +188,14 @@ impl Query for EvaluateFlags {
             };
             let variation = decision.variation.to_owned();
             if let Some(value) = value(variations, &variation) {
-                given.insert(key.clone(), FlagValue { variation, value });
+                let test = counted_in(&tests, key, decision);
+                let flag_test_id = test.map(|test| test.id.clone());
+                let value = FlagValue {
+                    variation,
+                    value,
+                    flag_test_id,
+                };
+                given.insert(key.clone(), value);
             }
         }
         Ok(FlagValues { flags: given })

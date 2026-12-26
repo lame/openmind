@@ -2,7 +2,7 @@
 
 A flag decides which variation of something each visitor gets: on or off, a text, a number or any JSON. It changes what a site or an app shows without a new version of it. The model is LaunchDarkly, whose documentation was compared on 2026-12-26 through a search engine, because its own pages could not be opened from here.
 
-A/B tests of words stay as they are ([section 14](14-marketing-hub.md)). Part 3 below lets a test run on a flag too.
+A/B tests of words stay as they are ([section 14](14-marketing-hub.md)). A test on a flag is below.
 
 ## What there is
 
@@ -85,11 +85,58 @@ When its time comes, a timed job (`ChangeFlags`) makes the steps on whatever is 
 
 **Addresses for other services** (`create_flag_trigger`). A service that watches a website calls `POST /t/<secret>`, and the flag is turned off, or on. The secret is shown once, and only its hash is kept. The address keeps working when whoever made it has left, until someone ends it. An ended one stays in the list, because the history names it. Opening it in a browser does nothing, and turning off a flag that is off changes nothing. The Worker keeps no line for each request in its logs (`invocation_logs`), because the address would stand there. An address can turn a flag that needs two people off, but never on. The history shows the address, because no person did it.
 
+## Tests on a flag
+
+A test compares what a flag gives. It changes nothing by itself: the flag already has a **split** or a **gradual change** in one place, a rule or everyone else, and the test counts what comes of it.
+
+**A metric** says what is counted of each visitor: whether something happened, how often, an amount (added up or on average, or a percentile of all), or whether several steps were taken in their order. It has an event, whether more is better, and for how many hours after the first view an event counts. How it counts never changes, or old results would mean something else.
+
+| Event | Who says it |
+|---|---|
+| `order-paid`, with the price after discounts and before tax, in cents | Openmind, for an order that someone decided on. The next period of a membership is none |
+| `class-booked` | Openmind, for a class or a private session. Not when a job books it |
+| Any other name | The page, with `POST /api/v1/flags/track`. It can say anything, so take money from `order-paid` |
+
+**Counting.** An answer for a page names the test that counts this visitor (`flag_test_id`). When the value is on the screen, the page says so (`POST /api/v1/flags/seen`), with the same visitor id. The first view counts, once. If the page says it again after someone signed in, what they buy and book counts as well. A flag that draws by `person` counts each person once. Only keyed hashes are kept, another one in each test, and they go 30 days after the end. The result stays. Staff who are signed in are never counted, and neither is anyone who was named or had no id to draw by.
+
+**A gradual change is compared fairly.** While 10% have the new variation, they are compared with the 10% who would get it last, not with everyone else. So both sides come on the same days, and nobody changes sides while they are compared. That works until half of all have it, so no step of a change under test may be above 50%. After the last step everyone gets it.
+
+```rust
+/// The same numbers always say the same. `present` is the variation that is there today.
+pub fn compare(measured: &[Measured<'_>], present: &str, judging: Judging) -> Vec<Judged>;
+/// Too early, shares wrong, better, better but worse elsewhere, today's is best, or nothing sure.
+pub fn says(watched: &Watched<'_>, method: Method, least: Thresholds) -> Says;
+/// The first measure that got worse.
+pub fn went_worse(watched: &Watched<'_>, least: Thresholds) -> Option<usize>;
+```
+
+| Way of judging | What it is | When it may speak |
+|---|---|---|
+| `chances` | How likely each variation is to be better, with nothing believed before (Bayesian) | After the planned days |
+| `fixed` | A test of the difference of two averages, two-sided (Welch) | Once, after the planned days |
+| `sequential` | The same as a mixture test, right at every look | Any day |
+
+- **Many comparisons** can be made up for, strictly (Bonferroni) or so that few of the answers are wrong (Benjamini and Hochberg), over all metrics and variations together.
+- **The first metric decides.** The others must not get worse. If one does, the result says `mixed`.
+- **The shares are checked.** If the numbers of visitors are less likely than one in a thousand, something counts wrong, and the test says only that.
+- **Few visitors:** nothing is said before each variation has as many as the plan asks for. An average of money needs far more visitors than a yes or no, because a few large orders decide it.
+
+**Going back by itself** (`when_worse`). Every five minutes a job (`WatchFlagTests`) looks at the tests that ask for it, always with the `sequential` way, because it looks so often. If a metric got worse, everyone gets the variation of today again (`go_back`), or the change stands still (`hold`). If the shares are wrong, or fewer visitors came than the plan asks for by the time everyone would get it, the change is held too. The history says why. This needs no approval, also for a flag that needs two people, because it only takes something away.
+
+**A person who changes what is tested ends the test**, because from then on visitors get something else. Turning the flag off, naming a visitor or holding the change does not. To test again, make another test: each has its own visitors.
+
+| | Person | Their agent |
+|---|---|---|
+| Make a metric; make, start or stop a test | `marketing.edit` | Does it alone |
+| Stop it and give everyone one variation | `marketing.approve` | Proposes it |
+
+A start shows nobody anything new, so it needs no approval. At most 30 tests run at once. Prices are never tested.
+
 ## Order of work
 
 1. **Flags**: all of the above. Built.
 2. **Safe releases**: changes planned for a time, changes that a second person approves, and addresses that turn a flag on or off when another service calls them. Built.
-3. **Tests on a flag**: goals of our own (a count, an amount, several steps in a row), a release that goes back by itself when a measure gets worse, groups kept out of every test, tests that exclude each other, a check that the shares came out as planned, a second way to judge (fixed or sequential, with corrections for many comparisons), less noise from what was known before, results by attribute, and export.
+3. **Tests on a flag**: metrics, tests, and releases that go back by themselves, as above. Built. Then groups kept out of every test, tests that exclude each other, less noise from what was known before, results by attribute, export, and webhooks.
 4. **Screens** in the marketing hub, and the packages for sites of [section 19](19-site-interface.md), with an answer kept for the next page and a rule set for servers.
 
 ## What is left out, and why

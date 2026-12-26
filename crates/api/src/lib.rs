@@ -10,6 +10,7 @@ mod trial_restore;
 mod variables;
 
 use openmind_app::checkout::news;
+use openmind_app::flags::counting::COUNTS;
 use openmind_app::flags::triggers::PULLED_AT;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
@@ -141,6 +142,7 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
         FOR_TEST,
     ]
     .iter()
+    .chain(&COUNTS)
     .any(|start| path.starts_with(start))
     {
         Some("PUBLIC_LIMIT")
