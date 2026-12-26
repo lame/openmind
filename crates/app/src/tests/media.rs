@@ -4,9 +4,9 @@ use async_trait::async_trait;
 use futures_util::FutureExt as _;
 use openmind_contract::marketing::{CancelPost, ChangePost, PostBody, PostInfo};
 use openmind_contract::media::{ChangeMedia, MediaInfo, MediaList, RemoveMedia};
-use openmind_core::id::{MediaItem, StoredFile};
+use openmind_core::id::MediaItem;
 use openmind_core::social::{Network, PeopleShown, PostKind, PostProblem};
-use openmind_ports::files::Files;
+use openmind_ports::files::{FilePart, Files};
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step, Written};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::{MemoryFiles, faults_in};
@@ -17,7 +17,7 @@ use super::office::{ANA, BO, CY, Office, wrong};
 use super::second_factor::read;
 use super::*;
 use crate::effects::{Outside, run_due};
-use crate::marketing::media::{ListMedia, show, upload};
+use crate::marketing::media::{ListMedia, find_file, piece, upload};
 
 const SOON: &str = "2027-01-07T15:00:00Z";
 
@@ -48,20 +48,18 @@ impl Office {
         sent.now_or_never().unwrap()
     }
 
-    fn see(&self, files: &MemoryFiles, by: u8, media: &str) -> Result<Vec<u8>, ProblemCode> {
+    pub fn see(&self, files: &MemoryFiles, by: u8, media: &str) -> Result<Vec<u8>, ProblemCode> {
         let actor = self.person(by);
         let ask = self.studio.ask(&actor);
-        let shown = show((&self.studio.store, files), &ask, media);
-        match shown.now_or_never().unwrap() {
-            Ok((media_type, bytes)) => {
-                assert_eq!(media_type, "image/png");
-                Ok(bytes)
-            }
-            Err(failed) => Err(failed.problem.code),
-        }
+        let file = find_file(&self.studio.store, &ask, media);
+        let file = file.map_err(|failed| failed.problem.code)?;
+        let all = 0..=u64::from(file.bytes);
+        let piece = piece(files, &file, all).now_or_never().unwrap()?;
+        assert_eq!((piece.first, file.parts()), (0, 1));
+        Ok(piece.bytes)
     }
 
-    fn describe(&self, media: &MediaInfo, alt_text: &str, people: PeopleShown) -> Outcome {
+    pub fn describe(&self, media: &MediaInfo, alt_text: &str, people: PeopleShown) -> Outcome {
         let change = ChangeMedia {
             media_id: media.media_id.clone(),
             alt_text: alt_text.to_owned(),
@@ -77,11 +75,23 @@ impl Office {
         self.act(BO, &RemoveMedia { media_id })
     }
 
-    fn pictures(&self) -> Vec<MediaInfo> {
+    /// Does what is due then.
+    pub fn works_at(&self, now: Timestamp, files: &dyn Files) {
+        let outside = Outside {
+            store: &self.studio.store,
+            clock: &SetClock::at(now),
+            root: &self.studio.secrets.root,
+            messages: &Mailbox::default(),
+            files,
+        };
+        run_due(outside).now_or_never().unwrap().unwrap();
+    }
+
+    pub fn pictures(&self) -> Vec<MediaInfo> {
         read::<MediaList>(self.look::<ListMedia>(BO)).items
     }
 
-    fn illustrate(&self, post: &PostInfo, media: Vec<Id<MediaItem>>) -> Outcome {
+    pub fn illustrate(&self, post: &PostInfo, media: Vec<Id<MediaItem>>) -> Outcome {
         let change = ChangePost {
             post_id: post.post_id.clone(),
             kind: PostKind::Image,
@@ -193,14 +203,7 @@ fn a_picture_goes_for_good_once_no_post_needs_it() {
     assert_eq!(office.pictures(), []);
     let seen = office.see(&files, BO, id.as_str());
     assert_eq!(seen, Err(ProblemCode::NotFound));
-    let outside = Outside {
-        store: &office.studio.store,
-        clock: &SetClock::at(office.now),
-        root: &office.studio.secrets.root,
-        messages: &Mailbox::default(),
-        files: &files,
-    };
-    run_due(outside).now_or_never().unwrap().unwrap();
+    office.works_at(office.now, &files);
     assert!(files.0.borrow().is_empty());
 
     let other = office.draft(&channel);
@@ -213,17 +216,17 @@ fn a_picture_goes_for_good_once_no_post_needs_it() {
 
 /// Keeps nothing.
 #[derive(Debug)]
-struct Full;
+pub struct Full;
 
 #[async_trait(?Send)]
 impl Files for Full {
-    async fn put(&self, _: &Id<StoredFile>, _: Vec<u8>) -> Written<()> {
+    async fn put(&self, _: &FilePart, _: Vec<u8>) -> Written<()> {
         Written::Not(fault())
     }
-    async fn get(&self, _: &Id<StoredFile>) -> Result<Option<Vec<u8>>, ServiceFault> {
+    async fn get(&self, _: &FilePart) -> Result<Option<Vec<u8>>, ServiceFault> {
         Err(fault())
     }
-    async fn delete(&self, _: &Id<StoredFile>) -> Written<()> {
+    async fn delete(&self, _: &FilePart) -> Written<()> {
         Written::Not(fault())
     }
 }

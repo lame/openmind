@@ -1,8 +1,7 @@
 //! [`Files`] in a bucket of Cloudflare R2.
 
 use async_trait::async_trait;
-use openmind_core::id::{Id, StoredFile};
-use openmind_ports::files::Files;
+use openmind_ports::files::{FilePart, Files};
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step, Written};
 use worker::Bucket;
 
@@ -35,26 +34,30 @@ impl BucketFiles {
     }
 }
 
+fn name(part: &FilePart) -> String {
+    format!("{}/{}", part.file, part.number)
+}
+
 const PUT: &str = "files.put";
 const GET: &str = "files.get";
 const DELETE: &str = "files.delete";
 
 #[async_trait(?Send)]
 impl Files for BucketFiles {
-    async fn put(&self, file: &Id<StoredFile>, bytes: Vec<u8>) -> Written<()> {
+    async fn put(&self, part: &FilePart, bytes: Vec<u8>) -> Written<()> {
         let bucket = match self.bucket(PUT) {
             Ok(bucket) => bucket,
             Err(fault) => return Written::Not(fault),
         };
-        match bucket.put(file.as_str(), bytes).execute().await {
+        match bucket.put(name(part), bytes).execute().await {
             Ok(_) => Written::Done(()),
             Err(_) => Written::Maybe(fault(PUT, FaultKind::Down)),
         }
     }
 
-    async fn get(&self, file: &Id<StoredFile>) -> Result<Option<Vec<u8>>, ServiceFault> {
+    async fn get(&self, part: &FilePart) -> Result<Option<Vec<u8>>, ServiceFault> {
         let down = |_| fault(GET, FaultKind::Down);
-        let found = self.bucket(GET)?.get(file.as_str()).execute().await;
+        let found = self.bucket(GET)?.get(name(part)).execute().await;
         let Some(object) = found.map_err(down)? else {
             return Ok(None);
         };
@@ -64,12 +67,12 @@ impl Files for BucketFiles {
         }
     }
 
-    async fn delete(&self, file: &Id<StoredFile>) -> Written<()> {
+    async fn delete(&self, part: &FilePart) -> Written<()> {
         let bucket = match self.bucket(DELETE) {
             Ok(bucket) => bucket,
             Err(fault) => return Written::Not(fault),
         };
-        match bucket.delete(file.as_str()).await {
+        match bucket.delete(name(part)).await {
             Ok(()) => Written::Done(()),
             Err(_) => Written::Maybe(fault(DELETE, FaultKind::Down)),
         }

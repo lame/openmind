@@ -1050,6 +1050,32 @@
         ],
         "type": "object"
       },
+      "ClipStarted": {
+        "description": "Send the parts in any order, each to the address for parts. Then say that the clip is whole.",
+        "properties": {
+          "part_bytes": {
+            "description": "Every part but the last is this long.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "parts": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "upload_id": {
+            "pattern": "^fil_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "part_bytes",
+          "parts"
+        ],
+        "type": "object"
+      },
       "CloseStudio": {
         "additionalProperties": false,
         "description": "Hides a studio for good, or until it is opened again.",
@@ -2706,11 +2732,11 @@
       "MediaInfo": {
         "properties": {
           "address": {
-            "description": "Where staff who are signed in can load it from.",
+            "description": "Where staff who are signed in can load it from. A clip also in pieces.",
             "type": "string"
           },
           "alt_text": {
-            "description": "What a screen reader says in place of the picture. Empty until someone writes it.",
+            "description": "What a screen reader says in place of it. Empty until someone writes it.",
             "type": "string"
           },
           "credit": {
@@ -2726,8 +2752,21 @@
             "pattern": "^med_[0-9a-z]{26}$",
             "type": "string"
           },
+          "media_type": {
+            "description": "Such as `image/jpeg` or `video/mp4`.",
+            "type": "string"
+          },
           "people": {
             "$ref": "#/components/schemas/PeopleShown"
+          },
+          "seconds": {
+            "description": "Only a clip has them.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "title": {
             "type": "string"
@@ -2750,6 +2789,7 @@
           "alt_text",
           "people",
           "credit",
+          "media_type",
           "width",
           "height",
           "address",
@@ -5295,6 +5335,28 @@
       },
       "StartAuthenticator": {
         "additionalProperties": false,
+        "type": "object"
+      },
+      "StartClip": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "description": "How long the whole file is.",
+            "format": "uint32",
+            "maximum": 500000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "bytes"
+        ],
         "type": "object"
       },
       "StartConfirm": {
@@ -8688,7 +8750,7 @@
     },
     "/api/v1/marketing/media": {
       "get": {
-        "description": "The pictures for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
+        "description": "The pictures and clips for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
         "operationId": "list_media",
         "responses": {
           "200": {
@@ -8712,7 +8774,7 @@
             "description": "A problem"
           }
         },
-        "summary": "Pictures"
+        "summary": "Pictures and clips"
       }
     },
     "/api/v1/marketing/media/change": {
@@ -8772,12 +8834,68 @@
             "description": "A problem"
           }
         },
-        "summary": "Describe a picture"
+        "summary": "Describe a picture or clip"
+      }
+    },
+    "/api/v1/marketing/media/clips/start": {
+      "post": {
+        "description": "Begins to take in an MP4 or MOV video. Says in how many parts to send it.",
+        "operationId": "start_clip",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "bytes": 30000000,
+                "title": "One minute of stretching"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartClip"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start a clip"
       }
     },
     "/api/v1/marketing/media/remove": {
       "post": {
-        "description": "Deletes a picture for good. Not one that a post still needs.",
+        "description": "Deletes a picture or clip for good. Not one that a post still needs.",
         "operationId": "remove_media",
         "parameters": [
           {
@@ -8827,7 +8945,7 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a picture"
+        "summary": "Remove a picture or clip"
       }
     },
     "/api/v1/marketing/networks": {

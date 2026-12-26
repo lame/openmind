@@ -2,19 +2,20 @@
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
-use openmind_core::id::{Challenge, Id, Person, SocialPost};
+use openmind_core::id::{Challenge, Id, Person, SocialPost, StoredFile};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Notice};
-use openmind_ports::files::Files;
+use openmind_ports::files::{FilePart, Files};
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
+use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::words;
 
@@ -96,9 +97,13 @@ fn in_time(result: EffectResult, give_up_at: Timestamp) -> EffectResult {
 }
 
 async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResult, DbFault> {
-    if let Effect::DeleteFile(file) = &claimed.effect {
-        let deleted = outside.files.delete(file).await;
+    if let Effect::DeleteFile { file, parts } = &claimed.effect {
+        let deleted = delete(outside.files, file, *parts).await;
         return Ok(result(deleted, outside.clock.now(), claimed.attempt));
+    }
+    if let Effect::GiveUpClip(file) = &claimed.effect {
+        let given_up = clips::give_up((outside.store, outside.files), file).await?;
+        return Ok(result(given_up, outside.clock.now(), claimed.attempt));
     }
     let mut message = None;
     // What it came to when there is nothing to send.
@@ -108,7 +113,7 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
             Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge)?,
             Effect::SendNotice { person, notice } => notice_to(repos, person, *notice)?,
             Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at)?,
-            Effect::DeleteFile(_) => None,
+            Effect::DeleteFile { .. } | Effect::GiveUpClip(_) => None,
             Effect::ForgetVisitors(experiment) => {
                 repos.experiments().forget_units(experiment)?;
                 without = EffectResult::Done;
@@ -122,6 +127,18 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
     };
     let written = outside.messages.send(&message).await;
     Ok(result(written, outside.clock.now(), claimed.attempt))
+}
+
+/// All its parts, up to the first that stays.
+pub(crate) async fn delete(files: &dyn Files, file: &Id<StoredFile>, parts: u32) -> Written<()> {
+    for number in 0..parts {
+        let file = file.clone();
+        let deleted = files.delete(&FilePart { file, number }).await;
+        if deleted != Written::Done(()) {
+            return deleted;
+        }
+    }
+    Written::Done(())
 }
 
 /// `None` when the code would no longer help.

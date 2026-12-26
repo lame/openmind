@@ -11,6 +11,7 @@ license.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
+futures-util.workspace = true
 jiff.workspace = true
 openmind-adapters.workspace = true
 openmind-app.workspace = true

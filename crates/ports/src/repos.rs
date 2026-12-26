@@ -43,7 +43,7 @@ use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
-use media::MediaRepo;
+use media::{MediaRepo, UploadRepo};
 use outside::OutsideRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
@@ -92,6 +92,7 @@ pub trait Repos {
     fn sign_in(&self) -> &dyn SignInRepo;
     fn tags(&self) -> &dyn TagRepo;
     fn team(&self) -> &dyn TeamRepo;
+    fn uploads(&self) -> &dyn UploadRepo;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

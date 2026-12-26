@@ -1,4 +1,7 @@
-//! Pictures for posts: taken in, described, shown to staff and removed.
+//! Pictures and clips for posts: described, shown to staff and removed. Pictures are also taken in
+//! here, clips in `clips`.
+
+use std::ops::RangeInclusive;
 
 use jiff::SignedDuration;
 use openmind_contract::me::Done;
@@ -6,12 +9,13 @@ use openmind_contract::media::{ChangeMedia, MediaInfo, MediaList, RemoveMedia};
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::id::{Id, MediaItem};
+use openmind_core::media::{MediaKind, mark};
 use openmind_core::picture::Picture;
 use openmind_core::sign_in::after;
 use openmind_core::social::{PeopleShown, PostMedia};
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
-use openmind_ports::files::Files;
+use openmind_ports::files::{FilePart, Files};
 use openmind_ports::repos::marketing::Kept;
 use openmind_ports::repos::media::{FileRow, MediaRow};
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
@@ -19,9 +23,10 @@ use openmind_ports::service::Written;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::parts::Parts;
 use super::{kept, makes};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, SessionChange, Stop};
-use crate::actions::{Answer, Outcome};
+use crate::actions::{Answer, Failed, Outcome};
 use crate::form::{Form, LONGEST_NAME};
 use crate::run::{allow, failed};
 
@@ -49,14 +54,14 @@ const SHOW: Facts = Facts {
     scope: Some(ApiScope::ReadStudio),
 };
 
-fn note(media: &Id<MediaItem>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+pub(super) fn note(media: &Id<MediaItem>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let event = DomainEvent::MediaChanged {
         media: media.clone(),
     };
     Ok(repos.events().add(&event, ask.actor, ask.now)?)
 }
 
-fn info(row: MediaRow) -> MediaInfo {
+pub(super) fn info(row: MediaRow) -> MediaInfo {
     MediaInfo {
         address: format!("{ADDRESS}?media_id={}", row.id),
         media_id: row.id,
@@ -64,6 +69,8 @@ fn info(row: MediaRow) -> MediaInfo {
         alt_text: row.alt_text,
         people: row.people,
         credit: row.credit,
+        media_type: row.file.kind.media_type().to_owned(),
+        seconds: row.file.clip.map(|clip| clip.seconds),
         width: row.width,
         height: row.height,
         version: row.version,
@@ -77,10 +84,10 @@ fn media(id: &Id<MediaItem>, repos: &dyn Repos) -> Result<MediaRow, Stop> {
     Ok(row.ok_or(ProblemCode::NotFound)?)
 }
 
-/// What the networks' rules ask of a picture.
+/// What the networks' rules ask about it.
 pub(super) fn facts(row: &MediaRow) -> PostMedia<'_> {
     PostMedia {
-        video_seconds: None,
+        video_seconds: row.file.clip.map(|clip| clip.seconds),
         alt_text: &row.alt_text,
         people: row.people,
     }
@@ -99,15 +106,17 @@ pub async fn upload(
     title: &str,
     bytes: &[u8],
 ) -> Outcome {
-    let taken = take_in((store, files), ask, title, bytes).await;
-    taken
-        .and_then(|info| {
-            Ok(Answer {
-                body: serde_json::to_string(&info).map_err(|_| DbFault::TooLarge)?,
-                session: SessionChange::None,
-            })
+    outcome(take_in((store, files), ask, title, bytes).await, ask)
+}
+
+pub(super) fn outcome(made: Result<impl Serialize, Stop>, ask: &Ask<'_>) -> Outcome {
+    made.and_then(|made| {
+        Ok(Answer {
+            body: serde_json::to_string(&made).map_err(|_| DbFault::TooLarge)?,
+            session: SessionChange::None,
         })
-        .map_err(|stop| failed(stop, ask))
+    })
+    .map_err(|stop| failed(stop, ask))
 }
 
 async fn take_in(
@@ -128,9 +137,10 @@ async fn take_in(
         id: ask.new_id()?,
         file: FileRow {
             id: ask.new_id()?,
-            kind: picture.kind,
+            kind: MediaKind::Picture(picture.kind),
             bytes: u32::try_from(picture.bytes.len()).map_err(|_| ProblemCode::TooLarge)?,
-            mark: picture.mark(),
+            mark: mark(&picture.bytes),
+            clip: None,
         },
         title,
         alt_text: String::new(),
@@ -149,7 +159,11 @@ async fn take_in(
     if let Some(same) = same {
         return Ok(info(same));
     }
-    match files.put(&row.file.id, picture.bytes).await {
+    let whole = FilePart {
+        file: row.file.id.clone(),
+        number: 0,
+    };
+    match files.put(&whole, picture.bytes).await {
         Written::Done(()) => {}
         Written::Maybe(_) | Written::Not(_) => return Err(ProblemCode::ServiceUnavailable.into()),
     }
@@ -164,12 +178,12 @@ async fn take_in(
     })?;
     if !matches!(&kept, Ok(kept) if kept.id == row.id) {
         // Nothing knows of it. If this fails too, it only takes room.
-        let _tried = files.delete(&row.file.id).await;
+        let _tried = files.delete(&whole).await;
     }
     kept.map(info)
 }
 
-fn same_as(row: &MediaRow, repos: &dyn Repos) -> Result<Option<MediaRow>, DbFault> {
+pub(super) fn same_as(row: &MediaRow, repos: &dyn Repos) -> Result<Option<MediaRow>, DbFault> {
     let mut rows = repos.media().list()?.into_iter();
     Ok(rows.find(|other| other.file.mark == row.file.mark))
 }
@@ -184,13 +198,9 @@ fn keep(row: &MediaRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<MediaRow, St
     Ok(row.clone())
 }
 
-/// The bytes of a picture, and what they are.
-pub async fn show(
-    (store, files): (&dyn Store, &dyn Files),
-    ask: &Ask<'_>,
-    media_id: &str,
-) -> Result<(&'static str, Vec<u8>), crate::actions::Failed> {
-    let shown = async {
+/// The file of a picture or clip, for someone who may see it.
+pub fn find_file(store: &dyn Store, ask: &Ask<'_>, media_id: &str) -> Result<FileRow, Failed> {
+    let found = || {
         allow(ask.actor, &SHOW, &makes())?;
         let id = media_id.parse().map_err(|_| ProblemCode::NotFound)?;
         let mut found = Err(DbFault::Unavailable.into());
@@ -198,12 +208,33 @@ pub async fn show(
             found = media(&id, repos);
             Ok(())
         })?;
-        let file = found?.file;
-        let bytes = files.get(&file.id).await;
-        let bytes = bytes.map_err(|_| ProblemCode::ServiceUnavailable)?;
-        Ok((file.kind.media_type(), bytes.ok_or(ProblemCode::NotFound)?))
+        Ok(found?.file)
     };
-    shown.await.map_err(|stop: Stop| failed(stop, ask))
+    found().map_err(|stop: Stop| failed(stop, ask))
+}
+
+/// Some of the bytes of a file, from `asked` on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Piece {
+    pub first: u64,
+    pub bytes: Vec<u8>,
+}
+
+/// What `asked` names, up to the end of the part it begins in. So one piece always fits in memory,
+/// and a player asks for the next.
+pub async fn piece(
+    files: &dyn Files,
+    file: &FileRow,
+    asked: RangeInclusive<u64>,
+) -> Result<Piece, ProblemCode> {
+    let parts = Parts::of(file);
+    let first = *asked.start();
+    let (number, from) = parts.place(first).ok_or(ProblemCode::NotFound)?;
+    let mut bytes = parts.get(files, number).await?;
+    let wanted = asked.end().saturating_sub(first).saturating_add(1);
+    bytes.drain(..from.min(bytes.len()));
+    bytes.truncate(usize::try_from(wanted).unwrap_or(usize::MAX));
+    Ok(Piece { first, bytes })
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
@@ -215,8 +246,8 @@ impl Query for ListMedia {
     const FACTS: Facts = Facts {
         name: "list_media",
         path: "/api/v1/marketing/media",
-        title: "Pictures",
-        description: "The pictures for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
+        title: "Pictures and clips",
+        description: "The pictures and clips for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadStudio),
     };
@@ -242,7 +273,7 @@ impl Command for ChangeMedia {
     const FACTS: Facts = Facts {
         name: "change_media",
         path: "/api/v1/marketing/media/change",
-        title: "Describe a picture",
+        title: "Describe a picture or clip",
         description: "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
@@ -287,8 +318,8 @@ impl Command for RemoveMedia {
     const FACTS: Facts = Facts {
         name: "remove_media",
         path: "/api/v1/marketing/media/remove",
-        title: "Remove a picture",
-        description: "Deletes a picture for good. Not one that a post still needs.",
+        title: "Remove a picture or clip",
+        description: "Deletes a picture or clip for good. Not one that a post still needs.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };
@@ -310,12 +341,15 @@ impl Command for RemoveMedia {
             return Err(ProblemCode::InUse.into());
         }
         repos.media().remove(&row.id, ask.now)?;
-        let file = row.file.id;
+        let file = row.file;
         let effect = NewEffect {
             id: ask.new_id()?,
-            once_key: format!("delete_file:{file}"),
-            lane: format!("file:{file}"),
-            effect: Effect::DeleteFile(file),
+            once_key: format!("delete_file:{}", file.id),
+            lane: format!("file:{}", file.id),
+            effect: Effect::DeleteFile {
+                parts: file.parts(),
+                file: file.id,
+            },
             merchant: None,
             run_after: ask.now,
             give_up_at: after(ask.now, KEEP_TRYING),
