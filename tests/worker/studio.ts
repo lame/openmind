@@ -1,0 +1,73 @@
+import { createHmac } from 'node:crypto';
+import type { TestHarness } from 'wrangler';
+import { SETUP_CODE } from './server.ts';
+
+/** Reads a field of an answer that must have it. */
+export function textAt(answer: unknown, ...path: readonly (string | number)[]): string {
+  const value = path.reduce<unknown>(
+    (at, step) => (at instanceof Object ? Reflect.get(at, step) : undefined),
+    answer,
+  );
+  if (typeof value !== 'string') {
+    throw new Error(`no text at ${path.join('.')} of ${JSON.stringify(answer)}`);
+  }
+  return value;
+}
+
+/** What an authenticator app shows now (RFC 6238). */
+function codeNow(secret: string): string {
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const bits = Array.from(secret.replace(/\W/g, ''), (letter) =>
+    letters.indexOf(letter).toString(2).padStart(5, '0'),
+  );
+  const bytes = bits.join('').match(/.{8}/g) ?? [];
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor((performance.timeOrigin + performance.now()) / 30_000)));
+  const key = Buffer.from(bytes.map((byte) => Number.parseInt(byte, 2)));
+  const mac = createHmac('sha1', key).update(step).digest();
+  const number = mac.readUInt32BE((mac.at(-1) ?? 0) % 16) % 2 ** 31;
+  return String(number % 1_000_000).padStart(6, '0');
+}
+
+export interface Owner {
+  readonly origin: string;
+  /** Reads as the owner does in a browser. */
+  readonly get: (path: string) => Promise<unknown>;
+  readonly post: (path: string, input: object) => Promise<unknown>;
+}
+
+/** A new studio, with its owner signed in by all that serious steps ask for. */
+export async function openStudio(server: TestHarness): Promise<Owner> {
+  const { origin } = (await server.listen()).url;
+  let presses = 0;
+  let cookie = '';
+  const read = async (response: Awaited<ReturnType<TestHarness['fetch']>>): Promise<unknown> => {
+    const answer: unknown = await response.json();
+    if (response.status !== 200) {
+      throw new Error(JSON.stringify(answer));
+    }
+    cookie = response.headers.get('Set-Cookie')?.split(';')[0] ?? cookie;
+    return answer;
+  };
+  const get = async (path: string) => read(await server.fetch(path, { headers: { cookie } }));
+  const post = async (path: string, input: object) => {
+    presses += 1;
+    const key = `press-number-${String(presses).padStart(5, '0')}`;
+    const headers = { cookie, Origin: origin, 'Idempotency-Key': key };
+    const body = JSON.stringify(input);
+    return read(await server.fetch(path, { method: 'POST', headers, body }));
+  };
+  await post('/api/v1/set-up', {
+    code: SETUP_CODE,
+    owner: { given_name: 'Ana', family_name: 'Diaz', email: 'ana@example.com' },
+    company_name: 'Harbour Yoga',
+    studio_name: null,
+    studio_style: 'classes',
+    language: 'en',
+    time_zone: 'America/New_York',
+    currency: 'USD',
+  });
+  const app = await post('/api/v1/auth/authenticator/start', {});
+  await post('/api/v1/auth/authenticator/confirm', { code: codeNow(textAt(app, 'secret')) });
+  return { origin, get, post };
+}

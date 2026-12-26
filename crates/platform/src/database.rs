@@ -7,13 +7,13 @@ use openmind_ports::database::{
 use worker::{SqlCursor, SqlStorage, SqlStorageValue, State, Storage};
 
 #[derive(Debug)]
-pub struct DurableDatabase {
-    storage: Storage,
-    statements: Statements,
-}
+pub struct DurableDatabase(Statements);
 
 #[derive(Debug)]
-pub struct Statements(SqlStorage);
+pub struct Statements {
+    storage: Storage,
+    sql: SqlStorage,
+}
 
 fn fault(error: &worker::Error) -> DbFault {
     ConstraintName::read(&error.to_string()).map_or(DbFault::Unavailable, DbFault::Constraint)
@@ -28,23 +28,23 @@ enum Keep {
 impl DurableDatabase {
     pub fn of(state: &State) -> Self {
         let storage = state.storage();
-        let statements = Statements(storage.sql());
-        Self {
-            storage,
-            statements,
-        }
+        let sql = storage.sql();
+        Self(Statements { storage, sql })
     }
+}
 
+impl Statements {
     /// The platform undoes a transaction whose closure answers an error. So the real answer is
-    /// kept beside it, and the error is only the signal to undo.
+    /// kept beside it, and the error is only the signal to undo. Inside another one, it undoes no
+    /// more than its own part.
     fn within<T, E: From<DbFault>>(
         &self,
-        work: impl FnOnce(&Statements) -> Result<T, E>,
+        work: impl FnOnce(&Self) -> Result<T, E>,
         keep: Keep,
     ) -> Result<T, E> {
         let mut answer = None;
         let closed = self.storage.transaction_sync(|| {
-            let result = work(&self.statements);
+            let result = work(self);
             let commit = keep == Keep::Changes && result.is_ok();
             answer = Some(result);
             if commit {
@@ -67,14 +67,14 @@ impl Database for DurableDatabase {
         &self,
         work: impl FnOnce(&Self::Tx) -> Result<T, E>,
     ) -> Result<T, E> {
-        self.within(work, Keep::Changes)
+        self.0.within(work, Keep::Changes)
     }
 
     fn look<T, E: From<DbFault>>(
         &self,
         work: impl FnOnce(&Self::Tx) -> Result<T, E>,
     ) -> Result<T, E> {
-        self.within(work, Keep::Nothing)
+        self.0.within(work, Keep::Nothing)
     }
 }
 
@@ -82,7 +82,7 @@ impl Statements {
     fn start(&self, sql: &'static str, values: &[SqlValue]) -> Result<SqlCursor, DbFault> {
         check_values(values)?;
         let values: Vec<SqlStorageValue> = values.iter().map(bound).collect();
-        self.0.exec(sql, values).map_err(|error| fault(&error))
+        self.sql.exec(sql, values).map_err(|error| fault(&error))
     }
 }
 
@@ -125,6 +125,10 @@ impl Sql for Statements {
 
     fn script(&self, sql: &'static str) -> Result<(), DbFault> {
         self.start(sql, &[]).map(drop)
+    }
+
+    fn aside<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self) -> Result<T, E>) -> Result<T, E> {
+        self.within(work, Keep::Nothing)
     }
 }
 

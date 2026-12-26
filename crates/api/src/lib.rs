@@ -8,6 +8,7 @@ mod settings;
 
 use openmind_app::marketing::links::FOLDER;
 use openmind_contract::problem::ProblemCode;
+use openmind_core::keys::token_hash;
 use worker::{Context, Env, Method, Request, Response, Result, event};
 
 /// The name of a company's one object.
@@ -16,6 +17,10 @@ const COMPANY: &str = "company";
 #[event(fetch)]
 async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
     let path = request.path();
+    let origin = request.url()?.origin().ascii_serialization();
+    if let Some(about) = routes::about_us(&path, &origin) {
+        return about;
+    }
     if !is_ours(&path) {
         return routes::problem(ProblemCode::NotFound);
     }
@@ -25,10 +30,8 @@ async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
     if length.is_some_and(|length| length > routes::longest_body(&path)) {
         return routes::problem(ProblemCode::TooLarge);
     }
-    if let Some(limit) = limit_for(&path)
-        && !within_limit(&request, &env, limit).await?
-    {
-        return routes::problem(ProblemCode::TooManyRequests);
+    if let Some(refusal) = stopped(&request, &env, &origin).await? {
+        return Ok(refusal);
     }
     if path == "/api/v1/auth/outside/return" && request.method() == Method::Post {
         return routes::come_back(request).await;
@@ -41,12 +44,38 @@ async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
 
 /// The rest is the web app, which the platform serves by itself.
 fn is_ours(path: &str) -> bool {
-    path.starts_with("/api/") || path == "/mcp" || path.starts_with(FOLDER)
+    path == "/mcp"
+        || ["/api/", "/oauth/", FOLDER]
+            .iter()
+            .any(|start| path.starts_with(start))
 }
 
-/// The limit for what anyone may ask without signing in.
-fn limit_for(path: &str) -> Option<&'static str> {
-    if path.starts_with("/api/v1/auth/") || path == "/api/v1/set-up" {
+/// What is stopped here, before the one object has any work: whoever guesses codes or floods the
+/// counts from one network, and a program that calls too often or without a token.
+async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Response>> {
+    let path = request.path();
+    let token = request.headers().get("Authorization")?;
+    if path == "/mcp" && request.method() == Method::Post && token.is_none() {
+        return routes::sign_in_first(origin, false).map(Some);
+    }
+    let within = if let Some(limit) = limit_for(&request.method(), &path) {
+        let network = request.headers().get("CF-Connecting-IP")?;
+        within(env, limit, network.unwrap_or_default()).await?
+    } else if let Some(token) = token {
+        within(env, "PROGRAM_LIMIT", token_hash(&token)).await?
+    } else {
+        true
+    };
+    if within {
+        Ok(None)
+    } else {
+        routes::problem(ProblemCode::TooManyRequests).map(Some)
+    }
+}
+
+/// The limit of one network, for what anyone may ask without signing in.
+fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
+    if guesses(path, method) {
         Some("SIGN_IN_LIMIT")
     } else if path.starts_with("/api/v1/public/") || path.starts_with(FOLDER) {
         Some("PUBLIC_LIMIT")
@@ -55,11 +84,17 @@ fn limit_for(path: &str) -> Option<&'static str> {
     }
 }
 
-/// Whoever guesses codes or floods the counts from one network is stopped here, before the one
-/// object has any work.
-async fn within_limit(request: &Request, env: &Env, limit: &str) -> Result<bool> {
-    let network = request.headers().get("CF-Connecting-IP")?;
-    let limit = env.rate_limiter(limit)?;
-    let outcome = limit.limit(network.unwrap_or_default()).await?;
-    Ok(outcome.success)
+/// Reading a list of the account page gives nothing to guess, and the page does it often. Reading
+/// what a program asks makes us call its site.
+fn guesses(path: &str, method: &Method) -> bool {
+    let is_try = *method == Method::Post;
+    path == "/api/v1/agents/asked"
+        || is_try
+            && (path.starts_with("/api/v1/auth/")
+                || path.starts_with("/oauth/")
+                || path == "/api/v1/set-up")
+}
+
+async fn within(env: &Env, limit: &str, whose: String) -> Result<bool> {
+    Ok(env.rate_limiter(limit)?.limit(whose).await?.success)
 }

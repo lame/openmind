@@ -5,6 +5,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::instance::Brand;
 
+/// What the company says about itself, for whoever may change it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CompanyInfo {
+    pub name: String,
+    pub default_language: String,
+    pub brand: Brand,
+    /// To send with the next change.
+    pub version: u32,
+}
+
 /// The company's name, language and look, all replaced at once.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

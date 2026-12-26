@@ -1,0 +1,46 @@
+import { both } from '../both.ts';
+
+export const setUp = both(
+  {
+    title: 'Set up your studio',
+    intro: 'A few facts to begin with. All of them can be changed later.',
+    toSetUp: 'Set it up now',
+    code: 'Set-up code',
+    codeHint: 'The code you were shown at installation.',
+    company: 'Name of the business',
+    studio: 'Name of the first studio',
+    studioHint: 'Leave it empty if it has the same name.',
+    style: 'What do people book?',
+    styles: {
+      classes: 'Classes on a timetable',
+      private: 'Private sessions only',
+      both: 'Both',
+    },
+    you: 'You, the owner',
+    language: 'Language',
+    timeZone: 'Time zone',
+    currency: 'Currency',
+    submit: 'Start',
+  },
+  {
+    title: 'Configura tu estudio',
+    intro: 'Unos datos para empezar. Todo se puede cambiar después.',
+    toSetUp: 'Configurarlo ahora',
+    code: 'Código de configuración',
+    codeHint: 'El código que viste en la instalación.',
+    company: 'Nombre del negocio',
+    studio: 'Nombre del primer estudio',
+    studioHint: 'Déjalo vacío si se llama igual.',
+    style: '¿Qué reserva la gente?',
+    styles: {
+      classes: 'Clases con horario',
+      private: 'Solo sesiones privadas',
+      both: 'Las dos cosas',
+    },
+    you: 'Tú, la persona dueña',
+    language: 'Idioma',
+    timeZone: 'Zona horaria',
+    currency: 'Moneda',
+    submit: 'Empezar',
+  },
+);

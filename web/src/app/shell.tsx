@@ -1,0 +1,55 @@
+import { Link, Outlet, useNavigate } from '@tanstack/react-router';
+import { useRead } from '../api/hooks.ts';
+import { AskAgain } from '../features/sign-in/confirm.tsx';
+import { settingsFor } from '../features/settings/parts.ts';
+import { useMessages } from '../i18n/context.ts';
+import { can, useMe } from '../parts/me.ts';
+import { Branded } from './branded.tsx';
+import style from './shell.module.css';
+
+/** Leads to what someone proposed, while it waits for an answer. */
+function ToDecide() {
+  const messages = useMessages();
+  const { outcome } = useRead('/api/v1/change-sets');
+  const items = outcome?.type === 'ok' ? outcome.value.items : [];
+  const open = items.filter(({ state }) => state === 'open').length;
+  return open === 0 ? null : <Link to="/proposals">{messages.proposalsPage.link(open)}</Link>;
+}
+
+/** Where this person may go. */
+function Menu() {
+  const messages = useMessages();
+  const me = useMe();
+  return (
+    <>
+      {can(me, 'schedule.view') && <Link to="/calendar">{messages.schedulePage.title}</Link>}
+      {can(me, 'people.view') && <Link to="/clients">{messages.clientsPage.title}</Link>}
+      {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
+      {me != null && <ToDecide />}
+      {me === null && <Link to="/sign-in">{messages.signIn}</Link>}
+      {me != null && <Link to="/account">{messages.account}</Link>}
+    </>
+  );
+}
+
+/** What is around every screen. */
+export function Shell() {
+  const messages = useMessages();
+  const navigate = useNavigate();
+  const { outcome } = useRead('/api/instance');
+  return (
+    <Branded color={outcome?.type === 'ok' ? outcome.value.brand.color : undefined}>
+      <AskAgain toAccount={() => void navigate({ to: '/account' })}>
+        {outcome?.type === 'ok' && (
+          <nav className={style['bar']} aria-label={messages.menu}>
+            <Link to="/" className={style['home']}>
+              {outcome.value.name}
+            </Link>
+            <Menu />
+          </nav>
+        )}
+        <Outlet />
+      </AskAgain>
+    </Branded>
+  );
+}

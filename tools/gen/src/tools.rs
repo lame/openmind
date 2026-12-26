@@ -1,4 +1,4 @@
-//! The same actions as tools for agents. One that only a person may do is left out.
+//! The same actions for agents. One that only a person may do is left out.
 
 use openmind_app::action::{Command, Facts, Query, Risk};
 use openmind_app::actions::Visit;
