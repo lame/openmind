@@ -197,6 +197,13 @@ fn write(
             request,
             version,
         } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
+        Effect::TellOfSubstitute {
+            person,
+            substitution,
+            news,
+        } => {
+            telling::substitutes::letter(repos, person, (substitution, *news), outside.clock.now())
+        }
         Effect::SendReceipt { order, refund } => {
             telling::receipts::letter(repos, order, refund.as_ref(), outside.clock.now())
         }
@@ -223,6 +230,7 @@ fn is_news(effect: &Effect) -> bool {
         Effect::TellOfBookings(_)
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
+        | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
         | Effect::SendReceipt { .. } => true,
         Effect::SendSignInCode(_)
@@ -283,6 +291,7 @@ async fn act_outside(
         | Effect::TellOfBookings(_)
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
+        | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }

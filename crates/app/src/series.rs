@@ -24,6 +24,7 @@ use crate::plan::{
     Setting, check_free_for_class, check_standing, edits, example_plan, read_plan, setting, slot_on,
 };
 use crate::sessions::take_out;
+use crate::substitutes::follow;
 use crate::telling::of_session;
 
 /// How far ahead the sessions are made.
@@ -358,7 +359,8 @@ fn put(old: &SessionRow, new: SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> R
     }
     kept(repos.schedule().change_session(&row)?)?;
     waitlist::after_change(&row, repos, ask)?;
-    of_session(old, &row, repos, ask)
+    of_session(old, &row, repos, ask)?;
+    follow(&row, repos, ask)
 }
 
 impl Command for ChangeSeries {

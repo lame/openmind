@@ -491,6 +491,36 @@
         ],
         "type": "object"
       },
+      "AnswerSubstitute": {
+        "additionalProperties": false,
+        "description": "Says yes or no for the person who asks. The first yes counts.",
+        "properties": {
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "substitution_id": {
+            "pattern": "^sub_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "description": "As it was read, so nobody says yes to a time they did not see.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "yes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "studio_id",
+          "substitution_id",
+          "yes",
+          "version"
+        ],
+        "type": "object"
+      },
       "Answers": {
         "additionalProperties": {
           "$ref": "#/components/schemas/Answer"
@@ -1012,6 +1042,31 @@
         "required": [
           "post_id",
           "version"
+        ],
+        "type": "object"
+      },
+      "AskForSubstitute": {
+        "additionalProperties": false,
+        "description": "Asks everyone who can give this class, and is free then, to take it over. Whoever was to give it\nstays in the schedule until someone does.",
+        "properties": {
+          "note": {
+            "default": "",
+            "description": "Everyone who is asked can read it.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "session_id"
         ],
         "type": "object"
       },
@@ -4766,6 +4821,26 @@
         ],
         "type": "object"
       },
+      "Colleague": {
+        "properties": {
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name"
+        ],
+        "type": "object"
+      },
       "CommentOnTask": {
         "additionalProperties": false,
         "properties": {
@@ -6474,6 +6549,36 @@
         "required": [
           "experiment_id",
           "winner_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "DecideSubstitute": {
+        "additionalProperties": false,
+        "description": "Agrees to whoever said yes, or goes on looking without them.",
+        "properties": {
+          "accept": {
+            "type": "boolean"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "substitution_id": {
+            "pattern": "^sub_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "description": "As it was read, so nobody agrees to another person than the one they saw.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "substitution_id",
+          "accept",
           "version"
         ],
         "type": "object"
@@ -15121,6 +15226,11 @@
             "type": "string"
           },
           {
+            "const": "someone_said_yes",
+            "description": "Someone else has said yes to this class already.",
+            "type": "string"
+          },
+          {
             "const": "ask_first",
             "description": "This time can only be asked for.",
             "type": "string"
@@ -18436,6 +18546,26 @@
           }
         ]
       },
+      "ServiceTeachers": {
+        "properties": {
+          "person_ids": {
+            "items": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "person_ids"
+        ],
+        "type": "object"
+      },
       "Services": {
         "properties": {
           "items": {
@@ -19008,6 +19138,29 @@
         ],
         "type": "object"
       },
+      "SetServiceTeachers": {
+        "additionalProperties": false,
+        "description": "Replaces the list. An empty one means every instructor.",
+        "properties": {
+          "person_ids": {
+            "items": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "person_ids"
+        ],
+        "type": "object"
+      },
       "SetSignInProvider": {
         "additionalProperties": false,
         "description": "Turns a service on, or changes our name and secret there.",
@@ -19026,6 +19179,29 @@
           "provider",
           "client_id",
           "secret"
+        ],
+        "type": "object"
+      },
+      "SetSubstituteRules": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "$ref": "#/components/schemas/SubstitutePolicy"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "rules",
+          "version"
         ],
         "type": "object"
       },
@@ -20416,6 +20592,25 @@
         ],
         "type": "object"
       },
+      "StopSubstitute": {
+        "additionalProperties": false,
+        "description": "Nobody is looked for any more. Whoever was to give the class gives it.",
+        "properties": {
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "substitution_id": {
+            "pattern": "^sub_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "substitution_id"
+        ],
+        "type": "object"
+      },
       "StudioCreated": {
         "properties": {
           "studio_id": {
@@ -20544,6 +20739,208 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/StudioInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SubstituteAnswered": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/SubstituteState",
+            "description": "`found`: it is theirs now. `waiting`: a manager has yet to agree."
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "SubstituteAsked": {
+        "properties": {
+          "asked": {
+            "description": "How many can give it and are free. With nobody, the managers hear of it at once.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "substitution_id": {
+            "pattern": "^sub_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "substitution_id",
+          "asked"
+        ],
+        "type": "object"
+      },
+      "SubstitutePolicy": {
+        "additionalProperties": false,
+        "description": "What a studio decides about it. Read from what is stored, so a field that is missing there has\nits usual value.",
+        "properties": {
+          "needs_approval": {
+            "default": false,
+            "description": "The first yes waits until a manager agrees.",
+            "type": "boolean"
+          },
+          "warn_hours": {
+            "default": 24,
+            "description": "How many hours before the start managers hear that nobody has said yes.",
+            "format": "uint16",
+            "maximum": 168,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SubstituteRules": {
+        "properties": {
+          "rules": {
+            "$ref": "#/components/schemas/SubstitutePolicy"
+          },
+          "version": {
+            "description": "To send with the next change. That of the studio.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rules",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SubstituteState": {
+        "oneOf": [
+          {
+            "const": "open",
+            "description": "Nobody has said yes yet.",
+            "type": "string"
+          },
+          {
+            "const": "waiting",
+            "description": "Someone said yes, and a manager has yet to agree.",
+            "type": "string"
+          },
+          {
+            "const": "found",
+            "description": "Someone else gives it.",
+            "type": "string"
+          },
+          {
+            "const": "over",
+            "description": "Nobody is looked for any more, or it was too late.",
+            "type": "string"
+          }
+        ]
+      },
+      "SubstitutionInfo": {
+        "properties": {
+          "can_answer": {
+            "description": "Whether the person who asks can say yes or no.",
+            "type": "boolean"
+          },
+          "can_decide": {
+            "description": "Whether they can agree to whoever said yes.",
+            "type": "boolean"
+          },
+          "can_stop": {
+            "type": "boolean"
+          },
+          "free": {
+            "description": "Those who can still say yes. Only for whoever may stop it.",
+            "items": {
+              "$ref": "#/components/schemas/Colleague"
+            },
+            "type": "array"
+          },
+          "instructor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Colleague"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who cannot give it. Missing when nobody was planned."
+          },
+          "note": {
+            "description": "An agent only sees that there is one.",
+            "type": "string"
+          },
+          "said_no": {
+            "description": "Those who said no, or whom a manager did not accept. Only for whoever may stop it.",
+            "items": {
+              "$ref": "#/components/schemas/Colleague"
+            },
+            "type": "array"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SubstituteState"
+          },
+          "substitution_id": {
+            "pattern": "^sub_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "taken_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Colleague"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who said yes, and waits for a manager."
+          },
+          "version": {
+            "description": "To send with an answer.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "substitution_id",
+          "session_id",
+          "service_id",
+          "when",
+          "note",
+          "state",
+          "free",
+          "said_no",
+          "can_answer",
+          "can_decide",
+          "can_stop",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Substitutions": {
+        "description": "The classes that still need someone, the next one first. Whoever runs neither the schedule nor\nthe desk sees only what is theirs to give or to take over.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SubstitutionInfo"
             },
             "type": "array"
           }
@@ -21045,6 +21442,21 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/TaxRateInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Teachers": {
+        "description": "Who can give what. A service that is not here can be given by every instructor.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceTeachers"
             },
             "type": "array"
           }
@@ -39675,6 +40087,93 @@
         "summary": "Add to the offer"
       }
     },
+    "/api/v1/services/teachers": {
+      "get": {
+        "description": "The people who can give each class, where someone wrote it down. A service that is missing can be given by every instructor.",
+        "operationId": "list_teachers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Teachers"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who can give what"
+      }
+    },
+    "/api/v1/services/teachers/set": {
+      "post": {
+        "description": "Replaces the list of those who can give a class. Only they are asked when it needs a substitute. An empty list means every instructor.",
+        "operationId": "set_service_teachers",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_ids": [
+                  "per_00000000010000000000000000"
+                ],
+                "service_id": "svc_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetServiceTeachers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say who can give a class"
+      }
+    },
     "/api/v1/sessions/cancel": {
       "post": {
         "description": "Cancels one time and gives its room and instructor back. Everyone who booked it gets the visit back. It stays in the schedule as cancelled.",
@@ -41100,6 +41599,375 @@
           }
         },
         "summary": "Open a studio"
+      }
+    },
+    "/api/v1/studios/substitute-rules": {
+      "get": {
+        "description": "Whether a manager has to agree to a substitute, and when managers hear that nobody was found.",
+        "operationId": "get_substitute_rules",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubstituteRules"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The rules for substitutes"
+      }
+    },
+    "/api/v1/studios/substitute-rules/set": {
+      "post": {
+        "description": "Sets whether a manager has to agree to a substitute, and how many hours before a class managers hear that nobody was found. They count for whoever is looked for from now on.",
+        "operationId": "set_substitute_rules",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "rules": {
+                  "needs_approval": false,
+                  "warn_hours": 24
+                },
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetSubstituteRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change the rules for substitutes"
+      }
+    },
+    "/api/v1/substitutes": {
+      "get": {
+        "description": "The classes of a studio for which someone else is looked for, the next one first. Instructors see their own, and those they could give.",
+        "operationId": "list_substitutions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Substitutions"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Classes that need a substitute"
+      }
+    },
+    "/api/v1/substitutes/answer": {
+      "post": {
+        "description": "Says yes or no to a class that needs a substitute, for the person who asks. The first yes takes it, or waits for a manager if the studio wants that.",
+        "operationId": "answer_substitute",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "studio_id": "stu_00000000010000000000000000",
+                "substitution_id": "sub_00000000010000000000000000",
+                "version": 1,
+                "yes": true
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AnswerSubstitute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubstituteAnswered"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say whether I can give a class"
+      }
+    },
+    "/api/v1/substitutes/ask": {
+      "post": {
+        "description": "Asks everyone who can give a class, and is free then, to take it over. Instructors can do it for their own classes. Whoever was planned stays in the schedule until someone says yes.",
+        "operationId": "ask_for_substitute",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "note": "",
+                "session_id": "ses_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AskForSubstitute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubstituteAsked"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Look for a substitute"
+      }
+    },
+    "/api/v1/substitutes/decide": {
+      "post": {
+        "description": "Gives a class to whoever said yes, and tells its clients. Or goes on looking without them.",
+        "operationId": "decide_substitute",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "accept": true,
+                "studio_id": "stu_00000000010000000000000000",
+                "substitution_id": "sub_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DecideSubstitute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Agree to a substitute"
+      }
+    },
+    "/api/v1/substitutes/stop": {
+      "post": {
+        "description": "Nobody is looked for any more, and whoever was planned gives the class. Instructors can do it for their own classes.",
+        "operationId": "stop_substitute",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "studio_id": "stu_00000000010000000000000000",
+                "substitution_id": "sub_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StopSubstitute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stop looking for a substitute"
       }
     },
     "/api/v1/tags": {

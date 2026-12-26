@@ -7,7 +7,7 @@ use openmind_contract::schedule::{
     CancelSession, ChangeSession, CreateSession, OpenSession, Plan, SessionCreated,
 };
 use openmind_core::access::{ApiScope, Need};
-use openmind_core::id::{Id, Service, Session, Studio};
+use openmind_core::id::{Id, Person, Service, Session, Studio};
 use openmind_core::schedule::{Changed, SessionState, Slot};
 use openmind_ports::repos::schedule::{SessionRow, Staging};
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -21,6 +21,7 @@ use crate::places::kept;
 use crate::plan::{
     Planned, Setting, check_free_for_class, edits, example_plan, read_plan, setting, slot_on,
 };
+use crate::substitutes::follow;
 use crate::telling::of_session;
 
 pub const LONGEST_REASON: usize = 300;
@@ -195,6 +196,7 @@ impl Command for ChangeSession {
         // There may be more places now.
         waitlist::after_change(&row, repos, ask)?;
         of_session(&was, &row, repos, ask)?;
+        follow(&row, repos, ask)?;
         note(&DomainEvent::SessionChanged { session: row.id }, repos, ask)
     }
 }
@@ -240,6 +242,29 @@ impl Command for OpenSession {
     }
 }
 
+/// Puts someone else in front of it, and leaves the rest as it is.
+pub fn give_to(
+    was: &SessionRow,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let staging = Staging {
+        instructor: Some(person.clone()),
+        ..was.staging.clone()
+    };
+    let row = SessionRow {
+        changed: changed(was, &was.slot, &staging),
+        staging,
+        ..was.clone()
+    };
+    check_free_for_class(&row, Some(was), repos, ask.now)?;
+    kept(repos.schedule().change_session(&row)?)?;
+    of_session(was, &row, repos, ask)?;
+    note(&DomainEvent::SessionChanged { session: row.id }, repos, ask)?;
+    Ok(())
+}
+
 /// Cancels it, with everything that was booked.
 pub fn call_off(row: SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
     let row = SessionRow {
@@ -248,6 +273,7 @@ pub fn call_off(row: SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Don
     };
     kept(repos.schedule().change_session(&row)?)?;
     session_cancelled(&row, repos, ask)?;
+    follow(&row, repos, ask)?;
     note(
         &DomainEvent::SessionCancelled { session: row.id },
         repos,

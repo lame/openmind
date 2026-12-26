@@ -112,6 +112,8 @@ pub enum ProblemCode {
     /// Someone else took that time, or it is not free. `closest` has up to three that are, with a
     /// space between them.
     TimeTaken,
+    /// Someone else has said yes to this class already.
+    SomeoneSaidYes,
     /// This time can only be asked for.
     AskFirst,
     /// It is cancelled or over.
@@ -190,6 +192,7 @@ impl ProblemCode {
             Self::KeyUsedBefore
             | Self::ChangedMeanwhile
             | Self::TimeTaken
+            | Self::SomeoneSaidYes
             | Self::AskFirst
             | Self::AlreadySetUp
             | Self::ShownOnce

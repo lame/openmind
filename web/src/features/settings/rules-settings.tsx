@@ -7,6 +7,7 @@ import { SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { readSpan, SpanField, useSpanText } from '../../parts/span-field.tsx';
+import { SubstituteRules } from './substitute-rules.tsx';
 import { Item, List, Note, Row, Section } from '../../ui/page.tsx';
 
 type Rules = Schemas['RuleSet'];
@@ -85,6 +86,7 @@ function RulesOf({ studio: { studio_id, name } }: { studio: Schemas['StudioInfo'
           </>
         )}
       </Shown>
+      <SubstituteRules studioId={studio_id} name={name} />
     </Section>
   );
 }

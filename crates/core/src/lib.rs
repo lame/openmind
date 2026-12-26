@@ -56,6 +56,7 @@ pub mod slug;
 pub mod social;
 pub mod split;
 pub mod studio;
+pub mod substitute;
 pub mod tax;
 pub mod telling;
 pub mod time_card;

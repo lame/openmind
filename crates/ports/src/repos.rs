@@ -17,7 +17,7 @@ use openmind_core::id::{
     Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Discount,
     Experiment, Id, Idea, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person,
     PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site, SiteSession,
-    SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
+    SocialFeed, SocialPost, StandingTime, Studio, Substitution, Tag, Task,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -25,6 +25,7 @@ use openmind_core::posting::PostState;
 use openmind_core::sign_in::Proof;
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
+use openmind_core::substitute::SubstituteState;
 use openmind_core::time_card::WeekState;
 use openmind_core::variable::Variable;
 use openmind_core::zone::Zone;
@@ -84,6 +85,7 @@ pub mod sign_in;
 pub mod site_sessions;
 pub mod sites;
 pub mod standing;
+pub mod substitutes;
 pub mod tags;
 pub mod team;
 pub mod time_cards;
@@ -138,6 +140,7 @@ use sign_in::SignInRepo;
 use site_sessions::SiteSessionRepo;
 use sites::SiteRepo;
 use standing::StandingRepo;
+use substitutes::SubstituteRepo;
 use tags::TagRepo;
 use team::TeamRepo;
 use time_cards::TimeCardRepo;
@@ -173,6 +176,7 @@ pub trait Repos {
     fn forms(&self) -> &dyn FormRepo;
     fn standing(&self) -> &dyn StandingRepo;
     fn requests(&self) -> &dyn RequestRepo;
+    fn substitutes(&self) -> &dyn SubstituteRepo;
     fn board(&self) -> &dyn BoardRepo;
     fn time_cards(&self) -> &dyn TimeCardRepo;
     fn bookings(&self) -> &dyn BookingRepo;
@@ -505,6 +509,11 @@ pub enum DomainEvent {
         standing: Id<StandingTime>,
         day: Date,
     },
+    /// Someone is looked for, was found, or is not looked for any more.
+    SubstituteMoved {
+        substitution: Id<Substitution>,
+        to: SubstituteState,
+    },
     RequestMoved {
         request: Id<AppointmentRequest>,
         to: RequestState,
@@ -690,6 +699,7 @@ impl DomainEvent {
             studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet;
             appointment_option option: AppointmentOptionChanged;
             appointment_request request: RequestMoved;
+            substitution substitution: SubstituteMoved;
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
             discount discount: DiscountChanged;
