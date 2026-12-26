@@ -17,6 +17,7 @@ use openmind_ports::repos::schedule::SessionRow;
 
 use crate::action::Stop;
 use crate::booking::Place;
+use crate::words::{Language, language};
 
 /// Where it takes place, for whoever goes there. The address of a client is never in an email.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +37,8 @@ pub(super) struct Visit {
     pub place: Place,
     pub starts_at: Timestamp,
     pub ends_at: Timestamp,
+    /// What they knew before, if the time is new.
+    pub was: Option<(Timestamp, Timestamp)>,
     /// "Slow yoga", or "Massage, 60 minutes".
     pub what: String,
     /// Only one whom the studio shows to clients.
@@ -50,10 +53,14 @@ pub(super) struct Visit {
     pub who: Option<String>,
 }
 
-pub(super) fn full_name(name: &PersonName) -> String {
-    format!("{} {}", name.given, name.family)
-        .trim_end()
-        .to_owned()
+/// Whoever signed up with a code by email may have given no name yet.
+pub(super) fn full_name(name: &PersonName, locale: &Locale) -> String {
+    let full = format!("{} {}", name.given, name.family);
+    match (full.trim(), language(locale)) {
+        ("", Language::English) => "Someone without a name yet".to_owned(),
+        ("", Language::Spanish) => "Alguien que aún no dio su nombre".to_owned(),
+        (full, _) => full.to_owned(),
+    }
 }
 
 /// The text in their language, or else in that of the studio, or else in any.
@@ -175,7 +182,8 @@ pub(super) fn visit(
     let who = if reader.person == &row.person {
         None
     } else {
-        repos.people().name(&row.person)?.as_ref().map(full_name)
+        let name = repos.people().name(&row.person)?;
+        name.map(|name| full_name(&name, reader.locale))
     };
     let used_up =
         row.state == BookingState::LateCancelled && repos.passes().used_by(&row.id)?.is_some();
@@ -185,6 +193,7 @@ pub(super) fn visit(
         edition: session.version,
         starts_at: session.slot.starts_at,
         ends_at: session.slot.ends_at,
+        was: None,
         what: what(&place, reader.locale, repos)?,
         with,
         place_kind,

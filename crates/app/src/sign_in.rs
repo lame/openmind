@@ -183,16 +183,6 @@ fn ways_changed(
         notice,
     };
     repos.events().add(&event, ask.actor, ask.now)?;
-    tell(person, notice, repos, ask)
-}
-
-/// Tells a person by email that something about how they sign in changed.
-pub(crate) fn tell(
-    person: &Id<Person>,
-    notice: Notice,
-    repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<(), Stop> {
     let effect = Effect::SendNotice {
         person: person.clone(),
         notice,
@@ -200,7 +190,7 @@ pub(crate) fn tell(
     send(effect, person, repos, ask)
 }
 
-/// The same to an address that is removed now.
+/// Tells the address that someone had until now that staff changed how they are reached.
 pub(crate) fn tell_at(
     address: &Email,
     (person, notice): (&Id<Person>, Notice),
@@ -210,7 +200,10 @@ pub(crate) fn tell_at(
     let plain = Secret::new(address.as_str().to_owned());
     let (root, about) = (&ask.secrets.root, person.as_str());
     let sealed = root.seal(Purpose::OldAddress, about, &plain, ask.random());
+    let mailbox = repos.people().mailbox(person)?;
+    let language = mailbox.and_then(|mailbox| mailbox.language);
     let effect = Effect::SendLastNotice {
+        language: language.map(|language| language.as_str().to_owned()),
         person: person.clone(),
         address: sealed.map_err(|_| DbFault::TooLarge)?,
         notice,

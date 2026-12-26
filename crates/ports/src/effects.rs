@@ -21,10 +21,12 @@ pub enum Effect {
         person: Id<Person>,
         notice: Notice,
     },
-    /// The same to an address that is no longer theirs, sealed.
+    /// The same to the address from before, sealed.
     SendLastNotice {
         person: Id<Person>,
         address: String,
+        /// Read when it was still theirs.
+        language: Option<String>,
         notice: Notice,
     },
     /// Deletes the bytes of a file that nothing shows any more.
@@ -47,13 +49,15 @@ pub enum Effect {
     RemindOfVisit {
         booking: Id<Booking>,
         starts_at: Timestamp,
+        /// When they wanted it. If they want another time by now, that is another reminder.
+        at: Timestamp,
     },
     /// Tells someone what became of a request for a private session, if it is still so.
     TellOfRequest {
         person: Id<Person>,
         request: Id<AppointmentRequest>,
-        /// Each step of a request has its own.
-        version: u32,
+        /// Of the answer. Empty for a request that waits for one, however it changed since then.
+        version: Option<u32>,
     },
 }
 
@@ -69,6 +73,8 @@ pub enum Notice {
     EmailAdded,
     /// By staff too.
     EmailRemoved,
+    /// Staff chose another one for all that is sent.
+    MainEmailChanged,
 }
 
 impl Effect {

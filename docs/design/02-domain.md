@@ -314,11 +314,11 @@ One rule type serves tags kept by a rule, campaign audiences and report filters.
 
 Built so far (`core::telling`, `app::telling`), for bookings only:
 
-- Whatever changes a booking notes the news in `booking_news`, in the same transaction. A minute later one email tells a person all of it, so a course is one email, and so is a series that is cancelled. What is no longer true by then is left out.
+- Whatever changes a booking notes the news in `booking_news`, in the same transaction. A minute later one email tells a person all of it, so a course is one email, and so is a series that is cancelled. What is no longer true by then is left out. In the last minutes before a session its news goes out at once.
 - **Clients** hear that they are booked, got a place from the waitlist or are offered one, that the time, room or instructor changed, and that it was cancelled, by whomever. The email has the place with a map, until when they can cancel for free, and a calendar file. Joining the waitlist is no news, and neither are the weeks that a standing time adds by itself.
-- **Instructors** hear of the private sessions that others book, move or cancel in their calendar, and of requests that they can answer. Clients hear of the answer.
+- **Instructors** hear of the private sessions that others book, move or cancel in their calendar, and of requests that they can answer, if they still work there. A request that is changed over and over is one email an hour. Clients hear of the answer.
 - For someone without an address, such as a child, whoever may book for them gets the email.
-- **Reminders** come 24 hours before. A studio can choose another time or none (`remind_hours`), and so can each person (`set_my_reminders`). An hourly job plans those that are near. Whoever booked less than three hours before that time gets none.
+- **Reminders** come 24 hours before. A studio can choose another time or none (`remind_hours`), and so can each person (`set_my_reminders`). An hourly job plans those that are near. Whoever booked, or was told of something new about the visit, less than three hours before that time gets none.
 - Only a live merchant writes to anyone, so what was booked before the studio went live is not confirmed, but it is reminded of. A paused one tells nothing, and what was missed for a day is not told later.
 - No email holds the address of a client, what they answered in a form, what they wrote with a request, or the reason that staff noted for a cancelled session.
 - Not yet: links to one's own account (they come with the screens), and telling a client on which day a standing time could not be booked.

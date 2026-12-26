@@ -10,6 +10,8 @@ use crate::booking::{BookingEvent, BookingState};
 
 /// So long everything is gathered: a course is one email, not one for each of its sessions.
 pub const GATHERED_FOR: SignedDuration = SignedDuration::from_secs(60);
+/// So shortly before a session its news goes out at once.
+const NO_TIME: SignedDuration = SignedDuration::from_mins(10);
 /// News that is older helps no one.
 pub const HELPS_FOR: SignedDuration = SignedDuration::from_hours(24);
 /// Whoever booked so shortly before a reminder has just been told all of it.
@@ -83,18 +85,36 @@ impl BookingNews {
         }
     }
 
-    /// Whether it still helps to say so.
-    pub fn is_true(self, booking: BookingState, starts_at: Timestamp, now: Timestamp) -> bool {
-        let fits = match self {
-            Self::Booked | Self::PlaceGiven | Self::Moved => booking == BookingState::Booked,
-            Self::PlaceOffered => booking == BookingState::Offered,
-            Self::Cancelled => matches!(
-                booking,
-                BookingState::Cancelled | BookingState::LateCancelled
-            ),
-            Self::CalledOff => booking == BookingState::Cancelled,
-        };
-        fits && now < starts_at
+    /// Whether it still helps to say so. Whoever is on the way wants to know that it is cancelled.
+    pub fn is_true(
+        self,
+        booking: BookingState,
+        (starts_at, ends_at): (Timestamp, Timestamp),
+        now: Timestamp,
+    ) -> bool {
+        match self {
+            Self::Booked | Self::PlaceGiven | Self::Moved => {
+                booking == BookingState::Booked && now < starts_at
+            }
+            Self::PlaceOffered => booking == BookingState::Offered && now < starts_at,
+            Self::Cancelled => {
+                let is_over = matches!(
+                    booking,
+                    BookingState::Cancelled | BookingState::LateCancelled
+                );
+                is_over && now < ends_at
+            }
+            Self::CalledOff => booking == BookingState::Cancelled && now < ends_at,
+        }
+    }
+}
+
+/// When to tell news about a session that begins then. Soon before it there is no time to gather.
+pub fn tell_at(now: Timestamp, starts_at: Timestamp) -> Timestamp {
+    let later = now.checked_add(GATHERED_FOR).unwrap_or(now);
+    match later.checked_add(NO_TIME) {
+        Ok(soon) if soon < starts_at => later,
+        Ok(_) | Err(_) => now,
     }
 }
 
@@ -127,11 +147,15 @@ mod tests {
     #[test]
     fn what_is_no_longer_so_is_not_told() {
         let (now, soon) = (at("2027-01-05T14:00:00Z"), at("2027-01-05T15:00:00Z"));
-        assert!(BookingNews::Booked.is_true(BookingState::Booked, soon, now));
-        assert!(!BookingNews::Booked.is_true(BookingState::Cancelled, soon, now));
-        assert!(!BookingNews::PlaceOffered.is_true(BookingState::Booked, soon, now));
-        assert!(!BookingNews::Booked.is_true(BookingState::Booked, soon, soon));
-        assert!(BookingNews::Cancelled.is_true(BookingState::LateCancelled, soon, now));
+        let when = (soon, at("2027-01-05T16:00:00Z"));
+        assert!(BookingNews::Booked.is_true(BookingState::Booked, when, now));
+        assert!(!BookingNews::Booked.is_true(BookingState::Cancelled, when, now));
+        assert!(!BookingNews::PlaceOffered.is_true(BookingState::Booked, when, now));
+        assert!(!BookingNews::Booked.is_true(BookingState::Booked, when, soon));
+        assert!(BookingNews::Cancelled.is_true(BookingState::LateCancelled, when, soon));
+        assert!(!BookingNews::CalledOff.is_true(BookingState::Cancelled, when, when.1));
+        assert_eq!(tell_at(now, soon), at("2027-01-05T14:01:00Z"));
+        assert_eq!(tell_at(now, at("2027-01-05T14:05:00Z")), now);
     }
 
     #[test]

@@ -38,12 +38,13 @@ impl Header<'_> {
 
     /// The whole email, with a greeting and who it is from.
     pub(super) fn letter(&self, subject: String, parts: &[String]) -> Letter {
-        let hello = self.say("Hi", "Hola");
+        // Whoever signed up with a code by email may have given no name yet.
+        let hello = format!("{} {}", self.say("Hi", "Hola"), self.given_name);
         Letter {
             subject,
             text: format!(
-                "{hello} {},\n\n{}\n\n{}\n",
-                self.given_name,
+                "{},\n\n{}\n\n{}\n",
+                hello.trim_end(),
                 parts.join("\n\n"),
                 self.company
             ),
@@ -98,10 +99,14 @@ fn is_on(about: About) -> bool {
 }
 
 /// "Friday, January 8, 6:00 PM to 7:00 PM".
-fn when(visit: &Visit, header: &Header<'_>) -> String {
+fn when(
+    visit: &Visit,
+    (starts_at, ends_at): (Timestamp, Timestamp),
+    header: &Header<'_>,
+) -> String {
     let (zone, locale) = (&visit.place.studio.time_zone, header.locale);
-    let on = day(visit.place.session.slot.day, locale);
-    let [from, until] = [visit.starts_at, visit.ends_at].map(|at| time(zone.time(at), locale));
+    let on = day(zone.day(starts_at), locale);
+    let [from, until] = [starts_at, ends_at].map(|at| time(zone.time(at), locale));
     let line = match language(locale) {
         Language::English => format!("{on}, {from} to {until}"),
         Language::Spanish => format!("{on}, de {from} a {until}"),
@@ -159,7 +164,11 @@ fn facts((audience, about, visit): &Told, header: &Header<'_>) -> Vec<String> {
             Audience::Instructor => who.clone(),
         });
     }
-    lines.push(when(visit, header));
+    lines.push(when(visit, (visit.starts_at, visit.ends_at), header));
+    if let Some(was) = visit.was {
+        let was = when(visit, was, header);
+        lines.push(format!("{} {was}", header.say("Before:", "Antes:")));
+    }
     if !is_on(*about) {
         return lines;
     }

@@ -40,9 +40,17 @@ pub fn plan_reminders(most: u32, repos: &dyn Repos, ask: &Ask<'_>) -> Result<boo
         let effect = NewEffect {
             id: ask.new_id()?,
             // Another time is another reminder.
-            once_key: format!("remind_of_visit:{booking}:{}", starts_at.as_millisecond()),
+            once_key: format!(
+                "remind_of_visit:{booking}:{}:{}",
+                starts_at.as_millisecond(),
+                at.as_millisecond()
+            ),
             lane: format!("person:{}", visit.person),
-            effect: Effect::RemindOfVisit { booking, starts_at },
+            effect: Effect::RemindOfVisit {
+                booking,
+                starts_at,
+                at,
+            },
             merchant: Some(visit.merchant),
             run_after: at,
             give_up_at: starts_at,

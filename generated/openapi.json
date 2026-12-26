@@ -11446,6 +11446,7 @@
             "type": "integer"
           },
           "remind_hours": {
+            "default": 24,
             "description": "How many hours before the start clients are reminded by email, unless they chose for\nthemselves. 0 is never.",
             "format": "uint16",
             "maximum": 65535,
@@ -11477,8 +11478,7 @@
           "offer_minutes",
           "quiet_minutes",
           "extra_days",
-          "without_pass",
-          "remind_hours"
+          "without_pass"
         ],
         "type": "object"
       },

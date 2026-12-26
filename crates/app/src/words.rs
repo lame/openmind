@@ -50,6 +50,18 @@ pub fn sign_in_code(locale: &Locale, company: &str, code: &str) -> Letter {
     }
 }
 
+/// The person cannot undo it themselves, so they have to ask the studio.
+fn is_by_staff(notice: Notice) -> bool {
+    match notice {
+        Notice::EmailAdded | Notice::EmailRemoved | Notice::MainEmailChanged => true,
+        Notice::PasswordChanged
+        | Notice::SecondFactorAdded
+        | Notice::SecondFactorRemoved
+        | Notice::PasskeyAdded
+        | Notice::PasskeyRemoved => false,
+    }
+}
+
 /// Tells a person that how they sign in was changed, in case it was someone else.
 pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
     match language(locale) {
@@ -60,15 +72,25 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
                 Notice::SecondFactorRemoved => "Your authenticator app was removed",
                 Notice::PasskeyAdded => "A passkey was added",
                 Notice::PasskeyRemoved => "A passkey was removed",
-                Notice::EmailAdded => "Another email address was added for you",
-                Notice::EmailRemoved => "This email address was removed from your account",
+                Notice::EmailAdded => "The studio added another email address for you",
+                Notice::EmailRemoved => "The studio removed this email address from your account",
+                Notice::MainEmailChanged => {
+                    "The studio now writes to another email address of yours"
+                }
             };
             Letter {
                 subject: format!("{what} at {company}"),
-                text: format!(
-                    "{what} at {company}.\n\nIf that was you, there is nothing to do. If it was \
+                text: if is_by_staff(notice) {
+                    format!(
+                        "{what} at {company}.\n\nIf you asked for it, there is nothing to do. If \
+                         you did not, tell the studio, and ask them to put it right.\n"
+                    )
+                } else {
+                    format!(
+                        "{what} at {company}.\n\nIf that was you, there is nothing to do. If it was \
                      not, sign in with a code by email, set a new password and tell the studio.\n"
-                ),
+                    )
+                },
             }
         }
         Language::Spanish => {
@@ -78,15 +100,25 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
                 Notice::SecondFactorRemoved => "Se quitó tu aplicación de autenticación",
                 Notice::PasskeyAdded => "Se añadió una llave de acceso",
                 Notice::PasskeyRemoved => "Se quitó una llave de acceso",
-                Notice::EmailAdded => "Se añadió otra dirección de correo para ti",
-                Notice::EmailRemoved => "Se quitó esta dirección de correo de tu cuenta",
+                Notice::EmailAdded => "El estudio añadió otra dirección de correo para ti",
+                Notice::EmailRemoved => "El estudio quitó esta dirección de correo de tu cuenta",
+                Notice::MainEmailChanged => {
+                    "El estudio ahora te escribe a otra dirección de correo"
+                }
             };
             Letter {
                 subject: format!("{what} en {company}"),
-                text: format!(
-                    "{what} en {company}.\n\nSi fuiste tú, no tienes que hacer nada. Si no, entra \
+                text: if is_by_staff(notice) {
+                    format!(
+                        "{what} en {company}.\n\nSi lo pediste tú, no tienes que hacer nada. Si \
+                         no, avisa al estudio y pide que lo corrijan.\n"
+                    )
+                } else {
+                    format!(
+                        "{what} en {company}.\n\nSi fuiste tú, no tienes que hacer nada. Si no, entra \
                      con un código por correo, pon una contraseña nueva y avisa al estudio.\n"
-                ),
+                    )
+                },
             }
         }
     }

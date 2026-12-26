@@ -2,9 +2,8 @@
 //! there is an answer.
 
 use jiff::Timestamp;
-use openmind_contract::problem::ProblemCode;
 use openmind_core::appointment::request::RequestState;
-use openmind_core::id::{AppointmentRequest, Id, Person};
+use openmind_core::id::{AppointmentRequest, Id, Merchant, Person};
 use openmind_core::merchant::MerchantState;
 use openmind_core::sign_in::after;
 use openmind_core::telling::HELPS_FOR;
@@ -20,34 +19,63 @@ use super::sending::{Recipient, recipient};
 use super::visit::{copy_in, full_name, instructor_name};
 use crate::action::{Ask, Stop};
 
+/// Whoever still works in this studio, and can answer.
+fn can_answer(row: &RequestRow, repos: &dyn Repos) -> Result<Vec<Id<Person>>, DbFault> {
+    let here = repos.schedule().staff_of(&row.studio)?.into_iter();
+    let mut asked: Vec<_> = here.map(|one| one.person).collect();
+    if let Some(instructor) = &row.instructor {
+        asked.retain(|one| one == instructor);
+    } else {
+        let option = repos.appointments().option(&row.option)?;
+        let staff = option.map(|option| option.staff).unwrap_or_default();
+        asked.retain(|one| staff.iter().any(|gives_it| gives_it.person_id == *one));
+    }
+    Ok(asked)
+}
+
 /// The client hears of an answer, and whoever can give one hears of a question. Once it is agreed,
 /// both hear of the booking instead.
 fn listeners(row: &RequestRow, repos: &dyn Repos) -> Result<Vec<Id<Person>>, DbFault> {
     match row.state {
         RequestState::Offered | RequestState::Declined => Ok(vec![row.person.clone()]),
         RequestState::Agreed | RequestState::Withdrawn | RequestState::Expired => Ok(vec![]),
-        RequestState::New => {
-            if let Some(instructor) = &row.instructor {
-                return Ok(vec![instructor.clone()]);
-            }
-            let option = repos.appointments().option(&row.option)?;
-            let staff = option.map(|option| option.staff).unwrap_or_default();
-            Ok(staff.into_iter().map(|one| one.person_id).collect())
-        }
+        RequestState::New => can_answer(row, repos),
+    }
+}
+
+/// The merchant, if it is live.
+fn live_merchant(row: &RequestRow, repos: &dyn Repos) -> Result<Option<Id<Merchant>>, DbFault> {
+    let rules = repos.places().rules(&row.studio)?;
+    let mut merchants = repos.books().merchants()?.into_iter();
+    let merchant = rules.and_then(|rules| merchants.find(|one| one.id == rules.merchant));
+    let merchant = merchant.filter(|merchant| merchant.state == MerchantState::Live);
+    Ok(merchant.map(|merchant| merchant.id))
+}
+
+/// Which email it is. Someone who changes what they ask for over and over causes one an hour. Whoever
+/// answers sees the request as it is by then.
+fn once(row: &RequestRow, now: Timestamp) -> (String, Option<u32>) {
+    if row.state == RequestState::New {
+        let hour = now.as_second().div_euclid(3600);
+        (format!("new:{hour}"), None)
+    } else {
+        (row.version.to_string(), Some(row.version))
     }
 }
 
 pub(crate) fn of_request(row: &RequestRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    let rules = repos.places().rules(&row.studio)?;
-    let merchant = rules.ok_or(ProblemCode::NotFound)?.merchant;
+    let Some(merchant) = live_merchant(row, repos)? else {
+        return Ok(());
+    };
+    let (once, version) = once(row, ask.now);
     for person in listeners(row, repos)? {
         if ask.person().ok() == Some(&person) {
             continue;
         }
-        let (request, version) = (row.id.clone(), row.version);
+        let request = row.id.clone();
         let effect = NewEffect {
             id: ask.new_id()?,
-            once_key: format!("tell_of_request:{request}:{version}:{person}"),
+            once_key: format!("tell_of_request:{request}:{once}:{person}"),
             lane: format!("person:{person}"),
             effect: Effect::TellOfRequest {
                 person,
@@ -64,7 +92,7 @@ pub(crate) fn of_request(row: &RequestRow, repos: &dyn Repos, ask: &Ask<'_>) -> 
 }
 
 /// What an effect of this kind is about.
-pub(crate) type About<'a> = (&'a Id<AppointmentRequest>, u32);
+pub(crate) type About<'a> = (&'a Id<AppointmentRequest>, Option<u32>);
 
 /// The email. `None` if the request has moved on by now.
 pub(crate) fn letter(
@@ -74,7 +102,12 @@ pub(crate) fn letter(
     now: Timestamp,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
     let row = repos.requests().request(request)?;
-    let row = row.filter(|row| row.version == version && now < row.expires_at || is_no(row));
+    let row = row.filter(|row| is_still(row, version) && (now < row.expires_at || is_no(row)));
+    let row = match row {
+        // They may have left since then.
+        Some(row) if listeners(&row, repos)?.contains(person) => Some(row),
+        Some(_) | None => None,
+    };
     let (Some(row), Some(recipient)) = (row, recipient(person, repos)?) else {
         return Ok(None);
     };
@@ -86,6 +119,14 @@ pub(crate) fn letter(
         let letter = recipient.header(now).letter(subject, &parts);
         recipient.message(letter, None)
     }))
+}
+
+/// The same answer, or still none.
+fn is_still(row: &RequestRow, version: Option<u32>) -> bool {
+    match version {
+        Some(version) => row.version == version,
+        None => row.state == RequestState::New,
+    }
 }
 
 /// A no stays true after the day by which it had to be answered.
@@ -111,14 +152,7 @@ fn facts(row: &RequestRow, to: &Recipient, repos: &dyn Repos) -> Result<Option<F
     let mut studios = repos.places().studios()?.into_iter();
     let studio = studios.find(|studio| studio.id == row.studio);
     let option = repos.appointments().option(&row.option)?;
-    let rules = repos.places().rules(&row.studio)?;
-    let mut merchants = repos.books().merchants()?.into_iter();
-    let is_live = merchants.any(|merchant| {
-        merchant.state == MerchantState::Live
-            && rules
-                .as_ref()
-                .is_some_and(|rules| rules.merchant == merchant.id)
-    });
+    let is_live = live_merchant(row, repos)?.is_some();
     let client = repos.people().name(&row.person)?;
     let (Some(studio), Some(option), Some(client), true) = (studio, option, client, is_live) else {
         return Ok(None);
@@ -142,7 +176,7 @@ fn facts(row: &RequestRow, to: &Recipient, repos: &dyn Repos) -> Result<Option<F
     };
     Ok(Some(Facts {
         what: names.join(", "),
-        client: full_name(&client),
+        client: full_name(&client, &to.locale),
         times: times.into_iter().map(say).collect(),
         with,
         until: say(row.expires_at),

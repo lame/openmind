@@ -106,46 +106,83 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
         let given_up = clips::give_up((outside.store, outside.files), file).await?;
         return Ok(result(given_up, outside.clock.now(), claimed.attempt));
     }
+    if is_news(&claimed.effect) && claimed.give_up_at <= outside.clock.now() {
+        return Ok(EffectResult::Dropped);
+    }
+    if let Effect::ForgetVisitors(experiment) = &claimed.effect {
+        outside.store.change(&mut |repos| {
+            repos.experiments().forget_units(experiment)?;
+            Ok(Ending::Keep)
+        })?;
+        return Ok(EffectResult::Done);
+    }
     let mut message = None;
-    // What it came to when there is nothing to send.
-    let mut without = EffectResult::Dropped;
     outside.store.change(&mut |repos| {
-        message = match &claimed.effect {
-            Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge)?,
-            Effect::SendNotice { person, notice } => notice_to(repos, person, *notice)?,
-            Effect::SendLastNotice {
-                person,
-                address,
-                notice,
-            } => last_notice(repos, outside, (person, address), *notice)?,
-            Effect::TellOfBookings(person) => {
-                sending::news(repos, person, &claimed.id, outside.clock.now())?
-            }
-            Effect::RemindOfVisit { booking, starts_at } => {
-                sending::reminder(repos, booking, *starts_at, outside.clock.now())?
-            }
-            Effect::TellOfRequest {
-                person,
-                request,
-                version,
-            } => {
-                telling::requests::letter(repos, person, (request, *version), outside.clock.now())?
-            }
-            Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at)?,
-            Effect::DeleteFile { .. } | Effect::GiveUpClip(_) => None,
-            Effect::ForgetVisitors(experiment) => {
-                repos.experiments().forget_units(experiment)?;
-                without = EffectResult::Done;
-                None
-            }
-        };
+        message = write(repos, outside, claimed)?;
         Ok(Ending::Keep)
     })?;
     let Some(message) = message else {
-        return Ok(without);
+        return Ok(EffectResult::Dropped);
     };
     let written = outside.messages.send(&message).await;
     Ok(result(written, outside.clock.now(), claimed.attempt))
+}
+
+/// The message, from what is true now. `None` when there is nothing to say.
+fn write(
+    repos: &dyn Repos,
+    outside: Outside<'_>,
+    claimed: &ClaimedEffect,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    match &claimed.effect {
+        Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge),
+        Effect::SendNotice { person, notice } => notice_to(repos, person, *notice),
+        Effect::SendLastNotice {
+            person,
+            address,
+            language,
+            notice,
+        } => last_notice(
+            repos,
+            outside,
+            (person, address),
+            (language.as_deref(), *notice),
+        ),
+        Effect::TellOfBookings(person) => {
+            sending::news(repos, person, &claimed.id, outside.clock.now())
+        }
+        Effect::RemindOfVisit {
+            booking,
+            starts_at,
+            at,
+        } => {
+            let now = outside.clock.now();
+            sending::reminder(repos, booking, (*starts_at, *at), now)
+        }
+        Effect::TellOfRequest {
+            person,
+            request,
+            version,
+        } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
+        Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
+        Effect::DeleteFile { .. } | Effect::GiveUpClip(_) | Effect::ForgetVisitors(_) => Ok(None),
+    }
+}
+
+/// It waited so long, such as for a merchant that was paused, that it helps no one any more.
+fn is_news(effect: &Effect) -> bool {
+    match effect {
+        Effect::TellOfBookings(_) | Effect::RemindOfVisit { .. } | Effect::TellOfRequest { .. } => {
+            true
+        }
+        Effect::SendSignInCode(_)
+        | Effect::SendNotice { .. }
+        | Effect::SendLastNotice { .. }
+        | Effect::DeleteFile { .. }
+        | Effect::GiveUpClip(_)
+        | Effect::ForgetVisitors(_)
+        | Effect::RemindToPost { .. } => false,
+    }
 }
 
 /// All its parts, up to the first that stays.
@@ -198,12 +235,12 @@ fn notice_to(
     }))
 }
 
-/// To the address that was theirs. They may be the only one who knows that this is wrong.
+/// To the address that was theirs. Whoever reads it may be the only one who knows that this is wrong.
 fn last_notice(
     repos: &dyn Repos,
     outside: Outside<'_>,
     (person, sealed): (&Id<Person>, &str),
-    notice: Notice,
+    (language, notice): (Option<&str>, Notice),
 ) -> Result<Option<OutgoingMessage>, DbFault> {
     let Some(company) = repos.company().get()? else {
         return Ok(None);
@@ -215,8 +252,7 @@ fn last_notice(
         .root
         .open(Purpose::OldAddress, person.as_str(), sealed);
     let to: Option<Email> = opened.ok().and_then(|to| to.reveal().parse().ok());
-    let mailbox = repos.people().mailbox(person)?;
-    let language = mailbox.and_then(|mailbox| mailbox.language);
+    let language = language.and_then(|language| language.parse().ok());
     let language = language.unwrap_or(company.default_locale);
     let letter = words::notice(&language, &company.name, notice);
     Ok(Some(message(to.ok_or(fault)?, letter)))

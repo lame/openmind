@@ -91,6 +91,10 @@ pub(super) fn moment(at: jiff::Timestamp, zone: &Zone, locale: &Locale) -> Strin
     let (on, hour) = (day(zone.day(at), locale), time(zone.time(at), locale));
     match language(locale) {
         Language::English => format!("{on} at {hour}"),
+        // "A la una", and "a las dos".
+        Language::Spanish if hour.starts_with("1:") || hour.starts_with("01:") => {
+            format!("{on} a la {hour}")
+        }
         Language::Spanish => format!("{on} a las {hour}"),
     }
 }
@@ -118,6 +122,10 @@ mod tests {
         assert_eq!(times[0], ["12:05 AM", "12:05 a. m.", "00:05"]);
         assert_eq!(times[1], ["12:00 PM", "12:00 p. m.", "12:00"]);
         assert_eq!(times[2], ["6:30 PM", "6:30 p. m.", "18:30"]);
+        let zone = "America/New_York".parse().unwrap();
+        let one = "2027-01-08T18:00:00Z".parse().unwrap();
+        let said = moment(one, &zone, &spanish);
+        assert_eq!(said, "viernes 8 de enero a la 1:00 p. m.");
         assert_eq!(city(&"America/New_York".parse().unwrap()), "New York");
     }
 }

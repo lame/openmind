@@ -2,10 +2,12 @@
 
 use futures_util::FutureExt;
 use jiff::{SignedDuration, ToSpan};
-use openmind_contract::appointments::{MoveAppointment, MoveAppointmentForClient};
+use openmind_contract::appointments::{MoveAppointment, MoveAppointmentForClient, OptionStaff};
 use openmind_contract::bookings::{BookForClient, BookingMade, CancelForClient, WhenFull};
 use openmind_contract::instructors::SetInstructor;
-use openmind_contract::people::{AddContact, ContactAdded, ContactAddress, RemoveContact};
+use openmind_contract::people::{
+    AddContact, ContactAdded, ContactAddress, MakeMainContact, RemoveContact,
+};
 use openmind_contract::requests::{AnswerRequest, AppointmentRequested, RequestAnswer};
 use openmind_contract::telling::{GetMyReminders, Reminders, SetMyReminders};
 use openmind_core::access::OwnWork;
@@ -508,7 +510,7 @@ fn an_address_that_staff_add_or_remove_is_told_to_the_old_one() {
     assert!(
         told[0]
             .subject
-            .starts_with("Another email address was added")
+            .starts_with("The studio added another email address")
     );
     let remove = |contact_point_id| RemoveContact {
         person_id: id(EVE),
@@ -524,7 +526,7 @@ fn an_address_that_staff_add_or_remove_is_told_to_the_old_one() {
     assert!(
         told[0]
             .subject
-            .starts_with("This email address was removed")
+            .starts_with("The studio removed this email address")
     );
     assert!(desk.act(ANA, &remove(added.contact_point_id)).is_ok());
     let stored = "SELECT count(*) AS n FROM effects WHERE effect_json LIKE '%example.com%'";
@@ -571,4 +573,239 @@ fn a_standing_time_is_told_once_and_its_later_weeks_are_not() {
     mail_at(&private.desk.classes.office, "2027-01-19T15:00:00Z");
     assert!(private.desk.classes.office.studio.count(bookings) > booked);
     assert_eq!(told(&private.desk.classes.office), before);
+}
+
+#[test]
+fn mail_that_waits_for_a_paused_studio_holds_up_no_other_mail() {
+    let mut desk = desk();
+    desk.booked(EVE, "2027-01-08");
+    let pause = "UPDATE merchants SET state = 'paused'";
+    desk.classes.office.studio.script(pause);
+    let add = AddContact {
+        person_id: id(EVE),
+        address: ContactAddress::Email {
+            email: "new@example.com".to_owned(),
+        },
+    };
+    assert!(desk.act(ANA, &add).is_ok());
+    let told = desk.mail();
+    assert_eq!(told.len(), 1);
+    assert!(told[0].subject.starts_with("The studio added"));
+    // A day later the booking is old news.
+    let live = "UPDATE merchants SET state = 'live'";
+    desk.classes.office.studio.script(live);
+    desk.at("2027-01-06T14:10:00Z");
+    assert_eq!(desk.mail(), []);
+}
+
+#[test]
+fn nobody_takes_over_a_mailbox_in_silence() {
+    let mut desk = desk();
+    let add = AddContact {
+        person_id: id(EVE),
+        address: ContactAddress::Email {
+            email: "thief@example.com".to_owned(),
+        },
+    };
+    let added: ContactAdded = read(desk.act(ANA, &add));
+    let main = MakeMainContact {
+        person_id: id(EVE),
+        contact_point_id: added.contact_point_id,
+    };
+    assert!(desk.act(ANA, &main).is_ok());
+    let told = desk.mail();
+    assert_eq!(to(&told), ["eve@example.com", "eve@example.com"]);
+    assert!(
+        told[1]
+            .subject
+            .starts_with("The studio now writes to another")
+    );
+    assert!(told[1].text.contains("tell the studio"));
+    assert!(!told[1].text.contains("password"));
+}
+
+#[test]
+fn a_removed_address_is_written_to_in_its_own_language() {
+    let mut desk = desk();
+    desk.classes.office.studio.script(
+        "UPDATE people SET locale = 'es' WHERE person_id = 'per_00000000050000000000000000'",
+    );
+    let remove = RemoveContact {
+        person_id: id(EVE),
+        contact_point_id: id(EVE),
+    };
+    assert!(desk.act(ANA, &remove).is_ok());
+    assert!(desk.mail()[0].subject.starts_with("El estudio quitó"));
+}
+
+#[test]
+fn a_session_that_goes_to_a_colleague_is_cancelled_at_the_time_it_had() {
+    let mut private = private();
+    private.desk.classes.office.studio.script(
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
+         VALUES ('cnt_00000000030000000000000000', 'per_00000000030000000000000000', 'email', 'cy@example.com', 1)",
+    );
+    let mut plan = private.plan.clone();
+    plan.staff.push(OptionStaff {
+        person_id: id(CY),
+        own_product_id: None,
+    });
+    assert!(private.change(plan).is_ok());
+    let made: BookingMade = read(private.book(EVE, NINE));
+    private.desk.mail();
+    let to_cy = MoveAppointmentForClient {
+        studio_id: id(1),
+        booking_id: made.booking_id,
+        starts_at: "2027-01-15T19:00:00Z".parse().unwrap(),
+        instructor_id: Some(id(CY)),
+    };
+    assert!(private.desk.act(ANA, &to_cy).is_ok());
+    let mail = private.desk.mail();
+    assert_eq!(to(&mail).len(), 3);
+    let bo = for_bo(&mail);
+    assert!(bo.subject.starts_with("A booking was cancelled: "));
+    assert!(bo.subject.ends_with("Friday, January 8 at 9:00 AM"));
+    let cy = mail.iter().find(|one| one.to.as_str() == "cy@example.com");
+    let cy = &cy.unwrap().subject;
+    assert!(cy.starts_with("New booking: ") && cy.ends_with("January 15 at 2:00 PM"));
+    let eve = mail.iter().find(|one| one.to.as_str() == "eve@example.com");
+    let before = "Before: Friday, January 8, 9:00 AM to 10:00 AM";
+    assert!(eve.unwrap().text.contains(before));
+}
+
+#[test]
+fn what_moved_and_moved_back_is_no_news() {
+    let mut desk = desk();
+    let (class, _) = desk.booked(EVE, "2027-01-08");
+    desk.mail();
+    let mut plan = desk.classes.plan("19:30");
+    plan.capacity = 1;
+    let mut back = plan.clone();
+    back.time = "18:00".to_owned();
+    for (plan, version) in [(plan, 1), (back, 2)] {
+        let moved = change(class.clone(), "2027-01-08", plan, version);
+        assert!(desk.act(ANA, &moved).is_ok());
+    }
+    assert_eq!(desk.mail(), []);
+}
+
+#[test]
+fn a_class_that_is_called_off_at_the_last_moment_is_told_at_once() {
+    let mut desk = desk();
+    let (class, _) = desk.booked(EVE, "2027-01-08");
+    desk.mail();
+    desk.at("2027-01-08T22:59:10Z");
+    assert!(desk.act(ANA, &cancel(class)).is_ok());
+    let mail = mail_at(&desk.classes.office, "2027-01-08T22:59:11Z");
+    assert!(mail[0].subject.starts_with("Cancelled by the studio: "));
+}
+
+#[test]
+fn only_who_still_works_there_hears_of_a_request() {
+    let mut private = private();
+    let ask = private.asks_for(&[NINE], "");
+    assert!(private.desk.act(EVE, &ask).is_ok());
+    private.desk.classes.office.studio.script(
+        "UPDATE role_grants SET revoked_at = 1 WHERE person_id = 'per_00000000020000000000000000'",
+    );
+    assert_eq!(private.desk.mail(), []);
+}
+
+#[test]
+fn a_question_that_was_answered_is_not_told_and_a_no_goes_to_the_client_alone() {
+    let private = private();
+    let asked: AppointmentRequested = read(private.desk.act(EVE, &private.asks_for(&[NINE], "")));
+    let no = AnswerRequest {
+        studio_id: id(1),
+        request_id: asked.request_id,
+        answer: RequestAnswer::Decline {},
+        note: "Sorry".to_owned(),
+    };
+    assert!(private.desk.act(CY, &no).is_ok());
+    let mut private = private;
+    let mail = private.desk.mail();
+    assert_eq!(to(&mail), ["eve@example.com"]);
+    assert!(
+        mail[0]
+            .subject
+            .starts_with("We have no time for your request")
+    );
+}
+
+#[test]
+fn whoever_changes_a_request_over_and_over_causes_one_email() {
+    let mut private = private();
+    for number in 0..5 {
+        let ask = private.asks_for(&[NINE], &format!("Number {number}"));
+        assert!(private.desk.act(EVE, &ask).is_ok());
+    }
+    assert_eq!(private.desk.mail().len(), 1);
+}
+
+#[test]
+fn a_wish_counts_for_a_reminder_that_is_planned_already() {
+    let mut desk = desk();
+    desk.booked(EVE, "2027-01-08");
+    desk.mail();
+    assert_eq!(mail_at(&desk.classes.office, "2027-01-07T21:30:00Z"), []);
+    let later = SetMyReminders {
+        person_id: None,
+        hours_before: Some(2),
+    };
+    assert!(desk.act(EVE, &later).is_ok());
+    assert_eq!(mail_at(&desk.classes.office, "2027-01-07T23:00:01Z"), []);
+    assert_eq!(
+        mail_at(&desk.classes.office, "2027-01-08T21:00:01Z").len(),
+        1
+    );
+}
+
+#[test]
+fn whoever_just_got_a_place_is_not_reminded_too() {
+    let mut desk = desk();
+    let (class, booking) = desk.booked(EVE, "2027-01-08");
+    desk.wait(FLO, &class);
+    desk.at("2027-01-07T22:50:00Z");
+    desk.cancel(EVE, &booking);
+    let mail = desk.mail();
+    assert_eq!(to(&mail), ["eve@example.com", "flo@example.com"]);
+    assert_eq!(mail_at(&desk.classes.office, "2027-01-07T23:00:01Z"), []);
+}
+
+#[test]
+fn whoever_gave_no_name_is_greeted_without_one() {
+    let mut private = private();
+    private.desk.classes.office.studio.script(
+        "UPDATE people SET given_name = '', family_name = ''
+         WHERE person_id = 'per_00000000050000000000000000'",
+    );
+    let asked = private.asks_for(&[NINE], "");
+    assert!(private.desk.act(EVE, &asked).is_ok());
+    assert!(private.book(EVE, ELEVEN).is_ok());
+    let mail = private.desk.mail();
+    let eve = mail.iter().find(|one| one.to.as_str() == "eve@example.com");
+    assert!(eve.unwrap().text.starts_with("Hi,\n"));
+    let mut subjects = mail.iter().map(|one| one.subject.as_str());
+    let asks = "Someone without a name yet asks for a private session";
+    assert!(subjects.any(|subject| subject == asks));
+}
+
+#[test]
+fn an_offer_that_the_desk_takes_back_is_told() {
+    let mut desk = desk();
+    let (class, booking) = desk.booked(EVE, "2027-01-09");
+    desk.wait(FLO, &class);
+    desk.at("2027-01-09T12:00:00Z");
+    desk.cancel(EVE, &booking);
+    desk.mail();
+    let offered = desk.bookings(FLO).coming[0].booking_id.clone();
+    let back = CancelForClient {
+        studio_id: id(1),
+        booking_id: offered,
+        forgive: false,
+    };
+    assert!(desk.act(CY, &back).is_ok());
+    let mail = desk.mail();
+    assert_eq!(to(&mail), ["flo@example.com"]);
+    assert!(mail[0].subject.starts_with("Your booking is cancelled: "));
 }

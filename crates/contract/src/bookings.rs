@@ -373,7 +373,12 @@ pub struct RuleSet {
     pub without_pass: WithoutPass,
     /// How many hours before the start clients are reminded by email, unless they chose for
     /// themselves. 0 is never.
+    #[serde(default = "usual_reminder")]
     pub remind_hours: u16,
+}
+
+fn usual_reminder() -> u16 {
+    BookingPolicy::default().remind_hours
 }
 
 macro_rules! same_rules {

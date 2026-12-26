@@ -1,17 +1,18 @@
 //! Emails about bookings. Whatever changes a booking notes the news here, in the same transaction.
 //! A minute later one email tells a person all of it, as it is by then.
 
+use jiff::Timestamp;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::Actor;
 use openmind_core::booking::BookingState;
 use openmind_core::id::{Id, Merchant, Person};
 use openmind_core::merchant::MerchantState;
 use openmind_core::sign_in::after;
-use openmind_core::telling::{Audience, BookingNews, GATHERED_FOR, HELPS_FOR};
+use openmind_core::telling::{Audience, BookingNews, HELPS_FOR, tell_at};
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
-use openmind_ports::repos::news::NewsRow;
+use openmind_ports::repos::news::{Before, NewsRow};
 use openmind_ports::repos::schedule::SessionRow;
 
 use crate::action::{Ask, Stop};
@@ -37,13 +38,13 @@ fn live_merchant(session: &SessionRow, repos: &dyn Repos) -> Result<Option<Id<Me
 
 fn note(
     row: &NewsRow,
-    merchant: &Id<Merchant>,
+    (merchant, starts_at): (&Id<Merchant>, Timestamp),
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     repos.news().add_news(row, ask.now)?;
     let person = &row.person;
-    let run_after = after(ask.now, GATHERED_FOR);
+    let run_after = tell_at(ask.now, starts_at);
     let effect = NewEffect {
         id: ask.new_id()?,
         // All that one change brings about is one email.
@@ -84,8 +85,10 @@ pub(crate) fn of_booking(
         booking: row.id.clone(),
         audience: Audience::Client,
         news,
+        was: None,
     };
-    note(&client, &merchant, repos, ask)?;
+    let when = session.slot.starts_at;
+    note(&client, (&merchant, when), repos, ask)?;
     if let Some((person, news)) = instructor(&session, ask).zip(news.for_instructor()) {
         let instructor = NewsRow {
             person: person.clone(),
@@ -93,7 +96,7 @@ pub(crate) fn of_booking(
             news,
             ..client
         };
-        note(&instructor, &merchant, repos, ask)?;
+        note(&instructor, (&merchant, when), repos, ask)?;
     }
     Ok(())
 }
@@ -133,6 +136,8 @@ pub(crate) fn of_session(
     let Some(merchant) = live_merchant(now, repos)? else {
         return Ok(());
     };
+    let before = Before::of(was);
+    let soonest = was.slot.starts_at.min(now.slot.starts_at);
     let rows = repos.bookings().live_in(&now.id)?.into_iter();
     for row in rows.filter(|row| row.state == BookingState::Booked) {
         let client = (&row.person, Audience::Client, BookingNews::Moved);
@@ -144,8 +149,9 @@ pub(crate) fn of_session(
                 booking: row.id.clone(),
                 audience,
                 news,
+                was: (news != BookingNews::Booked).then(|| before.clone()),
             };
-            note(&news, &merchant, repos, ask)?;
+            note(&news, (&merchant, soonest), repos, ask)?;
         }
     }
     Ok(())

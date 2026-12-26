@@ -1,12 +1,12 @@
 //! What people are still to be told about their bookings, and who is to be reminded.
 
 use jiff::Timestamp;
-use openmind_core::id::{EffectRow, Id, Person};
-use openmind_ports::database::{DbFault, Row, Sql};
+use openmind_core::id::{Booking, EffectRow, Id, Person};
+use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::news::{ComingVisit, NewsRepo, NewsRow, RemindBetween};
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, first, number, parsed, time, word};
+use crate::columns::{as_json, at, chosen, first, maybe_json, number, parsed, time, word};
 
 fn news(row: &dyn Row) -> Result<NewsRow, DbFault> {
     Ok(NewsRow {
@@ -14,6 +14,7 @@ fn news(row: &dyn Row) -> Result<NewsRow, DbFault> {
         booking: parsed(row, "booking_id")?,
         audience: chosen(row, "audience")?,
         news: chosen(row, "news")?,
+        was: maybe_json(row, "was_json")?,
     })
 }
 
@@ -31,13 +32,14 @@ fn coming(row: &dyn Row) -> Result<ComingVisit, DbFault> {
 impl<S: Sql> NewsRepo for SqlRepos<'_, S> {
     fn add_news(&self, row: &NewsRow, now: Timestamp) -> Result<(), DbFault> {
         self.0.run(
-            "INSERT INTO booking_news (person_id, booking_id, audience, news, at)
-             VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO booking_news (person_id, booking_id, audience, news, was_json, at)
+             VALUES (?, ?, ?, ?, ?, ?)",
             &[
                 row.person.as_str().into(),
                 row.booking.as_str().into(),
                 word(&row.audience)?,
                 word(&row.news)?,
+                row.was.as_ref().map_or(Ok(SqlValue::Null), as_json)?,
                 at(now),
             ],
         )?;
@@ -65,6 +67,16 @@ impl<S: Sql> NewsRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn told_since(&self, booking: &Id<Booking>, since: Timestamp) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT EXISTS (SELECT 1 FROM booking_news
+               WHERE booking_id = ? AND audience = 'client' AND at > ?) AS told",
+            &[booking.as_str().into(), at(since)],
+            |row| Ok(row.int("told")? == 1),
+        )?;
+        Ok(first(found).unwrap_or_default())
+    }
+
     fn to_remind(&self, which: RemindBetween) -> Result<Vec<ComingVisit>, DbFault> {
         self.0.rows(
             "WITH visits AS (
@@ -81,7 +93,8 @@ impl<S: Sql> NewsRepo for SqlRepos<'_, S> {
              WHERE hours > 0 AND starts_at - hours * 3600000 BETWEEN ?1 AND ?2
                AND created_at <= starts_at - hours * 3600000 - ?5
                AND NOT EXISTS (SELECT 1 FROM effects
-                 WHERE once_key = 'remind_of_visit:' || booking_id || ':' || starts_at)
+                 WHERE once_key = 'remind_of_visit:' || booking_id || ':' || starts_at
+                   || ':' || (starts_at - hours * 3600000))
              ORDER BY starts_at, booking_id LIMIT ?4",
             &[
                 at(which.from),

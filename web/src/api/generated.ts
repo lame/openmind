@@ -8559,6 +8559,7 @@ export interface components {
              * Format: uint16
              * @description How many hours before the start clients are reminded by email, unless they chose for
              *     themselves. 0 is never.
+             * @default 24
              */
             readonly remind_hours: number;
             readonly waitlist: components["schemas"]["WaitlistRule"];

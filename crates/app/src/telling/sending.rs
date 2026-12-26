@@ -1,6 +1,7 @@
 //! Turns the news that waits into one email, right before it is sent.
 
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 use jiff::Timestamp;
 use openmind_core::booking::BookingState;
@@ -8,12 +9,13 @@ use openmind_core::id::{Booking, EffectRow, Id, Person};
 use openmind_core::locale::Locale;
 use openmind_core::merchant::MerchantState;
 use openmind_core::schedule::SessionState;
-use openmind_core::telling::{Audience, BookingNews, HELPS_FOR};
+use openmind_core::telling::{Audience, BookingNews, HELPS_FOR, JUST_TOLD, remind_at};
 use openmind_ports::database::DbFault;
 use openmind_ports::messages::OutgoingMessage;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::directory::Presence;
+use openmind_ports::repos::news::{Before, NewsRow};
 use openmind_ports::repos::people::Mailbox;
 
 use super::calendar;
@@ -89,22 +91,73 @@ pub(super) fn recipient(
     Ok(None)
 }
 
-/// For an instructor, a booking that is with someone else by now is as good as cancelled.
-fn is_true(news: BookingNews, row: &BookingRow, visit: &Visit, told: &Hearer<'_>) -> bool {
-    let starts_at = visit.starts_at;
-    if told.audience == Audience::Client {
-        return news.is_true(row.state, starts_at, told.now);
-    }
-    let instructor = visit.place.session.staging.instructor.as_ref();
-    let is_theirs = instructor == Some(told.person) && row.state == BookingState::Booked;
-    let is_gone = news == BookingNews::Cancelled;
-    is_theirs != is_gone && told.now < starts_at
+/// All that waits to be told about one booking.
+struct Gathered {
+    first: BookingNews,
+    news: BookingNews,
+    /// How the session was when they last heard of it.
+    was: Option<Before>,
 }
 
-struct Hearer<'a> {
-    person: &'a Id<Person>,
-    audience: Audience,
-    now: Timestamp,
+impl Gathered {
+    fn new(row: NewsRow) -> Self {
+        Self {
+            first: row.news,
+            news: row.news,
+            was: row.was,
+        }
+    }
+
+    /// Whether something is new to someone who knew it as it was.
+    fn has_changed(&self, visit: &Visit) -> bool {
+        self.was != Some(Before::of(&visit.place.session))
+    }
+
+    /// An instructor only cares whether a session was in their calendar, and is now.
+    fn for_instructor(&self, person: &Id<Person>, visit: &Visit) -> Option<BookingNews> {
+        let instructor = visit.place.session.staging.instructor.as_ref();
+        let had = self.first != BookingNews::Booked;
+        let has = instructor == Some(person) && visit.state == BookingState::Booked;
+        match (had, has) {
+            (true, true) => Some(BookingNews::Moved),
+            (true, false) => Some(BookingNews::Cancelled),
+            (false, true) => Some(BookingNews::Booked),
+            (false, false) => None,
+        }
+    }
+
+    /// What is told, with the time it is about. `None` if nothing of it is true any more.
+    fn told(self, person: &Id<Person>, audience: Audience, mut visit: Visit) -> Option<Told> {
+        let news = match audience {
+            Audience::Client => self.news,
+            Audience::Instructor => self.for_instructor(person, &visit)?,
+        };
+        if news == BookingNews::Moved && !self.has_changed(&visit) {
+            return None;
+        }
+        let now = (visit.starts_at, visit.ends_at);
+        let was = self.was.map(|was| (was.starts_at, was.ends_at));
+        if goes_on(About::News(news)) {
+            visit.was = was.filter(|was| *was != now);
+        } else {
+            // They never heard of the new time.
+            (visit.starts_at, visit.ends_at) = was.unwrap_or(now);
+        }
+        Some((audience, About::News(news), visit))
+    }
+}
+
+/// Whether to say it now. An instructor's news follows from their calendar, whatever became of the
+/// booking.
+fn is_true((audience, about, visit): &Told, now: Timestamp) -> bool {
+    let About::News(news) = about else {
+        return false;
+    };
+    let state = match (audience, news) {
+        (Audience::Instructor, BookingNews::Cancelled) => BookingState::Cancelled,
+        (Audience::Instructor | Audience::Client, _) => visit.state,
+    };
+    news.is_true(state, (visit.starts_at, visit.ends_at), now)
 }
 
 /// The email with all the news for a person. `None` if none of it is true any more.
@@ -119,29 +172,28 @@ pub(crate) fn news(
     let Some(recipient) = recipient(person, repos)? else {
         return Ok(None);
     };
-    let mut news: BTreeMap<(Audience, Id<Booking>), BookingNews> = BTreeMap::new();
+    let mut gathered: BTreeMap<(Audience, Id<Booking>), Gathered> = BTreeMap::new();
     for row in rows {
-        let told = news.entry((row.audience, row.booking)).or_insert(row.news);
-        *told = told.then(row.news);
+        match gathered.entry((row.audience, row.booking.clone())) {
+            Entry::Occupied(mut found) => {
+                let one = found.get_mut();
+                one.news = one.news.then(row.news);
+            }
+            Entry::Vacant(free) => {
+                free.insert(Gathered::new(row));
+            }
+        }
     }
     let mut told = Vec::new();
-    for ((audience, booking), news) in news {
+    for ((audience, booking), one) in gathered {
         let reader = Reader {
             person: &recipient.person,
             locale: &recipient.locale,
             audience,
         };
-        let about = Hearer {
-            person,
-            audience,
-            now,
-        };
-        let Some((row, visit)) = seen(&booking, &reader, repos)? else {
-            continue;
-        };
-        if is_true(news, &row, &visit, &about) {
-            told.push((audience, About::News(news), visit));
-        }
+        let visit = seen(&booking, &reader, repos)?.map(|(_, visit)| visit);
+        let one = visit.and_then(|visit| one.told(person, audience, visit));
+        told.extend(one.filter(|one| is_true(one, now)));
     }
     Ok(sent(told, recipient, now))
 }
@@ -167,7 +219,7 @@ fn sent(mut told: Vec<Told>, recipient: Recipient, now: Timestamp) -> Option<Out
     told.sort_by_key(|(audience, about, visit)| (*audience, order(*about), visit.starts_at));
     let booked = told
         .iter()
-        .filter(|(audience, about, _)| *audience == Audience::Client && goes_in_calendar(*about));
+        .filter(|(audience, about, _)| *audience == Audience::Client && goes_on(*about));
     let file = calendar::file(booked.map(|(_, _, visit)| visit), now);
     let letter = letter(&told, &recipient.header(now));
     Some(recipient.message(letter, file))
@@ -186,7 +238,8 @@ fn order(about: About) -> u8 {
     }
 }
 
-fn goes_in_calendar(about: About) -> bool {
+/// It takes place, and they come. So it belongs in their calendar.
+fn goes_on(about: About) -> bool {
     match about {
         About::News(BookingNews::Booked | BookingNews::PlaceGiven | BookingNews::Moved) => true,
         About::News(
@@ -196,17 +249,21 @@ fn goes_in_calendar(about: About) -> bool {
     }
 }
 
-/// The reminder of one visit. `None` if it begins at another time by now, or not at all.
+/// The reminder of one visit. `None` if it begins at another time by now, or not at all, if they
+/// want none or want it at another time, or if they have just been told of something new about it.
 pub(crate) fn reminder(
     repos: &dyn Repos,
     booking: &Id<Booking>,
-    starts_at: Timestamp,
+    (starts_at, at): (Timestamp, Timestamp),
     now: Timestamp,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
     let Some(row) = repos.bookings().get(booking)? else {
         return Ok(None);
     };
-    let Some(recipient) = recipient(&row.person, repos)? else {
+    let since = now.checked_sub(JUST_TOLD).unwrap_or(now);
+    let is_known = repos.news().told_since(booking, since)?;
+    let recipient = recipient(&row.person, repos)?;
+    let Some(recipient) = recipient.filter(|_| !is_known) else {
         return Ok(None);
     };
     let reader = Reader {
@@ -214,13 +271,16 @@ pub(crate) fn reminder(
         locale: &recipient.locale,
         audience: Audience::Client,
     };
-    let seen = seen(booking, &reader, repos)?;
-    let visit = seen.map(|(_, visit)| visit).filter(|visit| {
-        visit.starts_at == starts_at
-            && now < starts_at
-            && visit.state == BookingState::Booked
-            && visit.place.session.state == SessionState::Open
-    });
-    let told = visit.map(|visit| (Audience::Client, About::Reminder, visit));
+    let wish = repos.news().reminder_wish(&row.person)?;
+    let Some((row, visit)) = seen(booking, &reader, repos)? else {
+        return Ok(None);
+    };
+    let hours = wish.unwrap_or(visit.place.rules.booking.remind_hours);
+    let is_so = visit.starts_at == starts_at
+        && now < starts_at
+        && remind_at(hours, row.created_at, starts_at) == Some(at)
+        && visit.state == BookingState::Booked
+        && visit.place.session.state == SessionState::Open;
+    let told = is_so.then_some((Audience::Client, About::Reminder, visit));
     Ok(sent(told.into_iter().collect(), recipient, now))
 }

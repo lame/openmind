@@ -54,6 +54,10 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
                AND NOT EXISTS (
                  SELECT 1 FROM effects AS other
                  WHERE other.lane = mine.lane AND other.effect_id <> mine.effect_id
+                   -- One that waits for its merchant holds up nobody else.
+                   AND (other.state <> 'waiting' OR other.merchant_id IS NULL OR EXISTS (
+                     SELECT 1 FROM merchants AS m
+                     WHERE m.merchant_id = other.merchant_id AND m.state = 'live'))
                    AND (other.state IN ('running', 'uncertain')
                      OR (other.state = 'waiting' AND (other.attempt > 0
                        OR (other.run_after <= ?1 AND other.effect_id < mine.effect_id)))))

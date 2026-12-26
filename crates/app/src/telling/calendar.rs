@@ -62,7 +62,6 @@ pub(super) fn file<'a>(visits: impl Iterator<Item = &'a Visit>, now: Timestamp) 
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
         "PRODID:-//Openmind//Bookings//EN",
-        "METHOD:PUBLISH",
     ];
     let head = head.into_iter().map(str::to_owned);
     let lines = head.chain(events).chain(["END:VCALENDAR".to_owned()]);
