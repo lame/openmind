@@ -6,6 +6,8 @@ import { serve, SETUP_CODE } from './server.ts';
 import { mailSince } from './studio.ts';
 
 const server = serve('crates/api/wrangler.jsonc');
+/** Not that of the other tests, whose codes arrive in the same folder. */
+const STUDIO = 'Palm Street Yoga';
 let origin = '';
 beforeAll(async () => {
   mkdirSync('.wrangler/tmp/email', { recursive: true });
@@ -33,7 +35,7 @@ const owner = {
 const setUp = {
   code: SETUP_CODE,
   owner,
-  company_name: 'Harbour Yoga',
+  company_name: STUDIO,
   studio_name: null,
   studio_style: 'classes',
   language: 'en',
@@ -141,9 +143,9 @@ it('sends the code by email, and the code signs in on a phone', async () => {
   });
   const challenge_id = await textOf(started, 'challenge_id');
   await expect
-    .poll(() => mailSince(since, '.txt'), { timeout: 20_000 })
-    .toContain('Tu código para Harbour Yoga');
-  const code = /\d{4} \d{4}/.exec(mailSince(since, '.txt'))?.[0];
+    .poll(() => mailSince(since, '.txt', STUDIO), { timeout: 20_000 })
+    .toContain('Tu código para');
+  const code = /\d{4} \d{4}/.exec(mailSince(since, '.txt', STUDIO))?.[0];
   const done = await post('/auth/email/finish', {
     challenge_id,
     code,
@@ -162,8 +164,10 @@ it('signs in with a password, which is hashed inside the studio itself', async (
   const email = 'bea@example.com';
   const started = await post('/auth/email/start', { email, language: 'en' });
   const challenge_id = await textOf(started, 'challenge_id');
-  await expect.poll(() => mailSince(since, '.txt'), { timeout: 20_000 }).toContain('Your code for');
-  const code = /\d{4} \d{4}/.exec(mailSince(since, '.txt'))?.[0];
+  await expect
+    .poll(() => mailSince(since, '.txt', STUDIO), { timeout: 20_000 })
+    .toContain('Your code for');
+  const code = /\d{4} \d{4}/.exec(mailSince(since, '.txt', STUDIO))?.[0];
   const done = await post('/auth/email/finish', {
     challenge_id,
     code,

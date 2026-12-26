@@ -101,8 +101,11 @@ export async function openStudio(server: Reachable): Promise<Owner> {
   return { origin, cookie: () => cookie, get, post };
 }
 
-/** The local runtime writes the text of each email, and what is attached, to files. All of them since `since`. */
-export function mailSince(since: number, ending: string): string {
+/**
+ * The local runtime writes the text of each email, and what is attached, to files. All of them since
+ * `since`, or only those that say `words`: tests that run at the same time share the folder.
+ */
+export function mailSince(since: number, ending: string, words = ''): string {
   const folder = '.wrangler/tmp/email';
   const files = readdirSync(folder, { recursive: true, encoding: 'utf8' })
     .filter((path) => path.endsWith(ending))
@@ -110,7 +113,8 @@ export function mailSince(since: number, ending: string): string {
     .map((path) => ({ path, at: statSync(path).mtimeMs }))
     .filter(({ at }) => at >= since)
     .toSorted((a, b) => b.at - a.at);
-  return files.map(({ path }) => readFileSync(path, 'utf8')).join('\n');
+  const texts = files.map(({ path }) => readFileSync(path, 'utf8'));
+  return texts.filter((text) => text.includes(words)).join('\n');
 }
 
 /** A class in three days for this many people, and the studio it is in. */

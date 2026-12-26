@@ -50,9 +50,9 @@ async function askForCode(email: string): Promise<{ challenge_id: string; code: 
   const started = await call(WEBSITE, `${session}/start`, { email });
   expect(started.status).toBe(200);
   const mail = await expect
-    .poll(() => mailSince(since, '.txt'), { timeout: 10_000 })
-    .toContain('www.example.com')
-    .then(() => mailSince(since, '.txt'));
+    .poll(() => mailSince(since, '.txt', 'www.example.com'), { timeout: 10_000 })
+    .not.toBe('')
+    .then(() => mailSince(since, '.txt', 'www.example.com'));
   const code = /\b\d{4} ?\d{4}\b/.exec(mail)?.[0] ?? '';
   return { challenge_id: textAt(await started.json(), 'challenge_id'), code };
 }
