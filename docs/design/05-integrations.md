@@ -184,7 +184,11 @@ For companies that want to keep it. One way only: people with consent, their nam
 
 ## SMS → `MessageSender` (Twilio)
 
-Designed for, built after launch. In the United States, texting needs a registered sender and clear consent, so it has its own consent row and is off by default.
+An option, built in M7: the studio connects its own Twilio account and pays for it. In the United States, texting needs a registered sender and clear consent, so it has its own consent row and is off by default. What is sent and when: [section 24](24-everyday-needs.md).
+
+## Text models → `TextModel` (OpenRouter)
+
+An option, built after M8: the studio pastes its own key and picks a model. It serves the front desk that answers and the help with writing. What may be sent there: [section 24](24-everyday-needs.md).
 
 ## Mindbody and Arketa → `SourceReader`
 

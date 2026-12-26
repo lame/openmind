@@ -28,6 +28,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | Strict types, complexity cap, lint, unit and integration tests in commit hooks | [11](11-quality-gates.md) |
 | Build order | [12](12-build-plan.md) |
 | A page for variables and secrets, for each environment and each deployment | [22](22-variables.md) |
+| What studios count on in other software: reports, fees, texts, leads, a front desk that answers | [24](24-everyday-needs.md) |
 | What is unsure, and choices to make | [13](13-open-points.md) |
 
 Also: [security and privacy](10-security-privacy.md).
