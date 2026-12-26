@@ -111,6 +111,27 @@ const client = createRoute({
   },
 });
 
+const proposals = createRoute({
+  getParentRoute: () => root,
+  path: '/proposals',
+  component: lazyRouteComponent(
+    () => import('../features/proposals/proposals-page.tsx'),
+    'ProposalsPage',
+  ),
+});
+const Proposal = lazyRouteComponent(
+  () => import('../features/proposals/proposal-page.tsx'),
+  'ProposalPage',
+);
+const proposal = createRoute({
+  getParentRoute: () => root,
+  path: '/proposals/$set',
+  component: function ProposalRoute() {
+    const { set } = proposal.useParams();
+    return <Proposal key={set} id={set} />;
+  },
+});
+
 const Settings = lazyRouteComponent(
   () => import('../features/settings/settings-page.tsx'),
   'SettingsPage',
@@ -228,6 +249,8 @@ const routeTree = root.addChildren([
   calendar,
   clients,
   client,
+  proposals,
+  proposal,
   settings.addChildren(settingsParts),
   setUp,
   signIn,

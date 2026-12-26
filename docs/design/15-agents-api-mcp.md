@@ -19,16 +19,19 @@ Three tests keep it honest: every command is in the REST API and reachable by MC
 
 At `/mcp` on each instance. It uses the 2026-07-28 version of the protocol, which is stateless over HTTP, and also answers clients of the version before.
 
-It is written in Rust on the registry. The protocol part we need is small: discover, list tools, call a tool, resources, prompts. We write that part ourselves, because the server of the official Rust kit (`rmcp`) needs Tokio, which a Worker does not have. The official conformance tests run in the hook and in CI. Today each action an agent may use is one tool; the tools below come with the actions of M1. A command by an agent waits for M1 too, with sign-in and a way to name a repeat.
+It is written in Rust on the registry. The protocol part we need is small: discover, list tools, call a tool, resources, prompts. We write that part ourselves, because the server of the official Rust kit (`rmcp`) needs Tokio, which a Worker does not have. The official conformance tests run in the hook and in CI.
 
-**Few tools, full reach.** Hundreds of tools confuse an assistant. So there are about 25 made for real tasks, and three that reach everything else:
+**Few tools, full reach.** Hundreds of tools confuse an assistant. So an assistant gets one tool for each question it may ask, those for proposals, and three that reach every other action:
 
 | Kind | Tools |
 |---|---|
-| Look | `studio_overview`, `find_people`, `person_summary`, `schedule`, `session_details`, `money_summary`, `report`, `marketing_calendar`, `site_map`, `read_page` |
-| Draft | `draft_posts`, `draft_campaign`, `draft_page`, `edit_page_blocks`, `draft_series`, `draft_offer`, `draft_experiment`, `add_media` |
-| Do | `book_for`, `check_in`, `answer_message`, `make_task`, `propose_changes`, `apply_changes`, `publish` |
+| Look | Each query that agents may use, such as `get_office_schedule`, `list_services`, `list_people` |
+| Propose | `propose_changes`, `get_change_set`, `list_change_sets`, `apply_changes`, `refuse_changes` |
 | Everything else | `find_actions` (search by words), `describe_action` (its types and an example), `run_action` |
+
+Tools made for real tasks, such as `studio_overview`, `person_summary` or `draft_posts`, come with the parts they are about.
+
+A tool that changes something takes an `idempotency_key`, which the agent makes up for each new change and sends again when it tries once more. When `run_action` names an action that an agent may not do alone, the answer is a proposal of that one change.
 
 **Resources:** the brand guide, page block reference, open schedule, policies. **Prompts:** "Set up my studio", "Plan next month", "Build a page for a workshop", "Monday review", "Move from Mindbody".
 
@@ -65,10 +68,12 @@ The risk is the real one, worked out from the preview (section 4.3). Three thing
 
 An agent often wants to change many things that belong together: a new workshop, with its price, four sessions, a page and three posts.
 
-1. `propose_changes` takes up to 50 commands. A later one can use an id made by an earlier one.
-2. The store runs them in one transaction, collects what would change, and rolls it all back. The preview is in words and numbers: "Adds 4 sessions", "Changes the price from $25 to $28; 3 people have it in an open order".
-3. A person looks at it and approves, or changes it. Approval names the `preview_hash`, made from the lines in words and numbers. New ids and times are left out, so it changes only when the meaning does.
-4. Apply runs it again in one transaction. If the preview is no longer the same, it stops with `stale` and shows the new one. All or nothing. Its effects are saved in the same transaction.
+1. `propose_changes` takes up to 50 commands. In place of an id that an earlier one makes, a later one says `{ "made_by": 1, "field": "service_id" }`.
+2. The store runs them inside the transaction, notes what happens, and undoes only that (`Sql::aside`). The preview has each change with its input, the names of the things it speaks of, the events it causes by kind, and how many planned sessions it adds or takes away. The app makes sentences of that. What a change would send or charge joins it with the first command that does.
+3. A person looks at it. Each look tries the changes again, so it shows today's truth, with the reason if one of them can no longer be made. The preview has a `preview_hash`, made from what is shown. New ids are left out, so it changes only when the meaning does.
+4. To apply, the person sends that hash. The changes run again in one transaction, each under the person's own permission and sign-in. If the preview is no longer the same, it stops with `changed_meanwhile`, and the person looks again. All or nothing. Its effects are saved in the same transaction.
+
+An agent may apply a set itself when none of its changes reaches clients or needs a new sign-in. A set waits for 14 days. Its owner sees it, and so does whoever runs the company.
 
 People use the same thing in the office: "review changes" before a new season's schedule goes live.
 

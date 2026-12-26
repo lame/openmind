@@ -8,12 +8,11 @@ use serde_json::{Map, Value, json};
 use openmind_ports::repos::Store;
 
 use crate::action::Ask;
-use crate::actions::{self, Input, Sent};
+
+mod tools;
 
 const VERSION: &str = "2026-07-28";
 const VERSION_BEFORE: &str = "2025-11-25";
-/// Made from the list of actions. A test of the hooks keeps it current.
-const TOOLS: &str = include_str!("../../../generated/mcp-tools.json");
 /// Tools change only with a release.
 const KEEP_TOOLS_MS: u32 = 300_000;
 
@@ -138,7 +137,7 @@ fn answer(store: &dyn Store, ask: &Ask<'_>, message: &Message) -> Result<Value, 
             "cacheScope": "public",
         })),
         "tools/list" => Ok(json!({
-            "tools": tools(),
+            "tools": tools::list(),
             "ttlMs": KEEP_TOOLS_MS,
             "cacheScope": "public",
         })),
@@ -155,7 +154,7 @@ fn answer_before(store: &dyn Store, ask: &Ask<'_>, message: &Message) -> Result<
             "serverInfo": who_we_are(),
         })),
         "ping" => Ok(json!({})),
-        "tools/list" => Ok(json!({ "tools": tools() })),
+        "tools/list" => Ok(json!({ "tools": tools::list() })),
         "tools/call" => call(store, ask, &message.params),
         _ => Err(NO_METHOD),
     }
@@ -163,10 +162,6 @@ fn answer_before(store: &dyn Store, ask: &Ask<'_>, message: &Message) -> Result<
 
 fn who_we_are() -> Value {
     json!({ "name": "openmind", "version": env!("CARGO_PKG_VERSION") })
-}
-
-fn tools() -> Value {
-    serde_json::from_str(TOOLS).unwrap_or_default()
 }
 
 /// What every answer of this version carries.
@@ -181,31 +176,22 @@ fn signed(mut answer: Value) -> Value {
     answer
 }
 
-/// Runs an action. A problem is an answer too, so the agent can read it and do better.
+/// A problem is an answer too, so the agent can read it and do better.
 fn call(store: &dyn Store, ask: &Ask<'_>, params: &Map<String, Value>) -> Result<Value, Wrong> {
     let name = params.get("name").and_then(Value::as_str);
-    let action = actions::all()
-        .into_iter()
-        .find(|action| action.facts.scope.is_some() && Some(action.facts.name) == name)
-        .ok_or(NO_TOOL)?;
-    let input = params
-        .get("arguments")
-        .map_or_else(|| "{}".to_owned(), Value::to_string);
-    let sent = Sent {
-        input: Input::Json(&input),
-        // The first command an agent may use decides how it names a repeat.
-        idempotency_key: None,
-    };
-    let (text, failed) = match (action.run)(store, ask, sent) {
-        Ok(answer) => (answer.body, false),
-        Err(failed) => (json!(failed.problem).to_string(), true),
+    let nothing = Map::new();
+    let arguments = params.get("arguments").and_then(Value::as_object);
+    let arguments = arguments.unwrap_or(&nothing);
+    let answer = tools::call(name.unwrap_or_default(), arguments, store, ask).ok_or(NO_TOOL)?;
+    let (data, failed) = match answer {
+        Ok(data) => (data, false),
+        Err(problem) => (json!(problem), true),
     };
     let mut result = json!({
-        "content": [{ "type": "text", "text": text }],
+        "content": [{ "type": "text", "text": data.to_string() }],
         "isError": failed,
     });
     if let (false, Some(fields)) = (failed, result.as_object_mut()) {
-        let data = serde_json::from_str(&text).unwrap_or_default();
         fields.insert("structuredContent".to_owned(), data);
     }
     Ok(result)

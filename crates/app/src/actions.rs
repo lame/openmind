@@ -1,6 +1,9 @@
 //! The one list of everything Openmind can do. The routes, the API description, the web types and
 //! the agent tools all come from it.
 
+use openmind_contract::change_sets::{
+    ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
+};
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, NoteGoalReached,
@@ -44,10 +47,11 @@ use openmind_contract::sign_in::{
 use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::Store;
+use openmind_ports::repos::{Repos, Store};
 use schemars::JsonSchema;
+use serde::Serialize;
 
-use crate::action::{Ask, Command, Facts, Query, SessionChange};
+use crate::action::{Ask, Command, Facts, Query, SessionChange, Stop};
 use crate::company::{GetCompany, GetInstance};
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
@@ -61,7 +65,7 @@ use crate::marketing::media::ListMedia;
 use crate::marketing::plans::ListMarketingPlans;
 use crate::me::{GetMe, ListSessions};
 use crate::places::{ListPlaces, ListStudios};
-use crate::run;
+use crate::run::{self, Stepped};
 use crate::services::ListServices;
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
 use crate::tags::ListTags;
@@ -81,6 +85,15 @@ pub fn visit(visitor: &mut impl Visit) {
     people(visitor);
     visit_marketing(visitor);
     schedule(visitor);
+    change_sets(visitor);
+}
+
+fn change_sets(visitor: &mut impl Visit) {
+    visitor.command::<ProposeChanges>();
+    visitor.query::<ListChangeSets>();
+    visitor.query::<GetChangeSet>();
+    visitor.command::<ApplyChanges>();
+    visitor.command::<RefuseChanges>();
 }
 
 fn sign_in(visitor: &mut impl Visit) {
@@ -269,12 +282,18 @@ pub enum Kind {
     Command,
 }
 
+pub type Step = fn(&dyn Repos, &Ask<'_>, &str) -> Result<Stepped, Stop>;
+
 /// An action whose types are hidden, so all of them fit in one table.
 #[derive(Clone, Copy, Debug)]
 pub struct Action {
     pub facts: Facts,
     pub kind: Kind,
     pub run: fn(&dyn Store, &Ask<'_>, Sent<'_>) -> Outcome,
+    /// The same inside a transaction that others share. A query has none.
+    pub step: Option<Step>,
+    /// An input that fits, as JSON.
+    pub example: fn() -> String,
 }
 
 /// The action at an address, if there is one.
@@ -282,6 +301,10 @@ pub fn find(kind: Kind, path: &str) -> Option<Action> {
     all()
         .into_iter()
         .find(|action| action.kind == kind && action.facts.path == path)
+}
+
+fn written(example: &impl Serialize) -> String {
+    serde_json::to_string(example).unwrap_or_default()
 }
 
 struct Table(Vec<Action>);
@@ -292,6 +315,8 @@ impl Visit for Table {
             facts: Q::FACTS,
             kind: Kind::Query,
             run: run::answer::<Q>,
+            step: None,
+            example: || written(&Q::example()),
         });
     }
 
@@ -300,6 +325,8 @@ impl Visit for Table {
             facts: C::FACTS,
             kind: Kind::Command,
             run: run::execute::<C>,
+            step: Some(run::step::<C>),
+            example: || written(&C::example()),
         });
     }
 }

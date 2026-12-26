@@ -1582,20 +1582,24 @@ CREATE TABLE auth_codes (
   used_at INTEGER
 ) STRICT, WITHOUT ROWID;
 
--- A set of changes proposed together. It is previewed, then applied whole or not at all.
+-- A set of changes proposed together. It is looked at, then applied whole or not at all. An open one
+-- past its time counts as expired.
 CREATE TABLE change_sets (
   change_set_id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   api_grant_id TEXT REFERENCES api_grants,
   person_id TEXT NOT NULL REFERENCES people,
-  commands_json TEXT NOT NULL,              -- list of AnyCommand, at most 50
-  preview_json TEXT NOT NULL,               -- list of ChangeLine: what would change, in words and numbers
-  preview_hash TEXT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('open','waiting_approval','applied','refused','stale','expired')),
+  changes_json TEXT NOT NULL,               -- list of ProposedChange, at most 50
+  previews_json TEXT NOT NULL,              -- list of ChangePreview: what they did when last tried
+  needs_person INTEGER NOT NULL CHECK (needs_person IN (0,1)),
+  state TEXT NOT NULL CHECK (state IN ('open','applied','refused')),
   decided_by TEXT REFERENCES people,
+  decided_at INTEGER,
   created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL
+  expires_at INTEGER NOT NULL,
+  CHECK ((state = 'open') = (decided_at IS NULL))
 ) STRICT;
+CREATE INDEX change_sets_time ON change_sets (created_at);
 
 CREATE TABLE webhook_targets (
   webhook_target_id TEXT PRIMARY KEY,

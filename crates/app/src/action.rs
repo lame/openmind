@@ -125,6 +125,11 @@ impl From<ProblemCode> for Refusal {
 }
 
 impl Refusal {
+    /// One field that cannot be read.
+    pub fn wrong(field: &str) -> Self {
+        Self::fields(&[(field, FieldCode::WrongForm)])
+    }
+
     pub fn fields(wrong: &[(&str, FieldCode)]) -> Self {
         let fields = wrong.iter().map(|(field, code)| FieldProblem {
             field: (*field).to_owned(),

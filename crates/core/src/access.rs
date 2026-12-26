@@ -100,6 +100,21 @@ pub enum Need {
     Strong(Box<Self>),
 }
 
+impl Need {
+    /// Only a person can meet it, by signing in again.
+    pub fn asks_for_a_sign_in(&self) -> bool {
+        match self {
+            Self::Fresh(_) | Self::Strong(_) => true,
+            Self::AnyOf(needs) => needs.iter().all(Self::asks_for_a_sign_in),
+            Self::Public
+            | Self::SignedIn
+            | Self::Own(_)
+            | Self::Can(..)
+            | Self::CanSomewhere(_) => false,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Denied {
     SignIn,

@@ -20,6 +20,7 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod change_sets;
 mod experiments;
 mod levels;
 mod links;
@@ -406,6 +407,9 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_series", ProblemCode::NotFound),
     ("change_series", ProblemCode::NotFound),
     ("end_series", ProblemCode::NotFound),
+    ("get_change_set", ProblemCode::NotFound),
+    ("apply_changes", ProblemCode::NotFound),
+    ("refuse_changes", ProblemCode::NotFound),
 ];
 
 struct Examples(Vec<String>);

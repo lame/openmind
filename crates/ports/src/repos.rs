@@ -7,9 +7,9 @@ use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    AuthSession, Channel, ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea,
-    MarketingPlan, MediaItem, Merchant, Person, PersonLevel, RoleGrant, Series, Service, Session,
-    SocialPost, Studio, Tag,
+    AuthSession, ChangeSet, Channel, ClientLevel, Company as CompanyKind, CustomRole, Experiment,
+    Id, Idea, MarketingPlan, MediaItem, Merchant, Person, PersonLevel, RoleGrant, Series, Service,
+    Session, SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -25,6 +25,7 @@ use openmind_core::outside::Provider;
 
 use crate::effects::{EffectRepo, Notice};
 
+pub mod change_sets;
 pub mod directory;
 pub mod experiments;
 pub mod factors;
@@ -41,6 +42,7 @@ pub mod sign_in;
 pub mod tags;
 pub mod team;
 
+use change_sets::ChangeSetRepo;
 use directory::DirectoryRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
@@ -78,6 +80,7 @@ pub trait Store {
 
 /// Every repository, for one transaction.
 pub trait Repos {
+    fn change_sets(&self) -> &dyn ChangeSetRepo;
     fn company(&self) -> &dyn CompanyRepo;
     fn directory(&self) -> &dyn DirectoryRepo;
     fn effects(&self) -> &dyn EffectRepo;
@@ -99,6 +102,9 @@ pub trait Repos {
     fn sign_in(&self) -> &dyn SignInRepo;
     fn tags(&self) -> &dyn TagRepo;
     fn team(&self) -> &dyn TeamRepo;
+
+    /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is.
+    fn aside(&self, work: Work<'_, ()>) -> Result<(), DbFault>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -280,6 +286,15 @@ pub enum DomainEvent {
         person: Id<Person>,
         held: Id<PersonLevel>,
     },
+    ChangesProposed {
+        set: Id<ChangeSet>,
+    },
+    ChangesApplied {
+        set: Id<ChangeSet>,
+    },
+    ChangesRefused {
+        set: Id<ChangeSet>,
+    },
     SignInWaysChanged {
         person: Id<Person>,
         notice: Notice,
@@ -309,6 +324,9 @@ impl DomainEvent {
             Self::SeriesStarted { series }
             | Self::SeriesEnded { series }
             | Self::SessionNotMade { series, .. } => ("series", series.as_str()),
+            Self::ChangesProposed { set }
+            | Self::ChangesApplied { set }
+            | Self::ChangesRefused { set } => ("change_set", set.as_str()),
             Self::ServiceChanged { service } => ("service", service.as_str()),
             Self::ChannelChanged { channel } => ("channel", channel.as_str()),
             Self::MarketingPlanChanged { plan } => ("marketing_plan", plan.as_str()),

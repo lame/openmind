@@ -116,6 +116,13 @@ impl Sql for Statements {
     fn script(&self, sql: &'static str) -> Result<(), DbFault> {
         self.0.execute_batch(sql).map_err(|error| fault(&error))
     }
+
+    fn aside<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self) -> Result<T, E>) -> Result<T, E> {
+        self.script("SAVEPOINT aside")?;
+        let answer = work(self);
+        self.script("ROLLBACK TO aside; RELEASE aside")?;
+        answer
+    }
 }
 
 struct Found<'a>(&'a rusqlite::Row<'a>);

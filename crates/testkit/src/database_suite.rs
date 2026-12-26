@@ -22,6 +22,7 @@ pub fn cases<D: Database>() -> Vec<(&'static str, Case<D>)> {
             undoes_after_a_refusal,
         ),
         ("a look leaves nothing behind", look_leaves_nothing),
+        ("what is written aside goes, and the rest stays", aside),
         ("names the rule that refused", names_the_rule),
         ("counts changed rows, not index entries", counts_rows),
         (
@@ -119,6 +120,26 @@ fn look_leaves_nothing<D: Database>(db: &D) -> Outcome {
     let changed = settle(db.look(|tx| add(tx, "a", None)))?;
     expect("the answer comes back", &changed, &1)?;
     expect("names", &names(db)?, &Vec::new())
+}
+
+fn aside<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let result = db.transact(|tx| {
+        add(tx, "a", None)?;
+        let seen = tx.aside(|tx| {
+            add(tx, "b", None)?;
+            tx.rows("SELECT name FROM parents", &[], |row| row.text("name"))
+        })?;
+        let refused: Result<(), DbFault> = tx.aside(|tx| {
+            add(tx, "c", None)?;
+            add(tx, "c", None).map(drop)
+        });
+        add(tx, "d", None)?;
+        Ok::<_, DbFault>((seen.len(), refused.is_err()))
+    });
+    expect("the answers come back", &settle(result)?, &(2, true))?;
+    let left = vec!["a".to_owned(), "d".to_owned()];
+    expect("names", &names(db)?, &left)
 }
 
 fn refusal<T>(result: Result<T, DbFault>) -> String {

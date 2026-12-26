@@ -29,6 +29,19 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
+export function Facts({ facts }: { facts: readonly (readonly [name: string, value: string])[] }) {
+  return (
+    <dl className={style['facts']}>
+      {facts.map(([name, value]) => (
+        <div key={name} className={style['fact']}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 interface ButtonFacts {
   /** Without it, the button sends the form it is in. */
   onPress?: () => void;

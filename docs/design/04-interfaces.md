@@ -128,6 +128,8 @@ pub trait Sql {
     fn rows<T>(&self, sql: &'static str, values: &[SqlValue],
                read: impl Fn(&dyn Row) -> Result<T, DbFault>) -> Result<Vec<T>, DbFault>;
     fn script(&self, sql: &'static str) -> Result<(), DbFault>; // the statements of a migration
+    /// Undoes what `work` wrote, inside a transaction that goes on. For trying changes and keeping the outcome.
+    fn aside<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self) -> Result<T, E>) -> Result<T, E>;
 }
 
 pub trait Database {

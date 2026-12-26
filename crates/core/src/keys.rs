@@ -38,6 +38,8 @@ pub enum Purpose {
     OutsideBrowser,
     /// What a request asked for, which may hold a password.
     Request,
+    /// What a set of changes would do, as a person saw it.
+    Preview,
     /// Counts the failed second steps of a person.
     SecondStep,
     /// Which version of a test a visitor sees.
@@ -53,6 +55,7 @@ impl Purpose {
             Self::SignInAddress => "sign-in address",
             Self::AuthenticatorSecret => "authenticator secret",
             Self::Request => "request",
+            Self::Preview => "preview",
             Self::ServiceSecret => "service secret",
             Self::OutsideNonce => "outside nonce",
             Self::OutsideVerifier => "outside verifier",

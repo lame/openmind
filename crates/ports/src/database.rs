@@ -128,6 +128,10 @@ pub trait Sql {
 
     /// Runs the statements of a migration, one after the other.
     fn script(&self, sql: &'static str) -> Result<(), DbFault>;
+
+    /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is. For showing
+    /// what a change would do, and keeping that.
+    fn aside<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self) -> Result<T, E>) -> Result<T, E>;
 }
 
 pub trait Database {

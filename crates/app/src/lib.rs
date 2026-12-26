@@ -3,6 +3,7 @@
 
 pub mod action;
 pub mod actions;
+pub mod change_sets;
 pub mod company;
 pub mod contacts;
 pub mod effects;
@@ -16,6 +17,7 @@ pub mod me;
 pub mod people;
 pub mod places;
 mod plan;
+mod proposal;
 pub mod run;
 pub mod schedule;
 pub mod series;

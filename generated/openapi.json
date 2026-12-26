@@ -76,6 +76,25 @@
         ],
         "type": "object"
       },
+      "ApplyChanges": {
+        "additionalProperties": false,
+        "description": "Makes all the changes, or none if one of them is no longer what was looked at.",
+        "properties": {
+          "change_set_id": {
+            "pattern": "^chg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "preview_hash": {
+            "description": "From what was looked at.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "change_set_id",
+          "preview_hash"
+        ],
+        "type": "object"
+      },
       "ApprovePost": {
         "additionalProperties": false,
         "description": "Approves the words as they are, and plans the post.",
@@ -704,6 +723,49 @@
         ],
         "type": "object"
       },
+      "ChangePreview": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "happens": {
+            "additionalProperties": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "How often each thing happens, by the kind of event.",
+            "type": "object"
+          },
+          "input": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Problem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it cannot be made. The changes after it were not tried."
+          },
+          "sessions": {
+            "description": "How many planned sessions it adds, or takes away.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "input",
+          "happens",
+          "sessions"
+        ],
+        "type": "object"
+      },
       "ChangeRole": {
         "additionalProperties": false,
         "description": "Replaces the name and the permissions. It counts at once for everyone who holds the role.",
@@ -892,6 +954,165 @@
         ],
         "type": "object"
       },
+      "ChangeSetInfo": {
+        "properties": {
+          "address": {
+            "description": "Where a person looks at it and decides.",
+            "type": "string"
+          },
+          "change_set_id": {
+            "pattern": "^chg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "changes": {
+            "description": "What each change would do now, or did.",
+            "items": {
+              "$ref": "#/components/schemas/ChangePreview"
+            },
+            "type": "array"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The names of the things that the changes are about, by id. What a change makes has a key\nsuch as `1.service_id`.",
+            "type": "object"
+          },
+          "needs_person": {
+            "description": "An agent cannot apply it. A person has to.",
+            "type": "boolean"
+          },
+          "person_id": {
+            "description": "Who proposed it, or for whom an agent did.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_name": {
+            "type": "string"
+          },
+          "preview_hash": {
+            "description": "To send when applying. It is missing when the changes cannot be made as they stand.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "program": {
+            "description": "The program that proposed it, if one did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposed_at": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ChangeSetState"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "change_set_id",
+          "title",
+          "state",
+          "needs_person",
+          "person_id",
+          "person_name",
+          "proposed_at",
+          "expires_at",
+          "address",
+          "changes",
+          "names"
+        ],
+        "type": "object"
+      },
+      "ChangeSetLine": {
+        "properties": {
+          "change_set_id": {
+            "pattern": "^chg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "needs_person": {
+            "description": "An agent cannot apply it. A person has to.",
+            "type": "boolean"
+          },
+          "person_id": {
+            "description": "Who proposed it, or for whom an agent did.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_name": {
+            "type": "string"
+          },
+          "program": {
+            "description": "The program that proposed it, if one did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposed_at": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ChangeSetState"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "change_set_id",
+          "title",
+          "state",
+          "needs_person",
+          "person_id",
+          "person_name",
+          "proposed_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "ChangeSetState": {
+        "oneOf": [
+          {
+            "enum": [
+              "open",
+              "applied",
+              "refused"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "expired",
+            "description": "Nobody decided in time.",
+            "type": "string"
+          }
+        ]
+      },
+      "ChangeSets": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeSetLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ChangeShortLink": {
         "additionalProperties": false,
         "properties": {
@@ -967,6 +1188,19 @@
           "tag_id",
           "name",
           "color"
+        ],
+        "type": "object"
+      },
+      "ChangesApplied": {
+        "properties": {
+          "answers": {
+            "description": "The answer of each change, in order.",
+            "items": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "answers"
         ],
         "type": "object"
       },
@@ -4810,6 +5044,50 @@
           }
         ]
       },
+      "ProposeChanges": {
+        "additionalProperties": false,
+        "description": "Proposes up to 50 changes. Nothing happens until they are applied.",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedChange"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "title": {
+            "description": "What they are for, in the words of the person, such as `Classes for January`.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "ProposedChange": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "The name of the action, such as `create_series`.",
+            "type": "string"
+          },
+          "input": {
+            "additionalProperties": true,
+            "description": "What the action takes. In place of an id that an earlier change makes, write\n`{ \"made_by\": 1, \"field\": \"service_id\" }`: the field `service_id` in the answer of the\nfirst change.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "action",
+          "input"
+        ],
+        "type": "object"
+      },
       "Provider": {
         "description": "A new one is a line here, and what it is in [`Provider::facts`].",
         "enum": [
@@ -4902,6 +5180,19 @@
         },
         "required": [
           "codes"
+        ],
+        "type": "object"
+      },
+      "RefuseChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "change_set_id": {
+            "pattern": "^chg_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "change_set_id"
         ],
         "type": "object"
       },
@@ -7772,6 +8063,250 @@
           }
         },
         "summary": "Sign out"
+      }
+    },
+    "/api/v1/change-sets": {
+      "get": {
+        "description": "What was proposed, by the caller or, for who runs the company, by anyone. The newest hundred.",
+        "operationId": "list_change_sets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSets"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Proposed changes"
+      }
+    },
+    "/api/v1/change-sets/apply": {
+      "post": {
+        "description": "Makes all the changes of a set, or none. Those that reach clients, or need a new sign-in, only a person can apply: give them the `address` of the set.",
+        "operationId": "apply_changes",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "change_set_id": "chg_00000000010000000000000000",
+                "preview_hash": "the-hash-of-what-was-seen"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ApplyChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangesApplied"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make the proposed changes"
+      }
+    },
+    "/api/v1/change-sets/one": {
+      "get": {
+        "description": "What each change would do now, or did when it was applied. Send its `preview_hash` to apply them.",
+        "operationId": "get_change_set",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "change_set_id",
+            "required": true,
+            "schema": {
+              "pattern": "^chg_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSetInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "One set of proposed changes"
+      }
+    },
+    "/api/v1/change-sets/propose": {
+      "post": {
+        "description": "Checks up to 50 changes together and keeps them for someone to look at. It answers what they would do. Nothing happens until they are applied.",
+        "operationId": "propose_changes",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "changes": [
+                  {
+                    "action": "create_tag",
+                    "input": {
+                      "color": "#336699",
+                      "name": "Regulars"
+                    }
+                  }
+                ],
+                "title": "A tag for regulars"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ProposeChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSetInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Propose changes"
+      }
+    },
+    "/api/v1/change-sets/refuse": {
+      "post": {
+        "description": "Closes a set of changes without making any of them.",
+        "operationId": "refuse_changes",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "change_set_id": "chg_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RefuseChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Drop the proposed changes"
       }
     },
     "/api/v1/client-levels": {

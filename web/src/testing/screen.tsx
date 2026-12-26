@@ -84,6 +84,7 @@ export function open(
     '/api/instance': harbour,
     '/api/v1/me': refused('needs_sign_in'),
     '/api/v1/auth/passkeys': { items: [] },
+    '/api/v1/change-sets': { items: [] },
     '/api/v1/auth/sessions': { items: [] },
     ...answers,
   };

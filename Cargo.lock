@@ -818,6 +818,7 @@ dependencies = [
  "openmind-core",
  "schemars",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

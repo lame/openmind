@@ -134,3 +134,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `change_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `end_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `propose_changes` | Draft | `SignedIn` | Draft | OwnPages |
+| `list_change_sets` | Reads | `SignedIn` | Draft | OwnPages |
+| `get_change_set` | Reads | `SignedIn` | Draft | OwnPages |
+| `apply_changes` | Draft | `SignedIn` | Draft | OwnPages |
+| `refuse_changes` | Draft | `SignedIn` | Draft | OwnPages |

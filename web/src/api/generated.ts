@@ -440,6 +440,106 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/change-sets": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Proposed changes
+         * @description What was proposed, by the caller or, for who runs the company, by anyone. The newest hundred.
+         */
+        readonly get: operations["list_change_sets"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/change-sets/apply": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make the proposed changes
+         * @description Makes all the changes of a set, or none. Those that reach clients, or need a new sign-in, only a person can apply: give them the `address` of the set.
+         */
+        readonly post: operations["apply_changes"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/change-sets/one": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * One set of proposed changes
+         * @description What each change would do now, or did when it was applied. Send its `preview_hash` to apply them.
+         */
+        readonly get: operations["get_change_set"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/change-sets/propose": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Propose changes
+         * @description Checks up to 50 changes together and keeps them for someone to look at. It answers what they would do. Nothing happens until they are applied.
+         */
+        readonly post: operations["propose_changes"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/change-sets/refuse": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Drop the proposed changes
+         * @description Closes a set of changes without making any of them.
+         */
+        readonly post: operations["refuse_changes"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/client-levels": {
         readonly parameters: {
             readonly query?: never;
@@ -2629,6 +2729,12 @@ export interface components {
             /** Format: uint16 */
             readonly oldest: number;
         };
+        /** @description Makes all the changes, or none if one of them is no longer what was looked at. */
+        readonly ApplyChanges: {
+            readonly change_set_id: string;
+            /** @description From what was looked at. */
+            readonly preview_hash: string;
+        };
         /** @description Approves the words as they are, and plans the post. */
         readonly ApprovePost: {
             readonly post_id: string;
@@ -2806,6 +2912,23 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly ChangePreview: {
+            readonly action: string;
+            /** @description How often each thing happens, by the kind of event. */
+            readonly happens: {
+                readonly [key: string]: number;
+            };
+            readonly input: {
+                readonly [key: string]: unknown;
+            };
+            /** @description Why it cannot be made. The changes after it were not tried. */
+            readonly problem?: components["schemas"]["Problem"] | null;
+            /**
+             * Format: int32
+             * @description How many planned sessions it adds, or takes away.
+             */
+            readonly sessions: number;
+        };
         /** @description Replaces the name and the permissions. It counts at once for everyone who holds the role. */
         readonly ChangeRole: {
             readonly custom_role_id: string;
@@ -2825,6 +2948,10 @@ export interface components {
             readonly studio_id: string;
             /** Format: uint32 */
             readonly version: number;
+        };
+        readonly ChangesApplied: {
+            /** @description The answer of each change, in order. */
+            readonly answers: readonly unknown[];
         };
         /** @description Changes a series from a day on. What was before keeps its shape. */
         readonly ChangeSeries: {
@@ -2863,6 +2990,51 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly ChangeSetInfo: {
+            /** @description Where a person looks at it and decides. */
+            readonly address: string;
+            readonly change_set_id: string;
+            /** @description What each change would do now, or did. */
+            readonly changes: readonly components["schemas"]["ChangePreview"][];
+            readonly expires_at: string;
+            /**
+             * @description The names of the things that the changes are about, by id. What a change makes has a key
+             *     such as `1.service_id`.
+             */
+            readonly names: {
+                readonly [key: string]: string;
+            };
+            /** @description An agent cannot apply it. A person has to. */
+            readonly needs_person: boolean;
+            /** @description Who proposed it, or for whom an agent did. */
+            readonly person_id: string;
+            readonly person_name: string;
+            /** @description To send when applying. It is missing when the changes cannot be made as they stand. */
+            readonly preview_hash?: string | null;
+            /** @description The program that proposed it, if one did. */
+            readonly program?: string | null;
+            readonly proposed_at: string;
+            readonly state: components["schemas"]["ChangeSetState"];
+            readonly title: string;
+        };
+        readonly ChangeSetLine: {
+            readonly change_set_id: string;
+            readonly expires_at: string;
+            /** @description An agent cannot apply it. A person has to. */
+            readonly needs_person: boolean;
+            /** @description Who proposed it, or for whom an agent did. */
+            readonly person_id: string;
+            readonly person_name: string;
+            /** @description The program that proposed it, if one did. */
+            readonly program?: string | null;
+            readonly proposed_at: string;
+            readonly state: components["schemas"]["ChangeSetState"];
+            readonly title: string;
+        };
+        readonly ChangeSets: {
+            readonly items: readonly components["schemas"]["ChangeSetLine"][];
+        };
+        readonly ChangeSetState: ("open" | "applied" | "refused") | "expired";
         readonly ChangeShortLink: {
             readonly code: string;
             /** @description The new page. What is already printed or posted leads there too. */
@@ -3933,6 +4105,24 @@ export interface components {
         readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "not_open" | "already_set_up" | "not_set_up" | "service_unavailable";
         /** @description How a person proved who they are. */
         readonly Proof: ("email_code" | "password" | "passkey" | "authenticator" | "recovery_code") | "outside";
+        /** @description Proposes up to 50 changes. Nothing happens until they are applied. */
+        readonly ProposeChanges: {
+            readonly changes: readonly components["schemas"]["ProposedChange"][];
+            /** @description What they are for, in the words of the person, such as `Classes for January`. */
+            readonly title: string;
+        };
+        readonly ProposedChange: {
+            /** @description The name of the action, such as `create_series`. */
+            readonly action: string;
+            /**
+             * @description What the action takes. In place of an id that an earlier change makes, write
+             *     `{ "made_by": 1, "field": "service_id" }`: the field `service_id` in the answer of the
+             *     first change.
+             */
+            readonly input: {
+                readonly [key: string]: unknown;
+            };
+        };
         /**
          * @description A new one is a line here, and what it is in [`Provider::facts`].
          * @enum {string}
@@ -3964,6 +4154,9 @@ export interface components {
          */
         readonly RecoveryCodes: {
             readonly codes: readonly string[];
+        };
+        readonly RefuseChanges: {
+            readonly change_set_id: string;
         };
         readonly RemoveAuthenticator: Record<string, never>;
         readonly RemoveContact: {
@@ -5298,6 +5491,199 @@ export interface operations {
             readonly content: {
                 /** @example {} */
                 readonly "application/json": components["schemas"]["SignOut"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_change_sets: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ChangeSets"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly apply_changes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "change_set_id": "chg_00000000010000000000000000",
+                 *       "preview_hash": "the-hash-of-what-was-seen"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ApplyChanges"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ChangesApplied"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_change_set: {
+        readonly parameters: {
+            readonly query: {
+                readonly change_set_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ChangeSetInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly propose_changes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "changes": [
+                 *         {
+                 *           "action": "create_tag",
+                 *           "input": {
+                 *             "color": "#336699",
+                 *             "name": "Regulars"
+                 *           }
+                 *         }
+                 *       ],
+                 *       "title": "A tag for regulars"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ProposeChanges"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ChangeSetInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly refuse_changes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "change_set_id": "chg_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RefuseChanges"];
             };
         };
         readonly responses: {
