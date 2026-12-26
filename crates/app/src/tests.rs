@@ -508,6 +508,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_media", ProblemCode::NotFound),
     ("remove_media", ProblemCode::NotFound),
     ("change_short_link", ProblemCode::NotFound),
+    ("set_plan_of_code", ProblemCode::NotFound),
     ("list_feed_posts", ProblemCode::NotFound),
     ("create_feed", ProblemCode::NotFound),
     ("change_feed", ProblemCode::NotFound),

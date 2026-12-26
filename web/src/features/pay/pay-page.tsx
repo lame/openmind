@@ -5,8 +5,10 @@ import { useAct, useRead } from '../../api/hooks.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
+import { keepCode } from '../../parts/brought-code.ts';
 import { OrderLines } from '../../parts/order-lines.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { usePlatform } from '../../platform/platform.ts';
 import { Alert, Page } from '../../ui/page.tsx';
 import { useCleanAddress } from './clean-address.ts';
 import { StripeForm } from './stripe-form.tsx';
@@ -102,6 +104,7 @@ function Paying({ form, again }: { form: CardForm; again: () => void }) {
   const { order_id } = form.order;
   const [isTaken, setIsTaken] = useState(false);
   const secret = useSecret(form);
+  const { kept } = usePlatform();
   const stage = stageOf(form.state, { hasForm: secret !== null, isTaken });
   useAgainWhile(['preparing', 'working', 'closing'].includes(stage), again);
   // A bank may have sent the person back here, so it is asked for when the page opens too.
@@ -110,6 +113,12 @@ function Paying({ form, again }: { form: CardForm; again: () => void }) {
   useEffect(() => {
     void latest.current({ order_id });
   }, [order_id]);
+  useEffect(() => {
+    if (stage === 'paid') {
+      // A code that a link brought was for this.
+      keepCode(kept, '');
+    }
+  }, [stage, kept]);
   if (stage !== 'fill_in' || secret === null || form.public_key == null) {
     return <Became stage={stage} form={form} />;
   }

@@ -6,6 +6,7 @@ import { ChoicesField, LongTextField, SelectField, TextField } from '../../parts
 import { canFor, useMe } from '../../parts/me.ts';
 import { useTags } from '../../parts/tags.ts';
 import { Note } from '../../ui/page.tsx';
+import { CodeToTell } from './code-to-tell.tsx';
 import { PlanField } from './plan-field.tsx';
 
 export type Email = Schemas['CampaignInfo'];
@@ -71,6 +72,7 @@ export function EmailFields({
       <TextField name="name" label={texts.name} hint={texts.nameHint} value={email?.name} />
       <Letters letters={email?.letters ?? {}} languages={languages} />
       <Note>{texts.ends}</Note>
+      <CodeToTell />
       <Group studio={studio} audience={email?.audience} />
       <PlanField chosen={email?.plan_id ?? null} isNew={email === undefined} />
     </>

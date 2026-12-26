@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { expect } from 'vitest';
 import { SETUP_CODE } from './server.ts';
 
 /** Reads a field of an answer that must have it. */
@@ -103,6 +104,21 @@ export async function openStudio(server: Reachable): Promise<Owner> {
 
 /** The local runtime writes the text of each email, and what is attached, to files. All of them since `since`. */
 export function mailSince(since: number, ending: string): string {
+  return mailsSince(since, ending).join('\n');
+}
+
+/**
+ * Waits for the email that has these words, and takes the code out of that one. Test files run side
+ * by side and share the folder, so the newest email can be of another.
+ */
+export async function codeInMail(since: number, words: string): Promise<string> {
+  const own = () => mailsSince(since, '.txt').find((mail) => mail.includes(words)) ?? '';
+  await expect.poll(own, { timeout: 20_000 }).toMatch(/\b\d{4} \d{4}\b/);
+  return /\b\d{4} \d{4}\b/.exec(own())?.[0] ?? '';
+}
+
+/** The newest comes first. */
+function mailsSince(since: number, ending: string): string[] {
   const folder = '.wrangler/tmp/email';
   const files = readdirSync(folder, { recursive: true, encoding: 'utf8' })
     .filter((path) => path.endsWith(ending))
@@ -110,7 +126,7 @@ export function mailSince(since: number, ending: string): string {
     .map((path) => ({ path, at: statSync(path).mtimeMs }))
     .filter(({ at }) => at >= since)
     .toSorted((a, b) => b.at - a.at);
-  return files.map(({ path }) => readFileSync(path, 'utf8')).join('\n');
+  return files.map(({ path }) => readFileSync(path, 'utf8'));
 }
 
 /** A class in three days for this many people, and the studio it is in. */

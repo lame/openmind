@@ -937,6 +937,7 @@ CREATE TABLE discount_uses (
   amount_cents INTEGER NOT NULL,
   PRIMARY KEY (discount_id, order_id)
 ) STRICT, WITHOUT ROWID;
+CREATE INDEX discount_uses_order ON discount_uses (order_id);
 
 -- The payment provider's customer for a person, at one merchant.
 CREATE TABLE payment_customers (
@@ -1655,6 +1656,19 @@ CREATE TABLE short_links (
   medium TEXT NOT NULL,
   clicks INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
+-- The plan that a discount code belongs to. A sale with the code counts for that plan.
+CREATE TABLE plan_codes (
+  discount_id TEXT PRIMARY KEY REFERENCES discounts,
+  plan_id TEXT NOT NULL REFERENCES marketing_plans
+) STRICT, WITHOUT ROWID;
+CREATE INDEX plan_codes_plan ON plan_codes (plan_id);
+
+-- The discount code that a short link brings along, so that nobody has to type it.
+CREATE TABLE link_codes (
+  code TEXT PRIMARY KEY REFERENCES short_links,
+  discount_id TEXT NOT NULL REFERENCES discounts
 ) STRICT, WITHOUT ROWID;
 
 -- The plan whose link brought someone, as their own browser said after they signed in. Nobody who

@@ -1,20 +1,21 @@
-//! What a plan brought in: visits, new accounts and bookings, by where its links stand.
+//! What a plan brought in: visits, new accounts, bookings and sales, by where its links stand.
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::arrivals::{
-    GetPlanResult, NoteArrival, PlanResult, ResultCounts, SourceResult,
+    GetPlanResult, Income, NoteArrival, PlanResult, ResultCounts, SourceResult,
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::id::{Id, MarketingPlan};
+use openmind_core::money::Cents;
 use openmind_core::slug::Slug;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::arrivals::{Origin, SourceRow};
+use openmind_ports::repos::arrivals::{Origin, SoldRow, SourceRow};
 
 use super::choosing::is_staff;
-use super::makes;
+use super::{makes, own_studios};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 
 const DAY: SignedDuration = SignedDuration::from_hours(24);
@@ -99,6 +100,7 @@ fn counts(row: &SourceRow) -> ResultCounts {
         visits: row.visits,
         sign_ups: row.sign_ups,
         bookings: row.bookings,
+        ..ResultCounts::default()
     }
 }
 
@@ -107,7 +109,46 @@ fn both(one: ResultCounts, other: ResultCounts) -> ResultCounts {
         visits: one.visits.saturating_add(other.visits),
         sign_ups: one.sign_ups.saturating_add(other.sign_ups),
         bookings: one.bookings.saturating_add(other.bookings),
+        sales: one.sales.saturating_add(other.sales),
+        new_clients: one.new_clients.saturating_add(other.new_clients),
     }
+}
+
+fn came_in(income: &mut Vec<Income>, currency: &str, amount: Cents) -> Result<(), DbFault> {
+    if let Some(same) = income.iter_mut().find(|one| one.currency == currency) {
+        same.amount = same.amount.plus(amount).map_err(|_| DbFault::TooLarge)?;
+        return Ok(());
+    }
+    income.push(Income {
+        currency: currency.to_owned(),
+        amount,
+    });
+    Ok(())
+}
+
+/// Adds sales to the source they came from.
+fn sell(sources: &mut Vec<SourceResult>, sold: &SoldRow) -> Result<(), DbFault> {
+    let (source, medium) = (sold.source.as_str(), sold.medium.as_str());
+    let is_it = |one: &SourceResult| one.source == source && one.medium == medium;
+    let place = sources.iter().position(is_it).unwrap_or_else(|| {
+        sources.push(SourceResult {
+            source: source.to_owned(),
+            medium: medium.to_owned(),
+            counts: ResultCounts::default(),
+            income: Vec::new(),
+        });
+        sources.len().saturating_sub(1)
+    });
+    let Some(one) = sources.get_mut(place) else {
+        return Ok(());
+    };
+    let sales = ResultCounts {
+        sales: sold.sales,
+        new_clients: sold.new_clients,
+        ..ResultCounts::default()
+    };
+    one.counts = both(one.counts, sales);
+    came_in(&mut one.income, &sold.currency.to_string(), sold.income)
 }
 
 impl Query for GetPlanResult {
@@ -116,9 +157,9 @@ impl Query for GetPlanResult {
         name: "plan_result",
         path: "/api/v1/marketing/plans/result",
         title: "What a marketing plan brought in",
-        description: "How often the links of a plan were opened, and how many new accounts and bookings came from people who followed them, by where the links stand.",
+        description: "How often the links of a plan were opened, and how many new accounts, bookings, sales and new clients came from people who followed them, by where the links stand. Sales with a discount code of the plan count too, with the money that came in. Sales are those of the studios where the caller does marketing.",
         from: CalledFrom::OwnPages,
-        scope: Some(ApiScope::ReadStudio),
+        scope: Some(ApiScope::ReadMoney),
     };
 
     fn example() -> Self {
@@ -131,20 +172,30 @@ impl Query for GetPlanResult {
         makes()
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<PlanResult, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PlanResult, Stop> {
         let tag = repos.marketing().plan_tag(&self.plan_id)?;
         tag.ok_or(ProblemCode::NotFound)?;
         let rows = repos.arrivals().result(&self.plan_id, COUNTS_FOR)?;
+        let mut by_source: Vec<_> = rows
+            .into_iter()
+            .map(|row| SourceResult {
+                counts: counts(&row),
+                source: row.source.as_str().to_owned(),
+                medium: row.medium.as_str().to_owned(),
+                income: Vec::new(),
+            })
+            .collect();
+        let mut income = Vec::new();
+        let studios = own_studios(repos, ask)?;
+        for sold in repos.arrivals().sold(&self.plan_id, COUNTS_FOR, &studios)? {
+            sell(&mut by_source, &sold)?;
+            came_in(&mut income, &sold.currency.to_string(), sold.income)?;
+        }
+        let all = by_source.iter().map(|one| one.counts);
         Ok(PlanResult {
-            all: rows.iter().map(counts).fold(ResultCounts::default(), both),
-            by_source: rows
-                .into_iter()
-                .map(|row| SourceResult {
-                    counts: counts(&row),
-                    source: row.source.as_str().to_owned(),
-                    medium: row.medium.as_str().to_owned(),
-                })
-                .collect(),
+            all: all.fold(ResultCounts::default(), both),
+            income,
+            by_source,
         })
     }
 }

@@ -3,11 +3,12 @@ import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { dateText, later, momentOn, onClock } from '../../domain/days.ts';
 import { isCode, offOf } from '../../domain/discount.ts';
-import { amountText, moneyText } from '../../domain/money.ts';
+import { amountText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
+import { useOffText } from '../../parts/off.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
@@ -59,15 +60,6 @@ export function DiscountCodes({ sellers }: { sellers: readonly Seller[] }) {
       )}
     </Section>
   );
-}
-
-function useOffText(): (off: Plan['off'], currency: string) => string {
-  const texts = useMessages().discountsPage;
-  const language = useLanguage();
-  return (off, currency) =>
-    texts.offText(
-      off.type === 'percent' ? `${off.bps / 100}%` : moneyText(off.amount, currency, language),
-    );
 }
 
 /** How often it was used, and when it works. */
