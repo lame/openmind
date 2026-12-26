@@ -15,6 +15,8 @@ use openmind_core::zone::Zone;
 
 use super::*;
 
+mod edges;
+
 /// A shop that sells a month for $100 and $20 for signing up, both with 10% tax.
 struct Club {
     till: Till,
@@ -191,7 +193,7 @@ fn someone_joins_at_the_desk() {
 
     let one = club.one();
     assert_eq!(one.state, MembershipState::Active);
-    assert_eq!((one.price, one.owed.len()), (cents(10_000), 0));
+    assert_eq!((one.price, one.owed.len()), (Some(cents(10_000)), 0));
     let days = (one.started_on, one.next_bill_on);
     assert_eq!(days, (day("2027-01-05"), day("2027-02-05")));
     // The next month too, so that a class in February can be booked now.
@@ -276,7 +278,7 @@ fn a_price_for_new_clients_is_for_the_first_period() {
     assert!(club.till.office.act(ANA, &intro).is_ok());
     let order = club.till.sells(vec![line(&club.month, 1)]);
     assert_eq!(order.lines[0].unit, cents(4_000));
-    assert_eq!(club.one().price, cents(10_000));
+    assert_eq!(club.one().price, Some(cents(10_000)));
     // What was agreed stays when the price goes up.
     let dearer = price(&club.month, 12_000, Audience::Everyone);
     assert!(club.till.office.act(ANA, &dearer).is_ok());
@@ -504,19 +506,6 @@ fn a_membership_that_ends_today_leaves_nothing_open() {
 }
 
 #[test]
-fn who_leaves_without_paying_is_let_go() {
-    let mut club = Club::joined(MembershipTerms {
-        commitment: NonZeroU8::new(3),
-        ..monthly()
-    });
-    assert!(club.leaves().is_ok());
-    club.each_day_until("2027-02-12");
-    let one = club.one();
-    assert_eq!((one.state, one.owed), (MembershipState::Ended, vec![]));
-    assert_eq!((club.income(), club.till.holds("receivable")), (10_000, 0));
-}
-
-#[test]
 fn a_booking_keeps_the_pass_it_needs() {
     let club = Club::joined(monthly());
     club.till.office.studio.script(rules::CLASS);
@@ -642,6 +631,30 @@ fn roll(dice: &mut u64, sides: u64) -> u64 {
     dice.checked_rem(sides).unwrap()
 }
 
+/// Some of the money for one of the periods, or for signing up.
+fn refunds_something(club: &Club, dice: &mut u64) -> Outcome {
+    let office = &club.till.office;
+    let person_id: Id<Person> = id(BO);
+    let asked = format!("person_id={person_id}");
+    let orders: Orders = read(office.ask::<ListClientOrders>(ANA, pairs(&asked)));
+    let paid = orders
+        .items
+        .into_iter()
+        .filter(|one| !one.payments.is_empty());
+    let paid: Vec<_> = paid.collect();
+    let one = roll(dice, u64::try_from(paid.len()).unwrap());
+    let order = &paid[usize::try_from(one).unwrap()];
+    let refund = RefundOrder {
+        after: if roll(dice, 6) == 0 {
+            AfterRefund::Ends
+        } else {
+            AfterRefund::Keeps
+        },
+        ..back(order, 0, 1_234)
+    };
+    office.act(ANA, &refund)
+}
+
 /// Something a member or the desk may do on a day. It may be refused, and then nothing changes.
 fn does_something(club: &Club, dice: &mut u64) {
     let today = club.till.office.now.to_string();
@@ -669,6 +682,7 @@ fn does_something(club: &Club, dice: &mut u64) {
             let order_id = club.one().owed[0].order_id.clone();
             office.act(ANA, &WaivePeriod { order_id })
         }
+        15 | 16 => refunds_something(club, dice),
         14 if roll(dice, 4) == 0 => club.ends(LeaveWhen::Today),
         _ => return,
     };
@@ -692,9 +706,11 @@ fn whatever_members_do_the_books_say_what_they_have_and_owe() {
             monthly()
         });
         for _ in 0..120 {
+            // Now and then nothing runs for some days.
+            let days = if roll(&mut dice, 12) == 0 { 9 } else { 1 };
             let tomorrow = club.till.office.now;
             let tomorrow = tomorrow
-                .checked_add(jiff::SignedDuration::from_hours(24))
+                .checked_add(jiff::SignedDuration::from_hours(24 * days))
                 .unwrap()
                 .to_string();
             club.on(&tomorrow[..10]);

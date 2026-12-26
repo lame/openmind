@@ -19,14 +19,16 @@ use openmind_core::sign_in::after;
 use openmind_core::tax::rate_on;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::books::MerchantRow;
-use openmind_ports::repos::memberships::{MembershipRow, PeriodRow, PeriodState, pass_source};
+use openmind_ports::repos::memberships::{
+    Bill, MembershipRow, PeriodRow, PeriodState, pass_source,
+};
 use openmind_ports::repos::orders::{OrderLineRow, OrderRow, SoldThrough};
 use openmind_ports::repos::passes::{NewPass, UseReason, UseRow};
 use openmind_ports::repos::{DomainEvent, MembershipChange, Repos, Saved};
 
 use super::{Work, earning};
 use crate::action::{Ask, Stop};
-use crate::books::{Happened, settle, sums, write};
+use crate::books::{Happened, call_off, sums, write};
 use crate::prices::versions;
 use crate::sales::{moves, source};
 
@@ -222,7 +224,10 @@ pub fn join(
     };
     repos.memberships().add(&row)?;
     repos.memberships().add_period(&PeriodRow {
-        order: Some(order.id.clone()),
+        bill: Some(Bill {
+            order: order.id.clone(),
+            line: line.id.clone(),
+        }),
         state: PeriodState::Paid,
         ..period(&row, 1, days, value)
     })?;
@@ -249,7 +254,7 @@ pub fn period(row: &MembershipRow, number: u32, days: Days, amount: Cents) -> Pe
         amount,
         earned: Cents::ZERO,
         earned_until: Some(days.from),
-        order: None,
+        bill: None,
         state: PeriodState::Paid,
         next_try_at: None,
     }
@@ -262,9 +267,7 @@ fn order_of(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(OrderRow, OrderLineRow), DbFault> {
-    let products = repos.products().all()?.into_iter();
-    let mut own = products.filter(|one| one.id == row.product);
-    let rate = own.next().and_then(|product| product.tax_rate);
+    let rate = repos.products().tax_of(&row.product)?;
     let rates = repos.products().tax_rates()?;
     let day = seller.zone.day(ask.now);
     let tax = rate.map_or(TaxRate::NONE, |id| rate_on(&versions(&rates, &id), day));
@@ -330,7 +333,10 @@ pub fn bill(row: &mut MembershipRow, days: Days, work: &Work<'_>) -> Result<(), 
         repos.orders().add(&order, std::slice::from_ref(&line))?;
         let goods = line.total.minus(line.tax).map_err(|_| DbFault::TooLarge)?;
         repos.memberships().add_period(&PeriodRow {
-            order: Some(order.id.clone()),
+            bill: Some(Bill {
+                order: order.id.clone(),
+                line: line.id.clone(),
+            }),
             state: PeriodState::Due,
             next_try_at: Some(after(ask.now, WAITS_FOR_MONEY)),
             ..period(row, number, days, goods)
@@ -375,33 +381,63 @@ fn owes_for_long(row: &MembershipRow, repos: &dyn Repos) -> Result<bool, DbFault
     Ok(states.any(|state| state == PeriodState::Uncollected))
 }
 
-/// Nothing is owed for too long any more, so the passes are good again.
-fn wake(row: &mut MembershipRow, repos: &dyn Repos) -> Result<(), Stop> {
-    if row.state == MembershipState::PastDue && !owes_for_long(row, repos)? {
-        goes(row, MembershipEvent::Paid)?;
-        save(row, repos)?;
-        set_passes(row, PassState::Paused, PassState::Active, repos)?;
+/// The member agreed to so many months with it, so days without it come on top.
+pub fn stays_longer(row: &mut MembershipRow, without: Days) {
+    let days = jiff::Span::new().days(without.count());
+    row.committed_until = row.committed_until.map(|until| until.saturating_add(days));
+}
+
+/// Nothing is owed for too long any more, so the passes are good again. The days that nobody was
+/// billed for while they were not are left out: the next period begins today.
+fn wake(
+    row: &mut MembershipRow,
+    today: Date,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    if row.state != MembershipState::PastDue || owes_for_long(row, repos)? {
+        return Ok(());
     }
-    Ok(())
+    goes(row, MembershipEvent::Paid)?;
+    set_passes(row, PassState::Paused, PassState::Active, repos)?;
+    if row.next_bill_on >= today {
+        return save(row, repos);
+    }
+    let without = Days {
+        from: row.next_bill_on,
+        until: today,
+    };
+    stays_longer(row, without);
+    row.anchor = Rhythm::from_day(row.agreement.terms.every, today).anchor;
+    row.next_bill_on = today;
+    save(row, repos)?;
+    let number = last_period(row, repos)?.map_or(0, |last| last.number);
+    Ok(give_next_pass(row, number, repos, ask)?)
 }
 
 /// The money for a period that was billed came.
-pub fn paid(mut period: PeriodRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+pub fn paid(
+    mut period: PeriodRow,
+    books: &KeepsBooks,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
     let row = repos.memberships().get(&period.membership)?;
     let mut row = row.ok_or(ProblemCode::NotFound)?;
     period.state = PeriodState::Paid;
     period.next_try_at = None;
     repos.memberships().change_period(&period)?;
-    wake(&mut row, repos)?;
+    wake(&mut row, books.zone().day(ask.now), repos, ask)?;
     Ok(note(&row, MembershipChange::Paid, repos, ask)?)
 }
 
-/// Nobody has to pay for it any more. So it is no income, also not for the days that passed.
+/// Nobody has to pay for it any more, from today. So it is no income, also not for the days that
+/// passed.
 pub fn let_go(row: &MembershipRow, mut period: PeriodRow, work: &Work<'_>) -> Result<(), Stop> {
     let Work {
         books, repos, ask, ..
     } = *work;
-    if let Some(id) = &period.order {
+    if let Some(Bill { order: id, .. }) = &period.bill {
         let order = repos.orders().get(id)?;
         moves(
             &mut order.ok_or(ProblemCode::NotFound)?,
@@ -409,10 +445,10 @@ pub fn let_go(row: &MembershipRow, mut period: PeriodRow, work: &Work<'_>) -> Re
             repos,
         )?;
         let what = sale_of(id, row, books, ask);
-        settle(repos, ask, &what, EntryKind::Sale, None)?;
+        call_off(repos, ask, &what, EntryKind::Sale)?;
     }
     let back = period.earned.negated();
-    earning::write_down(back, &row.studio, work)?;
+    earning::write_down(back, &row.studio, books.zone().day(ask.now), work)?;
     period.amount = Cents::ZERO;
     period.earned = Cents::ZERO;
     period.state = PeriodState::Waived;
@@ -423,8 +459,10 @@ pub fn let_go(row: &MembershipRow, mut period: PeriodRow, work: &Work<'_>) -> Re
 
 /// Staff let go of a period that is owed.
 pub fn waive(row: &mut MembershipRow, period: PeriodRow, work: &Work<'_>) -> Result<(), Stop> {
-    let Work { repos, ask, .. } = *work;
+    let Work {
+        books, repos, ask, ..
+    } = *work;
     let_go(row, period, work)?;
-    wake(row, repos)?;
+    wake(row, books.zone().day(ask.now), repos, ask)?;
     Ok(note(row, MembershipChange::Waived, repos, ask)?)
 }

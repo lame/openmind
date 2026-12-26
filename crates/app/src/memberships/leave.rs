@@ -8,6 +8,7 @@ use openmind_core::pass::{PassState, Window};
 use openmind_ports::repos::memberships::{MembershipRow, PeriodState};
 use openmind_ports::repos::{MembershipChange, Repos};
 
+use super::freeze::By;
 use super::period::{give_next_pass, goes, last_period, let_go, note, rhythm, save};
 use super::{Work, earning, freeze};
 use crate::action::{Ask, Stop};
@@ -18,6 +19,14 @@ pub enum Held {
     Refuse,
     /// Our own work cannot ask anyone.
     Ignore,
+}
+
+/// What becomes of the periods that nobody paid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Debts {
+    LetGo,
+    /// They are owed as before, until staff let go of them.
+    Stay,
 }
 
 /// Its passes that would still be good on `end` or later end now.
@@ -48,24 +57,27 @@ fn take_passes(
     Ok(())
 }
 
-/// It is over now. What is owed is let go, and what was paid is income. Passes that begin before
+/// It is over now. What was paid, or is still owed, is income. Passes that begin before
 /// `from` run out by themselves, so the desk can still set the last visits right.
 pub fn end_now(
     row: &mut MembershipRow,
     from: Option<Date>,
-    held: Held,
+    (held, debts): (Held, Debts),
     work: &Work<'_>,
 ) -> Result<(), Stop> {
     let Work { repos, ask, .. } = *work;
     freeze::stop(row, work)?;
     take_passes(row, from, held, repos, ask)?;
     for period in repos.memberships().periods(&row.id)? {
-        match period.state {
-            PeriodState::Due | PeriodState::Retrying | PeriodState::Uncollected => {
-                let_go(row, period, work)?;
-            }
-            PeriodState::Paid => earning::earn_rest(row, period, work)?,
-            PeriodState::Waived => {}
+        let is_owed = match period.state {
+            PeriodState::Due | PeriodState::Retrying | PeriodState::Uncollected => true,
+            PeriodState::Paid => false,
+            PeriodState::Waived => continue,
+        };
+        if is_owed && debts == Debts::LetGo {
+            let_go(row, period, work)?;
+        } else {
+            earning::earn_rest(row, period, work)?;
         }
     }
     goes(row, MembershipEvent::Over)?;
@@ -73,25 +85,42 @@ pub fn end_now(
     Ok(note(row, MembershipChange::Ended, repos, ask)?)
 }
 
-/// Ends it when it was asked for. Without a paid day to wait for, that is now.
-pub fn leave(row: &mut MembershipRow, when: LeaveWhen, work: &Work<'_>) -> Result<(), Stop> {
+/// Ends it when it was asked for. Without a paid day to wait for, that is now. Only staff let go of
+/// a debt, so a member who is past due cannot leave it behind.
+pub fn leave(
+    row: &mut MembershipRow,
+    when: LeaveWhen,
+    by: By,
+    work: &Work<'_>,
+) -> Result<(), Stop> {
     let Work {
         books, repos, ask, ..
     } = *work;
+    let debts = match by {
+        By::Staff => Debts::LetGo,
+        By::Member => Debts::Stay,
+    };
+    let now = (Held::Refuse, debts);
     let committed = match when {
         LeaveWhen::AsAgreed => row.committed_until,
         LeaveWhen::PaidDaysOver => None,
-        LeaveWhen::Today => return end_now(row, None, Held::Refuse, work),
+        LeaveWhen::Today => return end_now(row, None, now, work),
     };
     if row.state == MembershipState::PastDue {
-        return end_now(row, None, Held::Refuse, work);
+        return match by {
+            By::Staff => end_now(row, None, now, work),
+            By::Member => Err(ProblemCode::NotAllowed.into()),
+        };
     }
     freeze::stop(row, work)?;
     let end = end_after_cancel(rhythm(row), row.next_bill_on, committed);
     if end <= books.zone().day(ask.now) {
-        return end_now(row, Some(end), Held::Refuse, work);
+        return end_now(row, Some(end), now, work);
     }
-    goes(row, MembershipEvent::Cancelled)?;
+    // Who leaves already can only leave sooner.
+    if row.end_on.is_none_or(|before| before <= end) {
+        goes(row, MembershipEvent::Cancelled)?;
+    }
     row.end_on = Some(end);
     save(row, repos)?;
     take_passes(row, Some(end), Held::Refuse, repos, ask)?;

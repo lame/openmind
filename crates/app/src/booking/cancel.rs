@@ -7,6 +7,7 @@ use openmind_core::booking::{
     BookingEvent, BookingState, CancelledBy, CannotCancel, decide_cancel,
 };
 use openmind_core::id::{Booking, Id};
+use openmind_core::pass::PassSource;
 use openmind_core::schedule::SessionState;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::schedule::{SessionRow, Staging};
@@ -171,7 +172,9 @@ pub fn session_cancelled(
         let Some(held) = passes::give_back(booking, repos, ask)? else {
             continue;
         };
-        if let Some(pass) = repos.passes().get(&held.pass)? {
+        // The pass of a membership is for its period, and the next one has its own.
+        let pass = repos.passes().get(&held.pass)?;
+        if let Some(pass) = pass.filter(|pass| pass.facts.source != PassSource::Membership) {
             passes::extend(&held, pass.facts.window, &place, repos, ask)?;
         }
     }

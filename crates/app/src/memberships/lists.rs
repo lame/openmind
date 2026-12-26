@@ -9,24 +9,29 @@ use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Id, Person};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::memberships::{MembershipRow, PeriodState};
+use openmind_ports::repos::memberships::{Bill, MembershipRow, PeriodState};
 
 use super::freeze::open_one;
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
+use crate::run::require;
 use crate::sales::lists::{all, sees_sales};
 
 /// At most so many orders that are owed, the oldest first.
 const MOST_OWED: u32 = 100;
 
-fn owed(row: &MembershipRow, repos: &dyn Repos) -> Result<Vec<OwedPeriod>, DbFault> {
+/// What nobody paid for yet.
+pub fn owed(row: &MembershipRow, repos: &dyn Repos) -> Result<Vec<OwedPeriod>, DbFault> {
     let mut owed = Vec::new();
     for period in repos.memberships().periods(&row.id)? {
         let is_owed = match period.state {
             PeriodState::Due | PeriodState::Retrying | PeriodState::Uncollected => true,
             PeriodState::Paid | PeriodState::Waived => false,
         };
-        let Some(order_id) = period.order.filter(|_| is_owed) else {
+        let Some(Bill {
+            order: order_id, ..
+        }) = period.bill.filter(|_| is_owed)
+        else {
             continue;
         };
         if let Some(order) = repos.orders().get(&order_id)? {
@@ -40,11 +45,20 @@ fn owed(row: &MembershipRow, repos: &dyn Repos) -> Result<Vec<OwedPeriod>, DbFau
     Ok(owed)
 }
 
-fn told(row: MembershipRow, repos: &dyn Repos) -> Result<MembershipInfo, DbFault> {
+/// Prices and debts are only for who may see them.
+fn told(
+    row: MembershipRow,
+    sees_money: bool,
+    repos: &dyn Repos,
+) -> Result<MembershipInfo, DbFault> {
     let freeze = open_one(&row, repos)?;
     Ok(MembershipInfo {
         name: repos.products().name(&row.product)?,
-        owed: owed(&row, repos)?,
+        owed: if sees_money {
+            owed(&row, repos)?
+        } else {
+            Vec::new()
+        },
         freeze: freeze.map(|freeze| FreezeInfo {
             from: freeze.days.from,
             until: freeze.days.until,
@@ -54,7 +68,7 @@ fn told(row: MembershipRow, repos: &dyn Repos) -> Result<MembershipInfo, DbFault
         payer_id: row.payer,
         product_id: row.product,
         state: row.state,
-        price: row.agreement.price,
+        price: sees_money.then_some(row.agreement.price),
         every: row.agreement.terms.every,
         freeze_policy: row.agreement.terms.freeze,
         started_on: row.started_on,
@@ -65,9 +79,16 @@ fn told(row: MembershipRow, repos: &dyn Repos) -> Result<MembershipInfo, DbFault
     })
 }
 
-fn all_of(person: &Id<Person>, repos: &dyn Repos) -> Result<Memberships, Stop> {
+fn all_of(
+    person: &Id<Person>,
+    sees_money: impl Fn(&MembershipRow) -> bool,
+    repos: &dyn Repos,
+) -> Result<Memberships, Stop> {
     let rows = repos.memberships().of(person)?.into_iter();
-    let items = rows.map(|row| told(row, repos));
+    let items = rows.map(|row| {
+        let sees_money = sees_money(&row);
+        told(row, sees_money, repos)
+    });
     Ok(Memberships {
         items: items.collect::<Result<_, _>>()?,
     })
@@ -79,9 +100,9 @@ impl Query for ListClientMemberships {
         name: "list_client_memberships",
         path: "/api/v1/people/memberships",
         title: "The memberships of a client",
-        description: "What a person is a member of or pays for, the newest first, with what is owed.",
+        description: "What a person is a member of or pays for, the newest first. What it costs and what is owed is only there for staff who see the sales of its studio.",
         from: CalledFrom::OwnPages,
-        scope: Some(ApiScope::ReadPeople),
+        scope: Some(ApiScope::ReadMoney),
     };
 
     fn example() -> Self {
@@ -94,8 +115,9 @@ impl Query for ListClientMemberships {
         Need::CanSomewhere(Permission::PeopleView)
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Memberships, Stop> {
-        all_of(&self.person_id, repos)
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Memberships, Stop> {
+        let sees = |row: &MembershipRow| require(ask.actor, &sees_sales(&row.studio)).is_ok();
+        all_of(&self.person_id, sees, repos)
     }
 }
 
@@ -105,7 +127,7 @@ impl Query for ListMyMemberships {
         name: "list_my_memberships",
         path: "/api/v1/me/memberships",
         title: "My memberships",
-        description: "What the person who asks is a member of or pays for, or someone they look after.",
+        description: "What the person who asks is a member of or pays for, or someone they look after. Only who pays sees what it costs.",
         from: CalledFrom::StudioSites,
         // No consent text of a program names what someone pays.
         scope: None,
@@ -120,7 +142,13 @@ impl Query for ListMyMemberships {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Memberships, Stop> {
-        all_of(&on_behalf_of(self.person_id.as_ref(), repos, ask)?, repos)
+        let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
+        let me = ask.person()?;
+        all_of(
+            &person,
+            |row| row.payer == person || row.payer == *me,
+            repos,
+        )
     }
 }
 
@@ -130,7 +158,7 @@ impl Query for ListOwed {
         name: "list_owed",
         path: "/api/v1/desk/owed",
         title: "What members owe",
-        description: "The bills of memberships of a studio that nobody has paid yet, the oldest first. Each can be paid at the desk.",
+        description: "The bills of memberships of a studio that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadMoney),
     };

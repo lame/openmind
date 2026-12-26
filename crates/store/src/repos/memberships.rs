@@ -4,13 +4,13 @@ use std::num::NonZeroU8;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::id::{Id, Membership, Merchant, Order, Person, Product};
+use openmind_core::id::{Id, Membership, Merchant, OrderLine, Person, Product};
 use openmind_core::level::HeldLevel;
 use openmind_core::membership::Days;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::memberships::{
-    FreezeRow, MembershipRepo, MembershipRow, PeriodPass, PeriodRow,
+    Bill, FreezeRow, MembershipRepo, MembershipRow, PeriodPass, PeriodRow,
 };
 
 use super::SqlRepos;
@@ -27,7 +27,11 @@ macro_rules! memberships {
 
 macro_rules! periods {
     ($rest:literal) => {
-        concat!("SELECT p.* FROM billing_periods AS p ", $rest)
+        concat!(
+            "SELECT p.*, l.order_id FROM billing_periods AS p
+             LEFT JOIN order_lines AS l USING (order_line_id) ",
+            $rest
+        )
     };
 }
 
@@ -77,7 +81,9 @@ fn period(row: &dyn Row) -> Result<PeriodRow, DbFault> {
         amount: cents(row, "amount_cents")?,
         earned: cents(row, "earned_cents")?,
         earned_until: maybe_parsed(row, "earned_until_on")?,
-        order: maybe_parsed(row, "order_id")?,
+        bill: maybe_parsed(row, "order_id")?
+            .zip(maybe_parsed(row, "order_line_id")?)
+            .map(|(order, line)| Bill { order, line }),
         state: chosen(row, "state")?,
         next_try_at: maybe_time(row, "next_try_at")?,
     })
@@ -122,13 +128,14 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
     fn change(&self, row: &MembershipRow) -> Result<Saved, DbFault> {
         let changed = self.0.run(
             "UPDATE memberships SET state = ?, anchor_day = ?, next_bill_on = ?, end_on = ?,
-               billing_hold = ?, version = version + 1
+               committed_until_on = ?, billing_hold = ?, version = version + 1
              WHERE membership_id = ? AND version = ?",
             &[
                 word(&row.state)?,
                 i64::from(row.anchor.get()).into(),
                 day(row.next_bill_on),
                 maybe_day(row.end_on),
+                maybe_day(row.committed_until),
                 row.hold.as_ref().map_or(Ok(SqlValue::Null), word)?,
                 row.id.as_str().into(),
                 i64::from(row.version).into(),
@@ -162,7 +169,8 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
             "SELECT client_level_id, l.name, l.rank, date(m.end_on, '-1 day') AS last_day
              FROM memberships AS m JOIN products USING (product_id)
              JOIN client_levels AS l USING (client_level_id)
-             WHERE person_id = ? AND m.state IN ('active', 'frozen', 'ending')",
+             WHERE person_id = ? AND m.state IN ('active', 'frozen', 'ending')
+               AND l.archived_at IS NULL",
             &[person.as_str().into()],
             |row| {
                 Ok(HeldLevel {
@@ -185,12 +193,12 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
             "SELECT membership_id FROM memberships
              WHERE merchant_id = ?1 AND state IN ('active', 'ending') AND next_bill_on <= ?2
                AND billing_hold IS NULL AND (end_on IS NULL OR next_bill_on < end_on)
-             UNION SELECT membership_id FROM memberships
+             UNION ALL SELECT membership_id FROM memberships
              WHERE merchant_id = ?1 AND state = 'ending' AND end_on <= ?2
-             UNION SELECT membership_id FROM membership_freezes AS f
+             UNION ALL SELECT membership_id FROM membership_freezes AS f
                JOIN memberships AS m USING (membership_id)
              WHERE f.state = 'planned' AND from_on <= ?2 AND merchant_id = ?1
-             UNION SELECT membership_id FROM membership_freezes AS f
+             UNION ALL SELECT membership_id FROM membership_freezes AS f
                JOIN memberships AS m USING (membership_id)
              WHERE f.state = 'running' AND until_on <= ?2 AND merchant_id = ?1
              LIMIT ?3",
@@ -202,7 +210,7 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
     fn add_period(&self, new: &PeriodRow) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO billing_periods (membership_id, period_from_on, period_until_on, number,
-               amount_cents, earned_cents, earned_until_on, order_id, state, next_try_at)
+               amount_cents, earned_cents, earned_until_on, order_line_id, state, next_try_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             &[
                 new.membership.as_str().into(),
@@ -212,7 +220,7 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
                 new.amount.get().into(),
                 new.earned.get().into(),
                 maybe_day(new.earned_until),
-                new.order.as_ref().map(Id::as_str).into(),
+                new.bill.as_ref().map(|bill| bill.line.as_str()).into(),
                 word(&new.state)?,
                 maybe_at(new.next_try_at),
             ],
@@ -238,9 +246,9 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn period_of(&self, order: &Id<Order>) -> Result<Option<PeriodRow>, DbFault> {
-        let sql = periods!("WHERE order_id = ?");
-        Ok(first(self.0.rows(sql, &[order.as_str().into()], period)?))
+    fn period_of(&self, line: &Id<OrderLine>) -> Result<Option<PeriodRow>, DbFault> {
+        let sql = periods!("WHERE p.order_line_id = ?");
+        Ok(first(self.0.rows(sql, &[line.as_str().into()], period)?))
     }
 
     fn periods(&self, id: &Id<Membership>) -> Result<Vec<PeriodRow>, DbFault> {
@@ -253,16 +261,39 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
         merchant: &Id<Merchant>,
         now: Timestamp,
         most: u32,
-    ) -> Result<Vec<PeriodRow>, DbFault> {
+    ) -> Result<Vec<Id<Membership>>, DbFault> {
         self.0.rows(
-            periods!(
-                "JOIN memberships AS m USING (membership_id)
-                 WHERE p.state IN ('due', 'retrying') AND next_try_at <= ? AND merchant_id = ?
-                 ORDER BY next_try_at LIMIT ?"
-            ),
+            "SELECT DISTINCT membership_id FROM billing_periods AS p
+             JOIN memberships USING (membership_id)
+             WHERE p.state IN ('due', 'retrying') AND next_try_at <= ? AND merchant_id = ?
+             LIMIT ?",
             &[at(now), merchant.as_str().into(), i64::from(most).into()],
-            period,
+            |row| parsed(row, "membership_id"),
         )
+    }
+
+    fn hold(&self, id: &Id<Membership>) -> Result<bool, DbFault> {
+        let changed = self.0.run(
+            "UPDATE memberships SET billing_hold = 'staff', version = version + 1
+             WHERE membership_id = ? AND billing_hold IS NULL",
+            &[id.as_str().into()],
+        )?;
+        Ok(changed > 0)
+    }
+
+    fn has_place(&self, id: &Id<Membership>, days: Days) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM entitlements AS e
+             JOIN entitlement_uses AS u USING (entitlement_id)
+             JOIN bookings AS b USING (booking_id) JOIN sessions AS s USING (session_id)
+             WHERE e.source = 'membership' AND e.source_id > ?1 || '/' AND e.source_id < ?1 || '0'
+               AND s.local_on >= ?2 AND s.local_on < ?3
+               AND b.state IN ('held', 'offered', 'booked', 'attended')
+             GROUP BY booking_id HAVING sum(u.uses) > 0 LIMIT 1",
+            &[id.as_str().into(), day(days.from), day(days.until)],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
     }
 
     fn unearned(

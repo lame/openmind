@@ -204,6 +204,17 @@ impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
         Ok(copy.map(|(language, copy)| (language, copy.name)).collect())
     }
 
+    fn tax_of(&self, product: &Id<Product>) -> Result<Option<Id<TaxRateKind>>, DbFault> {
+        let found = self.0.rows(
+            "SELECT tax_rate_id FROM products WHERE product_id = ?",
+            &[product.as_str().into()],
+            |row| maybe_parsed(row, "tax_rate_id"),
+        )?;
+        first(found).ok_or(DbFault::Corrupt {
+            column: "product_id",
+        })
+    }
+
     fn archive(&self, product: &Id<Product>, now: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE products SET archived_at = ?, on_sale = 0 WHERE product_id = ?",

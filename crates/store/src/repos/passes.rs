@@ -6,6 +6,7 @@ use std::num::NonZeroU16;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::id::{Booking, Id, Pass, PassUse, Person};
+use openmind_core::membership::Days;
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassFacts, PassState, UsedDays, UsesLeft, Window};
 use openmind_core::product::{Coverage, Lasts, ProductTerms};
@@ -33,8 +34,11 @@ macro_rules! passes {
                (SELECT max(s.local_on) FROM bookings AS b JOIN sessions AS s USING (session_id)
                 WHERE b.booking_id IN (SELECT booking_id FROM entitlement_uses AS u
                   WHERE u.entitlement_id = e.entitlement_id
-                  GROUP BY booking_id HAVING sum(u.uses) > 0)) AS last_used
-             FROM entitlements AS e JOIN products AS p USING (product_id) ",
+                  GROUP BY booking_id HAVING sum(u.uses) > 0)) AS last_used,
+               f.from_on AS away_from, f.until_on AS away_until
+             FROM entitlements AS e JOIN products AS p USING (product_id)
+             LEFT JOIN membership_freezes AS f ON e.source = 'membership' AND f.state <> 'over'
+               AND f.membership_id = substr(e.source_id, 1, instr(e.source_id, '/') - 1) ",
             $rest
         )
     };
@@ -117,6 +121,9 @@ fn pass(row: &dyn Row) -> Result<NamedPass, DbFault> {
                 | ProductTerms::Rental { .. } => None,
             },
             covers: Vec::new(),
+            away: maybe_parsed(row, "away_from")?
+                .zip(maybe_parsed(row, "away_until")?)
+                .map(|(from, until)| Days { from, until }),
             created_at: time(row, "created_at")?,
         },
         name: copy

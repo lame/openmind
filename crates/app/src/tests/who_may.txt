@@ -95,6 +95,11 @@ agents: with EditPeople
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
+agents: with ReadMoney
+  list_client_memberships
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
+sign-in: usual
 agents: with ReadPeople
   list_client_levels
   list_people
@@ -102,7 +107,6 @@ agents: with ReadPeople
   list_tags
   list_client_bookings
   list_client_passes
-  list_client_memberships
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual

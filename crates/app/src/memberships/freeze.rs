@@ -13,7 +13,9 @@ use openmind_ports::repos::memberships::{FreezeRow, FreezeState, MembershipRow, 
 use openmind_ports::repos::{MembershipChange, Repos};
 
 use super::Work;
-use super::period::{give_next_pass, give_pass, goes, last_period, note, period, save, set_passes};
+use super::period::{
+    give_next_pass, give_pass, goes, last_period, note, period, save, set_passes, stays_longer,
+};
 use crate::action::{Refusal, Stop};
 
 /// Whether the rules of the product bind who asks. Staff may give a longer break.
@@ -86,6 +88,10 @@ pub fn plan(row: &mut MembershipRow, days: Days, by: By, work: &Work<'_>) -> Res
     if days.from > row.next_bill_on {
         return Err(Refusal::wrong("from").into());
     }
+    // A day with a visit was used, so it cannot be given back.
+    if repos.memberships().has_place(&row.id, days)? {
+        return Err(ProblemCode::InUse.into());
+    }
     let state = FreezeState::Planned;
     let freeze = FreezeRow { days, state };
     repos.memberships().put_freeze(&row.id, &freeze)?;
@@ -138,6 +144,7 @@ pub fn finish(
         let given_back = period(row, 0, made_up, Cents::ZERO);
         repos.memberships().add_period(&given_back)?;
     }
+    stays_longer(row, days);
     row.anchor = after.rhythm.anchor;
     row.next_bill_on = after.next_bill_on;
     save(row, repos)?;

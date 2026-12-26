@@ -199,19 +199,21 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - **A period that is over before it was billed is not charged by itself,** such as after a long pause. A person decides, so nobody finds three months on one card statement.
 - An imported membership is never billed for a period that starts before `not_before_on` (section 8).
 
-**Joining.** Someone joins with a sale at the desk that pays the first period. A fee for signing up is a line of its own, with the same tax. A person has a product once at a time. A price for new clients is for the first period. Each later one costs what everyone, or someone with their tag, paid on the day they joined.
+**Joining.** Someone joins with a sale at the desk that pays the first period. A fee for signing up is a line of its own, with the same tax. A person has a product once at a time. A price for new clients is for the first period. Each later one costs what everyone, or someone with their tag, paid when the sale was started. One sale can begin several memberships, such as for two children.
 
-**What a period gives.** One pass for its days, worth $0 by itself. The pass of the next period is made ahead, so a member can book a class after the billing day. Visits that move on are added when the period before is over.
+**What a period gives.** One pass for its days, worth $0 by itself. The pass of the next period is made ahead, so a member can book a class after the billing day. Visits that move on are added when the period before is over. When the studio cancels a class, the visit goes back to its period, and the period does not get longer. In a franchise, a visit at another owner's studio is worth $0 too, so nothing is owed for it.
 
-**A bill** is an order that waits for its money, with the tax of the billing day. The desk takes the money as for any sale. After 7 days without it the membership is `past_due`: its passes stop, it gives no level, and nothing more is billed. Once paid, it goes on. If the person was leaving anyway, it ends and the bill is let go. Staff can also let go of a bill. Then the sale, its tax and what was earned of it are taken back.
+**A bill** is an order that waits for its money, with the tax of the billing day. The desk takes the money as for any sale. After 7 days without it the membership is `past_due`: its passes stop, it gives no level, and nothing more is billed. Classes that were booked before stay booked. Once paid, it goes on. If a new period should have begun meanwhile, it begins on the day of the payment, and the days without it come on top of what the member agreed to. If the person was leaving anyway, it ends and they still owe the bill. Only staff let go of a bill. That is dated on the day they decide: the sale, its tax and what was earned of it are taken back then.
 
-**A freeze** begins on a day that is paid for, today or later, and the first day back is known. A member can freeze for as many days in a year as the terms allow, and staff for longer. There is one at a time, and none while something is owed. It can be called off or cut short. One that ends on the day it began never was.
+**A freeze** begins on a day that is paid for, today or later, and the first day back is known. A member can freeze for as many days in a year as the terms allow, and staff for longer. There is one in each period, none while something is owed, and none over a day with a booking. A pass cannot be used for a day of a planned freeze. The days of a freeze come on top of what the member agreed to. The member keeps their level. It can be called off or cut short. One that ends on the day it began never was.
 
-**Leaving.** A member who leaves stays until the paid days are over, or until the day they agreed to. Staff can end it at the end of the paid days, or today. The passes made ahead end with it, so a booking that needs one is settled first. Until the last day the member can change their mind.
+**Leaving.** A member who leaves stays until the paid days are over, or until the day they agreed to. Staff can end it at the end of the paid days, or today. Leaving ends a freeze, or calls off a planned one. A member who is past due pays first, or asks the studio. The passes made ahead end with it, so a booking that needs one is settled first. Until the last day the member can change their mind.
 
-**Income** is written by the day, in one entry for each studio and run of the job. Nothing is earned in a freeze. When a period is paid back and the member stays, it becomes cheaper from its first day. When the membership ends with the refund, the money comes from the days that are left first, and what is then left is income.
+**When something goes wrong.** Each membership is billed by itself. One that fails is held for a person, and the others go on. While billing is held, the member keeps the level. Someone with a running membership, or with a debt, cannot be archived.
 
-**Who does it:** the member, their guardian or who pays, for freezing, leaving and staying. Staff with `passes.adjust` for all of it. Never an agent.
+**Income** is written by the day, in one entry for each studio and run of the job, dated the day before. Nothing is earned in a freeze. When a period is paid back and the member stays, it becomes cheaper from its first day. When the membership ends with the refund, the money comes from the days that are left first, and what is then left is income.
+
+**Who does it:** the member, their guardian or who pays, for freezing, leaving and staying. Staff with `passes.adjust` for all of it. Never an agent. What it costs is shown to who pays, and to staff who see the sales of that studio.
 
 ### Sales at the desk
 
@@ -257,7 +259,7 @@ Every money event writes a balanced entry through one function per event, in `co
 - When an amount is corrected, the right entry stands on the day of the wrong one, or on today when that month is closed.
 - A wrong entry is reversed, then posted again with the next `revision`.
 - A closed month (`book_closings`) takes no new entries. A late correction is dated today and points to the original.
-- A nightly job checks that each entry sums to zero, that `deferred_revenue` equals the value left on passes plus deposits and prepaid sessions not yet held, and that `provider_clearing` matches the provider for every balance line that carries our metadata (the account may have other sales, from the old website for example). A mismatch opens a task; it is never "fixed" automatically.
+- A nightly job checks that each entry sums to zero, that `deferred_revenue` equals the value left on passes plus what is not earned yet of billing periods, deposits and prepaid sessions not yet held, and that `provider_clearing` matches the provider for every balance line that carries our metadata (the account may have other sales, from the old website for example). A mismatch opens a task; it is never "fixed" automatically.
 - **Franchise passes:** when a pass sold by one merchant is used at another's studio, the use posts to `due_between_studios` on both sides. The report shows who owes whom. Openmind does not move that money.
 
 These are management accounts, not a tax filing. An export for the company's accountant is part of milestone 7.

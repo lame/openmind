@@ -1349,7 +1349,7 @@ export interface paths {
         };
         /**
          * What members owe
-         * @description The bills of memberships of a studio that nobody has paid yet, the oldest first. Each can be paid at the desk.
+         * @description The bills of memberships of a studio that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.
          */
         readonly get: operations["list_owed"];
         readonly put?: never;
@@ -1451,7 +1451,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Start a sale
-         * @description Works out what someone pays for visits, packs, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.
+         * @description Works out what someone pays for visits, packs, memberships, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.
          */
         readonly post: operations["start_sale"];
         readonly delete?: never;
@@ -2449,7 +2449,7 @@ export interface paths {
         };
         /**
          * My memberships
-         * @description What the person who asks is a member of or pays for, or someone they look after.
+         * @description What the person who asks is a member of or pays for, or someone they look after. Only who pays sees what it costs.
          */
         readonly get: operations["list_my_memberships"];
         readonly put?: never;
@@ -2471,7 +2471,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Leave
-         * @description Ends a membership of the caller after the days that are paid for, and after the months they agreed to stay.
+         * @description Ends a membership of the caller after the days that are paid for, and after the months they agreed to stay. While they are past due, they pay first or ask the studio.
          */
         readonly post: operations["end_my_membership"];
         readonly delete?: never;
@@ -3109,7 +3109,7 @@ export interface paths {
         };
         /**
          * The memberships of a client
-         * @description What a person is a member of or pays for, the newest first, with what is owed.
+         * @description What a person is a member of or pays for, the newest first. What it costs and what is owed is only there for staff who see the sales of its studio.
          */
         readonly get: operations["list_client_memberships"];
         readonly put?: never;
@@ -5995,8 +5995,8 @@ export interface components {
             readonly owed: readonly components["schemas"]["OwedPeriod"][];
             readonly payer_id: string;
             readonly person_id: string;
-            /** @description For each period, before tax that is added. */
-            readonly price: number;
+            /** @description For each period, before tax that is added. Missing for who may not see it. */
+            readonly price?: number | null;
             readonly product_id: string;
             readonly started_on: string;
             readonly state: components["schemas"]["MembershipState"];

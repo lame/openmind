@@ -18,9 +18,10 @@ use openmind_contract::memberships::{
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Need, Permission};
-use openmind_core::id::{Id, Membership};
+use openmind_core::id::{Id, Membership, Person};
 use openmind_core::membership::{Days, MembershipState};
 use openmind_core::merchant::KeepsBooks;
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::memberships::{MembershipRow, PeriodRow, PeriodState};
@@ -86,6 +87,16 @@ fn change(
     Ok(Done {})
 }
 
+/// Whether they have or pay for one that did not end, or still owe something for one.
+pub fn is_member(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
+    for row in repos.memberships().of(person)? {
+        if row.state != MembershipState::Ended || !lists::owed(&row, repos)?.is_empty() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// The money of a period went back, and the membership ends with it, if it did not end before.
 pub fn end_with_refund(id: &Id<Membership>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let row = repos.memberships().get(id)?;
@@ -103,7 +114,8 @@ pub fn end_with_refund(id: &Id<Membership>, repos: &dyn Repos, ask: &Ask<'_>) ->
         repos,
         ask,
     };
-    leave::end_now(&mut row, None, leave::Held::Refuse, &work)
+    let how = (leave::Held::Refuse, leave::Debts::LetGo);
+    leave::end_now(&mut row, None, how, &work)
 }
 
 fn unfreeze(row: &mut MembershipRow, work: &Work<'_>) -> Result<(), Stop> {
@@ -116,7 +128,10 @@ fn unfreeze(row: &mut MembershipRow, work: &Work<'_>) -> Result<(), Stop> {
 
 /// A period that is owed, by the order for it.
 fn owed(wanted: &WaivePeriod, repos: &dyn Repos) -> Result<PeriodRow, Stop> {
-    let period = repos.memberships().period_of(&wanted.order_id)?;
+    let lines = repos.orders().lines(&wanted.order_id)?;
+    // A bill has one line.
+    let line = lines.first().ok_or(ProblemCode::NotFound)?;
+    let period = repos.memberships().period_of(&line.line.id)?;
     let period = period.ok_or(ProblemCode::NotFound)?;
     match period.state {
         PeriodState::Due | PeriodState::Retrying | PeriodState::Uncollected => Ok(period),
@@ -184,11 +199,11 @@ commands! {
         ["end_membership", "/api/v1/memberships/end", "End a membership",
          "Ends a membership as agreed, after the days that are paid for, or today. Nothing is paid back. If it ends today, what is still owed for it is let go."],
         { when: LeaveWhen::AsAgreed },
-        |it, row, work| leave::leave(row, it.when, work);
+        |it, row, work| leave::leave(row, it.when, By::Staff, work);
     EndMyMembership, By::Member, Need::SignedIn, Risk::Money, StudioSites,
         ["end_my_membership", "/api/v1/me/memberships/end", "Leave",
-         "Ends a membership of the caller after the days that are paid for, and after the months they agreed to stay."],
-        {}, |_it, row, work| leave::leave(row, LeaveWhen::AsAgreed, work);
+         "Ends a membership of the caller after the days that are paid for, and after the months they agreed to stay. While they are past due, they pay first or ask the studio."],
+        {}, |_it, row, work| leave::leave(row, LeaveWhen::AsAgreed, By::Member, work);
     KeepMembership, By::Staff, staff(), Risk::Money, OwnPages,
         ["keep_membership", "/api/v1/memberships/keep", "Keep a membership after all",
          "Takes back that a membership ends, before its last day."],

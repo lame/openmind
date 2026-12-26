@@ -116,7 +116,7 @@ impl Command for StartSale {
         name: "start_sale",
         path: "/api/v1/desk/sale/start",
         title: "Start a sale",
-        description: "Works out what someone pays for visits, packs, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
+        description: "Works out what someone pays for visits, packs, memberships, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -264,10 +264,12 @@ fn give_membership(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    if let Some(billed) = repos.memberships().period_of(&order.id)? {
-        return period::paid(billed, repos, ask);
+    if order.through == SoldThrough::Billing {
+        let billed = repos.memberships().period_of(&line.id)?;
+        return period::paid(billed.ok_or(ProblemCode::NotFound)?, books, repos, ask);
     }
-    let price = price_later(line, repos, ask.now)?;
+    // What it costs later was right when the sale was started, as the prices of the sale were.
+    let price = price_later(line, repos, order.created_at)?;
     let joined = Joined { line, value, price };
     period::join(&joined, order, books, repos, ask)
 }

@@ -22,6 +22,7 @@ use openmind_ports::repos::{DomainEvent, Repos, Saved};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME};
+use crate::memberships::is_member;
 use crate::plan::check_unused;
 use crate::run::require;
 
@@ -391,7 +392,7 @@ impl Command for ArchivePerson {
             return Err(ProblemCode::InUse.into());
         }
         check_unused(UsedBy::Person(&person), repos, ask)?;
-        if has_place(&person, repos, ask)? {
+        if has_place(&person, repos, ask)? || is_member(&person, repos)? {
             return Err(ProblemCode::InUse.into());
         }
         repos

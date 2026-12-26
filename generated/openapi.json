@@ -5497,10 +5497,13 @@
             "type": "string"
           },
           "price": {
-            "description": "For each period, before tax that is added.",
+            "description": "For each period, before tax that is added. Missing for who may not see it.",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "product_id": {
             "pattern": "^prd_[0-9a-z]{26}$",
@@ -5520,7 +5523,6 @@
           "product_id",
           "name",
           "state",
-          "price",
           "every",
           "freeze_policy",
           "started_on",
@@ -15553,7 +15555,7 @@
     },
     "/api/v1/desk/owed": {
       "get": {
-        "description": "The bills of memberships of a studio that nobody has paid yet, the oldest first. Each can be paid at the desk.",
+        "description": "The bills of memberships of a studio that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.",
         "operationId": "list_owed",
         "parameters": [
           {
@@ -15798,7 +15800,7 @@
     },
     "/api/v1/desk/sale/start": {
       "post": {
-        "description": "Works out what someone pays for visits, packs, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
+        "description": "Works out what someone pays for visits, packs, memberships, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
         "operationId": "start_sale",
         "parameters": [
           {
@@ -18501,7 +18503,7 @@
     },
     "/api/v1/me/memberships": {
       "get": {
-        "description": "What the person who asks is a member of or pays for, or someone they look after.",
+        "description": "What the person who asks is a member of or pays for, or someone they look after. Only who pays sees what it costs.",
         "operationId": "list_my_memberships",
         "parameters": [
           {
@@ -18545,7 +18547,7 @@
     },
     "/api/v1/me/memberships/end": {
       "post": {
-        "description": "Ends a membership of the caller after the days that are paid for, and after the months they agreed to stay.",
+        "description": "Ends a membership of the caller after the days that are paid for, and after the months they agreed to stay. While they are past due, they pay first or ask the studio.",
         "operationId": "end_my_membership",
         "parameters": [
           {
@@ -20351,7 +20353,7 @@
     },
     "/api/v1/people/memberships": {
       "get": {
-        "description": "What a person is a member of or pays for, the newest first, with what is owed.",
+        "description": "What a person is a member of or pays for, the newest first. What it costs and what is owed is only there for staff who see the sales of its studio.",
         "operationId": "list_client_memberships",
         "parameters": [
           {

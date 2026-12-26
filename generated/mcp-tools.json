@@ -18977,7 +18977,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "The bills of memberships of a studio that nobody has paid yet, the oldest first. Each can be paid at the desk.",
+    "description": "The bills of memberships of a studio that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "What members still owe to a studio.",
@@ -19259,7 +19259,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "What a person is a member of or pays for, the newest first, with what is owed.",
+    "description": "What a person is a member of or pays for, the newest first. What it costs and what is owed is only there for staff who see the sales of its studio.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "The memberships of a client, the newest first.",
@@ -19466,10 +19466,13 @@
                 "type": "string"
               },
               "price": {
-                "description": "For each period, before tax that is added.",
+                "description": "For each period, before tax that is added. Missing for who may not see it.",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               },
               "product_id": {
                 "pattern": "^prd_[0-9a-z]{26}$",
@@ -19513,7 +19516,6 @@
               "product_id",
               "name",
               "state",
-              "price",
               "every",
               "freeze_policy",
               "started_on",

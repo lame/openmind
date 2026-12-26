@@ -173,7 +173,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_order` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_client_orders` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_owed` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
-| `list_client_memberships` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `list_client_memberships` | Reads | `CanSomewhere(PeopleView)` | ReadMoney | OwnPages |
 | `list_my_memberships` | Reads | `SignedIn` | only a person | StudioSites |
 | `start_sale` | Draft | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `pay_sale` | Money | `CanSomewhere(SalesCreate)` | only a person | OwnPages |

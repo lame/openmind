@@ -726,6 +726,7 @@ CREATE TABLE memberships (
   version INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX memberships_person ON memberships (person_id);
+CREATE INDEX memberships_payer ON memberships (payer_id);
 CREATE INDEX memberships_product ON memberships (product_id, person_id);
 CREATE INDEX memberships_due ON memberships (merchant_id, next_bill_on) WHERE state IN ('active','ending');
 CREATE INDEX memberships_end ON memberships (merchant_id, end_on) WHERE state = 'ending';
@@ -740,7 +741,8 @@ CREATE TABLE membership_freezes (
   CHECK (from_on < until_on)
 ) STRICT, WITHOUT ROWID;
 CREATE UNIQUE INDEX one_freeze ON membership_freezes (membership_id) WHERE state <> 'over';
-CREATE INDEX freezes_due ON membership_freezes (state, from_on, until_on) WHERE state <> 'over';
+CREATE INDEX freezes_begin ON membership_freezes (from_on) WHERE state = 'planned';
+CREATE INDEX freezes_end ON membership_freezes (until_on) WHERE state = 'running';
 
 -- One row per membership per period. The unique key is what makes double billing impossible.
 CREATE TABLE billing_periods (
@@ -751,7 +753,7 @@ CREATE TABLE billing_periods (
   amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0), -- without tax; earned day by day
   earned_cents INTEGER NOT NULL DEFAULT 0 CHECK (earned_cents >= 0),
   earned_until_on TEXT,                     -- the days before this one are in the books
-  order_id TEXT UNIQUE REFERENCES orders,
+  order_line_id TEXT UNIQUE REFERENCES order_lines, -- one sale can begin several memberships
   state TEXT NOT NULL CHECK (state IN ('due','paid','retrying','waived','uncollected')),
   attempt INTEGER NOT NULL DEFAULT 0,
   next_try_at INTEGER,                      -- when it is tried again, or when waiting for the money ends

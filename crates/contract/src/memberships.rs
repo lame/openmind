@@ -138,8 +138,8 @@ pub struct MembershipInfo {
     /// By language.
     pub name: BTreeMap<String, String>,
     pub state: MembershipState,
-    /// For each period, before tax that is added.
-    pub price: Cents,
+    /// For each period, before tax that is added. Missing for who may not see it.
+    pub price: Option<Cents>,
     pub every: BillingInterval,
     pub freeze_policy: FreezePolicy,
     #[schemars(with = "String")]

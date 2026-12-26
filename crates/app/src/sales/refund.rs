@@ -111,7 +111,7 @@ fn take_back_membership(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<RefundParts, Stop> {
-    let period = repos.memberships().period_of(&wanted.order_id)?;
+    let period = repos.memberships().period_of(&line.line.id)?;
     let mut period = period.ok_or(ProblemCode::NotFound)?;
     let less = |from: Cents, by: Cents| from.minus(by).map_err(|_| DbFault::TooLarge);
     let unearned = less(period.amount, period.earned)?;

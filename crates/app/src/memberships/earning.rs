@@ -11,11 +11,16 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::memberships::{FreezeRow, MembershipRow, PeriodRow};
 
 use super::Work;
-use crate::books::{Happened, sums, write};
+use crate::books::{Happened, sums, write_on};
 use crate::sales::source;
 
-/// Writes income of memberships, or takes some back when it is below zero.
-pub fn write_down(amount: Cents, studio: &Id<Studio>, work: &Work<'_>) -> Result<(), DbFault> {
+/// Writes income of memberships on a day, or takes some back when it is below zero.
+pub fn write_down(
+    amount: Cents,
+    studio: &Id<Studio>,
+    day: Date,
+    work: &Work<'_>,
+) -> Result<(), DbFault> {
     let Work {
         books, repos, ask, ..
     } = *work;
@@ -27,10 +32,11 @@ pub fn write_down(amount: Cents, studio: &Id<Studio>, work: &Work<'_>) -> Result
         at: ask.now,
         source: source(SourceKind::BillingPeriod, own.as_str()),
     };
-    write(
+    write_on(
         repos,
         ask,
         &what,
+        day,
         sums(earned(SoldAs::Memberships, amount))?,
     )
 }
@@ -71,8 +77,10 @@ pub fn earn(work: &Work<'_>, most: u32) -> Result<bool, DbFault> {
         period.earned_until = Some(today);
         memberships.change_period(&period)?;
     }
+    // Today is not over, so the last day that earned something is the one before.
+    let day = today.yesterday().unwrap_or(today);
     for (studio, amount) in &by_studio {
-        write_down(*amount, studio, work)?;
+        write_down(*amount, studio, day, work)?;
     }
     Ok(is_full)
 }
@@ -83,10 +91,12 @@ pub fn earn_rest(
     mut period: PeriodRow,
     work: &Work<'_>,
 ) -> Result<(), DbFault> {
-    let Work { repos, .. } = *work;
+    let Work {
+        books, repos, ask, ..
+    } = *work;
     let rest = period.amount.minus(period.earned);
     let rest = rest.map_err(|_| DbFault::TooLarge)?;
-    write_down(rest, &row.studio, work)?;
+    write_down(rest, &row.studio, books.zone().day(ask.now), work)?;
     period.earned = period.amount;
     repos.memberships().change_period(&period)
 }

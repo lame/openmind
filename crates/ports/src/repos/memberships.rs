@@ -2,7 +2,9 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::id::{Id, Membership, Merchant, Order, Pass, Person, Product, Studio};
+use openmind_core::id::{
+    Id, Membership, Merchant, Order, OrderLine, Pass, Person, Product, Studio,
+};
 use openmind_core::level::HeldLevel;
 use openmind_core::membership::{Agreement, Days, MembershipState};
 use openmind_core::money::Cents;
@@ -60,6 +62,12 @@ pub enum PeriodState {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Bill {
+    pub order: Id<Order>,
+    pub line: Id<OrderLine>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeriodRow {
     pub membership: Id<Membership>,
     pub days: Days,
@@ -71,7 +79,8 @@ pub struct PeriodRow {
     pub earned: Cents,
     /// The days before this one are.
     pub earned_until: Option<Date>,
-    pub order: Option<Id<Order>>,
+    /// What it was sold or billed with.
+    pub bill: Option<Bill>,
     pub state: PeriodState,
     /// When waiting for the money ends.
     pub next_try_at: Option<Timestamp>,
@@ -106,7 +115,7 @@ pub trait MembershipRepo {
     /// The levels that come with what this person has.
     fn levels_of(&self, person: &Id<Person>) -> Result<Vec<HeldLevel>, DbFault>;
     /// Those of a merchant with something to do today: a period to bill, a last day that is over,
-    /// or a freeze that begins or ends.
+    /// or a freeze that begins or ends. One can be there more than once.
     fn due(
         &self,
         merchant: &Id<Merchant>,
@@ -117,16 +126,16 @@ pub trait MembershipRepo {
     fn add_period(&self, period: &PeriodRow) -> Result<(), DbFault>;
     /// Everything but its days and its number.
     fn change_period(&self, period: &PeriodRow) -> Result<(), DbFault>;
-    fn period_of(&self, order: &Id<Order>) -> Result<Option<PeriodRow>, DbFault>;
+    fn period_of(&self, line: &Id<OrderLine>) -> Result<Option<PeriodRow>, DbFault>;
     /// The newest first.
     fn periods(&self, membership: &Id<Membership>) -> Result<Vec<PeriodRow>, DbFault>;
-    /// Those of a merchant that nobody paid in time.
+    /// Those of a merchant with a period that nobody paid in time.
     fn unpaid(
         &self,
         merchant: &Id<Merchant>,
         now: Timestamp,
         most: u32,
-    ) -> Result<Vec<PeriodRow>, DbFault>;
+    ) -> Result<Vec<Id<Membership>>, DbFault>;
     /// Those of a merchant with days before today that are not in the books.
     fn unearned(
         &self,
@@ -134,6 +143,12 @@ pub trait MembershipRepo {
         today: Date,
         most: u32,
     ) -> Result<Vec<PeriodRow>, DbFault>;
+
+    /// Stops the billing of one that cannot be worked on, until a person looks at it. `false`: it
+    /// had stopped.
+    fn hold(&self, membership: &Id<Membership>) -> Result<bool, DbFault>;
+    /// Whether a booking has a place with one of its passes on these days.
+    fn has_place(&self, membership: &Id<Membership>, days: Days) -> Result<bool, DbFault>;
 
     /// Its passes, also those that ended, with the number of the period of each.
     fn passes(&self, membership: &Id<Membership>) -> Result<Vec<PeriodPass>, DbFault>;
