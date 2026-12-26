@@ -1,0 +1,121 @@
+//! The people a company knows, as its staff look them up and keep them.
+
+use jiff::Timestamp;
+use jiff::civil::Date;
+use openmind_core::contact::{Email, Phone};
+use openmind_core::id::{ContactPoint, Id, Person, Tag};
+use openmind_core::locale::Locale;
+
+use super::Saved;
+use super::people::PersonName;
+use crate::database::DbFault;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Details {
+    pub name: PersonName,
+    /// Empty if they said none.
+    pub pronouns: String,
+    pub born_on: Option<Date>,
+    pub locale: Option<Locale>,
+}
+
+/// Whether someone still comes here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Presence {
+    Active,
+    Archived,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DirectoryRow {
+    pub id: Id<Person>,
+    pub details: Details,
+    pub presence: Presence,
+    pub version: u32,
+}
+
+/// One line of a list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DirectoryLine {
+    pub id: Id<Person>,
+    pub name: PersonName,
+    pub email: Option<Email>,
+    pub phone: Option<Phone>,
+    pub tags: Vec<Id<Tag>>,
+    pub presence: Presence,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Reach {
+    Email(Email),
+    Phone(Phone),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContactRow {
+    pub id: Id<ContactPoint>,
+    pub reach: Reach,
+    pub is_main: bool,
+    pub signs_in: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuardianRow {
+    pub guardian: Id<Person>,
+    pub dependent: Id<Person>,
+    /// Of the other of the two.
+    pub name: PersonName,
+    pub can_book: bool,
+    pub can_pay: bool,
+}
+
+/// The rest of a list.
+#[derive(Clone, Copy, Debug)]
+pub struct Page<'a> {
+    /// The last one of the page before.
+    pub after: Option<&'a Id<Person>>,
+    pub most: u32,
+}
+
+/// It knows nobody who was erased, or merged into another.
+pub trait DirectoryRepo {
+    /// Those who still come, by family name.
+    fn list(&self, page: Page<'_>) -> Result<Vec<DirectoryLine>, DbFault>;
+    fn list_tagged(&self, tag: &Id<Tag>, page: Page<'_>) -> Result<Vec<DirectoryLine>, DbFault>;
+    /// Whoever has a word with each of these starts. At most four starts are looked at.
+    fn find(&self, starts: &[String], most: u32) -> Result<Vec<DirectoryLine>, DbFault>;
+
+    fn get(&self, person: &Id<Person>) -> Result<Option<DirectoryRow>, DbFault>;
+    fn add(&self, person: &Id<Person>, details: &Details, at: Timestamp) -> Result<(), DbFault>;
+    /// Writes only if the version is still that of the row, and adds one to it.
+    fn change(&self, person: &DirectoryRow, at: Timestamp) -> Result<Saved, DbFault>;
+    fn set_presence(
+        &self,
+        person: &Id<Person>,
+        presence: Presence,
+        at: Timestamp,
+    ) -> Result<(), DbFault>;
+
+    fn contacts(&self, person: &Id<Person>) -> Result<Vec<ContactRow>, DbFault>;
+    /// The first of its kind becomes the main one. It signs nobody in until it is proven.
+    fn add_contact(
+        &self,
+        person: &Id<Person>,
+        id: &Id<ContactPoint>,
+        reach: &Reach,
+    ) -> Result<(), DbFault>;
+    /// Another of its kind becomes the main one, if this was it.
+    fn remove_contact(&self, person: &Id<Person>, contact: &ContactRow) -> Result<(), DbFault>;
+    fn make_main(&self, person: &Id<Person>, contact: &ContactRow) -> Result<(), DbFault>;
+
+    fn guardians(&self, dependent: &Id<Person>) -> Result<Vec<GuardianRow>, DbFault>;
+    fn dependents(&self, guardian: &Id<Person>) -> Result<Vec<GuardianRow>, DbFault>;
+    /// The name of the row is not looked at.
+    fn set_guardian(&self, row: &GuardianRow) -> Result<(), DbFault>;
+    /// How many there were.
+    fn remove_guardian(
+        &self,
+        guardian: &Id<Person>,
+        dependent: &Id<Person>,
+    ) -> Result<u64, DbFault>;
+}

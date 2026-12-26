@@ -53,10 +53,10 @@ CREATE TABLE people (
   merged_into TEXT REFERENCES people,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
   CHECK ((state = 'merged') = (merged_into IS NOT NULL))
 ) STRICT;
-
-CREATE INDEX people_name ON people (family_name COLLATE NOCASE, given_name COLLATE NOCASE);
+CREATE INDEX people_name ON people (family_name COLLATE NOCASE, given_name COLLATE NOCASE, person_id);
 
 -- What happened, in order. Feeds live screens, rules, measures and the audit page.
 CREATE TABLE events (

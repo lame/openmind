@@ -5,7 +5,6 @@ use std::cell::Cell;
 use openmind_contract::me::Me;
 use openmind_contract::problem::Problem;
 use openmind_contract::team::{GiveRole, RoleChoice};
-use openmind_ports::ambient::IdSource;
 use openmind_ports::repos::Store;
 
 use super::second_factor::read;
@@ -37,10 +36,6 @@ impl Office {
              INSERT INTO role_grants (role_grant_id, person_id, role, granted_at)
              VALUES ('rol_00000000010000000000000000', 'per_00000000010000000000000000', 'owner', 0);",
         );
-        // The first numbers name what stands here already.
-        for _ in 0..20 {
-            studio.ids.next("per");
-        }
         Self {
             studio,
             now: "2027-01-05T14:00:00Z".parse().unwrap(),

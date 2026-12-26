@@ -23,6 +23,7 @@ pub mod payment;
 pub mod posting;
 pub mod product;
 pub mod role;
+pub mod search;
 pub mod secret;
 pub mod service;
 pub mod sign_in;

@@ -78,7 +78,7 @@ impl Slug {
 }
 
 /// The letter without its accent, for the languages studios have written in so far.
-fn plain(letter: char) -> Option<char> {
+pub fn plain(letter: char) -> Option<char> {
     let same = "áaàaâaäaãaåaéeèeêeëeíiìiîiïióoòoôoöoõoúuùuûuüuñnçc";
     let mut pairs = same.chars().zip(same.chars().skip(1)).step_by(2);
     if letter.is_ascii_alphanumeric() {

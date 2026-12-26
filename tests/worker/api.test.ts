@@ -87,5 +87,14 @@ it("runs every action's example on the platform's database", async () => {
     'archive_room failed: NotFound',
     'change_service failed: NotFound',
     'archive_service failed: NotFound',
+    'change_person failed: ChangedMeanwhile',
+    'archive_person failed: InUse',
+    'remove_contact failed: NotFound',
+    'make_main_contact failed: NotFound',
+    'set_guardian failed: NotFound',
+    'remove_guardian failed: NotFound',
+    'change_tag failed: NotFound',
+    'archive_tag failed: NotFound',
+    'tag_person failed: NotFound',
   ]);
 });
