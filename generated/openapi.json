@@ -733,6 +733,35 @@
         ],
         "type": "object"
       },
+      "ApproveWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "monday": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "description": "So that nobody approves what they did not see.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "monday",
+          "version"
+        ],
+        "type": "object"
+      },
       "ArchiveAppointmentOption": {
         "additionalProperties": false,
         "description": "It can no longer be booked. What is booked stays.",
@@ -1328,6 +1357,65 @@
             "type": "object"
           }
         ]
+      },
+      "Board": {
+        "properties": {
+          "kinds": {
+            "description": "In their order.",
+            "items": {
+              "$ref": "#/components/schemas/KindInfo"
+            },
+            "type": "array"
+          },
+          "lanes": {
+            "description": "In their order.",
+            "items": {
+              "$ref": "#/components/schemas/LaneInfo"
+            },
+            "type": "array"
+          },
+          "people": {
+            "description": "Those who can have a task here.",
+            "items": {
+              "$ref": "#/components/schemas/TaskPerson"
+            },
+            "type": "array"
+          },
+          "projects": {
+            "description": "The open ones by their last day, then the others.",
+            "items": {
+              "$ref": "#/components/schemas/ProjectInfo"
+            },
+            "type": "array"
+          },
+          "tasks": {
+            "description": "In the order of their column. Closed ones begin with the newest.",
+            "items": {
+              "$ref": "#/components/schemas/TaskInfo"
+            },
+            "type": "array"
+          },
+          "today": {
+            "description": "The day it is in the studio.",
+            "type": "string"
+          },
+          "version": {
+            "description": "Of the lanes and kinds. To send with their next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "today",
+          "lanes",
+          "kinds",
+          "projects",
+          "people",
+          "tasks",
+          "version"
+        ],
+        "type": "object"
       },
       "BookAppointment": {
         "additionalProperties": false,
@@ -3042,6 +3130,29 @@
         ],
         "type": "object"
       },
+      "ChangeProject": {
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/ProjectPlan"
+          },
+          "project_id": {
+            "pattern": "^prj_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
+          "plan",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeRole": {
         "additionalProperties": false,
         "description": "Replaces the name and the permissions. It counts at once for everyone who holds the role.",
@@ -3520,6 +3631,30 @@
         ],
         "type": "object"
       },
+      "ChangeTask": {
+        "additionalProperties": false,
+        "description": "Replaces everything about a task but where it stands.",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/TaskPlan"
+          },
+          "task_id": {
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "plan",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeVisits": {
         "additionalProperties": false,
         "description": "Adds visits to a pass, or takes some away.",
@@ -3765,6 +3900,33 @@
         ],
         "type": "object"
       },
+      "ClassGiven": {
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "In the company's own language.",
+            "type": "string"
+          },
+          "time": {
+            "description": "On the clock of the studio, such as \"09:30\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "day",
+          "time",
+          "minutes"
+        ],
+        "type": "object"
+      },
       "Client": {
         "description": "The program a person signed in with.",
         "enum": [
@@ -3952,6 +4114,28 @@
         ],
         "type": "object"
       },
+      "ClosedTasks": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskInfo"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "To ask for the next page with. Missing on the last one.",
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "CodeOff": {
         "description": "Off the whole sale, before tax that is added. Of a membership only the first payment is cheaper.",
         "oneOf": [
@@ -4077,6 +4261,25 @@
         "required": [
           "challenge_id",
           "minutes"
+        ],
+        "type": "object"
+      },
+      "CommentOnTask": {
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "text"
         ],
         "type": "object"
       },
@@ -5167,6 +5370,23 @@
         ],
         "type": "object"
       },
+      "CreateProject": {
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/ProjectPlan"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "plan"
+        ],
+        "type": "object"
+      },
       "CreateRole": {
         "additionalProperties": false,
         "description": "Makes a role that the company puts together itself, such as \"Weekend desk\".",
@@ -5452,6 +5672,28 @@
         "required": [
           "name",
           "color"
+        ],
+        "type": "object"
+      },
+      "CreateTask": {
+        "additionalProperties": false,
+        "description": "It comes last in its column.",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/TaskPlan"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "state",
+          "plan"
         ],
         "type": "object"
       },
@@ -7592,6 +7834,41 @@
         ],
         "type": "object"
       },
+      "GiveBackWeek": {
+        "additionalProperties": false,
+        "description": "Opens a week again that was sent or approved.",
+        "properties": {
+          "because": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "monday": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "monday",
+          "because",
+          "version"
+        ],
+        "type": "object"
+      },
       "GiveClientLevel": {
         "additionalProperties": false,
         "description": "Gives a client a level by hand. It takes the place of the same level given before.",
@@ -7945,6 +8222,35 @@
         ],
         "type": "object"
       },
+      "HourLimits": {
+        "additionalProperties": false,
+        "description": "How much someone should work in a week. Nothing means that nobody said.",
+        "properties": {
+          "most_minutes": {
+            "default": null,
+            "description": "More than this needs a reason.",
+            "format": "uint16",
+            "maximum": 10080,
+            "minimum": 15,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "usual_minutes": {
+            "default": null,
+            "description": "A normal week.",
+            "format": "uint16",
+            "maximum": 10080,
+            "minimum": 15,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "IdeaCreated": {
         "properties": {
           "idea_id": {
@@ -8173,6 +8479,59 @@
         ],
         "type": "object"
       },
+      "KindInfo": {
+        "properties": {
+          "minutes": {
+            "description": "What one usually takes.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "task_kind_id": {
+            "pattern": "^tkd_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_kind_id",
+          "name",
+          "minutes"
+        ],
+        "type": "object"
+      },
+      "KindPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "description": "What one usually takes.",
+            "format": "uint16",
+            "maximum": 12000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "task_kind_id": {
+            "default": null,
+            "description": "Missing for a new one.",
+            "pattern": "^tkd_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "minutes"
+        ],
+        "type": "object"
+      },
       "KindRule": {
         "properties": {
           "kind": {
@@ -8204,6 +8563,44 @@
           "title",
           "media",
           "look"
+        ],
+        "type": "object"
+      },
+      "LaneInfo": {
+        "description": "A row of the board.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "task_lane_id": {
+            "pattern": "^tln_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_lane_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "LanePlan": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "task_lane_id": {
+            "default": null,
+            "description": "Missing for a new one.",
+            "pattern": "^tln_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -9398,6 +9795,48 @@
         "required": [
           "post_id",
           "when",
+          "version"
+        ],
+        "type": "object"
+      },
+      "MoveTask": {
+        "additionalProperties": false,
+        "description": "Brings a task to a column, a row and a place there.",
+        "properties": {
+          "before": {
+            "default": null,
+            "description": "The task that comes right after it. Nothing means the end of the column.",
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "task_id": {
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "task_lane_id": {
+            "default": null,
+            "description": "Nothing means in no row.",
+            "pattern": "^tln_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "state",
           "version"
         ],
         "type": "object"
@@ -11151,6 +11590,71 @@
         ],
         "type": "object"
       },
+      "PayHours": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "lines": {
+            "description": "By person, then by day.",
+            "items": {
+              "$ref": "#/components/schemas/PayLine"
+            },
+            "type": "array"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "PayLine": {
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "minutes": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WeekState",
+            "description": "Only what is approved should be paid."
+          },
+          "task": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "person_id",
+          "person",
+          "day",
+          "note",
+          "minutes",
+          "state"
+        ],
+        "type": "object"
+      },
       "PayMyBill": {
         "additionalProperties": false,
         "description": "Begins to pay a bill of a membership in the card form. The card is kept for the next ones.",
@@ -11162,6 +11666,27 @@
         },
         "required": [
           "order_id"
+        ],
+        "type": "object"
+      },
+      "PayPeriod": {
+        "additionalProperties": false,
+        "description": "How often the studio pays: every so many weeks, counted from a Monday.",
+        "properties": {
+          "first_monday": {
+            "description": "The first day of any one of them.",
+            "type": "string"
+          },
+          "weeks": {
+            "format": "uint8",
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first_monday",
+          "weeks"
         ],
         "type": "object"
       },
@@ -11482,6 +12007,26 @@
           {
             "const": "sales.create",
             "description": "Sell at the desk.",
+            "type": "string"
+          },
+          {
+            "const": "tasks.edit",
+            "description": "See the board of a studio, and work with its tasks.",
+            "type": "string"
+          },
+          {
+            "const": "tasks.approve",
+            "description": "Finish what someone has to look at first, and choose the lanes and kinds of task.",
+            "type": "string"
+          },
+          {
+            "const": "team.view",
+            "description": "See the time cards of others, and what is to be paid.",
+            "type": "string"
+          },
+          {
+            "const": "team.edit",
+            "description": "Write on the time cards of others, approve them, and say how much someone should work.",
             "type": "string"
           }
         ]
@@ -12473,6 +13018,14 @@
         ],
         "type": "object"
       },
+      "Priority": {
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ],
+        "type": "string"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -12747,6 +13300,11 @@
           {
             "const": "gift_card_over",
             "description": "The gift card was used or paid back, or nobody used it in time.",
+            "type": "string"
+          },
+          {
+            "const": "needs_review",
+            "description": "A colleague who may has to look at it first.",
             "type": "string"
           },
           {
@@ -13140,6 +13698,119 @@
           "items"
         ],
         "type": "object"
+      },
+      "ProjectCreated": {
+        "properties": {
+          "project_id": {
+            "pattern": "^prj_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "type": "object"
+      },
+      "ProjectInfo": {
+        "properties": {
+          "leader": {
+            "description": "The name of who leads it, also of someone who has left.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/ProjectPlan"
+          },
+          "project_id": {
+            "pattern": "^prj_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tasks": {
+            "description": "Its tasks, without those that were given up.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tasks_done": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
+          "plan",
+          "tasks",
+          "tasks_done",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ProjectPlan": {
+        "additionalProperties": false,
+        "description": "Something larger, which takes several tasks.",
+        "properties": {
+          "due_on": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "led_by": {
+            "default": null,
+            "description": "Who leads it.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "starts_on": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProjectState"
+          }
+        },
+        "required": [
+          "name",
+          "state"
+        ],
+        "type": "object"
+      },
+      "ProjectState": {
+        "oneOf": [
+          {
+            "enum": [
+              "open",
+              "done"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "dropped",
+            "description": "It was given up.",
+            "type": "string"
+          }
+        ]
       },
       "Proof": {
         "description": "How a person proved who they are.",
@@ -13824,6 +14495,19 @@
         ],
         "type": "object"
       },
+      "RemoveTimeLine": {
+        "additionalProperties": false,
+        "properties": {
+          "time_line_id": {
+            "pattern": "^tim_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_line_id"
+        ],
+        "type": "object"
+      },
       "RenameClientLevel": {
         "additionalProperties": false,
         "properties": {
@@ -14235,6 +14919,14 @@
             "type": "object"
           }
         ]
+      },
+      "Review": {
+        "description": "Whether a colleague has to look at a task before it is done.",
+        "enum": [
+          "needed",
+          "not_needed"
+        ],
+        "type": "string"
       },
       "Role": {
         "enum": [
@@ -14684,6 +15376,39 @@
         ],
         "type": "object"
       },
+      "SaveTimeLine": {
+        "additionalProperties": false,
+        "description": "Adds a line, or replaces one. A week that was sent has to be sent again after it.",
+        "properties": {
+          "person_id": {
+            "description": "Whose card it is. Always named, because someone else may apply it when it was proposed.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/TimeLinePlan"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "time_line_id": {
+            "default": null,
+            "description": "Which one it replaces. Nothing means a new one.",
+            "pattern": "^tim_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "plan"
+        ],
+        "type": "object"
+      },
       "SavedCard": {
         "properties": {
           "brand": {
@@ -14939,6 +15664,42 @@
         "required": [
           "post_id",
           "note",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SendWeek": {
+        "additionalProperties": false,
+        "description": "Says that a week is complete.",
+        "properties": {
+          "monday": {
+            "type": "string"
+          },
+          "person_id": {
+            "description": "Someone else, such as one who has left, only by those who look after the team.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "description": "Needed when the week is longer than the longest one should be.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "monday",
           "version"
         ],
         "type": "object"
@@ -15386,6 +16147,28 @@
         ],
         "type": "object"
       },
+      "SetHourLimits": {
+        "additionalProperties": false,
+        "properties": {
+          "limits": {
+            "$ref": "#/components/schemas/HourLimits"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "limits"
+        ],
+        "type": "object"
+      },
       "SetInstructor": {
         "additionalProperties": false,
         "description": "Writes what clients see about someone who teaches.",
@@ -15487,6 +16270,23 @@
         },
         "required": [
           "password"
+        ],
+        "type": "object"
+      },
+      "SetPayPeriod": {
+        "additionalProperties": false,
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/PayPeriod"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "period"
         ],
         "type": "object"
       },
@@ -15730,6 +16530,38 @@
           "language",
           "time_zone",
           "currency"
+        ],
+        "type": "object"
+      },
+      "SetUpBoard": {
+        "additionalProperties": false,
+        "description": "Replaces the rows of the board and the kinds of task, for all studios. One that is left out is put\naway: open tasks in that row go into none, and open tasks of that kind keep its minutes.",
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/KindPlan"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/LanePlan"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "version": {
+            "description": "That of the board.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lanes",
+          "kinds",
+          "version"
         ],
         "type": "object"
       },
@@ -17074,6 +17906,319 @@
         ],
         "type": "object"
       },
+      "TaskCreated": {
+        "properties": {
+          "task_id": {
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "type": "object"
+      },
+      "TaskDetail": {
+        "properties": {
+          "log": {
+            "description": "The oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/TaskLogLine"
+            },
+            "type": "array"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskInfo"
+          }
+        },
+        "required": [
+          "studio_id",
+          "task",
+          "log"
+        ],
+        "type": "object"
+      },
+      "TaskInfo": {
+        "properties": {
+          "closed_at": {
+            "description": "When it was finished or given up.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comments": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "person": {
+            "description": "The name of who does it, also of someone who has left.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/TaskPlan"
+          },
+          "planned_minutes": {
+            "description": "What it is planned to take: its own minutes, or what its kind usually takes.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "spent_minutes": {
+            "description": "What it took so far, as people wrote it on their time cards.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "task_id": {
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "plan",
+          "state",
+          "spent_minutes",
+          "comments",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TaskLogKind": {
+        "oneOf": [
+          {
+            "enum": [
+              "comment",
+              "made",
+              "state",
+              "title",
+              "lane",
+              "kind",
+              "project",
+              "person",
+              "priority",
+              "review",
+              "starts_on",
+              "due_on",
+              "minutes"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "notes",
+            "description": "Its text is not repeated.",
+            "type": "string"
+          }
+        ]
+      },
+      "TaskLogLine": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "by_program": {
+            "description": "A program did it for them.",
+            "type": "boolean"
+          },
+          "is_now": {
+            "description": "What it became, or the words of a comment.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person": {
+            "description": "Who did it.",
+            "type": "string"
+          },
+          "was": {
+            "description": "What it was before. Of a lane, a kind, a project or a person, this is the name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "what": {
+            "$ref": "#/components/schemas/TaskLogKind"
+          }
+        },
+        "required": [
+          "at",
+          "person",
+          "by_program",
+          "what"
+        ],
+        "type": "object"
+      },
+      "TaskPerson": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "TaskPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "due_on": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "default": null,
+            "description": "What it is planned to take. Nothing means what its kind usually takes.",
+            "format": "uint16",
+            "maximum": 12000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "person_id": {
+            "default": null,
+            "description": "Who does it. Nothing means nobody yet.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "project_id": {
+            "default": null,
+            "pattern": "^prj_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review": {
+            "$ref": "#/components/schemas/Review",
+            "description": "Where it is needed, only someone who may look over the work of others can finish the task."
+          },
+          "starts_on": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "task_kind_id": {
+            "default": null,
+            "pattern": "^tkd_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "task_lane_id": {
+            "default": null,
+            "description": "In which row of the board. A task may be in none.",
+            "pattern": "^tln_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "priority",
+          "review"
+        ],
+        "type": "object"
+      },
+      "TaskState": {
+        "oneOf": [
+          {
+            "enum": [
+              "todo",
+              "in_progress",
+              "in_review",
+              "done"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "backlog",
+            "description": "Worth doing, but not planned yet.",
+            "type": "string"
+          },
+          {
+            "const": "cancelled",
+            "description": "Nobody has to do it any more.",
+            "type": "string"
+          }
+        ]
+      },
+      "TaskToChoose": {
+        "properties": {
+          "is_own": {
+            "description": "It is one of the person's own.",
+            "type": "boolean"
+          },
+          "task_id": {
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "title",
+          "is_own"
+        ],
+        "type": "object"
+      },
       "TaxMode": {
         "description": "How prices are shown. It is one choice for each merchant.",
         "oneOf": [
@@ -17244,6 +18389,232 @@
         ],
         "type": "object"
       },
+      "TimeCard": {
+        "properties": {
+          "classes": {
+            "description": "The classes this person gives that week. They count for the limit, and are paid by themselves.",
+            "items": {
+              "$ref": "#/components/schemas/ClassGiven"
+            },
+            "type": "array"
+          },
+          "left_minutes": {
+            "description": "What is left of the person's open tasks that are due by the end of that week.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/HourLimits"
+          },
+          "lines": {
+            "description": "By day, in the order they were written.",
+            "items": {
+              "$ref": "#/components/schemas/TimeLineInfo"
+            },
+            "type": "array"
+          },
+          "monday": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "suggestions": {
+            "description": "What this person finished that week, with no time on it yet.",
+            "items": {
+              "$ref": "#/components/schemas/TimeSuggestion"
+            },
+            "type": "array"
+          },
+          "tasks": {
+            "description": "What time can be written for: the open tasks of the studio, and those that were finished in the\nlast two weeks.",
+            "items": {
+              "$ref": "#/components/schemas/TaskToChoose"
+            },
+            "type": "array"
+          },
+          "today": {
+            "description": "The day it is in the studio.",
+            "type": "string"
+          },
+          "week": {
+            "$ref": "#/components/schemas/WeekInfo"
+          }
+        },
+        "required": [
+          "person_id",
+          "person",
+          "monday",
+          "today",
+          "week",
+          "lines",
+          "classes",
+          "tasks",
+          "suggestions",
+          "left_minutes",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "TimeCardSum": {
+        "properties": {
+          "class_minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/HourLimits"
+          },
+          "person": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "week": {
+            "$ref": "#/components/schemas/WeekInfo"
+          },
+          "written_minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person_id",
+          "person",
+          "week",
+          "written_minutes",
+          "class_minutes",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "TimeCards": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimeCardSum"
+            },
+            "type": "array"
+          },
+          "monday": {
+            "type": "string"
+          },
+          "pay_period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often the studio pays, if someone said it."
+          },
+          "today": {
+            "type": "string"
+          },
+          "waiting": {
+            "description": "Those of any week that wait for a yes.",
+            "items": {
+              "$ref": "#/components/schemas/WaitingWeek"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "monday",
+          "today",
+          "items",
+          "waiting"
+        ],
+        "type": "object"
+      },
+      "TimeLineInfo": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/TimeLinePlan"
+          },
+          "task": {
+            "description": "The title of the task.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_line_id": {
+            "pattern": "^tim_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "written_by": {
+            "description": "Who wrote it, where that was someone else.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "time_line_id",
+          "plan"
+        ],
+        "type": "object"
+      },
+      "TimeLinePlan": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "Not one that is still to come.",
+            "type": "string"
+          },
+          "minutes": {
+            "description": "In steps of 15.",
+            "format": "uint16",
+            "maximum": 1440,
+            "minimum": 15,
+            "type": "integer"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "task_id": {
+            "default": null,
+            "description": "Nothing means something else, which the note then has to say.",
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "minutes"
+        ],
+        "type": "object"
+      },
+      "TimeLineSaved": {
+        "properties": {
+          "time_line_id": {
+            "pattern": "^tim_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_line_id"
+        ],
+        "type": "object"
+      },
       "TimeRules": {
         "additionalProperties": false,
         "description": "How one person wants to be booked.",
@@ -17296,6 +18667,37 @@
           "start_every_minutes",
           "gap_minutes",
           "new_clients"
+        ],
+        "type": "object"
+      },
+      "TimeSuggestion": {
+        "properties": {
+          "day": {
+            "description": "The day it was finished.",
+            "type": "string"
+          },
+          "minutes": {
+            "description": "What was planned, in whole steps.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "task_id": {
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "title",
+          "day"
         ],
         "type": "object"
       },
@@ -17922,6 +19324,30 @@
         ],
         "type": "object"
       },
+      "WaitingWeek": {
+        "properties": {
+          "monday": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "sent_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "person",
+          "monday",
+          "sent_at"
+        ],
+        "type": "object"
+      },
       "WaitlistRule": {
         "oneOf": [
           {
@@ -17972,6 +19398,64 @@
           {
             "const": "staff_only",
             "description": "Only staff book it.",
+            "type": "string"
+          }
+        ]
+      },
+      "WeekInfo": {
+        "properties": {
+          "decided_by": {
+            "description": "Who approved it, or gave it back.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Why it is longer than the longest week should be.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "returned_because": {
+            "description": "Why a manager gave it back.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/WeekState"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "version"
+        ],
+        "type": "object"
+      },
+      "WeekState": {
+        "oneOf": [
+          {
+            "const": "open",
+            "description": "The person still writes in it.",
+            "type": "string"
+          },
+          {
+            "const": "sent",
+            "description": "It waits for a manager.",
+            "type": "string"
+          },
+          {
+            "const": "approved",
+            "description": "It is right, and nobody changes it any more.",
             "type": "string"
           }
         ]
@@ -21082,6 +22566,114 @@
           }
         },
         "summary": "Sign out"
+      }
+    },
+    "/api/v1/board": {
+      "get": {
+        "description": "All that is still to do in a studio, with its lanes, projects and people, and what was finished in the last two weeks.",
+        "operationId": "get_board",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The board of a studio"
+      }
+    },
+    "/api/v1/board/set-up": {
+      "post": {
+        "description": "Replaces the rows of the board and the kinds of task, for all studios. Send all that should stay, each with its id. One that is left out is put away: open tasks in that row go into none, and open tasks of that kind keep its minutes.",
+        "operationId": "set_up_board",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "kinds": [
+                  {
+                    "minutes": 90,
+                    "name": "Newsletter",
+                    "task_kind_id": null
+                  }
+                ],
+                "lanes": [
+                  {
+                    "name": "Marketing",
+                    "task_lane_id": null
+                  }
+                ],
+                "version": 0
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetUpBoard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose the lanes and kinds of task"
       }
     },
     "/api/v1/bookings/cancel": {
@@ -32177,6 +33769,131 @@
         "summary": "Everything that is sold"
       }
     },
+    "/api/v1/projects/change": {
+      "post": {
+        "description": "Replaces the name, dates, lead and state of a project. Its tasks stay as they are, also when it is done or dropped.",
+        "operationId": "change_project",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "plan": {
+                  "due_on": null,
+                  "led_by": null,
+                  "name": "Open the second room",
+                  "starts_on": null,
+                  "state": "open"
+                },
+                "project_id": "prj_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a project"
+      }
+    },
+    "/api/v1/projects/create": {
+      "post": {
+        "description": "Starts something larger, to which several tasks belong. Give each task the project to see how far it is.",
+        "operationId": "create_project",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "plan": {
+                  "due_on": null,
+                  "led_by": null,
+                  "name": "Open the second room",
+                  "starts_on": null,
+                  "state": "open"
+                },
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start a project"
+      }
+    },
     "/api/v1/public/experiments/choose": {
       "get": {
         "description": "The version of a part of the site that this visitor sees. Once it was seen, always the same one. Nothing is chosen where no test was made; the page then shows what it has.",
@@ -35013,6 +36730,353 @@
         "summary": "Add a tag"
       }
     },
+    "/api/v1/tasks/change": {
+      "post": {
+        "description": "Replaces everything about a task but its column. What was before stays in its log.",
+        "operationId": "change_task",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "plan": {
+                  "due_on": null,
+                  "minutes": 90,
+                  "notes": "",
+                  "person_id": null,
+                  "priority": "medium",
+                  "project_id": null,
+                  "review": "not_needed",
+                  "starts_on": null,
+                  "task_kind_id": null,
+                  "task_lane_id": null,
+                  "title": "Photos for the January newsletter"
+                },
+                "task_id": "tsk_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a task"
+      }
+    },
+    "/api/v1/tasks/closed": {
+      "get": {
+        "description": "The tasks of a studio that were finished or given up, the newest first, 50 at a time.",
+        "operationId": "list_closed_tasks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The last task of the page before.",
+              "pattern": "^tsk_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosedTasks"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Finished tasks"
+      }
+    },
+    "/api/v1/tasks/comment": {
+      "post": {
+        "description": "Adds a comment to a task, for everyone who works with the board.",
+        "operationId": "comment_on_task",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "task_id": "tsk_00000000010000000000000000",
+                "text": "The first three photos are ready."
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CommentOnTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say something about a task"
+      }
+    },
+    "/api/v1/tasks/create": {
+      "post": {
+        "description": "Adds a task to the board of a studio, at the end of a column. Use the backlog for what is worth doing but not planned yet. Without a person, nobody has it yet.",
+        "operationId": "create_task",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "plan": {
+                  "due_on": null,
+                  "minutes": 90,
+                  "notes": "",
+                  "person_id": null,
+                  "priority": "medium",
+                  "project_id": null,
+                  "review": "not_needed",
+                  "starts_on": null,
+                  "task_kind_id": null,
+                  "task_lane_id": null,
+                  "title": "Photos for the January newsletter"
+                },
+                "state": "todo",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a task"
+      }
+    },
+    "/api/v1/tasks/move": {
+      "post": {
+        "description": "Brings a task to another column, lane or place. Give it the lane it has now to keep it. `done` finishes it, `cancelled` gives it up, and both can be taken back. A task that needs a review is finished only by someone who may look over the work of others.",
+        "operationId": "move_task",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "before": null,
+                "state": "in_progress",
+                "task_id": "tsk_00000000010000000000000000",
+                "task_lane_id": null,
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MoveTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Move a task"
+      }
+    },
+    "/api/v1/tasks/one": {
+      "get": {
+        "description": "A task with everything that was said about it and changed, the oldest first.",
+        "operationId": "get_task",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "pattern": "^tsk_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "One task"
+      }
+    },
     "/api/v1/tax-rates": {
       "get": {
         "description": "The tax rates that products can name, also those that are over.",
@@ -35298,6 +37362,588 @@
           }
         },
         "summary": "Take a role away"
+      }
+    },
+    "/api/v1/time-cards": {
+      "get": {
+        "description": "How much everyone who works in a studio wrote down in one week, with the classes they give, and every week that waits to be approved.",
+        "operationId": "list_time_cards",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Any day of the week. Nothing means today.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeCards"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The time cards of a studio"
+      }
+    },
+    "/api/v1/time-cards/approve": {
+      "post": {
+        "description": "Says that a week that was sent is right. Nobody changes it after that, unless it is given back.",
+        "operationId": "approve_week",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "monday": "2027-01-04",
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 2
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ApproveWeek"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Approve a week"
+      }
+    },
+    "/api/v1/time-cards/give-back": {
+      "post": {
+        "description": "Opens a week again that was sent or approved, and says what is wrong with it.",
+        "operationId": "give_back_week",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "because": "Is Tuesday missing?",
+                "monday": "2027-01-04",
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 2
+              },
+              "schema": {
+                "$ref": "#/components/schemas/GiveBackWeek"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Give a week back"
+      }
+    },
+    "/api/v1/time-cards/limits": {
+      "post": {
+        "description": "Sets how long a normal week of someone is, and the longest one, both with the classes they give. A longer week is not refused, but needs a reason.",
+        "operationId": "set_hour_limits",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "limits": {
+                  "most_minutes": 900,
+                  "usual_minutes": 600
+                },
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetHourLimits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say how much someone works"
+      }
+    },
+    "/api/v1/time-cards/lines/remove": {
+      "post": {
+        "description": "Takes a line off a time card. A week that was sent has to be sent again after it.",
+        "operationId": "remove_time_line",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "time_line_id": "tim_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveTimeLine"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take time off a card"
+      }
+    },
+    "/api/v1/time-cards/lines/save": {
+      "post": {
+        "description": "Adds time to a card, for a task or for something else, or replaces what a line says. Not for classes, which count by themselves, and not for the front desk. Time for a task that waits to be begun begins it. A week that was sent has to be sent again after a change.",
+        "operationId": "save_time_line",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000",
+                "plan": {
+                  "day": "2027-01-04",
+                  "minutes": 45,
+                  "note": "Called the printer about the posters",
+                  "task_id": null
+                },
+                "studio_id": "stu_00000000010000000000000000",
+                "time_line_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SaveTimeLine"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeLineSaved"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Write time down"
+      }
+    },
+    "/api/v1/time-cards/one": {
+      "get": {
+        "description": "What someone did in one week outside of classes and the front desk, and what time can be written for. Without a person, it is the caller's own.",
+        "operationId": "get_time_card",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Any day of the week. Nothing means today.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Nothing means the caller. Someone else's card is for those who look after the team.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeCard"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A time card"
+      }
+    },
+    "/api/v1/time-cards/pay-hours": {
+      "get": {
+        "description": "Every line that was written in the pay period of a day, with whether its week is approved. Classes and the front desk are not in it.",
+        "operationId": "get_pay_hours",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "description": "Any day of the period.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayHours"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The hours of a pay period"
+      }
+    },
+    "/api/v1/time-cards/pay-period": {
+      "post": {
+        "description": "Sets how many weeks a pay period has, and the Monday that one of them begins on. All others follow from it.",
+        "operationId": "set_pay_period",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "period": {
+                  "first_monday": "2027-01-04",
+                  "weeks": 2
+                },
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetPayPeriod"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say how often the studio pays"
+      }
+    },
+    "/api/v1/time-cards/send": {
+      "post": {
+        "description": "Says that a week is complete, so that a manager can approve it. A week that is longer than the longest one should be needs a reason, and is never refused for its length. For someone else, such as one who has left, only those who look after the team can do it.",
+        "operationId": "send_week",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "monday": "2027-01-04",
+                "person_id": "per_00000000010000000000000000",
+                "reason": "",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SendWeek"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Send a week"
       }
     },
     "/api/v1/upkeep/backups": {

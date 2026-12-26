@@ -10,6 +10,10 @@ use openmind_contract::appointments::{
     MoveAppointmentForClient, SetBookableHours, SetTimeRules,
 };
 use openmind_contract::arrivals::{GetPlanResult, NoteArrival};
+use openmind_contract::board::{
+    ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard, GetTask,
+    ListClosedTasks, MoveTask, SetUpBoard,
+};
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
     GetBookingOptions, GetBookingRules, GetRoster, GoLive, ListClientBookings, ListClientPasses,
@@ -118,6 +122,10 @@ use openmind_contract::standing::{
 use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
 use openmind_contract::telling::{GetMyReminders, SetMyReminders};
+use openmind_contract::time_card::{
+    ApproveWeek, GetPayHours, GetTimeCard, GiveBackWeek, ListTimeCards, RemoveTimeLine,
+    SaveTimeLine, SendWeek, SetHourLimits, SetPayPeriod,
+};
 use openmind_contract::upkeep::{MakeBackup, TryBackup};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Repos, Store};
@@ -175,6 +183,8 @@ pub fn visit(visitor: &mut impl Visit) {
     offer(visitor);
     people(visitor);
     visit_marketing(visitor);
+    board(visitor);
+    time_cards(visitor);
     schedule(visitor);
     bookings(visitor);
     sales(visitor);
@@ -454,6 +464,32 @@ fn campaigns(visitor: &mut impl Visit) {
     visitor.command::<ChangeCampaign>();
     visitor.command::<ScheduleCampaign>();
     visitor.command::<CancelCampaign>();
+}
+
+fn time_cards(visitor: &mut impl Visit) {
+    visitor.query::<GetTimeCard>();
+    visitor.query::<ListTimeCards>();
+    visitor.query::<GetPayHours>();
+    visitor.command::<SaveTimeLine>();
+    visitor.command::<RemoveTimeLine>();
+    visitor.command::<SendWeek>();
+    visitor.command::<ApproveWeek>();
+    visitor.command::<GiveBackWeek>();
+    visitor.command::<SetHourLimits>();
+    visitor.command::<SetPayPeriod>();
+}
+
+fn board(visitor: &mut impl Visit) {
+    visitor.query::<GetBoard>();
+    visitor.query::<GetTask>();
+    visitor.query::<ListClosedTasks>();
+    visitor.command::<CreateTask>();
+    visitor.command::<ChangeTask>();
+    visitor.command::<MoveTask>();
+    visitor.command::<CommentOnTask>();
+    visitor.command::<CreateProject>();
+    visitor.command::<ChangeProject>();
+    visitor.command::<SetUpBoard>();
 }
 
 fn visit_marketing(visitor: &mut impl Visit) {

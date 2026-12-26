@@ -20,6 +20,8 @@ export interface Platform {
   readonly shrink: (picture: Blob) => Promise<Blob | null>;
   /** Saves a QR code, given by its rows of dark dots, as a picture. Answers whether that worked. */
   readonly saveCode: (rows: readonly (readonly boolean[])[], name: string) => Promise<boolean>;
+  /** Saves a table for a spreadsheet as a file. */
+  readonly saveText: (text: string, name: string) => void;
   readonly timeZone: string;
   /** Puts a form of Stripe in the page. `null` if it cannot be shown. */
   readonly cardForm: (asked: CardFormAsk) => Promise<CardForm | null>;

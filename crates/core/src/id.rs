@@ -96,6 +96,11 @@ kinds! {
     Membership = "mbr",
     PaymentMethod = "pmt",
     Connection = "con",
+    Task = "tsk",
+    TaskLane = "tln",
+    TaskKind = "tkd",
+    TimeLine = "tim",
+    Project = "prj",
     Site = "sit",
     SiteSession = "sis",
 }

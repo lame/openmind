@@ -1080,6 +1080,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/board": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The board of a studio
+         * @description All that is still to do in a studio, with its lanes, projects and people, and what was finished in the last two weeks.
+         */
+        readonly get: operations["get_board"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/board/set-up": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Choose the lanes and kinds of task
+         * @description Replaces the rows of the board and the kinds of task, for all studios. Send all that should stay, each with its id. One that is left out is put away: open tasks in that row go into none, and open tasks of that kind keep its minutes.
+         */
+        readonly post: operations["set_up_board"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/bookings/cancel": {
         readonly parameters: {
             readonly query?: never;
@@ -5280,6 +5320,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/projects/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a project
+         * @description Replaces the name, dates, lead and state of a project. Its tasks stay as they are, also when it is done or dropped.
+         */
+        readonly post: operations["change_project"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/projects/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Start a project
+         * @description Starts something larger, to which several tasks belong. Give each task the project to see how far it is.
+         */
+        readonly post: operations["create_project"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/public/experiments/choose": {
         readonly parameters: {
             readonly query?: never;
@@ -6320,6 +6400,126 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/tasks/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a task
+         * @description Replaces everything about a task but its column. What was before stays in its log.
+         */
+        readonly post: operations["change_task"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/tasks/closed": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Finished tasks
+         * @description The tasks of a studio that were finished or given up, the newest first, 50 at a time.
+         */
+        readonly get: operations["list_closed_tasks"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/tasks/comment": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say something about a task
+         * @description Adds a comment to a task, for everyone who works with the board.
+         */
+        readonly post: operations["comment_on_task"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/tasks/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a task
+         * @description Adds a task to the board of a studio, at the end of a column. Use the backlog for what is worth doing but not planned yet. Without a person, nobody has it yet.
+         */
+        readonly post: operations["create_task"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/tasks/move": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Move a task
+         * @description Brings a task to another column, lane or place. Give it the lane it has now to keep it. `done` finishes it, `cancelled` gives it up, and both can be taken back. A task that needs a review is finished only by someone who may look over the work of others.
+         */
+        readonly post: operations["move_task"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/tasks/one": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * One task
+         * @description A task with everything that was said about it and changed, the oldest first.
+         */
+        readonly get: operations["get_task"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/tax-rates": {
         readonly parameters: {
             readonly query?: never;
@@ -6434,6 +6634,206 @@ export interface paths {
          * @description Takes a role away from someone. It counts at once. The last owner stays.
          */
         readonly post: operations["take_role"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/time-cards": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The time cards of a studio
+         * @description How much everyone who works in a studio wrote down in one week, with the classes they give, and every week that waits to be approved.
+         */
+        readonly get: operations["list_time_cards"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/time-cards/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve a week
+         * @description Says that a week that was sent is right. Nobody changes it after that, unless it is given back.
+         */
+        readonly post: operations["approve_week"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/time-cards/give-back": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Give a week back
+         * @description Opens a week again that was sent or approved, and says what is wrong with it.
+         */
+        readonly post: operations["give_back_week"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/time-cards/limits": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say how much someone works
+         * @description Sets how long a normal week of someone is, and the longest one, both with the classes they give. A longer week is not refused, but needs a reason.
+         */
+        readonly post: operations["set_hour_limits"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/time-cards/lines/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take time off a card
+         * @description Takes a line off a time card. A week that was sent has to be sent again after it.
+         */
+        readonly post: operations["remove_time_line"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/time-cards/lines/save": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Write time down
+         * @description Adds time to a card, for a task or for something else, or replaces what a line says. Not for classes, which count by themselves, and not for the front desk. Time for a task that waits to be begun begins it. A week that was sent has to be sent again after a change.
+         */
+        readonly post: operations["save_time_line"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/time-cards/one": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * A time card
+         * @description What someone did in one week outside of classes and the front desk, and what time can be written for. Without a person, it is the caller's own.
+         */
+        readonly get: operations["get_time_card"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/time-cards/pay-hours": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The hours of a pay period
+         * @description Every line that was written in the pay period of a day, with whether its week is approved. Classes and the front desk are not in it.
+         */
+        readonly get: operations["get_pay_hours"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/time-cards/pay-period": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say how often the studio pays
+         * @description Sets how many weeks a pay period has, and the Monday that one of them begins on. All others follow from it.
+         */
+        readonly post: operations["set_pay_period"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/time-cards/send": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Send a week
+         * @description Says that a week is complete, so that a manager can approve it. A week that is longer than the longest one should be needs a reason, and is never refused for its length. For someone else, such as one who has left, only those who look after the team can do it.
+         */
+        readonly post: operations["send_week"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6748,6 +7148,16 @@ export interface components {
              */
             readonly when: components["schemas"]["PostWhen"] | null;
         };
+        readonly ApproveWeek: {
+            readonly monday: string;
+            readonly person_id: string;
+            readonly studio_id: string;
+            /**
+             * Format: uint32
+             * @description So that nobody approves what they did not see.
+             */
+            readonly version: number;
+        };
         /** @description It can no longer be booked. What is booked stays. */
         readonly ArchiveAppointmentOption: {
             readonly appointment_option_id: string;
@@ -6920,6 +7330,25 @@ export interface components {
             readonly count: number;
             /** @constant */
             readonly type: "years";
+        };
+        readonly Board: {
+            /** @description In their order. */
+            readonly kinds: readonly components["schemas"]["KindInfo"][];
+            /** @description In their order. */
+            readonly lanes: readonly components["schemas"]["LaneInfo"][];
+            /** @description Those who can have a task here. */
+            readonly people: readonly components["schemas"]["TaskPerson"][];
+            /** @description The open ones by their last day, then the others. */
+            readonly projects: readonly components["schemas"]["ProjectInfo"][];
+            /** @description In the order of their column. Closed ones begin with the newest. */
+            readonly tasks: readonly components["schemas"]["TaskInfo"][];
+            /** @description The day it is in the studio. */
+            readonly today: string;
+            /**
+             * Format: uint32
+             * @description Of the lanes and kinds. To send with their next change.
+             */
+            readonly version: number;
         };
         readonly BookableHours: {
             readonly hours: readonly components["schemas"]["OpenHours"][];
@@ -7489,6 +7918,12 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly ChangeProject: {
+            readonly plan: components["schemas"]["ProjectPlan"];
+            readonly project_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         /** @description Replaces the name and the permissions. It counts at once for everyone who holds the role. */
         readonly ChangeRole: {
             readonly custom_role_id: string;
@@ -7628,6 +8063,13 @@ export interface components {
             readonly name: string;
             readonly tag_id: string;
         };
+        /** @description Replaces everything about a task but where it stands. */
+        readonly ChangeTask: {
+            readonly plan: components["schemas"]["TaskPlan"];
+            readonly task_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         /** @description Adds visits to a pass, or takes some away. */
         readonly ChangeVisits: {
             /**
@@ -7689,6 +8131,15 @@ export interface components {
             readonly name: string;
             readonly version_id: string;
         };
+        readonly ClassGiven: {
+            readonly day: string;
+            /** Format: uint32 */
+            readonly minutes: number;
+            /** @description In the company's own language. */
+            readonly name: string;
+            /** @description On the clock of the studio, such as "09:30". */
+            readonly time: string;
+        };
         /**
          * @description The program a person signed in with.
          * @enum {string}
@@ -7733,6 +8184,11 @@ export interface components {
             /** Format: uint32 */
             readonly parts: number;
             readonly upload_id: string;
+        };
+        readonly ClosedTasks: {
+            readonly items: readonly components["schemas"]["TaskInfo"][];
+            /** @description To ask for the next page with. Missing on the last one. */
+            readonly next?: string | null;
         };
         /** @description Closes the books up to a day. Nothing can be written there afterwards, and it cannot be undone. */
         readonly CloseMonth: {
@@ -7793,6 +8249,10 @@ export interface components {
             readonly challenge_id: string;
             /** Format: uint8 */
             readonly minutes: number;
+        };
+        readonly CommentOnTask: {
+            readonly task_id: string;
+            readonly text: string;
         };
         readonly CompanyChanged: {
             /**
@@ -8173,6 +8633,10 @@ export interface components {
             readonly tax_rate_id: string | null;
             readonly terms: components["schemas"]["ProductTerms"];
         };
+        readonly CreateProject: {
+            readonly plan: components["schemas"]["ProjectPlan"];
+            readonly studio_id: string;
+        };
         /** @description Makes a role that the company puts together itself, such as "Weekend desk". */
         readonly CreateRole: {
             readonly name: string;
@@ -8271,6 +8735,12 @@ export interface components {
         readonly CreateTag: {
             readonly color: string;
             readonly name: string;
+        };
+        /** @description It comes last in its column. */
+        readonly CreateTask: {
+            readonly plan: components["schemas"]["TaskPlan"];
+            readonly state: components["schemas"]["TaskState"];
+            readonly studio_id: string;
         };
         readonly CreditInfo: {
             /** @description Three letters, such as `USD`. */
@@ -8863,6 +9333,15 @@ export interface components {
             /** @description Where the credit can be spent. */
             readonly merchant_id: string;
         };
+        /** @description Opens a week again that was sent or approved. */
+        readonly GiveBackWeek: {
+            readonly because: string;
+            readonly monday: string;
+            readonly person_id: string;
+            readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         /** @description Gives a client a level by hand. It takes the place of the same level given before. */
         readonly GiveClientLevel: {
             readonly client_level_id: string;
@@ -8957,6 +9436,21 @@ export interface components {
             readonly hidden: boolean;
             readonly post_id: string;
         };
+        /** @description How much someone should work in a week. Nothing means that nobody said. */
+        readonly HourLimits: {
+            /**
+             * Format: uint16
+             * @description More than this needs a reason.
+             * @default null
+             */
+            readonly most_minutes: number | null;
+            /**
+             * Format: uint16
+             * @description A normal week.
+             * @default null
+             */
+            readonly usual_minutes: number | null;
+        };
         readonly IdeaCreated: {
             readonly idea_id: string;
         };
@@ -9031,6 +9525,28 @@ export interface components {
         readonly KeepMyMembership: {
             readonly membership_id: string;
         };
+        readonly KindInfo: {
+            /**
+             * Format: uint16
+             * @description What one usually takes.
+             */
+            readonly minutes: number;
+            readonly name: string;
+            readonly task_kind_id: string;
+        };
+        readonly KindPlan: {
+            /**
+             * Format: uint16
+             * @description What one usually takes.
+             */
+            readonly minutes: number;
+            readonly name: string;
+            /**
+             * @description Missing for a new one.
+             * @default null
+             */
+            readonly task_kind_id: string | null;
+        };
         readonly KindRule: {
             readonly kind: components["schemas"]["PostKind"];
             readonly look: components["schemas"]["Look"];
@@ -9038,6 +9554,19 @@ export interface components {
             /** @description `None`: the network shows no text beside it. */
             readonly text?: components["schemas"]["TextLimit"] | null;
             readonly title: components["schemas"]["TitleRule"];
+        };
+        /** @description A row of the board. */
+        readonly LaneInfo: {
+            readonly name: string;
+            readonly task_lane_id: string;
+        };
+        readonly LanePlan: {
+            readonly name: string;
+            /**
+             * @description Missing for a new one.
+             * @default null
+             */
+            readonly task_lane_id: string | null;
         };
         readonly Lasts: {
             /** Format: uint16 */
@@ -9355,6 +9884,23 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
             readonly when: components["schemas"]["PostWhen"];
+        };
+        /** @description Brings a task to a column, a row and a place there. */
+        readonly MoveTask: {
+            /**
+             * @description The task that comes right after it. Nothing means the end of the column.
+             * @default null
+             */
+            readonly before: string | null;
+            readonly state: components["schemas"]["TaskState"];
+            readonly task_id: string;
+            /**
+             * @description Nothing means in no row.
+             * @default null
+             */
+            readonly task_lane_id: string | null;
+            /** Format: uint32 */
+            readonly version: number;
         };
         readonly MyForms: {
             /** @description The newest first. */
@@ -9868,6 +10414,23 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly PayHours: {
+            readonly from: string;
+            /** @description By person, then by day. */
+            readonly lines: readonly components["schemas"]["PayLine"][];
+            readonly until: string;
+        };
+        readonly PayLine: {
+            readonly day: string;
+            /** Format: uint16 */
+            readonly minutes: number;
+            readonly note: string;
+            readonly person: string;
+            readonly person_id: string;
+            /** @description Only what is approved should be paid. */
+            readonly state: components["schemas"]["WeekState"];
+            readonly task?: string | null;
+        };
         readonly Payment: ("pass" | "order") | "open" | "not_needed";
         /** @description Why no money came. */
         readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back";
@@ -9917,6 +10480,13 @@ export interface components {
             readonly waiting_elsewhere: number;
         };
         readonly PayoutState: ("on_the_way" | "arrived") | "failed";
+        /** @description How often the studio pays: every so many weeks, counted from a Monday. */
+        readonly PayPeriod: {
+            /** @description The first day of any one of them. */
+            readonly first_monday: string;
+            /** Format: uint8 */
+            readonly weeks: number;
+        };
         /** @description Takes the money, and gives what was bought. Together the payments must be the whole total. */
         readonly PaySale: {
             readonly order_id: string;
@@ -9933,7 +10503,7 @@ export interface components {
          */
         readonly PeopleShown: "nobody" | "agreed" | "not_asked_yet";
         /** @description What a role can hold. Each one comes with the first command that needs it. */
-        readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.refund" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "upkeep.act" | "people.sensitive" | "bookings.edit" | "passes.adjust" | "sales.create";
+        readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.refund" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "upkeep.act" | "people.sensitive" | "bookings.edit" | "passes.adjust" | "sales.create" | "tasks.edit" | "tasks.approve" | "team.view" | "team.edit";
         readonly PersonCreated: {
             readonly person_id: string;
         };
@@ -10205,6 +10775,8 @@ export interface components {
         readonly PriceSet: {
             readonly price_id: string;
         };
+        /** @enum {string} */
+        readonly Priority: "high" | "medium" | "low";
         readonly Problem: {
             readonly code: components["schemas"]["ProblemCode"];
             /** @description For a form: which fields are wrong, and why. */
@@ -10222,7 +10794,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -10327,6 +10899,42 @@ export interface components {
         readonly Programs: {
             readonly items: readonly components["schemas"]["ProgramInfo"][];
         };
+        readonly ProjectCreated: {
+            readonly project_id: string;
+        };
+        readonly ProjectInfo: {
+            /** @description The name of who leads it, also of someone who has left. */
+            readonly leader?: string | null;
+            readonly plan: components["schemas"]["ProjectPlan"];
+            readonly project_id: string;
+            /**
+             * Format: uint32
+             * @description Its tasks, without those that were given up.
+             */
+            readonly tasks: number;
+            /** Format: uint32 */
+            readonly tasks_done: number;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        /** @description Something larger, which takes several tasks. */
+        readonly ProjectPlan: {
+            /** @default null */
+            readonly due_on: string | null;
+            /**
+             * @description Who leads it.
+             * @default null
+             */
+            readonly led_by: string | null;
+            readonly name: string;
+            /** @default null */
+            readonly starts_on: string | null;
+            readonly state: components["schemas"]["ProjectState"];
+        };
+        readonly ProjectState: ("open" | "done") | "dropped";
         /** @description How a person proved who they are. */
         readonly Proof: ("email_code" | "password" | "passkey" | "authenticator" | "recovery_code") | "outside";
         /** @description Proposes up to 50 changes. Nothing happens until they are applied. */
@@ -10538,6 +11146,9 @@ export interface components {
         readonly RemoveSite: {
             readonly site_id: string;
         };
+        readonly RemoveTimeLine: {
+            readonly time_line_id: string;
+        };
         readonly RenameClientLevel: {
             readonly client_level_id: string;
             readonly name: string;
@@ -10681,6 +11292,11 @@ export interface components {
             /** @constant */
             readonly type: "app";
         };
+        /**
+         * @description Whether a colleague has to look at a task before it is done.
+         * @enum {string}
+         */
+        readonly Review: "needed" | "not_needed";
         /** @enum {string} */
         readonly Role: "owner" | "admin" | "manager" | "front_desk" | "instructor" | "bookkeeper" | "marketer";
         /** @description One of the roles that every company has, or one that this company made. */
@@ -10849,6 +11465,18 @@ export interface components {
             /** @description The newest first. */
             readonly items: readonly components["schemas"]["SavedCard"][];
         };
+        /** @description Adds a line, or replaces one. A week that was sent has to be sent again after it. */
+        readonly SaveTimeLine: {
+            /** @description Whose card it is. Always named, because someone else may apply it when it was proposed. */
+            readonly person_id: string;
+            readonly plan: components["schemas"]["TimeLinePlan"];
+            readonly studio_id: string;
+            /**
+             * @description Which one it replaces. Nothing means a new one.
+             * @default null
+             */
+            readonly time_line_id: string | null;
+        };
         readonly Schedule: {
             readonly items: readonly components["schemas"]["PublicSession"][];
             /** @description The studio's clock, which `day` and `time` are of. */
@@ -10901,6 +11529,20 @@ export interface components {
             /** @description What should change. */
             readonly note: string;
             readonly post_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        /** @description Says that a week is complete. */
+        readonly SendWeek: {
+            readonly monday: string;
+            /** @description Someone else, such as one who has left, only by those who look after the team. */
+            readonly person_id: string;
+            /**
+             * @description Needed when the week is longer than the longest one should be.
+             * @default
+             */
+            readonly reason: string;
+            readonly studio_id: string;
             /** Format: uint32 */
             readonly version: number;
         };
@@ -11027,6 +11669,11 @@ export interface components {
             readonly dependent_id: string;
             readonly guardian_id: string;
         };
+        readonly SetHourLimits: {
+            readonly limits: components["schemas"]["HourLimits"];
+            readonly person_id: string;
+            readonly studio_id: string;
+        };
         /** @description Writes what clients see about someone who teaches. */
         readonly SetInstructor: {
             /** @description By language. It must have the company's own. */
@@ -11067,6 +11714,10 @@ export interface components {
         readonly SetPassword: {
             /** @description Between 10 and 128 letters. No rules about signs, but not only digits. */
             readonly password: string;
+        };
+        readonly SetPayPeriod: {
+            readonly period: components["schemas"]["PayPeriod"];
+            readonly studio_id: string;
         };
         /** @description What the person said to someone who works there. Their own no can't be turned into a yes. */
         readonly SetPersonConsents: {
@@ -11157,6 +11808,19 @@ export interface components {
             readonly studio_style: components["schemas"]["StudioStyle"];
             /** @description By its IANA name, such as `America/New_York`. */
             readonly time_zone: string;
+        };
+        /**
+         * @description Replaces the rows of the board and the kinds of task, for all studios. One that is left out is put
+         *     away: open tasks in that row go into none, and open tasks of that kind keep its minutes.
+         */
+        readonly SetUpBoard: {
+            readonly kinds: readonly components["schemas"]["KindPlan"][];
+            readonly lanes: readonly components["schemas"]["LanePlan"][];
+            /**
+             * Format: uint32
+             * @description That of the board.
+             */
+            readonly version: number;
         };
         readonly ShortLinkInfo: {
             /**
@@ -11563,6 +12227,97 @@ export interface components {
         readonly TakeRole: {
             readonly role_grant_id: string;
         };
+        readonly TaskCreated: {
+            readonly task_id: string;
+        };
+        readonly TaskDetail: {
+            /** @description The oldest first. */
+            readonly log: readonly components["schemas"]["TaskLogLine"][];
+            readonly studio_id: string;
+            readonly task: components["schemas"]["TaskInfo"];
+        };
+        readonly TaskInfo: {
+            /** @description When it was finished or given up. */
+            readonly closed_at?: string | null;
+            /** Format: uint32 */
+            readonly comments: number;
+            /** @description The name of who does it, also of someone who has left. */
+            readonly person?: string | null;
+            readonly plan: components["schemas"]["TaskPlan"];
+            /**
+             * Format: uint16
+             * @description What it is planned to take: its own minutes, or what its kind usually takes.
+             */
+            readonly planned_minutes?: number | null;
+            /**
+             * Format: uint32
+             * @description What it took so far, as people wrote it on their time cards.
+             */
+            readonly spent_minutes: number;
+            readonly state: components["schemas"]["TaskState"];
+            readonly task_id: string;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        readonly TaskLogKind: ("comment" | "made" | "state" | "title" | "lane" | "kind" | "project" | "person" | "priority" | "review" | "starts_on" | "due_on" | "minutes") | "notes";
+        readonly TaskLogLine: {
+            readonly at: string;
+            /** @description A program did it for them. */
+            readonly by_program: boolean;
+            /** @description What it became, or the words of a comment. */
+            readonly is_now?: string | null;
+            /** @description Who did it. */
+            readonly person: string;
+            /** @description What it was before. Of a lane, a kind, a project or a person, this is the name. */
+            readonly was?: string | null;
+            readonly what: components["schemas"]["TaskLogKind"];
+        };
+        readonly TaskPerson: {
+            readonly name: string;
+            readonly person_id: string;
+        };
+        readonly TaskPlan: {
+            /** @default null */
+            readonly due_on: string | null;
+            /**
+             * Format: uint16
+             * @description What it is planned to take. Nothing means what its kind usually takes.
+             * @default null
+             */
+            readonly minutes: number | null;
+            /** @default  */
+            readonly notes: string;
+            /**
+             * @description Who does it. Nothing means nobody yet.
+             * @default null
+             */
+            readonly person_id: string | null;
+            readonly priority: components["schemas"]["Priority"];
+            /** @default null */
+            readonly project_id: string | null;
+            /** @description Where it is needed, only someone who may look over the work of others can finish the task. */
+            readonly review: components["schemas"]["Review"];
+            /** @default null */
+            readonly starts_on: string | null;
+            /** @default null */
+            readonly task_kind_id: string | null;
+            /**
+             * @description In which row of the board. A task may be in none.
+             * @default null
+             */
+            readonly task_lane_id: string | null;
+            readonly title: string;
+        };
+        readonly TaskState: ("todo" | "in_progress" | "in_review" | "done") | "backlog" | "cancelled";
+        readonly TaskToChoose: {
+            /** @description It is one of the person's own. */
+            readonly is_own: boolean;
+            readonly task_id: string;
+            readonly title: string;
+        };
         /** @description How prices are shown. It is one choice for each merchant. */
         readonly TaxMode: "none" | "exclusive" | "inclusive";
         readonly TaxRateAdded: {
@@ -11601,6 +12356,77 @@ export interface components {
             /** Format: uint32 */
             readonly most: number;
         };
+        readonly TimeCard: {
+            /** @description The classes this person gives that week. They count for the limit, and are paid by themselves. */
+            readonly classes: readonly components["schemas"]["ClassGiven"][];
+            /**
+             * Format: uint32
+             * @description What is left of the person's open tasks that are due by the end of that week.
+             */
+            readonly left_minutes: number;
+            readonly limits: components["schemas"]["HourLimits"];
+            /** @description By day, in the order they were written. */
+            readonly lines: readonly components["schemas"]["TimeLineInfo"][];
+            readonly monday: string;
+            readonly person: string;
+            readonly person_id: string;
+            /** @description What this person finished that week, with no time on it yet. */
+            readonly suggestions: readonly components["schemas"]["TimeSuggestion"][];
+            /**
+             * @description What time can be written for: the open tasks of the studio, and those that were finished in the
+             *     last two weeks.
+             */
+            readonly tasks: readonly components["schemas"]["TaskToChoose"][];
+            /** @description The day it is in the studio. */
+            readonly today: string;
+            readonly week: components["schemas"]["WeekInfo"];
+        };
+        readonly TimeCards: {
+            readonly items: readonly components["schemas"]["TimeCardSum"][];
+            readonly monday: string;
+            /** @description How often the studio pays, if someone said it. */
+            readonly pay_period?: components["schemas"]["PayPeriod"] | null;
+            readonly today: string;
+            /** @description Those of any week that wait for a yes. */
+            readonly waiting: readonly components["schemas"]["WaitingWeek"][];
+        };
+        readonly TimeCardSum: {
+            /** Format: uint32 */
+            readonly class_minutes: number;
+            readonly limits: components["schemas"]["HourLimits"];
+            readonly person: string;
+            readonly person_id: string;
+            readonly week: components["schemas"]["WeekInfo"];
+            /** Format: uint32 */
+            readonly written_minutes: number;
+        };
+        readonly TimeLineInfo: {
+            readonly plan: components["schemas"]["TimeLinePlan"];
+            /** @description The title of the task. */
+            readonly task?: string | null;
+            readonly time_line_id: string;
+            /** @description Who wrote it, where that was someone else. */
+            readonly written_by?: string | null;
+        };
+        readonly TimeLinePlan: {
+            /** @description Not one that is still to come. */
+            readonly day: string;
+            /**
+             * Format: uint16
+             * @description In steps of 15.
+             */
+            readonly minutes: number;
+            /** @default  */
+            readonly note: string;
+            /**
+             * @description Nothing means something else, which the note then has to say.
+             * @default null
+             */
+            readonly task_id: string | null;
+        };
+        readonly TimeLineSaved: {
+            readonly time_line_id: string;
+        };
         /** @description How one person wants to be booked. */
         readonly TimeRules: {
             /**
@@ -11629,6 +12455,17 @@ export interface components {
              * @description 5, 10, 15, 20, 30 or 60.
              */
             readonly start_every_minutes: number;
+        };
+        readonly TimeSuggestion: {
+            /** @description The day it was finished. */
+            readonly day: string;
+            /**
+             * Format: uint16
+             * @description What was planned, in whole steps.
+             */
+            readonly minutes?: number | null;
+            readonly task_id: string;
+            readonly title: string;
         };
         readonly TitleRule: "none" | {
             readonly optional: components["schemas"]["TextLimit"];
@@ -11821,6 +12658,12 @@ export interface components {
             readonly address: string;
             readonly label: string;
         };
+        readonly WaitingWeek: {
+            readonly monday: string;
+            readonly person: string;
+            readonly person_id: string;
+            readonly sent_at: string;
+        };
         readonly WaitlistRule: "off" | "book_them" | "ask_them";
         /** @description Lets go of a period that nobody paid. */
         readonly WaivePeriod: {
@@ -11828,6 +12671,21 @@ export interface components {
         };
         /** @description How a client gets a time. */
         readonly Way: "at_once" | "ask_first" | "staff_only";
+        readonly WeekInfo: {
+            /** @description Who approved it, or gave it back. */
+            readonly decided_by?: string | null;
+            /** @description Why it is longer than the longest week should be. */
+            readonly reason?: string | null;
+            /** @description Why a manager gave it back. */
+            readonly returned_because?: string | null;
+            readonly state: components["schemas"]["WeekState"];
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        readonly WeekState: "open" | "sent" | "approved";
         readonly When: {
             readonly day: string;
             readonly ends_at: string;
@@ -14053,6 +14911,91 @@ export interface operations {
             readonly content: {
                 /** @example {} */
                 readonly "application/json": components["schemas"]["SignOut"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_board: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Board"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_up_board: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "kinds": [
+                 *         {
+                 *           "minutes": 90,
+                 *           "name": "Newsletter",
+                 *           "task_kind_id": null
+                 *         }
+                 *       ],
+                 *       "lanes": [
+                 *         {
+                 *           "name": "Marketing",
+                 *           "task_lane_id": null
+                 *         }
+                 *       ],
+                 *       "version": 0
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetUpBoard"];
             };
         };
         readonly responses: {
@@ -22516,6 +23459,103 @@ export interface operations {
             };
         };
     };
+    readonly change_project: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "plan": {
+                 *         "due_on": null,
+                 *         "led_by": null,
+                 *         "name": "Open the second room",
+                 *         "starts_on": null,
+                 *         "state": "open"
+                 *       },
+                 *       "project_id": "prj_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeProject"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_project: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "plan": {
+                 *         "due_on": null,
+                 *         "led_by": null,
+                 *         "name": "Open the second room",
+                 *         "starts_on": null,
+                 *         "state": "open"
+                 *       },
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateProject"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ProjectCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly choose_version: {
         readonly parameters: {
             readonly query: {
@@ -24666,6 +25706,266 @@ export interface operations {
             };
         };
     };
+    readonly change_task: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "plan": {
+                 *         "due_on": null,
+                 *         "minutes": 90,
+                 *         "notes": "",
+                 *         "person_id": null,
+                 *         "priority": "medium",
+                 *         "project_id": null,
+                 *         "review": "not_needed",
+                 *         "starts_on": null,
+                 *         "task_kind_id": null,
+                 *         "task_lane_id": null,
+                 *         "title": "Photos for the January newsletter"
+                 *       },
+                 *       "task_id": "tsk_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeTask"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_closed_tasks: {
+        readonly parameters: {
+            readonly query: {
+                readonly after?: string | null;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ClosedTasks"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly comment_on_task: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "task_id": "tsk_00000000010000000000000000",
+                 *       "text": "The first three photos are ready."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CommentOnTask"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_task: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "plan": {
+                 *         "due_on": null,
+                 *         "minutes": 90,
+                 *         "notes": "",
+                 *         "person_id": null,
+                 *         "priority": "medium",
+                 *         "project_id": null,
+                 *         "review": "not_needed",
+                 *         "starts_on": null,
+                 *         "task_kind_id": null,
+                 *         "task_lane_id": null,
+                 *         "title": "Photos for the January newsletter"
+                 *       },
+                 *       "state": "todo",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateTask"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TaskCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly move_task: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "before": null,
+                 *       "state": "in_progress",
+                 *       "task_id": "tsk_00000000010000000000000000",
+                 *       "task_lane_id": null,
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MoveTask"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_task: {
+        readonly parameters: {
+            readonly query: {
+                readonly task_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TaskDetail"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_tax_rates: {
         readonly parameters: {
             readonly query?: never;
@@ -24874,6 +26174,418 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["TakeRole"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_time_cards: {
+        readonly parameters: {
+            readonly query: {
+                readonly day?: string | null;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TimeCards"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly approve_week: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "monday": "2027-01-04",
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 2
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ApproveWeek"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly give_back_week: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "because": "Is Tuesday missing?",
+                 *       "monday": "2027-01-04",
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 2
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["GiveBackWeek"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_hour_limits: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "limits": {
+                 *         "most_minutes": 900,
+                 *         "usual_minutes": 600
+                 *       },
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetHourLimits"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_time_line: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "time_line_id": "tim_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveTimeLine"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly save_time_line: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "plan": {
+                 *         "day": "2027-01-04",
+                 *         "minutes": 45,
+                 *         "note": "Called the printer about the posters",
+                 *         "task_id": null
+                 *       },
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "time_line_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SaveTimeLine"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TimeLineSaved"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_time_card: {
+        readonly parameters: {
+            readonly query: {
+                readonly day?: string | null;
+                readonly person_id?: string | null;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TimeCard"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_pay_hours: {
+        readonly parameters: {
+            readonly query: {
+                readonly day: string;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PayHours"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_pay_period: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "period": {
+                 *         "first_monday": "2027-01-04",
+                 *         "weeks": 2
+                 *       },
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetPayPeriod"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly send_week: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "monday": "2027-01-04",
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "reason": "",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SendWeek"];
             };
         };
         readonly responses: {

@@ -7,6 +7,7 @@ use openmind_ports::repos::appointments::AppointmentRepo;
 use openmind_ports::repos::arrivals::ArrivalRepo;
 use openmind_ports::repos::backups::BackupRepo;
 use openmind_ports::repos::balance::BalanceRepo;
+use openmind_ports::repos::board::BoardRepo;
 use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::campaigns::CampaignRepo;
@@ -48,6 +49,7 @@ use openmind_ports::repos::sites::SiteRepo;
 use openmind_ports::repos::standing::StandingRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
+use openmind_ports::repos::time_cards::TimeCardRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
 mod agents;
@@ -55,6 +57,7 @@ mod appointments;
 mod arrivals;
 mod backups;
 mod balance;
+mod board;
 mod bookings;
 mod books;
 mod campaigns;
@@ -102,6 +105,7 @@ mod sites;
 mod standing;
 mod tags;
 mod team;
+mod time_cards;
 mod words;
 
 /// [`Store`] over any database.
@@ -162,6 +166,13 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn requests(&self) -> &dyn RequestRepo {
+        self
+    }
+    fn time_cards(&self) -> &dyn TimeCardRepo {
+        self
+    }
+
+    fn board(&self) -> &dyn BoardRepo {
         self
     }
     fn bookings(&self) -> &dyn BookingRepo {
