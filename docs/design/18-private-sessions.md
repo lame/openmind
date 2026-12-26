@@ -15,7 +15,7 @@ A private session, once booked, is an ordinary row in `sessions` with one or mor
 - **Options:** each private service has options, such as 60 or 90 minutes, alone, as a pair, or a small group the client brings. Each has its own price. An instructor can have their own price.
 - **Place:** at the studio, online, at the client's home, or somewhere else. A home visit adds travel time before and after in the instructor's calendar. The address is sealed and is shown only to the staff of that session.
 - **How it is agreed:** booked at once, asked for first, or only by staff. An instructor can want a request from new clients and let known ones book at once.
-- **How it is paid:** at booking, with a deposit, after the session, or by invoice with a pay-by day. Packs and memberships cover private sessions like classes, for one option or for the whole service ("10 sessions of 60 minutes").
+- **How it is paid:** at booking, with a deposit, after the session, or by invoice with a pay-by day. Packs and memberships cover private sessions like classes, for one option or for the whole service ("10 sessions of 60 minutes"). A pass for "any class" does not pay for them: its coverage must name the service, a tag of it, or the option.
 - **More than one person:** the price and the pass uses are for the session, not for each person. The client who books is the payer. Guests can be added by name with their own waiver link, up to the option's limit.
 - **Standing times:** "every Tuesday at 10", for as long as it lasts. One can be moved or skipped without touching the others.
 
@@ -23,26 +23,29 @@ A private session, once booked, is an ordinary row in `sessions` with one or mor
 
 ```rust
 /// Pure. The same function fills the calendar the client sees and checks the booking when it is made.
-pub fn free_times(facts: &FreeTimeFacts, ask: &TimeAsk, now: Timestamp) -> Vec<FreeTime>;
+pub fn free_times(facts: &FreeTimeFacts, days: DayRange, now: Timestamp) -> Vec<FreeTime>;
 
 pub struct FreeTimeFacts {
-    pub option: OptionFacts,              // minutes, set-up before and after, place, people
-    pub staff: Vec<StaffTimes>,           // opening hours, booking rules, what they are taken by
-    pub rooms: Vec<RoomTimes>,            // empty when no room is needed
+    pub minutes: u32,
+    pub around: Around,                   // set-up before and after
+    pub way: Way,                         // at once, ask first, staff only
+    pub staff: Vec<StaffTimes>,           // opening hours, booking rules, what they are taken by, whether they know the client
+    pub rooms: RoomNeed,                  // none, or one of these
     pub zone: Zone,
 }
-pub struct TimeAsk { pub days: DayRange, pub with: WithWhom, pub travel_minutes: u16 }
-pub enum WithWhom { Anyone, Only(Id<Person>), LastTime }
-pub struct FreeTime { pub starts_at: Timestamp, pub staff: Id<Person>, pub room: Option<Id<Room>> }
+/// One for each start, with whoever would take it.
+pub struct FreeTime { pub slot: Slot, pub staff: Id<Person>, pub room: Option<Id<Room>>, pub way: Way }
 ```
 
 - Standing times and class series are made ahead only to a certain day. Beyond it, their rules are worked out and taken off too, so nobody books a time in autumn that belongs to someone's every-Tuesday.
 - Free = opening hours − `allocations` − times those rules will need − busy times of the instructor's own calendar − notice, gap and daily limit.
 - For a client, an outside calendar's busy time removes the time. For staff it is only a warning.
-- `Anyone` shares sessions out evenly among those who are free, and prefers the person the client had before.
+- With anyone, the session goes to someone who can be booked at once, then to who the client had before, then to who gives the fewest private sessions that day.
+- An instructor whom the company does not show is never named to clients. They can still get a session that anyone may give.
+- Staff can book any time at which the person and a room are not taken, also outside opening hours, without notice and over the daily limit.
 - Changing the clocks follows the rule of section 2: a time that does not exist is not offered.
 
-**Booking** is one transaction: work out the free times again, write the session, the booking and the allocations. Two clients who tap the same time get one yes and one "just taken, these are close". A hold for payment works as for classes, and when it ends, the session is cancelled and the time is free again. If money still arrives after that, the session is booked when the time is still free. Otherwise the payment is refunded by itself, and the client gets the closest free times.
+**Booking** is one transaction: work out the free times again, write the session, the booking and the allocations. Two clients who tap the same time get one yes and one "just taken, these are close". Tapping twice books once. When its client cancels, the session is cancelled too and the time is free again. A hold for payment works as for classes, and when it ends, the session is cancelled and the time is free again. If money still arrives after that, the session is booked when the time is still free. Otherwise the payment is refunded by itself, and the client gets the closest free times.
 
 **A standing time** is made four weeks ahead. For each session, the pass use or the charge happens when the cancel limit passes, not when the session is made, so a pack is not emptied in advance. The client agrees to that when the standing time starts. If no pass is left and no card may be charged, the session stays, both sides are told, and it shows as "to be paid". If a new session would meet something else, it is not made, and a task offers other times.
 
@@ -65,8 +68,8 @@ Many of these businesses are one person. When there is one member of staff, the 
 ## On a website, by agents, at import
 
 - `<openmind-times option="...">` shows free times in the page, and `<openmind-book>` takes an option as well as a class. "Request a time" is a form.
-- Routes: `GET /appointments/options` and `/appointments/times` P · `POST /appointments`, `/appointments/requests`, `/bookings/{id}/move` C · `POST /appointments/requests/{id}/answer`, `/standing`, `/standing/{id}/change-from`, `/standing/{id}/end` S schedule.edit or own.
-- Agent tools: `free_times`, `book_for` and `answer_request`. "Find Ana an hour next week, mornings, at her usual place" is one request.
+- Routes: `GET /appointments/options` and `/appointments/times` P · `POST /appointments/book`, `/move` C · `POST /appointments/book-for-client`, `/move-for-client` S bookings.edit or own · `GET /appointments/options/office` S schedule.view · `POST /appointments/options/create`, `/change`, `/archive` S offer.edit · `GET /appointments/hours` S schedule.view · `POST /appointments/hours/set`, `/rules/set` S schedule.edit or own · later: `POST /appointments/requests` C · `POST /appointments/requests/{id}/answer`, `/standing`, `/standing/{id}/change-from`, `/standing/{id}/end` S schedule.edit or own.
+- Agent tools: `list_free_times`, `book_appointment_for_client` and, with requests, `answer_request`. "Find Ana an hour next week, mornings, at her usual place" is one request.
 - Import reads appointments, staff hours and private packs from Mindbody and Arketa where they give them **[check]**. For others there is a CSV.
 
 ## Tests

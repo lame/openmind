@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::id::{Id, Person, Room, Series, Service, Session, Studio};
+use openmind_core::id::{AppointmentOption, Id, Person, Room, Series, Service, Session, Studio};
 use openmind_core::schedule::{Day, SessionState};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -85,6 +85,8 @@ pub struct OfficeSession {
     pub booked: u32,
     pub waiting: u32,
     pub series_id: Option<Id<Series>>,
+    /// Set for a private session. It is moved with `move_appointment_for_client`.
+    pub appointment_option_id: Option<Id<AppointmentOption>>,
     /// Someone changed it apart from its series.
     pub changed: bool,
     /// To send with the next change.

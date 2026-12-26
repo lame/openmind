@@ -200,6 +200,266 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/appointments/book": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Book a private session
+         * @description Books a free time for the person who asks, or for someone they look after, and takes the visit from a pass. A time that someone else took meanwhile is refused, with the closest ones that are free.
+         */
+        readonly post: operations["book_appointment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/book-for-client": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Book a private session for a client
+         * @description Books any time at which the instructor and a room are free, also outside the usual hours and without notice. It takes the visit from a pass of the client. Without one they pay at the session. Instructors can do it for their own sessions.
+         */
+        readonly post: operations["book_appointment_for_client"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/hours": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * When someone can be booked
+         * @description The hours in which one person gives private sessions in a studio, with single days that differ, and how they want to be booked.
+         */
+        readonly get: operations["get_bookable_hours"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/hours/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Set when someone can be booked
+         * @description Replaces the hours in which one person gives private sessions in a studio. A single day can add hours or take some out, such as for a holiday. What is booked already stays.
+         */
+        readonly post: operations["set_bookable_hours"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/move": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Move my private session
+         * @description Moves a private session of the person who asks, or of someone they look after, to another free time, until the last moment to cancel for free. The visit that paid for it stays with it.
+         */
+        readonly post: operations["move_appointment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/move-for-client": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Move the private session of a client
+         * @description Moves a private session to any time at which the instructor and a room are free. The visit that paid for it stays with it. Instructors can move their own.
+         */
+        readonly post: operations["move_appointment_for_client"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/options": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Private sessions
+         * @description What can be booked privately: how long it takes, for how many, where, what it costs and with whom. `list_free_times` then says when.
+         */
+        readonly get: operations["list_appointment_options"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/options/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Stop offering a private session
+         * @description Nobody can book it any more. What is booked already takes place.
+         */
+        readonly post: operations["archive_appointment_option"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/options/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a private session
+         * @description Replaces one way to have a private service. What is booked already keeps its time and what was paid.
+         */
+        readonly post: operations["change_appointment_option"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/options/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a private session
+         * @description Adds one way to have a private service, such as 60 minutes alone at the studio: how it is booked and paid, in which rooms and with whom. Its people need bookable hours before anyone can take a time.
+         */
+        readonly post: operations["create_appointment_option"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/options/office": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Private sessions for staff
+         * @description Every way to have a private session, also those that only staff book, with its rooms, its people and the time around it.
+         */
+        readonly get: operations["list_office_options"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/rules/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Set how someone is booked
+         * @description Replaces how one person wants to be booked for private sessions: how long before, how far ahead, how many a day, the time in between, and what happens with new clients.
+         */
+        readonly post: operations["set_time_rules"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/times": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Free times for a private session
+         * @description When a private session can begin, with anyone or with one instructor, at most 31 days at once. Some times can only be asked for. Who signs in may see more, because some instructors take only people they know.
+         */
+        readonly get: operations["list_free_times"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/auth/authenticator/confirm": {
         readonly parameters: {
             readonly query?: never;
@@ -3674,6 +3934,38 @@ export interface components {
             /** @description From what was looked at. */
             readonly preview_hash: string;
         };
+        readonly AppointmentOptionCreated: {
+            readonly appointment_option_id: string;
+        };
+        readonly AppointmentOptionInfo: {
+            readonly appointment_option_id: string;
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["OptionCopy"];
+            };
+            /** @description Three letters, such as `USD`. */
+            readonly currency: string;
+            readonly held_at: components["schemas"]["HeldAt"];
+            /** @description Those that the company shows. */
+            readonly instructors: readonly components["schemas"]["OptionInstructor"][];
+            /** Format: uint32 */
+            readonly minutes: number;
+            readonly paid: components["schemas"]["PaidWhen"];
+            /** Format: uint16 */
+            readonly people_max: number;
+            /** @description What everyone pays now for the whole session. */
+            readonly price?: number | null;
+            readonly service_id: string;
+            /**
+             * Format: uint16
+             * @description Visits it takes from a pass.
+             */
+            readonly uses: number;
+            readonly way: components["schemas"]["Way"];
+        };
+        /** @description What clients can book or ask for. */
+        readonly AppointmentOptions: {
+            readonly items: readonly components["schemas"]["AppointmentOptionInfo"][];
+        };
         /** @description Approves the words as they are, and plans the post. */
         readonly ApprovePost: {
             readonly post_id: string;
@@ -3684,6 +3976,10 @@ export interface components {
              * @default null
              */
             readonly when: components["schemas"]["PostWhen"] | null;
+        };
+        /** @description It can no longer be booked. What is booked stays. */
+        readonly ArchiveAppointmentOption: {
+            readonly appointment_option_id: string;
         };
         /** @description Refused while posts for it are still planned. */
         readonly ArchiveChannel: {
@@ -3795,6 +4091,49 @@ export interface components {
             readonly count: number;
             /** @constant */
             readonly type: "years";
+        };
+        readonly BookableHours: {
+            readonly hours: readonly components["schemas"]["OpenHours"][];
+            readonly rules: components["schemas"]["TimeRules"];
+        };
+        /** @description Books a free time. The session and its place are made together, or not at all. */
+        readonly BookAppointment: {
+            readonly appointment_option_id: string;
+            /**
+             * @description Nothing means anyone who is free.
+             * @default null
+             */
+            readonly instructor_id: string | null;
+            /**
+             * @description Without it, the best one.
+             * @default null
+             */
+            readonly pass_id: string | null;
+            /**
+             * @description Someone the caller looks after. Without it, the caller.
+             * @default null
+             */
+            readonly person_id: string | null;
+            readonly starts_at: string;
+            readonly studio_id: string;
+        };
+        /** @description The same for a client, at any time that the instructor and a room are free. */
+        readonly BookAppointmentForClient: {
+            readonly appointment_option_id: string;
+            readonly instructor_id: string;
+            /**
+             * @description Without it, the best one. Without any pass, they pay at the session.
+             * @default null
+             */
+            readonly pass_id: string | null;
+            /**
+             * @description Leave their passes alone.
+             * @default false
+             */
+            readonly pays_at_desk: boolean;
+            readonly person_id: string;
+            readonly starts_at: string;
+            readonly studio_id: string;
         };
         /** @description Books a place for a client. */
         readonly BookForClient: {
@@ -3921,6 +4260,11 @@ export interface components {
             readonly reason: string;
             readonly session_id: string;
             readonly studio_id: string;
+        };
+        /** @description Replaces all of it. What is booked stays as it was booked. */
+        readonly ChangeAppointmentOption: {
+            readonly appointment_option_id: string;
+            readonly option: components["schemas"]["OptionPlan"];
         };
         readonly ChangeChannel: {
             readonly channel_id: string;
@@ -4308,7 +4652,10 @@ export interface components {
         };
         /** @description How a network counts the length of a text. */
         readonly Counting: ("characters" | "bytes") | "utf16" | "emoji_as_bytes";
-        /** @description Sessions it can be used for. What is left out means any, and all that is named must fit. */
+        /**
+         * @description Sessions it can be used for. What is left out means any, and all that is named must fit.
+         *     A private session is covered only by a line that names its service, a tag of it, or its option.
+         */
         readonly CoverageLine: {
             /**
              * @description Only this option of a private service, such as 60 minutes alone.
@@ -4335,6 +4682,9 @@ export interface components {
             readonly days: number;
             readonly name: string;
             readonly scopes: readonly components["schemas"]["ApiScope"][];
+        };
+        readonly CreateAppointmentOption: {
+            readonly option: components["schemas"]["OptionPlan"];
         };
         readonly CreateChannel: {
             /**
@@ -4680,6 +5030,18 @@ export interface components {
         readonly ForSale: {
             readonly items: readonly components["schemas"]["Offer"][];
         };
+        readonly FreeTimeInfo: {
+            /** @description Who it would be with, if the company shows them. */
+            readonly instructor_id?: string | null;
+            /** @description `ask_first` when this time can only be asked for. */
+            readonly way: components["schemas"]["Way"];
+            readonly when: components["schemas"]["When"];
+        };
+        readonly FreeTimes: {
+            readonly items: readonly components["schemas"]["FreeTimeInfo"][];
+            /** @description The studio's clock, which every `when` is of. */
+            readonly time_zone: string;
+        };
         readonly FreezePolicy: {
             /** @constant */
             readonly type: "never";
@@ -4762,6 +5124,11 @@ export interface components {
             /** @description The other of the two. */
             readonly person_id: string;
         };
+        /**
+         * @description Where it is held.
+         * @enum {string}
+         */
+        readonly HeldAt: "studio" | "online";
         /** @description A level that staff gave by hand. */
         readonly HeldClientLevel: {
             readonly client_level_id: string;
@@ -5013,6 +5380,27 @@ export interface components {
             /** @description What the studio has and owes at the end of the last day. */
             readonly standing: readonly components["schemas"]["StatementLine"][];
         };
+        /**
+         * @description Moves a private session of the caller, or of someone they look after, to another free time.
+         *     What was paid stays with it.
+         */
+        readonly MoveAppointment: {
+            readonly booking_id: string;
+            /**
+             * @description Nothing means whoever it is with now.
+             * @default null
+             */
+            readonly instructor_id: string | null;
+            readonly starts_at: string;
+        };
+        /** @description The same for a client, at any time that the instructor and a room are free. */
+        readonly MoveAppointmentForClient: {
+            readonly booking_id: string;
+            /** @default null */
+            readonly instructor_id: string | null;
+            readonly starts_at: string;
+            readonly studio_id: string;
+        };
         /** @description Another time for a post that waits for approval or for its time. The approval stays. */
         readonly MovePost: {
             readonly post_id: string;
@@ -5048,6 +5436,8 @@ export interface components {
         readonly Networks: {
             readonly items: readonly components["schemas"]["NetworkInfo"][];
         };
+        /** @description What one person does with someone they have never had before. */
+        readonly NewClients: ("at_once" | "ask_first") | "closed";
         readonly NoteGoalReached: {
             readonly goal: components["schemas"]["ExperimentGoal"];
             readonly visitor: string;
@@ -5083,11 +5473,20 @@ export interface components {
             readonly tax_rate_millionths: number;
             readonly terms: components["schemas"]["ProductTerms"];
         };
+        readonly OfficeOption: {
+            readonly appointment_option_id: string;
+            readonly option: components["schemas"]["OptionPlan"];
+        };
+        readonly OfficeOptions: {
+            readonly items: readonly components["schemas"]["OfficeOption"][];
+        };
         readonly OfficeSchedule: {
             readonly items: readonly components["schemas"]["OfficeSession"][];
             readonly time_zone: string;
         };
         readonly OfficeSession: {
+            /** @description Set for a private session. It is moved with `move_appointment_for_client`. */
+            readonly appointment_option_id?: string | null;
             /**
              * Format: uint32
              * @description How many have a place, in the room and online.
@@ -5110,6 +5509,27 @@ export interface components {
             readonly waiting: number;
             readonly when: components["schemas"]["When"];
         };
+        /** @description When hours count. */
+        readonly OnDays: {
+            /** @constant */
+            readonly type: "every";
+            readonly weekday: components["schemas"]["Day"];
+        } | {
+            /** @description Such as `2027-01-05`. */
+            readonly day: string;
+            /** @constant */
+            readonly type: "only";
+        };
+        /** @description Hours in which someone can be booked, on the studio's clock. */
+        readonly OpenHours: {
+            /** @description Such as `09:30`. */
+            readonly from: string;
+            readonly on: components["schemas"]["OnDays"];
+            /** @description False takes these hours out of the usual ones, only for a single day. */
+            readonly open: boolean;
+            /** @description `00:00` is the end of the day. */
+            readonly until: string;
+        };
         /** @description Shows a draft to everyone. */
         readonly OpenSession: {
             readonly session_id: string;
@@ -5118,6 +5538,78 @@ export interface components {
         /** @description Shows a studio to everyone. */
         readonly OpenStudio: {
             readonly studio_id: string;
+        };
+        readonly OptionCopy: {
+            /** @description Such as "60 minutes". */
+            readonly name: string;
+            /**
+             * @description One or two sentences for a list.
+             * @default
+             */
+            readonly summary: string;
+        };
+        readonly OptionInstructor: {
+            readonly instructor_id: string;
+            /** @description What it costs with them, where that differs. */
+            readonly own_price?: number | null;
+        };
+        /** @description One way to have a private service, such as "60 minutes, alone, at the studio". */
+        readonly OptionPlan: {
+            /**
+             * Format: uint16
+             * @default 0
+             */
+            readonly after_minutes: number;
+            /**
+             * Format: uint16
+             * @description Minutes to set up. They block the calendar, and clients do not see them.
+             * @default 0
+             */
+            readonly before_minutes: number;
+            /** @description By language. It must have the company's own. */
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["OptionCopy"];
+            };
+            readonly held_at: components["schemas"]["HeldAt"];
+            /** Format: uint32 */
+            readonly minutes: number;
+            readonly paid: components["schemas"]["PaidWhen"];
+            /**
+             * Format: uint16
+             * @description How many the client can bring, and the client too.
+             */
+            readonly people_max: number;
+            /**
+             * Format: uint32
+             * @description The lowest is shown first.
+             * @default 0
+             */
+            readonly position: number;
+            /** @description A single visit. Its price is what the session costs. */
+            readonly product_id: string;
+            /**
+             * @description Any one of these is used. None means that no room is needed.
+             * @default []
+             */
+            readonly room_ids: readonly string[];
+            /** @description A service of the kind `appointment`. */
+            readonly service_id: string;
+            readonly staff: readonly components["schemas"]["OptionStaff"][];
+            /**
+             * Format: uint16
+             * @description Visits it takes from a pass, however many people come.
+             */
+            readonly uses: number;
+            readonly way: components["schemas"]["Way"];
+        };
+        /** @description Someone who gives the session. */
+        readonly OptionStaff: {
+            /**
+             * @description What it costs with them. Nothing means the same as with everyone else.
+             * @default null
+             */
+            readonly own_product_id: string | null;
+            readonly person_id: string;
         };
         /** @description Says which level is above which. */
         readonly OrderClientLevels: {
@@ -5147,6 +5639,8 @@ export interface components {
             readonly family_name: string;
             readonly given_name: string;
         };
+        /** @description When it is paid. */
+        readonly PaidWhen: "at_booking" | "after";
         readonly Param: number | string;
         readonly PassChoice: {
             readonly pass: components["schemas"]["PassInfo"];
@@ -5535,7 +6029,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "booked_elsewhere" | "not_live" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "booked_elsewhere" | "not_live" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -5981,6 +6475,12 @@ export interface components {
             readonly items: readonly components["schemas"]["SessionInfo"][];
         };
         readonly SessionState: ("open" | "cancelled" | "finished") | "draft";
+        /** @description Replaces all hours of one person in one studio. */
+        readonly SetBookableHours: {
+            readonly hours: readonly components["schemas"]["OpenHours"][];
+            readonly person_id: string;
+            readonly studio_id: string;
+        };
         /** @description Replaces all of them. */
         readonly SetBookingRules: {
             readonly rules: components["schemas"]["RuleSet"];
@@ -6055,6 +6555,12 @@ export interface components {
             readonly client_id: string;
             readonly provider: components["schemas"]["Provider"];
             readonly secret: components["schemas"]["ServiceSecret"];
+        };
+        /** @description Replaces how one person wants to be booked. It counts in every studio. */
+        readonly SetTimeRules: {
+            readonly person_id: string;
+            readonly rules: components["schemas"]["TimeRules"];
+            readonly studio_id: string;
         };
         /** @description Everything a new instance needs to know. All of it can be changed later. */
         readonly SetUp: {
@@ -6262,6 +6768,35 @@ export interface components {
             /** Format: uint32 */
             readonly most: number;
         };
+        /** @description How one person wants to be booked. */
+        readonly TimeRules: {
+            /**
+             * Format: uint16
+             * @description How far ahead it can be booked.
+             */
+            readonly days_ahead: number;
+            /**
+             * Format: uint16
+             * @description Free time between any two things.
+             */
+            readonly gap_minutes: number;
+            /**
+             * Format: uint16
+             * @description Private sessions on one day. Nothing means as many as fit.
+             */
+            readonly most_a_day?: number | null;
+            readonly new_clients: components["schemas"]["NewClients"];
+            /**
+             * Format: uint32
+             * @description How long before the start it can still be booked.
+             */
+            readonly notice_minutes: number;
+            /**
+             * Format: uint16
+             * @description 5, 10, 15, 20, 30 or 60.
+             */
+            readonly start_every_minutes: number;
+        };
         readonly TitleRule: "none" | {
             readonly optional: components["schemas"]["TextLimit"];
         } | {
@@ -6376,9 +6911,13 @@ export interface components {
             readonly version_id: string;
         };
         readonly Visit: {
+            /** @description Set for a private session. */
+            readonly appointment_option_id?: string | null;
             readonly attendance: components["schemas"]["Attendance"];
             readonly booking_id: string;
             readonly cancel_until: string;
+            /** @description Who it is with, if the company shows them. */
+            readonly instructor_id?: string | null;
             readonly kept_until?: string | null;
             readonly payment: components["schemas"]["Payment"];
             readonly service_id: string;
@@ -6392,6 +6931,8 @@ export interface components {
             readonly when: components["schemas"]["When"];
         };
         readonly WaitlistRule: "off" | "book_them" | "ask_them";
+        /** @description How a client gets a time. */
+        readonly Way: "at_once" | "ask_first" | "staff_only";
         readonly When: {
             readonly day: string;
             readonly ends_at: string;
@@ -6791,6 +7332,589 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly book_appointment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "instructor_id": null,
+                 *       "pass_id": null,
+                 *       "person_id": null,
+                 *       "starts_at": "2027-01-05T15:00:00Z",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BookAppointment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["BookingMade"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly book_appointment_for_client: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "instructor_id": "per_00000000010000000000000000",
+                 *       "pass_id": null,
+                 *       "pays_at_desk": false,
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "starts_at": "2027-01-05T15:00:00Z",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BookAppointmentForClient"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["BookingMade"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_bookable_hours: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["BookableHours"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_bookable_hours: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "hours": [
+                 *         {
+                 *           "from": "09:00",
+                 *           "on": {
+                 *             "type": "every",
+                 *             "weekday": "tuesday"
+                 *           },
+                 *           "open": true,
+                 *           "until": "17:00"
+                 *         }
+                 *       ],
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetBookableHours"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly move_appointment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "booking_id": "bkg_00000000010000000000000000",
+                 *       "instructor_id": null,
+                 *       "starts_at": "2027-01-05T15:00:00Z"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MoveAppointment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly move_appointment_for_client: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "booking_id": "bkg_00000000010000000000000000",
+                 *       "instructor_id": null,
+                 *       "starts_at": "2027-01-05T15:00:00Z",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MoveAppointmentForClient"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_appointment_options: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AppointmentOptions"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_appointment_option: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "appointment_option_id": "opt_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveAppointmentOption"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_appointment_option: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "option": {
+                 *         "after_minutes": 15,
+                 *         "before_minutes": 0,
+                 *         "copy": {
+                 *           "en": {
+                 *             "name": "60 minutes",
+                 *             "summary": "One hour, just for you."
+                 *           }
+                 *         },
+                 *         "held_at": "studio",
+                 *         "minutes": 60,
+                 *         "paid": "at_booking",
+                 *         "people_max": 1,
+                 *         "position": 1,
+                 *         "product_id": "prd_00000000010000000000000000",
+                 *         "room_ids": [],
+                 *         "service_id": "svc_00000000010000000000000000",
+                 *         "staff": [
+                 *           {
+                 *             "own_product_id": null,
+                 *             "person_id": "per_00000000010000000000000000"
+                 *           }
+                 *         ],
+                 *         "uses": 1,
+                 *         "way": "at_once"
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeAppointmentOption"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_appointment_option: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "option": {
+                 *         "after_minutes": 15,
+                 *         "before_minutes": 0,
+                 *         "copy": {
+                 *           "en": {
+                 *             "name": "60 minutes",
+                 *             "summary": "One hour, just for you."
+                 *           }
+                 *         },
+                 *         "held_at": "studio",
+                 *         "minutes": 60,
+                 *         "paid": "at_booking",
+                 *         "people_max": 1,
+                 *         "position": 1,
+                 *         "product_id": "prd_00000000010000000000000000",
+                 *         "room_ids": [],
+                 *         "service_id": "svc_00000000010000000000000000",
+                 *         "staff": [
+                 *           {
+                 *             "own_product_id": null,
+                 *             "person_id": "per_00000000010000000000000000"
+                 *           }
+                 *         ],
+                 *         "uses": 1,
+                 *         "way": "at_once"
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateAppointmentOption"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AppointmentOptionCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_office_options: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["OfficeOptions"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_time_rules: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "rules": {
+                 *         "days_ahead": 60,
+                 *         "gap_minutes": 0,
+                 *         "most_a_day": null,
+                 *         "new_clients": "at_once",
+                 *         "notice_minutes": 720,
+                 *         "start_every_minutes": 30
+                 *       },
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetTimeRules"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_free_times: {
+        readonly parameters: {
+            readonly query: {
+                readonly appointment_option_id: string;
+                readonly from: string;
+                readonly instructor_id?: string | null;
+                readonly person_id?: string | null;
+                readonly studio_id: string;
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FreeTimes"];
                 };
             };
             /** @description A problem */

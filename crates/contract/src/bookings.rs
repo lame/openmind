@@ -8,7 +8,9 @@ use openmind_core::booking::policy::{
     BookingPolicy, LateRule, MissedRule, WaitlistRule, WithoutPass,
 };
 use openmind_core::booking::{Attendance, BookingState};
-use openmind_core::id::{Booking, Id, Merchant, Pass, Person, Service, Session, Studio};
+use openmind_core::id::{
+    AppointmentOption, Booking, Id, Merchant, Pass, Person, Service, Session, Studio,
+};
 use openmind_core::pass::{PassProblem, PassState};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -156,6 +158,10 @@ pub struct Visit {
     pub session_id: Id<Session>,
     pub service_id: Id<Service>,
     pub studio_id: Id<Studio>,
+    /// Set for a private session.
+    pub appointment_option_id: Option<Id<AppointmentOption>>,
+    /// Who it is with, if the company shows them.
+    pub instructor_id: Option<Id<Person>>,
     pub when: When,
     /// The studio's clock, which `when` is of.
     pub time_zone: String,

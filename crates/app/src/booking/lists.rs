@@ -1,6 +1,6 @@
 //! Who comes to a session, and what a person has booked.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use openmind_contract::bookings::{
     Bookings, GetRoster, ListClientBookings, ListMyBookings, Payment, Roster, RosterLine, Visit,
@@ -17,6 +17,7 @@ use openmind_ports::repos::places::{StudioRow, StudioRules};
 use super::{Place, is_over, leads_it, sees_who_comes};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
+use crate::instructors::shown_instructors;
 use crate::plan::when;
 
 const MOST_COMING: u32 = 200;
@@ -89,26 +90,34 @@ impl Query for GetRoster {
     }
 }
 
-type Studios = BTreeMap<Id<Studio>, (StudioRow, StudioRules)>;
+/// What a visit is told with.
+struct Known {
+    studios: BTreeMap<Id<Studio>, (StudioRow, StudioRules)>,
+    shown: BTreeSet<Id<Person>>,
+}
 
-fn studios(repos: &dyn Repos) -> Result<Studios, Stop> {
-    let mut all = Studios::new();
+fn known(repos: &dyn Repos) -> Result<Known, Stop> {
+    let mut studios = BTreeMap::new();
     for studio in repos.places().studios()? {
         let rules = repos.places().rules(&studio.id)?;
         let rules = rules.ok_or(ProblemCode::NotFound)?;
-        all.insert(studio.id.clone(), (studio, rules));
+        studios.insert(studio.id.clone(), (studio, rules));
     }
-    Ok(all)
+    let shown = shown_instructors(repos)?;
+    Ok(Known { studios, shown })
 }
 
-fn visit(row: VisitRow, studios: &Studios) -> Option<Visit> {
-    let (studio, rules) = studios.get(&row.session.studio)?;
+fn visit(row: VisitRow, known: &Known) -> Option<Visit> {
+    let instructor = row.session.staging.instructor;
+    let (studio, rules) = known.studios.get(&row.session.studio)?;
     Some(Visit {
         payment: payment(&row.booking, row.payment),
         booking_id: row.booking.id,
         session_id: row.session.id,
         service_id: row.session.service,
         studio_id: row.session.studio,
+        appointment_option_id: row.session.private.map(|private| private.option),
+        instructor_id: instructor.filter(|person| known.shown.contains(person)),
         when: when(&row.session.slot),
         time_zone: studio.time_zone.name().to_owned(),
         attendance: row.booking.mode,
@@ -120,13 +129,11 @@ fn visit(row: VisitRow, studios: &Studios) -> Option<Visit> {
 }
 
 fn bookings_of(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Bookings, Stop> {
-    let studios = studios(repos)?;
+    let known = known(repos)?;
     let told = |rows: Vec<VisitRow>| {
         let rows = rows.into_iter();
         let still_counts = rows.filter(|row| !is_over(&row.booking, ask.now));
-        still_counts
-            .filter_map(|row| visit(row, &studios))
-            .collect()
+        still_counts.filter_map(|row| visit(row, &known)).collect()
     };
     Ok(Bookings {
         coming: told(repos.bookings().coming(person, ask.now, MOST_COMING)?),

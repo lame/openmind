@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::instructors::InstructorCopy;
-use openmind_core::id::{Id, Person, Room, Series, Service, Session, Studio};
+use openmind_core::appointment::Around;
+use openmind_core::busy::Interval;
+use openmind_core::id::{AppointmentOption, Id, Person, Room, Series, Service, Session, Studio};
 use openmind_core::schedule::{Changed, Rule, SessionState, Slot};
 use openmind_core::slug::Slug;
 
@@ -51,10 +53,27 @@ pub struct SessionRow {
     pub in_series: Option<InSeries>,
     pub slot: Slot,
     pub staging: Staging,
+    /// `None` for what is planned for everyone.
+    pub private: Option<Private>,
     pub state: SessionState,
     pub changed: Changed,
     pub cancelled_reason: Option<String>,
     pub version: u32,
+}
+
+impl SessionRow {
+    /// All that it takes of a room and an instructor, with setting up and clearing away.
+    pub fn needed(&self) -> Interval {
+        let around = self.private.as_ref().map(|private| private.around);
+        around.unwrap_or_default().taken(&self.slot)
+    }
+}
+
+/// What someone booked for themselves. No public list ever shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Private {
+    pub option: Id<AppointmentOption>,
+    pub around: Around,
 }
 
 /// Something that only one thing can have at a time.
@@ -122,11 +141,11 @@ pub trait ScheduleRepo {
     /// The sessions that are over. How many there were.
     fn finish(&self, now: Timestamp, most: u32) -> Result<u64, DbFault>;
 
-    /// What has it at any time of the slot, other than `own`.
+    /// What has it at any time of `needed`, other than `own`.
     fn holder(
         &self,
         resource: Resource<'_>,
-        slot: &Slot,
+        needed: Interval,
         own: &Id<Session>,
     ) -> Result<Option<String>, DbFault>;
     fn is_used(&self, by: UsedBy<'_>, now: Timestamp) -> Result<bool, DbFault>;

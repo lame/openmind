@@ -1,0 +1,301 @@
+//! Private sessions: what can be booked, when, and with whom.
+
+use std::collections::BTreeMap;
+use std::num::NonZeroU16;
+
+use jiff::Timestamp;
+use openmind_core::appointment::{HeldAt, PaidWhen, TimeRules, Way};
+use openmind_core::id::{
+    AppointmentOption, Booking, Id, Pass, Person, Product, Room, Service, Studio,
+};
+use openmind_core::money::Cents;
+use openmind_core::schedule::Day;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::schedule::When;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OptionCopy {
+    /// Such as "60 minutes".
+    #[schemars(length(min = 1, max = 80))]
+    pub name: String,
+    /// One or two sentences for a list.
+    #[serde(default)]
+    #[schemars(length(max = 300))]
+    pub summary: String,
+}
+
+/// Someone who gives the session.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OptionStaff {
+    pub person_id: Id<Person>,
+    /// What it costs with them. Nothing means the same as with everyone else.
+    #[serde(default)]
+    pub own_product_id: Option<Id<Product>>,
+}
+
+/// One way to have a private service, such as "60 minutes, alone, at the studio".
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OptionPlan {
+    /// A service of the kind `appointment`.
+    pub service_id: Id<Service>,
+    /// A single visit. Its price is what the session costs.
+    pub product_id: Id<Product>,
+    /// By language. It must have the company's own.
+    pub copy: BTreeMap<String, OptionCopy>,
+    #[schemars(range(min = 5, max = 1440))]
+    pub minutes: u32,
+    /// How many the client can bring, and the client too.
+    #[schemars(range(min = 1, max = 50))]
+    pub people_max: u16,
+    pub held_at: HeldAt,
+    /// Minutes to set up. They block the calendar, and clients do not see them.
+    #[serde(default)]
+    #[schemars(range(max = 240))]
+    pub before_minutes: u16,
+    #[serde(default)]
+    #[schemars(range(max = 240))]
+    pub after_minutes: u16,
+    pub way: Way,
+    pub paid: PaidWhen,
+    /// Visits it takes from a pass, however many people come.
+    pub uses: NonZeroU16,
+    /// The lowest is shown first.
+    #[serde(default)]
+    pub position: u32,
+    /// Any one of these is used. None means that no room is needed.
+    #[serde(default)]
+    #[schemars(length(max = 50))]
+    pub room_ids: Vec<Id<Room>>,
+    #[schemars(length(min = 1, max = 100))]
+    pub staff: Vec<OptionStaff>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateAppointmentOption {
+    pub option: OptionPlan,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AppointmentOptionCreated {
+    pub appointment_option_id: Id<AppointmentOption>,
+}
+
+/// Replaces all of it. What is booked stays as it was booked.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeAppointmentOption {
+    pub appointment_option_id: Id<AppointmentOption>,
+    pub option: OptionPlan,
+}
+
+/// It can no longer be booked. What is booked stays.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ArchiveAppointmentOption {
+    pub appointment_option_id: Id<AppointmentOption>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OfficeOptions {
+    pub items: Vec<OfficeOption>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OfficeOption {
+    pub appointment_option_id: Id<AppointmentOption>,
+    pub option: OptionPlan,
+}
+
+/// What clients can book or ask for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AppointmentOptions {
+    pub items: Vec<AppointmentOptionInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AppointmentOptionInfo {
+    pub appointment_option_id: Id<AppointmentOption>,
+    pub service_id: Id<Service>,
+    pub copy: BTreeMap<String, OptionCopy>,
+    pub minutes: u32,
+    pub people_max: u16,
+    pub held_at: HeldAt,
+    pub way: Way,
+    pub paid: PaidWhen,
+    /// Visits it takes from a pass.
+    pub uses: NonZeroU16,
+    /// Three letters, such as `USD`.
+    pub currency: String,
+    /// What everyone pays now for the whole session.
+    pub price: Option<Cents>,
+    /// Those that the company shows.
+    pub instructors: Vec<OptionInstructor>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OptionInstructor {
+    pub instructor_id: Id<Person>,
+    /// What it costs with them, where that differs.
+    pub own_price: Option<Cents>,
+}
+
+/// When hours count.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum OnDays {
+    Every {
+        weekday: Day,
+    },
+    Only {
+        /// Such as `2027-01-05`.
+        day: String,
+    },
+}
+
+/// Hours in which someone can be booked, on the studio's clock.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenHours {
+    pub on: OnDays,
+    /// Such as `09:30`.
+    pub from: String,
+    /// `00:00` is the end of the day.
+    pub until: String,
+    /// False takes these hours out of the usual ones, only for a single day.
+    pub open: bool,
+}
+
+/// When one person can be booked in a studio, and how they want it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetBookableHours {
+    pub studio_id: Id<Studio>,
+    pub person_id: Id<Person>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BookableHours {
+    pub hours: Vec<OpenHours>,
+    pub rules: TimeRules,
+}
+
+/// Replaces all hours of one person in one studio.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetBookableHours {
+    pub studio_id: Id<Studio>,
+    pub person_id: Id<Person>,
+    #[schemars(length(max = 500))]
+    pub hours: Vec<OpenHours>,
+}
+
+/// Replaces how one person wants to be booked. It counts in every studio.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetTimeRules {
+    pub studio_id: Id<Studio>,
+    pub person_id: Id<Person>,
+    pub rules: TimeRules,
+}
+
+/// The times that are free for a private session.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListFreeTimes {
+    pub studio_id: Id<Studio>,
+    pub appointment_option_id: Id<AppointmentOption>,
+    /// Such as `2027-01-04`.
+    pub from: String,
+    /// Included. At most 31 days in all.
+    pub to: String,
+    /// Only with them.
+    #[serde(default)]
+    pub instructor_id: Option<Id<Person>>,
+    /// Someone the caller looks after.
+    #[serde(default)]
+    pub person_id: Option<Id<Person>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FreeTimes {
+    /// The studio's clock, which every `when` is of.
+    pub time_zone: String,
+    pub items: Vec<FreeTimeInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FreeTimeInfo {
+    pub when: When,
+    /// Who it would be with, if the company shows them.
+    pub instructor_id: Option<Id<Person>>,
+    /// `ask_first` when this time can only be asked for.
+    pub way: Way,
+}
+
+/// Books a free time. The session and its place are made together, or not at all.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BookAppointment {
+    pub studio_id: Id<Studio>,
+    pub appointment_option_id: Id<AppointmentOption>,
+    #[schemars(with = "String")]
+    pub starts_at: Timestamp,
+    /// Nothing means anyone who is free.
+    #[serde(default)]
+    pub instructor_id: Option<Id<Person>>,
+    /// Someone the caller looks after. Without it, the caller.
+    #[serde(default)]
+    pub person_id: Option<Id<Person>>,
+    /// Without it, the best one.
+    #[serde(default)]
+    pub pass_id: Option<Id<Pass>>,
+}
+
+/// The same for a client, at any time that the instructor and a room are free.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BookAppointmentForClient {
+    pub studio_id: Id<Studio>,
+    pub appointment_option_id: Id<AppointmentOption>,
+    #[schemars(with = "String")]
+    pub starts_at: Timestamp,
+    pub instructor_id: Id<Person>,
+    pub person_id: Id<Person>,
+    /// Without it, the best one. Without any pass, they pay at the session.
+    #[serde(default)]
+    pub pass_id: Option<Id<Pass>>,
+    /// Leave their passes alone.
+    #[serde(default)]
+    pub pays_at_desk: bool,
+}
+
+/// Moves a private session of the caller, or of someone they look after, to another free time.
+/// What was paid stays with it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MoveAppointment {
+    pub booking_id: Id<Booking>,
+    #[schemars(with = "String")]
+    pub starts_at: Timestamp,
+    /// Nothing means whoever it is with now.
+    #[serde(default)]
+    pub instructor_id: Option<Id<Person>>,
+}
+
+/// The same for a client, at any time that the instructor and a room are free.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MoveAppointmentForClient {
+    pub studio_id: Id<Studio>,
+    pub booking_id: Id<Booking>,
+    #[schemars(with = "String")]
+    pub starts_at: Timestamp,
+    #[serde(default)]
+    pub instructor_id: Option<Id<Person>>,
+}

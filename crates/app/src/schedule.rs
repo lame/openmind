@@ -26,13 +26,13 @@ use crate::plan::{setting, told, when};
 const MOST_DAYS: i32 = 62;
 
 /// The first and the last day that were asked for.
-fn days(from: &str, to: &str) -> Result<(Date, Date), Refusal> {
+pub fn days(from: &str, to: &str, most: i32) -> Result<(Date, Date), Refusal> {
     let mut form = Form::default();
     let from: Result<Date, _> = form.read("from", from);
     let to: Result<Date, _> = form.read("to", to);
     if let (Ok(from), Ok(to)) = (&from, &to) {
         let long = to.since(*from).map(|span| span.get_days());
-        form.check("to", long.is_ok_and(|days| (0..MOST_DAYS).contains(&days)));
+        form.check("to", long.is_ok_and(|days| (0..most).contains(&days)));
     }
     form.finish()?;
     Ok((from?, to?))
@@ -120,7 +120,7 @@ impl Query for GetSchedule {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Schedule, Stop> {
-        let (from, to) = days(&self.from, &self.to)?;
+        let (from, to) = days(&self.from, &self.to, MOST_DAYS)?;
         let studio = setting(&self.studio_id, repos, ask)?.studio;
         if studio.state != StudioState::Open {
             return Err(ProblemCode::NotFound.into());
@@ -158,6 +158,7 @@ fn office(row: SessionRow, filled: Filled) -> OfficeSession {
         cancelled_reason: row.cancelled_reason,
         booked: filled.taken.in_person.saturating_add(filled.taken.online),
         waiting: filled.waiting,
+        appointment_option_id: row.private.map(|private| private.option),
         series_id: row.in_series.map(|place| place.series),
         changed: row.changed != Changed::default(),
         version: row.version,
@@ -191,7 +192,7 @@ impl Query for GetOfficeSchedule {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OfficeSchedule, Stop> {
-        let (from, to) = days(&self.from, &self.to)?;
+        let (from, to) = days(&self.from, &self.to, MOST_DAYS)?;
         let studio = setting(&self.studio_id, repos, ask)?.studio;
         let rows = repos.schedule().sessions(&studio.id, from, to)?.into_iter();
         let filled = repos

@@ -1,6 +1,6 @@
 //! Who teaches, as clients see them, and who can be put in front of a class.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use openmind_contract::instructors::{
     InstructorCopy, InstructorInfo, Instructors, ListStaff, SetInstructor, Staff, StaffLine,
@@ -8,8 +8,9 @@ use openmind_contract::instructors::{
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::id::Id;
+use openmind_core::id::{Id, Person};
 use openmind_core::slug::Slug;
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::schedule::{Profile, StaffName};
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -54,6 +55,15 @@ impl Query for ListInstructors {
             items: shown.collect(),
         })
     }
+}
+
+/// Those whom clients may know of.
+pub fn shown_instructors(repos: &dyn Repos) -> Result<BTreeSet<Id<Person>>, DbFault> {
+    let rows = repos.schedule().profiles()?.into_iter();
+    Ok(rows
+        .filter(|row| row.published)
+        .map(|row| row.person)
+        .collect())
 }
 
 fn line(one: StaffName, profiles: &[Profile]) -> StaffLine {

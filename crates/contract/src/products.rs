@@ -63,6 +63,7 @@ pub struct ProductCopy {
 }
 
 /// Sessions it can be used for. What is left out means any, and all that is named must fit.
+/// A private session is covered only by a line that names its service, a tag of it, or its option.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CoverageLine {

@@ -22,6 +22,12 @@ people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner 
 sign-in: usual
 agents: with ReadStudio
   list_places
+  list_office_options
+
+people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
+sign-in: usual
+agents: proposes with BookForPeople
+  move_appointment_for_client *
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
@@ -41,6 +47,7 @@ agents: with ReadStudio
   list_staff
   get_office_schedule
   list_series
+  get_bookable_hours
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
@@ -85,6 +92,7 @@ agents: proposes with BookForPeople
   cancel_for_client *
   forgive_booking *
   use_pass *
+  book_appointment_for_client *
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -165,6 +173,8 @@ agents: proposes with EditSchedule
   create_series
   change_series *
   end_series *
+  set_bookable_hours
+  set_time_rules
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
@@ -185,6 +195,9 @@ agents: proposes with EditOffer
   set_price *
   end_price *
   set_instructor
+  create_appointment_option
+  change_appointment_option *
+  archive_appointment_option *
 
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -282,6 +295,8 @@ agents: with ReadPublic
   list_instructors
   get_schedule
   get_booking_rules
+  list_appointment_options
+  list_free_times *
 
 people: anyone signed in
 sign-in: again
@@ -320,6 +335,8 @@ sign-in: usual
 agents: with BookForMe
   book_session *
   cancel_booking *
+  book_appointment *
+  move_appointment *
 
 people: anyone signed in
 sign-in: usual

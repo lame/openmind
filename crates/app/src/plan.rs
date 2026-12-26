@@ -113,7 +113,11 @@ fn check_places(form: &mut Form, plan: &Plan, delivery: Delivery) {
 }
 
 /// How many fit in a room of the studio. `None` if it has no such room.
-fn room_for(id: &Id<Room>, studio: &Id<Studio>, repos: &dyn Repos) -> Result<Option<u32>, DbFault> {
+pub fn room_for(
+    id: &Id<Room>,
+    studio: &Id<Studio>,
+    repos: &dyn Repos,
+) -> Result<Option<u32>, DbFault> {
     let mut rooms = repos.places().rooms()?.into_iter();
     let Some(room) = rooms.find(|room| room.id == *id) else {
         return Ok(None);
@@ -145,7 +149,7 @@ pub fn check_free(session: &SessionRow, repos: &dyn Repos) -> Result<(), Stop> {
     for (resource, code) in [room, person].into_iter().flatten() {
         let holder = repos
             .schedule()
-            .holder(resource, &session.slot, &session.id)?;
+            .holder(resource, session.needed(), &session.id)?;
         if holder.is_some() {
             return Err(on_day(code, session.slot.day).into());
         }

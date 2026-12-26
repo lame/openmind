@@ -8,9 +8,10 @@ use openmind_core::access::Actor;
 use openmind_core::booking::BookingState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    ApiGrant, AuthSession, Booking, ChangeSet, Channel, ClientLevel, Company as CompanyKind,
-    CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Pass, Person,
-    PersonLevel, Product, RoleGrant, Series, Service, Session, SocialPost, Studio, Tag,
+    ApiGrant, AppointmentOption, AuthSession, Booking, ChangeSet, Channel, ClientLevel,
+    Company as CompanyKind, CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant,
+    Pass, Person, PersonLevel, Product, RoleGrant, Series, Service, Session, SocialPost, Studio,
+    Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -27,6 +28,7 @@ use openmind_core::outside::Provider;
 use crate::effects::{EffectRepo, Notice};
 
 pub mod agents;
+pub mod appointments;
 pub mod backups;
 pub mod bookings;
 pub mod books;
@@ -50,6 +52,7 @@ pub mod tags;
 pub mod team;
 
 use agents::AgentRepo;
+use appointments::AppointmentRepo;
 use backups::BackupRepo;
 use bookings::BookingRepo;
 use books::BookRepo;
@@ -96,6 +99,7 @@ pub trait Repos {
     fn agents(&self) -> &dyn AgentRepo;
     fn backups(&self) -> &dyn BackupRepo;
     fn change_sets(&self) -> &dyn ChangeSetRepo;
+    fn appointments(&self) -> &dyn AppointmentRepo;
     fn bookings(&self) -> &dyn BookingRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
@@ -306,6 +310,13 @@ pub enum DomainEvent {
         pass: Id<Pass>,
         until: Date,
     },
+    AppointmentOptionChanged {
+        option: Id<AppointmentOption>,
+    },
+    /// Their hours, or how they want to be booked.
+    BookableTimesChanged {
+        person: Id<Person>,
+    },
     /// What it is, or what it costs.
     ProductChanged {
         product: Id<Product>,
@@ -391,6 +402,7 @@ impl DomainEvent {
         subjects!(self, {
             custom_role role: CustomRoleSaved | CustomRoleArchived;
             studio studio: StudioChanged | StudioOpened | StudioClosed;
+            appointment_option option: AppointmentOptionChanged;
             product product: ProductChanged;
             merchant merchant: BooksClosed | TaxRatesChanged | WentLive;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
@@ -408,7 +420,7 @@ impl DomainEvent {
             post post: PostChanged;
             person person: PersonJoined | PersonChanged | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ContactsChanged | GuardiansChanged
-                | InstructorChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
+                | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved)

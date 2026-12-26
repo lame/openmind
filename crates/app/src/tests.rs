@@ -39,6 +39,7 @@ mod passkeys;
 mod people;
 mod permissions;
 mod places;
+mod private;
 mod products;
 mod roles;
 mod schedule;
@@ -443,6 +444,17 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("use_pass", ProblemCode::NotFound),
     ("get_booking_rules", ProblemCode::NotFound),
     ("set_booking_rules", ProblemCode::NotFound),
+    ("list_free_times", ProblemCode::NotFound),
+    ("book_appointment", ProblemCode::NotFound),
+    ("move_appointment", ProblemCode::NotFound),
+    ("book_appointment_for_client", ProblemCode::NotFound),
+    ("move_appointment_for_client", ProblemCode::NotFound),
+    ("create_appointment_option", ProblemCode::WrongFields),
+    ("change_appointment_option", ProblemCode::NotFound),
+    ("archive_appointment_option", ProblemCode::NotFound),
+    ("get_bookable_hours", ProblemCode::NotFound),
+    ("set_bookable_hours", ProblemCode::NotFound),
+    ("set_time_rules", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),
