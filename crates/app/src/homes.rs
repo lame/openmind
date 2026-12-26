@@ -37,12 +37,13 @@ const MOST_PLACES: usize = 10;
 const STAYS_VISIBLE: SignedDuration = SignedDuration::from_hours(24);
 
 /// Where this option is held for this person: at one of their places if it is held at home, and at
-/// none if it is not.
+/// none if it is not. Which place is said
+/// on our own pages only, never on a website.
 pub fn home(
     option: &OptionRow,
     asked: Option<&Id<ClientPlace>>,
     person: &Id<Person>,
-    repos: &dyn Repos,
+    (repos, ask): (&dyn Repos, &Ask<'_>),
 ) -> Result<Option<HomeRow>, Stop> {
     let wrong = || Stop::from(Refusal::wrong("client_place_id"));
     if option.held_at != HeldAt::Client {
@@ -51,6 +52,9 @@ pub fn home(
         } else {
             Err(wrong())
         };
+    }
+    if ask.is_from_elsewhere() {
+        return Err(ask.on_our_pages("/book"));
     }
     let home = asked.map(|id| repos.homes().home(id)).transpose()?;
     let home = home.flatten().filter(|home| home.person == *person);

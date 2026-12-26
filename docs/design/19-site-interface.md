@@ -47,14 +47,14 @@ Yes, and it does so **before** the card is asked for. After that, neither the si
 
 So the box needs no cookie and no session, and the site can't claim a payment that did not happen, nor lose one that did. The checkout of today works on the same rules, but makes the payment in step 2. For a site it is made in step 4, for the reason in section 5.
 
-## Signing in *new*
+## Signing in
 
-All of them are `POST` under `/api/v1/sites/session/`, only from a listed origin.
+All of them are under `/api/v1/sites/session/`, only from a listed origin. `who` is a `GET`, the others are `POST`.
 
 | Call | Sends | Answers |
 |---|---|---|
 | `start` | `email`, `language` | `challenge_id`, `minutes`. The same for every address |
-| `finish` | `challenge_id`, `code`; or `grant_code`, `verifier` after the hosted page | See below |
+| `finish` | `type: "code"` with `challenge_id` and `code`; or, after the hosted page, `type: "grant"` with `grant_code` and `verifier` | See below |
 | `renew` | Nothing. The browser adds the renewal cookie | A new token |
 | `who` | The token | Name, level, and how many forms wait to be signed. No roles, no address, nothing about second factors |
 | `end` | The token | Nothing. Ends the renewal too |
@@ -65,9 +65,10 @@ All of them are `POST` under `/api/v1/sites/session/`, only from a listed origin
 ```
 
 - `new_here` means that we have no name yet: ask for it and send `/me/update`.
-- `continue` comes for a person with a second factor, only after the right code. The site sends the browser there with a PKCE challenge, a `state` it made up and the address to come back to. The page asks for the second factor and for a press of a button, and comes back with `grant_code`. Whoever wants to use a password, a passkey or Google goes there directly.
+- `continue` comes for a person with a second factor, only after the right code. The site sends the browser there with a PKCE challenge, a `state` it made up and the address to come back to. In its address: `site_id`, `return_to`, `state`, `code_challenge`, `code_challenge_method=S256`. The page asks for the second factor and for a press of a button, and comes back with `grant_code` and the `state`. The code works once, for two minutes, at the origin of `return_to`; a wrong `verifier` ends it. Whoever wants to use a password, a passkey or Google goes there directly.
 - **The token** is signed by us and names the session, the site, the origin and its end. So two tabs can each have one. The session's own row is read at every call, so ending it works at once.
 - **The renewal cookie** is `__Host-openmind-site-<site>`, `HttpOnly`, `Secure`, `SameSite=Lax`. With `__Host-` no other address under the studio's domain can plant one, which would sign a visitor in to someone else's account. It counts only at `renew` and `end`, and only when `Origin` is the one the session was made for.
+- **The email names the website** where the code was asked for: "Type it only at www.example.com." A code asked for on one site opens nothing on another, nor on our own pages.
 - **Each renewal replaces the secret.** The one before works for one more minute, for a second tab: that gives a token and leaves the cookie alone. If an older one comes, the whole session ends. An answer lost on the way can end it too. Then the person signs in again, which is meant so.
 - Every call checks that the origin is still listed. Taking it off the list ends its sessions.
 - A new password, a first second factor and "sign out everywhere" end site sessions too. The account page lists them by site.
@@ -82,7 +83,7 @@ All of them are `POST` under `/api/v1/sites/session/`, only from a listed origin
 | Everything else a site may call | Listed | That origin, without credentials |
 | All other actions | None | No CORS header |
 
-Each has `Vary: Origin`, and the question before (`OPTIONS`) follows the same table. CORS only decides what a browser lets a page read. So apart from it, the server checks for every call with another `Origin` than its own: only a site session, a box ticket or no sign-in counts there. A full session, by cookie or as a token, does not. The one exception is the fixed origins of our phone apps.
+Each has `Vary: Origin`, and the question before (`OPTIONS`) follows the same table. CORS only decides what a browser lets a page read. So apart from it, the server checks for every call with another `Origin` than its own: only a site session, a box ticket or no sign-in counts there. A full session, by cookie or as a token, does not. The one exception will be the fixed origins of our phone apps, once they exist.
 
 ## What a site may call
 
@@ -345,7 +346,7 @@ Each is one pull request with its tests, in this order. Nothing is reachable fro
 
 1. **Marks.** *Built.* Correct the `CalledFrom` marks. The list "What a site may call" is checked in, and a test compares it with the registry.
 2. **Sites.** *Built, without its screen.* Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
-3. **Site sessions.** The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for this kind of session in the one place where permissions are checked. Then the bad script of R7. Besides the marks it has to refuse, at `/bookings/cancel`, `/appointments/…` and requests, what costs something or is at a client's home, and leave the saved card out of `/me/memberships`. An instance with two addresses has to know which one is its own.
+3. **Site sessions.** *Built, without the server key.* The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for every call from another page in the one place where permissions are checked. The bad script of R7 tries every action there is. Besides the marks, `/bookings/cancel`, `/appointments/…` and requests refuse what costs something or is at a client's home, and `/me/memberships` leaves the saved card out. Still open: an instance with two addresses takes the one it is called at for its own.
 4. **Kept places in the checkout.** `booking_id`, with the hold of section 2, and `site_data`.
 5. **The payment box,** with its ticket, saved cards by code, messages, policy and limits; `continue_outside`; the bad script tries to have a visitor pay into another account; the hosted page's links with `back`.
 6. **The try-out studio:** the kind `try_out`, made-up cards and mail, the local command. The local one needs the signed release of M5.

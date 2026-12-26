@@ -350,6 +350,7 @@ impl Command for PayMyBill {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
+        ask.check_may_pay_here()?;
         let caller = ask.person()?;
         let order = repos.orders().get(&self.order_id)?;
         let order = order.filter(|order| {

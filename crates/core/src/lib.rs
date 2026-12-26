@@ -47,6 +47,7 @@ pub mod service;
 pub mod sign_in;
 pub mod signed;
 pub mod site;
+pub mod site_session;
 pub mod slug;
 pub mod social;
 pub mod split;

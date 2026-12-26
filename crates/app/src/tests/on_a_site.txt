@@ -1,5 +1,11 @@
 /api/instance
 /api/v1/me/update
+/api/v1/sites/session/start
+/api/v1/sites/session/finish
+/api/v1/sites/session/renew
+/api/v1/sites/session/who
+/api/v1/sites/session/end
+/api/v1/public/sites/here
 /api/v1/studios
 /api/v1/services
 /api/v1/products

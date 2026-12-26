@@ -162,7 +162,7 @@ pub async fn take_part(
     bytes: Vec<u8>,
 ) -> Outcome {
     let taken = async {
-        allow(ask.actor, &PART_FACTS, &makes())?;
+        allow(ask, &PART_FACTS, &makes())?;
         let file = upload_id.parse().map_err(|_| ProblemCode::NotFound)?;
         let number = number.parse().map_err(|_| ProblemCode::NotFound)?;
         let length = u32::try_from(bytes.len()).map_err(|_| ProblemCode::TooLarge)?;
@@ -233,7 +233,7 @@ async fn finished(
     ask: &Ask<'_>,
     upload_id: &str,
 ) -> Result<MediaInfo, Stop> {
-    allow(ask.actor, &FINISH_FACTS, &makes())?;
+    allow(ask, &FINISH_FACTS, &makes())?;
     let file = upload_id.parse().map_err(|_| ProblemCode::NotFound)?;
     let (upload, done) = change(store, |repos| {
         if let Some(done) = repos.media().of_file(&file)? {

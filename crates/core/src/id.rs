@@ -97,6 +97,7 @@ kinds! {
     PaymentMethod = "pmt",
     Connection = "con",
     Site = "sit",
+    SiteSession = "sis",
 }
 
 /// Letters and digits without i, l, o and u, in the order of their ASCII codes. So ids sort by the

@@ -489,6 +489,39 @@ impl Private {
 }
 
 #[test]
+fn a_visit_at_home_is_booked_on_our_own_pages_only() {
+    let private = at_home();
+    let home = private.home_of(EVE);
+    let elsewhere = |outcome| assert_eq!(code(outcome), Some(ProblemCode::OnOurPagesOnly));
+    let office = &private.desk.classes.office;
+    let book = BookAppointment {
+        client_place_id: Some(home.clone()),
+        ..private.asks(NINE)
+    };
+    elsewhere(office.act_on_site(EVE, &book));
+    let asked: AppointmentRequested = read(private.asks_at(Some(&home)));
+    let ask = RequestAppointment {
+        appointment_option_id: private.option.clone(),
+        client_place_id: None,
+        ..RequestAppointment::example()
+    };
+    elsewhere(office.act_on_site(EVE, &ask));
+    assert!(private.offers(&asked).is_ok());
+    let accept = AcceptOffer {
+        request_id: asked.request_id,
+        version: 2,
+        pass_id: None,
+    };
+    elsewhere(office.act_on_site(EVE, &accept));
+    let made: BookingMade = read(private.desk.act(EVE, &accept));
+    let move_it = MoveAppointment {
+        booking_id: made.booking_id,
+        ..MoveAppointment::example()
+    };
+    elsewhere(office.act_on_site(EVE, &move_it));
+}
+
+#[test]
 fn asking_or_booking_again_for_another_place_is_not_the_same_thing() {
     let private = at_home();
     let (home, work) = (private.home_of(EVE), private.home_of(EVE));

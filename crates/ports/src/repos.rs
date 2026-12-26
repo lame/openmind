@@ -15,8 +15,8 @@ use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
     Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Discount,
     Experiment, Id, Idea, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person,
-    PersonLevel, Product, Refund, RoleGrant, Series, Service, Session, Site, SocialFeed,
-    SocialPost, StandingTime, Studio, Tag,
+    PersonLevel, Product, Refund, RoleGrant, Series, Service, Session, Site, SiteSession,
+    SocialFeed, SocialPost, StandingTime, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -72,6 +72,7 @@ pub mod saved_cards;
 pub mod schedule;
 pub mod services;
 pub mod sign_in;
+pub mod site_sessions;
 pub mod sites;
 pub mod standing;
 pub mod tags;
@@ -117,6 +118,7 @@ use saved_cards::SavedCardRepo;
 use schedule::ScheduleRepo;
 use services::ServiceRepo;
 use sign_in::SignInRepo;
+use site_sessions::SiteSessionRepo;
 use sites::SiteRepo;
 use standing::StandingRepo;
 use tags::TagRepo;
@@ -191,6 +193,7 @@ pub trait Repos {
     fn services(&self) -> &dyn ServiceRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
     fn sites(&self) -> &dyn SiteRepo;
+    fn site_sessions(&self) -> &dyn SiteSessionRepo;
     fn tags(&self) -> &dyn TagRepo;
     fn team(&self) -> &dyn TeamRepo;
     fn uploads(&self) -> &dyn UploadRepo;
@@ -484,6 +487,15 @@ pub enum DomainEvent {
     SiteChanged {
         site: Id<Site>,
     },
+    SignedInOnSite {
+        person: Id<Person>,
+        site: Id<Site>,
+        session: Id<SiteSession>,
+    },
+    SiteSessionEnded {
+        person: Id<Person>,
+        session: Id<SiteSession>,
+    },
     SiteRemoved {
         site: Id<Site>,
     },
@@ -630,7 +642,8 @@ impl DomainEvent {
             person person: PersonJoined | PersonChanged | CreditChanged | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
-                | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;
+                | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged
+                | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved)
     }

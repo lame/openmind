@@ -56,9 +56,10 @@ it('sets a studio up, and signs its owner in with a cookie that only its own pag
   });
 
   const rename = { given_name: 'Anna', family_name: '' };
-  for (const from of [{}, { Origin: 'https://elsewhere.example' }]) {
-    expect((await post('/me/update', rename, { ...own, ...from })).status).toBe(403);
-  }
+  expect((await post('/me/update', rename, own)).status).toBe(403);
+  // On a page of another address the cookie stands for nobody.
+  const elsewhere = { ...own, Origin: 'https://elsewhere.example' };
+  expect((await post('/me/update', rename, elsewhere)).status).toBe(401);
   expect((await post('/me/update', rename, { ...own, Origin: origin })).status).toBe(200);
 
   await keepsPictures(own);

@@ -4,12 +4,15 @@ use std::cell::Cell;
 
 use openmind_contract::me::Me;
 use openmind_contract::problem::Problem;
+use openmind_contract::sites::SiteAllows;
 use openmind_contract::team::{GiveRole, RoleChoice};
 use openmind_core::access::OwnWork;
 use openmind_ports::repos::Store;
+use openmind_ports::repos::sites::SiteRow;
 
 use super::second_factor::read;
 use super::*;
+use crate::action::Page;
 use crate::jobs::run_due;
 use crate::me::GetMe;
 
@@ -75,6 +78,23 @@ impl Office {
         execute::<C>(&self.studio.store, &ask, sent)
     }
 
+    /// The same person, signed in on the studio's website.
+    pub fn act_on_site<C: Command>(&self, person: u8, command: &C) -> Outcome {
+        self.presses.set(self.presses.get().saturating_add(1));
+        let key = format!("press-number-{:05}", self.presses.get());
+        let sent = Sent {
+            input: Input::Json(&serde_json::to_string(command).unwrap()),
+            idempotency_key: Some(&key),
+        };
+        let (actor, page) = on_website(person);
+        let ask = Ask {
+            now: self.now,
+            page: Some(&page),
+            ..self.studio.ask(&actor)
+        };
+        execute::<C>(&self.studio.store, &ask, sent)
+    }
+
     /// Our own timed work, as it is due now.
     pub fn run_jobs(&self) {
         let actor = Actor::Job(OwnWork::TimedJobs);
@@ -106,6 +126,34 @@ impl Office {
     pub fn give(&self, by: u8, to: u8, role: Role, studio: Option<u8>) -> Outcome {
         self.act(by, &give(to, RoleChoice::Named { role }, studio))
     }
+}
+
+/// A website where everything is turned on, and this person there.
+pub fn on_website(person: u8) -> (Actor, Page) {
+    let origin = "https://www.example.com";
+    let site = SiteRow {
+        id: id(1),
+        studio: None,
+        name: "Our website".to_owned(),
+        origins: vec![origin.parse().unwrap()],
+        returns: vec![],
+        allows: SiteAllows {
+            sign_in: true,
+            payment: true,
+        },
+        version: 1,
+    };
+    let actor = Actor::OnSite {
+        person: id(person),
+        site: site.id.clone(),
+        session: id(1),
+    };
+    let page = Page {
+        origin: origin.to_owned(),
+        site: Some(site),
+        cookie: None,
+    };
+    (actor, page)
 }
 
 pub fn give(to: u8, role: RoleChoice, studio: Option<u8>) -> GiveRole {

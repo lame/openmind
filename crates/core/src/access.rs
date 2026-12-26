@@ -3,7 +3,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::id::{ApiGrant, Id, Person, Studio};
+use crate::id::{ApiGrant, Id, Person, Site, SiteSession, Studio};
 pub use crate::role::{HeldRole, Permission, Role, RoleAt};
 
 /// Where something is: in one studio, or in the company as a whole.
@@ -73,6 +73,12 @@ pub enum Actor {
         roles: Vec<RoleAt>,
         grant: Id<ApiGrant>,
         scopes: Vec<ApiScope>,
+    },
+    /// Signed in on a website of the studio. A client there, whatever roles the person has.
+    OnSite {
+        person: Id<Person>,
+        site: Id<Site>,
+        session: Id<SiteSession>,
     },
     /// Openmind itself, when a time has come. It runs no commands.
     Job(OwnWork),
@@ -172,6 +178,9 @@ impl Actor {
             | Self::Agent {
                 person: id, roles, ..
             } => fits(id, roles).then_some(()).ok_or(Denied::NotAllowed),
+            Self::OnSite { person, .. } => {
+                fits(person, &[]).then_some(()).ok_or(Denied::NotAllowed)
+            }
         }
     }
 
@@ -193,6 +202,8 @@ impl Actor {
         match self {
             Self::Visitor => Err(Denied::SignIn),
             Self::Agent { .. } | Self::Job(_) => Err(Denied::PersonOnly),
+            // Nobody can show more there than the code from their mailbox.
+            Self::OnSite { .. } => Err(Denied::NotAllowed),
             Self::Person { strength, .. } if *strength >= least => Ok(()),
             Self::Person { .. } => Err(denied),
         }

@@ -19,6 +19,7 @@ use openmind_app::jobs;
 use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
+use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
 use openmind_contract::problem::ProblemCode;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
@@ -36,8 +37,9 @@ use worker::{
     WebSocketIncomingMessage, WebSocketPair, durable_object, wasm_bindgen,
 };
 
-use crate::caller::{Brought, read};
+use crate::caller::{self, Brought, read};
 use crate::files;
+use crate::public;
 use crate::trial_restore::TrialRoom;
 use crate::{routes, settings};
 
@@ -289,11 +291,6 @@ impl CompanyStore {
         secrets: &Secrets,
         request: Request,
     ) -> Result<Response> {
-        let token = match read(&request)? {
-            Brought::FromElsewhere => return routes::problem(ProblemCode::NotAllowed),
-            Brought::Nothing => None,
-            Brought::Token(token) => Some(token),
-        };
         let origin = request.url()?.origin().ascii_serialization();
         let now = WorkerClock.now();
         if request.path().starts_with("/oauth/") {
@@ -301,18 +298,20 @@ impl CompanyStore {
             let ask = self.ask(&Caller::VISITOR, now, &origin, secrets);
             return routes::oauth(store, &ask, request).await;
         }
-        let who = match caller(store, token.as_deref(), (now, &origin)) {
+        let who = match who_asks(store, &request, (now, &origin), secrets)? {
             Ok(who) => who,
-            Err(fault) => {
-                worker::console_error!("sign-in: {fault}");
-                return routes::problem(ProblemCode::Unavailable);
-            }
+            Err(code) => return routes::problem(code),
         };
         let ask = self.ask(&who, now, &origin, secrets);
+        let readers = public::readers_of(&request)?;
+        if request.method() == Method::Options {
+            return public::may_call(readers, &ask);
+        }
         if request.path() == "/api/v1/live-updates" {
             return self.listen(&ask, &request, &origin);
         }
         let changes = request.method() == Method::Post;
+        let is_public = request.path().starts_with(crate::PUBLIC);
         let response = if request.path() == "/mcp" {
             routes::agent(store, &ask, request).await
         } else if files::is_about_bytes(&request.path()) {
@@ -329,7 +328,12 @@ impl CompanyStore {
             self.tell(store);
             self.wake_for_next(store, secrets).await?;
         }
-        response
+        let response = response?;
+        // The public ones say for themselves that anyone may read them.
+        if !is_public {
+            public::let_read(response.headers(), readers, &ask)?;
+        }
+        Ok(response)
     }
 
     fn outside<'a>(
@@ -358,6 +362,7 @@ impl CompanyStore {
     ) -> Ask<'a> {
         Ask {
             actor: &who.actor,
+            page: who.page.as_ref(),
             session: who.session.as_ref(),
             now,
             origin,
@@ -380,4 +385,34 @@ impl CompanyStore {
         self.state.storage().set_alarm(wait).await?;
         Response::empty()
     }
+}
+
+/// Who sent this, and from which page.
+fn who_asks(
+    store: &SqlStore<DurableDatabase>,
+    request: &Request,
+    (now, origin): (Timestamp, &str),
+    secrets: &Secrets,
+) -> Result<std::result::Result<Caller, ProblemCode>> {
+    let from = caller::page(request)?;
+    let who = match &from {
+        // A program says for itself who it is, wherever it runs.
+        Some(page) if request.path() != "/mcp" => {
+            let from = on_site::FromPage {
+                origin: &page.origin,
+                token: page.token.as_deref(),
+                cookies: &page.cookies,
+            };
+            caller_from(store, from, &secrets.root, now)
+        }
+        Some(_) | None => match read(request)? {
+            Brought::FromElsewhere => return Ok(Err(ProblemCode::NotAllowed)),
+            Brought::Nothing => caller(store, None, (now, origin)),
+            Brought::Token(token) => caller(store, Some(&token), (now, origin)),
+        },
+    };
+    Ok(who.map_err(|fault| {
+        worker::console_error!("sign-in: {fault}");
+        ProblemCode::Unavailable
+    }))
 }

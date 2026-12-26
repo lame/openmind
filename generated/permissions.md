@@ -37,6 +37,15 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `list_sites` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
+| `start_site_sign_in` | ReachesPeople | `Public` | only a person | StudioSites |
+| `finish_site_sign_in` | Change | `Public` | only a person | StudioSites |
+| `renew_site_session` | Change | `Public` | only a person | StudioSites |
+| `get_site_visitor` | Reads | `SignedIn` | only a person | StudioSites |
+| `end_site_session` | Change | `Public` | only a person | StudioSites |
+| `get_site_here` | Reads | `Public` | only a person | StudioSites |
+| `get_site_sign_in_asked` | Reads | `Public` | only a person | OwnPages |
+| `allow_site_sign_in` | Access | `SignedIn` | only a person | OwnPages |
+| `end_my_site_session` | Access | `SignedIn` | only a person | OwnPages |
 | `create_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `change_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `remove_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |

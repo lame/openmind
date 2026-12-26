@@ -49,10 +49,10 @@ async fn answer(request: Request, env: Env) -> Result<Response> {
     let length = request.headers().get("Content-Length")?;
     let length = length.and_then(|length| length.parse::<usize>().ok());
     if length.is_some_and(|length| length > routes::longest_body(&path)) {
-        return routes::problem(ProblemCode::TooLarge);
+        return public::refused(&request, routes::problem(ProblemCode::TooLarge)?);
     }
     if let Some(refusal) = stopped(&request, &env, &origin).await? {
-        return Ok(refusal);
+        return public::refused(&request, refusal);
     }
     if path == "/api/v1/auth/outside/return" && request.method() == Method::Post {
         return routes::come_back(request).await;
@@ -118,6 +118,9 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
 fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     if guesses(path, method) {
         Some("SIGN_IN_LIMIT")
+    } else if *method == Method::Options {
+        // Only browsers ask first, and each page a few times.
+        Some("PUBLIC_LIMIT")
     } else if [PUBLIC, FOLDER, news::FOLDER]
         .iter()
         .any(|start| path.starts_with(start))
@@ -138,6 +141,7 @@ fn guesses(path: &str, method: &Method) -> bool {
         || path == "/api/v1/agents/allow"
         || is_try
             && (path.starts_with("/api/v1/auth/")
+                || path.starts_with("/api/v1/sites/session/")
                 || path.starts_with("/oauth/")
                 || path == "/api/v1/checkout/start"
                 || path == "/api/v1/gift-cards/use"

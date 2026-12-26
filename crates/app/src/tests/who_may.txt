@@ -424,6 +424,12 @@ agents: never
   start_outside_sign_in *
   finish_outside_sign_in
   finish_second_step
+  start_site_sign_in
+  finish_site_sign_in
+  renew_site_session
+  end_site_session
+  get_site_here
+  get_site_sign_in_asked
   stop_marketing *
   note_version_seen
   note_goal_reached
@@ -471,6 +477,9 @@ agents: never
   list_sessions
   end_session *
   sign_out *
+  get_site_visitor *
+  allow_site_sign_in
+  end_my_site_session *
   get_my_consents
   set_my_consents
   note_arrival

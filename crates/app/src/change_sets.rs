@@ -33,7 +33,7 @@ fn sees_all(ask: &Ask<'_>) -> bool {
 fn may_see(row: &ChangeSetRow, ask: &Ask<'_>) -> bool {
     match ask.actor {
         Actor::Agent { grant, .. } => row.set.grant.as_ref() == Some(grant),
-        Actor::Visitor | Actor::Job(_) | Actor::Person { .. } => {
+        Actor::Visitor | Actor::Job(_) | Actor::Person { .. } | Actor::OnSite { .. } => {
             ask.person() == Ok(&row.set.person) || sees_all(ask)
         }
     }
@@ -220,7 +220,7 @@ impl Command for ProposeChanges {
         refusal_of(&tried)?;
         let grant = match ask.actor {
             Actor::Agent { grant, .. } => Some(grant.clone()),
-            Actor::Visitor | Actor::Job(_) | Actor::Person { .. } => None,
+            Actor::Visitor | Actor::Job(_) | Actor::Person { .. } | Actor::OnSite { .. } => None,
         };
         let new = NewChangeSet {
             id: ask.new_id()?,
@@ -264,7 +264,9 @@ impl Query for ListChangeSets {
         let of = match ask.actor {
             Actor::Agent { grant, .. } => Whose::Grant(grant),
             _ if sees_all(ask) => Whose::Everyone,
-            Actor::Visitor | Actor::Job(_) | Actor::Person { .. } => Whose::Person(ask.person()?),
+            Actor::Visitor | Actor::Job(_) | Actor::Person { .. } | Actor::OnSite { .. } => {
+                Whose::Person(ask.person()?)
+            }
         };
         let rows = repos.change_sets().change_sets(of)?;
         Ok(ChangeSets {

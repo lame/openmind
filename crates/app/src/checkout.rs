@@ -184,6 +184,7 @@ impl Command for StartCheckout {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
+        ask.check_may_pay_here()?;
         let (seller, live) = till_of(&self.studio_id, repos)?;
         let account = account_of(&seller.id, repos)?;
         let takes_cards = account.is_some_and(|account| account.state.takes_cards());

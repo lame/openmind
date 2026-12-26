@@ -67,6 +67,12 @@ pub enum ProblemCode {
     NotAllowed,
     /// An agent asked for something only a person may do.
     NeedsPerson,
+    /// A website of the studio asked for something that is done on our own pages. `url` says where.
+    OnOurPagesOnly,
+    /// The page has another address than the ones that the studio wrote down. For its builder.
+    OriginNotListed,
+    /// The studio does not let visitors do this on that website. For its builder.
+    TurnedOffHere,
     NotFound,
     ChangedMeanwhile,
     /// The code is not the right one. It can be tried again.
@@ -163,7 +169,10 @@ impl ProblemCode {
             Self::NeedsFreshSignIn
             | Self::NeedsStrongSignIn
             | Self::NotAllowed
-            | Self::NeedsPerson => 403,
+            | Self::NeedsPerson
+            | Self::OnOurPagesOnly
+            | Self::OriginNotListed
+            | Self::TurnedOffHere => 403,
             Self::NotFound => 404,
             Self::TooLarge => 413,
             Self::KeyUsedBefore

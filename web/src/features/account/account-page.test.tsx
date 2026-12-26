@@ -91,7 +91,7 @@ it('signs another browser out, but not this one', async () => {
   const other = { ...session, session_id: 'ses_2', client: 'ios', current: false };
   const answers = {
     '/api/v1/me': ana,
-    '/api/v1/auth/sessions': { items: [session, other] },
+    '/api/v1/auth/sessions': { items: [session, other], sites: [] },
     '/api/v1/auth/sessions/end': {},
   };
   const sent = open('/account', answers);
@@ -100,9 +100,26 @@ it('signs another browser out, but not this one', async () => {
   expect(sent[0]?.input).toEqual({ session_id: 'ses_2' });
 });
 
+it('signs out of a website of the studio', async () => {
+  const site = {
+    site_session_id: 'sis_1',
+    host: 'www.example.com',
+    created_at: '2026-01-05T15:00:00Z',
+    expires_at: '2026-02-04T15:00:00Z',
+  };
+  const sent = open('/account', {
+    '/api/v1/me': ana,
+    '/api/v1/auth/sessions': { items: [session], sites: [site] },
+    '/api/v1/auth/sessions/end-on-site': {},
+  });
+  expect(await screen.findByText('www.example.com')).toBeTruthy();
+  await press('Sign out of it');
+  expect(sent[0]?.input).toEqual({ site_session_id: 'sis_1' });
+});
+
 it('keeps nothing on the screen after signing out, also without a connection', async () => {
   const answers = { '/api/v1/me': [ana, LOST], '/api/v1/auth/sign-out': {} };
-  open('/account', { ...answers, '/api/v1/auth/sessions': { items: [session] } });
+  open('/account', { ...answers, '/api/v1/auth/sessions': { items: [session], sites: [] } });
   await press('Sign out');
   await waitFor(() => {
     expect(screen.queryByRole('link', { name: 'Your account' })).toBeNull();
@@ -116,7 +133,7 @@ it('keeps what is read after a step at the sign-in, also when it says the same',
     ...hub([], [draft]),
     '/api/instance': [harbour, harbour, LOST],
     '/api/v1/me': [me, me, LOST],
-    '/api/v1/auth/sessions': { items: [session, other] },
+    '/api/v1/auth/sessions': { items: [session, other], sites: [] },
     '/api/v1/auth/sessions/end': {},
     '/api/v1/marketing/posts/cancel': {},
   });

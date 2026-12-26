@@ -118,6 +118,14 @@ impl Origin {
     }
 }
 
+/// Where a whole address leads, as a browser says it. Only for comparing: it is not checked.
+pub fn origin_of(address: &str) -> Option<&str> {
+    const START: &str = "https://";
+    let rest = address.strip_prefix(START)?;
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    address.get(..START.len().checked_add(end)?)
+}
+
 fn host_of(origin: &str) -> Option<&str> {
     let rest = origin.strip_prefix("https://")?;
     rest.split([':', '/']).next()
@@ -281,6 +289,29 @@ mod tests {
             ("https://www.example.com", ""),
         ] {
             assert!(!one(a, b), "{a} {b}");
+        }
+    }
+
+    #[test]
+    fn finds_where_an_address_leads() {
+        let site = Some("https://www.example.com");
+        for address in [
+            "https://www.example.com",
+            "https://www.example.com/book?a=b",
+            "https://www.example.com?a=/b",
+        ] {
+            assert_eq!(origin_of(address), site, "{address}");
+        }
+        for address in [
+            "http://www.example.com/",
+            "//www.example.com/",
+            "https://www.example.com@elsewhere.example/",
+            "https://www.example.com\\@elsewhere.example/",
+            "https://www.example.com.elsewhere.example/",
+            "https://WWW.example.com/",
+            "",
+        ] {
+            assert_ne!(origin_of(address), site, "{address}");
         }
     }
 

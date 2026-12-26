@@ -265,6 +265,15 @@ impl Command for ChangeSite {
             ..site
         };
         kept(repos.sites().change(&row)?)?;
+        // Whoever is signed in at an address that is no longer there.
+        let stay = if row.allows.sign_in {
+            row.origins.as_slice()
+        } else {
+            &[]
+        };
+        repos
+            .site_sessions()
+            .end_elsewhere(&row.id, stay, ask.now)?;
         changed(row.id, repos, ask)
     }
 }
@@ -294,6 +303,7 @@ impl Command for RemoveSite {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let site = find(&self.site_id, repos)?.id;
         repos.sites().remove(&site, ask.now)?;
+        repos.site_sessions().end_elsewhere(&site, &[], ask.now)?;
         let event = DomainEvent::SiteRemoved { site };
         repos.events().add(&event, ask.actor, ask.now)?;
         Ok(Done {})

@@ -1040,6 +1040,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/auth/sessions/end-on-site": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Sign out on another website
+         * @description Ends one sign-in of the person who asks on a website of the studio.
+         */
+        readonly post: operations["end_my_site_session"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/auth/sign-out": {
         readonly parameters: {
             readonly query?: never;
@@ -5280,6 +5300,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/public/sites/here": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What this page may do
+         * @description Says which address the page that asks has for us, whether the studio wrote it down as its website, and what visitors may do there. Ask it when a call from a page fails without an answer.
+         */
+        readonly get: operations["get_site_here"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/roles": {
         readonly parameters: {
             readonly query?: never;
@@ -5860,6 +5900,146 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/sites/session/allow": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Sign in on a website
+         * @description The person who is signed in here also signs in on the website that sent them. The answer is the address to go back to, with a code in it that only that page can use, once and for two minutes.
+         */
+        readonly post: operations["allow_site_sign_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sites/session/asked": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Which website asks for a sign-in
+         * @description Names the website that sent the person to our page to sign in there.
+         */
+        readonly get: operations["get_site_sign_in_asked"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sites/session/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Sign out on a website
+         * @description Ends the sign-in of the visitor on the website that asks, and what this browser keeps of it.
+         */
+        readonly post: operations["end_site_session"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sites/session/finish": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Sign in on a website
+         * @description Signs a visitor in on the website that asks, with the emailed code or with what our page gave them. It opens only what a website may do for a client. Someone with a second factor is sent to our page.
+         */
+        readonly post: operations["finish_site_sign_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sites/session/renew": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Stay signed in on a website
+         * @description Gives the page the next token, if this browser is still signed in on the website. It has to be asked with the browser's credentials, and works only where the website and this address are under the same name.
+         */
+        readonly post: operations["renew_site_session"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sites/session/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask for a code on a website
+         * @description Sends a code to an email address, with which its owner signs in on the website that asks. The answer does not tell whether anyone has that address.
+         */
+        readonly post: operations["start_site_sign_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sites/session/who": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who is signed in on a website
+         * @description The name and level of the visitor who is signed in on the website, and how many forms they still have to fill in on our own pages.
+         */
+        readonly get: operations["get_site_visitor"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/studios": {
         readonly parameters: {
             readonly query?: never;
@@ -6400,6 +6580,10 @@ export interface components {
             readonly days: number;
             /** @description Some of those that were asked for. */
             readonly scopes: readonly components["schemas"]["ApiScope"][];
+        };
+        /** @description The person's yes. */
+        readonly AllowSiteSignIn: {
+            readonly asked: components["schemas"]["GetSiteSignInAsked"];
         };
         readonly Answer: {
             readonly text: string;
@@ -8127,6 +8311,10 @@ export interface components {
         readonly EndMyMembership: {
             readonly membership_id: string;
         };
+        /** @description Signs the person who asks out on one website. */
+        readonly EndMySiteSession: {
+            readonly site_session_id: string;
+        };
         /** @description Takes a pass away for good, without paying anything back. */
         readonly EndPass: {
             readonly pass_id: string;
@@ -8148,6 +8336,8 @@ export interface components {
         readonly EndSession: {
             readonly session_id: string;
         };
+        /** @description Signs the visitor out on this website. */
+        readonly EndSiteSession: Record<string, never>;
         /** @description Ends a standing time. What was booked after the last day is cancelled at no cost. */
         readonly EndStandingTime: {
             /** @description Today at the earliest. */
@@ -8356,6 +8546,19 @@ export interface components {
             readonly client: components["schemas"]["Client"];
             readonly proof: components["schemas"]["SecondProof"];
         };
+        /** @description What the visitor shows. */
+        readonly FinishSiteSignIn: {
+            readonly challenge_id: string;
+            readonly code: string;
+            /** @constant */
+            readonly type: "code";
+        } | {
+            readonly grant_code: string;
+            /** @constant */
+            readonly type: "grant";
+            /** @description The text whose `code_challenge` the person was sent with (RFC 7636). */
+            readonly verifier: string;
+        };
         /** @description Lets a late cancel or a no-show pass, and gives the visit back. */
         readonly ForgiveBooking: {
             readonly booking_id: string;
@@ -8517,6 +8720,20 @@ export interface components {
             readonly response_type?: string | null;
             readonly scope?: string | null;
             readonly state?: string | null;
+        };
+        /** @description What the website put into the address of our page. */
+        readonly GetSiteSignInAsked: {
+            readonly code_challenge: string;
+            /** @description `S256` */
+            readonly code_challenge_method: string;
+            /** @description The page to go back to, at one of the addresses of the website. */
+            readonly return_to: string;
+            readonly site_id: string;
+            /**
+             * @description Given back as it is.
+             * @default null
+             */
+            readonly state: string | null;
         };
         readonly GiftCardCode: {
             /** @description Such as `ABCD-EFGH-IJKL-MNOP`. Whoever has it can use the card. */
@@ -9855,7 +10072,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -10176,6 +10393,11 @@ export interface components {
             readonly name: string;
         };
         readonly RenewRecoveryCodes: Record<string, never>;
+        /**
+         * @description Brings the next token. The browser adds what it needs, if the page asks with
+         *     `credentials: 'include'`.
+         */
+        readonly RenewSiteSession: Record<string, never>;
         /** @description The days of a series. */
         readonly Repeats: {
             readonly days: readonly components["schemas"]["Day"][];
@@ -10608,6 +10830,8 @@ export interface components {
         };
         readonly Sessions: {
             readonly items: readonly components["schemas"]["SessionInfo"][];
+            /** @description Apart from those: the studio's websites. */
+            readonly sites: readonly components["schemas"]["SiteSessionInfo"][];
         };
         readonly SessionState: ("open" | "cancelled" | "finished") | "draft";
         /** @description Replaces all hours of one person in one studio. */
@@ -10805,6 +11029,15 @@ export interface components {
             /** @description For phones, to send as `Authorization: Bearer`. A browser gets a cookie in its place. */
             readonly token?: string | null;
         };
+        readonly SignedInOnSite: {
+            readonly ends_at: string;
+            /** @description We have no name yet. Ask for it, and send it to `/me/update`. */
+            readonly new_here: boolean;
+            /** @description Whether another one can be had after that, without asking the visitor. */
+            readonly renews: boolean;
+            /** @description To send as `Authorization: Bearer`. Keep it in `sessionStorage`, never in an address. */
+            readonly token: string;
+        };
         /** @description Fills in a form for the caller, or for someone they look after. */
         readonly SignForm: {
             /** @default {} */
@@ -10846,6 +11079,17 @@ export interface components {
         readonly SiteCreated: {
             readonly site_id: string;
         };
+        /** @description What we see of the page that asks, so that whoever builds it can find out why it may not. */
+        readonly SiteHere: {
+            readonly allows: components["schemas"]["SiteAllows"];
+            /** @description Whether visitors stay signed in for weeks there. */
+            readonly keeps_sign_in: boolean;
+            /** @description Whether it is an address of a website that the studio wrote down. */
+            readonly listed: boolean;
+            /** @description `None` if the browser did not say. */
+            readonly origin?: string | null;
+            readonly site_id?: string | null;
+        };
         readonly SiteInfo: {
             readonly allows: components["schemas"]["SiteAllows"];
             readonly name: string;
@@ -10866,6 +11110,45 @@ export interface components {
         };
         readonly Sites: {
             readonly items: readonly components["schemas"]["SiteInfo"][];
+        };
+        /** @description One website where the person is signed in. */
+        readonly SiteSessionInfo: {
+            readonly created_at: string;
+            /** @description Unless it is used again before. */
+            readonly expires_at: string;
+            /** @description Such as `www.example.com`. */
+            readonly host: string;
+            readonly site_session_id: string;
+        };
+        readonly SiteSessionOver: Record<string, never>;
+        readonly SiteSignIn: (components["schemas"]["SignedInOnSite"] & {
+            /** @constant */
+            readonly type: "signed_in";
+        }) | {
+            /** @constant */
+            readonly type: "continue";
+            readonly url: string;
+        };
+        readonly SiteSignInAllowed: {
+            /** @description Where the browser goes now. */
+            readonly address: string;
+        };
+        readonly SiteSignInAsked: {
+            /** @description Such as `www.example.com`. */
+            readonly host: string;
+            /** @description What the studio calls the website. */
+            readonly name: string;
+        };
+        /** @description Who is signed in on the website. */
+        readonly SiteVisitor: {
+            readonly family_name: string;
+            /**
+             * Format: uint32
+             * @description Forms to fill in before what they have booked. That is done on our own pages.
+             */
+            readonly forms_to_sign: number;
+            readonly given_name: string;
+            readonly level?: components["schemas"]["LevelNow"] | null;
         };
         readonly SourceResult: {
             readonly counts: components["schemas"]["ResultCounts"];
@@ -10984,6 +11267,15 @@ export interface components {
              * @default 0
              */
             readonly tip: number;
+        };
+        /** @description Sends a code to an email address. It opens this website only. */
+        readonly StartSiteSignIn: {
+            readonly email: string;
+            /**
+             * @description Of the email with the code. Without one, that of the company.
+             * @default null
+             */
+            readonly language: string | null;
         };
         readonly StartsOn: "purchase" | "first_use";
         /**
@@ -13505,6 +13797,47 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["EndSession"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_my_site_session: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "site_session_id": "sis_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndMySiteSession"];
             };
         };
         readonly responses: {
@@ -22049,6 +22382,35 @@ export interface operations {
             };
         };
     };
+    readonly get_site_here: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SiteHere"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_roles: {
         readonly parameters: {
             readonly query?: never;
@@ -23296,6 +23658,276 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly allow_site_sign_in: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "asked": {
+                 *         "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                 *         "code_challenge_method": "S256",
+                 *         "return_to": "https://www.example.com/book",
+                 *         "site_id": "sit_00000000010000000000000000",
+                 *         "state": "made-up-by-the-page"
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AllowSiteSignIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SiteSignInAllowed"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_site_sign_in_asked: {
+        readonly parameters: {
+            readonly query: {
+                readonly code_challenge: string;
+                readonly code_challenge_method: string;
+                readonly return_to: string;
+                readonly site_id: string;
+                readonly state?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SiteSignInAsked"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_site_session: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["EndSiteSession"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SiteSessionOver"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly finish_site_sign_in: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "challenge_id": "cha_00000000010000000000000000",
+                 *       "code": "0123 4567",
+                 *       "type": "code"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FinishSiteSignIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SiteSignIn"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly renew_site_session: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["RenewSiteSession"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SignedInOnSite"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_site_sign_in: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "email": "ana@example.com",
+                 *       "language": "en"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StartSiteSignIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CodeSent"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_site_visitor: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SiteVisitor"];
                 };
             };
             /** @description A problem */

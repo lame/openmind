@@ -16,6 +16,8 @@ use crate::service::ServiceFault;
 #[serde(tag = "kind", content = "about")]
 pub enum Effect {
     SendSignInCode(Id<Challenge>),
+    /// The same for a website of the studio.
+    SendSiteCode(Id<Challenge>),
     /// Tells a person that someone, they hope they themselves, changed how they sign in.
     SendNotice {
         person: Id<Person>,
@@ -134,6 +136,7 @@ impl Effect {
     pub fn kind(&self) -> &'static str {
         match self {
             Self::SendSignInCode(_) => "SendSignInCode",
+            Self::SendSiteCode(_) => "SendSiteCode",
             Self::SendNotice { .. } => "SendNotice",
             Self::SendLastNotice { .. } => "SendLastNotice",
             Self::DeleteFile { .. } => "DeleteFile",
