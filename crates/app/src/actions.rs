@@ -61,8 +61,8 @@ use openmind_contract::passes::{
     ChangeVisits, EndPass, FreezePass, GivePass, SetPassEnd, UnfreezePass,
 };
 use openmind_contract::people::{
-    AddContact, ArchivePerson, ChangePerson, CreatePerson, GetPerson, ListPeople, MakeMainContact,
-    RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
+    AddContact, ArchivePerson, ChangePerson, CreatePerson, GetMyFamily, GetPerson, ListPeople,
+    MakeMainContact, RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
 };
 use openmind_contract::places::{
     ArchiveLocation, ArchiveRoom, ChangeLocation, ChangeRoom, ChangeStudio, CloseStudio,
@@ -172,6 +172,7 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.query::<GetBookingOptions>();
     visitor.command::<BookSession>();
     visitor.command::<CancelBooking>();
+    visitor.query::<GetMyFamily>();
     visitor.query::<GetMyReminders>();
     visitor.command::<SetMyReminders>();
     visitor.query::<ListMyBookings>();

@@ -24,6 +24,7 @@ function Menu() {
   const me = useMe();
   return (
     <>
+      {me != null && <Link to="/bookings">{messages.bookingPage.title}</Link>}
       {can(me, 'schedule.view') && <Link to="/calendar">{messages.schedulePage.title}</Link>}
       {can(me, 'people.view') && <Link to="/clients">{messages.clientsPage.title}</Link>}
       {can(me, 'marketing.edit') && <Link to="/marketing">{messages.marketingPage.title}</Link>}

@@ -2960,6 +2960,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/family": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Those I look after
+         * @description The people whom the person who asks looks after, such as their children, and whether they may book and pay for each.
+         */
+        readonly get: operations["get_my_family"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/forms": {
         readonly parameters: {
             readonly query?: never;
@@ -6696,6 +6716,10 @@ export interface components {
         } | {
             /** @constant */
             readonly says: "no_real_difference";
+        };
+        readonly Family: {
+            /** @description Whether the caller may book and pay for them stands with each. */
+            readonly items: readonly components["schemas"]["Guardianship"][];
         };
         readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known" | "taken";
         readonly FieldProblem: {
@@ -15508,6 +15532,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Bookings"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_my_family: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Family"];
                 };
             };
             /** @description A problem */

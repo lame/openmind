@@ -1,0 +1,120 @@
+import type { Schemas } from '../../api/client.ts';
+import { useRead } from '../../api/hooks.ts';
+import { dayIn, dayText, timeText, weekOf } from '../../domain/days.ts';
+import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { Shown } from '../../parts/shown.tsx';
+import { WeekSteps } from '../../parts/week-of-studio.tsx';
+import { usePlatform } from '../../platform/platform.ts';
+import { Button, Note, Row } from '../../ui/page.tsx';
+
+export type FreeTime = Schemas['FreeTimeInfo'];
+
+/** Whose times, and for what. */
+export interface Search {
+  readonly studio: Pick<Schemas['StudioInfo'], 'studio_id' | 'time_zone'>;
+  readonly option: string;
+  readonly instructor: string | null;
+  readonly person: string | null;
+  readonly place: string | null;
+}
+
+/** The free times of a week, day by day. */
+export function FreeTimes({
+  search,
+  day,
+  onDay,
+  onPick,
+  isShown = () => true,
+}: {
+  search: Search;
+  /** Any day of the week to show. Without it, this week. */
+  day: string | undefined;
+  onDay: (day: string | undefined) => void;
+  onPick: (time: FreeTime) => void;
+  isShown?: (time: FreeTime) => boolean;
+}) {
+  const messages = useMessages();
+  const { now, timeZone } = usePlatform();
+  const { studio } = search;
+  const today = dayIn(studio.time_zone, now());
+  const days = weekOf(day ?? today);
+  const [monday = today, sunday = today] = [days[0], days[6]];
+  const reading = useRead('/api/v1/appointments/times', {
+    studio_id: studio.studio_id,
+    appointment_option_id: search.option,
+    from: monday,
+    to: sunday,
+    instructor_id: search.instructor,
+    person_id: search.person,
+    client_place_id: search.place,
+  });
+  return (
+    <>
+      {studio.time_zone !== timeZone && (
+        <Note>{messages.schedulePage.clock(studio.time_zone)}</Note>
+      )}
+      <Row>
+        <WeekSteps monday={monday} onGo={onDay}>
+          {null}
+        </WeekSteps>
+      </Row>
+      <Shown reading={reading}>
+        {({ items }) => <Days days={days} times={items.filter(isShown)} onPick={onPick} />}
+      </Shown>
+    </>
+  );
+}
+
+function Days({
+  days,
+  times,
+  onPick,
+}: {
+  days: readonly string[];
+  times: readonly FreeTime[];
+  onPick: (time: FreeTime) => void;
+}) {
+  const texts = useMessages().bookingPage;
+  const language = useLanguage();
+  if (times.length === 0) {
+    return <p role="status">{texts.noTimes}</p>;
+  }
+  return days
+    .map((day) => ({ day, own: once(times.filter(({ when }) => when.day === day)) }))
+    .filter(({ own }) => own.length > 0)
+    .map(({ day, own }) => (
+      <section key={day} aria-label={dayText(day, language)}>
+        <h3>{dayText(day, language)}</h3>
+        <Row>
+          {own.map((time) => {
+            const at = timeText(time.when.time, language);
+            const label = time.way === 'ask_first' ? texts.askTime(at) : at;
+            return (
+              <Button
+                key={time.when.starts_at}
+                quiet
+                said={`${label}, ${dayText(day, language)}`}
+                onPress={() => {
+                  onPick(time);
+                }}
+              >
+                {label}
+              </Button>
+            );
+          })}
+        </Row>
+      </section>
+    ));
+}
+
+/** Several instructors may be free at one time. It is shown once, as one to book if there is any. */
+function once(times: readonly FreeTime[]): readonly FreeTime[] {
+  const byStart = new Map<string, FreeTime>();
+  for (const time of times) {
+    const known = byStart.get(time.when.starts_at);
+    if (known === undefined || (known.way !== 'at_once' && time.way === 'at_once')) {
+      byStart.set(time.when.starts_at, time);
+    }
+  }
+  return [...byStart.values()];
+}

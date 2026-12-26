@@ -4741,6 +4741,21 @@
         ],
         "type": "object"
       },
+      "Family": {
+        "properties": {
+          "items": {
+            "description": "Whether the caller may book and pay for them stands with each.",
+            "items": {
+              "$ref": "#/components/schemas/Guardianship"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "FieldCode": {
         "oneOf": [
           {
@@ -22359,6 +22374,35 @@
           }
         },
         "summary": "My bookings"
+      }
+    },
+    "/api/v1/me/family": {
+      "get": {
+        "description": "The people whom the person who asks looks after, such as their children, and whether they may book and pay for each.",
+        "operationId": "get_my_family",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Family"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Those I look after"
       }
     },
     "/api/v1/me/forms": {

@@ -167,6 +167,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_booking_options` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `book_session` | Change | `SignedIn` | BookForMe | StudioSites |
 | `cancel_booking` | Change | `SignedIn` | BookForMe | StudioSites |
+| `get_my_family` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `get_my_reminders` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `set_my_reminders` | Change | `SignedIn` | only a person | StudioSites |
 | `list_my_bookings` | Reads | `SignedIn` | MySchedule | StudioSites |
