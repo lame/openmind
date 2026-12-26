@@ -15,6 +15,7 @@ use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
+use openmind_ports::repos::products::ProductRepo;
 use openmind_ports::repos::schedule::ScheduleRepo;
 use openmind_ports::repos::services::ServiceRepo;
 use openmind_ports::repos::sign_in::SignInRepo;
@@ -40,6 +41,7 @@ mod outside;
 mod people;
 mod places;
 mod posts;
+mod products;
 mod receipts;
 mod schedule;
 mod services;
@@ -140,6 +142,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn schedule(&self) -> &dyn ScheduleRepo {
         self
     }
+    fn products(&self) -> &dyn ProductRepo {
+        self
+    }
+
     fn services(&self) -> &dyn ServiceRepo {
         self
     }

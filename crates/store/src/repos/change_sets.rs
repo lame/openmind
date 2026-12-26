@@ -137,6 +137,47 @@ pub const NAMED: &[(&str, &str)] = &[
     ("roo", "SELECT name FROM rooms WHERE room_id = ?"),
     ("tag", "SELECT name FROM tags WHERE tag_id = ?"),
     (
+        "mer",
+        "SELECT name FROM merchants WHERE merchant_id = ?",
+    ),
+    (
+        "tax",
+        "SELECT name || ' ' || rate_millionths / 10000.0 || '%' AS name FROM tax_rates WHERE tax_rate_id = ?",
+    ),
+    (
+        "prd",
+        "SELECT json_extract(said.value, '$.name') AS name
+         FROM products, json_each(products.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE product_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
+        "prc",
+        "SELECT json_extract(said.value, '$.name') || ': ' || CASE WHEN merchants.currency IN ('CLP','ISK','JPY','KRW','PYG','VND','XAF','XOF','XPF')
+                THEN amount_cents ELSE printf('%.2f', amount_cents / 100.0) END
+           || ' ' || merchants.currency
+           || coalesce(', ' || label, '') AS name
+         FROM prices JOIN products USING (product_id) JOIN merchants USING (merchant_id),
+           json_each(products.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE price_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
+        "opt",
+        "SELECT json_extract(said.value, '$.name') AS name
+         FROM appointment_options, json_each(appointment_options.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE appointment_option_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
+        "crn",
+        "SELECT json_extract(said.value, '$.name') || ', ' || studios.name AS name
+         FROM course_runs JOIN services USING (service_id) JOIN studios USING (studio_id),
+           json_each(services.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE course_run_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
         "lev",
         "SELECT name FROM client_levels WHERE client_level_id = ?",
     ),

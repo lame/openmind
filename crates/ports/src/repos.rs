@@ -8,8 +8,8 @@ use openmind_core::access::Actor;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AuthSession, ChangeSet, Channel, ClientLevel, Company as CompanyKind, CustomRole,
-    Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Person, PersonLevel, RoleGrant,
-    Series, Service, Session, SocialPost, Studio, Tag,
+    Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Person, PersonLevel, Product,
+    RoleGrant, Series, Service, Session, SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -38,6 +38,7 @@ pub mod media;
 pub mod outside;
 pub mod people;
 pub mod places;
+pub mod products;
 pub mod schedule;
 pub mod services;
 pub mod sign_in;
@@ -57,6 +58,7 @@ use media::{MediaRepo, UploadRepo};
 use outside::OutsideRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
+use products::ProductRepo;
 use schedule::ScheduleRepo;
 use services::ServiceRepo;
 use sign_in::SignInRepo;
@@ -104,6 +106,7 @@ pub trait Repos {
     fn posts(&self) -> &dyn PostRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
     fn schedule(&self) -> &dyn ScheduleRepo;
+    fn products(&self) -> &dyn ProductRepo;
     fn services(&self) -> &dyn ServiceRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
     fn tags(&self) -> &dyn TagRepo;
@@ -262,6 +265,13 @@ pub enum DomainEvent {
         tag: Id<Tag>,
     },
     ClientLevelsChanged,
+    /// What it is, or what it costs.
+    ProductChanged {
+        product: Id<Product>,
+    },
+    TaxRatesChanged {
+        merchant: Id<Merchant>,
+    },
     BooksClosed {
         merchant: Id<Merchant>,
         through: Date,
@@ -338,7 +348,10 @@ impl DomainEvent {
             Self::StudioChanged { studio }
             | Self::StudioOpened { studio }
             | Self::StudioClosed { studio } => ("studio", studio.as_str()),
-            Self::BooksClosed { merchant, .. } => ("merchant", merchant.as_str()),
+            Self::ProductChanged { product } => ("product", product.as_str()),
+            Self::BooksClosed { merchant, .. } | Self::TaxRatesChanged { merchant } => {
+                ("merchant", merchant.as_str())
+            }
             Self::SessionPlanned { session }
             | Self::SessionChanged { session }
             | Self::SessionOpened { session }

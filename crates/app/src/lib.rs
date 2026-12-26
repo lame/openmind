@@ -20,6 +20,8 @@ pub mod me;
 pub mod people;
 pub mod places;
 mod plan;
+pub mod prices;
+pub mod products;
 mod proposal;
 pub mod run;
 pub mod schedule;

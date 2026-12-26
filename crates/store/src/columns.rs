@@ -4,6 +4,7 @@
 use std::str::FromStr;
 
 use jiff::Timestamp;
+use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, SqlValue};
 use openmind_ports::repos::Saved;
 use serde::Serialize;
@@ -29,6 +30,10 @@ pub fn number<T: TryFrom<i64>>(row: &dyn Row, column: &'static str) -> Read<T> {
     row.int(column)?
         .try_into()
         .map_err(|_| DbFault::Corrupt { column })
+}
+
+pub fn cents(row: &dyn Row, column: &'static str) -> Read<Cents> {
+    Cents::new(row.int(column)?).map_err(|_| DbFault::Corrupt { column })
 }
 
 fn instant(column: &'static str) -> impl Fn(i64) -> Read<Timestamp> {
