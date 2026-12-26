@@ -8182,6 +8182,11 @@ export interface components {
         };
         readonly PassInfo: {
             /**
+             * @description The first good day, while that is still to come. A member has the pass of the next period
+             *     ahead of it.
+             */
+            readonly from?: string | null;
+            /**
              * Format: uint32
              * @description Visits it had at first.
              */

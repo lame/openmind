@@ -113,6 +113,10 @@ pub struct PassInfo {
     pub left: Option<u32>,
     /// Visits it had at first.
     pub granted: Option<u32>,
+    /// The first good day, while that is still to come. A member has the pass of the next period
+    /// ahead of it.
+    #[schemars(with = "Option<String>")]
+    pub from: Option<Date>,
     /// The last good day, once it is known.
     #[schemars(with = "Option<String>")]
     pub until: Option<Date>,

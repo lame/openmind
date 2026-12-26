@@ -110,12 +110,13 @@ it('changes the visits and the last day of a pass, and takes it away', async () 
 
 it('leaves the pass of a membership to the membership', async () => {
   const others = [
-    { ...pass, of_membership: true },
+    { ...pass, of_membership: true, from: '2027-02-01' },
     { ...pass, pass_id: 'pas_2', state: 'void' },
     { ...pass, pass_id: 'pas_3', state: 'paused' },
   ];
   open(AT, { ...answers, [MEMBERSHIPS]: { items: [] }, [PASSES]: { items: others } });
   expect(await screen.findByRole('button', { name: 'Let it go on' })).toBeTruthy();
+  expect(screen.getByText(/from February 1, 2027 · until March 1, 2027/)).toBeTruthy();
   expect(buttons()).toEqual([
     'Visits of Ten visits',
     'Let it go on',

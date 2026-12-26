@@ -164,6 +164,10 @@ pub fn told(pass: NamedPass, today: Date) -> PassInfo {
             UsesLeft::Count(left) => Some(left),
         },
         granted: pass.granted,
+        from: match pass.facts.window {
+            Window::Fixed { from, .. } => Some(from).filter(|from| *from > today),
+            Window::FromFirstUse { .. } => None,
+        },
         until: pass.facts.window.until(),
     }
 }
