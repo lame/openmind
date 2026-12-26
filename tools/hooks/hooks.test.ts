@@ -28,7 +28,9 @@ const inCore = (name: string, text: string) => ({
 
 const madeUpKey = createHash('sha256').update('made up').digest('base64').slice(0, 40);
 
-const refused: readonly [string, Record<string, string>, RegExp][] = [
+type Refused = readonly [string, Record<string, string>, RegExp];
+
+const refused: readonly Refused[] = [
   [
     'an `any`',
     { 'tools/bad.ts': 'export const read = (value: any): string => String(value);\n' },
@@ -61,22 +63,6 @@ const refused: readonly [string, Record<string, string>, RegExp][] = [
     /used `unwrap\(\)`/,
   ],
   [
-    'a failing Rust test',
-    inCore(
-      'bad',
-      '//! Test.\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn sums() {\n        assert_eq!(1 + 1, 3);\n    }\n}\n',
-    ),
-    /tests::sums/,
-  ],
-  [
-    'a failing TypeScript test',
-    {
-      'tools/bad.test.ts':
-        "import { expect, it } from 'vitest';\n\nit('sums', () => {\n  expect(1 + 1).toBe(3);\n});\n",
-    },
-    /expected 2 to be 3/,
-  ],
-  [
     'a generated file that is out of date',
     { 'generated/permissions.md': 'Everyone may do everything.\n' },
     /generated\/permissions\.md is out of date/,
@@ -93,6 +79,26 @@ const refused: readonly [string, Record<string, string>, RegExp][] = [
     /docs\/bad\.md:1: an email address/,
   ],
   ['a key', { 'docs/bad.md': `aws_secret_access_key = "${madeUpKey}"\n` }, /AWSSecretAccessKey/],
+];
+
+/** Only these need the whole test suite to run. */
+const refusedByTests: readonly Refused[] = [
+  [
+    'a failing Rust test',
+    inCore(
+      'bad',
+      '//! Test.\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn sums() {\n        assert_eq!(1 + 1, 3);\n    }\n}\n',
+    ),
+    /tests::sums/,
+  ],
+  [
+    'a failing TypeScript test',
+    {
+      'tools/bad.test.ts':
+        "import { expect, it } from 'vitest';\n\nit('sums', () => {\n  expect(1 + 1).toBe(3);\n});\n",
+    },
+    /expected 2 to be 3/,
+  ],
 ];
 
 describe('the commit hooks', () => {
@@ -112,7 +118,14 @@ describe('the commit hooks', () => {
     expect(good.made, good.output).toBe(true);
   });
 
+  // The tests pass here, so they could only make this slower.
   it.each(refused)('refuse %s', (_, files, reason) => {
+    const attempt = copy.commit(files, 'tests');
+    expect(attempt.output).toMatch(reason);
+    expect(attempt.made).toBe(false);
+  });
+
+  it.each(refusedByTests)('refuse %s', (_, files, reason) => {
     const attempt = copy.commit(files);
     expect(attempt.output).toMatch(reason);
     expect(attempt.made).toBe(false);
