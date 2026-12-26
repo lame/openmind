@@ -24,6 +24,8 @@ use openmind_ports::repos::discounts::DiscountRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
+use openmind_ports::repos::flag_plans::FlagPlanRepo;
+use openmind_ports::repos::flags::FlagRepo;
 use openmind_ports::repos::forms::FormRepo;
 use openmind_ports::repos::gift_cards::GiftCardRepo;
 use openmind_ports::repos::homes::HomeRepo;
@@ -78,6 +80,8 @@ mod events;
 mod experiments;
 mod factors;
 mod feeds;
+mod flag_plans;
+mod flags;
 mod forms;
 mod gift_cards;
 mod homes;
@@ -239,6 +243,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn consents(&self) -> &dyn ConsentRepo {
+        self
+    }
+    fn flags(&self) -> &dyn FlagRepo {
+        self
+    }
+    fn flag_plans(&self) -> &dyn FlagPlanRepo {
         self
     }
     fn feeds(&self) -> &dyn FeedRepo {

@@ -21,6 +21,7 @@ pub mod credit;
 pub mod discount;
 pub mod experiment;
 pub mod feed;
+pub mod flag;
 pub mod form;
 pub mod gift_card;
 pub mod id;
