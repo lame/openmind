@@ -17,8 +17,8 @@ use crate::routes::{longest_body, problem, respond};
 
 /// The bytes never change, but only this person may see them.
 const ONLY_THEIRS: &str = "private, max-age=86400, immutable";
-/// Short, so a picture that was hidden or removed is soon gone everywhere.
-const FOR_ALL: &str = "public, max-age=3600";
+/// Short, so a picture that was hidden or removed is soon gone everywhere. The second number is ours.
+const FOR_ALL: &str = "public, max-age=600, s-maxage=3600";
 
 /// Whether this address is about bytes, and not about JSON.
 pub fn is_about_bytes(path: &str) -> bool {

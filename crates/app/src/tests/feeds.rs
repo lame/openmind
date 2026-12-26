@@ -6,15 +6,16 @@ use openmind_contract::feeds::{
     RemoveFeed,
 };
 use openmind_contract::marketing::{ArchiveChannel, ChangePost, MarkPosted, PostBody, PostInfo};
-use openmind_contract::media::{MediaInfo, RemoveMedia};
+use openmind_contract::media::{ChangeMedia, MediaInfo, RemoveMedia};
+use openmind_core::access::ApiScope;
 use openmind_core::id::{Channel, MediaItem, SocialFeed, SocialPost};
 use openmind_core::social::{Network, PeopleShown, PostKind};
 use openmind_ports::files::Files;
 use openmind_ports::repos::Store;
-use openmind_testkit::files::MemoryFiles;
+use openmind_testkit::files::{CLIP, MemoryFiles};
 
 use super::marketing::{at, hub};
-use super::media::picture;
+use super::media::{picture, sized};
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::second_factor::read;
 use super::*;
@@ -112,8 +113,11 @@ impl Site {
     }
 
     fn small(&self, media: &MediaInfo, bytes: &[u8]) -> Outcome {
-        let actor = self.office.person(BO);
-        let ask = self.office.studio.ask(&actor);
+        self.small_by(&self.office.person(BO), media, bytes)
+    }
+
+    fn small_by(&self, actor: &Actor, media: &MediaInfo, bytes: &[u8]) -> Outcome {
+        let ask = self.office.studio.ask(actor);
         let kept: (&dyn Store, &dyn Files) = (&self.office.studio.store, &self.files);
         let sent = small::upload(kept, &ask, media.media_id.as_str(), bytes);
         sent.now_or_never().unwrap()
@@ -172,7 +176,6 @@ fn a_website_gets_the_small_copy_which_goes_with_the_picture() {
         find_picture(&site.office.studio.store, &ask, which).map(|file| file.mark)
     };
     let large = given(&site).unwrap();
-    assert_eq!(wrong(site.small(&one, b"no picture")).len(), 1);
     let first: MediaInfo = read(site.small(&one, &picture(2)));
     assert!(first.small_address.is_some());
     let small = given(&site).unwrap();
@@ -191,6 +194,145 @@ fn a_website_gets_the_small_copy_which_goes_with_the_picture() {
         code(site.small(&one, &picture(2))),
         Some(ProblemCode::NotFound)
     );
+}
+
+#[test]
+fn a_small_copy_has_the_shape_of_its_picture() {
+    let site = Site::open();
+    let one = site.picture(1);
+    for other in [b"no picture".to_vec(), sized(2, 9, 2), sized(4, 4, 2)] {
+        assert_eq!(wrong(site.small(&one, &other)).len(), 1);
+    }
+}
+
+#[test]
+fn a_program_neither_chooses_the_small_copy_nor_says_that_people_agreed() {
+    let site = Site::open();
+    let one = site.picture(1);
+    let Actor::Person {
+        id: person, roles, ..
+    } = site.office.person(BO)
+    else {
+        panic!("Bo is a person");
+    };
+    let agent = Actor::Agent {
+        person,
+        roles,
+        grant: Id::example(1),
+        scopes: vec![ApiScope::Draft, ApiScope::Publish],
+    };
+    let sent = site.small_by(&agent, &one, &picture(2));
+    assert_eq!(code(sent), Some(ProblemCode::NeedsPerson));
+    let says = |people, version| {
+        let change = ChangeMedia {
+            media_id: one.media_id.clone(),
+            people,
+            version,
+            ..ChangeMedia::example()
+        };
+        let input = serde_json::to_string(&change).unwrap();
+        let key = format!("press-of-an-agent-{people:?}-{version}");
+        let sent = Sent {
+            input: Input::Json(&input),
+            idempotency_key: Some(&key),
+        };
+        let store = &site.office.studio.store;
+        code(execute::<ChangeMedia>(
+            store,
+            &site.office.studio.ask(&agent),
+            sent,
+        ))
+    };
+    let refused = Some(ProblemCode::NeedsPerson);
+    assert_eq!(says(PeopleShown::Nobody, 2), refused);
+    assert_eq!(
+        says(PeopleShown::Agreed, 2),
+        None,
+        "it stays as a person said"
+    );
+    assert_eq!(says(PeopleShown::NotAskedYet, 3), None);
+    assert_eq!(says(PeopleShown::Agreed, 4), refused);
+}
+
+#[test]
+fn staff_of_one_studio_have_only_the_feeds_of_its_channels() {
+    let mut site = Site::open();
+    assert!(site.office.give(ANA, CY, Role::Marketer, Some(1)).is_ok());
+    let one = site.picture(1);
+    let post_id = site.post("First", &[&one], None);
+    let feed_id = site.feed(9, None);
+    let create = CreateFeed {
+        channel_id: site.channel.clone(),
+        ..CreateFeed::example()
+    };
+    let change = ChangeFeed {
+        feed_id: feed_id.clone(),
+        ..ChangeFeed::example()
+    };
+    let hide = HideFeedPost {
+        feed_id: feed_id.clone(),
+        post_id,
+        hidden: true,
+    };
+    let cy = site.office.person(CY);
+    for refused in [
+        site.office.act(CY, &create),
+        site.office.act(CY, &change),
+        site.office.act(CY, &hide),
+        site.ask::<ListFeedPosts>(&cy, &feed_id),
+        site.office.act(CY, &RemoveFeed { feed_id }),
+    ] {
+        assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
+    }
+    let own = CreateFeed {
+        channel_id: site.office.channel(Network::Instagram, Some(1)),
+        ..CreateFeed::example()
+    };
+    let own = read::<FeedCreated>(site.office.act(CY, &own)).feed_id;
+    let feeds: Feeds = read(site.office.look::<ListFeeds>(CY));
+    let ids: Vec<_> = feeds.items.into_iter().map(|feed| feed.feed_id).collect();
+    assert_eq!(ids, [own]);
+}
+
+#[test]
+fn staff_see_every_post_that_is_on_the_website_however_many_are_hidden() {
+    let mut site = Site::open();
+    let one = site.picture(1);
+    let feed = site.feed(2, None);
+    let oldest = site.post("Oldest", &[&one], None);
+    for _ in 0..20 {
+        let post = site.post("Hidden", &[&one], None);
+        assert!(site.hide(&feed, &post, true).is_ok());
+    }
+    assert_eq!(site.shown(&feed), std::slice::from_ref(&oldest));
+    let bo = site.office.person(BO);
+    let choices: FeedChoices = read(site.ask::<ListFeedPosts>(&bo, &feed));
+    assert_eq!(choices.items.len(), 21);
+    let last = choices.items.last().map(|one| &one.post.post_id);
+    assert_eq!(last, Some(&oldest));
+}
+
+#[test]
+fn a_story_and_a_post_that_is_only_a_clip_stay_out() {
+    let mut site = Site::open();
+    let one = site.picture(1);
+    let clip: MediaInfo = read(site.office.send_clip(&site.files, CLIP).1);
+    let described = site
+        .office
+        .describe(&clip, "A stretch", PeopleShown::Nobody);
+    assert!(described.is_ok());
+    let feed = site.feed(9, None);
+    site.post("A story", &[&one], None);
+    site.post("A film", &[&one], None);
+    assert_eq!(site.shown(&feed).len(), 2);
+    site.office.studio.script(
+        "UPDATE social_posts SET kind = 'story' WHERE body_json LIKE '%A story%';
+         UPDATE social_posts SET body_json = json_set(body_json, '$.media[0]',
+           (SELECT media_item_id FROM media_items JOIN clips USING (file_id)))
+         WHERE body_json LIKE '%A film%';",
+    );
+    assert_eq!(site.shown(&feed), []);
+    assert!(!site.loads(&feed, &clip.media_id));
 }
 
 #[test]

@@ -71,10 +71,10 @@ pub async fn act(
     let may_be_kept = action.facts.path == feeds::ADDRESS && outcome.is_ok();
     let response = respond(outcome)?;
     if may_be_kept {
-        // Long enough for a busy page, and short enough to hide a post in time.
-        response
-            .headers()
-            .set("Cache-Control", "public, max-age=300")?;
+        // Long enough for a busy page, and short enough to hide a post in time. A browser may get it
+        // at the end of our five minutes, so it keeps it for less.
+        let keep = "public, max-age=60, s-maxage=300";
+        response.headers().set("Cache-Control", keep)?;
     }
     Ok(response)
 }

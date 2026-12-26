@@ -44,7 +44,7 @@ it("shows posts on the studio's own site, and asks us only now and then", async 
   const show = () => server.fetch(`/api/v1/public/feeds/show?feed_id=${feed}`);
   const shown = await show();
   expect(shown.headers.get('Access-Control-Allow-Origin')).toBe('*');
-  expect(shown.headers.get('Cache-Control')).toBe('public, max-age=300');
+  expect(shown.headers.get('Cache-Control')).toBe('public, max-age=60, s-maxage=300');
   const answer = await shown.json();
   expect(textAt(answer, 'items', 0, 'text')).toBe('Good morning');
   const address = textAt(answer, 'items', 0, 'picture');
@@ -52,7 +52,7 @@ it("shows posts on the studio's own site, and asks us only now and then", async 
 
   const picture = await server.fetch(address);
   expect(picture.headers.get('Content-Type')).toBe('image/png');
-  expect(picture.headers.get('Cache-Control')).toBe('public, max-age=3600');
+  expect(picture.headers.get('Cache-Control')).toBe('public, max-age=600, s-maxage=3600');
   expect(picture.headers.get('Cross-Origin-Resource-Policy')).toBe('cross-origin');
   expect(Buffer.from(await picture.arrayBuffer()).equals(longPicture())).toBe(true);
 

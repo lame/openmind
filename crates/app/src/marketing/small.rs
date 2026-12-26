@@ -3,7 +3,6 @@
 
 use openmind_contract::media::MediaInfo;
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::ApiScope;
 use openmind_core::id::{Id, MediaItem};
 use openmind_core::media::{MediaKind, mark};
 use openmind_core::picture::Picture;
@@ -31,7 +30,8 @@ const UPLOAD: Facts = Facts {
     title: "Add a small copy of a picture",
     description: "Takes in a small copy of a picture that is there.",
     from: CalledFrom::OwnPages,
-    scope: Some(ApiScope::Draft),
+    // Websites show it in place of the picture, so no program may choose it.
+    scope: None,
 };
 
 /// Takes it in once. A second one gives the picture as it is, so to send it twice does no harm.
@@ -69,6 +69,9 @@ async fn take_in(
         Ok(())
     })?;
     let before = before?;
+    if !picture.has_shape_of(before.width, before.height) {
+        return Err(wrong().into());
+    }
     if before.small_address.is_some() {
         return Ok(before);
     }

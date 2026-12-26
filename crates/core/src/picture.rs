@@ -46,6 +46,15 @@ impl Picture {
             .filter(|picture| SIDE.contains(&picture.width) && SIDE.contains(&picture.height))
             .ok_or(NotAPicture)
     }
+
+    /// Whether it can be a smaller copy of a picture of this size, with its sides rounded.
+    pub fn has_shape_of(&self, width: u32, height: u32) -> bool {
+        let area = |one: u32, other: u32| u64::from(one).saturating_mul(u64::from(other));
+        let off = area(width, self.height).abs_diff(area(height, self.width));
+        self.width <= width
+            && self.height <= height
+            && off <= u64::from(width).saturating_add(u64::from(height))
+    }
 }
 
 /// Bytes that are read from the front.
@@ -389,6 +398,28 @@ mod tests {
 
     fn holds(bytes: &[u8], part: &[u8]) -> bool {
         bytes.windows(part.len()).any(|window| window == part)
+    }
+
+    #[test]
+    fn a_smaller_copy_has_the_same_shape_but_for_rounding() {
+        let sized = |width, height| Picture {
+            kind: PictureKind::Jpeg,
+            width,
+            height,
+            bytes: Vec::new(),
+        };
+        for ((width, height), of, fits) in [
+            ((853, 640), (4000, 3000), true),
+            ((640, 853), (3000, 4000), true),
+            ((1600, 1), (12_000, 1), true),
+            ((300, 200), (300, 200), true),
+            ((640, 853), (4000, 3000), false),
+            ((640, 640), (4000, 3000), false),
+            ((8000, 6000), (4000, 3000), false),
+        ] {
+            let small = sized(width, height);
+            assert_eq!(small.has_shape_of(of.0, of.1), fits, "{small:?} of {of:?}");
+        }
     }
 
     #[test]

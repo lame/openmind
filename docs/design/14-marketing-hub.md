@@ -89,8 +89,8 @@ Still to come: a picture of a QR code to download.
 
 - `Picture::read` in `core::picture` takes in a JPEG, PNG or WebP of up to 10 MB. The kind comes from the bytes, never from the name. It keeps only what draws the picture, so where and when a photo was taken, the camera and any comment are gone before we store it. How it is turned stays.
 - The bytes go to the bucket first, then the database hears of it, so a picture in the list can always be shown. The same picture sent twice is one picture.
-- A new picture starts as "not asked yet": no post with it can be planned until someone says that nobody is shown, or that everyone shown agreed.
-- Only staff of marketing can load it, from our own address, with headers that let a browser show it and never run it. Removing it deletes the bytes by an effect, which is tried again until it worked.
+- A new picture starts as "not asked yet": no post with it can be planned until someone says that nobody is shown, or that everyone shown agreed. An assistant can't say that.
+- Only staff of marketing can load it, from our own address, until a feed shows it on a website. It comes with headers that let a browser show it and never run it. Removing it deletes the bytes by an effect, which is tried again until it worked.
 - An instance without a bucket works as before, and answers `service_unavailable` when someone adds a picture.
 - Tags come later.
 
@@ -111,10 +111,10 @@ A feed shows the newest posts of one channel on the studio's own website. The sc
 - A post is shown once it is out and has a picture. Stories are not shown, nor posts that are only a clip, because we have no still of it. We look through the newest 200 posts of the channel.
 - A picture that was removed, or whose people no longer agree, goes from the feed at once. So does everything when the channel is removed.
 - `GET /api/v1/public/feeds/show?feed_id=…` gives the posts, `/api/v1/public/feeds/picture` a picture, and only one that the feed shows now. The visitor's browser never talks to the network, so there is no tracking, no view limit and no badge.
-- Cloudflare keeps the posts for 5 minutes and a picture for an hour, before anything is counted against the visitor's network. So what was hidden may show that much longer to those who ask nearby.
+- Cloudflare keeps the posts for 5 minutes and a picture for an hour, before anything is counted against the visitor's network. A browser keeps them for 1 and 10 minutes more. So what was hidden may show that much longer to some. A post whose picture is gone is left out. It is a cache with a name of its own (`caches.open`), because the shared one is off in the managed hosting (section 9). **[check]** on Cloudflare itself.
 - `<openmind-feed>` shows it on any site (section 16). If there is nothing to show or we can't be reached, the site keeps what stands between the tags.
 
-**Small copies.** A website should not load photos of several megabytes. The browser of whoever adds a picture makes a copy with a short side of 640 pixels and sends it after the picture (`POST /api/v1/marketing/media/small`). If that fails, or a program added the picture, lists and feeds use the picture itself.
+**Small copies.** A website should not load photos of several megabytes. The browser of whoever adds a picture makes a copy with a short side of 640 pixels and sends it after the picture (`POST /api/v1/marketing/media/small`). It must have the shape of the picture, and no program may send one, because websites show it in place of the picture. If that fails, or a program added the picture, lists and feeds use the picture itself.
 
 **Later, with a connected network:**
 

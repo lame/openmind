@@ -10,7 +10,7 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::feed::{MOST_SHOWN, has_hashtag, read_hashtag};
-use openmind_core::id::{Id, MediaItem, SocialFeed, SocialPost};
+use openmind_core::id::{Id, MediaItem, SocialFeed};
 use openmind_core::social::{PeopleShown, PostKind};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::feeds::FeedRow;
@@ -33,8 +33,8 @@ pub const ADDRESS: &str = "/api/v1/public/feeds/show";
 pub const PICTURE_ADDRESS: &str = "/api/v1/public/feeds/picture";
 /// Among so many of the newest posts it looks for those it shows.
 const LOOKS_AT: u16 = 200;
-/// Staff also see some of those that would move up if they hid one.
-const MOST_CHOICES: usize = 48;
+/// Staff also see so many of those that would move up if they hid one.
+const SPARE: usize = 12;
 
 fn note(feed: Id<SocialFeed>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
     let event = DomainEvent::FeedChanged { feed };
@@ -130,32 +130,33 @@ fn belongs(post: &PostRow, feed: &FeedRow) -> bool {
         })
 }
 
-/// The newest posts of a feed that are not among `without`.
-fn posts(
-    feed: &FeedRow,
-    without: &[Id<SocialPost>],
-    at_most: usize,
-    repos: &dyn Repos,
-) -> Result<Vec<Shown>, DbFault> {
-    let mut shown = Vec::new();
+/// The newest posts of a feed, each with whether it is hidden, until `room` are not.
+fn posts(feed: &FeedRow, room: usize, repos: &dyn Repos) -> Result<Vec<(Shown, bool)>, DbFault> {
+    let hidden = repos.feeds().hidden(&feed.id)?;
+    let mut posts = Vec::new();
+    let mut left = room;
     for post in repos.posts().published(&feed.channel, LOOKS_AT)? {
-        if shown.len() == at_most {
+        if left == 0 {
             break;
         }
-        if !belongs(&post, feed) || without.contains(&post.id) {
+        if !belongs(&post, feed) {
             continue;
         }
         if let Some(picture) = picture(&post, repos)? {
-            shown.push(Shown { post, picture });
+            let is_hidden = hidden.contains(&post.id);
+            left = left.saturating_sub(usize::from(!is_hidden));
+            posts.push((Shown { post, picture }, is_hidden));
         }
     }
-    Ok(shown)
+    Ok(posts)
 }
 
 /// What visitors see.
 fn visible(feed: &FeedRow, repos: &dyn Repos) -> Result<Vec<Shown>, DbFault> {
-    let hidden = repos.feeds().hidden(&feed.id)?;
-    posts(feed, &hidden, usize::from(feed.most), repos)
+    let all = posts(feed, usize::from(feed.most), repos)?.into_iter();
+    Ok(all
+        .filter_map(|(one, is_hidden)| (!is_hidden).then_some(one))
+        .collect())
 }
 
 /// The file of a picture, if the feed shows it now. The small copy, if there is one.
@@ -307,10 +308,10 @@ impl Query for ListFeedPosts {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FeedChoices, Stop> {
         let feed = own(&self.feed_id, repos, ask)?;
         let (_, channel) = find(&feed.id, repos)?;
-        let hidden = repos.feeds().hidden(&feed.id)?;
-        let all = posts(&feed, &[], MOST_CHOICES, repos)?.into_iter();
-        let items = all.map(|one| FeedChoice {
-            hidden: hidden.contains(&one.post.id),
+        let room = usize::from(feed.most).saturating_add(SPARE);
+        let all = posts(&feed, room, repos)?.into_iter();
+        let items = all.map(|(one, hidden)| FeedChoice {
+            hidden,
             medium: info(one.picture.clone()),
             post: one.info(&feed, &channel, ask),
         });

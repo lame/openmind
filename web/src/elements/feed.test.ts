@@ -74,6 +74,15 @@ it.each([
   expect([host.shadowRoot, host.textContent]).toEqual([null, 'See us on Instagram']);
 });
 
+it('leaves out a post whose picture is gone, and with the last one the whole feed', async () => {
+  await show(() => Response.json(feed));
+  const pictures = Array.from(host.shadowRoot?.querySelectorAll('img') ?? []);
+  pictures[0]?.dispatchEvent(new Event('error'));
+  expect(host.shadowRoot?.querySelectorAll('li')).toHaveLength(1);
+  pictures[1]?.dispatchEvent(new Event('error'));
+  expect(host.shadowRoot?.innerHTML).toBe('<slot></slot>');
+});
+
 it('leads nowhere that is no web page', async () => {
   const items = [{ ...post, link: 'javascript:alert(1)' }];
   await show(() => Response.json({ ...feed, link: 'data:text/html,x', items }));

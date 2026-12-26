@@ -7,7 +7,7 @@ use jiff::SignedDuration;
 use openmind_contract::me::Done;
 use openmind_contract::media::{ChangeMedia, MediaInfo, MediaList, RemoveMedia};
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{Actor, ApiScope, Need};
 use openmind_core::id::{Id, MediaItem};
 use openmind_core::media::{MediaKind, mark};
 use openmind_core::picture::Picture;
@@ -289,7 +289,7 @@ impl Command for ChangeMedia {
         name: "change_media",
         path: "/api/v1/marketing/media/change",
         title: "Describe a picture or clip",
-        description: "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown.",
+        description: "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };
@@ -312,6 +312,12 @@ impl Command for ChangeMedia {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = media(&self.media_id, repos)?;
+        // Only a person can know that people agreed. It may put a picture back on a website.
+        let is_word_of_people =
+            self.people != row.people && self.people != PeopleShown::NotAskedYet;
+        if is_word_of_people && matches!(ask.actor, Actor::Agent { .. }) {
+            return Err(ProblemCode::NeedsPerson.into());
+        }
         let mut form = Form::default();
         let row = MediaRow {
             title: form.text("title", &self.title, LONGEST_NAME),

@@ -1,5 +1,6 @@
 //! For the studio's own website, which has another address than this instance.
 
+use openmind_app::marketing::feeds;
 use worker::{Cache, Context, Env, Headers, Method, Request, Response, Result};
 
 /// A page of any site may read the answer. It is sent without the visitor's sign-in, and says the
@@ -24,16 +25,24 @@ pub fn may_ask() -> Result<Response> {
     open(Response::empty()?.with_status(204).with_headers(headers))
 }
 
-/// An answer that says it may be kept is asked once and then given to every visitor nearby, before
-/// anything is counted against their network.
+/// One of our own, because the managed hosting turns the shared one off. Each instance has its own
+/// there.
+const CACHE: &str = "public";
+
+/// The posts and pictures of a feed are asked once and then given to every visitor nearby, before
+/// anything is counted against their network. Without the cache they are only asked more often.
 pub async fn kept(request: Request, env: Env, ctx: &Context) -> Result<Response> {
-    if request.method() != Method::Get || request.headers().get("Range")?.is_some() {
+    let is_kept = [feeds::ADDRESS, feeds::PICTURE_ADDRESS].contains(&&*request.path());
+    let is_piece = request.headers().get("Range")?.is_some();
+    if !is_kept || is_piece || request.method() != Method::Get {
         return crate::answer(request, env).await;
     }
-    let cache = Cache::default();
+    let cache = Cache::open(CACHE.to_owned()).await;
     let address = request.url()?.to_string();
-    if let Some(found) = cache.get(&address, false).await? {
-        return Ok(found);
+    match cache.get(&address, false).await {
+        Ok(Some(found)) => return Ok(found),
+        Ok(None) => {}
+        Err(fault) => worker::console_error!("not read from the cache: {fault}"),
     }
     let mut response = crate::answer(request, env).await?;
     let says = response.headers().get("Cache-Control")?.unwrap_or_default();

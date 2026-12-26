@@ -22711,7 +22711,7 @@
     },
     "/api/v1/marketing/media/change": {
       "post": {
-        "description": "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown.",
+        "description": "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
         "operationId": "change_media",
         "parameters": [
           {

@@ -24,6 +24,8 @@ li > * { display: block; aspect-ratio: 1; overflow: hidden;
 img { display: block; width: 100%; height: 100%; object-fit: cover; }
 p { margin: var(--openmind-gap, 0.5rem) 0 0; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+/* The row cuts off what lies outside of it. */
+ul.row :focus-visible { outline-offset: -3px; }
 `;
 
 const NETWORKS: Readonly<Record<Feed['network'], string>> = {
@@ -85,6 +87,19 @@ function drawPost(post: Post, channel: string): HTMLLIElement {
   return item;
 }
 
+/** A post may have been hidden since we heard of it, and then its picture is gone. */
+function leaveOutLost(root: ShadowRoot, list: HTMLUListElement): void {
+  for (const picture of list.querySelectorAll('img')) {
+    picture.addEventListener('error', () => {
+      picture.closest('li')?.remove();
+      if (list.childElementCount === 0) {
+        // What stands between the tags of the site shows here.
+        root.replaceChildren(document.createElement('slot'));
+      }
+    });
+  }
+}
+
 function draw(host: HTMLElement, feed: Feed): void {
   const name = `${feed.channel} · ${NETWORKS[feed.network]}`;
   const list = make('ul', 'list', ...feed.items.map((post) => drawPost(post, feed.channel)));
@@ -97,6 +112,7 @@ function draw(host: HTMLElement, feed: Feed): void {
   const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
   root.adoptedStyleSheets = [sheet];
   root.replaceChildren(list, about);
+  leaveOutLost(root, list);
 }
 
 const isFeed = (answer: unknown): answer is Feed =>
