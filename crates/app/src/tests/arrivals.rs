@@ -7,7 +7,6 @@ use openmind_contract::marketing::{
     ArchiveMarketingPlan, CreateMarketingPlan, MarketingPlanCreated,
 };
 use openmind_contract::people::SetGuardian;
-use openmind_core::access::OwnWork;
 use openmind_core::booking::BookingState;
 use openmind_core::id::MarketingPlan;
 
@@ -16,7 +15,6 @@ use super::office::{ANA, CY};
 use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
-use crate::jobs::run_due;
 use crate::marketing::links::follow;
 
 const JANUARY: &str = "january-launch";
@@ -192,13 +190,7 @@ fn an_arrival_is_noted_once_a_day_and_forgotten_after_400_days() {
     desk.comes(FLO, JANUARY, "instagram");
     assert_eq!(desk.noted(), 3);
     let run = |desk: &Desk| {
-        let studio = &desk.classes.office.studio;
-        let actor = Actor::Job(OwnWork::TimedJobs);
-        let ask = Ask {
-            now: desk.classes.office.now,
-            ..studio.ask(&actor)
-        };
-        run_due(&studio.store, &ask).unwrap();
+        desk.classes.office.run_jobs();
         desk.noted()
     };
     desk.at("2028-02-09T13:00:00Z");

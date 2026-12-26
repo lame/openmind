@@ -3,6 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { hub, plan, planned } from '../../testing/harbour-posts.ts';
+import type { Platform } from '../../platform/platform.ts';
 import { type Answers, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
@@ -31,7 +32,11 @@ const result: Schemas['PlanResult'] = {
 
 const twins = [link, { ...link, code: 'aa2bb3c', target: 'https://studio.example/account' }];
 
-const show = (answers: Answers = {}, copy = () => Promise.resolve(true)) =>
+const show = (
+  answers: Answers = {},
+  copy: Platform['copy'] = () => Promise.resolve(true),
+  more: Partial<Platform> = {},
+) =>
   open(
     '/marketing/plans/pla_1',
     {
@@ -41,7 +46,7 @@ const show = (answers: Answers = {}, copy = () => Promise.resolve(true)) =>
       '/api/v1/marketing/posts?plan_id=pla_1': { items: [{ ...planned, plan_id: 'pla_1' }] },
       ...answers,
     },
-    { copy },
+    { copy, ...more },
   );
 
 it('shows what a plan brought in beside its goal, and where it came from', async () => {
@@ -138,6 +143,25 @@ it('copies a link, shows its code, and leads it elsewhere', async () => {
       target: 'https://studio.example/?day=2027-02-01',
     });
   });
+});
+
+it('saves the code as a picture, or says that it could not', async () => {
+  const saved: [number, string][] = [];
+  const saveCode: Platform['saveCode'] = (rows, name) => {
+    saved.push([rows.length, name]);
+    return Promise.resolve(saved.length > 1);
+  };
+  show({}, undefined, { saveCode });
+  await press('QR code: Instagram');
+  await press('Download the picture');
+  expect(await screen.findByText(/^This browser can not make the picture/)).toBeTruthy();
+  await press('Download the picture');
+  await waitFor(() => {
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  expect(saved.map(([, name]) => name)).toEqual(['qr-7k3mx9a.png', 'qr-7k3mx9a.png']);
+  // Four white dots on each side of the smallest codes, which have 21 dots and more.
+  expect(saved[0]?.[0]).toBeGreaterThanOrEqual(29);
 });
 
 it('shows the posts of the plan with their state, and opens one', async () => {

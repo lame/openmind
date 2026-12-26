@@ -217,6 +217,7 @@ agents: with ReadStudio
   list_feeds
   list_feed_posts *
   list_experiments
+  foresee_experiment
 
 people: Owner Admin Manager Marketer; of the studio: nobody; of another: nobody
 sign-in: usual

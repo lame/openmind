@@ -1648,6 +1648,11 @@ CREATE TABLE experiments (
 ) STRICT;
 CREATE UNIQUE INDEX one_experiment_per_place ON experiments (place, place_ref) WHERE state IN ('running','paused');
 
+-- The A/B tests whose shares move to the better version each day.
+CREATE TABLE experiment_moving (
+  experiment_id TEXT PRIMARY KEY REFERENCES experiments
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE experiment_versions (
   experiment_version_id TEXT PRIMARY KEY,
   experiment_id TEXT NOT NULL REFERENCES experiments,

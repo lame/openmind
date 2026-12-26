@@ -64,7 +64,25 @@ allow_attributes_without_reason = "deny"
 [profile.release]
 lto = true
 codegen-units = 1
-opt-level = "s"
+opt-level = "z"
+# Nearly all of it runs briefly, so it is built as small as it can be. What packs, locks and signs
+# many bytes is built for speed: without this a backup takes twice as long.
+[profile.release.package.chacha20]
+opt-level = 3
+[profile.release.package.poly1305]
+opt-level = 3
+[profile.release.package.crc32fast]
+opt-level = 3
+[profile.release.package.crypto-bigint]
+opt-level = 3
+[profile.release.package.flate2]
+opt-level = 3
+[profile.release.package.miniz_oxide]
+opt-level = 3
+[profile.release.package.p256]
+opt-level = 3
+[profile.release.package.sha2]
+opt-level = 3
 # Hashing a password is the one thing here that takes long.
 [profile.release.package.argon2]
 opt-level = 3

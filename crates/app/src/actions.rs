@@ -29,8 +29,8 @@ use openmind_contract::courses::{
     ListCoursePeople, ListCourseRuns, ListCourses, OpenCourseRun,
 };
 use openmind_contract::experiments::{
-    CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, NoteGoalReached,
-    NoteVersionSeen, PauseExperiment, StartExperiment,
+    CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, ForeseeExperiment,
+    NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
 };
 use openmind_contract::feeds::{ChangeFeed, CreateFeed, HideFeedPost, RemoveFeed};
 use openmind_contract::forms::{
@@ -432,6 +432,7 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.command::<RemoveFeed>();
     visitor.query::<ShowFeed>();
     visitor.query::<ListExperiments>();
+    visitor.query::<ForeseeExperiment>();
     visitor.command::<CreateExperiment>();
     visitor.command::<ChangeExperiment>();
     visitor.command::<StartExperiment>();

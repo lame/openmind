@@ -49,9 +49,16 @@ fn chance(chance: Chance) -> VersionChance {
     }
 }
 
-fn verdict(row: &ExperimentRow, ask: &Ask<'_>) -> Option<ExperimentVerdict> {
+/// How long it has run, or ran. Missing before the first start.
+fn days_of(row: &ExperimentRow, ask: &Ask<'_>) -> Option<u16> {
     let ended = row.ended_at.unwrap_or(ask.now);
     let days = ended.duration_since(row.started_at?).as_hours() / 24;
+    Some(u16::try_from(days).unwrap_or(u16::MAX))
+}
+
+/// What the counts say so far.
+pub(super) fn judged(row: &ExperimentRow, ask: &Ask<'_>) -> Option<Verdict> {
+    let days = days_of(row, ask)?;
     let counts: Vec<_> = row
         .versions
         .iter()
@@ -61,8 +68,11 @@ fn verdict(row: &ExperimentRow, ask: &Ask<'_>) -> Option<ExperimentVerdict> {
             goals: version.goals,
         })
         .collect();
-    let days = u16::try_from(days).unwrap_or(u16::MAX);
-    Some(match judge(&counts, days, &ExperimentRules::default()) {
+    Some(judge(&counts, days, &ExperimentRules::default()))
+}
+
+fn verdict(row: &ExperimentRow, ask: &Ask<'_>) -> Option<ExperimentVerdict> {
+    Some(match judged(row, ask)? {
         Verdict::TooEarly {
             more_visitors_needed,
             more_days_needed,
@@ -99,6 +109,7 @@ fn info(row: ExperimentRow, ask: &Ask<'_>) -> ExperimentInfo {
         goal: row.goal,
         goal_days: row.goal_days,
         state: row.state,
+        moves: row.moves,
         versions: row.versions.into_iter().map(version).collect(),
         winner_id: row.winner,
         started_at: row.started_at,
@@ -230,6 +241,7 @@ impl Command for CreateExperiment {
             goal: ExperimentGoal::Clicked,
             goal_days: 7,
             versions: example_versions(),
+            moves: false,
         }
     }
 
@@ -252,6 +264,7 @@ impl Command for CreateExperiment {
             goal: self.goal,
             goal_days: self.goal_days,
             state: ExperimentState::Draft,
+            moves: self.moves,
             winner: None,
             started_at: None,
             ended_at: None,
@@ -307,6 +320,7 @@ impl Command for ChangeExperiment {
             goal: ExperimentGoal::Clicked,
             goal_days: 14,
             versions: example_versions(),
+            moves: false,
             version: 1,
         }
     }
@@ -335,6 +349,7 @@ impl Command for ChangeExperiment {
             slot: described.slot,
             goal: self.goal,
             goal_days: self.goal_days,
+            moves: self.moves,
             ..row
         };
         save(&row, repos, ask)
