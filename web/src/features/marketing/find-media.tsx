@@ -1,15 +1,29 @@
 import { type ReactNode, useState } from 'react';
 import { isFound } from '../../domain/find.ts';
 import { useMessages } from '../../i18n/context.ts';
-import { Input } from '../../ui/field.tsx';
+import { FormBody, Input } from '../../ui/field.tsx';
 import { Note } from '../../ui/page.tsx';
 import type { Media } from './facts.ts';
 
 /** With fewer, looking is quicker than typing. */
 const FEW = 6;
 
+const HINTED = 15;
+
+/** The tags that are used most, for a hint. */
+export function mostUsed(media: readonly Media[]): string[] {
+  const uses = new Map<string, number>();
+  for (const tag of media.flatMap(({ tags }) => tags)) {
+    uses.set(tag, (uses.get(tag) ?? 0) + 1);
+  }
+  const order = [...uses].toSorted(([one, ones], [other, others]) =>
+    ones === others ? one.localeCompare(other) : others - ones,
+  );
+  return order.slice(0, HINTED).map(([tag]) => tag);
+}
+
 /** Every tag that is in use, for suggestions. */
-export const tagsOf = (media: readonly Media[]): string[] =>
+const tagsOf = (media: readonly Media[]): string[] =>
   [...new Set(media.flatMap(({ tags }) => tags))].toSorted((one, other) =>
     one.localeCompare(other),
   );
@@ -31,11 +45,12 @@ export function FindMedia({
   const texts = useMessages().marketingPage;
   const [typed, setTyped] = useState('');
   const isShort = media.length <= FEW && typed === '';
-  const found = media.filter((medium) => isKept(medium) || says(typed, medium));
+  const fitting = new Set(media.filter((medium) => says(typed, medium)));
+  const found = media.filter((medium) => isKept(medium) || fitting.has(medium));
   return (
     <>
       {!isShort && (
-        <>
+        <FormBody>
           <Input
             name="find"
             type="search"
@@ -44,8 +59,8 @@ export function FindMedia({
             suggestions={tagsOf(media)}
             onType={setTyped}
           />
-          <div role="status">{typed !== '' && <Note>{texts.found(found.length)}</Note>}</div>
-        </>
+          <div role="status">{typed !== '' && <Note>{texts.found(fitting.size)}</Note>}</div>
+        </FormBody>
       )}
       {children(found)}
     </>

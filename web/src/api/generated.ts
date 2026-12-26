@@ -6961,6 +6961,7 @@ export interface components {
             readonly people: components["schemas"]["PeopleShown"];
             /**
              * @description Words to find it by, without commas and up to 40 letters each. They become small letters.
+             *     Send those it has as well: leaving them out takes them away.
              * @default []
              */
             readonly tags: readonly string[];

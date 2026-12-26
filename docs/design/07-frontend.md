@@ -15,16 +15,15 @@ web/
     features/   booking, shop, me, desk, schedule, clients, money, pay, inbox, video, marketing, site, team, agents, imports, settings
     app/        Routes, shells, providers, start-up
     i18n/       Messages by language, typed keys
-    elements/   What a studio puts on its own website. Built apart, as embed/v1.js
+    elements/   The feed for a studio's own website. Taken out in M6 (section 16)
 ```
 ```
 packages/
-  elements/     Web components for a studio's own site. No React. The first is in web/src/elements (section 16)
-  sdk/          The typed client. web/src/api is built on it
+  sdk/          The typed client, without a look. web/src/api is built on it
   edge/         A/B choice for sites with a server
 ```
 
-Booking is not built twice. Its steps, states and texts are a small package without a screen (`packages/booking-flow`), used by the React app and by the Lit elements. Payment is always the instance's own page.
+Booking is not built twice. Its steps and states are a small package without a screen (`packages/booking-flow`), used by the React app and by the SDK, so a studio's own site gets the same steps and draws them itself. A card is always filled in on a page of the instance: `/pay/`, or the payment box that a site shows in a frame (section 16).
 
 A card is filled in under `/pay/`, in a form that Stripe shows inside our page, so no card number comes near our code. Only those pages may load anything from Stripe (`web/public/_headers`). The rules of a page count from when it is loaded, so every link to them loads the page anew. Before the form, the page says when the card is kept and what it will be used for (`keeps_card`). What became of the payment is always asked from the server, never believed from the page.
 
@@ -101,7 +100,7 @@ Server data lives in TanStack Query only. Filters and open tabs live in the addr
 
 ## A studio's own website, and search engines
 
-Embeds, data for static and dynamic sites, and hosted sites are in [section 16](16-sites-and-embeds.md).
+How a site uses the API, data for static and dynamic sites, and hosted sites are in [section 16](16-sites.md).
 
 Public pages (schedule, class, course, instructor, video) get their title, description and schema.org data from the Rust edge, placed in the HTML before it is sent, so search engines and link previews see them.
 

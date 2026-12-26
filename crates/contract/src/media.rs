@@ -50,6 +50,7 @@ pub struct ChangeMedia {
     #[schemars(length(max = 80))]
     pub credit: String,
     /// Words to find it by, without commas and up to 40 letters each. They become small letters.
+    /// Send those it has as well: leaving them out takes them away.
     #[serde(default)]
     #[schemars(length(max = 20))]
     pub tags: Vec<String>,

@@ -83,13 +83,21 @@ it('finds pictures by what is written about them', async () => {
 });
 
 it('keeps what was picked for a post while others are looked for', async () => {
-  open('/marketing', { ...hub([]), '/api/v1/marketing/media': { items: many } });
+  const sent = open('/marketing', { ...hub([]), '/api/v1/marketing/media': { items: many } });
   await press('Write a post');
   await press('Door 3');
   await type('Find a picture or video', 'class');
   expect(await screen.findByRole('button', { name: 'Stretching' })).toBeTruthy();
+  expect(screen.getByText('1 fits.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Door 3, 1' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Mats' })).toBeNull();
+  await press('Door 3, 1');
+  expect(screen.getByRole('button', { name: 'Door 3' })).toBeTruthy();
+  const goesOn = fireEvent.keyDown(screen.getByLabelText('Find a picture or video'), {
+    key: 'Enter',
+  });
+  expect(goesOn).toBe(false);
+  expect(sent).toEqual([]);
 });
 
 it('tags a picture', async () => {
@@ -99,7 +107,7 @@ it('tags a picture', async () => {
     [at('change')]: {},
   });
   await press('Describe it: Mats');
-  expect(await screen.findByText('Used so far: class, morning, props')).toBeTruthy();
+  expect(await screen.findByText(/Used most so far: class, morning, props\./)).toBeTruthy();
   await type('Tags', 'props, Evening light,');
   await press('Save');
   await waitFor(() => {

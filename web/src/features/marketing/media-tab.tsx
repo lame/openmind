@@ -11,7 +11,7 @@ import { FileInput, FormBody } from '../../ui/field.tsx';
 import { Thumb } from '../../ui/media.tsx';
 import { Alert, Button, Dialog, Note, Row, Section } from '../../ui/page.tsx';
 import { type Media, useMedia } from './facts.ts';
-import { FindMedia, tagsOf } from './find-media.tsx';
+import { FindMedia, mostUsed } from './find-media.tsx';
 import { type RowForm, Rows } from './rows.tsx';
 
 const KINDS = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime';
@@ -192,7 +192,7 @@ function Describe({
 }) {
   const texts = useMessages().marketingPage;
   const { media_id, title, alt_text, people, credit, tags, version } = medium;
-  const known = tagsOf(useMedia() ?? []);
+  const known = mostUsed(useMedia() ?? []);
   return (
     <ActForm
       path="/api/v1/marketing/media/change"
@@ -211,8 +211,14 @@ function Describe({
       <Thumb medium={medium} large />
       <TextField name="title" label={texts.name} value={title} />
       <LongTextField name="alt_text" label={texts.altText} value={alt_text} />
-      <TextField name="tags" label={texts.tags} hint={texts.tagsHint} value={tags.join(', ')} />
-      {known.length > 0 && <Note>{texts.inUse(known.join(', '))}</Note>}
+      <TextField
+        name="tags"
+        label={texts.tags}
+        hint={[texts.tagsHint, ...(known.length === 0 ? [] : [texts.inUse(known.join(', '))])].join(
+          ' ',
+        )}
+        value={tags.join(', ')}
+      />
       <SelectField
         name="people"
         label={texts.people}

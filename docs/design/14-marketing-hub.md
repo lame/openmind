@@ -76,7 +76,7 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - **Plans** and **Ideas** are lists. A post can be written straight from an idea: it begins with the note, and keeps the plan.
 - While someone writes, the letters, hashtags and mentions are counted for each network that was picked. `web/src/domain/letters.ts` counts as `core::social` does, and the server checks again.
 - **How it will look** opens under a post, while it is written and when it is read: for each place it goes to, the text up to "more", and the pictures in the shape that network gives them. It says when a picture is cut at the edges, when the post has more pictures than that kind takes, and when an address cannot be tapped. What each network shows is data beside its limits (`Look` in `core::social`), so agents read it too. Nothing is refused because of it.
-- **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows whether the people in it agreed, and tags. A field finds one by its name, its tags or its description, there and while a post is written.
+- **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows, whether the people in it agreed, and its tags. A field finds one by its name, its tags or its description, there and while a post is written.
 - **A/B tests** makes a test of two to four versions, starts, pauses and ends it, and says in one sentence what the counts mean so far. Starting it, going on after a pause and picking the winner are there only for whoever may approve. Before the start, "How long will it take?" works that out from the visitors a week and how many of them do it today. An earlier test of the same part fills both in.
 - **Website feed** makes a feed, says which posts are on the website, hides single ones, and gives the code to paste.
 - **Channels** holds the pages and profiles, and their usual posting times.
@@ -92,7 +92,7 @@ A QR code can be downloaded as a PNG of about 2,000 pixels. The browser makes it
 - A new picture starts as "not asked yet": no post with it can be planned until someone says that nobody is shown, or that everyone shown agreed. An assistant can't say that.
 - Only staff of marketing can load it, from our own address, until a feed shows it on a website. It comes with headers that let a browser show it and never run it. Removing it deletes the bytes by an effect, which is tried again until it worked.
 - An instance without a bucket works as before, and answers `service_unavailable` when someone adds a picture.
-- Tags come later.
+- Each can have 20 tags of up to 40 letters. They are kept in small letters, without commas, and are replaced together.
 
 **Clips** (MP4 or MOV, up to 500 MB) are too long for one request, so they come in parts of 8 MB, in any order. A part that failed is sent again. When all are here, `core::clip` reads the index of the video for its size and length, and blanks where, when and with what it was filmed. Nothing in the file moves, so only the parts with the index are written again. The clip is in the list only after that.
 
@@ -112,7 +112,7 @@ A feed shows the newest posts of one channel on the studio's own website. The sc
 - A picture that was removed, or whose people no longer agree, goes from the feed at once. So does everything when the channel is removed.
 - `GET /api/v1/public/feeds/show?feed_id=…` gives the posts, `/api/v1/public/feeds/picture` a picture, and only one that the feed shows now. The visitor's browser never talks to the network, so there is no tracking, no view limit and no badge.
 - Cloudflare keeps the posts for 5 minutes and a picture for an hour, before anything is counted against the visitor's network. A browser keeps them for 1 and 10 minutes more. So what was hidden may show that much longer to some. A post whose picture is gone is left out. It is a cache with a name of its own (`caches.open`), because the shared one is off in the managed hosting (section 9). **[check]** on Cloudflare itself.
-- `<openmind-feed>` shows it on any site (section 16). If there is nothing to show or we can't be reached, the site keeps what stands between the tags.
+- A site draws the posts itself from that data (section 16). `<openmind-feed>`, built first, still does it for now and is taken out in M6.
 
 **Small copies.** A website should not load photos of several megabytes. The browser of whoever adds a picture makes a copy with a short side of 640 pixels and sends it after the picture (`POST /api/v1/marketing/media/small`). It must have the shape of the picture, and no program may send one, because websites show it in place of the picture. If that fails, or a program added the picture, lists and feeds use the picture itself.
 
@@ -184,4 +184,4 @@ When a link leads to a page of the instance, the browser keeps the tags in that 
 
 `GET /marketing/plans/result` adds these up for each source. We say "after", not "because of". Still to come: visits to outside sites (`visits_web`, section 16), and money, where an order remembers the last known touch before it.
 
-If the site uses Google Analytics or Meta Pixel, the widgets send the usual events to them, with the same event id as our server sends, so nothing is counted twice. No health-related field is ever sent.
+If the site uses Google Analytics or Meta Pixel, the site sends the usual events to them after `/checkout/check` says paid, with the event id from that answer, which our server uses too, so nothing is counted twice. No health-related field is ever sent.
