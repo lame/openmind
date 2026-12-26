@@ -1,16 +1,29 @@
 import { type ReactNode, useState } from 'react';
-import type { ActAnswer, ActInput, ActPath } from '../api/client.ts';
+import type { ActAnswer, ActInput, ActPath, Failure } from '../api/client.ts';
 import { useAct } from '../api/hooks.ts';
 import type { Typed } from '../domain/typed.ts';
 import { useMessages } from '../i18n/context.ts';
 import { Button, Dialog } from '../ui/page.tsx';
 import { Failed, Form } from './form.tsx';
 
+/** The same as the server would say it. */
+const missing = (names: readonly string[]): Failure => ({
+  type: 'problem',
+  problem: {
+    code: 'wrong_fields',
+    status: 422,
+    reference: '',
+    fields: names.map((field) => ({ field, code: 'missing' })),
+  },
+});
+
 /** A form that is one action, and nothing more. */
 export function ActForm<Path extends ActPath>({
   path,
   version = 0,
   read,
+  needs,
+  marks,
   submit,
   onDone,
   onTyped,
@@ -24,6 +37,10 @@ export function ActForm<Path extends ActPath>({
    */
   version?: number;
   read: (typed: Typed, version: number) => ActInput<Path>;
+  /** The names of the fields that may not stay empty. Without them, nothing is sent. */
+  needs?: (typed: Typed) => readonly string[];
+  /** Where to show what the server says about a field that is asked for under other names. */
+  marks?: Readonly<Record<string, readonly string[]>>;
   submit?: string;
   onDone?: (answer: ActAnswer<Path>) => void;
   onTyped?: () => void;
@@ -33,6 +50,7 @@ export function ActForm<Path extends ActPath>({
   const messages = useMessages();
   const [opened] = useState(version);
   const acting = useAct(path);
+  const [empty, setEmpty] = useState<readonly string[]>([]);
   const send = async (input: ActInput<Path>) => {
     const outcome = await acting.act(input);
     if (outcome.type === 'ok') {
@@ -41,9 +59,16 @@ export function ActForm<Path extends ActPath>({
   };
   return (
     <Form
-      acting={acting}
+      acting={empty.length > 0 ? { busy: false, failure: missing(empty) } : acting}
       submit={submit ?? messages.save}
-      onSend={(typed) => void send(read(typed, opened))}
+      marks={marks}
+      onSend={(typed) => {
+        const left = (needs?.(typed) ?? []).filter((name) => typed.text(name) === '');
+        setEmpty(left);
+        if (left.length === 0) {
+          void send(read(typed, opened));
+        }
+      }}
       onTyped={onTyped}
       more={more}
     >

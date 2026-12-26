@@ -127,16 +127,16 @@ impl Private {
     }
 
     pub fn free(&self, person: u8, day: &str) -> FreeTimes {
+        read(self.free_with(person, day, ""))
+    }
+
+    fn free_with(&self, person: u8, day: &str, more: &str) -> Outcome {
         let studio = id::<StudioKind>(1);
         let option = &self.option;
         let asked =
-            format!("studio_id={studio}&appointment_option_id={option}&from={day}&to={day}");
-        read(
-            self.desk
-                .classes
-                .office
-                .ask::<ListFreeTimes>(person, pairs(&asked)),
-        )
+            format!("studio_id={studio}&appointment_option_id={option}&from={day}&to={day}{more}");
+        let office = &self.desk.classes.office;
+        office.ask::<ListFreeTimes>(person, pairs(&asked))
     }
 
     pub fn asks(&self, starts_at: &str) -> BookAppointment {
@@ -266,6 +266,36 @@ fn a_late_cancel_costs_the_visit_and_still_gives_the_time_back() {
     private.desk.cancel(EVE, &again.booking_id);
     let other = private.for_client(FLO, ELEVEN);
     assert!(private.desk.act(CY, &other).is_ok());
+}
+
+#[test]
+fn a_late_cancel_does_not_read_as_if_the_studio_had_cancelled() {
+    let mut private = Private::open();
+    private.desk.give_pass(EVE, 1);
+    let made: BookingMade = read(private.book(EVE, ELEVEN));
+    private.desk.at("2027-01-08T12:00:00Z");
+    private.desk.cancel(EVE, &made.booking_id);
+    private.desk.at("2027-01-09T12:00:00Z");
+    let past = &private.desk.bookings(EVE).past[0];
+    assert_eq!(past.state, BookingState::LateCancelled);
+    assert!(!past.session_cancelled);
+}
+
+#[test]
+fn the_times_to_move_to_count_its_own_as_free() {
+    let mut private = Private::open();
+    private.desk.give_pass(EVE, 1);
+    let made: BookingMade = read(private.book(EVE, NINE));
+    let can_move = |private: &Private| private.desk.bookings(EVE).coming[0].can_move;
+    assert!(can_move(&private));
+    let asked = format!("&moving={}", made.booking_id);
+    let free: FreeTimes = read(private.free_with(EVE, FRIDAY, &asked));
+    assert_eq!(free.items[1].when.time, "09:30");
+    assert_ne!(private.times(EVE, FRIDAY)[0], "09:00");
+    let stranger = private.free_with(FLO, FRIDAY, &asked);
+    assert_eq!(code(stranger), Some(ProblemCode::NotFound));
+    private.desk.at("2027-01-08T03:00:00Z");
+    assert!(!can_move(&private));
 }
 
 #[test]

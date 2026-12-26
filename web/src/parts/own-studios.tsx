@@ -32,6 +32,7 @@ export function OwnStudio({
           <>
             {own.length > 1 && (
               <Select
+                key={studio.studio_id}
                 name="studio"
                 label={texts.studio}
                 value={studio.studio_id}

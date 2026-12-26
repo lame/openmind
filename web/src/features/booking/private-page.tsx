@@ -12,7 +12,7 @@ import { Shown } from '../../parts/shown.tsx';
 import type { Place } from '../../parts/week-of-studio.tsx';
 import { Select } from '../../ui/field.tsx';
 import { Button, Item, List, Note, Page, Row, Section, Stack } from '../../ui/page.tsx';
-import { ForWhom } from '../../parts/for-whom.tsx';
+import { ForAnyone, ForWhom } from '../../parts/for-whom.tsx';
 import { type FreeTime, FreeTimes } from './free-times.tsx';
 import { type Option, useOptionNames } from './options.ts';
 import { AskDialog, TimeDialog } from './private-dialogs.tsx';
@@ -31,15 +31,17 @@ interface Going {
   readonly onGo: (wish: Wish) => void;
 }
 
+/** A studio may give some although it says that it is for classes. */
+const privateFirst = (one: Studio, other: Studio): number =>
+  Number(one.style === 'classes') - Number(other.style === 'classes');
+
 /** Books a private session, or asks for one. */
 export function PrivatePage(going: Going) {
   const texts = useMessages().bookingPage;
   return (
     <Page title={texts.private}>
       <Shown reading={useRead('/api/v1/studios')}>
-        {({ items }) => (
-          <AtStudio studios={items.filter(({ style }) => style !== 'classes')} {...going} />
-        )}
+        {({ items }) => <AtStudio studios={[...items].sort(privateFirst)} {...going} />}
       </Shown>
     </Page>
   );
@@ -57,6 +59,7 @@ function AtStudio({ studios, ...going }: Going & { studios: readonly Studio[] })
     <>
       {studios.length > 1 && (
         <Select
+          key={studio.studio_id}
           name="studio"
           label={messages.schedulePage.studio}
           value={studio.studio_id}
@@ -207,10 +210,10 @@ function ForSomeone(chosen: Chosen) {
       </Known>
     );
   }
-  return me == null ? (
-    <WithWhom {...chosen} person={null} place={null} />
-  ) : (
-    <ForWhom me={me}>{(person) => <WithWhom {...chosen} person={person} place={null} />}</ForWhom>
+  return (
+    <ForAnyone me={me ?? null}>
+      {(person) => <WithWhom {...chosen} person={person} place={null} />}
+    </ForAnyone>
   );
 }
 
@@ -241,6 +244,9 @@ function WithWhom(asking: Asking) {
           ]}
           onPick={setInstructor}
         />
+      )}
+      {chosen === undefined && option.instructors.some(({ own_price }) => own_price != null) && (
+        <Note>{texts.priceDepends}</Note>
       )}
       {chosen?.own_price != null && (
         <Note>{texts.dearer(moneyText(chosen.own_price, option.currency, language))}</Note>

@@ -24,6 +24,7 @@ const eve: Schemas['RosterLine'] = {
   attendance: 'in_person',
   state: 'booked',
   payment: 'open',
+  paid_from: null,
   first_visit: true,
   form_missing: true,
 };
@@ -115,8 +116,10 @@ it('checks people in, and takes it back', async () => {
 
 it('does what is rarer behind one button', async () => {
   const done = { state: 'cancelled', visit_returned: true };
+  const begun = { ...tuesday, when: { ...tuesday.when, starts_at: '2027-01-05T13:55:00Z' } };
   const sent = open(AT, {
     ...answers,
+    '/api/v1/schedule/office': { items: [begun], time_zone: 'America/New_York' },
     [ROSTER]: { items: [eve, line('Flo', 'late_cancelled')], check_in_open: true },
     '/api/v1/desk/use-pass': {},
     '/api/v1/desk/no-show': done,
@@ -182,7 +185,7 @@ it('shows an instructor only their own sessions, and nothing of the desk', async
   expect(screen.queryByRole('button', { name: 'Book someone' })).toBeNull();
   cleanup();
   open('/today', { ...answers, '/api/v1/me': { ...bo, person_id: 'per_3' } });
-  expect(await screen.findByText('You give nothing on this day.')).toBeTruthy();
+  expect(await screen.findByText('You have no sessions on this day.')).toBeTruthy();
 });
 
 it('shows where a home visit is only when asked, and moves it', async () => {
@@ -229,6 +232,49 @@ const asked = (one: Partial<Schemas['RequestInfo']> = {}): Schemas['OpenRequests
   ],
 });
 const ANSWER = '/api/v1/appointments/requests/answer';
+
+it('lets an instructor offer only their own time, and says when a request ran out', async () => {
+  const both = {
+    ...hour,
+    option: {
+      ...hour.option,
+      staff: [
+        { person_id: 'per_2', own_product_id: null },
+        { person_id: 'per_3', own_product_id: null },
+      ],
+    },
+  };
+  const sent = open('/private', {
+    ...answers,
+    '/api/v1/me': { ...ana, person_id: 'per_3', permissions: [{ permission: 'schedule.view' }] },
+    '/api/v1/instructors/staff': {
+      items: [
+        { person_id: 'per_2', given_name: 'Bo', family_name: 'Lee', published: true },
+        { person_id: 'per_3', given_name: 'Cy', family_name: 'Fox', published: true },
+      ],
+    },
+    '/api/v1/appointments/options/office': { items: [both] },
+    '/api/v1/appointments/requests': asked({
+      state: 'expired',
+      times: ['2027-01-04T14:00:00Z'],
+      expires_at: '2027-01-05T13:00:00Z',
+    }),
+    [ANSWER]: {},
+  });
+  expect(await screen.findByText(/It ran out on Tuesday, January 5, 8:00/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Say no: Eve Hill' })).toBeNull();
+  await press('Offer a time: Eve Hill');
+  // The time that was wished is over, so there is a new one to type.
+  await type('At what time', '');
+  await press('Send');
+  expect(await screen.findByText('This is missing.')).toBeTruthy();
+  expect(sent).toEqual([]);
+  await type('At what time', '16:00');
+  await press('Send');
+  expect(sent).toMatchObject([
+    { input: { answer: { instructor_id: 'per_3', starts_at: '2027-01-06T21:00:00.000Z' } } },
+  ]);
+});
 
 it('answers a request with the time that was wished, with another, or with a no', async () => {
   const sent = open('/private', {

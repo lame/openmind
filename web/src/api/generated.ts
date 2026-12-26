@@ -5893,6 +5893,11 @@ export interface components {
             readonly passes: readonly components["schemas"]["PassChoice"][];
             readonly problem?: components["schemas"]["ProblemCode"] | null;
             readonly state?: components["schemas"]["BookingState"] | null;
+            /**
+             * @description Whoever waits is booked as soon as a place is free, which uses a visit. Otherwise, and in the
+             *     time in which a cancel is not free any more, they are asked first.
+             */
+            readonly waitlist_books: boolean;
         };
         readonly BookingRules: {
             readonly rules: components["schemas"]["RuleSet"];
@@ -8818,6 +8823,8 @@ export interface components {
             /** @description They have yet to fill in a form, such as the waiver. Said of nobody once the session is over. */
             readonly form_missing: boolean;
             readonly given_name: string;
+            /** @description Set while a visit of a standing time is not due yet: from then on it is taken from a pass. */
+            readonly paid_from?: string | null;
             readonly payment: components["schemas"]["Payment"];
             readonly person_id: string;
             readonly state: components["schemas"]["BookingState"];
@@ -9654,15 +9661,19 @@ export interface components {
             readonly appointment_option_id?: string | null;
             readonly attendance: components["schemas"]["Attendance"];
             readonly booking_id: string;
+            /** @description It is a private session that the client can still take to another free time. */
+            readonly can_move: boolean;
             readonly cancel_until: string;
             /** @description Set when it is at the client's place. */
             readonly client_place_id?: string | null;
             /** @description Who it is with, if the company shows them. */
             readonly instructor_id?: string | null;
             readonly kept_until?: string | null;
+            /** @description Set while a visit of a standing time is not due yet: from then on it is taken from a pass. */
+            readonly paid_from?: string | null;
             readonly payment: components["schemas"]["Payment"];
             readonly service_id: string;
-            /** @description The studio cancelled it. */
+            /** @description The studio cancelled it. A private session that the client cancelled is not. */
             readonly session_cancelled: boolean;
             readonly session_id: string;
             /**
@@ -11027,6 +11038,7 @@ export interface operations {
                 readonly client_place_id?: string | null;
                 readonly from: string;
                 readonly instructor_id?: string | null;
+                readonly moving?: string | null;
                 readonly person_id?: string | null;
                 readonly studio_id: string;
                 readonly to: string;

@@ -3,7 +3,7 @@ import { useMessages } from '../../i18n/context.ts';
 import { Failed } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Select } from '../../ui/field.tsx';
-import { Note, Section } from '../../ui/page.tsx';
+import { Section } from '../../ui/page.tsx';
 
 const HOURS = [1, 2, 4, 12, 24, 48, 168] as const;
 
@@ -12,7 +12,6 @@ export function RemindersOf({ person }: { person: string }) {
   const texts = useMessages().bookingPage;
   return (
     <Section title={texts.reminders}>
-      <Note>{texts.remindersWhy}</Note>
       <Shown reading={useRead('/api/v1/me/reminders', { person_id: person })}>
         {({ hours_before }) => <Choose person={person} now={hours_before ?? null} />}
       </Shown>

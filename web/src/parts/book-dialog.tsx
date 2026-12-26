@@ -11,6 +11,7 @@ import { useOffer } from './company.ts';
 import { SelectField } from './form.tsx';
 import { type Entry, Known } from './known.tsx';
 import { Shown } from './shown.tsx';
+import { usePlatform } from '../platform/platform.ts';
 import { Choices } from '../ui/field.tsx';
 import { Button, Dialog, Note, Row, Stack } from '../ui/page.tsx';
 import { ForWhom } from './for-whom.tsx';
@@ -134,7 +135,9 @@ function Outlook({ options, ...about }: About & { options: Options }) {
     case 'can_wait':
       return (
         <Place {...about} options={options} submit={texts.wait} waits>
-          <p>{texts.isFull}</p>
+          <p>
+            {texts.isFull} {options.waitlist_books ? texts.waitBooks : texts.waitAsks}
+          </p>
         </Place>
       );
     case 'pay_now':
@@ -187,15 +190,16 @@ function Place({
     pass_id: typed.maybe('pass_id'),
     wait: waits,
   });
+  const { now } = usePlatform();
+  const isFree = now() <= new Date(options.cancel_until);
   const until = clockText(timeZone, options.cancel_until, language);
   return (
     <ActForm path="/api/v1/bookings/create" submit={submit} read={read}>
       {children}
-      {!waits && (
-        <Note>
-          {texts.cancelUntil(until)} {options.late_cancel_costs_visit && texts.lateCosts}
-        </Note>
-      )}
+      <Note>
+        {isFree ? texts.cancelUntil(until) : texts.neverFree}{' '}
+        {options.late_cancel_costs_visit && (isFree ? texts.lateCosts : texts.costsNow)}
+      </Note>
     </ActForm>
   );
 }

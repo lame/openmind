@@ -546,6 +546,10 @@ fn a_visit_is_also_taken_if_only_the_last_job_was_there() {
     let mut private = Private::open();
     private.desk.give_pass(EVE, 5);
     private.start(EVE);
+    let visit = &private.coming(EVE)[0];
+    // It is not due yet, and says from when it is.
+    assert_eq!(visit.payment, Payment::Open);
+    assert_eq!(visit.paid_from, Some(visit.cancel_until));
     private.desk.at("2027-01-09T17:00:00Z");
     private.work();
     assert_eq!(private.desk.left(EVE), Some(4));

@@ -23,12 +23,13 @@ export function useOfficeOptions() {
   const language = useLanguage();
   const own = useOwnLanguage();
   const { nameOf: nameOfService } = useOffer();
-  const { outcome } = useRead('/api/v1/appointments/options/office');
+  const reading = useRead('/api/v1/appointments/options/office');
+  const { outcome } = reading;
   const options = outcome?.type === 'ok' ? outcome.value.items : [];
   const nameOf = (id: string | null | undefined): string | undefined => {
     const one = options.find(({ appointment_option_id }) => appointment_option_id === id);
     const kind = one && inLanguage(one.option.copy, language, own)?.name;
     return one && `${nameOfService(one.option.service_id)}, ${kind ?? '…'}`;
   };
-  return { options, nameOf, isRead: outcome !== undefined };
+  return { options, nameOf, reading };
 }

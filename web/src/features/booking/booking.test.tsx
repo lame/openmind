@@ -12,7 +12,7 @@ import {
   usesPass,
   visit,
 } from '../../testing/harbour-visits.ts';
-import { ana, open, press, refused, type } from '../../testing/screen.tsx';
+import { alertText, ana, NEVER, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -43,7 +43,7 @@ it('books a class with a pass, and says so', async () => {
   await openTheClass();
   expect(await screen.findByText(/10 visits · 7 visits left · until June 30, 2027/)).toBeTruthy();
   expect(
-    screen.getByText(/cancel for free until Monday, January 4, 9:30\sPM.*the visit is used up/),
+    screen.getByText(/too late to cancel this for free. If you cancel, the visit is used up/),
   ).toBeTruthy();
   await press('Book');
   expect(await screen.findByText('Booked')).toBeTruthy();
@@ -138,7 +138,13 @@ it('shows what is booked, and cancels it', async () => {
   expect(await screen.findByText('Booked · with Bo')).toBeTruthy();
   expect(screen.getAllByText(/Thursday, January 7, 6:00\sPM/)).toHaveLength(2);
   await press('Cancel it: Slow Flow');
-  expect(await screen.findByText('You can still cancel for free.')).toBeTruthy();
+  expect(
+    await screen.findByText(/still cancel for free, until Thursday, January 7, 6:00/),
+  ).toBeTruthy();
+  // Whoever only looked can leave.
+  await press('Close');
+  expect(sent).toEqual([]);
+  await press('Cancel it: Slow Flow');
   await press('Cancel it');
   expect(sent).toMatchObject([{ path: '/api/v1/bookings/cancel', input: { booking_id: 'bok_1' } }]);
 });
@@ -164,7 +170,7 @@ it('warns before a late cancel, and takes a place that is offered', async () => 
 });
 
 it('moves a private session to another free time', async () => {
-  const session = { ...visit, appointment_option_id: 'apo_1' };
+  const session = { ...visit, appointment_option_id: 'apo_1', can_move: true };
   const sent = open('/bookings', {
     ...client,
     '/api/v1/me/bookings': { coming: [session], past: [] },
@@ -363,4 +369,96 @@ it('asks where to come before it shows times at the client', async () => {
 it('greets nobody new without a name', async () => {
   open('/bookings', { ...client, '/api/v1/me': { ...ana, given_name: '' } });
   expect(await screen.findByLabelText('First name')).toBeTruthy();
+});
+
+it('sends no day without its time', async () => {
+  const REQUEST = '/api/v1/appointments/requests/create';
+  const sent = open('/book?option=apo_1', {
+    ...client,
+    [REQUEST]: [
+      refused('wrong_fields', [{ field: 'times', code: 'wrong_form' }]),
+      { request_id: 'apr_1', expires_at: '2027-01-07T00:00:00Z' },
+    ],
+  });
+  await press('Ask for another time');
+  await type('Day', '2026-01-08');
+  await type('What would suit you', 'Please');
+  await press('Send');
+  expect(await screen.findByText('This is missing.')).toBeTruthy();
+  expect(sent).toEqual([]);
+  await type('Time', '08:30');
+  await press('Send');
+  // It is over, and says so where the day was typed.
+  expect((await screen.findAllByText('This does not fit here.')).length).toBeGreaterThan(0);
+  expect(sent).toHaveLength(1);
+});
+
+it('keeps the time that a visitor picked while they sign in', async () => {
+  const sent = open('/book?option=apo_1', {
+    ...client,
+    '/api/v1/me': [refused('needs_sign_in'), refused('needs_sign_in'), ana],
+    '/api/v1/auth/email/start': { challenge_id: 'cha_1', minutes: 10 },
+    '/api/v1/auth/email/finish': { type: 'signed_in', person_id: 'per_1', needs_name: false },
+    '/api/v1/appointments/book': { booking_id: 'bok_1', state: 'booked', kept_until: null },
+  });
+  await pick('With whom', 'per_2');
+  fireEvent.click(await screen.findByRole('button', { name: /^9:00\sAM/ }));
+  await type('Email', 'ana@example.com');
+  await press('Email me a code');
+  await type('Code', '1234 5678');
+  await press('Continue');
+  await press('Book');
+  expect(await screen.findByText(/It is booked/)).toBeTruthy();
+  expect(sent.at(-1)?.input).toMatchObject({
+    person_id: 'per_1',
+    instructor_id: 'per_2',
+    starts_at: '2027-01-06T14:00:00Z',
+  });
+});
+
+it('moves once, however often it is pressed, and only what can be moved', async () => {
+  const session = { ...visit, appointment_option_id: 'apo_1' };
+  const sent = open('/bookings', {
+    ...client,
+    '/api/v1/me/bookings': {
+      coming: [
+        { ...session, can_move: true },
+        { ...session, booking_id: 'bok_2' },
+      ],
+      past: [],
+    },
+    '/api/v1/appointments/times': {
+      items: [free('09:00'), free('10:00')],
+      time_zone: 'America/New_York',
+    },
+    '/api/v1/appointments/move': NEVER,
+  });
+  // The second one is on request only, for example.
+  await press('Move it: Slow Flow, One hour');
+  fireEvent.click(await screen.findByRole('button', { name: /9:00\sAM/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /10:00\sAM/ }));
+  expect(sent).toHaveLength(1);
+});
+
+it('says in Spanish, and with the clock it is of, what is not paid yet', async () => {
+  const standing = {
+    ...visit,
+    standing_id: 'std_1',
+    payment: 'open',
+    paid_from: visit.cancel_until,
+  };
+  open(
+    '/bookings',
+    { ...client, '/api/v1/me/bookings': { coming: [standing], past: [] } },
+    { language: 'es', timeZone: 'Europe/Madrid' },
+  );
+  expect(await screen.findByText(/^jueves, 7 de enero, .*\(America\/New York\)$/)).toBeTruthy();
+  expect(screen.getByText(/^Se usa una visita de un pase el jueves/)).toBeTruthy();
+  expect(screen.queryByText(/Falta pagarlo/)).toBeNull();
+});
+
+it('says that forms and requests could not be read', async () => {
+  open('/bookings', { ...client, '/api/v1/me/forms': refused('too_many_requests') });
+  expect(await alertText()).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
 });

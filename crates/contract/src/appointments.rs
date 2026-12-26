@@ -223,6 +223,10 @@ pub struct ListFreeTimes {
     /// Where, if the option is held at the client's place. One of the client's own places.
     #[serde(default)]
     pub client_place_id: Option<Id<ClientPlace>>,
+    /// A private session of theirs that is to be moved. It stays with whoever it is with, and where
+    /// it is, and its own time counts as free.
+    #[serde(default)]
+    pub moving: Option<Id<Booking>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

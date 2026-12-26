@@ -62,6 +62,7 @@ function BookOne({ studio }: { studio: Studio }) {
             <ActForm
               path="/api/v1/appointments/book-for-client"
               submit={texts.bookPrivate}
+              needs={() => ['day', 'time']}
               read={(typed) => ({
                 ...read(typed),
                 starts_at: momentOn(zone, { day: typed.text('day'), time: typed.text('time') }),
@@ -125,17 +126,17 @@ function OneRequest({ studio, open, worksDesk }: AtDesk & { open: OpenRequest })
   const language = useLanguage();
   const { nameOf } = useOfficeOptions();
   const { nameOf: nameOfStaff } = useStaff(studio.studio_id);
+  const me = useMe();
   const { request } = open;
   const inText = (moment: string) => clockText(studio.time_zone, moment, language);
   const instructor = nameOfStaff(request.instructor_id);
-  const by = inText(request.expires_at);
   // Someone else may have a time, so only the desk says no for everyone.
-  const canDecline = worksDesk || request.instructor_id != null;
+  const canDecline = worksDesk || (me != null && request.instructor_id === me.person_id);
   return (
     <Item
       actions={
         <>
-          <Offer studio={studio} open={open} />
+          <Offer studio={studio} open={open} worksDesk={worksDesk} />
           {canDecline && <Decline studio={studio} open={open} />}
         </>
       }
@@ -151,12 +152,40 @@ function OneRequest({ studio, open, worksDesk }: AtDesk & { open: OpenRequest })
         </Note>
       )}
       {request.message !== '' && <Note>“{request.message}”</Note>}
-      <Note>{request.state === 'offered' ? texts.offeredUntil(by) : texts.answerBy(by)}</Note>
+      <WhereItStands request={request} inText={inText} withName={nameOfStaff} />
     </Item>
   );
 }
 
-function Offer({ studio, open }: { studio: Studio; open: OpenRequest }) {
+/** Whose turn it is. One that ran out can still be answered for a while. */
+function WhereItStands({
+  request,
+  inText,
+  withName,
+}: {
+  request: Schemas['RequestInfo'];
+  inText: (moment: string) => string;
+  withName: (id: string) => string | undefined;
+}) {
+  const texts = useMessages().deskPage;
+  const { state, offer } = request;
+  const by = inText(request.expires_at);
+  if (state !== 'offered' || offer == null) {
+    return <Note>{state === 'expired' ? texts.ranOut(by) : texts.answerBy(by)}</Note>;
+  }
+  const instructor = offer.instructor_id == null ? undefined : withName(offer.instructor_id);
+  return (
+    <>
+      <Note>
+        {texts.offered(inText(offer.when.starts_at))}{' '}
+        {instructor !== undefined && texts.withName(instructor)}
+      </Note>
+      <Note>{texts.offeredUntil(by)}</Note>
+    </>
+  );
+}
+
+function Offer({ studio, open, worksDesk }: AtDesk & { open: OpenRequest }) {
   const texts = useMessages().deskPage;
   const { request } = open;
   const label = request.state === 'offered' ? texts.offerAgain : texts.offer;
@@ -166,6 +195,8 @@ function Offer({ studio, open }: { studio: Studio; open: OpenRequest }) {
         <ActForm
           path="/api/v1/appointments/requests/answer"
           submit={texts.send}
+          needs={(typed) => (typed.maybe('wished') === null ? ['day', 'time'] : [])}
+          marks={{ 'answer.starts_at': ['wished', 'day'] }}
           read={(typed) => ({
             studio_id: studio.studio_id,
             request_id: request.request_id,
@@ -181,7 +212,7 @@ function Offer({ studio, open }: { studio: Studio; open: OpenRequest }) {
           onDone={close}
           more={cancel}
         >
-          <OfferFields studio={studio} request={request} />
+          <OfferFields studio={studio} request={request} worksDesk={worksDesk} />
           <LongTextField name="note" label={texts.note} />
         </ActForm>
       )}
@@ -189,20 +220,23 @@ function Offer({ studio, open }: { studio: Studio; open: OpenRequest }) {
   );
 }
 
-function OfferFields({ studio, request }: { studio: Studio; request: Schemas['RequestInfo'] }) {
+function OfferFields({ studio, request, worksDesk }: AtDesk & { request: Schemas['RequestInfo'] }) {
   const texts = useMessages().deskPage;
   const { now } = usePlatform();
   const language = useLanguage();
+  const me = useMe();
   const { staff } = useStaff(studio.studio_id);
   const { options } = useOfficeOptions();
   const zone = studio.time_zone;
   const option = options.find(
     ({ appointment_option_id }) => appointment_option_id === request.appointment_option_id,
   );
-  const able = staff.filter((one) =>
-    option?.option.staff.some(({ person_id }) => person_id === one.person_id),
-  );
-  const [wished, setWished] = useState(request.times[0] ?? '');
+  // Whoever does not work the desk offers only their own time.
+  const able = staff
+    .filter(({ person_id }) => worksDesk || person_id === me?.person_id)
+    .filter((one) => option?.option.staff.some(({ person_id }) => person_id === one.person_id));
+  const times = request.times.filter((time) => new Date(time) > now());
+  const [wished, setWished] = useState(times[0] ?? '');
   return (
     <>
       <SelectField
@@ -212,13 +246,13 @@ function OfferFields({ studio, request }: { studio: Studio; request: Schemas['Re
         value={request.instructor_id ?? able[0]?.person_id}
         choices={able.map((one) => [one.person_id, fullName(one)])}
       />
-      {request.times.length > 0 && (
+      {times.length > 0 && (
         <SelectField
           name="wished"
           label={texts.time}
           value={wished}
           choices={[
-            ...request.times.map((time) => [time, clockText(zone, time, language)] as const),
+            ...times.map((time) => [time, clockText(zone, time, language)] as const),
             ['', texts.anotherTime],
           ]}
           onPick={setWished}

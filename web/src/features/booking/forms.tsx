@@ -7,6 +7,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { useOwnLanguage } from '../../parts/company.ts';
 import { ChoicesField, LongTextField, TextField } from '../../parts/form.tsx';
+import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Prose, Section } from '../../ui/page.tsx';
 
 type ToSign = Schemas['FormToSign'];
@@ -18,28 +19,29 @@ export function FormsOf({ person }: { person: string }) {
   const texts = useMessages().bookingPage;
   const language = useLanguage();
   const own = useOwnLanguage();
-  const { outcome } = useRead('/api/v1/me/forms', { person_id: person });
-  const forms = outcome?.type === 'ok' ? outcome.value : { to_sign: [], signed: [] };
-  if (forms.to_sign.length + forms.signed.length === 0) {
-    return null;
-  }
   return (
-    <Section title={texts.forms}>
-      <List>
-        {forms.to_sign.map((form) => (
-          <Missing key={`${form.form_id} ${form.edition}`} form={form} person={person} />
-        ))}
-        {forms.signed.map((form) => (
-          <Item key={form.form_answer_id}>
-            {inLanguage(form.title, language, own)}
-            <Note>
-              {texts.signedOn(momentText(form.signed_at, language))}{' '}
-              {!form.counts && texts.signAgain}
-            </Note>
-          </Item>
-        ))}
-      </List>
-    </Section>
+    <Shown isQuiet reading={useRead('/api/v1/me/forms', { person_id: person })}>
+      {(forms) =>
+        forms.to_sign.length + forms.signed.length > 0 && (
+          <Section title={texts.forms}>
+            <List>
+              {forms.to_sign.map((form) => (
+                <Missing key={`${form.form_id} ${form.edition}`} form={form} person={person} />
+              ))}
+              {forms.signed.map((form) => (
+                <Item key={form.form_answer_id}>
+                  {inLanguage(form.title, language, own)}
+                  <Note>
+                    {texts.signedOn(momentText(form.signed_at, language))}{' '}
+                    {!form.counts && texts.signAgain}
+                  </Note>
+                </Item>
+              ))}
+            </List>
+          </Section>
+        )
+      }
+    </Shown>
   );
 }
 

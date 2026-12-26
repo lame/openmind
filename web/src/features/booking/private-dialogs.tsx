@@ -138,6 +138,7 @@ function Book({ startsAt, ...acting }: Acting & { startsAt: string }) {
         {option.paid === 'after' ? texts.passOrAfter : texts.passOrPay}{' '}
         {option.uses > 1 && texts.usesVisits(option.uses)}
       </p>
+      <Note>{texts.cancelLater}</Note>
     </ActForm>
   );
 }
@@ -154,6 +155,11 @@ function Ask({
   const texts = useMessages().bookingPage;
   const { studio, onDone } = acting;
   const zone = studio.time_zone;
+  // A day without a time says nothing, and so does a time without a day.
+  const half = (typed: Typed): string[] => {
+    const names = ['day', 'time'];
+    return names.some((name) => typed.text(name) !== '') ? names : [];
+  };
   const typedTime = (typed: Typed): string[] => {
     const [day, time] = [typed.text('day'), typed.text('time')];
     return day === '' || time === '' ? [] : [momentOn(zone, { day, time })];
@@ -162,6 +168,8 @@ function Ask({
     <ActForm
       path="/api/v1/appointments/requests/create"
       submit={submit}
+      needs={half}
+      marks={{ times: ['day', 'time'] }}
       read={(typed) => ({
         ...wishOf(acting),
         times: times ?? typedTime(typed),
@@ -178,7 +186,9 @@ function Ask({
         </>
       )}
       <LongTextField name="message" label={texts.message} hint={texts.messageHint} />
-      {times !== undefined && <Note>{texts.asksOnly}</Note>}
+      <Note>
+        {texts.asksOnly} {texts.asksAgain}
+      </Note>
     </ActForm>
   );
 }

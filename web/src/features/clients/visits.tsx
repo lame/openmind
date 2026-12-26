@@ -43,7 +43,10 @@ function OneVisit({ visit }: { visit: Schemas['Visit'] }) {
   const { nameOf: nameOfOption } = useOfficeOptions();
   const facts = [
     visit.session_cancelled ? messages.bookingPage.offByStudio : texts.states[visit.state],
-    visit.payment === 'open' && texts.toPay,
+    visit.payment === 'open' &&
+      (visit.paid_from == null
+        ? texts.toPay
+        : texts.paidFrom(clockText(visit.time_zone, visit.paid_from, language))),
   ];
   return (
     <Item>
@@ -100,42 +103,46 @@ function FormsAt({ studio, person }: { studio: string; person: string }) {
   const language = useLanguage();
   const own = useOwnLanguage();
   const about = { studio_id: studio, person_id: person };
-  const { outcome } = useRead('/api/v1/people/forms', about);
-  const forms = outcome?.type === 'ok' ? outcome.value : { missing: [], signed: [] };
-  return forms.missing.length + forms.signed.length === 0 ? null : (
-    <Section title={texts.forms}>
-      <List>
-        {forms.missing.map(({ form_id, edition, title }) => (
-          <Item
-            key={form_id}
-            actions={
-              <ActButton
-                path="/api/v1/people/forms/on-paper"
-                input={{ ...about, form_id, edition }}
-              >
-                {texts.onPaper}
-              </ActButton>
-            }
-          >
-            {inLanguage(title, language, own)}
-            <Note>{texts.missing}</Note>
-          </Item>
-        ))}
-        {forms.signed.map((form) => (
-          <Item key={form.form_answer_id}>
-            {inLanguage(form.title, language, own)}
-            <Note>
-              {[
-                texts.signedOn(momentText(form.signed_at, language)),
-                form.on_paper && texts.paper,
-                !form.counts && texts.over,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </Note>
-          </Item>
-        ))}
-      </List>
-    </Section>
+  return (
+    <Shown isQuiet reading={useRead('/api/v1/people/forms', about)}>
+      {(forms) =>
+        forms.missing.length + forms.signed.length > 0 && (
+          <Section title={texts.forms}>
+            <List>
+              {forms.missing.map(({ form_id, edition, title }) => (
+                <Item
+                  key={form_id}
+                  actions={
+                    <ActButton
+                      path="/api/v1/people/forms/on-paper"
+                      input={{ ...about, form_id, edition }}
+                    >
+                      {texts.onPaper}
+                    </ActButton>
+                  }
+                >
+                  {inLanguage(title, language, own)}
+                  <Note>{texts.missing}</Note>
+                </Item>
+              ))}
+              {forms.signed.map((form) => (
+                <Item key={form.form_answer_id}>
+                  {inLanguage(form.title, language, own)}
+                  <Note>
+                    {[
+                      texts.signedOn(momentText(form.signed_at, language)),
+                      form.on_paper && texts.paper,
+                      !form.counts && texts.over,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Note>
+                </Item>
+              ))}
+            </List>
+          </Section>
+        )
+      }
+    </Shown>
   );
 }

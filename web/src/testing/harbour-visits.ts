@@ -38,6 +38,7 @@ export const usesPass: Schemas['BookingOptions'] = {
   passes: [{ pass: tenVisits, problem: null }],
   cancel_until: '2027-01-05T02:30:00Z',
   late_cancel_costs_visit: true,
+  waitlist_books: true,
 };
 
 export const visit: Schemas['Visit'] = {
@@ -59,6 +60,8 @@ export const visit: Schemas['Visit'] = {
   state: 'booked',
   kept_until: null,
   payment: 'pass',
+  paid_from: null,
+  can_move: false,
   session_cancelled: false,
   cancel_until: '2027-01-07T11:00:00Z',
   client_place_id: null,

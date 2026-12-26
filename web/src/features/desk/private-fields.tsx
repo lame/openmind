@@ -7,6 +7,7 @@ import { useMessages } from '../../i18n/context.ts';
 import { SelectField } from '../../parts/form.tsx';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { PersonPicker } from '../../parts/person-picker.tsx';
+import { Shown } from '../../parts/shown.tsx';
 import { type OfficeOption, useOfficeOptions, useStaff } from '../../parts/staff.ts';
 import { Select } from '../../ui/field.tsx';
 import { Button, Note, Row, Stack } from '../../ui/page.tsx';
@@ -42,7 +43,7 @@ export function PrivateFor({
   children: (chosen: Private) => ReactNode;
 }) {
   const texts = useMessages().deskPage;
-  const { options, isRead } = useOfficeOptions();
+  const { options, reading } = useOfficeOptions();
   const [person, setPerson] = useState<Person>();
   const [optionId, setOptionId] = useState<string>();
   const option =
@@ -50,11 +51,15 @@ export function PrivateFor({
   if (person === undefined || option === undefined) {
     return (
       <Stack>
-        {isRead && option === undefined ? (
-          <p>{texts.noOptions}</p>
-        ) : (
-          <PersonPicker label={texts.findPerson} onPick={setPerson} />
-        )}
+        <Shown reading={reading}>
+          {({ items }) =>
+            items.length === 0 ? (
+              <p>{texts.noOptions}</p>
+            ) : (
+              <PersonPicker label={texts.findPerson} onPick={setPerson} />
+            )
+          }
+        </Shown>
         <Row>{cancel}</Row>
       </Stack>
     );
@@ -127,16 +132,21 @@ function Fields({
 
 function WhichPlace({ studio, person }: { studio: string; person: string }) {
   const texts = useMessages().deskPage;
-  const { outcome } = useRead('/api/v1/people/places', { studio_id: studio, person_id: person });
-  const places = outcome?.type === 'ok' ? outcome.value.items : [];
-  return places.length === 0 ? (
-    <Note>{texts.noPlace}</Note>
-  ) : (
-    <SelectField
-      name="client_place_id"
-      label={texts.place}
-      value={places[0]?.client_place_id}
-      choices={places.map((one) => [one.client_place_id, one.label])}
-    />
+  const reading = useRead('/api/v1/people/places', { studio_id: studio, person_id: person });
+  return (
+    <Shown reading={reading}>
+      {({ items }) =>
+        items.length === 0 ? (
+          <Note>{texts.noPlace}</Note>
+        ) : (
+          <SelectField
+            name="client_place_id"
+            label={texts.place}
+            value={items[0]?.client_place_id}
+            choices={items.map((one) => [one.client_place_id, one.label])}
+          />
+        )
+      }
+    </Shown>
   );
 }

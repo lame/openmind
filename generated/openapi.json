@@ -1562,13 +1562,18 @@
                 "type": "null"
               }
             ]
+          },
+          "waitlist_books": {
+            "description": "Whoever waits is booked as soon as a place is free, which uses a visit. Otherwise, and in the\ntime in which a cancel is not free any more, they are asked first.",
+            "type": "boolean"
           }
         },
         "required": [
           "outlook",
           "passes",
           "cancel_until",
-          "late_cancel_costs_visit"
+          "late_cancel_costs_visit",
+          "waitlist_books"
         ],
         "type": "object"
       },
@@ -11776,6 +11781,13 @@
           "given_name": {
             "type": "string"
           },
+          "paid_from": {
+            "description": "Set while a visit of a standing time is not due yet: from then on it is taken from a pass.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "payment": {
             "$ref": "#/components/schemas/Payment"
           },
@@ -14510,6 +14522,10 @@
             "pattern": "^bkg_[0-9a-z]{26}$",
             "type": "string"
           },
+          "can_move": {
+            "description": "It is a private session that the client can still take to another free time.",
+            "type": "boolean"
+          },
           "cancel_until": {
             "type": "string"
           },
@@ -14535,6 +14551,13 @@
               "null"
             ]
           },
+          "paid_from": {
+            "description": "Set while a visit of a standing time is not due yet: from then on it is taken from a pass.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "payment": {
             "$ref": "#/components/schemas/Payment"
           },
@@ -14543,7 +14566,7 @@
             "type": "string"
           },
           "session_cancelled": {
-            "description": "The studio cancelled it.",
+            "description": "The studio cancelled it. A private session that the client cancelled is not.",
             "type": "boolean"
           },
           "session_id": {
@@ -14584,7 +14607,8 @@
           "state",
           "payment",
           "session_cancelled",
-          "cancel_until"
+          "cancel_until",
+          "can_move"
         ],
         "type": "object"
       },
@@ -16516,6 +16540,20 @@
               "default": null,
               "description": "Only with them.",
               "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "moving",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "A private session of theirs that is to be moved. It stays with whoever it is with, and where\nit is, and its own time counts as free.",
+              "pattern": "^bkg_[0-9a-z]{26}$",
               "type": [
                 "string",
                 "null"

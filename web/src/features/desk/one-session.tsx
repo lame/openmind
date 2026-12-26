@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { dayText, momentOn, timeText } from '../../domain/days.ts';
+import { clockText, dayText, momentOn, timeText } from '../../domain/days.ts';
 import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
@@ -12,6 +12,7 @@ import type { Studio } from '../../parts/own-studios.tsx';
 import { PersonPicker } from '../../parts/person-picker.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
+import { usePlatform } from '../../platform/platform.ts';
 import { Tick } from '../../ui/field.tsx';
 import { Button, Item, List, Note, Row, Section, Stack } from '../../ui/page.tsx';
 
@@ -79,12 +80,16 @@ interface Row1 extends About {
 function OnePerson(row: Row1) {
   const messages = useMessages();
   const texts = messages.deskPage;
-  const { line } = row;
+  const language = useLanguage();
+  const { line, studio } = row;
   const facts = [
     texts.states[line.state],
     line.first_visit && texts.firstVisit,
     line.form_missing && texts.formMissing,
-    line.payment === 'open' && texts.toPay,
+    line.payment === 'open' &&
+      (line.paid_from == null
+        ? texts.toPay
+        : texts.paidFrom(clockText(studio.time_zone, line.paid_from, language))),
     line.attendance === 'online' && messages.schedulePage.online,
   ];
   return (
@@ -132,22 +137,23 @@ const IS_OPEN = ['booked', 'waitlisted', 'offered'] as const satisfies readonly 
 const isOne = (all: readonly Line['state'][], state: Line['state']) => all.includes(state);
 
 /** What is done less often. */
-function More({ studio, session, line, canCheckIn, onDone }: Row1 & { onDone: () => void }) {
+function More({ studio, session, line, onDone }: Row1 & { onDone: () => void }) {
   const texts = useMessages().deskPage;
   const { studio_id } = studio;
   const { booking_id, state, payment } = line;
+  const hasBegun = usePlatform().now() >= new Date(session.when.starts_at);
   const input = { studio_id, booking_id };
   return (
     <>
       <Link to="/clients/$person" params={{ person: line.person_id }}>
         {texts.openPerson}
       </Link>
-      {payment === 'open' && (
+      {payment === 'open' && line.paid_from == null && (
         <ActButton path="/api/v1/desk/use-pass" input={{ ...input, pass_id: null }} onDone={onDone}>
           {texts.usePass}
         </ActButton>
       )}
-      {state === 'booked' && canCheckIn && (
+      {state === 'booked' && hasBegun && (
         <ActButton path="/api/v1/desk/no-show" input={input} onDone={onDone}>
           {texts.noShow}
         </ActButton>
@@ -187,6 +193,7 @@ function Move({
     <ActForm
       path="/api/v1/appointments/move-for-client"
       submit={texts.move}
+      needs={() => ['day', 'time']}
       read={(typed) => ({
         studio_id: studio.studio_id,
         booking_id: booking,

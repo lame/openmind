@@ -1,13 +1,13 @@
 import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { clockText } from '../../domain/days.ts';
-import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
+import { useClock } from '../../parts/clock.ts';
 import { type Entry, Known } from '../../parts/known.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Item, List, Note, Page, Section } from '../../ui/page.tsx';
+import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
 import { ForWhom } from '../../parts/for-whom.tsx';
 import { FormsOf } from './forms.tsx';
 import { MoveIt } from './move-it.tsx';
@@ -82,23 +82,24 @@ function VisitsOf({ person }: { person: string }) {
 
 function About({ visit }: { visit: Visit }) {
   const texts = useMessages().bookingPage;
-  const language = useLanguage();
+  const { momentIn } = useClock();
   const nameOf = useOptionNames();
   const instructor = useInstructors()(visit.instructor_id);
-  const { state, kept_until, time_zone } = visit;
+  const { state, kept_until, paid_from, time_zone } = visit;
   const facts = [
     visit.session_cancelled ? texts.offByStudio : texts.states[state],
     instructor && texts.withName(instructor),
     visit.attendance === 'online' && texts.online,
-    visit.payment === 'open' && texts.toPay,
+    visit.payment === 'open' && paid_from == null && texts.toPay,
   ];
   return (
     <>
       <strong>{nameOf(visit)}</strong>
-      <div>{clockText(time_zone, visit.when.starts_at, language)}</div>
+      <div>{momentIn(time_zone, visit.when.starts_at)}</div>
       <Note>{facts.filter(Boolean).join(' · ')}</Note>
+      {paid_from != null && <Note>{texts.paidFrom(momentIn(time_zone, paid_from))}</Note>}
       {kept_until != null && state === 'offered' && (
-        <Note>{texts.keptUntil(clockText(time_zone, kept_until, language))}</Note>
+        <Note>{texts.keptUntil(momentIn(time_zone, kept_until))}</Note>
       )}
     </>
   );
@@ -107,9 +108,6 @@ function About({ visit }: { visit: Visit }) {
 function Coming({ visit, person }: { visit: Visit; person: string }) {
   const texts = useMessages().bookingPage;
   const { state, session_id, attendance } = visit;
-  const { now } = usePlatform();
-  const isEarly = now() <= new Date(visit.cancel_until);
-  const canMove = state === 'booked' && visit.appointment_option_id != null && isEarly;
   return (
     <Item
       actions={
@@ -123,7 +121,7 @@ function Coming({ visit, person }: { visit: Visit; person: string }) {
                 {texts.takePlace}
               </ActButton>
             )}
-            {canMove && <MoveIt visit={visit} person={person} />}
+            {visit.can_move && <MoveIt visit={visit} />}
             <Cancel visit={visit} />
           </>
         )
@@ -139,6 +137,7 @@ function Cancel({ visit }: { visit: Visit }) {
   const texts = messages.bookingPage;
   const nameOf = useOptionNames();
   const { now } = usePlatform();
+  const { momentIn } = useClock();
   const { booking_id, state } = visit;
   const label =
     state === 'waitlisted' ? texts.leaveLine : state === 'offered' ? texts.sayNo : texts.cancelIt;
@@ -151,8 +150,19 @@ function Cancel({ visit }: { visit: Visit }) {
           submit={label}
           read={() => ({ booking_id })}
           onDone={close}
+          more={
+            <Button quiet onPress={close}>
+              {messages.close}
+            </Button>
+          }
         >
-          {state === 'booked' && <p>{isFree ? texts.freeNow : texts.lateNow}</p>}
+          {state === 'booked' && (
+            <p>
+              {isFree
+                ? texts.freeNow(momentIn(visit.time_zone, visit.cancel_until))
+                : texts.lateNow}
+            </p>
+          )}
         </ActForm>
       )}
     </OpenForm>

@@ -2,17 +2,21 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use jiff::Timestamp;
 use openmind_contract::bookings::{
     Bookings, GetRoster, ListClientBookings, ListMyBookings, Payment, Roster, RosterLine, Visit,
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission};
+use openmind_core::appointment::Way;
 use openmind_core::booking::{BookingState, can_check_in};
 use openmind_core::id::{Id, Person, Studio};
 use openmind_core::schedule::SessionState;
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::{BookingRow, PaidWith, RosterRow, VisitRow};
 use openmind_ports::repos::places::{StudioRow, StudioRules};
+use openmind_ports::repos::schedule::SessionRow;
 
 use super::{Place, is_over, leads_it, sees_who_comes};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
@@ -41,7 +45,28 @@ fn payment(row: &BookingRow, paid: PaidWith) -> Payment {
     }
 }
 
-fn line(row: RosterRow, unsigned: &BTreeSet<Id<Person>>) -> RosterLine {
+/// From when a visit of a standing time is taken from a pass, while it is not due yet.
+fn paid_from(
+    session: &SessionRow,
+    payment: Payment,
+    limit: Timestamp,
+    now: Timestamp,
+) -> Option<Timestamp> {
+    let is_standing = session
+        .private
+        .as_ref()
+        .is_some_and(|private| private.standing.is_some());
+    (is_standing && payment == Payment::Open && now <= limit).then_some(limit)
+}
+
+fn line(
+    row: RosterRow,
+    place: &Place,
+    unsigned: &BTreeSet<Id<Person>>,
+    now: Timestamp,
+) -> RosterLine {
+    let payment = payment(&row.booking, row.payment);
+    let limit = place.cancel_until();
     let has_place = match row.booking.state {
         BookingState::Held
         | BookingState::Booked
@@ -54,7 +79,8 @@ fn line(row: RosterRow, unsigned: &BTreeSet<Id<Person>>) -> RosterLine {
     };
     RosterLine {
         form_missing: has_place && unsigned.contains(&row.booking.person),
-        payment: payment(&row.booking, row.payment),
+        paid_from: paid_from(&place.session, payment, limit, now),
+        payment,
         booking_id: row.booking.id,
         person_id: row.booking.person,
         given_name: row.name.given,
@@ -95,7 +121,9 @@ impl Query for GetRoster {
         // The order of the names stays, but for those who wait.
         rows.sort_by_key(|row| row.booking.waitlist_order);
         let unsigned = repos.forms().unsigned(&place.session.id, ask.now)?;
-        let items = rows.into_iter().map(|row| line(row, &unsigned));
+        let items = rows
+            .into_iter()
+            .map(|row| line(row, &place, &unsigned, ask.now));
         Ok(Roster {
             items: items.collect(),
             check_in_open: can_check_in(&place.facts(), ask.now),
@@ -120,14 +148,53 @@ fn known(repos: &dyn Repos) -> Result<Known, Stop> {
     Ok(Known { studios, shown })
 }
 
-fn visit(row: VisitRow, known: &Known) -> Option<Visit> {
+/// What a client may move by themselves: `move_appointment` asks the same.
+fn can_move(
+    row: &VisitRow,
+    limit: Timestamp,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<bool, DbFault> {
+    let is_open = row.session.state == SessionState::Open;
+    let is_kept = row.booking.state == BookingState::Booked && is_open && now <= limit;
+    let Some(private) = row.session.private.as_ref().filter(|_| is_kept) else {
+        return Ok(false);
+    };
+    let option = repos.appointments().option(&private.option)?;
+    Ok(option.is_some_and(|option| option.way == Way::AtOnce))
+}
+
+/// A private session is cancelled with its last booking, and has no places then.
+fn is_cancelled_by_studio(session: &SessionRow) -> bool {
+    let places = session
+        .staging
+        .capacity
+        .max(session.staging.online_capacity);
+    session.state == SessionState::Cancelled && places > 0
+}
+
+fn visit(
+    row: VisitRow,
+    known: &Known,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<Option<Visit>, DbFault> {
+    let Some((studio, rules)) = known.studios.get(&row.session.studio) else {
+        return Ok(None);
+    };
+    let cancel_until = rules.booking.cancel_until(row.session.slot.starts_at);
+    let can_move = can_move(&row, cancel_until, repos, now)?;
+    let payment = payment(&row.booking, row.payment);
+    let session_cancelled = is_cancelled_by_studio(&row.session);
+    let paid_from = paid_from(&row.session, payment, cancel_until, now);
     let instructor = row.session.staging.instructor;
-    let (studio, rules) = known.studios.get(&row.session.studio)?;
     let private = row.session.private.as_ref();
     let home = private.and_then(|private| private.home.clone());
     let standing = private.and_then(|private| private.standing.clone());
-    Some(Visit {
-        payment: payment(&row.booking, row.payment),
+    Ok(Some(Visit {
+        payment,
+        paid_from,
+        can_move,
         booking_id: row.booking.id,
         session_id: row.session.id,
         service_id: row.session.service,
@@ -141,9 +208,9 @@ fn visit(row: VisitRow, known: &Known) -> Option<Visit> {
         attendance: row.booking.mode,
         state: row.booking.state,
         kept_until: row.booking.runs_out_at,
-        session_cancelled: row.session.state == SessionState::Cancelled,
-        cancel_until: rules.booking.cancel_until(row.session.slot.starts_at),
-    })
+        session_cancelled,
+        cancel_until,
+    }))
 }
 
 fn bookings_of(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Bookings, Stop> {
@@ -151,11 +218,13 @@ fn bookings_of(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<
     let told = |rows: Vec<VisitRow>| {
         let rows = rows.into_iter();
         let still_counts = rows.filter(|row| !is_over(&row.booking, ask.now));
-        still_counts.filter_map(|row| visit(row, &known)).collect()
+        still_counts
+            .filter_map(|row| visit(row, &known, repos, ask.now).transpose())
+            .collect::<Result<_, _>>()
     };
     Ok(Bookings {
-        coming: told(repos.bookings().coming(person, ask.now, MOST_COMING)?),
-        past: told(repos.bookings().past(person, ask.now, MOST_PAST)?),
+        coming: told(repos.bookings().coming(person, ask.now, MOST_COMING)?)?,
+        past: told(repos.bookings().past(person, ask.now, MOST_PAST)?)?,
     })
 }
 

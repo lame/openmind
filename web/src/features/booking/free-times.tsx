@@ -16,6 +16,8 @@ export interface Search {
   readonly instructor: string | null;
   readonly person: string | null;
   readonly place: string | null;
+  /** What is to be moved. */
+  readonly moving?: string;
 }
 
 /** The free times of a week, day by day. */
@@ -24,6 +26,7 @@ export function FreeTimes({
   day,
   onDay,
   onPick,
+  busy = false,
   isShown = () => true,
 }: {
   search: Search;
@@ -31,6 +34,8 @@ export function FreeTimes({
   day: string | undefined;
   onDay: (day: string | undefined) => void;
   onPick: (time: FreeTime) => void;
+  /** One was picked, and is on its way. */
+  busy?: boolean;
   isShown?: (time: FreeTime) => boolean;
 }) {
   const messages = useMessages();
@@ -47,6 +52,7 @@ export function FreeTimes({
     instructor_id: search.instructor,
     person_id: search.person,
     client_place_id: search.place,
+    moving: search.moving ?? null,
   });
   return (
     <>
@@ -59,7 +65,9 @@ export function FreeTimes({
         </WeekSteps>
       </Row>
       <Shown reading={reading}>
-        {({ items }) => <Days days={days} times={items.filter(isShown)} onPick={onPick} />}
+        {({ items }) => (
+          <Days days={days} times={items.filter(isShown)} busy={busy} onPick={onPick} />
+        )}
       </Shown>
     </>
   );
@@ -68,10 +76,12 @@ export function FreeTimes({
 function Days({
   days,
   times,
+  busy,
   onPick,
 }: {
   days: readonly string[];
   times: readonly FreeTime[];
+  busy: boolean;
   onPick: (time: FreeTime) => void;
 }) {
   const texts = useMessages().bookingPage;
@@ -93,6 +103,7 @@ function Days({
               <Button
                 key={time.when.starts_at}
                 quiet
+                busy={busy}
                 said={`${label}, ${dayText(day, language)}`}
                 onPress={() => {
                   onPick(time);

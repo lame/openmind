@@ -23,6 +23,7 @@ use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::schedule::{Resource, SeriesRow, SessionRow, Staging};
 use openmind_ports::repos::standing::StandingRow;
 
+use super::moving::times_to_move;
 use super::option;
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
 use crate::family::on_behalf_of;
@@ -462,6 +463,19 @@ pub fn check_shown(person: Option<&Id<Person>>, repos: &dyn Repos) -> Result<(),
     }
 }
 
+fn told(studio: &StudioRow, times: Vec<FreeTime>, repos: &dyn Repos) -> Result<FreeTimes, Stop> {
+    let shown = shown_instructors(repos)?;
+    let items = times.into_iter().map(|time| FreeTimeInfo {
+        when: when(&time.slot),
+        instructor_id: Some(time.staff).filter(|person| shown.contains(person)),
+        way: time.way,
+    });
+    Ok(FreeTimes {
+        time_zone: studio.time_zone.name().to_owned(),
+        items: items.collect(),
+    })
+}
+
 impl Query for ListFreeTimes {
     type Answer = FreeTimes;
     const FACTS: Facts = Facts {
@@ -482,6 +496,7 @@ impl Query for ListFreeTimes {
             instructor_id: None,
             person_id: None,
             client_place_id: None,
+            moving: None,
         }
     }
 
@@ -491,6 +506,11 @@ impl Query for ListFreeTimes {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FreeTimes, Stop> {
         let (from, to) = days(&self.from, &self.to, MOST_DAYS)?;
+        let days = DayRange { from, to };
+        if let Some(booking) = &self.moving {
+            let (studio, times) = times_to_move(booking, days, repos, ask)?;
+            return told(&studio, times, repos);
+        }
         let studio = open_studio(&self.studio_id, repos, ask)?;
         let option = option(&self.appointment_option_id, repos)?;
         if option.way == Way::StaffOnly {
@@ -515,16 +535,7 @@ impl Query for ListFreeTimes {
             own: None,
             home: home.as_ref(),
         };
-        let shown = shown_instructors(repos)?;
-        let times = find(&search, DayRange { from, to }, repos, ask.now)?;
-        let items = times.into_iter().map(|time| FreeTimeInfo {
-            when: when(&time.slot),
-            instructor_id: Some(time.staff).filter(|person| shown.contains(person)),
-            way: time.way,
-        });
-        Ok(FreeTimes {
-            time_zone: studio.time_zone.name().to_owned(),
-            items: items.collect(),
-        })
+        let times = find(&search, days, repos, ask.now)?;
+        told(&studio, times, repos)
     }
 }
