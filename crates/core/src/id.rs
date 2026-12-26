@@ -48,7 +48,6 @@ kinds! {
     Company = "com",
     ContactPoint = "cnt",
     RoleGrant = "rol",
-    PostingSlot = "slt",
     ExperimentVersion = "exv",
 }
 

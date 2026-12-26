@@ -5,13 +5,11 @@ use jiff::{SignedDuration, Timestamp, ToSpan};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::id::{Id, PostingSlot};
 use crate::zone::{LocalSlot, Zone};
 
 /// A weekly time at which a channel posts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WeeklySlot {
-    pub id: Id<PostingSlot>,
     pub weekday: Weekday,
     pub time: Time,
     pub zone: Zone,
@@ -29,11 +27,11 @@ pub fn next_free_slot(
     slots: &[WeeklySlot],
     taken: &[Timestamp],
     after: Timestamp,
-) -> Option<(Id<PostingSlot>, Timestamp)> {
+) -> Option<Timestamp> {
     slots
         .iter()
-        .filter_map(|slot| Some((slot.id.clone(), slot.next_free(taken, after)?)))
-        .min_by_key(|(_, at)| *at)
+        .filter_map(|slot| slot.next_free(taken, after))
+        .min()
 }
 
 impl WeeklySlot {
@@ -73,9 +71,7 @@ pub fn is_over_daily_limit(at: Timestamp, others: &[Timestamp], most: u16) -> bo
 pub enum PostState {
     Draft,
     WaitingApproval,
-    /// Approved, at one of the channel's weekly times.
-    Queued,
-    /// Approved, at a time of its own.
+    /// Approved, and waits for its time.
     Scheduled,
     /// Its time came, and a person was asked to post it by hand.
     Reminded,
@@ -93,7 +89,7 @@ pub enum PostStep {
     Edit,
     AskApproval,
     SendBack,
-    Approve(When),
+    Approve,
     /// Its time came, on a channel where a person posts.
     Remind,
     /// A person says it is out.
@@ -106,21 +102,14 @@ pub enum PostStep {
     Cancel,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum When {
-    WeeklyTime,
-    OwnTime,
-}
-
 /// The step does not fit the state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WrongMoment;
 
 impl PostState {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 9] = [
         Self::Draft,
         Self::WaitingApproval,
-        Self::Queued,
         Self::Scheduled,
         Self::Reminded,
         Self::Publishing,
@@ -135,24 +124,18 @@ impl PostState {
             PostStep::Edit => self.edited(),
             PostStep::AskApproval => self.from(&[Self::Draft], Self::WaitingApproval),
             PostStep::SendBack => self.from(&[Self::WaitingApproval], Self::Draft),
-            PostStep::Approve(When::WeeklyTime) => self.approved(Self::Queued),
-            PostStep::Approve(When::OwnTime) => self.approved(Self::Scheduled),
-            PostStep::Remind => self.from(&[Self::Queued, Self::Scheduled], Self::Reminded),
+            PostStep::Approve => self.from(&[Self::Draft, Self::WaitingApproval], Self::Scheduled),
+            PostStep::Remind => self.from(&[Self::Scheduled], Self::Reminded),
             PostStep::PostedByHand => self.from(
-                &[Self::Queued, Self::Scheduled, Self::Reminded, Self::Failed],
+                &[Self::Scheduled, Self::Reminded, Self::Failed],
                 Self::Published,
             ),
-            PostStep::Publish => self.from(&[Self::Queued, Self::Scheduled], Self::Publishing),
+            PostStep::Publish => self.from(&[Self::Scheduled], Self::Publishing),
             PostStep::Published => self.settled(Self::Published),
             PostStep::Failed => self.settled(Self::Failed),
             PostStep::AnswerLost => self.from(&[Self::Publishing], Self::Uncertain),
             PostStep::Cancel => self.cancelled(),
         }
-    }
-
-    /// It goes out at its time without anyone doing more.
-    pub fn is_planned(self) -> bool {
-        matches!(self, Self::Queued | Self::Scheduled)
     }
 
     fn from(self, states: &[Self], to: Self) -> Result<Self, WrongMoment> {
@@ -163,15 +146,11 @@ impl PostState {
     fn edited(self) -> Result<Self, WrongMoment> {
         match self {
             Self::Draft | Self::Failed | Self::Cancelled => Ok(Self::Draft),
-            Self::WaitingApproval | Self::Queued | Self::Scheduled => Ok(Self::WaitingApproval),
+            Self::WaitingApproval | Self::Scheduled => Ok(Self::WaitingApproval),
             Self::Reminded | Self::Publishing | Self::Published | Self::Uncertain => {
                 Err(WrongMoment)
             }
         }
-    }
-
-    fn approved(self, to: Self) -> Result<Self, WrongMoment> {
-        self.from(&[Self::Draft, Self::WaitingApproval], to)
     }
 
     fn settled(self, to: Self) -> Result<Self, WrongMoment> {
@@ -183,7 +162,6 @@ impl PostState {
         let still_ours = [
             Self::Draft,
             Self::WaitingApproval,
-            Self::Queued,
             Self::Scheduled,
             Self::Reminded,
             Self::Failed,
@@ -197,9 +175,8 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
-    fn slot(number: u8, weekday: Weekday, hour: i8, zone: &str) -> WeeklySlot {
+    fn slot(weekday: Weekday, hour: i8, zone: &str) -> WeeklySlot {
         WeeklySlot {
-            id: Id::example(number),
             weekday,
             time: Time::constant(hour, 30, 0, 0),
             zone: zone.parse().unwrap(),
@@ -217,26 +194,20 @@ mod tests {
     #[test]
     fn the_queue_takes_the_next_time_that_is_free() {
         let slots = [
-            slot(1, Weekday::Monday, 9, NEW_YORK),
-            slot(2, Weekday::Friday, 9, NEW_YORK),
-            slot(3, Weekday::Friday, 18, NEW_YORK),
+            slot(Weekday::Monday, 9, NEW_YORK),
+            slot(Weekday::Friday, 9, NEW_YORK),
+            slot(Weekday::Friday, 18, NEW_YORK),
         ];
         let next = |taken: &[Timestamp]| {
-            next_free_slot(&slots, taken, at(FRIDAY)).map(|(id, at)| (id, at.to_string()))
+            next_free_slot(&slots, taken, at(FRIDAY)).map(|at| at.to_string())
         };
         // 9:30 today is over.
         let tonight = "2027-01-08T23:30:00Z";
         let monday = "2027-01-11T14:30:00Z";
-        assert_eq!(next(&[]), Some((Id::example(3), tonight.to_owned())));
-        assert_eq!(
-            next(&[at(tonight)]),
-            Some((Id::example(1), monday.to_owned()))
-        );
-        let friday = "2027-01-15T14:30:00Z".to_owned();
-        assert_eq!(
-            next(&[at(tonight), at(monday)]),
-            Some((Id::example(2), friday))
-        );
+        let friday = "2027-01-15T14:30:00Z";
+        assert_eq!(next(&[]).as_deref(), Some(tonight));
+        assert_eq!(next(&[at(tonight)]).as_deref(), Some(monday));
+        assert_eq!(next(&[at(tonight), at(monday)]).as_deref(), Some(friday));
         assert_eq!(next_free_slot(&[], &[], at(FRIDAY)), None);
     }
 
@@ -244,16 +215,16 @@ mod tests {
     fn a_time_belongs_to_the_day_of_its_own_clock() {
         // Friday 20:00 in New York is already Saturday in Madrid.
         let evening = at("2027-01-09T01:00:00Z");
-        let next = |zone| next_free_slot(&[slot(1, Weekday::Saturday, 9, zone)], &[], evening);
+        let next = |zone| next_free_slot(&[slot(Weekday::Saturday, 9, zone)], &[], evening);
         let times = [next("Europe/Madrid"), next(NEW_YORK)];
-        let times = times.map(|found| found.unwrap().1.to_string());
+        let times = times.map(|found| found.unwrap().to_string());
         assert_eq!(times, ["2027-01-09T08:30:00Z", "2027-01-09T14:30:00Z"]);
     }
 
     #[test]
     fn a_time_that_the_clock_skips_waits_a_week() {
-        let night = [slot(1, Weekday::Sunday, 2, NEW_YORK)];
-        let (_, next) = next_free_slot(&night, &[], at("2027-03-13T12:00:00Z")).unwrap();
+        let night = [slot(Weekday::Sunday, 2, NEW_YORK)];
+        let next = next_free_slot(&night, &[], at("2027-03-13T12:00:00Z")).unwrap();
         assert_eq!(next.to_string(), "2027-03-21T06:30:00Z");
     }
 
@@ -262,11 +233,11 @@ mod tests {
         proptest!(|(start in 0_i64..2_000_000_000, days in proptest::collection::vec((0_i8..7, 0_i8..24), 1..5), used in 0_usize..6)| {
             let after = Timestamp::from_second(start).unwrap();
             let slots: Vec<_> = days.iter().map(|(day, hour)| {
-                slot(1, Weekday::from_monday_zero_offset(*day).unwrap(), *hour, NEW_YORK)
+                slot(Weekday::from_monday_zero_offset(*day).unwrap(), *hour, NEW_YORK)
             }).collect();
             let mut taken = Vec::new();
             for _ in 0..used {
-                let (_, next) = next_free_slot(&slots, &taken, after).unwrap();
+                let next = next_free_slot(&slots, &taken, after).unwrap();
                 prop_assert!(next > after);
                 prop_assert!(taken.last().is_none_or(|last| next > *last));
                 taken.push(next);
@@ -288,7 +259,7 @@ mod tests {
     }
 
     use PostState::{
-        Cancelled, Draft, Failed, Published, Publishing, Queued, Reminded, Scheduled, Uncertain,
+        Cancelled, Draft, Failed, Published, Publishing, Reminded, Scheduled, Uncertain,
         WaitingApproval,
     };
 
@@ -297,34 +268,25 @@ mod tests {
         (PostStep::Edit, &[Draft, Failed, Cancelled], Draft),
         (
             PostStep::Edit,
-            &[WaitingApproval, Queued, Scheduled],
+            &[WaitingApproval, Scheduled],
             WaitingApproval,
         ),
         (PostStep::AskApproval, &[Draft], WaitingApproval),
         (PostStep::SendBack, &[WaitingApproval], Draft),
-        (
-            PostStep::Approve(When::WeeklyTime),
-            &[Draft, WaitingApproval],
-            Queued,
-        ),
-        (
-            PostStep::Approve(When::OwnTime),
-            &[Draft, WaitingApproval],
-            Scheduled,
-        ),
-        (PostStep::Remind, &[Queued, Scheduled], Reminded),
+        (PostStep::Approve, &[Draft, WaitingApproval], Scheduled),
+        (PostStep::Remind, &[Scheduled], Reminded),
         (
             PostStep::PostedByHand,
-            &[Queued, Scheduled, Reminded, Failed],
+            &[Scheduled, Reminded, Failed],
             Published,
         ),
-        (PostStep::Publish, &[Queued, Scheduled], Publishing),
+        (PostStep::Publish, &[Scheduled], Publishing),
         (PostStep::Published, &[Publishing, Uncertain], Published),
         (PostStep::Failed, &[Publishing, Uncertain], Failed),
         (PostStep::AnswerLost, &[Publishing], Uncertain),
         (
             PostStep::Cancel,
-            &[Draft, WaitingApproval, Queued, Scheduled, Reminded, Failed],
+            &[Draft, WaitingApproval, Scheduled, Reminded, Failed],
             Cancelled,
         ),
     ];

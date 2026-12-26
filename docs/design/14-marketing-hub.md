@@ -32,7 +32,7 @@ pub struct NetworkRules {
 }
 pub struct TextLimit { pub most: u32, pub counting: Counting } // counted the way the network counts
 pub fn check_post(draft: &PostDraft, rules: &NetworkRules) -> Vec<PostProblem>;   // pure; empty means ready
-pub fn next_free_slot(slots: &[WeeklySlot], taken: &[Timestamp], after: Timestamp) -> Option<(Id<PostingSlot>, Timestamp)>;
+pub fn next_free_slot(slots: &[WeeklySlot], taken: &[Timestamp], after: Timestamp) -> Option<Timestamp>;
 pub fn is_over_daily_limit(at: Timestamp, others: &[Timestamp], most: u16) -> bool;
 ```
 
