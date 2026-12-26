@@ -116,11 +116,11 @@ fn tests(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<Vec<FlagTestRow>, DbFault> {
-    if is_staff(ask) {
-        return Ok(Vec::new());
-    }
     let mut tests = repos.flag_tests().running()?;
     tests.retain(|test| test.environment == environment);
+    if !tests.is_empty() && is_staff(repos, ask)? {
+        return Ok(Vec::new());
+    }
     Ok(tests)
 }
 

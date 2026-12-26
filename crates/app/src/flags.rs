@@ -490,6 +490,9 @@ impl Command for SetFlagState {
         row.state = self.state;
         row.for_sites = self.for_sites;
         kept(repos.flags().change_flag(&row)?)?;
+        if row.state == FlagState::Archived || !row.for_sites {
+            watching::end_all(&row.key, repos, ask)?;
+        }
         note(&row.key, repos, ask)
     }
 }

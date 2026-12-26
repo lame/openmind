@@ -83,7 +83,8 @@ pub struct FlagTestPlan {
     /// How many visitors each variation needs before anything is said.
     #[schemars(range(min = 20, max = 1_000_000))]
     pub visitors: u32,
-    /// Checked every few minutes while it runs, once there are enough visitors.
+    /// Checked every few minutes while it runs, once there are enough visitors. Only for a gradual
+    /// change, where someone approved both what is there today and the new one.
     #[serde(default)]
     pub when_worse: Option<WhenWorse>,
 }
@@ -154,8 +155,10 @@ pub enum WhyEnded {
     SharesWrong,
     /// Someone changed what was tested.
     FlagChanged,
-    /// The gradual change reached everyone.
+    /// The gradual change reached everyone, or the test ran for 92 days.
     Finished,
+    /// The gradual change reached everyone before enough visitors came to say whether it does harm.
+    TooFew,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -189,7 +192,7 @@ pub struct FlagTestFound {
     pub says: Says,
     /// How many saw each variation, in the order of `compared`.
     pub seen: Vec<u32>,
-    /// How likely chance alone makes these numbers as uneven as they are.
+    /// How likely chance alone ever makes these numbers as uneven as they are.
     pub shares_fit: f64,
     pub days: u16,
     pub metrics: Vec<MetricFound>,
@@ -225,6 +228,9 @@ pub struct NoteFlagSeen {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TrackFlagEvent {
+    /// A random id that the page makes for each event. The same one again counts nothing, so a
+    /// request that got no answer can be sent once more.
+    pub event_id: String,
     /// Such as `trial-form-sent`. Not one of Openmind's own, `order-paid` and `class-booked`.
     pub event: String,
     /// A whole number for metrics that add up amounts: money in cents, time in milliseconds.

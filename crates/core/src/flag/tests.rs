@@ -292,6 +292,20 @@ fn holding_a_change_moves_nobody_and_going_back_moves_all() {
         ..after(FlagStep::Hold { rule_id: None })
     };
     assert_eq!(later.count("new"), studio.count("new"));
+    let share = |studio: &Studio, hours: i64| {
+        let Serve::Gradual(gradual) = &studio.flags["heading"].otherwise else {
+            panic!("no longer gradual");
+        };
+        gradual.share_at(studio.now + SignedDuration::from_hours(hours))
+    };
+    let go_on = [FlagStep::GoOn { rule_id: None }];
+    let goes_on = apply(&later.flags["heading"], &go_on, later.now).unwrap();
+    let mut on = Studio::new(&json!({}));
+    on.flags.insert("heading".to_owned(), goes_on);
+    on.now = later.now;
+    for hours in 0..60 {
+        assert_eq!(share(&on, hours), share(&studio, hours), "{hours}");
+    }
     let back = after(FlagStep::GoBack { rule_id: None });
     assert_eq!(back.count("new"), 0);
     let not_gradual = &back.flags["heading"];

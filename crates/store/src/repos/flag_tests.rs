@@ -6,7 +6,7 @@ use openmind_core::id::{FlagTest, Id};
 use openmind_core::measure::Tally;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
-use openmind_ports::repos::flag_tests::{FlagTestRepo, FlagTestRow, TestUnit, ValueCount};
+use openmind_ports::repos::flag_tests::{Did, FlagTestRepo, FlagTestRow, TestUnit, ValueCount};
 
 use super::SqlRepos;
 use crate::columns::{
@@ -183,6 +183,11 @@ impl<S: Sql> FlagTestRepo for SqlRepos<'_, S> {
                 at(unit.seen_at),
             ],
         )?;
+        self.0.run(
+            "INSERT INTO flag_test_seen (flag_test_id, variation, visitors) VALUES (?, ?, 1)
+             ON CONFLICT DO UPDATE SET visitors = visitors + 1",
+            &[test.as_str().into(), unit.variation.as_str().into()],
+        )?;
         Ok(())
     }
 
@@ -214,34 +219,61 @@ impl<S: Sql> FlagTestRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
-    fn set_tally(
-        &self,
-        test: &Id<FlagTest>,
-        (unit, metric): (&str, &str),
-        tally: Tally,
-        value: i64,
-    ) -> Result<(), DbFault> {
+    fn set_tally(&self, test: &Id<FlagTest>, did: Did<'_>) -> Result<(), DbFault> {
+        let of: [SqlValue; 3] = [
+            test.as_str().into(),
+            did.unit.hash.as_str().into(),
+            did.metric.into(),
+        ];
+        let [test, unit, metric] = &of;
+        let variation = SqlValue::from(did.unit.variation.as_str());
+        self.0.run(
+            "UPDATE flag_test_sums SET visitors = visitors - 1
+             WHERE flag_test_id = ?1 AND metric_key = ?3 AND variation = ?4 AND value =
+               (SELECT value FROM flag_test_values
+                WHERE flag_test_id = ?1 AND unit_hash = ?2 AND metric_key = ?3)",
+            &[
+                test.clone(),
+                unit.clone(),
+                metric.clone(),
+                variation.clone(),
+            ],
+        )?;
         self.0.run(
             "INSERT INTO flag_test_values (flag_test_id, unit_hash, metric_key, times, total, value)
              VALUES (?, ?, ?, ?, ?, ?)
              ON CONFLICT DO UPDATE
              SET times = excluded.times, total = excluded.total, value = excluded.value",
             &[
-                test.as_str().into(),
-                unit.into(),
-                metric.into(),
-                i64::from(tally.times).into(),
-                tally.total.into(),
-                value.into(),
+                test.clone(),
+                unit.clone(),
+                metric.clone(),
+                i64::from(did.tally.times).into(),
+                did.tally.total.into(),
+                did.value.into(),
             ],
+        )?;
+        self.0.run(
+            "INSERT INTO flag_test_sums (flag_test_id, metric_key, variation, value, visitors)
+             VALUES (?, ?, ?, ?, 1)
+             ON CONFLICT DO UPDATE SET visitors = visitors + 1",
+            &[test.clone(), metric.clone(), variation, did.value.into()],
         )?;
         Ok(())
     }
 
+    fn note_event(&self, test: &Id<FlagTest>, hash: &str) -> Result<bool, DbFault> {
+        let changed = self.0.run(
+            "INSERT INTO flag_test_events (flag_test_id, event_hash) VALUES (?, ?)
+             ON CONFLICT DO NOTHING",
+            &[test.as_str().into(), hash.into()],
+        )?;
+        Ok(changed > 0)
+    }
+
     fn seen(&self, test: &Id<FlagTest>) -> Result<Vec<(String, u32)>, DbFault> {
         self.0.rows(
-            "SELECT variation, count(*) AS visitors FROM flag_test_units
-             WHERE flag_test_id = ? GROUP BY variation",
+            "SELECT variation, visitors FROM flag_test_seen WHERE flag_test_id = ?",
             &[test.as_str().into()],
             |row| Ok((row.text("variation")?, number(row, "visitors")?)),
         )
@@ -249,9 +281,8 @@ impl<S: Sql> FlagTestRepo for SqlRepos<'_, S> {
 
     fn values(&self, test: &Id<FlagTest>, metric: &str) -> Result<Vec<ValueCount>, DbFault> {
         self.0.rows(
-            "SELECT variation, value, count(*) AS visitors
-             FROM flag_test_values JOIN flag_test_units USING (flag_test_id, unit_hash)
-             WHERE flag_test_id = ? AND metric_key = ? GROUP BY variation, value",
+            "SELECT variation, value, visitors FROM flag_test_sums
+             WHERE flag_test_id = ? AND metric_key = ? AND visitors > 0",
             &[test.as_str().into(), metric.into()],
             |row| {
                 Ok(ValueCount {
@@ -266,6 +297,12 @@ impl<S: Sql> FlagTestRepo for SqlRepos<'_, S> {
     fn forget_units(&self, ended_before: Timestamp) -> Result<(), DbFault> {
         for sql in [
             "DELETE FROM flag_test_values WHERE flag_test_id IN
+               (SELECT flag_test_id FROM flag_tests WHERE ended_at < ?)",
+            "DELETE FROM flag_test_sums WHERE flag_test_id IN
+               (SELECT flag_test_id FROM flag_tests WHERE ended_at < ?)",
+            "DELETE FROM flag_test_events WHERE flag_test_id IN
+               (SELECT flag_test_id FROM flag_tests WHERE ended_at < ?)",
+            "DELETE FROM flag_test_seen WHERE flag_test_id IN
                (SELECT flag_test_id FROM flag_tests WHERE ended_at < ?)",
             "DELETE FROM flag_test_units WHERE flag_test_id IN
                (SELECT flag_test_id FROM flag_tests WHERE ended_at < ?)",

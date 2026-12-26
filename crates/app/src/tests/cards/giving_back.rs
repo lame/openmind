@@ -1,10 +1,15 @@
 //! Money that goes back to a card, and what happens when it does not arrive.
 
 use openmind_contract::card_accounts::DisconnectCardAccount;
+use openmind_contract::checkout::{Checkout, StartCheckout};
+use openmind_contract::referrals::{ReferralCode, SetReferralOffer, StartReferring};
 use openmind_contract::sales::{GetOrder, OrderInfo, RefundInfo, RefundOrder, Refunded};
 use openmind_core::order::{AfterRefund, BackTo, OrderState};
 use openmind_core::payment::RefundState;
+use openmind_core::referral::ReferralState;
+use openmind_testkit::stripe::GOOD_CARD;
 
+use super::super::office::CY;
 use super::super::sales::back;
 use super::super::telling::give_bo_an_address;
 use super::buying::{Shop, membership, minutes};
@@ -149,6 +154,37 @@ fn money_that_does_not_arrive_is_with_the_studio_again() {
         ..back(&order, 0, 10_000)
     };
     assert_eq!(shop.refunds(&by_hand).state, OrderState::Refunded);
+}
+
+/// Bo buys on the web with the code of Cy.
+#[test]
+fn a_client_waits_for_credit_again_when_the_money_of_a_friend_did_not_go_back() {
+    let shop = Shop::open(&[]);
+    assert!(shop.till.act(ANA, &SetReferralOffer::example()).is_ok());
+    let code: ReferralCode = read(shop.till.act(CY, &StartReferring {}));
+    let wanted = StartCheckout {
+        code: Some(code.code),
+        ..shop.wants()
+    };
+    let begun: Checkout = read(shop.till.act(BO, &wanted));
+    assert_eq!(begun.order.total.get(), 9_000);
+    shop.till.works();
+    assert!(shop.till.stripe.fills_in("pi_000", GOOD_CARD));
+    shop.waits(minutes(6));
+    let order = shop.order(&begun.order);
+    let state = || shop.order(&order).brought_by.unwrap().state;
+    assert_eq!(
+        (order.state, state()),
+        (OrderState::Paid, ReferralState::Waiting)
+    );
+    shop.till.stripe.takes_time();
+    shop.refunds(&back(&order, 0, 9_000));
+    shop.waits(minutes(5));
+    shop.till.office.run_jobs();
+    assert_eq!(state(), ReferralState::Refused);
+    shop.till.stripe.settles("failed");
+    shop.waits(minutes(20));
+    assert_eq!(state(), ReferralState::Waiting);
 }
 
 #[test]

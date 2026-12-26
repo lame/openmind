@@ -50,6 +50,16 @@ pub struct ValueCount {
     pub visitors: u32,
 }
 
+/// What one visitor did for one metric.
+#[derive(Clone, Copy, Debug)]
+pub struct Did<'a> {
+    pub unit: &'a TestUnit,
+    pub metric: &'a str,
+    pub tally: Tally,
+    /// The one number that the tally makes.
+    pub value: i64,
+}
+
 pub trait FlagTestRepo {
     /// By key.
     fn metrics(&self) -> Result<Vec<MetricInfo>, DbFault>;
@@ -78,14 +88,10 @@ pub trait FlagTestRepo {
         unit: &str,
         metric: &str,
     ) -> Result<Option<Tally>, DbFault>;
-    /// In place of what was there, with the number that it makes.
-    fn set_tally(
-        &self,
-        test: &Id<FlagTest>,
-        unit_and_metric: (&str, &str),
-        tally: Tally,
-        value: i64,
-    ) -> Result<(), DbFault>;
+    /// In place of what was there.
+    fn set_tally(&self, test: &Id<FlagTest>, did: Did<'_>) -> Result<(), DbFault>;
+    /// `false` if this event was there before.
+    fn note_event(&self, test: &Id<FlagTest>, hash: &str) -> Result<bool, DbFault>;
     /// How many saw each variation.
     fn seen(&self, test: &Id<FlagTest>) -> Result<Vec<(String, u32)>, DbFault>;
     fn values(&self, test: &Id<FlagTest>, metric: &str) -> Result<Vec<ValueCount>, DbFault>;

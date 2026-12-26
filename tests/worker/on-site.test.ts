@@ -203,12 +203,21 @@ it('counts in a test on a flag what a page of any website says', async () => {
   const asked = await call(ELSEWHERE, '/api/v1/flags/evaluate?visitor=v&environment=test');
   const given: unknown = await asked.json();
   expect(given).toMatchObject({ flags: { help: { flag_test_id } } });
-  for (const variation of ['on', 'off']) {
-    const saw = { flag_test_id, variation, visitor: `v-${variation}` };
+  // Visitors until someone has each of the two.
+  const visitors = new Map<string, string>();
+  for (let number = 0; visitors.size < 2 && number < 60; number += 1) {
+    const visitor = `v-${String(number)}`;
+    const asks = `/api/v1/flags/evaluate?visitor=${visitor}&environment=test&flags=help`;
+    const answer: unknown = await (await call(ELSEWHERE, asks)).json();
+    visitors.set(textAt(answer, 'flags', 'help', 'variation'), visitor);
+  }
+  for (const [variation, visitor] of visitors) {
+    const saw = { flag_test_id, variation, visitor };
     const seen = await call(ELSEWHERE, '/api/v1/flags/seen', saw);
     expect([seen.status, ...reads(seen)]).toEqual([200, '*', null]);
   }
-  const tracked = await call(ELSEWHERE, '/api/v1/flags/track', { event: 'asked', visitor: 'v-on' });
+  const did = { event_id: 'e-1', event: 'asked', visitor: visitors.get('on') };
+  const tracked = await call(ELSEWHERE, '/api/v1/flags/track', did);
   expect(tracked.status).toBe(200);
   const results = `/api/v1/flags/tests/results?flag_test_id=${flag_test_id}`;
   const found = await ours(results);

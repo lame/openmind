@@ -100,6 +100,7 @@ use openmind_contract::problem::Problem;
 use openmind_contract::products::{
     AddTaxRate, ArchiveProduct, ChangeProduct, CreateProduct, EndPrice, EndTaxRate, SetPrice,
 };
+use openmind_contract::referrals::{SetReferralOffer, StartReferring};
 use openmind_contract::requests::{
     AcceptOffer, AnswerRequest, ListMyRequests, ListOpenRequests, RequestAppointment,
     WithdrawRequest,
@@ -176,6 +177,7 @@ use crate::marketing::ideas::ListIdeas;
 use crate::marketing::links::ListShortLinks;
 use crate::marketing::media::ListMedia;
 use crate::marketing::plans::ListMarketingPlans;
+use crate::marketing::referrals::{GetMyReferrals, GetReferralResults};
 use crate::me::{GetMe, ListSessions};
 use crate::payouts::ListPayouts;
 use crate::places::{ListPlaces, ListStudios};
@@ -272,6 +274,8 @@ fn bookings(visitor: &mut impl Visit) {
 fn sales(visitor: &mut impl Visit) {
     visitor.query::<ListMyOrders>();
     visitor.query::<ListMyCredit>();
+    visitor.query::<GetMyReferrals>();
+    visitor.command::<StartReferring>();
     visitor.query::<ListSales>();
     visitor.query::<GetOrder>();
     visitor.query::<ListClientOrders>();
@@ -557,6 +561,8 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.query::<ListMarketingCodes>();
     visitor.query::<GetCodeResults>();
     visitor.command::<SetPlanOfCode>();
+    visitor.query::<GetReferralResults>();
+    visitor.command::<SetReferralOffer>();
     visitor.query::<ListShortLinks>();
     visitor.command::<CreateShortLink>();
     visitor.command::<ChangeShortLink>();

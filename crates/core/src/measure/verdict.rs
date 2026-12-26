@@ -52,10 +52,19 @@ pub enum Says {
     NothingSure,
 }
 
-/// How many are missing before anything can be said.
+/// How many are missing before anything can be said. Where the first measure leaves some out, such
+/// as those who bought nothing, so many must be left.
 fn missing(watched: &Watched<'_>, least: Thresholds) -> (u32, u16) {
-    let visitors = watched.seen.iter();
-    let visitors = visitors.map(|seen| least.visitors.saturating_sub(*seen));
+    let main = watched.judged.first();
+    let counted = |place: usize| {
+        let reading = main.and_then(|main| main.readings.get(place));
+        reading.map_or(u32::MAX, |reading| reading.counted)
+    };
+    let visitors = watched.seen.iter().enumerate();
+    let visitors = visitors.map(|(place, seen)| {
+        let counted = counted(place).min(*seen);
+        least.visitors.saturating_sub(counted)
+    });
     (
         visitors.fold(0, u32::saturating_add),
         least.days.saturating_sub(watched.days),
@@ -108,10 +117,9 @@ fn is_worse_in(judged: &[Judged], variation: &str) -> bool {
 }
 
 /// The place of the first measure that got worse with a new variation. The days do not matter,
-/// because harm is stopped as soon as it shows.
-pub fn went_worse(watched: &Watched<'_>, least: Thresholds) -> Option<usize> {
-    let least = Thresholds { days: 0, ..least };
-    if watched.shares_fit < SHARES_ARE_WRONG || missing(watched, least).0 > 0 {
+/// because harm is stopped as soon as it shows. Each measure was judged only with enough visitors.
+pub fn went_worse(watched: &Watched<'_>) -> Option<usize> {
+    if watched.shares_fit < SHARES_ARE_WRONG {
         return None;
     }
     let mut judged = watched.judged.iter();
@@ -201,6 +209,14 @@ mod tests {
             ..watched(&all)
         };
         assert_eq!(says(&few, Method::Sequential, LEAST), too_early(60, 0));
+        let mut buyers = judged(&[("a", 1, 9_000), ("b", 0, 0)]);
+        buyers.readings[1].counted = 3;
+        let few_buyers = [buyers];
+        let few_buyers = watched(&few_buyers);
+        assert_eq!(
+            says(&few_buyers, Method::Sequential, LEAST),
+            too_early(97, 0)
+        );
         let uneven = Watched {
             shares_fit: 0.0001,
             ..watched(&all)
@@ -219,11 +235,11 @@ mod tests {
             days: 0,
             ..watched(&all)
         };
-        assert_eq!(went_worse(&early, LEAST), Some(2));
-        let few = Watched {
-            seen: &[100, 99],
+        assert_eq!(went_worse(&early), Some(2));
+        let uneven = Watched {
+            shares_fit: 0.0001,
             ..early
         };
-        assert_eq!(went_worse(&few, LEAST), None);
+        assert_eq!(went_worse(&uneven), None);
     }
 }

@@ -14,6 +14,7 @@ export const credit = both(
       given: 'given or taken by the studio',
       gift_card: 'a gift card',
       import: 'brought over from before',
+      referral: 'for bringing a friend',
     },
     change: 'Give or take credit',
     changeWhy:
@@ -64,6 +65,7 @@ export const credit = both(
       given: 'dado o quitado por el estudio',
       gift_card: 'una tarjeta de regalo',
       import: 'traído de antes',
+      referral: 'por traer a una amistad',
     },
     change: 'Dar o quitar crédito',
     changeWhy:

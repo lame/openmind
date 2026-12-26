@@ -37,22 +37,16 @@ pub fn z_for(chance: f64) -> f64 {
     f64::midpoint(low, high)
 }
 
-/// How likely chance alone gives a chi-square of at least `x`, with this many free numbers.
-pub fn chi_above(x: f64, free: u32) -> f64 {
-    let half = x / 2.0;
-    // The first two are known. Each one after that adds one part to the one two before it.
-    let (mut sum, mut part, mut own) = if free % 2 == 1 {
-        let part = (-half).exp() * (half / std::f64::consts::PI).sqrt() * 2.0;
-        (2.0 * above(x.sqrt()), part, 1.0)
-    } else {
-        ((-half).exp(), (-half).exp() * half, 2.0)
-    };
-    while own < f64::from(free) {
-        sum += part;
-        own += 2.0;
-        part *= x / own;
+/// The logarithm of the gamma function above 0. Moved up to where Stirling's series is exact enough.
+pub fn ln_gamma(x: f64) -> f64 {
+    let (mut x, mut moved) = (x, 0.0);
+    while x < 10.0 {
+        moved += x.ln();
+        x += 1.0;
     }
-    sum.min(1.0)
+    let around = 1.0 / (12.0 * x) - 1.0 / (360.0 * x.powi(3)) + 1.0 / (1_260.0 * x.powi(5));
+    let half_ln_of_circle = 0.5 * std::f64::consts::TAU.ln();
+    (x - 0.5) * x.ln() - x + half_ln_of_circle + around - moved
 }
 
 /// Exact up to 2^53, which is more than any number here.
@@ -85,15 +79,12 @@ mod tests {
         }
         assert!(is_near(z_for(0.025), 1.959_964));
         assert!(is_near(z_for(0.95), -1.644_854));
-        for (x, free, wanted) in [
-            (3.841_459, 1, 0.05),
-            (5.991_465, 2, 0.05),
-            (7.814_728, 3, 0.05),
-            (9.487_729, 4, 0.05),
-            (30.143_527, 19, 0.05),
-            (10.827_566, 1, 0.001),
+        for (x, wanted) in [
+            (0.5, 0.572_364_943),
+            (5.0, 24.0_f64.ln()),
+            (100.0, 359.134_205_370),
         ] {
-            assert!(is_near(chi_above(x, free), wanted), "{x} {free}");
+            assert!(is_near(ln_gamma(x), wanted), "{x} {}", ln_gamma(x));
         }
         assert!(is_near(
             float(-9_007_199_254_740_991),

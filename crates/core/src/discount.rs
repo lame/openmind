@@ -35,7 +35,21 @@ impl FromStr for DiscountCode {
     }
 }
 
+/// Without those that look like others: I, L, O and U.
+const LETTERS: &[u8; 32] = b"ABCDEFGHJKMNPQRSTVWXYZ0123456789";
+/// How many of these are letters. The rest are digits.
+const REAL_LETTERS: u8 = 22;
+
 impl DiscountCode {
+    /// One for a client to pass on. It begins with a letter, so it is never a number.
+    pub fn personal(random: [u8; 8]) -> Self {
+        let mut places = random.iter().copied();
+        let first = places.next().map(|byte| byte % REAL_LETTERS);
+        let places = first.into_iter().chain(places.map(|byte| byte % 32));
+        let letters = places.filter_map(|place| LETTERS.get(usize::from(place)).copied());
+        Self(letters.map(char::from).collect())
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -95,6 +109,15 @@ mod tests {
             "ÑAME",
         ] {
             assert_eq!(read(wrong), Err(NotACode), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn a_personal_code_is_a_code() {
+        for byte in 0..=u8::MAX {
+            let code = DiscountCode::personal([byte; 8]);
+            assert_eq!(code.as_str().parse(), Ok(code.clone()));
+            assert_eq!(code.as_str().len(), 8);
         }
     }
 

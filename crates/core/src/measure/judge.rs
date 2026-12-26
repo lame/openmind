@@ -4,7 +4,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::numbers::{above, chi_above, float, z_for};
+use super::numbers::{above, float, ln_gamma, z_for};
 use super::{Counting, Measure};
 use crate::experiment::{Belief, Beliefs};
 use crate::split::Bps;
@@ -59,8 +59,9 @@ pub struct Arm {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Reading {
     pub variation: String,
+    /// 0 while there are too few to say anything of the value.
     pub counted: u32,
-    /// Missing with fewer than two visitors.
+    /// Missing with fewer than two visitors, or too few for the percentile.
     pub value: Option<f64>,
     /// How likely it is to be the best of all, in hundredths of a percent.
     pub best_bps: Option<u16>,
@@ -80,6 +81,7 @@ pub struct Versus {
     pub better_bps: u16,
     /// How likely chance alone gives such a difference, after the correction. Not for `chances`.
     pub by_chance: Option<f64>,
+    /// Never with fewer visitors counted on one side than the test asks for. So with `is_worse`.
     pub is_better: bool,
     pub is_worse: bool,
 }
@@ -116,8 +118,15 @@ struct Raw<'a> {
     by_chance: f64,
 }
 
-/// The same numbers always say the same. `present` is the variation that is there today.
-pub fn compare(measured: &[Measured<'_>], present: &str, judging: Judging) -> Vec<Judged> {
+/// The same numbers always say the same. `present` is the variation that is there today. No side is
+/// called better or worse before each has at least `least` visitors that count: two buyers who paid
+/// the same would look sure.
+pub fn compare(
+    measured: &[Measured<'_>],
+    present: &str,
+    judging: Judging,
+    least: u32,
+) -> Vec<Judged> {
     let mut judged: Vec<Judged> = Vec::new();
     let mut raw = Vec::new();
     for (place, one) in measured.iter().enumerate() {
@@ -132,7 +141,13 @@ pub fn compare(measured: &[Measured<'_>], present: &str, judging: Judging) -> Ve
     let (corrected, unsure) = corrected(&chances, judging);
     for (raw, by_chance) in raw.iter().zip(corrected) {
         if let Some(judged) = judged.get_mut(raw.measure) {
-            judged.versus.push(raw.versus(by_chance, unsure, judging));
+            let versus = raw.versus(by_chance, unsure, judging);
+            let is_enough = raw.present.counted.min(raw.new.counted) >= least;
+            judged.versus.push(Versus {
+                is_better: versus.is_better && is_enough,
+                is_worse: versus.is_worse && is_enough,
+                ..versus
+            });
         }
     }
     judged
@@ -364,7 +379,7 @@ fn known(measure: &Measure, arm: &Arm) -> Option<Known> {
         Counting::Amount {
             percentile: Some(percentile),
             ..
-        } => at_percentile(&values, counted, percentile),
+        } => at_percentile(&values, counted, percentile)?,
         Counting::Amount { .. }
         | Counting::Happened { .. }
         | Counting::HowOften { .. }
@@ -394,8 +409,8 @@ fn average(values: &[(i64, u32)], counted: u32) -> (f64, f64) {
 }
 
 /// The value at this place among all, and how far it may be off, from the values a little below
-/// and above it.
-fn at_percentile(values: &[(i64, u32)], counted: u32, percentile: u8) -> (f64, f64) {
+/// and above it. `None` when there are too few for those.
+fn at_percentile(values: &[(i64, u32)], counted: u32, percentile: u8) -> Option<(f64, f64)> {
     let part = f64::from(percentile) / 100.0;
     let counted = f64::from(counted);
     let at = |place: f64| {
@@ -409,29 +424,35 @@ fn at_percentile(values: &[(i64, u32)], counted: u32, percentile: u8) -> (f64, f
     };
     let middle = counted * part;
     let around = 1.96 * (counted * part * (1.0 - part)).sqrt();
-    let off_by = (at(middle + around) - at((middle - around).max(1.0))) / (2.0 * 1.96);
-    (at(middle), off_by * counted.sqrt())
+    if middle - around < 1.0 || middle + around > counted {
+        return None;
+    }
+    let off_by = (at(middle + around) - at(middle - around)) / (2.0 * 1.96);
+    Some((at(middle), off_by * counted.sqrt()))
 }
 
-/// How likely chance alone makes the numbers of visitors as uneven as they are, against the shares
-/// they should have. Next to nothing means that something counts wrong, and that the results say
-/// nothing.
+/// How surely the shares are taken to be right before anyone came, in visitors. The more, the longer
+/// it takes to find a small fault.
+const SHARES_TRUSTED: f64 = 100.0;
+
+/// How likely chance alone ever makes the numbers of visitors as uneven as they are, against the
+/// shares they should have. Right however often one looks. Next to nothing means that something
+/// counts wrong, and that the results say nothing.
 pub fn shares_fit(seen: &[(u32, Bps)]) -> f64 {
     let all: f64 = seen.iter().map(|(seen, _)| f64::from(*seen)).sum();
     let whole: f64 = seen.iter().map(|(_, share)| f64::from(share.get())).sum();
     if all <= 0.0 || whole <= 0.0 {
         return 1.0;
     }
+    // How much better any other shares explain the numbers than those they should have.
     let parts = seen.iter().filter(|(_, share)| share.get() > 0);
-    let free = parts.clone().count().saturating_sub(1);
-    let off = parts.map(|(seen, share)| {
-        let wanted = all * f64::from(share.get()) / whole;
-        (f64::from(*seen) - wanted).powi(2) / wanted
+    let parts = parts.map(|(seen, share)| {
+        let share = f64::from(share.get()) / whole;
+        let (seen, trusted) = (f64::from(*seen), SHARES_TRUSTED * share);
+        ln_gamma(trusted + seen) - ln_gamma(trusted) - seen * share.ln()
     });
-    match u32::try_from(free) {
-        Ok(free) if free > 0 => chi_above(off.sum(), free),
-        _ => 1.0,
-    }
+    let whole = ln_gamma(SHARES_TRUSTED) - ln_gamma(SHARES_TRUSTED + all);
+    (-(whole + parts.sum::<f64>())).exp().min(1.0)
 }
 
 #[cfg(test)]

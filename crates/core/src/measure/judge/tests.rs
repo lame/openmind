@@ -42,7 +42,7 @@ fn judging(method: Method) -> Judging {
 
 fn one(measure: &Measure, arms: &[Arm], judging: Judging) -> Judged {
     let measured = Measured { measure, arms };
-    compare(&[measured], "off", judging).remove(0)
+    compare(&[measured], "off", judging, 2).remove(0)
 }
 
 const FIXED: f64 = 0.035_377_1;
@@ -220,4 +220,56 @@ fn a_sequential_test_can_be_looked_at_every_day() {
     }
     assert!(wrong[0] <= 10, "sequential: {wrong:?} of 200");
     assert!(wrong[1] > 20, "and a fixed one can't: {wrong:?} of 200");
+}
+
+/// Two or three who paid the same are no proof, however many came.
+#[test]
+fn a_few_buyers_do_not_decide() {
+    let arms = [
+        arm("off", 2_000, &[(2_000, 1), (2_010, 1)]),
+        arm("on", 2_000, &[(1_500, 3)]),
+    ];
+    let spent = spent(None, false);
+    let measured = Measured {
+        measure: &spent,
+        arms: &arms,
+    };
+    for method in [Method::Chances, Method::Fixed, Method::Sequential] {
+        let found = |least| compare(&[measured], "off", judging(method), least).remove(0);
+        assert!(found(2).versus[0].is_worse, "{method:?}");
+        assert!(!found(20).versus[0].is_worse, "{method:?}");
+    }
+}
+
+#[test]
+fn a_percentile_needs_values_above_it() {
+    let values: Vec<_> = (1..=70).map(|value| (value, 1)).collect();
+    let arms = [arm("off", 70, &values), arm("on", 70, &values)];
+    let of = |percentile| {
+        let spent = spent(Some(percentile), false);
+        one(&spent, &arms, judging(Method::Fixed))
+    };
+    assert_eq!(of(50).readings[0].value, Some(35.0));
+    assert_eq!((of(95).readings[0].value, of(95).versus.len()), (None, 0));
+}
+
+/// Right shares, looked at after each visitor of 200 tests.
+#[test]
+fn shares_can_be_looked_at_all_the_time() {
+    let half = Bps::new(5_000).unwrap();
+    let mut state = 11_u64;
+    let mut wrong = 0;
+    for _ in 0..200 {
+        let mut seen = [0_u32; 2];
+        let mut least = 1.0_f64;
+        for _ in 0..2_000 {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            seen[usize::from((state >> 40).is_multiple_of(2))] += 1;
+            least = least.min(shares_fit(&[(seen[0], half), (seen[1], half)]));
+        }
+        wrong += u32::from(least < 0.05);
+    }
+    assert!(wrong <= 10, "{wrong} of 200");
 }

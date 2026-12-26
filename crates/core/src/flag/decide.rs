@@ -150,8 +150,7 @@ impl<'a> Deciding<'a> {
         };
         let draw = |by: &By| {
             let drawn = self.who.drawn_by(&by.kind, by.attribute.as_deref())?;
-            let text = format!("{flag}:{}:{}:{drawn}", setting.draw, by.kind);
-            Some(self.known.draw(&text))
+            Some(self.known.draw(&setting.draws(flag, &by.kind, &drawn)))
         };
         let (variation, is_compared) = served(serve, &draw, now);
         Decision {
@@ -192,6 +191,21 @@ impl<'a> Deciding<'a> {
             let text = format!("segment {name}:{}:{drawn}", by.kind);
             self.known.draw(&text).is_below(share.get())
         })
+    }
+}
+
+impl Setting {
+    /// The text that is drawn for one visitor of this flag.
+    pub fn draws(&self, flag: &str, kind: &str, key: &str) -> String {
+        format!("{flag}:{}:{kind}:{key}", self.draw)
+    }
+}
+
+impl Serve {
+    /// What someone gets here who is drawn like this. `None` when a test would not compare them.
+    pub fn compared(&self, draw: Draw, now: Timestamp) -> Option<&str> {
+        let (variation, is_compared) = served(self, &|_| Some(draw), now);
+        is_compared.then_some(variation)
     }
 }
 

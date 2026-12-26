@@ -5,7 +5,7 @@ use std::num::NonZeroU16;
 
 use jiff::Timestamp;
 use openmind_contract::problem::{Param, ProblemCode};
-use openmind_core::access::{Actor, Need, Permission, Scope};
+use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::appointment::PaidWhen;
 use openmind_core::booking::policy::{BookingPolicy, WaitlistRule, WithoutPass};
 use openmind_core::booking::{
@@ -542,8 +542,12 @@ fn moved(
         to: row.state,
     };
     repos.events().add(&event, ask.actor, ask.now)?;
-    if news == Some(BookingNews::Booked) && !matches!(ask.actor, Actor::Job(_)) {
-        happened(&row.person, CLASS_BOOKED, None, repos, ask)?;
+    if news == Some(BookingNews::Booked) && row.source == BookingSource::Client {
+        let session = repos.schedule().session(&row.session)?;
+        // A course counts once, when they join it.
+        if session.is_none_or(|session| session.course.is_none()) {
+            happened(&row.person, CLASS_BOOKED, None, repos, ask)?;
+        }
     }
     match news {
         Some(news) => telling::of_booking(row, news, repos, ask),

@@ -2651,7 +2651,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Make a test on a flag
-         * @description Compares the variations that a split or a gradual change of a flag gives, by metrics. Nothing is counted before it is started. With `when_worse` the flag goes back or stands still by itself when a measure gets worse. Prices are never tested.
+         * @description Compares the variations that a split or a gradual change of a flag gives, by metrics. Nothing is counted before it is started. With `when_worse` a gradual change goes back or stands still by itself when a measure gets worse. Prices are never tested.
          */
         readonly post: operations["create_flag_test"];
         readonly delete?: never;
@@ -2691,7 +2691,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Start a test on a flag
-         * @description Begins to count. Nobody sees anything else because of it: the flag must be on and already split its visitors, or change step by step with no step above half. Whoever changes what is tested ends the test.
+         * @description Begins to count. Nobody sees anything else because of it: the flag must be on, web pages must be able to ask for it, and already split its visitors, or change step by step with no step above half. Whoever changes what is tested ends the test, and so do 92 days.
          */
         readonly post: operations["start_flag_test"];
         readonly delete?: never;
@@ -4220,6 +4220,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/marketing/referrals": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Clients who bring a friend
+         * @description What a client gets for bringing a friend and what the friend gets off, and what came of it: friends, money and rewards, in the studios where the caller does marketing.
+         */
+        readonly get: operations["referral_results"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/referrals/set-offer": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say what bringing a friend gives
+         * @description Turns the codes of clients on or off, and says what a friend gets off the first sale and what credit the client gets once the friend has come. The credit is a cost in the books. Whoever was brought before a change keeps what was promised then.
+         */
+        readonly post: operations["set_referral_offer"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me": {
         readonly parameters: {
             readonly query?: never;
@@ -4654,6 +4694,46 @@ export interface paths {
          * @description Deletes an address for good. It is refused while something is booked or asked for there.
          */
         readonly post: operations["remove_my_place"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/referrals": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Friends I bring
+         * @description The code that the person who asks can pass on to friends, what it gives both of them, and how many friends came. It never says who they are.
+         */
+        readonly get: operations["my_referrals"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/referrals/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Get a code for friends
+         * @description Gives the person who asks a code to pass on to friends, and a link that fills it in. Whoever has one keeps it.
+         */
+        readonly post: operations["start_referring"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -8341,6 +8421,14 @@ export interface components {
             /** @description The main colour, such as `#336699`. */
             readonly color?: string | null;
         };
+        /** @description A client who brought the buyer. */
+        readonly BroughtBy: {
+            readonly name: string;
+            readonly person_id: string;
+            /** @description The credit that they were promised. */
+            readonly reward: number;
+            readonly state: components["schemas"]["ReferralState"];
+        };
         /** @description What stays together in a draw. */
         readonly By: {
             /**
@@ -9747,7 +9835,7 @@ export interface components {
             readonly reason: components["schemas"]["CreditReason"];
         };
         /** @description Why the credit of a client changed. */
-        readonly CreditReason: ("spent" | "refund" | "gift_card" | "import") | "given";
+        readonly CreditReason: ("spent" | "refund" | "gift_card" | "import") | "given" | "referral";
         /** @description One for each merchant where they ever had some. Credit of one cannot be spent at another. */
         readonly Credits: {
             readonly items: readonly components["schemas"]["CreditInfo"][];
@@ -10310,6 +10398,11 @@ export interface components {
             /** @constant */
             readonly type: "hold";
         } | {
+            /** @default null */
+            readonly rule_id: string | null;
+            /** @constant */
+            readonly type: "go_on";
+        } | {
             readonly setting: components["schemas"]["Setting"];
             /** @constant */
             readonly type: "replace";
@@ -10333,7 +10426,7 @@ export interface components {
             readonly seen: readonly number[];
             /**
              * Format: double
-             * @description How likely chance alone makes these numbers as uneven as they are.
+             * @description How likely chance alone ever makes these numbers as uneven as they are.
              */
             readonly shares_fit: number;
         };
@@ -10378,7 +10471,8 @@ export interface components {
              */
             readonly visitors: number;
             /**
-             * @description Checked every few minutes while it runs, once there are enough visitors.
+             * @description Checked every few minutes while it runs, once there are enough visitors. Only for a gradual
+             *     change, where someone approved both what is there today and the new one.
              * @default null
              */
             readonly when_worse: components["schemas"]["WhenWorse"] | null;
@@ -11277,6 +11371,37 @@ export interface components {
         readonly MyPlaces: {
             readonly items: readonly components["schemas"]["MyPlace"][];
         };
+        readonly MyReferral: {
+            /** @description Three letters, such as `USD`. */
+            readonly currency: string;
+            readonly merchant_id: string;
+            readonly merchant_name: string;
+            /** @description Nothing while the offer is off. */
+            readonly offer?: components["schemas"]["ReferralPromise"] | null;
+            /**
+             * Format: uint32
+             * @description For how many the caller got credit.
+             */
+            readonly rewarded: number;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly rewards: number;
+            /** @description The studios where the code works. */
+            readonly studio_ids: readonly string[];
+            /**
+             * Format: uint32
+             * @description For how many friends who bought something the reward is still to come. It never says who.
+             */
+            readonly waiting: number;
+        };
+        /** @description The caller's own code, and what became of it. */
+        readonly MyReferrals: {
+            /** @description Nothing until the caller has asked for one. */
+            readonly code?: string | null;
+            /** @description Who promises something now, and who did when the caller brought someone. */
+            readonly items: readonly components["schemas"]["MyReferral"][];
+            /** @description The page of prices with the code filled in. */
+            readonly link?: string | null;
+        };
         readonly NamedRole: {
             readonly permissions: readonly components["schemas"]["Permission"][];
             readonly role: components["schemas"]["Role"];
@@ -11593,6 +11718,8 @@ export interface components {
         readonly OrderInfo: {
             /** @description Sold by staff, and not bought on the web or billed by itself. */
             readonly at_desk: boolean;
+            /** @description The client whose code it was. Only where staff look at this one sale. */
+            readonly brought_by?: components["schemas"]["BroughtBy"] | null;
             readonly buyer_id?: string | null;
             readonly buyer_name?: string | null;
             readonly created_at: string;
@@ -12204,7 +12331,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -12476,11 +12603,14 @@ export interface components {
              * @description How likely it is to be the best of all, in hundredths of a percent.
              */
             readonly best_bps?: number | null;
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @description 0 while there are too few to say anything of the value.
+             */
             readonly counted: number;
             /**
              * Format: double
-             * @description Missing with fewer than two visitors.
+             * @description Missing with fewer than two visitors, or too few for the percentile.
              */
             readonly value?: number | null;
             readonly variation: string;
@@ -12498,6 +12628,60 @@ export interface components {
         readonly RecoveryCodes: {
             readonly codes: readonly string[];
         };
+        readonly ReferralCode: {
+            readonly code: string;
+            readonly link: string;
+        };
+        /** @description What a merchant promises. */
+        readonly ReferralOffer: {
+            /** @description While it is off, no code of a client works. What was promised before is still given. */
+            readonly is_on: boolean;
+            /** @description What the friend gets off the first sale. */
+            readonly off: components["schemas"]["CodeOff"];
+            /** @description The credit that the client gets, once the friend has come. */
+            readonly reward: number;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        readonly ReferralPromise: {
+            /** @description What a friend gets off the first sale. */
+            readonly off: components["schemas"]["CodeOff"];
+            /** @description The credit that the caller gets, once the friend has come. */
+            readonly reward: number;
+        };
+        /** @description One merchant. */
+        readonly ReferralResult: {
+            /** @description Three letters, such as `USD`. All amounts are in it. */
+            readonly currency: string;
+            /**
+             * Format: uint32
+             * @description Who bought something with the code of a client, and did not get all of it back.
+             */
+            readonly friends: number;
+            /** @description What the friends got off. */
+            readonly given: number;
+            /** @description What came in and stayed of the first sales, without tax and tips. */
+            readonly income: number;
+            readonly merchant_id: string;
+            readonly merchant_name: string;
+            /** @description Nothing until someone has set it. */
+            readonly offer?: components["schemas"]["ReferralOffer"] | null;
+            /**
+             * Format: uint32
+             * @description For how many a client got the reward.
+             */
+            readonly rewarded: number;
+            /** @description The credit that clients got. */
+            readonly rewards: number;
+        };
+        /** @description Those of the studios where the caller does marketing. */
+        readonly ReferralResults: {
+            readonly items: readonly components["schemas"]["ReferralResult"][];
+        };
+        readonly ReferralState: "rewarded" | "waiting" | "refused";
         readonly Refunded: {
             readonly order: components["schemas"]["OrderInfo"];
             readonly refund_id: string;
@@ -13381,6 +13565,18 @@ export interface components {
              */
             readonly until: string | null;
         };
+        readonly SetReferralOffer: {
+            readonly is_on: boolean;
+            readonly merchant_id: string;
+            readonly off: components["schemas"]["CodeOff"];
+            /** @description More than zero. */
+            readonly reward: number;
+            /**
+             * Format: uint32
+             * @description That of the offer so far, or 0 when there is none.
+             */
+            readonly version: number;
+        };
         /** @description Turns a service on, or changes our name and secret there. */
         readonly SetSignInProvider: {
             readonly client_id: string;
@@ -13758,6 +13954,8 @@ export interface components {
         };
         readonly StartPasskey: Record<string, never>;
         readonly StartPasskeySignIn: Record<string, never>;
+        /** @description Gives the caller a code to pass on. Whoever has one keeps it. */
+        readonly StartReferring: Record<string, never>;
         /** @description Works out what someone has to pay, and holds that for half an hour. */
         readonly StartSale: {
             /**
@@ -14179,6 +14377,11 @@ export interface components {
             readonly amount: number | null;
             /** @description Such as `trial-form-sent`. Not one of Openmind's own, `order-paid` and `class-booked`. */
             readonly event: string;
+            /**
+             * @description A random id that the page makes for each event. The same one again counts nothing, so a
+             *     request that got no answer can be sent once more.
+             */
+            readonly event_id: string;
             /** @default null */
             readonly visitor: string | null;
         };
@@ -14408,6 +14611,7 @@ export interface components {
             readonly difference: number;
             /** Format: double */
             readonly high: number;
+            /** @description Never with fewer visitors counted on one side than the test asks for. So with `is_worse`. */
             readonly is_better: boolean;
             readonly is_worse: boolean;
             /**
@@ -14496,7 +14700,7 @@ export interface components {
         readonly WhenFull: ("refuse" | "wait") | "add_place";
         /** @description What happens by itself when a measure gets worse. */
         readonly WhenWorse: "go_back" | "hold";
-        readonly WhyEnded: "stopped" | "got_worse" | "shares_wrong" | "flag_changed" | "finished";
+        readonly WhyEnded: "stopped" | "got_worse" | "shares_wrong" | "flag_changed" | "finished" | "too_few";
         /** @description Takes a request back, or says no to what the studio offered. */
         readonly WithdrawRequest: {
             readonly request_id: string;
@@ -19906,7 +20110,7 @@ export interface operations {
                  *         "name": "New heading",
                  *         "present": "off",
                  *         "visitors": 100,
-                 *         "when_worse": "go_back"
+                 *         "when_worse": null
                  *       },
                  *       "version": 1
                  *     }
@@ -19965,7 +20169,7 @@ export interface operations {
                  *         "name": "New heading",
                  *         "present": "off",
                  *         "visitors": 100,
-                 *         "when_worse": "go_back"
+                 *         "when_worse": null
                  *       },
                  *       "rule_id": null
                  *     }
@@ -20126,6 +20330,7 @@ export interface operations {
                  * @example {
                  *       "amount": null,
                  *       "event": "trial-form-sent",
+                 *       "event_id": "0b9d7c1e-5a34-4f0e-8d21-6c7b8a9f0e1d",
                  *       "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
                  *     }
                  */
@@ -23241,6 +23446,83 @@ export interface operations {
             };
         };
     };
+    readonly referral_results: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ReferralResults"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_referral_offer: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "is_on": true,
+                 *       "merchant_id": "mer_00000000010000000000000000",
+                 *       "off": {
+                 *         "bps": 1000,
+                 *         "type": "percent"
+                 *       },
+                 *       "reward": 2000,
+                 *       "version": 0
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetReferralOffer"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly get_me: {
         readonly parameters: {
             readonly query?: never;
@@ -24010,6 +24292,72 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly my_referrals: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MyReferrals"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_referring: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["StartReferring"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ReferralCode"];
                 };
             };
             /** @description A problem */

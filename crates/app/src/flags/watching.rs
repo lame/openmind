@@ -5,7 +5,7 @@ use jiff::{SignedDuration, Timestamp};
 use openmind_contract::flag_tests::{
     FlagTestFound, FlagTestState, MetricFound, WhenWorse, WhyEnded,
 };
-use openmind_core::flag::{FlagStep, Gradual, Rule, Serve, Setting};
+use openmind_core::flag::{Clause, FlagStep, Needed, Rule, Serve, Setting, apply};
 use openmind_core::measure::{
     Arm, Judging, Measure, Measured, Method, Says, Thresholds, Watched, compare, says, shares_fit,
     went_worse,
@@ -14,15 +14,18 @@ use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::flag_tests::FlagTestRow;
 use openmind_ports::repos::flags::SettingRow;
+use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use super::setting::{change, stepped};
+use super::setting::change;
 use super::{kept, setting_of};
-use crate::action::{Ask, Stop};
+use crate::action::{Ask, Refusal, Stop};
 
 /// How often a test is looked at that does something by itself.
 pub const LOOKED_AT: SignedDuration = SignedDuration::from_mins(5);
 const DAY: SignedDuration = SignedDuration::from_hours(24);
+/// Of a test on a split, or on a change that is held. Its visitors' marks must go some day.
+pub const MOST_DAYS: u16 = 92;
 /// How long the marks of its visitors are kept after a test.
 const KEPT_AFTER: SignedDuration = SignedDuration::from_hours(24 * 30);
 
@@ -79,13 +82,18 @@ fn measures(test: &FlagTestRow, repos: &dyn Repos) -> Result<Vec<(String, Measur
     Ok(all)
 }
 
-fn look(test: &FlagTestRow, repos: &dyn Repos, now: Timestamp) -> Result<Found, DbFault> {
+/// How many saw each variation that is compared.
+fn seen(test: &FlagTestRow, repos: &dyn Repos) -> Result<Vec<u32>, DbFault> {
     let saw = repos.flag_tests().seen(&test.id)?;
     let of = |variation: &str| {
         let found = saw.iter().find(|(name, _)| name == variation);
         found.map_or(0, |(_, visitors)| *visitors)
     };
-    let seen: Vec<_> = test.compared.iter().map(|one| of(&one.variation)).collect();
+    Ok(test.compared.iter().map(|one| of(&one.variation)).collect())
+}
+
+fn look(test: &FlagTestRow, repos: &dyn Repos, now: Timestamp) -> Result<Found, DbFault> {
+    let seen = seen(test, repos)?;
     let shares: Vec<_> = seen
         .iter()
         .zip(&test.compared)
@@ -100,13 +108,19 @@ fn look(test: &FlagTestRow, repos: &dyn Repos, now: Timestamp) -> Result<Found, 
         .iter()
         .map(|(_, measure, arms)| Measured { measure, arms })
         .collect();
-    let judged = compare(&measured, &test.plan.present, test.plan.judging);
-    // Someone looks every few minutes, so only this way of judging is right about harm.
-    let harm = compare(&measured, &test.plan.present, for_harm(test.plan.judging));
     let least = Thresholds {
         visitors: test.plan.visitors,
         days: test.plan.days,
     };
+    let present = &test.plan.present;
+    let judged = compare(&measured, present, test.plan.judging, least.visitors);
+    // Someone looks every few minutes, so only this way of judging is right about harm.
+    let harm = compare(
+        &measured,
+        present,
+        for_harm(test.plan.judging),
+        least.visitors,
+    );
     let watched = Watched {
         seen: &seen,
         days: days(test, now),
@@ -118,7 +132,7 @@ fn look(test: &FlagTestRow, repos: &dyn Repos, now: Timestamp) -> Result<Found, 
         judged: &harm,
         ..watched
     };
-    let worse = went_worse(&harmed, least);
+    let worse = went_worse(&harmed);
     let (days, shares_fit) = (watched.days, watched.shares_fit);
     let metrics = all.into_iter().zip(judged);
     let metrics = metrics.map(|((key, _, _), judged)| MetricFound {
@@ -187,18 +201,30 @@ pub fn end(
     Ok(tell(&test, repos, ask)?)
 }
 
-/// The same split or change, also when it was held: then it only stands still.
-fn is_same(before: Option<&Serve>, now: Option<&Serve>) -> bool {
-    match (before, now) {
-        (Some(Serve::Gradual(before)), Some(Serve::Gradual(now))) => {
-            let still = |gradual: &Gradual| Gradual {
-                held_at: None,
-                ..gradual.clone()
-            };
-            still(before) == still(now)
-        }
-        (before, now) => before == now,
+/// The same split or change, also when it was held or went on: then nobody changes sides.
+fn is_same(before: Option<&Serve>, new: Option<&Serve>, now: Timestamp) -> bool {
+    match (before, new) {
+        (Some(Serve::Gradual(before)), Some(Serve::Gradual(new))) => before.is_same(new, now),
+        (before, new) => before == new,
     }
+}
+
+/// Who comes to the place that is tested: what the flag needs, and the questions up to that rule.
+fn way_to<'a>(setting: &'a Setting, rule: Option<&str>) -> (&'a [Needed], Vec<&'a [Clause]>) {
+    let place = setting.rules.iter().position(|one| Some(&*one.id) == rule);
+    let rules = place.map_or(usize::MAX, |place| place.saturating_add(1));
+    let rules = setting.rules.iter().take(rules);
+    (&setting.needs, rules.map(|rule| &*rule.all).collect())
+}
+
+/// Nobody can ask for the flag any more.
+pub fn end_all(flag: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    for test in repos.flag_tests().running()? {
+        if test.flag == flag {
+            end(test, WhyEnded::FlagChanged, None, repos, ask)?;
+        }
+    }
+    Ok(())
 }
 
 /// Ends the tests of what is about to change here. Their visitors would get something else.
@@ -213,8 +239,15 @@ pub fn end_changed(
             continue;
         }
         let rule = test.rule.as_deref();
-        let same = is_same(serve_at(&row.setting, rule), serve_at(new, rule));
-        if !same || row.setting.draw != new.draw {
+        let old = &row.setting;
+        let gives_same = is_same(serve_at(old, rule), serve_at(new, rule), ask.now);
+        let same_come = old.draw == new.draw && way_to(old, rule) == way_to(new, rule);
+        if gives_same && same_come {
+            // A change that goes on again ends at another time.
+            repos
+                .jobs()
+                .wake(JobName::WatchFlagTests, after(ask.now, LOOKED_AT))?;
+        } else {
             end(test, WhyEnded::FlagChanged, None, repos, ask)?;
         }
     }
@@ -228,7 +261,8 @@ struct Move {
     does: Option<WhenWorse>,
 }
 
-fn next_move(test: &FlagTestRow, serve: &Serve, found: &Found, now: Timestamp) -> Option<Move> {
+/// What a watched test has to do because of what it found. `None` when all is well.
+fn alarm(test: &FlagTestRow, serve: &Serve, found: &Found, now: Timestamp) -> Option<Move> {
     if let (Some(does), Some(place)) = (test.plan.when_worse, found.worse) {
         return Some(Move {
             why: WhyEnded::GotWorse,
@@ -236,10 +270,7 @@ fn next_move(test: &FlagTestRow, serve: &Serve, found: &Found, now: Timestamp) -
             does: Some(does),
         });
     }
-    let Serve::Gradual(gradual) = serve else {
-        return None;
-    };
-    if test.plan.when_worse.is_some() && found.says == Says::SharesWrong {
+    if found.says == Says::SharesWrong {
         // Nobody can say whether it does harm, so it must not grow.
         return Some(Move {
             why: WhyEnded::SharesWrong,
@@ -247,26 +278,39 @@ fn next_move(test: &FlagTestRow, serve: &Serve, found: &Found, now: Timestamp) -
             does: Some(WhenWorse::Hold),
         });
     }
-    gradual.is_over(now).then_some(Move {
-        why: WhyEnded::Finished,
+    // Only when this comes late, or it would have been held before.
+    (is_over(serve, now) && is_early(found)).then_some(Move {
+        why: WhyEnded::TooFew,
         metric: None,
         does: None,
     })
 }
 
-/// Whether a gradual change would reach everyone before enough visitors have shown that it does
-/// no harm.
-fn must_wait(test: &FlagTestRow, serve: &Serve, found: &Found, now: Timestamp) -> bool {
-    let Serve::Gradual(gradual) = serve else {
-        return false;
-    };
-    let is_early = matches!(
+fn is_over(serve: &Serve, now: Timestamp) -> bool {
+    matches!(serve, Serve::Gradual(gradual) if gradual.is_over(now))
+}
+
+/// Whether nothing brings this test to an end but its age.
+fn stands_still(serve: &Serve) -> bool {
+    match serve {
+        Serve::Gradual(gradual) => gradual.held_at.is_some(),
+        Serve::One { .. } | Serve::Split { .. } => true,
+    }
+}
+
+/// Too few visitors, not too few days.
+fn is_early(found: &Found) -> bool {
+    matches!(
         found.says,
         Says::TooEarly { more_visitors_needed, .. } if more_visitors_needed > 0
-    );
+    )
+}
+
+/// Whether a gradual change would reach everyone before enough visitors have shown that it does
+/// no harm.
+fn must_wait(serve: &Serve, found: &Found, now: Timestamp) -> bool {
     let soon = after(now, LOOKED_AT.saturating_mul(2));
-    let ends_soon = gradual.held_at.is_none() && gradual.is_over(soon);
-    test.plan.when_worse.is_some() && is_early && ends_soon
+    !stands_still(serve) && is_over(serve, soon) && is_early(found)
 }
 
 pub fn give_everyone(rule: Option<&str>, setting: &Setting, variation: &str) -> FlagStep {
@@ -286,68 +330,92 @@ pub fn give_everyone(rule: Option<&str>, setting: &Setting, variation: &str) -> 
     }
 }
 
-fn set(
+/// The flag after what a test does by itself, and what the history says about it. Nothing else in
+/// the setting is checked, because what is wrong there must not stop it from going back.
+fn made(
     row: &SettingRow,
     test: &FlagTestRow,
     does: WhenWorse,
-    repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<(), Stop> {
-    let rule = test.rule.as_deref();
+    now: Timestamp,
+) -> Result<(Setting, String), Refusal> {
+    let rule_id = test.rule.clone();
     let (step, note) = match does {
         WhenWorse::GoBack => (
-            give_everyone(rule, &row.setting, &test.plan.present),
+            FlagStep::GoBack { rule_id },
             format!("{}: went back, because a measure got worse", test.plan.name),
         ),
         WhenWorse::Hold => (
-            FlagStep::Hold {
-                rule_id: test.rule.clone(),
-            },
+            FlagStep::Hold { rule_id },
             format!("{}: held by its test", test.plan.name),
         ),
     };
-    let flag = repos.flags().flag(&row.flag)?;
-    let Some(flag) = flag else {
-        return Ok(());
-    };
-    let setting = stepped(&flag, row, &[step], repos, ask)?;
-    change(row, &setting, (&note, None), repos, ask)
+    let setting = apply(&row.setting, &[step], now);
+    Ok((setting.map_err(|_| Refusal::wrong("steps"))?, note))
 }
 
-fn watch(test: &FlagTestRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    let row = setting_of(&test.flag, test.environment, repos)?;
-    let Some(serve) = serve_at(&row.setting, test.rule.as_deref()) else {
-        return Ok(());
-    };
-    let found = look(test, repos, ask.now)?;
-    match next_move(test, serve, &found, ask.now) {
-        Some(next) => {
-            // It ends first, or its own change would count as one by a person.
-            end(test.clone(), next.why, next.metric, repos, ask)?;
-            match next.does {
-                Some(does) => set(&row, test, does, repos, ask),
-                None => Ok(()),
-            }
-        }
-        None if must_wait(test, serve, &found, ask.now) => {
-            set(&row, test, WhenWorse::Hold, repos, ask)
-        }
+/// The end of a test, and then what it does to the flag. In this order, or that would count as a
+/// change by a person.
+fn make(
+    next: Move,
+    row: &SettingRow,
+    test: &FlagTestRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let does = next.does.map(|does| made(row, test, does, ask.now));
+    let does = does.transpose()?;
+    end(test.clone(), next.why, next.metric, repos, ask)?;
+    match does {
+        Some((setting, note)) => change(row, &setting, (&note, None), repos, ask),
         None => Ok(()),
     }
 }
 
+/// Answers when to look at it again.
+fn watch(test: &FlagTestRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, Stop> {
+    let later = after(ask.now, DAY);
+    let row = setting_of(&test.flag, test.environment, repos)?;
+    let Some(serve) = serve_at(&row.setting, test.rule.as_deref()) else {
+        return Ok(later);
+    };
+    let is_watched = test.plan.when_worse.is_some();
+    if is_watched {
+        let found = look(test, repos, ask.now)?;
+        if let Some(next) = alarm(test, serve, &found, ask.now) {
+            make(next, &row, test, repos, ask)?;
+            return Ok(later);
+        }
+        if must_wait(serve, &found, ask.now) {
+            let (setting, note) = made(&row, test, WhenWorse::Hold, ask.now)?;
+            change(&row, &setting, (&note, None), repos, ask)?;
+            return Ok(after(ask.now, LOOKED_AT));
+        }
+    }
+    let is_old = stands_still(serve) && days(test, ask.now) >= MOST_DAYS;
+    if is_old || is_over(serve, ask.now) {
+        end(test.clone(), WhyEnded::Finished, None, repos, ask)?;
+        return Ok(later);
+    }
+    Ok(match serve {
+        _ if is_watched => after(ask.now, LOOKED_AT),
+        // From then on, those who had the old one get the new one too.
+        Serve::Gradual(gradual) if gradual.held_at.is_none() => gradual.ends_at().min(later),
+        Serve::Gradual(_) | Serve::One { .. } | Serve::Split { .. } => later,
+    })
+}
+
 /// Looks at every test that runs, and answers when to come back.
 pub fn watch_all(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
-    let mut soon = false;
+    let mut next = after(ask.now, DAY);
     for test in repos.flag_tests().running()? {
-        soon |= test.plan.when_worse.is_some();
         match watch(&test, repos, ask) {
+            Ok(again) => next = next.min(again),
             Err(Stop::Db(fault)) => return Err(fault),
             // One flag that does not fit must not stop the others.
-            Ok(()) | Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => {}
+            Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => {}
         }
     }
     let kept_since = ask.now.saturating_sub(KEPT_AFTER).unwrap_or(ask.now);
     repos.flag_tests().forget_units(kept_since)?;
-    Ok(after(ask.now, if soon { LOOKED_AT } else { DAY }))
+    Ok(next)
 }

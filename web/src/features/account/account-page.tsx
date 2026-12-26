@@ -11,6 +11,7 @@ import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
 import { Cards } from './cards.tsx';
 import { OwnCredit, OwnGiftCards } from './credit.tsx';
 import { Bills } from './bills.tsx';
+import { Friends } from './friends.tsx';
 import { Memberships, Passes } from './owned.tsx';
 import { Authenticator, Recovery } from './authenticator.tsx';
 import { News } from './news.tsx';
@@ -30,6 +31,7 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
             <Passes />
             <OwnCredit />
             <OwnGiftCards />
+            <Friends />
             <Cards />
             <Name me={me} />
             <News />

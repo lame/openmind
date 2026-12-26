@@ -25,7 +25,7 @@ The first of these that applies:
 5. The first rule whose questions are all true. A question compares an attribute (one of, starts with, ends with, contains, pattern, numbers, times, version numbers) or asks for a segment, and can be turned around. Someone without the attribute never fits, either way.
 6. Everyone else.
 
-Points 5 and 6 give one variation, a split by shares, or a **gradual** change: from one variation to another in steps, such as 1% for a day, 10% for three days, then everyone. The share follows from the clock, so no job has to run, and `hold` stops it where it is or `go_back` ends it, at once.
+Points 5 and 6 give one variation, a split by shares, or a **gradual** change: from one variation to another in steps, such as 1% for a day, 10% for three days, then everyone. The share follows from the clock, so no job has to run, and `hold` stops it where it is or `go_back` ends it, at once. `go_on` lets a change that was held grow again from the share it has, as if no time had passed.
 
 The draw is a keyed hash of the flag, the kind and the key, or of an attribute, so that a family or a device gets the same. Whoever has the new variation keeps it while the share grows. A visitor without an id gets the first variation of a split, and the old one during a gradual change.
 
@@ -93,44 +93,51 @@ A test compares what a flag gives. It changes nothing by itself: the flag alread
 
 | Event | Who says it |
 |---|---|
-| `order-paid`, with the price after discounts and before tax, in cents | Openmind, for an order that someone decided on. The next period of a membership is none |
-| `class-booked` | Openmind, for a class or a private session. Not when a job books it |
-| Any other name | The page, with `POST /api/v1/flags/track`. It can say anything, so take money from `order-paid` |
+| `order-paid`, with the price after discounts and without tax or tip, in cents | Openmind, for an order that someone decided on. The next period of a membership is none |
+| `class-booked` | Openmind, when a client books a class or a private session themselves. A course counts once, when they join it. What the desk books for them does not count |
+| Any other name | The page, with `POST /api/v1/flags/track` and a random id for each event, so that a request sent twice counts once. It can say anything, so take money from `order-paid` |
 
-**Counting.** An answer for a page names the test that counts this visitor (`flag_test_id`). When the value is on the screen, the page says so (`POST /api/v1/flags/seen`), with the same visitor id. The first view counts, once. If the page says it again after someone signed in, what they buy and book counts as well. A flag that draws by `person` counts each person once. Only keyed hashes are kept, another one in each test, and they go 30 days after the end. The result stays. Staff who are signed in are never counted, and neither is anyone who was named or had no id to draw by.
+**Counting.** An answer for a page names the test that counts this visitor (`flag_test_id`). When the value is on the screen, the page says so (`POST /api/v1/flags/seen`), with the same visitor id. The first view counts, once, and only if the draw really gives this visitor that variation: an old copy of a page could say another one. If the page says it again after someone signed in, what they buy and book counts as well. A flag that draws by `person` counts each person once. Only keyed hashes are kept, another one in each test, and they go 30 days after the end. The result stays. Staff who are signed in are never counted, on the website neither, and neither is anyone who was named or had no id to draw by.
 
 **A gradual change is compared fairly.** While 10% have the new variation, they are compared with the 10% who would get it last, not with everyone else. So both sides come on the same days, and nobody changes sides while they are compared. That works until half of all have it, so no step of a change under test may be above 50%. After the last step everyone gets it.
 
 ```rust
-/// The same numbers always say the same. `present` is the variation that is there today.
-pub fn compare(measured: &[Measured<'_>], present: &str, judging: Judging) -> Vec<Judged>;
+/// The same numbers always say the same. `present` is the variation that is there today, and `least`
+/// the visitors that must count on each side.
+pub fn compare(measured: &[Measured<'_>], present: &str, judging: Judging, least: u32) -> Vec<Judged>;
 /// Too early, shares wrong, better, better but worse elsewhere, today's is best, or nothing sure.
 pub fn says(watched: &Watched<'_>, method: Method, least: Thresholds) -> Says;
 /// The first measure that got worse.
-pub fn went_worse(watched: &Watched<'_>, least: Thresholds) -> Option<usize>;
+pub fn went_worse(watched: &Watched<'_>) -> Option<usize>;
 ```
 
 | Way of judging | What it is | When it may speak |
 |---|---|---|
 | `chances` | How likely each variation is to be better, with nothing believed before (Bayesian) | After the planned days |
-| `fixed` | A test of the difference of two averages, two-sided (Welch) | Once, after the planned days |
+| `fixed` | A test of the difference of two averages, two-sided. The spread of each side is its own, and with at least 20 on each side a normal curve is close enough | Once, after the planned days |
 | `sequential` | The same as a mixture test, right at every look | Any day |
 
 - **Many comparisons** can be made up for, strictly (Bonferroni) or so that few of the answers are wrong (Benjamini and Hochberg), over all metrics and variations together.
 - **The first metric decides.** The others must not get worse. If one does, the result says `mixed`.
-- **The shares are checked.** If the numbers of visitors are less likely than one in a thousand, something counts wrong, and the test says only that.
-- **Few visitors:** nothing is said before each variation has as many as the plan asks for. An average of money needs far more visitors than a yes or no, because a few large orders decide it.
+- **The shares are checked**, in a way that is right however often one looks. If chance alone would ever make the numbers of visitors so uneven in less than one of a thousand tests, something counts wrong, and the test says only that.
+- **Few visitors:** nothing is said before each variation has as many as the plan asks for. A metric that leaves out who did nothing, such as the average order, needs that many who did it: two buyers who paid the same would look sure. A percentile near 100 needs some hundred visitors before it has a value. An average of money needs far more visitors than a yes or no, because a few large orders decide it.
 
-**Going back by itself** (`when_worse`). Every five minutes a job (`WatchFlagTests`) looks at the tests that ask for it, always with the `sequential` way, because it looks so often. If a metric got worse, everyone gets the variation of today again (`go_back`), or the change stands still (`hold`). If the shares are wrong, or fewer visitors came than the plan asks for by the time everyone would get it, the change is held too. The history says why. This needs no approval, also for a flag that needs two people, because it only takes something away.
+**Going back by itself** (`when_worse`), for a gradual change. Every five minutes a job (`WatchFlagTests`) looks at the tests that ask for it, always with the `sequential` way, because it looks so often. If a metric got worse, everyone gets the variation of today again (`go_back`), or the change stands still (`hold`). If the shares are wrong, or fewer visitors came than the plan asks for by the time everyone would get it, the change is held too. The history says why. If the job itself came too late for that, the test ends with `too_few`.
 
-**A person who changes what is tested ends the test**, because from then on visitors get something else. Turning the flag off, naming a visitor or holding the change does not. To test again, make another test: each has its own visitors.
+This needs no approval, also for a flag that needs two people, because whoever approved the change approved what it starts from, and going back only takes something away. Of a split nobody approved that everyone gets one of its parts, so a test on a split does nothing by itself. Then a person decides (`stop_flag_test` with `keep`).
+
+After a hold a person looks at the results and says `go_on` or `go_back`. If the test still runs and there are still too few visitors, it is held again ten minutes before the end.
+
+**What someone could do from outside.** A page is public, so anyone can send views and events that never were. The draw is checked, but a program can make up visitors until enough have the new variation. At worst a release goes back or stands still without a reason, never forward, and the history shows it. Where that matters, take `order-paid` as the metric, or watch the results without `when_worse`.
+
+**What ends a test:** a person; a measure that got worse; the end of a gradual change; 92 days, for a split or a change that is held; archiving the flag or hiding it from sites; and every change to what is tested, because from then on visitors get something else. That is the split or the steps themselves, the draw, the flags it needs, and the questions of the rule and of those before it. Turning the flag off, naming a visitor, holding a change or letting it go on does not end it, and neither does a change to a segment. To test again, make another test: each has its own visitors.
 
 | | Person | Their agent |
 |---|---|---|
 | Make a metric; make, start or stop a test | `marketing.edit` | Does it alone |
 | Stop it and give everyone one variation | `marketing.approve` | Proposes it |
 
-A start shows nobody anything new, so it needs no approval. At most 30 tests run at once. Prices are never tested.
+A start shows nobody anything new, so it needs no approval. Pages must be able to ask for the flag. At most 30 tests run at once. Prices are never tested.
 
 ## Order of work
 

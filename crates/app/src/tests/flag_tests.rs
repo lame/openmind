@@ -6,10 +6,10 @@ use openmind_contract::flag_tests::{
     FlagTestInfo, FlagTestPlan, FlagTestResults, FlagTestState, NoteFlagSeen, StartFlagTest,
     StopFlagTest, TrackFlagEvent, WhenWorse, WhyEnded,
 };
-use openmind_contract::flags::FlagValues;
+use openmind_contract::flags::{FlagState, FlagValues, SetFlagState};
 use openmind_core::flag::{Environment, Serve};
 use openmind_core::id::FlagTest;
-use openmind_core::measure::{Counting, Method, Says};
+use openmind_core::measure::{Counting, Measure, Method, Says};
 use serde_json::{Value, json};
 
 use super::flags::{Site, everyone, sent};
@@ -116,6 +116,7 @@ impl Site {
 
     fn sends(&self, by: u8, visitor: &str) {
         let event = TrackFlagEvent {
+            event_id: format!("event-of-{visitor}"),
             visitor: Some(visitor.to_owned()),
             ..TrackFlagEvent::example()
         };
@@ -238,6 +239,70 @@ fn a_release_that_hardly_anyone_saw_is_held_before_it_reaches_everyone() {
     // It goes on counting.
     site.passes(60);
     assert_eq!(site.test(&test).state, FlagTestState::Running);
+    site.crowd(150, "nobody");
+    site.set(&json!([{ "type": "go_on" }]));
+    assert_eq!(site.test(&test).state, FlagTestState::Running);
+    site.passes(4);
+    assert_ne!(site.heading("anyone", &json!({})), None);
+    assert_eq!(site.test(&test).state, FlagTestState::Running);
+    site.passes(5);
+    assert_eq!(site.test(&test).why_ended, Some(WhyEnded::Finished));
+}
+
+#[test]
+fn a_release_stands_still_when_a_measure_gets_worse() {
+    let mut site = Site::testing(&half());
+    site.set(&json!([gradual(&site, 4_000)]));
+    let test = site.runs(plan(|plan| plan.when_worse = Some(WhenWorse::Hold)));
+    site.crowd(150, "off");
+    site.passes(5);
+    assert_eq!(site.test(&test).why_ended, Some(WhyEnded::GotWorse));
+    let held_at = Some(site.0.now);
+    assert!(matches!(site.serves(), Serve::Gradual(gradual) if gradual.held_at == held_at));
+}
+
+#[test]
+fn a_release_is_held_when_the_shares_are_wrong() {
+    let mut site = Site::testing(&half());
+    site.set(&json!([gradual(&site, 4_000)]));
+    let test = site.runs(plan(|plan| plan.when_worse = Some(WhenWorse::GoBack)));
+    // The page fails for those who have the new one, before it can say so.
+    for visitor in 0..150 {
+        let visitor = format!("visitor-{visitor}");
+        if site.heading(&visitor, &json!({})).as_deref() == Some("off") {
+            site.visits(CY, &visitor, |_| false);
+        }
+    }
+    site.passes(5);
+    assert_eq!(site.test(&test).why_ended, Some(WhyEnded::SharesWrong));
+    assert!(matches!(site.serves(), Serve::Gradual(gradual) if gradual.held_at.is_some()));
+}
+
+#[test]
+fn a_job_that_comes_late_says_that_too_few_came() {
+    let mut site = Site::testing(&half());
+    site.set(&json!([gradual(&site, 4_000)]));
+    let test = site.runs(plan(|plan| plan.when_worse = Some(WhenWorse::GoBack)));
+    site.crowd(10, "nobody");
+    site.passes(61);
+    assert_eq!(site.test(&test).why_ended, Some(WhyEnded::TooFew));
+}
+
+#[test]
+fn a_test_that_nobody_watches_ends_with_the_change_or_after_92_days() {
+    let mut site = Site::testing(&half());
+    site.set(&json!([gradual(&site, 4_000)]));
+    let test = site.runs(plan(|_| {}));
+    site.passes(5);
+    assert_eq!(site.test(&test).state, FlagTestState::Running);
+    site.passes(55);
+    assert_eq!(site.test(&test).why_ended, Some(WhyEnded::Finished));
+    site.set(&json!([half()]));
+    let test = site.runs(plan(|_| {}));
+    site.passes(60 * 24 * 91);
+    assert_eq!(site.test(&test).state, FlagTestState::Running);
+    site.passes(60 * 24);
+    assert_eq!(site.test(&test).why_ended, Some(WhyEnded::Finished));
 }
 
 #[test]
@@ -256,6 +321,121 @@ fn whoever_changes_what_is_tested_ends_the_test() {
     assert_eq!(site.found(&test).seen.iter().sum::<u32>(), 10);
 }
 
+fn from_the_us(id: &str, serve: &Value) -> Value {
+    json!({ "id": id, "serve": serve["serve"], "all": [
+        { "attribute": "country", "is": "one_of", "values": [id] },
+    ]})
+}
+
+#[test]
+fn whoever_changes_who_comes_to_what_is_tested_ends_the_test() {
+    let site = Site::testing(&everyone("off"));
+    let rule =
+        |id: &str, serve: &Value| json!({ "type": "add_rule", "rule": from_the_us(id, serve) });
+    site.set(&json!([rule("us", &half())]));
+    let of_rule = |site: &Site| {
+        let test = CreateFlagTest {
+            plan: plan(|_| {}),
+            rule_id: Some("us".to_owned()),
+            ..CreateFlagTest::example()
+        };
+        let test = read::<FlagTestCreated>(site.0.act(BO, &test)).flag_test_id;
+        assert!(site.start(&test).is_ok());
+        test
+    };
+    let test = of_rule(&site);
+    // What comes after the rule is none of its business.
+    site.set(&json!([rule("ca", &everyone("on")), everyone("on")]));
+    assert_eq!(site.test(&test).state, FlagTestState::Running);
+    site.set(&json!([{ "type": "move_rule", "rule_id": "ca", "place": 0 }]));
+    assert_eq!(site.test(&test).why_ended, Some(WhyEnded::FlagChanged));
+    let test = of_rule(&site);
+    let mut other = from_the_us("us", &half());
+    other["all"][0]["values"] = json!(["mx"]);
+    site.set(&json!([{ "type": "change_rule", "rule": other }]));
+    assert_eq!(site.test(&test).why_ended, Some(WhyEnded::FlagChanged));
+}
+
+#[test]
+fn a_flag_that_pages_can_not_ask_for_is_not_tested() {
+    let site = Site::testing(&half());
+    let shows = |for_sites: bool| {
+        let command = SetFlagState {
+            key: "new-heading".to_owned(),
+            state: FlagState::Active,
+            for_sites,
+            version: site.flag("new-heading").version,
+        };
+        assert!(site.0.act(ANA, &command).is_ok());
+    };
+    let test = site.runs(plan(|_| {}));
+    shows(false);
+    assert_eq!(site.test(&test).why_ended, Some(WhyEnded::FlagChanged));
+    let test = site.makes(plan(|_| {}));
+    assert_eq!(code(site.start(&test)), Some(ProblemCode::WrongMoment));
+    shows(true);
+    assert!(site.start(&test).is_ok());
+}
+
+#[test]
+fn what_a_page_says_twice_or_wrongly_does_not_count() {
+    let site = Site::testing(&half());
+    let how_often = CreateMetric {
+        key: "forms-sent".to_owned(),
+        measure: Measure {
+            counting: Counting::HowOften {
+                event: EVENT.to_owned(),
+            },
+            ..CreateMetric::example().measure
+        },
+        ..CreateMetric::example()
+    };
+    assert!(site.0.act(BO, &how_often).is_ok());
+    let test = site.runs(plan(|plan| {
+        plan.metrics = vec!["forms-sent".to_owned()];
+    }));
+    let given = site.visits(CY, "somebody", |_| true).unwrap();
+    site.sends(CY, "somebody");
+    let times = "SELECT sum(times) AS n FROM flag_test_values";
+    assert_eq!(site.0.studio.count(times), 1);
+    let event = TrackFlagEvent {
+        event_id: "another".to_owned(),
+        visitor: Some("somebody".to_owned()),
+        ..TrackFlagEvent::example()
+    };
+    assert!(site.0.act(CY, &event).is_ok());
+    assert_eq!(site.0.studio.count(times), 2);
+    // A visitor has one number for each metric, so it is counted under the new one alone.
+    let values = "SELECT sum(visitors) AS n FROM flag_test_sums";
+    assert_eq!(site.0.studio.count(values), 1);
+    let other = if given == "on" { "off" } else { "on" };
+    for (visitor, variation) in [("somebody", other), ("nobody-yet", "blue")] {
+        let seen = NoteFlagSeen {
+            flag_test_id: test.clone(),
+            variation: variation.to_owned(),
+            visitor: Some(visitor.to_owned()),
+        };
+        assert!(site.0.act(CY, &seen).is_ok());
+    }
+    assert_eq!(site.found(&test).seen.iter().sum::<u32>(), 1);
+}
+
+#[test]
+fn whoever_works_here_is_not_counted_on_the_website_either() {
+    let site = Site::testing(&half());
+    let test = site.runs(plan(|_| {}));
+    let given = site.heading("a-browser", &json!({})).unwrap();
+    let seen = NoteFlagSeen {
+        flag_test_id: test.clone(),
+        variation: given,
+        visitor: Some("a-browser".to_owned()),
+    };
+    assert!(site.0.act_on_site(BO, &seen).is_ok());
+    assert_eq!(site.found(&test).seen, [0, 0]);
+    assert!(site.0.act_on_site(CY, &seen).is_ok());
+    assert_eq!(site.found(&test).seen.iter().sum::<u32>(), 1);
+}
+
 #[test]
 fn a_test_needs_something_to_compare() {
     let site = Site::testing(&everyone("on"));
@@ -265,8 +445,11 @@ fn a_test_needs_something_to_compare() {
     site.set(&json!([gradual(&site, 6_000)]));
     assert_eq!(fields(site.start(&test)), ["rule_id"]);
     site.set(&json!([half()]));
-    let hold = site.makes(plan(|plan| plan.when_worse = Some(WhenWorse::Hold)));
-    assert_eq!(fields(site.start(&hold)), ["plan.when_worse"]);
+    // Nobody approved that everyone gets one part of a split.
+    for does in [WhenWorse::Hold, WhenWorse::GoBack] {
+        let watched = site.makes(plan(|plan| plan.when_worse = Some(does)));
+        assert_eq!(fields(site.start(&watched)), ["plan.when_worse"]);
+    }
     let no_present = site.makes(plan(|plan| plan.present = "blue".to_owned()));
     assert_eq!(fields(site.start(&no_present)), ["plan.present"]);
     assert!(site.start(&test).is_ok());
@@ -311,6 +494,7 @@ fn a_metric_must_be_there_and_counts_the_same_for_ever() {
 fn a_page_can_not_say_what_only_openmind_knows() {
     let site = Site::testing(&half());
     let paid = TrackFlagEvent {
+        event_id: "an-order".to_owned(),
         event: "order-paid".to_owned(),
         amount: Some(1_000_000),
         visitor: None,

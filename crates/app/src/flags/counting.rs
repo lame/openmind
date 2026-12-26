@@ -4,6 +4,7 @@ use jiff::SignedDuration;
 use openmind_contract::flag_tests::{FlagTestState, MetricInfo, NoteFlagSeen, TrackFlagEvent};
 use openmind_contract::me::Done;
 use openmind_core::access::{Actor, Need};
+use openmind_core::experiment::Draw;
 use openmind_core::flag::{PERSON, VISITOR};
 use openmind_core::id::{FlagTest, Id, Person};
 use openmind_core::keys::Purpose;
@@ -12,14 +13,18 @@ use openmind_core::sign_in::after;
 use openmind_core::slug::Slug;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::flag_tests::{FlagTestRow, TestUnit};
+use openmind_ports::repos::flag_tests::{Did, FlagTestRow, TestUnit};
 
 use super::asking::check_visitor;
+use super::setting_of;
+use super::watching::serve_at;
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::form::Form;
 use crate::marketing::choosing::is_staff;
 
 const EXAMPLE_VISITOR: &str = "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a";
+
+const LONGEST_ID: usize = 64;
 
 /// Where any page may send what it counts, as it may ask for flags.
 pub const COUNTS: [&str; 2] = [NoteFlagSeen::FACTS.path, TrackFlagEvent::FACTS.path];
@@ -56,6 +61,29 @@ impl Marks {
     }
 }
 
+/// Whether the flag really gives them this. A page with a fault, or an old copy of it, could say
+/// anything else, and the test would compare the wrong visitors.
+fn is_given(
+    test: &FlagTestRow,
+    note: &NoteFlagSeen,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<bool, Stop> {
+    let setting = setting_of(&test.flag, test.environment, repos)?.setting;
+    let (kind, key) = if test.by_person {
+        (PERSON, client(ask).map(Id::as_str))
+    } else {
+        (VISITOR, note.visitor.as_deref())
+    };
+    let serve = serve_at(&setting, test.rule.as_deref());
+    let (Some(serve), Some(key), true) = (serve, key, setting.is_on) else {
+        return Ok(false);
+    };
+    let drawn = setting.draws(&test.flag, kind, key);
+    let draw = Draw::of(ask.secrets.root.mark(Purpose::FlagDraw, &drawn));
+    Ok(serve.compared(draw, ask.now) == Some(note.variation.as_str()))
+}
+
 impl Command for NoteFlagSeen {
     type Done = Done;
     const FACTS: Facts = Facts {
@@ -84,14 +112,13 @@ impl Command for NoteFlagSeen {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         self.visitor.as_deref().map_or(Ok(()), check_visitor)?;
         let test = repos.flag_tests().test(&self.flag_test_id)?;
-        let is_counted = |test: &FlagTestRow| {
-            let mut compared = test.compared.iter();
-            test.state == FlagTestState::Running
-                && compared.any(|share| share.variation == self.variation)
-        };
-        let Some(test) = test.filter(|test| is_counted(test) && !is_staff(ask)) else {
+        let test = test.filter(|test| test.state == FlagTestState::Running);
+        let Some(test) = test else {
             return Ok(Done {});
         };
+        if is_staff(repos, ask)? || !is_given(&test, self, repos, ask)? {
+            return Ok(Done {});
+        }
         let marks = Marks::of(&test, self.visitor.as_deref(), ask);
         let Some(hash) = marks.unit else {
             return Ok(Done {});
@@ -147,9 +174,13 @@ fn count(
             .tally(&test.id, &unit.hash, &metric.key)?;
         let tally = measure.with(before.unwrap_or_default(), what.event, what.amount);
         if let Some(tally) = tally {
-            let of = (unit.hash.as_str(), metric.key.as_str());
-            let value = measure.value(tally);
-            repos.flag_tests().set_tally(&test.id, of, tally, value)?;
+            let did = Did {
+                unit,
+                metric: &metric.key,
+                tally,
+                value: measure.value(tally),
+            };
+            repos.flag_tests().set_tally(&test.id, did)?;
         }
     }
     Ok(())
@@ -203,6 +234,7 @@ impl Command for TrackFlagEvent {
 
     fn example() -> Self {
         Self {
+            event_id: "0b9d7c1e-5a34-4f0e-8d21-6c7b8a9f0e1d".to_owned(),
             event: "trial-form-sent".to_owned(),
             amount: None,
             visitor: Some(EXAMPLE_VISITOR.to_owned()),
@@ -216,15 +248,13 @@ impl Command for TrackFlagEvent {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         self.visitor.as_deref().map_or(Ok(()), check_visitor)?;
         let mut form = Form::default();
+        form.check("event_id", (1..=LONGEST_ID).contains(&self.event_id.len()));
         let event = form.read::<Slug>("event", &self.event)?;
         if is_own_event(event.as_str()) {
             return Err(Refusal::wrong("event").into());
         }
-        if is_staff(ask) {
-            return Ok(Done {});
-        }
         let metrics = listening(event.as_str(), repos)?;
-        if metrics.is_empty() {
+        if metrics.is_empty() || is_staff(repos, ask)? {
             return Ok(Done {});
         }
         let what = Happened {
@@ -237,7 +267,11 @@ impl Command for TrackFlagEvent {
             let Some(hash) = marks.unit else {
                 continue;
             };
-            if let Some(unit) = repos.flag_tests().unit(&test.id, &hash)? {
+            let Some(unit) = repos.flag_tests().unit(&test.id, &hash)? else {
+                continue;
+            };
+            let event = mark(&test.id, "event", &self.event_id, ask);
+            if repos.flag_tests().note_event(&test.id, &event)? {
                 count(&test, &unit, what, repos, ask)?;
             }
         }

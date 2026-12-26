@@ -18,7 +18,7 @@ CREATE TABLE flag_tests (
   state TEXT NOT NULL CHECK (state IN ('draft','running','ended','cancelled')),
   by_person INTEGER NOT NULL CHECK (by_person IN (0,1)), -- each person counts once, not each browser
   compared_json TEXT NOT NULL,              -- the variations and shares at the start
-  why_ended TEXT CHECK (why_ended IN ('stopped','got_worse','shares_wrong','flag_changed','finished')),
+  why_ended TEXT CHECK (why_ended IN ('stopped','got_worse','shares_wrong','flag_changed','finished','too_few')),
   worse_metric TEXT REFERENCES metrics,
   created_at INTEGER NOT NULL,
   started_at INTEGER,
@@ -41,6 +41,21 @@ CREATE TABLE flag_test_units (
 CREATE INDEX flag_test_units_of ON flag_test_units (flag_test_id, person_hash)
   WHERE person_hash IS NOT NULL;
 
+-- How many saw each variation, so that nobody has to count them every few minutes.
+CREATE TABLE flag_test_seen (
+  flag_test_id TEXT NOT NULL REFERENCES flag_tests,
+  variation TEXT NOT NULL,
+  visitors INTEGER NOT NULL,
+  PRIMARY KEY (flag_test_id, variation)
+) STRICT, WITHOUT ROWID;
+
+-- What pages said already, so that a request that comes twice counts once.
+CREATE TABLE flag_test_events (
+  flag_test_id TEXT NOT NULL REFERENCES flag_tests,
+  event_hash TEXT NOT NULL,
+  PRIMARY KEY (flag_test_id, event_hash)
+) STRICT, WITHOUT ROWID;
+
 -- What a visitor did, for each metric.
 CREATE TABLE flag_test_values (
   flag_test_id TEXT NOT NULL REFERENCES flag_tests,
@@ -50,4 +65,14 @@ CREATE TABLE flag_test_values (
   total INTEGER NOT NULL,
   value INTEGER NOT NULL,                   -- the one number that counts
   PRIMARY KEY (flag_test_id, unit_hash, metric_key)
+) STRICT, WITHOUT ROWID;
+
+-- How many with this variation have this number.
+CREATE TABLE flag_test_sums (
+  flag_test_id TEXT NOT NULL REFERENCES flag_tests,
+  metric_key TEXT NOT NULL REFERENCES metrics,
+  variation TEXT NOT NULL,
+  value INTEGER NOT NULL,
+  visitors INTEGER NOT NULL,
+  PRIMARY KEY (flag_test_id, metric_key, variation, value)
 ) STRICT, WITHOUT ROWID;

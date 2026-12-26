@@ -75,6 +75,7 @@ pub mod passes;
 pub mod people;
 pub mod places;
 pub mod products;
+pub mod referrals;
 pub mod requests;
 pub mod saved_cards;
 pub mod schedule;
@@ -128,6 +129,7 @@ use passes::PassRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
 use products::ProductRepo;
+use referrals::ReferralRepo;
 use requests::RequestRepo;
 use saved_cards::SavedCardRepo;
 use schedule::ScheduleRepo;
@@ -182,6 +184,7 @@ pub trait Repos {
     fn campaigns(&self) -> &dyn CampaignRepo;
     fn codes(&self) -> &dyn CodeRepo;
     fn discounts(&self) -> &dyn DiscountRepo;
+    fn referrals(&self) -> &dyn ReferralRepo;
     fn card_payments(&self) -> &dyn CardPaymentRepo;
     fn card_refunds(&self) -> &dyn CardRefundRepo;
     fn connections(&self) -> &dyn ConnectionRepo;
@@ -522,6 +525,14 @@ pub enum DomainEvent {
     DiscountChanged {
         discount: Id<Discount>,
     },
+    /// What a client gets for bringing a friend.
+    ReferralOfferChanged {
+        merchant: Id<Merchant>,
+    },
+    /// They have a code to pass on.
+    StartedReferring {
+        person: Id<Person>,
+    },
     TaxRatesChanged {
         merchant: Id<Merchant>,
     },
@@ -688,7 +699,7 @@ impl DomainEvent {
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
             discount discount: DiscountChanged;
-            merchant merchant: BooksClosed | TaxRatesChanged | WentLive | CardAccountMoved;
+            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | CardAccountMoved;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
             order order: OrderPaid | OrderSentBack | OrderRefunded | RefundFailed;
@@ -716,7 +727,7 @@ impl DomainEvent {
             task task: TaskChanged;
             post post: PostChanged;
             campaign campaign: CampaignChanged;
-            person person: PersonJoined | PersonChanged | CreditChanged | PersonArchived | PersonRestored
+            person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
                 | TimeCardChanged | HourLimitsSet | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded

@@ -4,7 +4,8 @@ use openmind_contract::flag_tests::{
     CreateFlagTest, CreateMetric, FlagTestCreated, FlagTestResults, NoteFlagSeen, StartFlagTest,
 };
 use openmind_contract::flags::{CreateFlag, FlagValues, SetFlag};
-use openmind_core::measure::{AmountOf, Counting, Measure, ORDER_PAID};
+use openmind_core::id::FlagTest;
+use openmind_core::measure::{AmountOf, CLASS_BOOKED, Counting, Measure, ORDER_PAID};
 
 use super::super::flags::{sent, steps};
 use super::*;
@@ -29,10 +30,18 @@ fn revenue() -> CreateMetric {
     }
 }
 
-#[test]
-fn an_order_counts_for_whoever_saw_the_test_and_signed_in() {
-    let till = Till::open();
-    let office = &till.office;
+/// How often they booked, however it was.
+pub fn booked() -> CreateMetric {
+    let how_often = Counting::HowOften {
+        event: CLASS_BOOKED.to_owned(),
+    };
+    let mut metric = revenue();
+    metric.measure.counting = how_often;
+    metric
+}
+
+/// A test on a flag, judged by this metric, that Bo has seen on the website.
+pub fn bo_sees_a_test(office: &Office, metric: &CreateMetric) -> Id<FlagTest> {
     let does = |outcome: Outcome| assert!(outcome.is_ok(), "{outcome:?}");
     does(office.act(ANA, &CreateFlag::example()));
     let half = serde_json::json!([{ "type": "turn_on" }, { "type": "set_otherwise", "serve": {
@@ -47,7 +56,7 @@ fn an_order_counts_for_whoever_saw_the_test_and_signed_in() {
             ..SetFlag::example()
         },
     ));
-    does(office.act(ANA, &revenue()));
+    does(office.act(ANA, metric));
     let made: FlagTestCreated = read(office.act(ANA, &CreateFlagTest::example()));
     let flag_test_id = made.flag_test_id;
     does(office.act(
@@ -69,8 +78,18 @@ fn an_order_counts_for_whoever_saw_the_test_and_signed_in() {
         variation: given.variation.clone(),
         visitor: Some(VISITOR.to_owned()),
     };
-    till.sells(vec![line(&till.mat, 1)]);
     does(office.act(BO, &saw));
+    flag_test_id
+}
+
+pub const COUNTED: &str = "SELECT coalesce(sum(value), 0) AS n FROM flag_test_values";
+
+#[test]
+fn an_order_counts_for_whoever_saw_the_test_and_signed_in() {
+    let till = Till::open();
+    let office = &till.office;
+    till.sells(vec![line(&till.mat, 1)]);
+    let flag_test_id = bo_sees_a_test(office, &revenue());
     till.sells(vec![line(&till.mat, 2)]);
     till.sells(vec![line(&till.mat, 1)]);
     let query = GetFlagTestResults { flag_test_id };
@@ -80,6 +99,18 @@ fn an_order_counts_for_whoever_saw_the_test_and_signed_in() {
     let found = results.found.unwrap();
     assert_eq!(found.seen.iter().sum::<u32>(), 1);
     // Before tax, and without what was bought before.
-    let sum = "SELECT sum(value) AS n FROM flag_test_values";
-    assert_eq!(office.studio.count(sum), 9_000);
+    assert_eq!(office.studio.count(COUNTED), 9_000);
+    let sums = "SELECT sum(value * visitors) AS n FROM flag_test_sums";
+    assert_eq!(office.studio.count(sums), 9_000);
+}
+
+#[test]
+fn tax_that_is_in_the_price_does_not_count() {
+    let till = Till::open();
+    let inside = "UPDATE merchants SET tax_mode = 'inclusive';";
+    till.office.studio.script(inside);
+    bo_sees_a_test(&till.office, &revenue());
+    let order = till.sells(vec![line(&till.mat, 1)]);
+    assert_eq!((order.total.get(), order.tax.get()), (3_000, 273));
+    assert_eq!(till.office.studio.count(COUNTED), 2_727);
 }

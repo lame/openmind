@@ -4,12 +4,13 @@ use std::collections::BTreeSet;
 
 use openmind_contract::flag_tests::{
     ChangeFlagTest, CreateFlagTest, FlagTestCreated, FlagTestInfo, FlagTestPlan, FlagTestResults,
-    FlagTestState, FlagTests, StartFlagTest, StopFlagTest, WhenWorse, WhyEnded,
+    FlagTestState, FlagTests, StartFlagTest, StopFlagTest, WhyEnded,
 };
+use openmind_contract::flags::FlagState;
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need};
-use openmind_core::flag::{By, Environment, PERSON, Serve, Share, VISITOR};
+use openmind_core::flag::{By, Environment, PERSON, Serve, Setting, Share, VISITOR};
 use openmind_core::id::{FlagTest, Id};
 use openmind_core::measure::{Correction, Judging, Method};
 use openmind_core::sign_in::after;
@@ -22,13 +23,12 @@ use serde::{Deserialize, Serialize};
 
 use super::plans::check_alone;
 use super::setting::{change, stepped};
-use super::watching::{LOOKED_AT, end, found, give_everyone, serve_at, tell};
+use super::watching::{LOOKED_AT, MOST_DAYS, end, found, give_everyone, serve_at, tell};
 use super::{approves, kept, makes, setting_of};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME};
 
 const MOST_METRICS: usize = 10;
-const MOST_DAYS: u16 = 92;
 const VISITORS: std::ops::RangeInclusive<u32> = 20..=1_000_000;
 /// Each page view and each event looks at all of them.
 const MOST_RUNNING: usize = 30;
@@ -162,7 +162,7 @@ fn example_plan() -> FlagTestPlan {
         },
         days: 14,
         visitors: 100,
-        when_worse: Some(WhenWorse::GoBack),
+        when_worse: None,
     }
 }
 
@@ -172,7 +172,7 @@ impl Command for CreateFlagTest {
         name: "create_flag_test",
         path: "/api/v1/flags/tests/create",
         title: "Make a test on a flag",
-        description: "Compares the variations that a split or a gradual change of a flag gives, by metrics. Nothing is counted before it is started. With `when_worse` the flag goes back or stands still by itself when a measure gets worse. Prices are never tested.",
+        description: "Compares the variations that a split or a gradual change of a flag gives, by metrics. Nothing is counted before it is started. With `when_worse` a gradual change goes back or stands still by itself when a measure gets worse. Prices are never tested.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSite),
     };
@@ -310,7 +310,6 @@ fn begun(test: FlagTestRow, serve: &Serve, ask: &Ask<'_>) -> Result<FlagTestRow,
     let wrong = || Refusal::wrong("rule_id");
     let (compared, by) = compared(serve).ok_or_else(wrong)?;
     let by_person = counts_person(by).ok_or_else(wrong)?;
-    let is_gradual = matches!(serve, Serve::Gradual(_));
     let present_fits = match serve {
         Serve::Gradual(gradual) => gradual.from == test.plan.present,
         Serve::Split { .. } | Serve::One { .. } => {
@@ -321,7 +320,8 @@ fn begun(test: FlagTestRow, serve: &Serve, ask: &Ask<'_>) -> Result<FlagTestRow,
     if !present_fits {
         return Err(Refusal::wrong("plan.present"));
     }
-    if !is_gradual && test.plan.when_worse == Some(WhenWorse::Hold) {
+    // Of a split nobody approved that everyone gets one of its variations.
+    if test.plan.when_worse.is_some() && !matches!(serve, Serve::Gradual(_)) {
         return Err(Refusal::wrong("plan.when_worse"));
     }
     Ok(FlagTestRow {
@@ -333,13 +333,35 @@ fn begun(test: FlagTestRow, serve: &Serve, ask: &Ask<'_>) -> Result<FlagTestRow,
     })
 }
 
+/// Pages must be able to ask for the flag, or nobody would be counted.
+fn check_can_run(row: &FlagTestRow, setting: &Setting, repos: &dyn Repos) -> Result<(), Stop> {
+    let flag = repos.flags().flag(&row.flag)?;
+    let flag = flag.ok_or(ProblemCode::NotFound)?;
+    let is_shown = flag.for_sites && flag.state != FlagState::Archived;
+    if !setting.is_on || !is_shown {
+        return Err(ProblemCode::WrongMoment.into());
+    }
+    let running = repos.flag_tests().running()?;
+    let is_there = |other: &FlagTestRow| {
+        let place = (&other.flag, other.environment, &other.rule);
+        place == (&row.flag, row.environment, &row.rule)
+    };
+    if running.iter().any(is_there) {
+        return Err(Refusal::fields(&[("rule_id", FieldCode::Taken)]).into());
+    }
+    if running.len() >= MOST_RUNNING {
+        return Err(ProblemCode::WrongMoment.into());
+    }
+    Ok(())
+}
+
 impl Command for StartFlagTest {
     type Done = Done;
     const FACTS: Facts = Facts {
         name: "start_flag_test",
         path: "/api/v1/flags/tests/start",
         title: "Start a test on a flag",
-        description: "Begins to count. Nobody sees anything else because of it: the flag must be on and already split its visitors, or change step by step with no step above half. Whoever changes what is tested ends the test.",
+        description: "Begins to count. Nobody sees anything else because of it: the flag must be on, web pages must be able to ask for it, and already split its visitors, or change step by step with no step above half. Whoever changes what is tested ends the test, and so do 92 days.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSite),
     };
@@ -361,20 +383,7 @@ impl Command for StartFlagTest {
         check_draft(&row)?;
         let plan = checked(&row.plan, repos)?;
         let setting = setting_of(&row.flag, row.environment, repos)?.setting;
-        if !setting.is_on {
-            return Err(ProblemCode::WrongMoment.into());
-        }
-        let running = repos.flag_tests().running()?;
-        let is_there = |other: &FlagTestRow| {
-            let place = (&other.flag, other.environment, &other.rule);
-            place == (&row.flag, row.environment, &row.rule)
-        };
-        if running.iter().any(is_there) {
-            return Err(Refusal::fields(&[("rule_id", FieldCode::Taken)]).into());
-        }
-        if running.len() >= MOST_RUNNING {
-            return Err(ProblemCode::WrongMoment.into());
-        }
+        check_can_run(&row, &setting, repos)?;
         let serve = serve_at(&setting, row.rule.as_deref());
         let serve = serve.ok_or_else(|| Refusal::wrong("rule_id"))?;
         let test = begun(FlagTestRow { plan, ..row }, serve, ask)?;
