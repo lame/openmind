@@ -2,6 +2,7 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{Booking, EffectRow, Id, Person};
+use openmind_core::telling::Audience;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::news::{ComingVisit, NewsRepo, NewsRow, RemindBetween};
 
@@ -67,10 +68,29 @@ impl<S: Sql> NewsRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn forget_news(
+        &self,
+        effect: &Id<EffectRow>,
+        booking: &Id<Booking>,
+        audience: Audience,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM booking_news WHERE booking_id = ? AND effect_id = ? AND audience = ?",
+            &[
+                booking.as_str().into(),
+                effect.as_str().into(),
+                word(&audience)?,
+            ],
+        )?;
+        Ok(())
+    }
+
     fn told_since(&self, booking: &Id<Booking>, since: Timestamp) -> Result<bool, DbFault> {
         let found = self.0.rows(
-            "SELECT EXISTS (SELECT 1 FROM booking_news
-               WHERE booking_id = ? AND audience = 'client' AND at > ?) AS told",
+            "SELECT EXISTS (SELECT 1 FROM booking_news AS n
+               LEFT JOIN effects AS e ON e.effect_id = n.effect_id
+               WHERE n.booking_id = ? AND n.audience = 'client' AND n.at > ?
+                 AND coalesce(e.state, 'waiting') NOT IN ('failed', 'dropped')) AS told",
             &[booking.as_str().into(), at(since)],
             |row| Ok(row.int("told")? == 1),
         )?;

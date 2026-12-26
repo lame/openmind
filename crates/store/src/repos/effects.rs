@@ -44,7 +44,9 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
         lease_until: Timestamp,
         at_most: u8,
     ) -> Result<Vec<ClaimedEffect>, DbFault> {
-        // Ids sort by time, so the smallest id of a lane is its oldest effect.
+        // Ids sort by time, so the smallest id of a lane is its oldest effect. In a lane one goes
+        // before the other and never both: what runs, then what was tried, then what is due, and the
+        // oldest first.
         let due = self.0.rows(
             "SELECT effect_id, effect_json, attempt + 1 AS attempt, give_up_at FROM effects AS mine
              WHERE ((state = 'waiting' AND run_after <= ?1)
@@ -59,8 +61,11 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
                      SELECT 1 FROM merchants AS m
                      WHERE m.merchant_id = other.merchant_id AND m.state = 'live'))
                    AND (other.state IN ('running', 'uncertain')
-                     OR (other.state = 'waiting' AND (other.attempt > 0
-                       OR (other.run_after <= ?1 AND other.effect_id < mine.effect_id)))))
+                     OR (mine.state = 'waiting' AND other.state = 'waiting' AND (
+                       (other.attempt > 0
+                         AND (mine.attempt = 0 OR other.effect_id < mine.effect_id))
+                       OR (mine.attempt = 0 AND other.run_after <= ?1
+                         AND other.effect_id < mine.effect_id)))))
              ORDER BY run_after, effect_id LIMIT ?2",
             &[at(now), i64::from(at_most).into()],
             |row| {
@@ -102,6 +107,16 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
             ],
         )?;
         Ok(())
+    }
+
+    fn has_begun(&self, once_key: &str) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT EXISTS (SELECT 1 FROM effects
+               WHERE once_key = ? AND state <> 'waiting') AS begun",
+            &[once_key.into()],
+            |row| Ok(row.int("begun")? == 1),
+        )?;
+        Ok(first(found).unwrap_or_default())
     }
 
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault> {

@@ -314,7 +314,7 @@ One rule type serves tags kept by a rule, campaign audiences and report filters.
 
 Built so far (`core::telling`, `app::telling`), for bookings only:
 
-- Whatever changes a booking notes the news in `booking_news`, in the same transaction. A minute later one email tells a person all of it, so a course is one email, and so is a series that is cancelled. What is no longer true by then is left out. In the last minutes before a session its news goes out at once.
+- Whatever changes a booking notes the news in `booking_news`, in the same transaction. A minute later one email tells a person all of it, so a course is one email, and so is a series that is cancelled. What is no longer true by then is left out. So is a change that the reader cannot see, such as of an instructor whom clients are not shown. In the last minutes before a session its news goes out at once.
 - **Clients** hear that they are booked, got a place from the waitlist or are offered one, that the time, room or instructor changed, and that it was cancelled, by whomever. The email has the place with a map, until when they can cancel for free, and a calendar file. Joining the waitlist is no news, and neither are the weeks that a standing time adds by itself.
 - **Instructors** hear of the private sessions that others book, move or cancel in their calendar, and of requests that they can answer, if they still work there. A request that is changed over and over is one email an hour. Clients hear of the answer.
 - For someone without an address, such as a child, whoever may book for them gets the email.

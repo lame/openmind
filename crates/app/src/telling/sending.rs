@@ -20,7 +20,7 @@ use openmind_ports::repos::people::Mailbox;
 
 use super::calendar;
 use super::letters::{About, Header, Told, letter};
-use super::visit::{Reader, Visit, visit};
+use super::visit::{Reader, Visit, known_before, visit};
 use crate::jobs::fault;
 use crate::words::Letter;
 
@@ -108,11 +108,6 @@ impl Gathered {
         }
     }
 
-    /// Whether something is new to someone who knew it as it was.
-    fn has_changed(&self, visit: &Visit) -> bool {
-        self.was != Some(Before::of(&visit.place.session))
-    }
-
     /// An instructor only cares whether a session was in their calendar, and is now.
     fn for_instructor(&self, person: &Id<Person>, visit: &Visit) -> Option<BookingNews> {
         let instructor = visit.place.session.staging.instructor.as_ref();
@@ -127,23 +122,35 @@ impl Gathered {
     }
 
     /// What is told, with the time it is about. `None` if nothing of it is true any more.
-    fn told(self, person: &Id<Person>, audience: Audience, mut visit: Visit) -> Option<Told> {
-        let news = match audience {
-            Audience::Client => self.news,
-            Audience::Instructor => self.for_instructor(person, &visit)?,
+    fn told(
+        self,
+        person: &Id<Person>,
+        reader: &Reader<'_>,
+        repos: &dyn Repos,
+        mut visit: Visit,
+    ) -> Result<Option<Told>, DbFault> {
+        let news = match reader.audience {
+            Audience::Client => Some(self.news),
+            Audience::Instructor => self.for_instructor(person, &visit),
         };
-        if news == BookingNews::Moved && !self.has_changed(&visit) {
-            return None;
+        let Some(news) = news else {
+            return Ok(None);
+        };
+        let before = self.was.as_ref();
+        let before = before.map(|was| known_before(was, &visit, reader, repos));
+        let changed = before.transpose()?.flatten();
+        if news == BookingNews::Moved && self.was.is_some() && changed.is_none() {
+            return Ok(None);
         }
         let now = (visit.starts_at, visit.ends_at);
         let was = self.was.map(|was| (was.starts_at, was.ends_at));
         if goes_on(About::News(news)) {
-            visit.was = was.filter(|was| *was != now);
+            visit.was = changed;
         } else {
             // They never heard of the new time.
             (visit.starts_at, visit.ends_at) = was.unwrap_or(now);
         }
-        Some((audience, About::News(news), visit))
+        Ok(Some((reader.audience, About::News(news), visit)))
     }
 }
 
@@ -192,8 +199,13 @@ pub(crate) fn news(
             audience,
         };
         let visit = seen(&booking, &reader, repos)?.map(|(_, visit)| visit);
-        let one = visit.and_then(|visit| one.told(person, audience, visit));
-        told.extend(one.filter(|one| is_true(one, now)));
+        let one = visit.map(|visit| one.told(person, &reader, repos, visit));
+        let one = one.transpose()?.flatten();
+        if let Some(one) = one.filter(|one| is_true(one, now)) {
+            told.push(one);
+        } else {
+            repos.news().forget_news(effect, &booking, audience)?;
+        }
     }
     Ok(sent(told, recipient, now))
 }

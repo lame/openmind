@@ -75,6 +75,14 @@ pub trait NewsRepo {
         since: Timestamp,
     ) -> Result<Vec<NewsRow>, DbFault>;
 
+    /// Nothing of it was worth telling.
+    fn forget_news(
+        &self,
+        effect: &Id<EffectRow>,
+        booking: &Id<Booking>,
+        audience: Audience,
+    ) -> Result<(), DbFault>;
+
     /// Whether the client was told anything about this booking since then, or is about to be.
     fn told_since(&self, booking: &Id<Booking>, since: Timestamp) -> Result<bool, DbFault>;
 

@@ -143,6 +143,8 @@ pub trait EffectRepo {
         at_most: u8,
     ) -> Result<Vec<ClaimedEffect>, DbFault>;
     fn settle(&self, id: &Id<EffectRow>, result: &EffectResult) -> Result<(), DbFault>;
+    /// Whether one with this key is being done, or was. A new one with the key would be left out.
+    fn has_begun(&self, once_key: &str) -> Result<bool, DbFault>;
     /// When the next one is due.
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault>;
 }

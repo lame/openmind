@@ -5,12 +5,13 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use openmind_contract::places::Address;
 use openmind_core::booking::{Attendance, BookingState};
-use openmind_core::id::{Booking, Id, Person};
+use openmind_core::id::{Booking, Id, Person, Room, Studio};
 use openmind_core::locale::Locale;
 use openmind_core::telling::Audience;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
+use openmind_ports::repos::news::Before;
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::places::LocationRow;
 use openmind_ports::repos::schedule::SessionRow;
@@ -27,6 +28,14 @@ pub(super) enum Where {
     Online,
 }
 
+/// What was different before, as far as the reader can see it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Was {
+    pub time: Option<(Timestamp, Timestamp)>,
+    /// "with Ana" or "Blue room", in the reader's language.
+    pub rest: Vec<String>,
+}
+
 /// All that a letter can say about a booking.
 #[derive(Clone, Debug)]
 pub(super) struct Visit {
@@ -37,8 +46,8 @@ pub(super) struct Visit {
     pub place: Place,
     pub starts_at: Timestamp,
     pub ends_at: Timestamp,
-    /// What they knew before, if the time is new.
-    pub was: Option<(Timestamp, Timestamp)>,
+    /// What they knew before, of what is new to them.
+    pub was: Option<Was>,
     /// "Slow yoga", or "Massage, 60 minutes".
     pub what: String,
     /// Only one whom the studio shows to clients.
@@ -119,16 +128,16 @@ fn one_line(address: &Address) -> String {
 
 /// The room, and the address of the house it is in. Without a room, the studio's only address.
 fn room_and_address(
-    session: &SessionRow,
+    (room, studio): (Option<&Id<Room>>, &Id<Studio>),
     repos: &dyn Repos,
 ) -> Result<(Option<String>, Option<String>), DbFault> {
     let mut rooms = repos.places().rooms()?.into_iter();
-    let room = rooms.find(|room| Some(&room.id) == session.staging.room.as_ref());
+    let room = rooms.find(|one| Some(&one.id) == room);
     let locations = repos.places().locations()?.into_iter();
     let locations: Vec<LocationRow> = locations
         .filter(|location| match &room {
             Some(room) => location.id == room.location,
-            None => location.studio == session.studio,
+            None => location.studio == *studio,
         })
         .collect();
     let address = match locations.as_slice() {
@@ -156,6 +165,61 @@ pub(super) struct Reader<'a> {
     pub audience: Audience,
 }
 
+/// Whom clients come to. An instructor knows that it is they.
+fn with(
+    instructor: Option<&Id<Person>>,
+    studio: &Locale,
+    reader: &Reader<'_>,
+    repos: &dyn Repos,
+) -> Result<Option<String>, DbFault> {
+    match instructor {
+        Some(person) if reader.audience == Audience::Client => {
+            instructor_name(person, (reader.locale, studio), repos)
+        }
+        Some(_) | None => Ok(None),
+    }
+}
+
+/// What the reader knew otherwise. `None` if all that they can see is as it was, such as when an
+/// instructor whom clients do not know was replaced.
+pub(super) fn known_before(
+    before: &Before,
+    visit: &Visit,
+    reader: &Reader<'_>,
+    repos: &dyn Repos,
+) -> Result<Option<Was>, DbFault> {
+    let say = |english: &str, spanish: &str| match language(reader.locale) {
+        Language::English => english.to_owned(),
+        Language::Spanish => spanish.to_owned(),
+    };
+    let mut rest = Vec::new();
+    let instructor = before.instructor.as_ref();
+    let had = with(instructor, &visit.place.studio.locale, reader, repos)?;
+    if had != visit.with {
+        rest.push(match had {
+            Some(name) => format!("{} {name}", say("with", "con")),
+            None => say("no instructor named", "sin instructor indicado"),
+        });
+    }
+    if visit.place_kind == Where::Studio {
+        let studio = &visit.place.session.studio;
+        let (room, address) = room_and_address((before.room.as_ref(), studio), repos)?;
+        if (&room, &address) != (&visit.room, &visit.address) {
+            let address = address.filter(|one| visit.address.as_ref() != Some(one));
+            let parts: Vec<_> = [room, address].into_iter().flatten().collect();
+            rest.push(if parts.is_empty() {
+                say("no room named", "sin sala indicada")
+            } else {
+                parts.join(", ")
+            });
+        }
+    }
+    let time = (before.starts_at, before.ends_at);
+    let time = (time != (visit.starts_at, visit.ends_at)).then_some(time);
+    let is_same = time.is_none() && rest.is_empty();
+    Ok((!is_same).then_some(Was { time, rest }))
+}
+
 /// `None` if the session is no longer there.
 pub(super) fn visit(
     row: &BookingRow,
@@ -169,16 +233,11 @@ pub(super) fn visit(
     let session = &place.session;
     let place_kind = place_kind(row, session);
     let (room, address) = match place_kind {
-        Where::Studio => room_and_address(session, repos)?,
+        Where::Studio => room_and_address((session.staging.room.as_ref(), &session.studio), repos)?,
         Where::AtClient | Where::Online => (None, None),
     };
-    let locales = (reader.locale, &place.studio.locale);
-    let with = match &session.staging.instructor {
-        Some(person) if reader.audience == Audience::Client => {
-            instructor_name(person, locales, repos)?
-        }
-        Some(_) | None => None,
-    };
+    let instructor = session.staging.instructor.as_ref();
+    let with = with(instructor, &place.studio.locale, reader, repos)?;
     let who = if reader.person == &row.person {
         None
     } else {

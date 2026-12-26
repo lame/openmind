@@ -14,6 +14,7 @@ use openmind_core::access::OwnWork;
 use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
 use openmind_core::id::{Booking, Session};
 use openmind_ports::messages::OutgoingMessage;
+use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
@@ -740,6 +741,23 @@ fn whoever_changes_a_request_over_and_over_causes_one_email() {
         assert!(private.desk.act(EVE, &ask).is_ok());
     }
     assert_eq!(private.desk.mail().len(), 1);
+    // What changes after that is told in the next hour, once.
+    for time in [NINE, ELEVEN] {
+        assert!(
+            private
+                .desk
+                .act(EVE, &private.asks_for(&[time], ""))
+                .is_ok()
+        );
+    }
+    assert_eq!(private.desk.mail(), []);
+    let office = &private.desk.classes.office;
+    let hour = office.now.as_second().div_euclid(3600) + 1;
+    let hour = Timestamp::from_second(hour * 3600).unwrap().to_string();
+    let mail = mail_at(office, &hour);
+    assert_eq!(to(&mail), ["bo@example.com"]);
+    assert!(mail[0].text.contains("11:00 AM"), "{}", mail[0].text);
+    assert!(!mail[0].text.contains("9:00 AM"), "{}", mail[0].text);
 }
 
 #[test]
@@ -808,4 +826,120 @@ fn an_offer_that_the_desk_takes_back_is_told() {
     let mail = desk.mail();
     assert_eq!(to(&mail), ["flo@example.com"]);
     assert!(mail[0].subject.starts_with("Your booking is cancelled: "));
+}
+
+/// Eve is booked at once, and hears of an address that staff added five seconds later. That notice
+/// is due before the news of the booking.
+fn a_notice_after_a_booking() -> (Desk, Timestamp) {
+    let mut desk = desk();
+    desk.booked(EVE, "2027-01-08");
+    let begun = desk.classes.office.now;
+    desk.classes.office.now = begun.checked_add(5.seconds()).unwrap();
+    let add = AddContact {
+        person_id: id(EVE),
+        address: ContactAddress::Email {
+            email: "new@example.com".to_owned(),
+        },
+    };
+    assert!(desk.act(ANA, &add).is_ok());
+    (desk, begun)
+}
+
+fn subjects_after(desk: &Desk, begun: Timestamp, mail: &Mailbox) -> Vec<String> {
+    for minutes in [2, 5, 10, 20, 40] {
+        let at = begun
+            .checked_add(SignedDuration::from_mins(minutes))
+            .unwrap();
+        post(&desk.classes.office, at, mail);
+    }
+    let sent = mail.sent.borrow();
+    let mut subjects: Vec<_> = sent
+        .iter()
+        .map(|one| one.subject[..10].to_owned())
+        .collect();
+    subjects.sort();
+    subjects
+}
+
+const BOTH: [&str; 2] = ["The studio", "You are bo"];
+
+#[test]
+fn a_notice_that_failed_once_and_older_news_do_not_wait_for_each_other() {
+    let (desk, begun) = a_notice_after_a_booking();
+    let mail = Mailbox::default();
+    mail.faults.borrow_mut().push(FaultKind::Down);
+    let soon = begun.checked_add(6.seconds()).unwrap();
+    post(&desk.classes.office, soon, &mail);
+    assert_eq!(mail.sent.borrow().len(), 0);
+    assert_eq!(subjects_after(&desk, begun, &mail), BOTH);
+}
+
+#[test]
+fn a_notice_that_a_crash_left_behind_and_older_news_do_not_wait_for_each_other() {
+    let (desk, begun) = a_notice_after_a_booking();
+    let after = |seconds: i64| begun.checked_add(seconds.seconds()).unwrap();
+    let mut claimed = 0;
+    let claim = &mut |repos: &dyn Repos| {
+        claimed = repos.effects().claim_due(after(6), after(66), 5)?.len();
+        Ok(Ending::Keep)
+    };
+    desk.classes.office.studio.store.change(claim).unwrap();
+    assert_eq!(claimed, 1);
+    assert_eq!(subjects_after(&desk, begun, &Mailbox::default()), BOTH);
+}
+
+#[test]
+fn two_that_failed_around_a_pause_do_not_wait_for_each_other() {
+    let (desk, begun) = a_notice_after_a_booking();
+    let script = |sql: &'static str| desk.classes.office.studio.script(sql);
+    script("UPDATE effects SET attempt = 1");
+    assert_eq!(subjects_after(&desk, begun, &Mailbox::default()), BOTH);
+}
+
+#[test]
+fn what_came_to_nothing_leaves_the_reminder() {
+    let mut desk = desk();
+    let (class, _) = desk.booked(EVE, "2027-01-08");
+    desk.mail();
+    desk.at("2027-01-07T21:00:00Z");
+    let mut plan = desk.classes.plan("19:30");
+    plan.capacity = 1;
+    let mut back = plan.clone();
+    back.time = "18:00".to_owned();
+    for (plan, version) in [(plan, 1), (back, 2)] {
+        let moved = change(class.clone(), "2027-01-08", plan, version);
+        assert!(desk.act(ANA, &moved).is_ok());
+    }
+    assert_eq!(desk.mail(), []);
+    let mail = mail_at(&desk.classes.office, "2027-01-07T23:00:01Z");
+    assert_eq!(to(&mail), ["eve@example.com"]);
+    assert!(mail[0].subject.starts_with("Reminder: "));
+}
+
+#[test]
+fn clients_hear_of_another_instructor_only_if_they_know_one() {
+    let mut desk = desk();
+    let (class, _) = desk.booked(EVE, "2027-01-08");
+    desk.mail();
+    let mut plan = desk.classes.plan("18:00");
+    plan.capacity = 1;
+    plan.instructor_id = Some(id(CY));
+    let moved = change(class.clone(), "2027-01-08", plan.clone(), 1);
+    assert!(desk.act(ANA, &moved).is_ok());
+    assert_eq!(desk.mail(), []);
+    let shown = SetInstructor {
+        person_id: id(BO),
+        published: true,
+        ..SetInstructor::example()
+    };
+    assert!(desk.act(ANA, &shown).is_ok());
+    plan.instructor_id = Some(id(BO));
+    let moved = change(class, "2027-01-08", plan, 2);
+    assert!(desk.act(ANA, &moved).is_ok());
+    let mail = desk.mail();
+    let text = &mail[0].text;
+    assert!(
+        text.contains("\nBefore: no instructor named\nWith "),
+        "{text}"
+    );
 }

@@ -52,39 +52,67 @@ fn live_merchant(row: &RequestRow, repos: &dyn Repos) -> Result<Option<Id<Mercha
     Ok(merchant.map(|merchant| merchant.id))
 }
 
-/// Which email it is. Someone who changes what they ask for over and over causes one an hour. Whoever
-/// answers sees the request as it is by then.
-fn once(row: &RequestRow, now: Timestamp) -> (String, Option<u32>) {
-    if row.state == RequestState::New {
-        let hour = now.as_second().div_euclid(3600);
-        (format!("new:{hour}"), None)
-    } else {
-        (row.version.to_string(), Some(row.version))
+/// The email that a change causes.
+struct Planned {
+    once_key: String,
+    version: Option<u32>,
+    at: Timestamp,
+}
+
+/// Someone who changes what they ask for over and over causes one an hour. What comes after this
+/// hour's email waits for the next hour, and is told as it is by then.
+fn planned(
+    row: &RequestRow,
+    person: &Id<Person>,
+    now: Timestamp,
+    repos: &dyn Repos,
+) -> Result<Planned, DbFault> {
+    let key = |once: String| format!("tell_of_request:{}:{once}:{person}", row.id);
+    if row.state != RequestState::New {
+        return Ok(Planned {
+            once_key: key(row.version.to_string()),
+            version: Some(row.version),
+            at: now,
+        });
     }
+    let hour = now.as_second().div_euclid(3600);
+    let this_hour = key(format!("new:{hour}"));
+    let is_told = repos.effects().has_begun(&this_hour)?;
+    let next = hour.saturating_add(1);
+    let begins = Timestamp::from_second(next.saturating_mul(3600)).unwrap_or(now);
+    let (once_key, at) = if is_told {
+        (key(format!("new:{next}")), begins)
+    } else {
+        (this_hour, now)
+    };
+    Ok(Planned {
+        once_key,
+        version: None,
+        at,
+    })
 }
 
 pub(crate) fn of_request(row: &RequestRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let Some(merchant) = live_merchant(row, repos)? else {
         return Ok(());
     };
-    let (once, version) = once(row, ask.now);
     for person in listeners(row, repos)? {
         if ask.person().ok() == Some(&person) {
             continue;
         }
-        let request = row.id.clone();
+        let planned = planned(row, &person, ask.now, repos)?;
         let effect = NewEffect {
             id: ask.new_id()?,
-            once_key: format!("tell_of_request:{request}:{once}:{person}"),
+            once_key: planned.once_key,
             lane: format!("person:{person}"),
             effect: Effect::TellOfRequest {
                 person,
-                request,
-                version,
+                request: row.id.clone(),
+                version: planned.version,
             },
             merchant: Some(merchant.clone()),
-            run_after: ask.now,
-            give_up_at: after(ask.now, HELPS_FOR),
+            run_after: planned.at,
+            give_up_at: after(planned.at, HELPS_FOR),
         };
         repos.effects().add(&effect, ask.now)?;
     }

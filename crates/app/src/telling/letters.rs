@@ -165,9 +165,14 @@ fn facts((audience, about, visit): &Told, header: &Header<'_>) -> Vec<String> {
         });
     }
     lines.push(when(visit, (visit.starts_at, visit.ends_at), header));
-    if let Some(was) = visit.was {
-        let was = when(visit, was, header);
-        lines.push(format!("{} {was}", header.say("Before:", "Antes:")));
+    if let Some(was) = &visit.was {
+        let time = was.time.map(|time| when(visit, time, header));
+        let was: Vec<_> = time.into_iter().chain(was.rest.iter().cloned()).collect();
+        lines.push(format!(
+            "{} {}",
+            header.say("Before:", "Antes:"),
+            was.join(", ")
+        ));
     }
     if !is_on(*about) {
         return lines;
