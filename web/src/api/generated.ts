@@ -6731,6 +6731,15 @@ export interface components {
             readonly merchant_id: string;
             readonly name: string;
         };
+        /** @description Each night the books are counted a second time, from orders, passes, gift cards and credit. */
+        readonly BooksCheck: {
+            readonly at: string;
+            /**
+             * @description Where the two counts differ. Empty: all is well. It is a mistake in Openmind, and is never
+             *     put right by itself.
+             */
+            readonly off: readonly components["schemas"]["Mismatch"][];
+        };
         /** @description Books a place, or takes one that was offered. Doing it twice books it once. */
         readonly BookSession: {
             /**
@@ -7321,6 +7330,8 @@ export interface components {
         readonly CheckCheckout: {
             readonly order_id: string;
         };
+        /** @description What of the books is counted a second time each night. */
+        readonly CheckedPart: "entries" | "receivable" | "deferred_revenue" | "gift_card_liability" | "client_credit";
         /** @description Someone came. */
         readonly CheckIn: {
             readonly booking_id: string;
@@ -8822,6 +8833,11 @@ export interface components {
             readonly state: components["schemas"]["MerchantState"];
         };
         readonly MerchantState: ("setup" | "live" | "paused") | "shadow";
+        readonly Mismatch: {
+            /** @description How much more the books say. A debt counts as below zero. */
+            readonly over: number;
+            readonly part: components["schemas"]["CheckedPart"];
+        };
         /** @description When someone does not come. */
         readonly MissedRule: "keep_use" | "give_back" | "do_not_mark";
         readonly MissingForm: {
@@ -8841,6 +8857,8 @@ export interface components {
          */
         readonly MoneyKind: "real" | "test";
         readonly MoneyStatement: {
+            /** @description What the last check found. Nothing before the first one. */
+            readonly check?: components["schemas"]["BooksCheck"] | null;
             /** @description The last day of the last closed month. */
             readonly closed_through?: string | null;
             /** @description Whole cents: 1999 is 19.99 */
