@@ -1,0 +1,100 @@
+import { readdirSync } from 'node:fs';
+import { Agent, type IncomingMessage, request } from 'node:http';
+import { join, resolve } from 'node:path';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { experimental_readRawConfig } from 'wrangler';
+import { ROOT_SECRET, SETUP_CODE } from '../worker/server.ts';
+import type { Reachable } from '../worker/studio.ts';
+
+const PORT = 8790;
+const ORIGIN = `http://127.0.0.1:${String(PORT)}`;
+const agent = new Agent({ keepAlive: true, maxSockets: 256 });
+
+interface Asked {
+  readonly method?: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly body?: string;
+}
+
+/** One request, with its answer read to the end. */
+export async function send(path: string, { method = 'GET', headers = {}, body }: Asked = {}) {
+  const asking = request(`${ORIGIN}${path}`, { method, headers: { ...headers }, agent });
+  asking.end(body);
+  const answer = await new Promise<IncomingMessage>((done, failed) => {
+    asking.once('response', done).once('error', failed);
+  });
+  let text = '';
+  answer.setEncoding('utf8');
+  for await (const piece of answer) {
+    text += String(piece);
+  }
+  const named = (name: string): string | null => {
+    const value = answer.headers[name.toLowerCase()];
+    return value === undefined ? null : [value].flat().join('; ');
+  };
+  return {
+    status: Number(answer.statusCode),
+    headers: { get: named },
+    json: (): Promise<unknown> => Promise.resolve(JSON.parse(text)),
+  };
+}
+
+export const instance: Reachable = {
+  listen: () => Promise.resolve({ url: new URL(ORIGIN) }),
+  fetch: send,
+};
+
+const BUILT = resolve('crates/api/build');
+
+/** What `worker-build` made. The first one is where it starts. */
+function modules() {
+  const files = readdirSync(BUILT, { recursive: true, encoding: 'utf8' });
+  const used = files.filter((file) => /^(index|snippets).*\.(js|wasm)$/.test(file));
+  return ['index.js', ...used.filter((file) => file !== 'index.js')].map((file) => ({
+    type: file.endsWith('.wasm') ? ('CompiledWasm' as const) : ('ESModule' as const),
+    path: join(BUILT, file),
+  }));
+}
+
+/**
+ * Runs the release build on this machine, with its data in `folder`. Answers how to stop it.
+ * It listens itself: `wrangler dev` would add about 4 ms of work of its own to each request, on the
+ * one thread that the Worker and its object share here.
+ */
+export async function start(folder: string): Promise<() => Promise<void>> {
+  const { rawConfig } = experimental_readRawConfig({ config: 'crates/api/wrangler.jsonc' });
+  const objects = rawConfig.durable_objects?.bindings ?? [];
+  const buckets = rawConfig.r2_buckets ?? [];
+  const limits = rawConfig.ratelimits ?? [];
+  const server = new Miniflare(
+    convertV4MiniflareOptions({
+      resourcePersistencePath: join(folder, 'state'),
+      cf: false,
+      workers: [
+        {
+          name: 'openmind',
+          compatibilityDate: rawConfig.compatibility_date ?? '',
+          modules: modules(),
+          modulesRoot: BUILT,
+          unsafeDirectSockets: [{ host: '127.0.0.1', port: PORT }],
+          bindings: { ROOT_SECRET, SETUP_CODE, EMAIL_FROM: 'studio@example.com' },
+          durableObjects: Object.fromEntries(
+            objects.map((one) => [one.name, { className: one.class_name, useSQLite: true }]),
+          ),
+          r2Buckets: buckets.map(({ binding }) => binding),
+          ratelimits: Object.fromEntries(limits.map((limit) => [limit.name, limit])),
+          email: { send_email: [{ name: 'EMAIL' }] },
+        },
+      ],
+    }),
+  );
+  await server.ready;
+  return () => server.dispose();
+}
+
+/** The files of the databases that a stopped server left. */
+export function databases(folder: string): string[] {
+  const place = join(folder, 'state');
+  const files = readdirSync(place, { recursive: true, encoding: 'utf8' });
+  return files.filter((file) => file.endsWith('.sqlite')).map((file) => join(place, file));
+}

@@ -11,6 +11,8 @@ How a change gets from a branch to a release. The checks themselves, and why eac
 3. **Bring in `main`,** then mark the pull request ready for review. That starts all six checks.
 4. **Wait for that run.** For a few seconds after the click GitHub still shows the skipped checks of the
    draft, and a skipped check counts as passed. Never merge before the new run is there and green.
+   Do not click right after a push: the draft's empty run can then start last and cancel the real one. If it
+   did, make it a draft again and wait half a minute before the next click.
 5. **Merge,** with a merge commit, when the six checks are green on the newest commit, the branch is up to
    date with `main`, and no finding is open. The thread that built the change merges it.
    A pull request from outside waits for Ryan.
