@@ -1,0 +1,178 @@
+//! SQLite in the same thread as the caller: the Durable Object's, or rusqlite in tests.
+
+use std::fmt;
+
+/// The largest whole number that survives JavaScript, which stands between us and SQLite.
+pub const MAX_INT: i64 = (1 << 53) - 1;
+
+/// The platform's limit on `?` in one statement. Longer lists are passed as one JSON array.
+pub const MAX_VALUES: usize = 100;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SqlValue {
+    Null,
+    Int(i64),
+    Text(String),
+}
+
+impl From<i64> for SqlValue {
+    fn from(value: i64) -> Self {
+        Self::Int(value)
+    }
+}
+
+impl From<&str> for SqlValue {
+    fn from(value: &str) -> Self {
+        Self::Text(value.to_owned())
+    }
+}
+
+impl<T: Into<Self>> From<Option<T>> for SqlValue {
+    fn from(value: Option<T>) -> Self {
+        value.map_or(Self::Null, Into::into)
+    }
+}
+
+/// The rule that refused a write, in the schema's own words, such as `UNIQUE: studios.slug`. It
+/// never holds a value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConstraintName(String);
+
+impl ConstraintName {
+    /// Finds the rule in `SQLite`'s message, such as `UNIQUE constraint failed: studios.slug`.
+    pub fn read(message: &str) -> Option<Self> {
+        let (before, after) = message.split_once(" constraint failed")?;
+        let kind = ["FOREIGN KEY", "PRIMARY KEY", "UNIQUE", "CHECK", "NOT NULL"]
+            .into_iter()
+            .find(|kind| before.ends_with(kind))?;
+        let rule = after
+            .split(": SQLITE_")
+            .next()
+            .and_then(|rule| rule.strip_prefix(": "))
+            .unwrap_or_default();
+        Some(Self(match rule {
+            "" => kind.to_owned(),
+            _ => format!("{kind}: {rule}"),
+        }))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DbFault {
+    Constraint(ConstraintName),
+    /// The statement or the database failed. A new try may work.
+    Unavailable,
+    /// A column does not hold what the code expects.
+    Corrupt {
+        column: &'static str,
+    },
+    /// More values than [`MAX_VALUES`], or a number beyond [`MAX_INT`].
+    TooLarge,
+}
+
+impl fmt::Display for DbFault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Constraint(rule) => write!(f, "refused by {}", rule.as_str()),
+            Self::Unavailable => f.write_str("the database did not answer"),
+            Self::Corrupt { column } => write!(f, "unexpected content in {column}"),
+            Self::TooLarge => f.write_str("too much for one statement"),
+        }
+    }
+}
+
+impl std::error::Error for DbFault {}
+
+/// Refuses what the platform would refuse or change, so a test on rusqlite says the same.
+pub fn check_values(values: &[SqlValue]) -> Result<(), DbFault> {
+    let too_large = |value: &SqlValue| matches!(value, SqlValue::Int(int) if !is_safe(*int));
+    if values.len() > MAX_VALUES || values.iter().any(too_large) {
+        return Err(DbFault::TooLarge);
+    }
+    Ok(())
+}
+
+/// Whether JavaScript holds this number exactly.
+pub fn is_safe(int: i64) -> bool {
+    int.unsigned_abs() <= MAX_INT.unsigned_abs()
+}
+
+pub trait Row {
+    fn maybe_int(&self, column: &'static str) -> Result<Option<i64>, DbFault>;
+    fn maybe_text(&self, column: &'static str) -> Result<Option<String>, DbFault>;
+
+    fn int(&self, column: &'static str) -> Result<i64, DbFault> {
+        self.maybe_int(column)?.ok_or(DbFault::Corrupt { column })
+    }
+
+    fn text(&self, column: &'static str) -> Result<String, DbFault> {
+        self.maybe_text(column)?.ok_or(DbFault::Corrupt { column })
+    }
+}
+
+/// SQL is always `&'static str`, so no statement is ever built from what someone typed.
+pub trait Sql {
+    /// Runs one statement. Answers how many rows it added, changed or removed.
+    fn run(&self, sql: &'static str, values: &[SqlValue]) -> Result<u64, DbFault>;
+
+    fn rows<T>(
+        &self,
+        sql: &'static str,
+        values: &[SqlValue],
+        read: impl Fn(&dyn Row) -> Result<T, DbFault>,
+    ) -> Result<Vec<T>, DbFault>;
+
+    /// Runs the statements of a migration, one after the other.
+    fn script(&self, sql: &'static str) -> Result<(), DbFault>;
+}
+
+pub trait Database {
+    type Tx: Sql;
+
+    /// All or nothing: an `Err` from `work` undoes everything it did. `work` is not async, so
+    /// nothing can wait for the network inside a transaction.
+    fn transact<T, E: From<DbFault>>(
+        &self,
+        work: impl FnOnce(&Self::Tx) -> Result<T, E>,
+    ) -> Result<T, E>;
+
+    /// The same, but whatever `work` writes is always undone. For questions, and for showing what
+    /// a change would do.
+    fn look<T, E: From<DbFault>>(
+        &self,
+        work: impl FnOnce(&Self::Tx) -> Result<T, E>,
+    ) -> Result<T, E>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rule_is_read_from_either_sqlites_message() {
+        for (message, expected) in [
+            (
+                "UNIQUE constraint failed: studios.slug",
+                "UNIQUE: studios.slug",
+            ),
+            (
+                "Error: UNIQUE constraint failed: studios.slug: SQLITE_CONSTRAINT",
+                "UNIQUE: studios.slug",
+            ),
+            ("CHECK constraint failed: one = 1", "CHECK: one = 1"),
+            (
+                "FOREIGN KEY constraint failed: SQLITE_CONSTRAINT",
+                "FOREIGN KEY",
+            ),
+            ("FOREIGN KEY constraint failed", "FOREIGN KEY"),
+        ] {
+            let rule = ConstraintName::read(message).unwrap();
+            assert_eq!(rule.as_str(), expected, "{message}");
+        }
+        assert_eq!(ConstraintName::read("no such table: x"), None);
+    }
+}

@@ -1,1 +1,1 @@
-{ "files": [], "references": [{ "path": "tools" }] }
+{ "files": [], "references": [{ "path": "tools" }, { "path": "tests" }] }

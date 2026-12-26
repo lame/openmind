@@ -6,8 +6,12 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "COMPANY_STORE", "class_name": "CompanyStore" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CompanyStore"] }],
   "build": {
     "command": "cargo install -q worker-build@0.10.0 --locked && worker-build --release",
-    "watch_dir": ["src", "../core/src"]
+    "watch_dir": ["src", "../core/src", "../ports/src", "../store"]
   }
 }

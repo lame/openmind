@@ -1,0 +1,19 @@
+[package]
+name = "openmind-store"
+description = "The database: migrations, and SQL behind the repository traits"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+jiff.workspace = true
+openmind-ports.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+openmind-testkit.workspace = true
+
+[lints]
+workspace = true

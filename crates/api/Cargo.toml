@@ -11,7 +11,10 @@ license.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
-worker = "0.10"
+jiff.workspace = true
+openmind-ports.workspace = true
+openmind-store.workspace = true
+worker.workspace = true
 
 [lints]
 workspace = true

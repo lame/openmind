@@ -1,0 +1,19 @@
+[package]
+name = "openmind-worker-tests"
+description = "A Worker that only tests use: it runs our tests inside Cloudflare's runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+openmind-ports.workspace = true
+openmind-testkit.workspace = true
+worker.workspace = true
+
+[lints]
+workspace = true

@@ -23,9 +23,14 @@ jobs:
         with:
           path: |
             ~/.cargo/registry
+            ~/.cargo/bin/worker-build
+            ~/.cargo/bin/worker-codegen
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
             target
-          key: gate-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: gate-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: npm ci
+      - run: cargo install -q worker-build@$WORKER_BUILD --locked
       - run: npm run gate
   hooks:
     runs-on: ubuntu-latest
@@ -39,22 +44,34 @@ jobs:
         with:
           path: |
             ~/.cargo/registry
+            ~/.cargo/bin/worker-build
+            ~/.cargo/bin/worker-codegen
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
             target
-          key: hooks-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: hooks-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: npm ci
+      - run: cargo install -q worker-build@$WORKER_BUILD --locked
       - run: npm run test:hooks
   api:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
       - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/bin/worker-build
+            ~/.cargo/bin/worker-codegen
             ~/.cargo/.crates.toml
             ~/.cargo/.crates2.json
             target
           key: api-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - run: npx --yes wrangler@4.177.0 deploy --dry-run
+      - run: npm ci
+      - run: npx wrangler deploy --dry-run
         working-directory: crates/api
+      - run: node tools/gates/check-size.ts

@@ -20,11 +20,12 @@ const MAY_USE: Readonly<Record<string, readonly string[]>> = {
   api: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites'],
   cloud: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites'],
   complexity: [],
+  'worker-tests': ['ports', 'testkit'],
 };
 
 /** Outside crates that tie code to one place, and who may name them. */
 const ONLY_IN: Readonly<Record<string, readonly string[]>> = {
-  worker: ['api', 'cloud'],
+  worker: ['api', 'cloud', 'worker-tests'],
   'worker-macros': ['api', 'cloud'],
   rusqlite: ['testkit'],
 };

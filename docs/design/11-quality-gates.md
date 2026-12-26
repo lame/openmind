@@ -15,7 +15,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 5 | Rust complexity; borders between modules | `tools/complexity`; `check-layers` (Rust); `dependency-cruiser` (web), with the first web code | Rust changed; a `Cargo.toml` changed |
 | 6 | Generated files are current | `gen --check`: OpenAPI, TypeScript types, schema. Comes with the command registry | contract or migrations changed |
 | 7 | Unit and integration tests, native | `cargo test`, `vitest run --project unit` | always |
-| 8 | Integration tests, in the Workers runtime | `vitest run --project worker`. Comes with the first command | api, store, adapters, web/api or config changed |
+| 8 | Integration tests, in the Workers runtime | `vitest run --project worker` | Rust, SQL or the Worker's settings changed |
 | 9 | No secrets, no private data, no large files | `secretlint`, `check-private` | always |
 | 10 | Exceptions to a rule are listed | `check-exceptions` | always |
 
@@ -25,7 +25,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 
 `tools/hooks` tests the hooks: it makes real commits in a copy of the repository and checks that each kind of bad commit is refused, for the right reason.
 
-**In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines, accessibility, speed budgets, dependency checks, coverage, mutation tests on `core` (weekly), release build, and the self-hosted and managed install tests.
+**In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines, accessibility, speed budgets, dependency checks, coverage, mutation tests on `core` (weekly), release build and its size, and the self-hosted and managed install tests.
 
 `--no-verify` is not used. CI is required to merge, and it checks everything again.
 
@@ -43,6 +43,7 @@ all = { level = "deny", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 must_use_candidate = "allow"        # these two ask for text, not for safer code
 missing_errors_doc = "allow"
+unused_async_trait_impl = "allow"   # the trait decides what is async
 cognitive_complexity = "deny"
 too_many_lines = "deny"
 too_many_arguments = "deny"

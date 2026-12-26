@@ -4,6 +4,15 @@ export default defineConfig({
   test: {
     projects: [
       { test: { name: 'unit', include: ['tools/**/*.test.ts'], exclude: ['tools/hooks/**'] } },
+      // Inside Cloudflare's runtime, on this machine.
+      {
+        test: {
+          name: 'worker',
+          include: ['tests/worker/**/*.test.ts'],
+          globalSetup: 'tests/worker/build.ts',
+          testTimeout: 30_000,
+        },
+      },
       // Makes real commits in a copy of the repository, so it takes minutes. CI runs it.
       { test: { name: 'hooks', include: ['tools/hooks/**/*.test.ts'], testTimeout: 300_000 } },
     ],

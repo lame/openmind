@@ -1,0 +1,15 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "openmind-worker-tests",
+  "main": "build/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "SUITE", "class_name": "Suite" },
+      { "name": "PLATFORM", "class_name": "Platform" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Suite", "Platform"] }]
+}

@@ -22,6 +22,32 @@ Checked in the `worker` crate 0.10 source: SQLite storage with `transaction_sync
 
 Checked by running: `schema.sql` and `control-schema.sql` load with all references resolving; the Rust blocks in section 4 compile; clippy's complexity lint stops a function over the limit.
 
+## Tried in milestone 0
+
+On 2026-12-25 and 26, in Cloudflare's own runtime (`workerd`) on one machine, not on Cloudflare. `tests/worker` repeats each of these on every change.
+
+| Question | Answer |
+|---|---|
+| (a) A Rust Durable Object with alarm, sleeping WebSocket, and `transaction_sync` that undoes on our own error | **Yes, all three.** A socket and its tags outlive the object's sleep. Our error comes back unchanged and nothing is left |
+| (b) Recovery bookmarks through the raw binding | **Asking for one works.** Going back to one needs the real platform |
+| (f) TypeScript 7 with `typescript-eslint` | **Not yet.** Version 8.77 stops before 6.1, so we use 6.0.3 |
+| (g) What a panic does | **It fails every request that is on its way to that object, not only its own.** The next request gets a new copy, and what was saved before is there. `worker-build --panic-unwind` would keep it to one request, but needs nightly Rust. So we stay on stable, and the lints refuse what can panic: `unwrap`, `expect`, `panic!`, indexing and unchecked arithmetic |
+| (h) Size of the wasm Worker | **94 kB compressed** with the database and the migrations. CI refuses more than 1,000 kB. The start time is still open |
+| (j) Whole numbers from JavaScript in STRICT columns | **Exact, up to 2^53 - 1 either way.** A larger one is refused before it is written |
+
+One surprise: the platform counts index entries as written rows. So a statement's row count comes from SQLite's `changes()`.
+
+## Waits for the outside accounts
+
+Ryan decided on 2026-12-25 to go on without them for now. Until then these stay unproven:
+
+| Needs | What it would show |
+|---|---|
+| A Cloudflare account for Openmind | The shell on a deployed Worker; going back to a bookmark; (c) an object with alarms in a Workers for Platforms namespace; (d) the deploy button; (i) Workers Cache, also in a namespace; the real start time |
+| The same, with a domain | (l) sign-in shared from `book.` to `www.` in each browser and in-app browser |
+| Apple and Google developer accounts, and real phones | (e) the app with push |
+| Stripe, Meta, Google, Mindbody and Arketa accounts | Everything in the table below that names them |
+
 ## Not confirmed yet
 
 Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened from where this was written, so these rest on search summaries or general knowledge. **Each must be read at the source before the code that depends on it.**

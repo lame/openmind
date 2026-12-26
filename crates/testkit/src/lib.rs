@@ -1,0 +1,8 @@
+//! Fakes for the ports, and the tests every version of a port must pass. Only tests use this
+//! crate, so a wrong answer panics.
+
+#[cfg(not(target_arch = "wasm32"))]
+pub mod sqlite;
+
+pub mod ambient;
+pub mod database_suite;

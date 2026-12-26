@@ -1,0 +1,246 @@
+//! What every [`Database`] must do. The same tests run on rusqlite and in the Durable Object, so
+//! a test on rusqlite says something about the real one.
+
+use std::fmt::Debug;
+
+use openmind_ports::database::{Database, DbFault, MAX_INT, MAX_VALUES, Row, Sql, SqlValue};
+
+/// Why a case failed, in words.
+pub type Outcome = Result<(), String>;
+pub type Case<D> = fn(&D) -> Outcome;
+
+/// Each case, with its name. A case needs an empty database.
+pub fn cases<D: Database>() -> Vec<(&'static str, Case<D>)> {
+    vec![
+        ("keeps what a transaction wrote", keeps),
+        (
+            "undoes everything after our own error",
+            undoes_after_our_error,
+        ),
+        (
+            "undoes everything after a refused write",
+            undoes_after_a_refusal,
+        ),
+        ("a look leaves nothing behind", look_leaves_nothing),
+        ("names the rule that refused", names_the_rule),
+        ("counts changed rows, not index entries", counts_rows),
+        (
+            "keeps whole numbers exactly, up to the limit",
+            keeps_whole_numbers,
+        ),
+        ("refuses more than the platform takes", refuses_too_much),
+        ("text stays text, and nothing stays nothing", keeps_text),
+        ("a wrong column or type is named", names_a_wrong_column),
+        ("a list goes in as one JSON array", takes_a_list),
+        ("a failed script leaves nothing", failed_script),
+    ]
+}
+
+const TABLES: &str = "
+CREATE TABLE parents (name TEXT PRIMARY KEY, amount INTEGER CHECK (amount >= 0)) STRICT;
+CREATE TABLE children (parent TEXT NOT NULL REFERENCES parents) STRICT;
+CREATE INDEX parents_by_amount ON parents (amount);
+CREATE TABLE numbers (n INTEGER) STRICT;
+";
+
+fn set_up<D: Database>(db: &D) -> Outcome {
+    settle(db.transact(|tx| tx.script(TABLES)))
+}
+
+fn settle<T, E: Debug>(result: Result<T, E>) -> Result<T, String> {
+    result.map_err(|error| format!("{error:?}"))
+}
+
+fn expect<T: PartialEq + Debug>(what: &str, found: &T, wanted: &T) -> Outcome {
+    if found == wanted {
+        return Ok(());
+    }
+    Err(format!("{what}: found {found:?}, wanted {wanted:?}"))
+}
+
+fn add(tx: &impl Sql, name: &str, amount: Option<i64>) -> Result<u64, DbFault> {
+    tx.run(
+        "INSERT INTO parents (name, amount) VALUES (?, ?)",
+        &[name.into(), amount.into()],
+    )
+}
+
+fn names<D: Database>(db: &D) -> Result<Vec<String>, String> {
+    settle(db.look(|tx| {
+        tx.rows("SELECT name FROM parents ORDER BY name", &[], |row| {
+            row.text("name")
+        })
+    }))
+}
+
+fn keeps<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let changed = settle(db.transact(|tx| add(tx, "a", Some(1))))?;
+    expect("changed", &changed, &1)?;
+    expect("names", &names(db)?, &vec!["a".to_owned()])
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Ours {
+    Refused(u8),
+    Db(DbFault),
+}
+
+impl From<DbFault> for Ours {
+    fn from(fault: DbFault) -> Self {
+        Self::Db(fault)
+    }
+}
+
+fn undoes_after_our_error<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let result: Result<(), Ours> = db.transact(|tx| {
+        add(tx, "a", None)?;
+        Err(Ours::Refused(7))
+    });
+    expect("our error comes back", &result, &Err(Ours::Refused(7)))?;
+    expect("names", &names(db)?, &Vec::new())
+}
+
+fn undoes_after_a_refusal<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let result = db.transact(|tx| {
+        add(tx, "a", None)?;
+        add(tx, "a", None)
+    });
+    expect("refused", &result.is_err(), &true)?;
+    expect("names", &names(db)?, &Vec::new())?;
+    settle(db.transact(|tx| add(tx, "b", None)))?;
+    expect("still works", &names(db)?, &vec!["b".to_owned()])
+}
+
+fn look_leaves_nothing<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let changed = settle(db.look(|tx| add(tx, "a", None)))?;
+    expect("the answer comes back", &changed, &1)?;
+    expect("names", &names(db)?, &Vec::new())
+}
+
+fn refusal<T>(result: Result<T, DbFault>) -> String {
+    match result {
+        Ok(_) => "not refused".to_owned(),
+        Err(DbFault::Constraint(rule)) => rule.as_str().to_owned(),
+        Err(other) => format!("{other:?}"),
+    }
+}
+
+fn names_the_rule<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    settle(db.transact(|tx| add(tx, "a", None)))?;
+    let twice = refusal(db.transact(|tx| add(tx, "a", None)));
+    expect("twice", &twice, &"UNIQUE: parents.name".to_owned())?;
+    let below = refusal(db.transact(|tx| add(tx, "b", Some(-1))));
+    expect("below", &below, &"CHECK: amount >= 0".to_owned())?;
+    let orphan = refusal(
+        db.transact(|tx| tx.run("INSERT INTO children (parent) VALUES (?)", &["x".into()])),
+    );
+    expect("orphan", &orphan, &"FOREIGN KEY".to_owned())?;
+    let empty = refusal(db.transact(|tx| {
+        tx.run(
+            "INSERT INTO children (parent) VALUES (?)",
+            &[SqlValue::Null],
+        )
+    }));
+    expect("empty", &empty, &"NOT NULL: children.parent".to_owned())
+}
+
+fn counts_rows<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let changed = settle(db.transact(|tx| {
+        add(tx, "a", Some(1))?;
+        add(tx, "b", Some(2))?;
+        let changed = tx.run("UPDATE parents SET amount = amount + 1", &[])?;
+        let none = tx.run("DELETE FROM parents WHERE name = ?", &["z".into()])?;
+        Ok::<_, DbFault>((changed, none))
+    }))?;
+    expect("changed", &changed, &(2, 0))
+}
+
+fn keeps_whole_numbers<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let numbers = [-MAX_INT, -1, 0, 1, 1_798_761_600_000, MAX_INT];
+    let found = settle(db.transact(|tx| {
+        for number in numbers {
+            tx.run("INSERT INTO numbers (n) VALUES (?)", &[number.into()])?;
+        }
+        tx.rows("SELECT n FROM numbers ORDER BY n", &[], |row| row.int("n"))
+    }))?;
+    expect("numbers", &found, &numbers.to_vec())?;
+    let types = settle(db.look(|tx| {
+        tx.rows("SELECT DISTINCT typeof(n) AS t FROM numbers", &[], |row| {
+            row.text("t")
+        })
+    }))?;
+    expect("stored as", &types, &vec!["integer".to_owned()])
+}
+
+fn refuses_too_much<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let number = db.transact(|tx| tx.run("INSERT INTO numbers (n) VALUES (?)", &[i64::MAX.into()]));
+    expect("number", &number, &Err(DbFault::TooLarge))?;
+    let many = vec![SqlValue::Int(1); MAX_VALUES.saturating_add(1)];
+    let values = db.transact(|tx| tx.run("INSERT INTO numbers (n) VALUES (?)", &many));
+    expect("values", &values, &Err(DbFault::TooLarge))?;
+    let read = db.look(|tx| tx.rows("SELECT 9007199254740993 AS n", &[], |row| row.int("n")));
+    expect("read", &read, &Err(DbFault::Corrupt { column: "n" }))
+}
+
+fn keeps_text<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let name = "Zoë 🧘 'quoted' 123";
+    settle(db.transact(|tx| add(tx, name, None)))?;
+    let read = |row: &dyn Row| Ok((row.text("name")?, row.maybe_int("amount")?));
+    let found = settle(db.look(|tx| tx.rows("SELECT name, amount FROM parents", &[], read)))?;
+    expect("row", &found, &vec![(name.to_owned(), None)])
+}
+
+fn names_a_wrong_column<D: Database>(db: &D) -> Outcome {
+    let one = |read: fn(&dyn Row) -> Result<(), DbFault>| {
+        db.look(|tx| tx.rows("SELECT 'x' AS word, NULL AS empty, 1.5 AS part", &[], read))
+    };
+    let corrupt = |column| Err(DbFault::Corrupt { column });
+    expect(
+        "text",
+        &one(|row| row.int("word").map(drop)),
+        &corrupt("word"),
+    )?;
+    expect(
+        "null",
+        &one(|row| row.text("empty").map(drop)),
+        &corrupt("empty"),
+    )?;
+    expect(
+        "part",
+        &one(|row| row.int("part").map(drop)),
+        &corrupt("part"),
+    )?;
+    expect(
+        "missing",
+        &one(|row| row.maybe_int("other").map(drop)),
+        &corrupt("other"),
+    )
+}
+
+fn takes_a_list<D: Database>(db: &D) -> Outcome {
+    let found = settle(db.look(|tx| {
+        tx.rows(
+            "SELECT value FROM json_each(?) ORDER BY value",
+            &["[\"b\",\"a\"]".into()],
+            |row| row.text("value"),
+        )
+    }))?;
+    expect("list", &found, &vec!["a".to_owned(), "b".to_owned()])
+}
+
+fn failed_script<D: Database>(db: &D) -> Outcome {
+    let failed = db.transact(|tx| {
+        tx.script("CREATE TABLE half (a INTEGER) STRICT; CREATE TABLE half (a INTEGER) STRICT;")
+    });
+    expect("failed", &failed, &Err(DbFault::Unavailable))?;
+    settle(db.transact(|tx| tx.script("CREATE TABLE half (a INTEGER) STRICT;")))
+}
