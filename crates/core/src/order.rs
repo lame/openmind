@@ -383,7 +383,7 @@ impl From<AmountError> for RefundRefusal {
 
 /// Splits a refund of one line. Tax goes back in proportion. A client who keeps the pass gets a
 /// lower price for all of it, so both the used and the unused part shrink. When the pass ends, the
-/// unused part is paid back first.
+/// unused part is paid back first, and the rest of it stays on the pass that ended.
 pub fn refund_line(
     line: &RefundableLine,
     amount: Cents,
@@ -411,10 +411,6 @@ pub fn refund_line(
         tax,
         unearned,
         earned: goods.minus(unearned)?,
-        forfeited: match after {
-            AfterRefund::Keeps => Cents::ZERO,
-            AfterRefund::Ends => line.unearned.minus(unearned)?,
-        },
     })
 }
 

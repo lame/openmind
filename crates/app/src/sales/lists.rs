@@ -180,9 +180,11 @@ impl Query for ListClientOrders {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Orders, Stop> {
-        let mut rows = repos.orders().of_person(&self.person_id, MOST)?;
         // In another studio they may be none of the caller's business.
-        rows.retain(|order| require(ask.actor, &sees_sales(&order.studio)).is_ok());
+        let studios = repos.places().studios()?.into_iter().map(|one| one.id);
+        let studios = studios.filter(|id| require(ask.actor, &sees_sales(id)).is_ok());
+        let studios: Vec<_> = studios.collect();
+        let rows = repos.orders().of_person(&self.person_id, &studios, MOST)?;
         all(rows, repos)
     }
 }
@@ -195,7 +197,8 @@ impl Query for ListMyOrders {
         title: "What I bought",
         description: "The last 50 orders of the person who asks, or of someone they look after.",
         from: CalledFrom::StudioSites,
-        scope: Some(ApiScope::MySchedule),
+        // No consent text of a program names what someone paid.
+        scope: None,
     };
 
     fn example() -> Self {
@@ -208,9 +211,7 @@ impl Query for ListMyOrders {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Orders, Stop> {
         let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
-        let mut rows = repos.orders().of_person(&person, MOST)?;
-        // Someone else paid for a pass of theirs. What else that person bought stays with them.
-        rows.retain(|order| order.buyer.as_ref() == Some(&person));
+        let rows = repos.orders().bought_by(&person, MOST)?;
         all(rows, repos)
     }
 }

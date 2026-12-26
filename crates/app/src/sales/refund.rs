@@ -5,7 +5,6 @@ use openmind_contract::sales::{RefundOrder, Refunded};
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::books::{RefundParts, SourceKind, refund};
 use openmind_core::id::{Id, Pass};
-use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::order::{
     AfterRefund, BackTo, OrderEvent, RefundRefusal, RefundableLine, refund_line,
@@ -16,9 +15,9 @@ use openmind_ports::repos::orders::{OrderRow, PaymentRow, RefundRow, SoldLine};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::lists::{info, paid_with};
-use super::{goods, moves, seller, source};
+use super::{goods, moves, source};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
-use crate::books::{Happened, sums, write};
+use crate::books::{Happened, keeper, sums, write};
 use crate::form::Form;
 use crate::passes::worth::bring_up_to_date;
 use crate::run::require;
@@ -49,7 +48,9 @@ fn unearned(line: &SoldLine, repos: &dyn Repos) -> Result<Cents, DbFault> {
     Ok(pass.map_or(Cents::ZERO, |pass| pass.facts.value_left))
 }
 
-/// Takes from the pass what was paid back for it, and ends it if that was the deal.
+/// Takes from the pass what was paid back for it, and ends it if that was the deal. What is left on
+/// a pass that ended becomes income in the same way as when staff end it, so a later refund can
+/// still take from it.
 fn shrink(
     pass: &Id<Pass>,
     parts: &RefundParts,
@@ -57,9 +58,7 @@ fn shrink(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let less = parts.unearned.plus(parts.forfeited);
-    let less = less.map_err(|_| DbFault::TooLarge)?;
-    repos.passes().lower_value(pass, less)?;
+    repos.passes().lower_value(pass, parts.unearned)?;
     if after == AfterRefund::Ends {
         repos.passes().set_state(pass, PassState::Void)?;
     }
@@ -180,7 +179,8 @@ impl Command for RefundOrder {
         let mut order = order.ok_or(ProblemCode::NotFound)?;
         let there = Scope::Studio(order.studio.clone());
         require(ask.actor, &Need::Can(Permission::MoneyRefund, there))?;
-        let (_, seller) = seller(&order.merchant, repos)?;
+        // The money went back already, so it is noted in a pause as well.
+        let books = keeper(repos, &order.merchant)?.ok_or(ProblemCode::NotLive)?;
         let mut form = Form::default();
         let reason = form.text("reason", &self.reason, LONGEST_REASON);
         form.finish()?;
@@ -211,7 +211,7 @@ impl Command for RefundOrder {
         let tender = self.back_to.tender(payment.tender);
         let entry = sums(refund(parts.as_slice(), tips, tender))?;
         let what = Happened {
-            merchant: &KeepsBooks::from(&seller),
+            merchant: &books,
             studio: Some(&order.studio),
             at: ask.now,
             source: source(SourceKind::Refund, row.id.as_str()),

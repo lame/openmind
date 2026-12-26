@@ -128,8 +128,18 @@ pub trait OrderRepo {
 
     /// Whether this person ever paid for something or came to a session.
     fn is_known(&self, person: &Id<Person>) -> Result<bool, DbFault>;
-    /// What this person bought or got from an order, the newest first.
-    fn of_person(&self, person: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
+    /// The people who have a price for new clients in this order.
+    fn welcomed(&self, order: &Id<Order>) -> Result<Vec<Id<Person>>, DbFault>;
+    /// What this person bought or got in these studios, the newest first.
+    fn of_person(
+        &self,
+        person: &Id<Person>,
+        studios: &[Id<Studio>],
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault>;
+    /// What this person paid for, the newest first. What someone else paid for them is not in it,
+    /// because what else that person bought is not theirs to see.
+    fn bought_by(&self, person: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
     /// The paid ones of a studio with a lower number, the newest first.
     fn of_studio(
         &self,

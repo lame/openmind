@@ -3,11 +3,9 @@
 
 pub mod lists;
 pub mod refund;
+mod shelf;
 
-use std::collections::BTreeSet;
-use std::num::NonZeroU32;
-
-use jiff::{SignedDuration, Timestamp};
+use jiff::SignedDuration;
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::{
@@ -15,23 +13,19 @@ use openmind_contract::sales::{
 };
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::books::{Sale, SoldAs, SourceKind, payment, sale};
-use openmind_core::id::{Id, Merchant, Order, Person, Price as PriceKind, Studio};
+use openmind_core::id::{Id, Merchant, Order, Studio};
 use openmind_core::merchant::{KeepsBooks, LiveMerchant};
 use openmind_core::money::Cents;
 use openmind_core::order::{
-    Discount, Fulfilment, LineAsk, OrderAsk, OrderEvent, OrderRefusal, OrderState, PricedLine,
-    TaxRate, price_order, sold_at_desk,
+    Discount, Fulfilment, OrderAsk, OrderEvent, OrderRefusal, OrderState, PricedLine, price_order,
+    sold_at_desk,
 };
 use openmind_core::pass::{PassSource, first_days};
-use openmind_core::product::{Buyer, History, price_now};
 use openmind_core::split::Bps;
-use openmind_core::tax::rate_on;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::books::{MerchantRow, Source};
-use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::orders::{OrderLineRow, OrderRow, PaymentRow, SoldLine, SoldThrough};
 use openmind_ports::repos::passes::NewPass;
-use openmind_ports::repos::products::{PriceRow, ProductRow, TaxRateRow};
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
@@ -39,13 +33,12 @@ use crate::books::{Happened, sums, write};
 use crate::form::Form;
 use crate::passes::right_of;
 use crate::passes::worth::earliest_today;
-use crate::prices::versions;
 use crate::run::require;
 use lists::info;
+use shelf::{Picked, Shelf, is_here, pick_all};
 
 /// How long the prices hold while someone looks for their purse.
 const HOLDS: SignedDuration = SignedDuration::from_mins(30);
-const MOST_LINES: usize = 50;
 const MOST_PAYMENTS: usize = 5;
 
 fn sells_at(studio: &Id<Studio>) -> Need {
@@ -67,148 +60,6 @@ fn seller(id: &Id<Merchant>, repos: &dyn Repos) -> Result<(MerchantRow, LiveMerc
     Ok((row, live.ok_or(ProblemCode::NotLive)?))
 }
 
-/// All that is needed to know what something costs.
-struct Shelf {
-    seller: MerchantRow,
-    products: Vec<ProductRow>,
-    prices: Vec<PriceRow>,
-    rates: Vec<TaxRateRow>,
-    now: Timestamp,
-}
-
-/// One thing with its price, before discount and tax.
-struct Picked {
-    product: ProductRow,
-    price: Id<PriceKind>,
-    gives: Fulfilment,
-    for_person: Option<Id<Person>>,
-    ask: LineAsk,
-}
-
-fn buyer(person: Option<&Id<Person>>, repos: &dyn Repos) -> Result<Buyer, DbFault> {
-    let Some(person) = person else {
-        // Nobody knows whether they are new, so they pay what everyone pays.
-        return Ok(Buyer {
-            history: History::Known,
-            tags: BTreeSet::new(),
-        });
-    };
-    Ok(Buyer {
-        history: if repos.orders().is_known(person)? {
-            History::Known
-        } else {
-            History::New
-        },
-        tags: repos.tags().of(person)?.into_iter().collect(),
-    })
-}
-
-impl Shelf {
-    fn open(seller: MerchantRow, repos: &dyn Repos, now: Timestamp) -> Result<Self, DbFault> {
-        Ok(Self {
-            seller,
-            products: repos.products().all()?,
-            prices: repos.products().prices(now)?,
-            rates: repos.products().tax_rates()?,
-            now,
-        })
-    }
-
-    /// `None`: this merchant does not sell it at the desk, or not to this person.
-    fn pick(
-        &self,
-        line: &SaleLine,
-        for_person: Option<&Id<Person>>,
-        quantity: NonZeroU32,
-        repos: &dyn Repos,
-    ) -> Result<Option<Picked>, DbFault> {
-        let mut products = self.products.iter();
-        let product =
-            products.find(|one| one.id == line.product_id && one.merchant == self.seller.id);
-        let way = product.and_then(|one| Some((one, sold_at_desk(one.terms.kind())?)));
-        let Some((product, (sold, gives))) = way else {
-            return Ok(None);
-        };
-        let own = self.prices.iter().filter(|row| row.product == product.id);
-        let own: Vec<_> = own.collect();
-        let prices: Vec<_> = own.iter().map(|row| row.price.clone()).collect();
-        let Some(price) = price_now(&prices, &buyer(for_person, repos)?, self.now) else {
-            return Ok(None);
-        };
-        let row = own.iter().find(|row| row.price == *price);
-        let day = self.seller.zone.day(self.now);
-        let rate = product.tax_rate.as_ref();
-        let tax = rate.map_or(TaxRate::NONE, |id| rate_on(&versions(&self.rates, id), day));
-        Ok(row.map(|row| Picked {
-            product: product.clone(),
-            price: row.id.clone(),
-            gives,
-            for_person: for_person.cloned(),
-            ask: LineAsk {
-                sold,
-                unit: price.amount,
-                quantity,
-                tax,
-            },
-        }))
-    }
-}
-
-/// A pass is one line each, so that each can be refunded by itself.
-fn split(picked: Picked, into: &mut Vec<Picked>) {
-    if picked.gives == Fulfilment::Nothing {
-        into.push(picked);
-        return;
-    }
-    for _ in 0..picked.ask.quantity.get() {
-        into.push(Picked {
-            product: picked.product.clone(),
-            price: picked.price.clone(),
-            gives: picked.gives,
-            for_person: picked.for_person.clone(),
-            ask: LineAsk {
-                quantity: NonZeroU32::MIN,
-                ..picked.ask
-            },
-        });
-    }
-}
-
-fn is_here(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
-    let person = repos.directory().get(person)?;
-    Ok(person.is_some_and(|one| one.presence == Presence::Active))
-}
-
-/// The lines, each with its price. Every line that cannot be sold is a wrong field.
-fn pick_all(wanted: &StartSale, shelf: &Shelf, repos: &dyn Repos) -> Result<Vec<Picked>, Stop> {
-    let mut form = Form::default();
-    form.check("lines", (1..=MOST_LINES).contains(&wanted.lines.len()));
-    let mut all = Vec::new();
-    for line in wanted.lines.iter().take(MOST_LINES) {
-        let person = line.for_person_id.as_ref().or(wanted.buyer_id.as_ref());
-        let quantity = NonZeroU32::new(line.quantity).filter(|it| it.get() <= 50);
-        form.check("lines.quantity", quantity.is_some());
-        let quantity = quantity.unwrap_or(NonZeroU32::MIN);
-        let Some(picked) = shelf.pick(line, person, quantity, repos)? else {
-            form.check("lines.product_id", false);
-            continue;
-        };
-        let fits = match (picked.gives, person) {
-            (Fulfilment::Nothing, None) => true,
-            (Fulfilment::Pass, None) => false,
-            (_, Some(person)) => is_here(person, repos)?,
-        };
-        form.check("lines.for_person_id", fits);
-        split(picked, &mut all);
-    }
-    form.check("lines", all.len() <= MOST_LINES);
-    if let Some(buyer) = &wanted.buyer_id {
-        form.check("buyer_id", is_here(buyer, repos)?);
-    }
-    form.finish()?;
-    Ok(all)
-}
-
 fn discount_of(wanted: &StartSale) -> Result<Option<Discount>, Stop> {
     let wrong = || Refusal::wrong("discount");
     match wanted.discount {
@@ -222,6 +73,25 @@ fn discount_of(wanted: &StartSale) -> Result<Option<Discount>, Stop> {
         }
         Some(_) => Err(wrong().into()),
     }
+}
+
+/// A whole discount on a pass gives it away, and that takes the right to give passes.
+fn check_gift(
+    wanted: &StartSale,
+    picked: &[Picked],
+    priced: &[PricedLine],
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let is_gift = picked.iter().zip(priced).any(|(picked, priced)| {
+        picked.gives == Fulfilment::Pass
+            && picked.ask.unit > Cents::ZERO
+            && priced.total == Cents::ZERO
+    });
+    if !is_gift {
+        return Ok(());
+    }
+    let there = Scope::Studio(wanted.studio_id.clone());
+    require(ask.actor, &Need::Can(Permission::PassesAdjust, there))
 }
 
 fn line_row(picked: Picked, priced: &PricedLine, ask: &Ask<'_>) -> Result<OrderLineRow, DbFault> {
@@ -285,6 +155,7 @@ impl Command for StartSale {
             OrderRefusal::Empty | OrderRefusal::Amount(_) => Refusal::wrong("lines"),
             OrderRefusal::BelowZero => Refusal::wrong("tip"),
         })?;
+        check_gift(self, &picked, &priced.lines, ask)?;
         let order = OrderRow {
             id: ask.new_id()?,
             number: repos.orders().next_number()?,
@@ -390,6 +261,24 @@ fn check_whole(paid: &PaySale, order: &OrderRow) -> Result<(), Stop> {
     Ok(form.finish()?)
 }
 
+/// Between the start and the payment someone can leave, or stop being new. Then the sale starts
+/// again, with the prices that are right now.
+fn check_people(order: &OrderRow, lines: &[SoldLine], repos: &dyn Repos) -> Result<(), Stop> {
+    let changed = || Stop::from(ProblemCode::ChangedMeanwhile);
+    let people = lines.iter().filter_map(|one| one.line.for_person.as_ref());
+    for person in people.chain(&order.buyer) {
+        if !is_here(person, repos)? {
+            return Err(changed());
+        }
+    }
+    for person in repos.orders().welcomed(&order.id)? {
+        if repos.orders().is_known(&person)? {
+            return Err(changed());
+        }
+    }
+    Ok(())
+}
+
 fn take_money(
     paid: &PaySale,
     order: &OrderRow,
@@ -449,10 +338,11 @@ impl Command for PaySale {
             return Err(ProblemCode::NotOpen.into());
         }
         check_whole(self, &order)?;
+        let lines = repos.orders().lines(&order.id)?;
+        check_people(&order, &lines, repos)?;
         order.paid_at = Some(ask.now);
         moves(&mut order, OrderEvent::Paid, repos)?;
         let books = KeepsBooks::from(&live);
-        let lines = repos.orders().lines(&order.id)?;
         let goods = goods(&lines, repos)?;
         for (SoldLine { line, .. }, (_, value)) in lines.iter().zip(&goods) {
             if line.gives == Fulfilment::Pass {

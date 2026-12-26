@@ -18,6 +18,9 @@ use crate::columns::{
     saved, time, word,
 };
 
+/// The largest number that every database here takes as it is.
+const ABOVE_ALL: i64 = (1 << 53) - 1;
+
 macro_rules! orders {
     ($rest:literal) => {
         concat!(
@@ -165,7 +168,7 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
              FROM order_lines AS l JOIN products AS p USING (product_id)
              LEFT JOIN entitlements AS e ON e.source = 'order' AND e.source_id = l.order_line_id
              LEFT JOIN refund_parts AS t ON t.order_line_id = l.order_line_id
-               AND t.refund_id IN (SELECT refund_id FROM refunds WHERE state <> 'failed')
+               AND EXISTS (SELECT 1 FROM refunds WHERE refund_id = t.refund_id AND state <> 'failed')
              LEFT JOIN refunds AS r ON r.refund_id = t.refund_id
              WHERE l.order_id = ? GROUP BY l.order_line_id ORDER BY l.rowid",
             &[order.as_str().into()],
@@ -265,14 +268,13 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         let part = |of: Option<Cents>| of.unwrap_or(Cents::ZERO).get().into();
         self.0.run(
             "INSERT INTO refund_parts (refund_id, order_line_id, tax_cents, unearned_cents,
-               earned_cents, forfeited_cents) VALUES (?, ?, ?, ?, ?, ?)",
+               earned_cents) VALUES (?, ?, ?, ?, ?)",
             &[
                 refund.id.as_str().into(),
                 refund.line.as_ref().map(Id::as_str).into(),
                 part(parts.map(|parts| parts.tax)),
                 part(parts.map(|parts| parts.unearned)),
                 part(parts.map(|parts| parts.earned)),
-                part(parts.map(|parts| parts.forfeited)),
             ],
         )?;
         Ok(())
@@ -299,13 +301,39 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         Ok(first(known).unwrap_or(false))
     }
 
-    fn of_person(&self, person: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault> {
+    fn welcomed(&self, order: &Id<Order>) -> Result<Vec<Id<Person>>, DbFault> {
+        self.0.rows(
+            "SELECT DISTINCT for_person_id FROM order_lines JOIN prices USING (price_id)
+             WHERE order_id = ? AND audience = 'new_clients' AND for_person_id IS NOT NULL",
+            &[order.as_str().into()],
+            |row| parsed(row, "for_person_id"),
+        )
+    }
+
+    fn of_person(
+        &self,
+        person: &Id<Person>,
+        studios: &[Id<Studio>],
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault> {
         let sql = orders!(
             "WHERE paid_at IS NOT NULL AND order_id IN
                (SELECT order_id FROM orders WHERE buyer_id = ?1
                 UNION SELECT order_id FROM order_lines WHERE for_person_id = ?1)
-             ORDER BY number DESC LIMIT ?2"
+               AND studio_id IN (SELECT value FROM json_each(?2))
+             ORDER BY number DESC LIMIT ?3"
         );
+        let values = [
+            person.as_str().into(),
+            as_json(&studios)?,
+            i64::from(most).into(),
+        ];
+        self.0.rows(sql, &values, order)
+    }
+
+    fn bought_by(&self, person: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault> {
+        let sql =
+            orders!("WHERE buyer_id = ? AND paid_at IS NOT NULL ORDER BY number DESC LIMIT ?");
         let values = [person.as_str().into(), i64::from(most).into()];
         self.0.rows(sql, &values, order)
     }
@@ -317,9 +345,10 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         most: u32,
     ) -> Result<Vec<OrderRow>, DbFault> {
         let sql = orders!(
-            "WHERE studio_id = ? AND paid_at IS NOT NULL AND number < coalesce(?, number + 1)
+            "WHERE studio_id = ? AND paid_at IS NOT NULL AND number < ?
              ORDER BY number DESC LIMIT ?"
         );
+        let below = below.unwrap_or(ABOVE_ALL).min(ABOVE_ALL);
         let values = [studio.as_str().into(), below.into(), i64::from(most).into()];
         self.0.rows(sql, &values, order)
     }

@@ -1,5 +1,7 @@
 //! Sales and refunds at the desk, and what the books say about them.
 
+mod rules;
+
 use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 
@@ -235,12 +237,12 @@ fn a_sale_that_was_given_up_leaves_the_product_free_to_change() {
     assert!(till.office.act(ANA, &drop).is_ok(), "pressed twice");
     let paid = till.pays(&order.order_id, vec![cash(11_000)]);
     assert_eq!(code(paid), Some(ProblemCode::NotOpen));
-    // Nobody pays this one, and the next sale gives it up.
+    // Nobody pays this one.
     till.starts(&cart(vec![line(&till.pack, 1)]));
-    till.office.passes_a_day();
-    till.starts(&cart(vec![line(&till.mat, 1)]));
     let void = "SELECT count(*) AS n FROM orders WHERE state = 'void'";
-    assert_eq!(till.office.studio.count(void), 2);
+    let half_an_hour = jiff::SignedDuration::from_mins(30);
+    till.office.now = till.office.now.checked_add(half_an_hour).unwrap();
+    assert_eq!(till.office.studio.count(void), 1);
     let valid = Validity {
         starts: StartsOn::Purchase,
         lasts: Lasts::Days(NonZeroU16::new(30).unwrap()),
@@ -251,6 +253,9 @@ fn a_sale_that_was_given_up_leaves_the_product_free_to_change() {
         ..super::products::change(&till.pack)
     };
     assert!(till.office.act(ANA, &change).is_ok());
+    // The next sale gives it up.
+    till.starts(&cart(vec![line(&till.mat, 1)]));
+    assert_eq!(till.office.studio.count(void), 2);
 }
 
 #[test]
@@ -262,7 +267,7 @@ fn every_pack_is_a_line_and_a_pass_of_its_own() {
 }
 
 #[test]
-fn someone_new_has_their_price_once() {
+fn someone_new_has_their_price_for_one_thing() {
     let till = Till::open();
     let intro = price(&till.pack, 5_000, Audience::NewClients);
     assert!(till.office.act(ANA, &intro).is_ok());
@@ -572,6 +577,7 @@ fn sales_are_listed_for_the_desk_and_for_the_client() {
     };
     assert_eq!(page(""), [2, 1], "without the one nobody paid");
     assert_eq!(page("&below=2"), [1]);
+    assert_eq!(page("&below=9007199254740993"), [2, 1]);
     let person_id: Id<openmind_core::id::Person> = id(CY);
     let of_cy = format!("person_id={person_id}");
     let got = till.office.ask::<ListClientOrders>(ANA, pairs(&of_cy));

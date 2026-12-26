@@ -67,7 +67,7 @@ pub trait ProductRepo {
     fn change(&self, product: &ProductRow) -> Result<Saved, DbFault>;
     fn archive(&self, product: &Id<Product>, at: Timestamp) -> Result<(), DbFault>;
     /// Whether anyone has it.
-    fn is_sold(&self, product: &Id<Product>) -> Result<bool, DbFault>;
+    fn is_sold(&self, product: &Id<Product>, now: Timestamp) -> Result<bool, DbFault>;
     /// Whether a private service is still paid for with it.
     fn is_asked_for(&self, product: &Id<Product>) -> Result<bool, DbFault>;
     fn is_there(&self, named: Named<'_>) -> Result<bool, DbFault>;

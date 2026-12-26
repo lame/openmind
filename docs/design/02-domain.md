@@ -205,8 +205,11 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - **Cash, a check, or paid elsewhere,** such as with the studio's own card machine. Together the payments are the whole total, to the cent.
 - **Each pack is a line of its own,** also when someone buys three. So each pass can be paid back by itself.
 - The price is the one for the person who gets the pass. For someone without a name it is the one everybody pays.
+- **Someone new has a price for new clients once.** If they buy three, the other two cost what everyone pays. If they paid for something else after the sale was started, it has to be started again. So it does when the client was archived meanwhile.
+- A discount can take the whole price away. For a pass that takes the right to give passes, because it is a gift. The desk can give a smaller discount by itself, and the sale says who sold it.
 - Courses, memberships, gift cards and rentals are sold in their own way, because they need more than money.
-- **A refund is for one line or for the tip, and goes with one payment.** It needs a reason and a strong sign-in. If the pass ends with it, no coming booking may have a place with it.
+- **A refund is for one line or for the tip, and goes with one payment.** It needs a reason and a strong sign-in. If the pass ends with it, no coming booking may have a place with it. It says what happened already, so it can be noted while the merchant is paused.
+- **Who sold it bears the refund.** Another owner in the franchise keeps what they are owed for visits at their studio. When all the money goes back, the seller's income from classes is lower by those visits, which were given for nothing.
 - A visit that is booked and not over yet counts as used. A refund takes its share from income, and the visit is income again when it is settled.
 
 ### Money and the books
@@ -233,7 +236,7 @@ Every money event writes a balanced entry through one function per event, in `co
 
 - **A sale and its payments are separate entries that meet in `receivable`.** So an order paid with a gift card and a card, a deposit, or an invoice paid weeks later all follow the same two rules. Goods that are handed over at once, such as a mat, are income with the sale.
 - **What a use is worth:** an equal share of what is left on the pass. So the last use takes the last cent, also when a refund lowered the value halfway. Visits of a membership are worth nothing by themselves, because its days are.
-- **A refund of a partly used pass:** when the client keeps the pass, it is a lower price for all of it, so the used and the unused part shrink in proportion. When the pass ends, the unused part is paid back first; what is left of it and not paid back is breakage.
+- **A refund of a partly used pass:** when the client keeps the pass, it is a lower price for all of it, so the used and the unused part shrink in proportion. When the pass ends, the unused part is paid back first; what is left of it stays on the pass that ended, and is breakage. A later refund takes from that first.
 - **Tax rates are in millionths,** because some are finer than a hundredth of a percent. Tax is worked out for each line and rounded half up. A gift card has no tax and no discount: what it buys is taxed.
 - **Splitting without losing a cent:** `allocate(total, weights)` gives each part its floor and hands the remainder out from the largest fraction down. Property test: the parts always sum to the total.
 - Breakage is recognised on expiry. Whether that is right for a company is an accountant's question, so it becomes a setting per merchant (not built yet). A membership has none, because its price is earned by the day.

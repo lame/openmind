@@ -73,8 +73,12 @@ CREATE TABLE refund_parts (
   order_line_id TEXT REFERENCES order_lines,
   tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0),
   unearned_cents INTEGER NOT NULL CHECK (unearned_cents >= 0), -- from what the client had still to get
-  earned_cents INTEGER NOT NULL CHECK (earned_cents >= 0),
-  forfeited_cents INTEGER NOT NULL CHECK (forfeited_cents >= 0) -- given up with the pass
+  earned_cents INTEGER NOT NULL CHECK (earned_cents >= 0)
 ) STRICT;
 CREATE INDEX refund_parts_line ON refund_parts (order_line_id);
 CREATE INDEX refunds_payment ON refunds (payment_id);
+
+-- The desk gives up what nobody paid, lists its sales, and finds what a client got.
+CREATE INDEX orders_waiting ON orders (expires_at) WHERE state = 'open';
+CREATE INDEX orders_studio ON orders (studio_id, number) WHERE paid_at IS NOT NULL;
+CREATE INDEX order_lines_person ON order_lines (for_person_id);

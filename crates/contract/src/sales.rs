@@ -148,7 +148,7 @@ pub struct ListClientOrders {
     pub person_id: Id<Person>,
 }
 
-/// What the caller, or someone they look after, bought or got.
+/// What the caller, or someone they look after, paid for.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ListMyOrders {

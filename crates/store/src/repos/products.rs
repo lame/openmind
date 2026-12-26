@@ -200,12 +200,13 @@ impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn is_sold(&self, product: &Id<Product>) -> Result<bool, DbFault> {
+    fn is_sold(&self, product: &Id<Product>, now: Timestamp) -> Result<bool, DbFault> {
         self.finds(
             "SELECT EXISTS (SELECT 1 FROM entitlements WHERE product_id = ?1)
                OR EXISTS (SELECT 1 FROM order_lines JOIN orders USING (order_id)
-                 WHERE product_id = ?1 AND state <> 'void') AS found",
-            &[product.as_str().into()],
+                 WHERE product_id = ?1 AND state <> 'void'
+                   AND NOT (state = 'open' AND channel = 'desk' AND expires_at <= ?2)) AS found",
+            &[product.as_str().into(), at(now)],
         )
     }
 
