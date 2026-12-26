@@ -34,6 +34,8 @@ pub enum Purpose {
     PasskeyChallenge,
     /// Our own password at another service.
     ServiceSecret,
+    /// A variable or secret that was set in the app.
+    Variable,
     OutsideNonce,
     OutsideVerifier,
     /// Shows that the browser that comes back is the one that left.
@@ -76,6 +78,7 @@ impl Purpose {
             Self::Request => "request",
             Self::Preview => "preview",
             Self::ServiceSecret => "service secret",
+            Self::Variable => "variable",
             Self::OutsideNonce => "outside nonce",
             Self::OutsideVerifier => "outside verifier",
             Self::OutsideBrowser => "outside browser",

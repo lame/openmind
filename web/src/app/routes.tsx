@@ -25,6 +25,7 @@ import { HomePage } from '../features/home/home-page.tsx';
 import type { BooksPlace } from '../features/books/books-page.tsx';
 import type { SalesPlace } from '../features/sales/sales-page.tsx';
 import type { SellPlace } from '../features/sales/sell-page.tsx';
+import { inAddress, placeIn } from '../features/settings/variable-place.ts';
 import { SetUpPage } from '../features/set-up/set-up-page.tsx';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
 import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
@@ -464,9 +465,23 @@ const websites = createRoute({
     );
   },
 });
+const Variables = lazyRouteComponent(
+  () => import('../features/settings/variable-settings.tsx'),
+  'VariableSettings',
+);
+const variables = createRoute({
+  getParentRoute: () => settings,
+  path: '/variables',
+  validateSearch: (search: Record<string, unknown>): { for?: string } =>
+    inAddress(placeIn(text(search['for']))),
+  component: function VariablesRoute() {
+    return <Variables place={placeIn(variables.useSearch().for)} />;
+  },
+});
 
 const settingsParts = [
   websites,
+  variables,
   createRoute({
     getParentRoute: () => settings,
     path: '/',

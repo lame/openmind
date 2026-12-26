@@ -21,6 +21,7 @@ use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
 use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
+use openmind_app::variables;
 use openmind_contract::problem::ProblemCode;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
@@ -28,7 +29,6 @@ use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
-use openmind_ports::messages::MessageSender as _;
 use openmind_ports::repos::jobs::JobName;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
@@ -41,6 +41,7 @@ use crate::caller::{self, Brought, read};
 use crate::files;
 use crate::public;
 use crate::trial_restore::TrialRoom;
+use crate::variables::{InUse, Loaded};
 use crate::{routes, settings};
 
 /// After a failure that has no better time.
@@ -58,8 +59,7 @@ pub struct CompanyStore {
     state: State,
     /// Only there if the database has the shape this release expects. Settled once, on waking.
     store: std::result::Result<SqlStore<DurableDatabase>, migrations::MigrateFault>,
-    secrets: Option<Secrets>,
-    messages: settings::Mail,
+    in_use: InUse,
     files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
@@ -86,10 +86,9 @@ impl DurableObject for CompanyStore {
         let told = Cell::new(newest.and_then(std::result::Result::ok).unwrap_or(0));
         Self {
             told,
+            in_use: InUse::of(env.clone(), state.storage()),
             state,
             store,
-            secrets: settings::secrets(&env),
-            messages: settings::messages(&env),
             files: Rc::new(settings::files(&env)),
             outside_sign_in: settings::outside_sign_in(),
             programs: settings::programs(),
@@ -113,24 +112,33 @@ impl DurableObject for CompanyStore {
         if let Some(code) = request.path().strip_prefix(FOLDER) {
             return routes::follow(store, code, WorkerClock.now(), &request);
         }
-        if let Some(token) = request.path().strip_prefix(STOP_AT_ONCE) {
-            return self.stop_marketing(store, token);
+        self.in_use.opened_at(&request).await;
+        let with = match self.in_use.now(store).await {
+            Ok(with) => with,
+            Err(code) => return routes::problem(code),
+        };
+        let path = request.path();
+        if let Some(token) = path.strip_prefix(STOP_AT_ONCE) {
+            return self.stop_marketing(store, &with, token);
         }
-        match &self.secrets {
-            Some(secrets) => match request.path().strip_prefix(news::FOLDER) {
-                Some(name) => self.hear(store, secrets, (name, request)).await,
-                None => self.answer(store, secrets, request).await,
-            },
-            None => routes::problem(ProblemCode::NotSetUp),
+        match path.strip_prefix(news::FOLDER) {
+            Some(name) => self.hear(store, &with, (name, request)).await,
+            None => self.answer(store, &with, request).await,
         }
     }
 
     /// Never fails, because the platform gives up on an alarm that fails six times.
     async fn alarm(&self) -> Result<Response> {
-        let (Ok(store), Some(secrets)) = (&self.store, &self.secrets) else {
+        let Ok(store) = &self.store else {
             return self.wake_in(TRY_AGAIN).await;
         };
-        let ask = self.ask(&Caller::JOB, WorkerClock.now(), "", secrets);
+        let Ok(with) = self.in_use.now(store).await else {
+            return self.wake_in(TRY_AGAIN).await;
+        };
+        if self.in_use.has_to_wait() {
+            return self.wake_in(TRY_AGAIN).await;
+        }
+        let ask = with.ask(&Caller::JOB, WorkerClock.now(), "");
         let tools = Tools {
             store,
             copier: store,
@@ -144,7 +152,7 @@ impl DurableObject for CompanyStore {
             is_over.set(true);
             went
         };
-        let (backups, (jobs, effects)) = join(backups, self.work(store, secrets, &is_over)).await;
+        let (backups, (jobs, effects)) = join(backups, self.work(store, &with, &is_over)).await;
         self.tell(store);
         // Someone may have asked for something meanwhile.
         let jobs = jobs.and_then(|_| jobs::next(store, &JobName::ALL, WorkerClock.now()));
@@ -183,17 +191,15 @@ impl CompanyStore {
     async fn work(
         &self,
         store: &SqlStore<DurableDatabase>,
-        secrets: &Secrets,
+        with: &Rc<Loaded>,
         is_over: &Cell<bool>,
     ) -> (Went, Went) {
+        let mut with = Rc::clone(with);
         loop {
             let is_last = is_over.get();
             // Jobs first, because what they wish for can then go out at once.
-            let jobs = jobs::run_due(
-                store,
-                &self.ask(&Caller::JOB, WorkerClock.now(), "", secrets),
-            );
-            let effects = effects::run_due(self.outside(store, secrets)).await;
+            let jobs = jobs::run_due(store, &with.ask(&Caller::JOB, WorkerClock.now(), ""));
+            let effects = effects::run_due(self.outside(store, &with)).await;
             self.tell(store);
             if is_last {
                 return (jobs, effects);
@@ -202,6 +208,10 @@ impl CompanyStore {
                 worker::console_error!("while a backup runs: {fault}");
             }
             Delay::from(BETWEEN).await;
+            // A variable may have changed meanwhile.
+            if let Ok(newest) = self.in_use.now(store).await {
+                with = newest;
+            }
         }
     }
 
@@ -248,11 +258,13 @@ impl CompanyStore {
     }
 
     /// An email program asks to stop the emails it showed. The link says for whom.
-    fn stop_marketing(&self, store: &SqlStore<DurableDatabase>, token: &str) -> Result<Response> {
-        let Some(secrets) = &self.secrets else {
-            return routes::problem(ProblemCode::NotSetUp);
-        };
-        let ask = self.ask(&Caller::VISITOR, WorkerClock.now(), "", secrets);
+    fn stop_marketing(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        with: &Loaded,
+        token: &str,
+    ) -> Result<Response> {
+        let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
         let response = routes::stop_marketing(store, &ask, token);
         self.tell(store);
         response
@@ -262,14 +274,14 @@ impl CompanyStore {
     async fn hear(
         &self,
         store: &SqlStore<DurableDatabase>,
-        secrets: &Secrets,
+        with: &Loaded,
         news: (&str, Request),
     ) -> Result<Response> {
-        let ask = self.ask(&Caller::VISITOR, WorkerClock.now(), "", secrets);
+        let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
         let heard = routes::news(store, &self.accounts, &ask, news).await;
         // Anyone can send something here. Only what was signed gives us work.
         if heard.as_ref().is_ok_and(|heard| heard.status_code() < 300) {
-            self.wake_for_next(store, secrets).await?;
+            self.wake_for_next(store, with).await?;
         }
         heard
     }
@@ -278,31 +290,45 @@ impl CompanyStore {
     async fn wake_for_next(
         &self,
         store: &SqlStore<DurableDatabase>,
-        secrets: &Secrets,
+        with: &Loaded,
     ) -> Result<Response> {
-        let next = effects::due(self.outside(store, secrets));
+        let next = effects::due(self.outside(store, with));
         let own = jobs::next(store, &JobName::ALL, WorkerClock.now());
         self.wake_at(next.and_then(|next| Ok(own?.min(next)))).await
+    }
+
+    /// After a request that may have changed something.
+    async fn changed(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        with: &Loaded,
+        path: &str,
+    ) -> Result<()> {
+        if path.starts_with(variables::FOLDER) && path != variables::FOR_TEST {
+            self.in_use.changed();
+        }
+        self.tell(store);
+        self.wake_for_next(store, with).await.map(|_| ())
     }
 
     async fn answer(
         &self,
         store: &SqlStore<DurableDatabase>,
-        secrets: &Secrets,
+        with: &Loaded,
         request: Request,
     ) -> Result<Response> {
         let origin = request.url()?.origin().ascii_serialization();
         let now = WorkerClock.now();
         if request.path().starts_with("/oauth/") {
             // The program shows what it holds in the form. Nobody is signed in.
-            let ask = self.ask(&Caller::VISITOR, now, &origin, secrets);
+            let ask = with.ask(&Caller::VISITOR, now, &origin);
             return routes::oauth(store, &ask, request).await;
         }
-        let who = match who_asks(store, &request, (now, &origin), secrets)? {
+        let who = match who_asks(store, &request, (now, &origin), &with.secrets)? {
             Ok(who) => who,
             Err(code) => return public::refused(&request, routes::problem(code)?),
         };
-        let ask = self.ask(&who, now, &origin, secrets);
+        let ask = with.ask(&who, now, &origin);
         let readers = public::readers_of(&request)?;
         if request.method() == Method::Options {
             return public::may_call(readers, &ask);
@@ -311,6 +337,7 @@ impl CompanyStore {
             return self.listen(&ask, &request, &origin);
         }
         let changes = request.method() == Method::Post;
+        let path = request.path();
         let is_public = request.path().starts_with(crate::PUBLIC);
         let response = if request.path() == "/mcp" {
             routes::agent(store, &ask, request).await
@@ -325,8 +352,7 @@ impl CompanyStore {
             routes::act(store, services, &ask, request).await
         };
         if changes {
-            self.tell(store);
-            self.wake_for_next(store, secrets).await?;
+            self.changed(store, with, &path).await?;
         }
         let response = response?;
         // The public ones say for themselves that anyone may read them.
@@ -339,38 +365,17 @@ impl CompanyStore {
     fn outside<'a>(
         &'a self,
         store: &'a SqlStore<DurableDatabase>,
-        secrets: &'a Secrets,
+        with: &'a Loaded,
     ) -> Outside<'a> {
         Outside {
             store,
             clock: &WorkerClock,
-            secrets,
+            secrets: &with.secrets,
             ids: &IDS,
-            messages: &self.messages,
+            messages: &with.messages,
             files: &*self.files,
             accounts: &self.accounts,
             entropy: &WorkerEntropy,
-        }
-    }
-
-    fn ask<'a>(
-        &self,
-        who: &'a Caller,
-        now: Timestamp,
-        origin: &'a str,
-        secrets: &'a Secrets,
-    ) -> Ask<'a> {
-        Ask {
-            actor: &who.actor,
-            page: who.page.as_ref(),
-            session: who.session.as_ref(),
-            now,
-            origin,
-            ids: &IDS,
-            entropy: &WorkerEntropy,
-            secrets,
-            sends_marketing: self.messages.takes_marketing(),
-            outside: None,
         }
     }
 

@@ -57,4 +57,5 @@ pub mod tax;
 pub mod telling;
 pub mod time_card;
 pub mod totp;
+pub mod variable;
 pub mod zone;

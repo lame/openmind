@@ -136,6 +136,24 @@
   margin: 0;
 }
 
+.entry {
+  display: grid;
+  gap: 0.75rem 1.5rem;
+  padding: var(--gap) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.entry p {
+  margin: 0.25rem 0 0;
+}
+
+@media (width >= 40rem) {
+  .entry {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+
 .note {
   color: var(--quiet);
 }
@@ -166,4 +184,36 @@
 
 .dialog h2 {
   margin-top: 0;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  color: var(--quiet);
+  font-size: 0.85rem;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.good {
+  composes: badge;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.bad {
+  composes: badge;
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.code {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
 }

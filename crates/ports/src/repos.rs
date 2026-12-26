@@ -26,6 +26,7 @@ use openmind_core::sign_in::Proof;
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
 use openmind_core::time_card::WeekState;
+use openmind_core::variable::Variable;
 use openmind_core::zone::Zone;
 use serde::Serialize;
 
@@ -82,6 +83,7 @@ pub mod standing;
 pub mod tags;
 pub mod team;
 pub mod time_cards;
+pub mod variables;
 
 use agents::AgentRepo;
 use appointments::AppointmentRepo;
@@ -131,6 +133,7 @@ use standing::StandingRepo;
 use tags::TagRepo;
 use team::TeamRepo;
 use time_cards::TimeCardRepo;
+use variables::VariableRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -208,6 +211,7 @@ pub trait Repos {
     fn tags(&self) -> &dyn TagRepo;
     fn team(&self) -> &dyn TeamRepo;
     fn uploads(&self) -> &dyn UploadRepo;
+    fn variables(&self) -> &dyn VariableRepo;
 
     /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is.
     fn aside(&self, work: Work<'_, ()>) -> Result<(), DbFault>;
@@ -287,6 +291,14 @@ pub enum DomainEvent {
     SignInProviderRemoved {
         provider: Provider,
     },
+    /// Set or removed. The value itself stands nowhere here.
+    VariableChanged {
+        variable: Variable,
+        /// Such as `test/pr-12`.
+        place: String,
+    },
+    /// Made or taken away.
+    TestKeyChanged,
     CardAccountMoved {
         merchant: Id<Merchant>,
         to: AccountState,
@@ -685,7 +697,8 @@ impl DomainEvent {
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
-            | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved)
+            | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved
+            | VariableChanged | TestKeyChanged)
     }
 }
 

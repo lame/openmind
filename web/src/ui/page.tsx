@@ -106,6 +106,16 @@ export function Item({ children, actions }: { children: ReactNode; actions?: Rea
   );
 }
 
+/** One of a list with much to say. What can be done stands beside it where there is room, or under it. */
+export function Entry({ children, actions }: { children: ReactNode; actions: ReactNode }) {
+  return (
+    <li className={style['entry']}>
+      <div>{children}</div>
+      <Row>{actions}</Row>
+    </li>
+  );
+}
+
 /** What someone wrote, with its lines and paragraphs. */
 export function Prose({ children }: { children: string }) {
   return <p className={style['prose']}>{children}</p>;
@@ -166,4 +176,14 @@ export function Dialog({
       {children}
     </dialog>
   );
+}
+
+/** One or two words on how something stands. */
+export function Badge({ look, children }: { look?: 'good' | 'bad'; children: ReactNode }) {
+  return <span className={style[look ?? 'badge']}>{children}</span>;
+}
+
+/** What is typed or copied letter by letter. */
+export function Code({ children }: { children: string }) {
+  return <code className={style['code']}>{children}</code>;
 }
