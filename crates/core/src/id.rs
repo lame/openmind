@@ -60,7 +60,6 @@ kinds! {
     Location = "loc",
     Room = "roo",
     Service = "svc",
-    Tag = "tag",
 }
 
 /// Letters and digits without i, l, o and u, in the order of their ASCII codes. So ids sort by the
