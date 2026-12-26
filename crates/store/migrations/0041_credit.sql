@@ -15,7 +15,7 @@ CREATE TABLE gift_cards (
   closed_at INTEGER
 ) STRICT;
 CREATE INDEX gift_cards_line ON gift_cards (order_line_id);
-CREATE INDEX gift_cards_last_day ON gift_cards (last_day) WHERE state = 'active';
+CREATE INDEX gift_cards_last_day ON gift_cards (merchant_id, last_day) WHERE state = 'active';
 
 -- What a merchant owes a client, to spend there. Append-only; the credit is the sum.
 CREATE TABLE credit_moves (

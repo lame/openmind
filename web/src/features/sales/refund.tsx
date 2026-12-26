@@ -4,6 +4,7 @@ import { momentText } from '../../domain/days.ts';
 import { amountOf, amountText, moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import type { Messages } from '../../i18n/messages.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
 import { Select } from '../../ui/field.tsx';
@@ -100,11 +101,21 @@ function PaidBack({ order }: { order: Order }) {
 }
 
 const WAYS_BACK = ['original', 'cash', 'credit'] as const;
+type Way = (typeof WAYS_BACK)[number];
+const wayOf = (text: string): Way => WAYS_BACK.find((way) => way === text) ?? 'original';
+
+/** What staff have to do. Whoever hands over money that became credit as well has paid twice. */
+function hintOf(goesAs: Payment['with'], texts: Messages['salesPage']): string {
+  if (goesAs === 'card') {
+    return texts.cardTakesDays;
+  }
+  return goesAs === 'credit' ? texts.becomesCredit : texts.byHand;
+}
 
 const readRefund = (typed: Typed, currency: string) => ({
   amount: amountOf(typed.text('amount'), currency) ?? 0,
   payment_id: typed.text('payment_id'),
-  back_to: WAYS_BACK.find((way) => way === typed.text('back_to')) ?? ('original' as const),
+  back_to: wayOf(typed.text('back_to')),
   after: typed.text('after') === 'ends' ? ('ends' as const) : ('keeps' as const),
   reason: typed.text('reason'),
 });
@@ -125,9 +136,16 @@ function PayBack({
   const language = useLanguage();
   const { order_id, currency } = order;
   const [picked, setPicked] = useState(first);
+  const [way, setWay] = useState<Way>('original');
+  const goesAs = way === 'original' ? picked.with : way;
   // No more than this thing cost, and no more than came with that payment.
   const most = Math.min(part.left, leftOf(picked));
   const money = (amount: number) => moneyText(amount, currency, language);
+  const { creditPage } = messages;
+  const whole =
+    part.left > most
+      ? `${creditPage.whole} ${creditPage.wholeMore(money(part.left - most))}`
+      : creditPage.whole;
   return (
     <OpenForm label={texts.backOf(part.name)}>
       {(close, cancel) => (
@@ -165,14 +183,17 @@ function PayBack({
             key={picked.payment_id}
             name="amount"
             label={texts.amount(currency)}
-            hint={part.isWhole ? messages.creditPage.whole : texts.most(money(most))}
+            hint={part.isWhole ? whole : texts.most(money(most))}
             value={amountText(most, currency)}
           />
           <SelectField
             name="back_to"
             label={texts.backTo}
-            hint={picked.with === 'card' ? texts.cardTakesDays : texts.byHand}
-            value="original"
+            hint={hintOf(goesAs, texts)}
+            value={way}
+            onPick={(one) => {
+              setWay(wayOf(one));
+            }}
             choices={WAYS_BACK.filter((way) => way !== 'credit' || order.buyer_id != null).map(
               (way) => [way, texts.ways[way]],
             )}

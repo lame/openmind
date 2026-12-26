@@ -259,13 +259,14 @@ We run the billing calendar ourselves and use the payment provider only to charg
 ### Credit and gift cards
 
 - **Credit is money that a merchant owes a client, for them to spend there.** It comes from a refund, from a gift card, or from staff who give some. Each change is a row, and their sum never goes below zero. Another owner in the franchise does not take it, because the money is not with them.
-- **Credit pays for anything but a membership,** also a part of it. At the desk it is one more way to pay. On the web, the client says so before they buy. A membership needs a card for its next periods anyway.
+- **Credit pays for anything at the desk,** also for a part of it. On the web, the client says so before they buy, and it pays for anything but a membership, which needs a card for its next periods anyway.
+- A card is never asked for only a few cents next to credit, because Stripe takes no such payment. Credit pays a little less then.
 - **On the web, credit that is not enough is taken when the card has paid the rest.** So nobody loses credit to a payment that never comes. If the credit was spent meanwhile, the card money goes back.
 - Staff who may pay money back may give credit and take it back, with a reason and a strong sign-in. What is given for nothing is a cost.
 - **A gift card is worth what it costs, and becomes credit once, as a whole.** Its buyer chooses the amount from those on offer. So there is one balance to look after for each client, and no cents left on cards.
-- **Its code has 16 letters and digits, and whoever has it can use it.** The buyer and the desk that sold it can see the code again. It is stored sealed, with a hash to find it. Trying codes has the same limit as signing in.
+- **Its code has 16 letters and digits, and whoever has it can use it.** The buyer can see the code again, and so can the desk if it was sold there. Of one bought on the web, staff never see it. It is stored sealed, with a hash to find it. Trying codes has the same limit as signing in.
 - **A gift card that nobody used can be paid back, as a whole.** From that moment its code does nothing. If two payments paid it, each gives back its part. If the money does not arrive, the card is good again.
-- After its last day it cannot be used. What was paid for it is then breakage. Some places have laws about how long a gift card must last, so how long is the merchant's choice.
+- After its last day, by the clock of the merchant, it cannot be used or paid back. What was paid for it is then breakage. Some places have laws about how long a gift card must last, so how long is the merchant's choice.
 
 ### Money and the books
 

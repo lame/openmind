@@ -80,6 +80,7 @@ export const sales = both(
     ways: { original: 'The way it was paid', cash: 'In cash', credit: 'As credit to spend here' },
     cardTakesDays: 'What was paid by card here goes back to that card, which can take days.',
     byHand: 'Give them the money yourself. This only notes it.',
+    becomesCredit: 'It becomes their credit at once. Do not give them any money.',
     after: 'What becomes of what they bought',
     afterHint: 'If it ends, cancel the coming bookings that use it first.',
     afters: { keeps: 'They keep it, and paid less for it', ends: 'It ends' },
@@ -179,6 +180,7 @@ export const sales = both(
     cardTakesDays:
       'Lo que se pagó aquí con tarjeta vuelve a esa tarjeta, y puede tardar unos días.',
     byHand: 'Entrega tú el dinero. Aquí solo queda anotado.',
+    becomesCredit: 'Se convierte en su crédito enseguida. No le entregues dinero.',
     after: 'Qué pasa con lo que compró',
     afterHint: 'Si termina, cancela antes las próximas reservas que lo usan.',
     afters: { keeps: 'Lo conserva, y pagó menos por ello', ends: 'Termina' },

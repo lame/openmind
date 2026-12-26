@@ -384,6 +384,6 @@ impl Command for PayMyBill {
                 )?;
             }
         }
-        shown(&order.id, repos)
+        shown(&order.id, repos, ask.now)
     }
 }

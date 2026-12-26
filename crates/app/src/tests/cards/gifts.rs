@@ -49,6 +49,9 @@ fn a_client_buys_one_and_someone_else_uses_it() {
     let order = bought(&shop);
     assert_eq!(shop.holds("gift_card_liability"), -5_000);
     let office = &shop.till.office;
+    // The desk did not sell it, so it does not need the code.
+    let hidden = code(office.code_of(ANA, &card(&order)));
+    assert_eq!(hidden, Some(ProblemCode::NotFound));
     let gift = office.shows_code(BO, &card(&order));
     assert!(shop.till.act(CY, &gift).is_ok());
     assert_eq!(office.credit_left(CY), 5_000);

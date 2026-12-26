@@ -2249,7 +2249,7 @@ export interface paths {
         };
         /**
          * The code of a gift card
-         * @description The code of a gift card, for whoever bought it and for the desk that sold it. Whoever has the code can use the card.
+         * @description The code of a gift card, for whoever bought it, and for the desk if it was sold there. Whoever has the code can use the card.
          */
         readonly get: operations["get_gift_card_code"];
         readonly put?: never;
@@ -2271,7 +2271,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Use a gift card
-         * @description Turns a gift card into credit of the person who asks. It happens once, with the whole amount. The credit pays for anything the same merchant sells but the periods of a membership.
+         * @description Turns a gift card into credit of the person who asks. It happens once, with the whole amount. The credit pays for what the same merchant sells. On the web, it does not pay for memberships.
          */
         readonly post: operations["use_gift_card"];
         readonly delete?: never;
@@ -8805,6 +8805,8 @@ export interface components {
             readonly client_level_ids: readonly string[];
         };
         readonly OrderInfo: {
+            /** @description Sold by staff, and not bought on the web or billed by itself. */
+            readonly at_desk: boolean;
             readonly buyer_id?: string | null;
             readonly buyer_name?: string | null;
             readonly created_at: string;

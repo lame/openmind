@@ -247,7 +247,7 @@ impl Command for StartSale {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderInfo, Stop> {
         let (seller, _) = till_of(&self.studio_id, repos)?;
         let order = work_out(self, seller, SoldThrough::Desk, repos, ask)?;
-        info(order, repos)
+        info(order, repos, ask.now)
     }
 }
 
@@ -509,7 +509,7 @@ impl Command for PaySale {
         let books = KeepsBooks::from(&live);
         complete(&mut order, &lines, &books, repos, ask)?;
         take_money(self, &order, &books, repos, ask)?;
-        info(order, repos)
+        info(order, repos, ask.now)
     }
 }
 

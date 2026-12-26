@@ -1,5 +1,6 @@
 //! What was sold, for the desk, for the books and for the client.
 
+use jiff::Timestamp;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::{
     GetOrder, ListClientOrders, ListMyOrders, ListSales, OrderInfo, OrderLineInfo, Orders,
@@ -10,7 +11,7 @@ use openmind_core::id::{Id, Studio};
 use openmind_core::order::Fulfilment;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::orders::{GivenBack, OrderRow, PaymentRow, SoldLine};
+use openmind_ports::repos::orders::{GivenBack, OrderRow, PaymentRow, SoldLine, SoldThrough};
 
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
@@ -37,9 +38,9 @@ pub fn sees_some_sales() -> Need {
     ])
 }
 
-fn line(sold: SoldLine, repos: &dyn Repos) -> Result<OrderLineInfo, DbFault> {
+fn line(sold: SoldLine, repos: &dyn Repos, now: Timestamp) -> Result<OrderLineInfo, Stop> {
     let gift_card = if sold.line.gives == Fulfilment::GiftCard {
-        gift_cards::info(&sold.line.id, repos)?
+        gift_cards::info(&sold.line.id, repos, now)?
     } else {
         None
     };
@@ -81,9 +82,9 @@ fn refund(row: GivenBack) -> RefundInfo {
     }
 }
 
-pub fn info(order: OrderRow, repos: &dyn Repos) -> Result<OrderInfo, Stop> {
+pub fn info(order: OrderRow, repos: &dyn Repos, now: Timestamp) -> Result<OrderInfo, Stop> {
     let lines = repos.orders().lines(&order.id)?.into_iter();
-    let lines = lines.map(|one| line(one, repos));
+    let lines = lines.map(|one| line(one, repos, now));
     let payments = repos.orders().payments(&order.id)?;
     let refunds = repos.orders().refunds(&order.id)?;
     let buyer = match &order.buyer {
@@ -98,6 +99,7 @@ pub fn info(order: OrderRow, repos: &dyn Repos) -> Result<OrderInfo, Stop> {
     let studio = studios.find(|one| one.id == order.studio);
     let studio = studio.ok_or(ProblemCode::NotFound)?;
     Ok(OrderInfo {
+        at_desk: order.through == SoldThrough::Desk,
         time_zone: studio.time_zone.name().to_owned(),
         tip_refunded: repos.orders().tip_refunded(&order.id)?,
         order_id: order.id,
@@ -120,8 +122,8 @@ pub fn info(order: OrderRow, repos: &dyn Repos) -> Result<OrderInfo, Stop> {
     })
 }
 
-pub fn all(rows: Vec<OrderRow>, repos: &dyn Repos) -> Result<Orders, Stop> {
-    let items = rows.into_iter().map(|order| info(order, repos));
+pub fn all(rows: Vec<OrderRow>, repos: &dyn Repos, now: Timestamp) -> Result<Orders, Stop> {
+    let items = rows.into_iter().map(|order| info(order, repos, now));
     Ok(Orders {
         items: items.collect::<Result<_, _>>()?,
     })
@@ -149,11 +151,11 @@ impl Query for ListSales {
         sees_sales(&self.studio_id)
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Orders, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Orders, Stop> {
         let rows = repos
             .orders()
             .of_studio(&self.studio_id, self.below, MOST)?;
-        all(rows, repos)
+        all(rows, repos, ask.now)
     }
 }
 
@@ -182,7 +184,7 @@ impl Query for GetOrder {
         let order = repos.orders().get(&self.order_id)?;
         let order = order.ok_or(ProblemCode::NotFound)?;
         require(ask.actor, &sees_sales(&order.studio))?;
-        info(order, repos)
+        info(order, repos, ask.now)
     }
 }
 
@@ -213,7 +215,7 @@ impl Query for ListClientOrders {
         let studios = studios.filter(|id| require(ask.actor, &sees_sales(id)).is_ok());
         let studios: Vec<_> = studios.collect();
         let rows = repos.orders().of_person(&self.person_id, &studios, MOST)?;
-        all(rows, repos)
+        all(rows, repos, ask.now)
     }
 }
 
@@ -240,7 +242,7 @@ impl Query for ListMyOrders {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Orders, Stop> {
         let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
         let rows = repos.orders().bought_by(&person, MOST)?;
-        all(rows, repos)
+        all(rows, repos, ask.now)
     }
 }
 

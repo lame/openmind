@@ -28,7 +28,7 @@ export function CreditOf({ person, isHere }: { person: string; isHere: boolean }
             {(studio, asked) => <UseCard studio={studio} person={person} {...asked} />}
           </AtStudio>
         )}
-        {can(me, 'money.refund') && (
+        {isHere && can(me, 'money.refund') && (
           <AtStudio label={texts.change} may="money.refund">
             {(studio, asked) => <Change studio={studio} person={person} {...asked} />}
           </AtStudio>

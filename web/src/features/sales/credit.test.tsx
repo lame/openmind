@@ -39,6 +39,7 @@ const line = {
 };
 const paid = {
   order_id: 'ord_1',
+  at_desk: true,
   number: 7,
   studio_id: 'stu_1',
   time_zone: 'America/New_York',
@@ -126,7 +127,10 @@ it('pays a gift card back as a whole, as credit if they like', async () => {
   await press('Pay back: Gift card');
   await type('How much, in USD', '20');
   await type('Why', 'Two of them');
+  expect(screen.getByText(/Give them the money yourself/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('How it goes back'), { target: { value: 'credit' } });
+  expect(screen.getByText(/Do not give them any money/)).toBeTruthy();
+  expect(screen.queryByText(/Give them the money yourself/)).toBeNull();
   await press('Pay back');
   expect(await screen.findByText('This does not fit here.')).toBeTruthy();
   await type('How much, in USD', '50');
@@ -143,5 +147,22 @@ it('does not pay a used gift card back, and shows no code to who only sees sales
   const viewer = { ...ana, permissions: [{ permission: 'money.view' }] };
   open('/sales/ord_1', { ...desk, '/api/v1/me': viewer });
   expect(await screen.findByRole('heading', { name: 'How it was paid' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Show the code' })).toBeNull();
+});
+
+it('says that what was paid with credit is credit again, and what is still to pay back', async () => {
+  const payments = [
+    { payment_id: 'pay_1', with: 'credit', amount: 2_000, refunded: 0 },
+    { payment_id: 'pay_2', with: 'cash', amount: 3_000, refunded: 0 },
+  ];
+  open('/sales/ord_1', { ...desk, '/api/v1/desk/sale': { ...paid, payments } });
+  await press('Pay back: Gift card');
+  expect(await screen.findByText(/Do not give them any money/)).toBeTruthy();
+  expect(screen.getByText(/Another payment paid \$30.00 of it/)).toBeTruthy();
+});
+
+it('keeps the code of what was bought on the web for its buyer', async () => {
+  open('/sales/ord_1', { ...desk, '/api/v1/desk/sale': { ...paid, at_desk: false } });
+  expect(await screen.findByRole('button', { name: 'Pay back: Gift card' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Show the code' })).toBeNull();
 });

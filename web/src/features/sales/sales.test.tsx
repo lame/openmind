@@ -62,6 +62,7 @@ const line: Schemas['OrderLineInfo'] = {
 };
 const started: Schemas['OrderInfo'] = {
   order_id: 'ord_1',
+  at_desk: true,
   number: 7,
   studio_id: 'stu_1',
   time_zone: 'America/New_York',

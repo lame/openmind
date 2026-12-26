@@ -49,6 +49,8 @@ export const credit = both(
     most: (currency: string) => `up to, in ${currency}`,
     rangeHint: 'Leave both empty if only the amounts above can be chosen.',
     whole: 'It goes back as a whole, and then the code no longer works.',
+    wholeMore: (price: string) =>
+      `Another payment paid ${price} of it. Pay that back after this one, or it is lost to them.`,
   },
   {
     title: 'Crédito',
@@ -97,5 +99,7 @@ export const credit = both(
     most: (currency) => `hasta, en ${currency}`,
     rangeHint: 'Deja las dos vacías si solo se pueden elegir las cantidades de arriba.',
     whole: 'Se devuelve completa, y después el código ya no funciona.',
+    wholeMore: (price) =>
+      `Con otro pago se pagaron ${price}. Devuélvelos después de este, o esa persona los pierde.`,
   },
 );

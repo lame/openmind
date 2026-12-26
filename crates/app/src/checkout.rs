@@ -8,6 +8,7 @@ pub mod news;
 pub mod settle;
 pub mod unused;
 
+use jiff::Timestamp;
 use openmind_contract::checkout::{
     CardForm, CardPayment, CheckCheckout, Checkout, GetCardForm, LeaveCheckout, StartCheckout,
 };
@@ -50,7 +51,7 @@ fn mine(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, St
     Ok(order.ok_or(ProblemCode::NotFound)?)
 }
 
-pub fn shown(id: &Id<Order>, repos: &dyn Repos) -> Result<Checkout, Stop> {
+pub fn shown(id: &Id<Order>, repos: &dyn Repos, now: Timestamp) -> Result<Checkout, Stop> {
     let order = repos.orders().get(id)?.ok_or(ProblemCode::NotFound)?;
     let payment = repos.card_payments().last_of(id)?;
     let money_back = match &payment {
@@ -61,7 +62,7 @@ pub fn shown(id: &Id<Order>, repos: &dyn Repos) -> Result<Checkout, Stop> {
         Some(_) | None => None,
     };
     Ok(Checkout {
-        order: info(order, repos)?,
+        order: info(order, repos, now)?,
         payment: payment.map(|row| CardPayment {
             payment_id: row.id,
             state: row.state,
@@ -206,7 +207,7 @@ impl Command for StartCheckout {
             moves(&mut order, OrderEvent::PaymentStarted, repos)?;
             begin((&order, credit), 1, None, repos, ask)?;
         }
-        shown(&order.id, repos)
+        shown(&order.id, repos, ask.now)
     }
 }
 
@@ -290,7 +291,7 @@ impl Query for GetCardForm {
             client_secret: now.secret,
             declined: now.declined,
             keeps_card: now.keeps_card,
-            order: info(order, repos)?,
+            order: info(order, repos, ask.now)?,
         })
     }
 }
@@ -354,7 +355,7 @@ impl Command for CheckCheckout {
         if let (Some(payment), Some(Said::Payment(seen))) = (payment, ask.outside) {
             settle::hear(payment, seen, repos, ask)?;
         }
-        shown(&order.id, repos)
+        shown(&order.id, repos, ask.now)
     }
 }
 
@@ -393,6 +394,6 @@ impl Command for LeaveCheckout {
                 look_once(&payment, repos, ask)?;
             }
         }
-        shown(&order.id, repos)
+        shown(&order.id, repos, ask.now)
     }
 }

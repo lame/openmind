@@ -22,9 +22,15 @@ pub enum GiftCardState {
     Expired,
 }
 
-/// Whether it can be used today. The last day still counts.
-pub fn is_good(state: GiftCardState, last_day: Option<Date>, today: Date) -> bool {
-    state == GiftCardState::Active && last_day.is_none_or(|last| today <= last)
+/// How it stands today. The last day still counts. One that nobody used in time is over at once,
+/// also before the books say so.
+pub fn state_on(state: GiftCardState, last_day: Option<Date>, today: Date) -> GiftCardState {
+    let is_late = last_day.is_some_and(|last| last < today);
+    if state == GiftCardState::Active && is_late {
+        GiftCardState::Expired
+    } else {
+        state
+    }
 }
 
 const LETTERS: usize = 16;
@@ -122,11 +128,12 @@ mod tests {
 
     #[test]
     fn a_card_is_good_through_its_last_day() {
+        use GiftCardState::{Active, Expired, Used};
         let last = Some(date(2027, 1, 31));
-        let good = |state, today| is_good(state, last, today);
-        assert!(good(GiftCardState::Active, date(2027, 1, 31)));
-        assert!(!good(GiftCardState::Active, date(2027, 2, 1)));
-        assert!(!good(GiftCardState::Used, date(2027, 1, 1)));
-        assert!(is_good(GiftCardState::Active, None, date(2099, 1, 1)));
+        let on = |state, today| state_on(state, last, today);
+        assert_eq!(on(Active, date(2027, 1, 31)), Active);
+        assert_eq!(on(Active, date(2027, 2, 1)), Expired);
+        assert_eq!(on(Used, date(2027, 2, 1)), Used);
+        assert_eq!(state_on(Active, None, date(2099, 1, 1)), Active);
     }
 }

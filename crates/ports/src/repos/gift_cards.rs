@@ -7,6 +7,7 @@ use openmind_core::id::{GiftCard, Id, Merchant, OrderLine, Person, Studio};
 use openmind_core::money::Cents;
 
 use crate::database::DbFault;
+use crate::repos::orders::SoldThrough;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GiftCardRow {
@@ -26,6 +27,7 @@ pub struct GiftCardRow {
 pub struct GiftCardSale {
     pub buyer: Option<Id<Person>>,
     pub studio: Id<Studio>,
+    pub through: SoldThrough,
 }
 
 pub trait GiftCardRepo {
@@ -42,6 +44,11 @@ pub trait GiftCardRepo {
         by: Option<&Id<Person>>,
         at: Timestamp,
     ) -> Result<(), DbFault>;
-    /// Those still active whose last day is before this one.
-    fn over(&self, today: Date, most: u32) -> Result<Vec<GiftCardRow>, DbFault>;
+    /// Those of a merchant that are still active, and whose last day is before this one.
+    fn over(
+        &self,
+        merchant: &Id<Merchant>,
+        today: Date,
+        most: u32,
+    ) -> Result<Vec<GiftCardRow>, DbFault>;
 }

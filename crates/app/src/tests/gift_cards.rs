@@ -222,15 +222,84 @@ fn a_card_that_nobody_used_in_time_is_income() {
     let last = card(&order, 0).last_day.unwrap();
     desk.comes_to(&format!("{last}T20:00:00Z"));
     assert_eq!(desk.state(&order), GiftCardState::Active);
-    let day_after = last.tomorrow().unwrap();
-    desk.comes_to(&format!("{day_after}T20:00:00Z"));
-    // The books wait until the day is over everywhere, but nobody can use it any more.
-    let late = desk.office.act(CY, &gift);
-    assert_eq!(code(late), Some(ProblemCode::GiftCardOver));
-    let after = day_after.tomorrow().unwrap();
-    desk.comes_to(&format!("{after}T20:00:00Z"));
+    // It is over before the books say so.
+    let late = format!("{}T20:00:00Z", last.tomorrow().unwrap());
+    desk.office.now = late.parse().unwrap();
     assert_eq!(desk.state(&order), GiftCardState::Expired);
-    let holds = |account: &str| desk.holds(account);
-    let books = (holds("gift_card_liability"), holds("breakage_income"));
-    assert_eq!(books, (0, -5_000));
+    let refused = [
+        desk.office.act(CY, &gift),
+        desk.office.act(ANA, &back(&order, 0, 5_000)),
+    ];
+    assert_eq!(refused.map(code), [Some(ProblemCode::GiftCardOver); 2]);
+    assert_eq!(desk.holds("breakage_income"), 0);
+    desk.comes_to(&late);
+    let books = ["gift_card_liability", "breakage_income"];
+    assert_eq!(books.map(|account| desk.holds(account)), [0, -5_000]);
+}
+
+#[test]
+fn the_last_day_ends_by_the_clock_of_the_merchant() {
+    let mut desk = Desk::open(Lasts::Days(NonZeroU16::new(30).unwrap()));
+    let west = "UPDATE merchants SET time_zone = 'America/Los_Angeles';";
+    desk.office.studio.script(west);
+    let order = desk.sells(Some(BO), (1, 5_000));
+    let last = card(&order, 0).last_day.unwrap();
+    // It is half past nine in the evening there, and the next day in New York.
+    desk.comes_to(&format!("{}T05:30:00Z", last.tomorrow().unwrap()));
+    assert_eq!(desk.state(&order), GiftCardState::Active);
+    let gift = desk.office.shows_code(BO, &card(&order, 0));
+    assert!(desk.office.act(CY, &gift).is_ok());
+}
+
+/// Another owner in the same franchise, with a studio of their own.
+const OTHER_OWNER: &str = "INSERT INTO merchants VALUES ('mer_00000000020000000000000000', 'Bay',
+       'USD', 'America/New_York', 'none', 'live', 1, 1);
+     INSERT INTO studios VALUES ('stu_00000000020000000000000000', 'both',
+       'mer_00000000020000000000000000', 'y', 'Y', 'America/New_York', 'en', '{}', 'open', 0, 1);";
+
+#[test]
+fn another_owner_takes_neither_the_card_nor_the_credit() {
+    let desk = Desk::open(Lasts::Forever);
+    desk.office.studio.script(OTHER_OWNER);
+    let order = desk.sells(Some(BO), (1, 5_000));
+    let gift = desk.office.shows_code(BO, &card(&order, 0));
+    let there = UseGiftCardForClient {
+        studio_id: id(2),
+        person_id: id(CY),
+        code: gift.code.clone(),
+    };
+    let refused = desk.office.act(ANA, &there);
+    assert_eq!(code(refused), Some(ProblemCode::UnknownGiftCard));
+    assert!(desk.brings(CY, gift).is_ok());
+    let mat = desk.office.sells(&CreateProduct {
+        merchant_id: Some(id(2)),
+        terms: ProductTerms::Retail,
+        coverage: Vec::new(),
+        ..on_sale(3_000)
+    });
+    let sale = StartSale {
+        studio_id: id(2),
+        buyer_id: Some(id(CY)),
+        lines: vec![SaleLine {
+            product_id: mat,
+            quantity: 1,
+            for_person_id: None,
+            amount: None,
+        }],
+        discount: None,
+        tip: Cents::ZERO,
+    };
+    let order: OrderInfo = read(desk.office.act(ANA, &sale));
+    let paid = PaySale {
+        order_id: order.order_id,
+        payments: vec![DeskPayment {
+            with: DeskTender::Credit,
+            amount: cents(3_000),
+        }],
+    };
+    let refused = desk.office.act(ANA, &paid);
+    assert_eq!(wrong(refused)[0].0, "payments.amount");
+    let credit = desk.office.credit(CY);
+    assert_eq!(credit.len(), 1);
+    assert!(!credit[0].studio_ids.contains(&id(2)));
 }

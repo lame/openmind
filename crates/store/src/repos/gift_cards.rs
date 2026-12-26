@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::gift_card::GiftCardState;
-use openmind_core::id::{GiftCard, Id, OrderLine, Person};
+use openmind_core::id::{GiftCard, Id, Merchant, OrderLine, Person};
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::gift_cards::{GiftCardRepo, GiftCardRow, GiftCardSale};
 
@@ -72,7 +72,7 @@ impl<S: Sql> GiftCardRepo for SqlRepos<'_, S> {
 
     fn sale_of(&self, id: &Id<GiftCard>) -> Result<Option<GiftCardSale>, DbFault> {
         let found = self.0.rows(
-            "SELECT o.buyer_id, o.studio_id FROM gift_cards AS g
+            "SELECT o.buyer_id, o.studio_id, o.channel FROM gift_cards AS g
              JOIN order_lines AS l USING (order_line_id) JOIN orders AS o USING (order_id)
              WHERE g.gift_card_id = ?",
             &[id.as_str().into()],
@@ -80,6 +80,7 @@ impl<S: Sql> GiftCardRepo for SqlRepos<'_, S> {
                 Ok(GiftCardSale {
                     buyer: maybe_parsed(row, "buyer_id")?,
                     studio: parsed(row, "studio_id")?,
+                    through: chosen(row, "channel")?,
                 })
             },
         )?;
@@ -107,10 +108,22 @@ impl<S: Sql> GiftCardRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn over(&self, today: Date, most: u32) -> Result<Vec<GiftCardRow>, DbFault> {
-        let sql = cards!("WHERE state = 'active' AND last_day < ? ORDER BY last_day LIMIT ?");
+    fn over(
+        &self,
+        merchant: &Id<Merchant>,
+        today: Date,
+        most: u32,
+    ) -> Result<Vec<GiftCardRow>, DbFault> {
+        let sql = cards!(
+            "WHERE state = 'active' AND merchant_id = ? AND last_day < ?
+             ORDER BY last_day LIMIT ?"
+        );
         let today = today.to_string();
-        let given = [today.as_str().into(), i64::from(most).into()];
+        let given = [
+            merchant.as_str().into(),
+            today.as_str().into(),
+            i64::from(most).into(),
+        ];
         self.0.rows(sql, &given, card)
     }
 }

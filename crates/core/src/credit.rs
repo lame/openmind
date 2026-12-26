@@ -17,10 +17,20 @@ pub enum CreditReason {
     Import,
 }
 
-/// What credit pays of a total, and what is left to pay in another way.
+/// A card is asked for at least this much next to credit, in the smallest unit of the currency.
+/// Stripe takes no smaller payments, and where its line lies depends on the currency. For most this
+/// is above it.
+const LEAST_BY_CARD: i64 = 100;
+
+/// What credit pays of a total, and what is left for the card. If only a few cents would be left,
+/// credit pays a little less, because no card could pay them.
 pub fn split_total(total: Cents, credit: Cents) -> Result<(Cents, Cents), AmountError> {
-    let used = total.min(credit).max(Cents::ZERO);
-    Ok((used, total.minus(used)?))
+    if credit >= total {
+        return Ok((total, Cents::ZERO));
+    }
+    let rest = total.minus(credit.max(Cents::ZERO))?;
+    let rest = rest.max(Cents::new(LEAST_BY_CARD)?).min(total);
+    Ok((total.minus(rest)?, rest))
 }
 
 /// The part of a card payment that is for goods. Credit pays the goods first, and then tax and tips.
@@ -47,6 +57,15 @@ mod tests {
         assert_eq!(split(1_000, 5_000), (1_000, 0));
         assert_eq!(split(1_000, 0), (0, 1_000));
         assert_eq!(split(0, 500), (0, 0));
+        assert_eq!(split(0, 0), (0, 0));
+    }
+
+    #[test]
+    fn a_card_is_never_asked_for_a_few_cents() {
+        let split = |total, credit| split_total(cents(total), cents(credit)).unwrap();
+        assert_eq!(split(5_000, 4_980), (cents(4_900), cents(100)));
+        assert_eq!(split(5_000, 4_900), (cents(4_900), cents(100)));
+        assert_eq!(split(80, 79), (cents(0), cents(80)));
     }
 
     #[test]

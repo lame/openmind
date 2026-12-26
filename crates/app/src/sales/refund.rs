@@ -363,7 +363,7 @@ impl Command for RefundOrder {
         repos.events().add(&back, ask.actor, ask.now)?;
         Ok(Refunded {
             refund_id: row.id,
-            order: info(order, repos)?,
+            order: info(order, repos, ask.now)?,
         })
     }
 }

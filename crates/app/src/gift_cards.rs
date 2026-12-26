@@ -1,5 +1,6 @@
 //! Gift cards: making one when it is paid, showing its code, and turning it into credit.
 
+use jiff::Timestamp;
 use openmind_contract::gift_cards::{
     GetGiftCardCode, GiftCardCode, GiftCardInfo, GiftCardUsed, UseGiftCard, UseGiftCardForClient,
 };
@@ -8,7 +9,7 @@ use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
 use openmind_core::books::{RefundParts, SoldAs, SourceKind, breakage, gift_card_used};
 use openmind_core::credit::CreditReason;
-use openmind_core::gift_card::{GiftCardState, GiftCode, is_good};
+use openmind_core::gift_card::{GiftCardState, GiftCode, state_on};
 use openmind_core::id::{Id, OrderLine, Person, Studio};
 use openmind_core::keys::{Purpose, token_hash};
 use openmind_core::money::Cents;
@@ -18,17 +19,16 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::credit::CreditMoveRow;
 use openmind_ports::repos::gift_cards::GiftCardRow;
-use openmind_ports::repos::orders::{OrderLineRow, OrderRow, SoldLine};
+use openmind_ports::repos::orders::{OrderLineRow, OrderRow, SoldLine, SoldThrough};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::books::{Happened, keeper, sums, write};
 use crate::credit;
-use crate::passes::worth::earliest_today;
 use crate::run::require;
 use crate::sales::shelf::is_here;
 use crate::sales::{seller, sells_at, source, till_of};
 
-/// In one run of the job.
+/// For each merchant in one run of the job.
 const ENDED_AT_ONCE: u32 = 200;
 
 /// Makes the card of a line that is paid.
@@ -59,11 +59,23 @@ pub fn make(
     Ok(repos.gift_cards().add(&row, ask.now)?)
 }
 
-pub fn info(line: &Id<OrderLine>, repos: &dyn Repos) -> Result<Option<GiftCardInfo>, DbFault> {
-    let card = repos.gift_cards().of_line(line)?;
-    Ok(card.map(|card| GiftCardInfo {
+/// How a card stands now, by the clock of its merchant.
+fn state_now(card: &GiftCardRow, repos: &dyn Repos, now: Timestamp) -> Result<GiftCardState, Stop> {
+    let (merchant, _) = seller(&card.merchant, repos)?;
+    Ok(state_on(card.state, card.last_day, merchant.zone.day(now)))
+}
+
+pub fn info(
+    line: &Id<OrderLine>,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<Option<GiftCardInfo>, Stop> {
+    let Some(card) = repos.gift_cards().of_line(line)? else {
+        return Ok(None);
+    };
+    Ok(Some(GiftCardInfo {
+        state: state_now(&card, repos, now)?,
         gift_card_id: card.id,
-        state: card.state,
         last_day: card.last_day,
     }))
 }
@@ -79,8 +91,8 @@ pub fn take_back(
 ) -> Result<RefundParts, Stop> {
     let card = repos.gift_cards().of_line(&line.line.id)?;
     let card = card.ok_or(ProblemCode::NotFound)?;
-    let is_begun = card.state == GiftCardState::Void;
-    if card.state != GiftCardState::Active && !is_begun {
+    let state = state_now(&card, repos, ask.now)?;
+    if !matches!(state, GiftCardState::Active | GiftCardState::Void) {
         return Err(ProblemCode::GiftCardOver.into());
     }
     let left = card.amount.minus(line.refunded);
@@ -116,33 +128,43 @@ pub fn is_good_again(line: &SoldLine, repos: &dyn Repos, ask: &Ask<'_>) -> Resul
         .set_state(&card.id, active, None, ask.now)
 }
 
-/// Ends the cards that nobody used in time. What was paid for them is income. Says whether there may
-/// be more.
+/// Ends the cards that nobody used in time, by the clock of each merchant. What was paid for them is
+/// income. Says whether there may be more.
 pub fn end_old(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
-    let today = earliest_today(repos, ask.now)?;
-    let cards = repos.gift_cards().over(today, ENDED_AT_ONCE)?;
-    for card in &cards {
-        let expired = GiftCardState::Expired;
-        repos
+    let mut is_more = false;
+    for merchant in repos.books().merchants()? {
+        let today = merchant.zone.day(ask.now);
+        let cards = repos
             .gift_cards()
-            .set_state(&card.id, expired, None, ask.now)?;
-        let Some(books) = keeper(repos, &card.merchant)? else {
-            continue;
-        };
-        let what = Happened {
-            merchant: &books,
-            studio: None,
-            at: ask.now,
-            source: source(SourceKind::GiftCard, card.id.as_str()),
-        };
-        write(
-            repos,
-            ask,
-            &what,
-            sums(breakage(SoldAs::GiftCard, card.amount))?,
-        )?;
+            .over(&merchant.id, today, ENDED_AT_ONCE)?;
+        for card in &cards {
+            end(card, repos, ask)?;
+        }
+        is_more |= u32::try_from(cards.len()).is_ok_and(|ended| ended >= ENDED_AT_ONCE);
     }
-    Ok(u32::try_from(cards.len()).is_ok_and(|ended| ended >= ENDED_AT_ONCE))
+    Ok(is_more)
+}
+
+fn end(card: &GiftCardRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    let expired = GiftCardState::Expired;
+    repos
+        .gift_cards()
+        .set_state(&card.id, expired, None, ask.now)?;
+    let Some(books) = keeper(repos, &card.merchant)? else {
+        return Ok(());
+    };
+    let what = Happened {
+        merchant: &books,
+        studio: None,
+        at: ask.now,
+        source: source(SourceKind::GiftCard, card.id.as_str()),
+    };
+    write(
+        repos,
+        ask,
+        &what,
+        sums(breakage(SoldAs::GiftCard, card.amount))?,
+    )
 }
 
 /// Only at the merchant of this studio, if one is given: another one owes nothing for the card.
@@ -168,7 +190,8 @@ fn turn_into_credit(
     {
         return Err(unknown());
     }
-    if !is_good(card.state, card.last_day, merchant.zone.day(ask.now)) {
+    let today = merchant.zone.day(ask.now);
+    if state_on(card.state, card.last_day, today) != GiftCardState::Active {
         return Err(ProblemCode::GiftCardOver.into());
     }
     let used = GiftCardState::Used;
@@ -211,7 +234,7 @@ impl Query for GetGiftCardCode {
         name: "get_gift_card_code",
         path: "/api/v1/gift-cards/code",
         title: "The code of a gift card",
-        description: "The code of a gift card, for whoever bought it and for the desk that sold it. Whoever has the code can use the card.",
+        description: "The code of a gift card, for whoever bought it, and for the desk if it was sold there. Whoever has the code can use the card.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -232,6 +255,10 @@ impl Query for GetGiftCardCode {
         let sale = sale.ok_or_else(hidden)?;
         let is_buyer = sale.buyer.as_ref() == Some(ask.person()?);
         if !is_buyer {
+            // Of one bought on the web, only the buyer needs the code.
+            if sale.through != SoldThrough::Desk {
+                return Err(hidden());
+            }
             require(ask.actor, &sells_at(&sale.studio)).map_err(|_| hidden())?;
         }
         let card = repos.gift_cards().get(&self.gift_card_id)?;
@@ -256,7 +283,7 @@ impl Command for UseGiftCard {
         name: "use_gift_card",
         path: "/api/v1/gift-cards/use",
         title: "Use a gift card",
-        description: "Turns a gift card into credit of the person who asks. It happens once, with the whole amount. The credit pays for anything the same merchant sells but the periods of a membership.",
+        description: "Turns a gift card into credit of the person who asks. It happens once, with the whole amount. The credit pays for what the same merchant sells. On the web, it does not pay for memberships.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
