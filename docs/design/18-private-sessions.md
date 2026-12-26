@@ -59,7 +59,7 @@ A client moves a session to another free time by themselves, up to the studio's 
 
 A client asks for up to five times, or says in a sentence when it would suit. A request holds nothing until the studio answers, and there is one for each option at a time: asking again replaces it. The answer offers one time, at which the instructor and a room are free, or says that there is none. An offer is held in `allocations` for a day, or until the session would begin. The offer keeps the length the option had, and the client's yes names the version it was read in, so nobody says yes to a time they did not see. The yes books it like any other session, so it needs a pass or a payment too. A new answer replaces the last one, also after the offer ran out. That a request or an offer is over is worked out from `expires_at`, so nothing has to run at that moment, and what was held is free from then on.
 
-Whoever works the desk answers all requests. An instructor sees those for them, and those for anyone who gives that session, and can offer only their own times. Only the desk says no to a request for anyone, because another instructor may have a time.
+Whoever works the desk answers all requests. An instructor sees those for them, and those for anyone who gives that session. While a time is offered, the request is for whoever it is offered with. An instructor answers what they see, and can offer only their own times. Only the desk says no to a request for anyone, because another instructor may have a time.
 
 Later: requests are in the one inbox. An assistant can suggest an answer, and a person sends it.
 

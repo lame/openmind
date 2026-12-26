@@ -75,6 +75,21 @@ impl Private {
         mine.items
     }
 
+    fn every_wednesday(&self) -> CreateSeries {
+        let classes = &self.desk.classes;
+        CreateSeries {
+            repeats: Repeats {
+                days: vec![Day::Wednesday],
+                every_weeks: 1,
+                until: None,
+            },
+            plan: classes.plan("10:00"),
+            from: "2027-01-06".to_owned(),
+            studio_id: id(1),
+            service_id: classes.service.clone(),
+        }
+    }
+
     fn unsettled(&self, person: u8) -> OpenRequests {
         let asked = format!("studio_id={}", id::<StudioKind>(1));
         let office = &self.desk.classes.office;
@@ -289,18 +304,7 @@ fn nobody_says_yes_to_a_time_they_did_not_see() {
 #[test]
 fn staff_cannot_give_away_a_time_that_a_series_will_need() {
     let private = Private::open();
-    let classes = &private.desk.classes;
-    let series = CreateSeries {
-        repeats: Repeats {
-            days: vec![Day::Wednesday],
-            every_weeks: 1,
-            until: None,
-        },
-        plan: classes.plan("10:00"),
-        from: "2027-01-06".to_owned(),
-        studio_id: id(1),
-        service_id: classes.service.clone(),
-    };
+    let series = private.every_wednesday();
     assert!(private.desk.act(ANA, &series).is_ok());
     let request = private.request(EVE);
     // A Wednesday in September, for which no session is made yet.
@@ -384,11 +388,48 @@ fn nothing_is_offered_to_someone_who_left() {
 #[test]
 fn asking_and_taking_back_has_an_end() {
     let private = Private::open();
-    for _ in 0..20 {
+    for _ in 0..19 {
         let request = private.request(EVE);
         assert!(private.withdraw(EVE, &request).is_ok());
     }
+    // A second tap on the last one is no new request.
+    let last = private.request(EVE);
+    assert_eq!(private.request(EVE), last);
+    assert!(private.withdraw(EVE, &last).is_ok());
     let asked = private.asks_for(&[THREE], "");
     let refused = private.desk.act(EVE, &asked);
     assert_eq!(code(refused), Some(ProblemCode::TooManyRequests));
+}
+
+#[test]
+fn what_was_offered_first_is_not_lost_to_a_later_series() {
+    let private = Private::open();
+    private.desk.give_pass(EVE, 1);
+    let studio = &private.desk.classes.office.studio;
+    studio.script("UPDATE entitlements SET expires_on = '2027-12-31'");
+    let request = private.request(EVE);
+    let offer = private.answer(CY, &request, at("2027-09-15T14:00:00Z"));
+    assert!(offer.is_ok());
+    assert!(private.desk.act(ANA, &private.every_wednesday()).is_ok());
+    assert!(private.accept(EVE, &request).is_ok());
+}
+
+#[test]
+fn an_offer_with_someone_else_is_not_ones_own_to_change() {
+    let private = Private::open();
+    let mut both = private.plan.clone();
+    both.staff.push(OptionStaff {
+        person_id: id(ANA),
+        own_product_id: None,
+    });
+    assert!(private.change(both).is_ok());
+    let request = private.request(EVE);
+    let with_ana = RequestAnswer::Offer {
+        starts_at: NINE.parse().unwrap(),
+        instructor_id: id(ANA),
+    };
+    assert!(private.answer(CY, &request, with_ana).is_ok());
+    let refused = private.answer(BO, &request, at(ELEVEN));
+    assert_eq!(code(refused), Some(ProblemCode::NotFound));
+    assert_eq!(private.unsettled(BO).items, []);
 }

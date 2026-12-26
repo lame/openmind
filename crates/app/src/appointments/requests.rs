@@ -35,7 +35,7 @@ use crate::booking::{Guest, sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
 use crate::form::{Form, too_many};
 use crate::instructors::shown_instructors;
-use crate::plan::{setting, when};
+use crate::plan::{check_free, setting, when};
 use crate::run::require;
 
 const MOST_TIMES: usize = 5;
@@ -193,7 +193,6 @@ impl Command for RequestAppointment {
             repos
                 .requests()
                 .open_request(&person, &self.appointment_option_id, &self.studio_id)?;
-        check_not_too_many(&person, repos, ask)?;
         if let Some(row) = &before {
             match row.state.by(ask.now, row.expires_at) {
                 RequestState::Offered => return Err(ProblemCode::AlreadyThere.into()),
@@ -211,9 +210,11 @@ impl Command for RequestAppointment {
                 | RequestState::Expired => repos.requests().let_go(&row.id)?,
             }
         }
-        let (id, version) = match before {
-            Some(row) => (row.id, row.version),
-            None => (ask.new_id()?, 0),
+        let (id, version) = if let Some(row) = before {
+            (row.id, row.version)
+        } else {
+            check_not_too_many(&person, repos, ask)?;
+            (ask.new_id()?, 0)
         };
         let row = RequestRow {
             id,
@@ -283,7 +284,8 @@ fn at_the_desk(row: &RequestRow, ask: &Ask<'_>) -> bool {
 }
 
 /// Whether someone may answer it: whoever works the desk, and the instructor it is for. One that is
-/// for anyone is for everyone who gives such a session.
+/// for anyone is for everyone who gives such a session. While a time is offered, it is for whoever
+/// it is offered with.
 fn is_for(row: &RequestRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, Stop> {
     if at_the_desk(row, ask) {
         return Ok(true);
@@ -291,7 +293,10 @@ fn is_for(row: &RequestRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, St
     let Ok(me) = ask.person() else {
         return Ok(false);
     };
-    if let Some(instructor) = &row.instructor {
+    let offer = row.offer.as_ref();
+    let is_offered = row.state.by(ask.now, row.expires_at) == RequestState::Offered;
+    let offered = offer.filter(|_| is_offered).map(|offer| &offer.instructor);
+    if let Some(instructor) = offered.or(row.instructor.as_ref()) {
         return Ok(instructor == me);
     }
     let option = repos.appointments().option(&row.option)?;
@@ -486,6 +491,35 @@ fn gone(stop: Stop) -> Stop {
     }
 }
 
+/// The session in the room and with the instructor that were kept for it. A series that was planned
+/// since then takes neither.
+fn kept_for(
+    row: &RequestRow,
+    offer: &Offer,
+    (option, studio): (&OptionRow, &StudioRow),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<SessionRow, Stop> {
+    let search = Search {
+        option,
+        studio,
+        with: Some(&offer.instructor),
+        client: Some(&row.person),
+        own: None,
+    };
+    if staff_here(&search, repos)?.is_empty() {
+        return Err(ProblemCode::TimeTaken.into());
+    }
+    let taken = Taken {
+        slot: Slot::at(&studio.time_zone, offer.starts_at, offer.minutes),
+        instructor: offer.instructor.clone(),
+        room: offer.room.clone(),
+    };
+    let session = session(&search, taken, ask.new_id()?);
+    check_free(&session, repos, ask.now)?;
+    Ok(session)
+}
+
 impl Command for AcceptOffer {
     type Done = BookingMade;
     const FACTS: Facts = Facts {
@@ -525,18 +559,8 @@ impl Command for AcceptOffer {
         // What was kept for the client is now what the session takes.
         repos.requests().let_go(&row.id)?;
         let studio = open_studio(&row.studio, repos, ask)?;
-        let option = OptionRow {
-            minutes: offer.minutes,
-            ..option(&row.option, repos).map_err(gone)?
-        };
-        let session = planned(
-            &row,
-            (&option, &studio),
-            (offer.starts_at, &offer.instructor),
-            repos,
-            ask,
-        );
-        let session = session.map_err(gone)?;
+        let option = option(&row.option, repos).map_err(gone)?;
+        let session = kept_for(&row, offer, (&option, &studio), repos, ask).map_err(gone)?;
         let session_id = session.id.clone();
         let guest = Guest {
             person: &row.person,
