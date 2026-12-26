@@ -6,7 +6,9 @@ use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
 use openmind_core::id::{Id, Merchant};
+use openmind_core::import::plan::ImportState;
 use openmind_core::merchant::MerchantState;
+use openmind_ports::repos::imports::ImportRow;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
@@ -130,6 +132,13 @@ impl Command for GoLive {
         let row = merchant(repos, self.merchant_id.as_ref())?;
         if row.state != MerchantState::Setup {
             return Err(ProblemCode::NotOpen.into());
+        }
+        // The import changes over by itself, with books that begin with what clients have.
+        let mut imports = repos.imports().all()?.into_iter();
+        let is_open =
+            |import: &ImportRow| matches!(import.state, ImportState::Open | ImportState::Applied);
+        if imports.any(|import| import.merchant == row.id && is_open(&import)) {
+            return Err(ProblemCode::InUse.into());
         }
         repos.books().go_live(&row.id, ask.now)?;
         repos.jobs().wake(JobName::MoveWaitlists, ask.now)?;

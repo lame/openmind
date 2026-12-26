@@ -5,7 +5,7 @@ use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 
-use futures_util::future::join3;
+use futures_util::future::{join, join3};
 use jiff::Timestamp;
 use openmind_adapters::linked::AllApps;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
@@ -17,6 +17,7 @@ use openmind_app::before::Services;
 use openmind_app::checkout::{box_page, news};
 use openmind_app::effects::{self, Outside};
 use openmind_app::flags::triggers::PULLED_AT;
+use openmind_app::imports::job as imports;
 use openmind_app::jobs;
 use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
@@ -31,6 +32,8 @@ use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
+use openmind_ports::files::Files;
+use openmind_ports::repos::Store;
 use openmind_ports::repos::jobs::JobName;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
@@ -155,12 +158,13 @@ impl DurableObject for CompanyStore {
             archive: &self.archive,
             trial: &self.trial,
         };
-        // Backups and connected apps can take long. A code to sign in with must not wait for them, nor
-        // a free place.
+        // Backups, imports and connected apps can take long. A code to sign in with must not wait
+        // for them, nor a free place.
         let still = Cell::new(2_u8);
         let ends = || still.set(still.get().saturating_sub(1));
-        let backups = async {
-            let went = backups::run_due(tools, &ask).await;
+        let longer = async {
+            let kept: (&dyn Store, &dyn Files) = (store, &*self.files);
+            let went = join(backups::run_due(tools, &ask), imports::run_due(kept, &ask)).await;
             ends();
             went
         };
@@ -175,7 +179,7 @@ impl DurableObject for CompanyStore {
         }
         // With nothing to do, the first two are over before the work looks whether they are.
         let work = self.work(store, &with, &still);
-        let (backups, apps, (jobs, effects)) = join3(backups, apps, work).await;
+        let ((backups, imports), apps, (jobs, effects)) = join3(longer, apps, work).await;
         self.tell(store);
         // Someone may have asked for something meanwhile.
         let jobs = jobs.and_then(|_| jobs::next(store, &JobName::ALL, WorkerClock.now()));
@@ -184,6 +188,7 @@ impl DurableObject for CompanyStore {
             ("jobs", jobs),
             ("effects", effects),
             ("backups", backups),
+            ("imports", imports),
             ("connected apps", apps),
         ] {
             if let Err(fault) = &went {

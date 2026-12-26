@@ -171,6 +171,7 @@ agents: with ReadPeople
   get_person_consents
   list_client_bookings
   list_client_passes
+  list_past_visits
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
@@ -470,6 +471,12 @@ agents: never
   forget_deployment *
   make_test_key
   remove_test_key
+  start_import
+  start_import_file *
+  set_import_file *
+  decide_import_names *
+  run_import *
+  cut_over *
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
@@ -492,6 +499,8 @@ agents: never
   list_backups
   compare_backup *
   list_variables
+  get_import
+  list_import_rows *
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual

@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::{Account, BalancedEntry, Check, CheckedPart, EntryKind, Line};
 use openmind_core::id::{Id, JournalEntry, Merchant, Person, Studio};
+use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::books::{
@@ -262,6 +263,14 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
         self.0.run(
             "UPDATE merchants SET state = 'live', live_from_at = ? WHERE merchant_id = ?",
             &[at(now), merchant.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn set_state(&self, merchant: &Id<Merchant>, state: MerchantState) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE merchants SET state = ? WHERE merchant_id = ?",
+            &[word(&state)?, merchant.as_str().into()],
         )?;
         Ok(())
     }
