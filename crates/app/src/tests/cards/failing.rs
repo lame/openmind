@@ -115,7 +115,7 @@ fn a_bill_made_without_an_account_is_charged_when_there_is_one_again() {
     shop.till.connects(ANA, KEYS).unwrap();
     shop.on("2027-02-09");
     assert_eq!(shop.stands(), (1, 2, MembershipState::Active));
-    assert_eq!(shop.till.mail.sent.borrow().len(), 0);
+    assert_eq!(shop.troubles(), 0);
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn a_new_card_counts_while_the_old_one_is_still_being_given_up() {
     assert_eq!(shop.tries(), 1);
     shop.waits(minutes(60));
     assert_eq!(shop.stands(), (2, 2, MembershipState::Active));
-    assert_eq!(shop.till.mail.sent.borrow().len(), 0);
+    assert_eq!(shop.troubles(), 0);
 }
 
 #[test]

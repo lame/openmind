@@ -31,6 +31,15 @@ use super::*;
 use crate::effects::{self, Outside};
 use crate::jobs;
 
+/// Where there is nobody but the staff.
+pub fn give_bo_an_address(office: &Office) {
+    office.studio.script(
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
+         VALUES ('cnt_00000000020000000000000000', 'per_00000000020000000000000000', 'email',
+           'bo@example.com', 1);",
+    );
+}
+
 /// Bo gives sessions, Eve and Flo have an address, and Gus is Eve's child without one.
 fn give_addresses(office: &Office) {
     office.studio.script(
@@ -65,7 +74,7 @@ fn post(office: &Office, now: Timestamp, mail: &Mailbox) {
 }
 
 /// What arrives in the next two minutes, which are over then.
-fn mail(office: &mut Office) -> Vec<OutgoingMessage> {
+pub fn mail(office: &mut Office) -> Vec<OutgoingMessage> {
     let mail = Mailbox::default();
     let later = office
         .now
@@ -369,7 +378,9 @@ fn a_course_is_one_email() {
     let mut course = Course::open();
     give_addresses(&course.desk.classes.office);
     course.joins(EVE);
-    let mail = course.desk.mail();
+    let mut mail = course.desk.mail();
+    // They paid for it at the desk.
+    mail.retain(|one| !one.subject.contains("Your receipt"));
     assert_eq!(to(&mail), ["eve@example.com"]);
     let count = course.has(EVE);
     assert!(count > 1);

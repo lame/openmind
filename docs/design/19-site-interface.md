@@ -97,6 +97,7 @@ This list is the border. Whatever is not on it answers `on_our_pages_only`.
 | Videos: the list | Private sessions: book, move, ask, accept, withdraw. A visit at home, and one that needs a yes to charge a saved card later, answer `on_our_pages_only` |
 | `sites/session/start`, `finish`, `renew` | `checkout/start`, `check`, `leave`, `box`; `me/memberships/pay` |
 | | Reminders: read and set. Where they came from: `me/arrivals/note` |
+| | News by email: read and set (`me/consents`, `me/consents/set`) |
 
 **In the code** each action has the mark `StudioSites` or `OwnPages`. A test compares the paths of the first kind with `crates/app/src/tests/on_a_site.txt`, so nobody moves the border unseen. Saying yes or no to news and offers (`/me/consents`) is `OwnPages`, because a bad script could say yes. `/checkout/card-form` too, and with the payment box it will never answer for an order that began on a site. Until then our page `/pay/…` takes the card for such an order.
 

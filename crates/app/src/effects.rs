@@ -197,6 +197,9 @@ fn write(
             request,
             version,
         } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
+        Effect::SendReceipt { order, refund } => {
+            telling::receipts::letter(repos, order, refund.as_ref(), outside.clock.now())
+        }
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
@@ -214,9 +217,10 @@ fn write(
 /// It waited so long, such as for a merchant that was paused, that it helps no one any more.
 fn is_news(effect: &Effect) -> bool {
     match effect {
-        Effect::TellOfBookings(_) | Effect::RemindOfVisit { .. } | Effect::TellOfRequest { .. } => {
-            true
-        }
+        Effect::TellOfBookings(_)
+        | Effect::RemindOfVisit { .. }
+        | Effect::TellOfRequest { .. }
+        | Effect::SendReceipt { .. } => true,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
         | Effect::SendNotice { .. }
@@ -275,6 +279,7 @@ async fn act_outside(
         | Effect::TellOfBookings(_)
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
+        | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
         | Effect::SendCampaign { .. }
         | Effect::ForgetVisitors(_) => return Ok(None),

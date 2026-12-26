@@ -267,6 +267,7 @@ async fn finished(
         alt_text: String::new(),
         people: PeopleShown::NotAskedYet,
         credit: String::new(),
+        tags: Vec::new(),
         width: read.clip.width,
         height: read.clip.height,
         has_small: false,

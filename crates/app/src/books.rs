@@ -2,18 +2,18 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_contract::books::{BookOwner, CloseMonth, MoneyStatement, StatementLine};
+use openmind_contract::books::{BookOwner, BooksCheck, CloseMonth, MoneyStatement, StatementLine};
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::books::{
-    BalancedEntry, BooksError, EntryKind, Group, Line, SourceKind, entry_day,
+    BalancedEntry, BooksError, EntryKind, Group, Line, SourceKind, entry_day, mismatches,
 };
 use openmind_core::id::{Id, Merchant, Studio};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::books::{EntryRow, LastEntry, MerchantRow, Source, Standing};
+use openmind_ports::repos::books::{Checked, EntryRow, LastEntry, MerchantRow, Source, Standing};
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -167,6 +167,28 @@ pub fn sums<T>(made: Result<T, BooksError>) -> Result<T, DbFault> {
     made.map_err(|_| DbFault::TooLarge)
 }
 
+/// Counts the books of the next merchant a second time, and keeps what differs for a person to look
+/// at. One at a time, because nobody else is served meanwhile. Answers whose turn it was, or `None`
+/// if nobody comes after them.
+pub fn check_next(
+    after: Option<&str>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<Id<Merchant>>, DbFault> {
+    let books = repos.books();
+    let mut all = books.merchants()?.into_iter();
+    if let Some(after) = after {
+        all.by_ref().find(|row| row.id.as_str() == after);
+    }
+    let mut left = all.filter_map(|row| KeepsBooks::check(row.id, row.zone, row.state));
+    let Some(merchant) = left.next() else {
+        return Ok(None);
+    };
+    let off = mismatches(&books.compare(merchant.id())?).map_err(|_| DbFault::TooLarge)?;
+    books.keep_check(merchant.id(), &Checked { at: ask.now, off })?;
+    Ok(left.next().map(|_| merchant.id().clone()))
+}
+
 /// The day to write something on: its own, or today when that month is closed.
 fn open_day(
     repos: &dyn Repos,
@@ -265,7 +287,9 @@ impl Query for GetMoneyStatement {
         let standing = lines(&standing, |group| matches!(group, Group::Has | Group::Owes));
         let income = sum(&earned, Group::Income)?;
         let costs = sum(&earned, Group::Cost)?;
+        let check = books.last_check(&merchant.id)?;
         Ok(MoneyStatement {
+            check: check.map(|Checked { at, off }| BooksCheck { at, off }),
             closed_through: books.closed_through(&merchant.id)?,
             merchant_id: merchant.id,
             merchant_name: merchant.name,

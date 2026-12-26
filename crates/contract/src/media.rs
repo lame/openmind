@@ -14,6 +14,8 @@ pub struct MediaInfo {
     pub people: PeopleShown,
     /// Who took it. May be empty.
     pub credit: String,
+    /// Words to find it by, in small letters.
+    pub tags: Vec<String>,
     /// Such as `image/jpeg` or `video/mp4`.
     pub media_type: String,
     /// Only a clip has them.
@@ -47,6 +49,11 @@ pub struct ChangeMedia {
     #[serde(default)]
     #[schemars(length(max = 80))]
     pub credit: String,
+    /// Words to find it by, without commas and up to 40 letters each. They become small letters.
+    /// Send those it has as well: leaving them out takes them away.
+    #[serde(default)]
+    #[schemars(length(max = 20))]
+    pub tags: Vec<String>,
     pub version: u32,
 }
 

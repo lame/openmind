@@ -13,7 +13,23 @@ use openmind_ports::repos::media::{
 };
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, first, maybe_time, number, parsed, saved, time, word};
+use crate::columns::{
+    as_json, at, chosen, first, json, maybe_time, number, parsed, saved, time, word,
+};
+
+/// Each picture and clip with its file and its tags, then what narrows them down.
+macro_rules! every_medium {
+    ($then:literal) => {
+        concat!(
+            "SELECT *, (SELECT json_group_array(name) FROM (
+                 SELECT name FROM media_tags AS tag
+                 WHERE tag.media_item_id = media_items.media_item_id ORDER BY name)) AS tags_json
+             FROM media_items JOIN files USING (file_id)
+             LEFT JOIN clips USING (file_id) LEFT JOIN small_pictures USING (media_item_id) ",
+            $then
+        )
+    };
+}
 
 fn media(row: &dyn Row) -> Result<MediaRow, DbFault> {
     Ok(MediaRow {
@@ -35,6 +51,7 @@ fn media(row: &dyn Row) -> Result<MediaRow, DbFault> {
         alt_text: row.text("alt_text")?,
         people: chosen(row, "people")?,
         credit: row.text("credit")?,
+        tags: json(row, "tags_json")?,
         has_small: row.maybe_text("small_file_id")?.is_some(),
         width: number(row, "width")?,
         height: number(row, "height")?,
@@ -78,9 +95,7 @@ impl<S: Sql> SqlRepos<'_, S> {
 impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
     fn list(&self) -> Result<Vec<MediaRow>, DbFault> {
         self.0.rows(
-            "SELECT * FROM media_items JOIN files USING (file_id)
-             LEFT JOIN clips USING (file_id) LEFT JOIN small_pictures USING (media_item_id)
-             WHERE archived_at IS NULL ORDER BY media_item_id DESC",
+            every_medium!("WHERE archived_at IS NULL ORDER BY media_item_id DESC"),
             &[],
             media,
         )
@@ -88,9 +103,7 @@ impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
 
     fn get(&self, id: &Id<MediaItem>) -> Result<Option<MediaRow>, DbFault> {
         let found = self.0.rows(
-            "SELECT * FROM media_items JOIN files USING (file_id)
-             LEFT JOIN clips USING (file_id) LEFT JOIN small_pictures USING (media_item_id)
-             WHERE media_item_id = ?",
+            every_medium!("WHERE media_item_id = ?"),
             &[id.as_str().into()],
             media,
         )?;
@@ -99,9 +112,7 @@ impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
 
     fn of_file(&self, file: &Id<StoredFile>) -> Result<Option<MediaRow>, DbFault> {
         let found = self.0.rows(
-            "SELECT * FROM media_items JOIN files USING (file_id)
-             LEFT JOIN clips USING (file_id) LEFT JOIN small_pictures USING (media_item_id)
-             WHERE file_id = ?",
+            every_medium!("WHERE file_id = ?"),
             &[file.as_str().into()],
             media,
         )?;
@@ -155,7 +166,18 @@ impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
                 i64::from(media.version).into(),
             ],
         )?;
-        Ok(saved(changed))
+        let saved = saved(changed);
+        if saved == Saved::Yes {
+            self.0.run(
+                "DELETE FROM media_tags WHERE media_item_id = ?",
+                &[media.id.as_str().into()],
+            )?;
+            self.0.run(
+                "INSERT INTO media_tags (media_item_id, name) SELECT ?, value FROM json_each(?)",
+                &[media.id.as_str().into(), as_json(&media.tags)?],
+            )?;
+        }
+        Ok(saved)
     }
 
     fn small(&self, media: &Id<MediaItem>) -> Result<Option<FileRow>, DbFault> {
