@@ -241,3 +241,21 @@ export function FormBody({ children }: { children: ReactNode }) {
 export function Count({ isOver, children }: { isOver: boolean; children: ReactNode }) {
   return <p className={style[isOver ? 'wrong' : 'hint']}>{children}</p>;
 }
+
+/** Fields that few need. They are sent with the form also while they are out of sight. */
+export function More({
+  title,
+  isOpen,
+  children,
+}: {
+  title: string;
+  isOpen: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details className={style['more']} open={isOpen}>
+      <summary>{title}</summary>
+      <div className={style['inside']}>{children}</div>
+    </details>
+  );
+}

@@ -7924,8 +7924,49 @@ export interface components {
              * @default null
              */
             readonly away_for_days: number | null;
+            /**
+             * Format: uint16
+             * @description Whose first visit of all was in so many days.
+             * @default null
+             */
+            readonly first_visit_within_days: number | null;
+            /** @default null */
+            readonly holds: components["schemas"]["Holds"] | null;
+            /**
+             * Format: uint16
+             * @description Who came no more than so many times, by the same rule. Without anything else that asks for
+             *     a visit, someone who never came fits too.
+             * @default null
+             */
+            readonly max_visits: number | null;
+            /**
+             * Format: uint16
+             * @description Who has at least one visit left on passes, and no more than so many. Who has a membership,
+             *     or a pass without a limit, does not fit.
+             * @default null
+             */
+            readonly max_visits_left: number | null;
+            /**
+             * Format: uint16
+             * @description Who came at least so many times, in `visited_within_days` if that is said, or ever.
+             * @default null
+             */
+            readonly min_visits: number | null;
             /** @default studio */
             readonly of: components["schemas"]["AudienceOf"];
+            /**
+             * Format: uint16
+             * @description Whose last pass that still has visits ends in so many days. Who has a membership, or a pass
+             *     without an end, does not fit.
+             * @default null
+             */
+            readonly pass_ends_within_days: number | null;
+            /**
+             * @description Who came to at least one of these. If it is said, only visits to them count for
+             *     `visited_within_days`, `min_visits` and `max_visits`.
+             * @default []
+             */
+            readonly service_ids: readonly string[];
             /**
              * @description With at least one of these tags.
              * @default []
@@ -7937,6 +7978,11 @@ export interface components {
              * @default null
              */
             readonly visited_within_days: number | null;
+            /**
+             * @description With none of these tags.
+             * @default []
+             */
+            readonly without_tag_ids: readonly string[];
         };
         readonly AudienceCounts: {
             /**
@@ -8407,9 +8453,17 @@ export interface components {
             /**
              * @default {
              *       "away_for_days": null,
+             *       "first_visit_within_days": null,
+             *       "holds": null,
+             *       "max_visits": null,
+             *       "max_visits_left": null,
+             *       "min_visits": null,
              *       "of": "studio",
+             *       "pass_ends_within_days": null,
+             *       "service_ids": [],
              *       "tag_ids": [],
-             *       "visited_within_days": null
+             *       "visited_within_days": null,
+             *       "without_tag_ids": []
              *     }
              */
             readonly audience: components["schemas"]["Audience2"];
@@ -9190,9 +9244,17 @@ export interface components {
             /**
              * @default {
              *       "away_for_days": null,
+             *       "first_visit_within_days": null,
+             *       "holds": null,
+             *       "max_visits": null,
+             *       "max_visits_left": null,
+             *       "min_visits": null,
              *       "of": "studio",
+             *       "pass_ends_within_days": null,
+             *       "service_ids": [],
              *       "tag_ids": [],
-             *       "visited_within_days": null
+             *       "visited_within_days": null,
+             *       "without_tag_ids": []
              *     }
              */
             readonly audience: components["schemas"]["Audience2"];
@@ -10461,6 +10523,8 @@ export interface components {
             readonly hidden: boolean;
             readonly post_id: string;
         };
+        /** @description What someone has now to come with, at the legal entity of the studio. */
+        readonly Holds: "nothing" | "membership" | "pass";
         /** @description How much someone should work in a week. Nothing means that nobody said. */
         readonly HourLimits: {
             /**
@@ -20314,9 +20378,17 @@ export interface operations {
                  * @example {
                  *       "audience": {
                  *         "away_for_days": null,
+                 *         "first_visit_within_days": null,
+                 *         "holds": null,
+                 *         "max_visits": null,
+                 *         "max_visits_left": null,
+                 *         "min_visits": null,
                  *         "of": "studio",
+                 *         "pass_ends_within_days": null,
+                 *         "service_ids": [],
                  *         "tag_ids": [],
-                 *         "visited_within_days": null
+                 *         "visited_within_days": null,
+                 *         "without_tag_ids": []
                  *       },
                  *       "campaign_id": "cmp_00000000010000000000000000",
                  *       "letters": {
@@ -20370,9 +20442,17 @@ export interface operations {
                  * @example {
                  *       "audience": {
                  *         "away_for_days": null,
+                 *         "first_visit_within_days": null,
+                 *         "holds": null,
+                 *         "max_visits": null,
+                 *         "max_visits_left": null,
+                 *         "min_visits": null,
                  *         "of": "studio",
+                 *         "pass_ends_within_days": null,
+                 *         "service_ids": [],
                  *         "tag_ids": [],
-                 *         "visited_within_days": 180
+                 *         "visited_within_days": 180,
+                 *         "without_tag_ids": []
                  *       },
                  *       "letters": {
                  *         "en": {

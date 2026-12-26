@@ -1125,9 +1125,84 @@
               "null"
             ]
           },
+          "first_visit_within_days": {
+            "default": null,
+            "description": "Whose first visit of all was in so many days.",
+            "format": "uint16",
+            "maximum": 3650,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "holds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Holds"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "max_visits": {
+            "default": null,
+            "description": "Who came no more than so many times, by the same rule. Without anything else that asks for\na visit, someone who never came fits too.",
+            "format": "uint16",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_visits_left": {
+            "default": null,
+            "description": "Who has at least one visit left on passes, and no more than so many. Who has a membership,\nor a pass without a limit, does not fit.",
+            "format": "uint16",
+            "maximum": 10000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "min_visits": {
+            "default": null,
+            "description": "Who came at least so many times, in `visited_within_days` if that is said, or ever.",
+            "format": "uint16",
+            "maximum": 10000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "of": {
             "$ref": "#/components/schemas/AudienceOf",
             "default": "studio"
+          },
+          "pass_ends_within_days": {
+            "default": null,
+            "description": "Whose last pass that still has visits ends in so many days. Who has a membership, or a pass\nwithout an end, does not fit.",
+            "format": "uint16",
+            "maximum": 3650,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "service_ids": {
+            "default": [],
+            "description": "Who came to at least one of these. If it is said, only visits to them count for\n`visited_within_days`, `min_visits` and `max_visits`.",
+            "items": {
+              "pattern": "^svc_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
           },
           "tag_ids": {
             "default": [],
@@ -1148,6 +1223,15 @@
               "integer",
               "null"
             ]
+          },
+          "without_tag_ids": {
+            "default": [],
+            "description": "With none of these tags.",
+            "items": {
+              "pattern": "^tag_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2590,9 +2674,17 @@
             "$ref": "#/components/schemas/Audience2",
             "default": {
               "away_for_days": null,
+              "first_visit_within_days": null,
+              "holds": null,
+              "max_visits": null,
+              "max_visits_left": null,
+              "min_visits": null,
               "of": "studio",
+              "pass_ends_within_days": null,
+              "service_ids": [],
               "tag_ids": [],
-              "visited_within_days": null
+              "visited_within_days": null,
+              "without_tag_ids": []
             }
           },
           "campaign_id": {
@@ -5105,9 +5197,17 @@
             "$ref": "#/components/schemas/Audience2",
             "default": {
               "away_for_days": null,
+              "first_visit_within_days": null,
+              "holds": null,
+              "max_visits": null,
+              "max_visits_left": null,
+              "min_visits": null,
               "of": "studio",
+              "pass_ends_within_days": null,
+              "service_ids": [],
               "tag_ids": [],
-              "visited_within_days": null
+              "visited_within_days": null,
+              "without_tag_ids": []
             }
           },
           "letters": {
@@ -9532,6 +9632,27 @@
           "hidden"
         ],
         "type": "object"
+      },
+      "Holds": {
+        "description": "What someone has now to come with, at the legal entity of the studio.",
+        "oneOf": [
+          {
+            "enum": [
+              "nothing"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "membership",
+            "description": "One that runs, also while it is frozen or a payment is late.",
+            "type": "string"
+          },
+          {
+            "const": "pass",
+            "description": "Visits or days left on a pass, and no membership.",
+            "type": "string"
+          }
+        ]
       },
       "HourLimits": {
         "additionalProperties": false,
@@ -30399,9 +30520,17 @@
               "example": {
                 "audience": {
                   "away_for_days": null,
+                  "first_visit_within_days": null,
+                  "holds": null,
+                  "max_visits": null,
+                  "max_visits_left": null,
+                  "min_visits": null,
                   "of": "studio",
+                  "pass_ends_within_days": null,
+                  "service_ids": [],
                   "tag_ids": [],
-                  "visited_within_days": null
+                  "visited_within_days": null,
+                  "without_tag_ids": []
                 },
                 "campaign_id": "cmp_00000000010000000000000000",
                 "letters": {
@@ -30469,9 +30598,17 @@
               "example": {
                 "audience": {
                   "away_for_days": null,
+                  "first_visit_within_days": null,
+                  "holds": null,
+                  "max_visits": null,
+                  "max_visits_left": null,
+                  "min_visits": null,
                   "of": "studio",
+                  "pass_ends_within_days": null,
+                  "service_ids": [],
                   "tag_ids": [],
-                  "visited_within_days": 180
+                  "visited_within_days": 180,
+                  "without_tag_ids": []
                 },
                 "letters": {
                   "en": {

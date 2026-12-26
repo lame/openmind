@@ -28,6 +28,8 @@ use crate::consents::{GetMyConsents, stop_at_once};
 use crate::effects::{Outside, run_due};
 use crate::marketing::campaigns::ListCampaigns;
 
+mod groups;
+
 const EVE: u8 = 5;
 const FLO: u8 = 6;
 const GUS: u8 = 7;

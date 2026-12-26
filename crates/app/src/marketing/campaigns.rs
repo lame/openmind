@@ -12,10 +12,10 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::campaign::{CampaignState, CampaignStep};
-use openmind_core::id::{Campaign, Id, Merchant, Studio, Tag};
+use openmind_core::id::{Campaign, Id, Merchant, Service, Studio, Tag};
 use openmind_core::merchant::MerchantState;
 use openmind_core::sign_in::after;
-use openmind_ports::repos::campaigns::CampaignRow;
+use openmind_ports::repos::campaigns::{CampaignRow, Moment};
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -23,11 +23,14 @@ use serde::{Deserialize, Serialize};
 use super::{check_plan, kept, makes, sending};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME};
+use crate::passes::worth::earliest_today;
 
 const LONGEST_SUBJECT: usize = 150;
 const LONGEST_TEXT: usize = 10_000;
 const MOST_TAGS: usize = 50;
+const MOST_SERVICES: usize = 50;
 const MOST_DAYS: u16 = 3650;
+const MOST_VISITS: u16 = 10_000;
 const MOST_LANGUAGES: usize = 10;
 const MOST_LISTED: u16 = 200;
 /// A click takes a moment, and clocks differ.
@@ -92,17 +95,50 @@ struct Written {
     letters: BTreeMap<String, CampaignLetter>,
 }
 
+/// The numbers of a group, each with the least and the most it can be.
+fn numbers(audience: &Audience) -> [(&'static str, Option<u16>, u16, u16); 7] {
+    let within = audience.visited_within_days;
+    let first = audience.first_visit_within_days;
+    let ends = audience.pass_ends_within_days;
+    let left = audience.max_visits_left;
+    // Who came five times at least and twice at most is nobody.
+    let fewest = audience.min_visits.unwrap_or(0);
+    [
+        ("audience.visited_within_days", within, 1, MOST_DAYS),
+        (
+            "audience.away_for_days",
+            audience.away_for_days,
+            1,
+            MOST_DAYS,
+        ),
+        ("audience.first_visit_within_days", first, 1, MOST_DAYS),
+        ("audience.pass_ends_within_days", ends, 0, MOST_DAYS),
+        ("audience.max_visits_left", left, 1, MOST_VISITS),
+        ("audience.min_visits", audience.min_visits, 1, MOST_VISITS),
+        (
+            "audience.max_visits",
+            audience.max_visits,
+            fewest,
+            MOST_VISITS,
+        ),
+    ]
+}
+
 fn check_audience(form: &mut Form, audience: &Audience, repos: &dyn Repos) -> Result<(), Stop> {
-    let days = |days: Option<u16>| days.is_none_or(|days| (1..=MOST_DAYS).contains(&days));
-    form.check(
-        "audience.visited_within_days",
-        days(audience.visited_within_days),
-    );
-    form.check("audience.away_for_days", days(audience.away_for_days));
+    for (field, number, least, most) in numbers(audience) {
+        let fits = number.is_none_or(|number| (least..=most).contains(&number));
+        form.check(field, fits);
+    }
     let tags = repos.tags().all()?;
     let known = |id: &Id<Tag>| tags.iter().any(|tag| tag.id == *id);
-    let fits = audience.tag_ids.len() <= MOST_TAGS && audience.tag_ids.iter().all(known);
-    form.check("audience.tag_ids", fits);
+    let fits = |ids: &[Id<Tag>]| ids.len() <= MOST_TAGS && ids.iter().all(known);
+    form.check("audience.tag_ids", fits(&audience.tag_ids));
+    form.check("audience.without_tag_ids", fits(&audience.without_tag_ids));
+    let services = repos.services().all()?;
+    let known = |id: &Id<Service>| services.iter().any(|service| service.id == *id);
+    let asked = &audience.service_ids;
+    let fits = asked.len() <= MOST_SERVICES && asked.iter().all(known);
+    form.check("audience.service_ids", fits);
     Ok(())
 }
 
@@ -221,7 +257,8 @@ impl Query for CountAudience {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AudienceCounts, Stop> {
         let row = open(&self.campaign_id, Permission::MarketingEdit, repos, ask)?;
-        Ok(repos.campaigns().count(&row, ask.now)?)
+        let (now, today) = (ask.now, earliest_today(repos, ask.now)?);
+        Ok(repos.campaigns().count(&row, Moment { now, today })?)
     }
 }
 

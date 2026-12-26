@@ -1,12 +1,13 @@
 //! Emails to groups of clients.
 
-use jiff::{SignedDuration, Timestamp};
-use openmind_contract::campaigns::{AudienceCounts, AudienceOf, CampaignCounts};
+use jiff::civil::Date;
+use jiff::{SignedDuration, Span, Timestamp};
+use openmind_contract::campaigns::{Audience, AudienceCounts, AudienceOf, CampaignCounts};
 use openmind_core::campaign::DeliveryState;
 use openmind_core::id::{Campaign, Id, Person, Studio};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
-use openmind_ports::repos::campaigns::{CampaignRepo, CampaignRow, WaitingPerson};
+use openmind_ports::repos::campaigns::{CampaignRepo, CampaignRow, Moment, WaitingPerson};
 
 use super::SqlRepos;
 use crate::columns::{
@@ -16,7 +17,10 @@ use crate::columns::{
 
 /// Everyone who fits the group, with the address their emails go to and whether they agreed.
 /// ?1: the studio. ?2: 1 for all studios of its merchant. ?3: a list of tags. ?4 and ?5: the
-/// earliest visit that counts, for each of the two questions. ?6: now.
+/// earliest visit that counts, for each of the two questions. ?6: now. ?7: a list of tags that rule
+/// someone out. ?8: a list of services. ?9 and ?10: the fewest and the most visits. ?11: the
+/// earliest that a first visit can be. ?12: the last day by which a pass ends. ?13: today. ?14: the
+/// most visits left. ?15: what they hold.
 ///
 /// Who only waited for a place that never came was not there. Who came lately is read
 /// once for all people, not once for each of them, or it takes many seconds for a large company.
@@ -30,9 +34,32 @@ macro_rules! audience {
                WHERE studio_id = ?1 OR (?2 = 1 AND merchant_id = (
                  SELECT merchant_id FROM studios WHERE studio_id = ?1))
              ), visits AS (
-               SELECT b.person_id, b.state, s.starts_at
+               SELECT b.person_id, b.state, s.starts_at, s.service_id
                FROM bookings AS b JOIN sessions AS s USING (session_id)
                WHERE s.studio_id IN places AND s.state <> 'cancelled'
+             ), came AS (
+               SELECT person_id, starts_at, service_id FROM visits
+               WHERE state IN ('booked', 'attended') AND starts_at <= ?6
+             ), counted AS (
+               SELECT person_id, count(*) AS n FROM came
+               WHERE (?4 IS NULL OR starts_at >= ?4)
+                 AND (json_array_length(?8) = 0
+                   OR service_id IN (SELECT value FROM json_each(?8)))
+               GROUP BY person_id
+             ), usable AS (
+               SELECT * FROM (
+                 SELECT e.person_id, e.state, e.expires_on, e.uses_granted - (
+                     SELECT coalesce(sum(u.uses), 0) FROM entitlement_uses AS u
+                     WHERE u.entitlement_id = e.entitlement_id) AS uses_left
+                 FROM entitlements AS e
+                 WHERE e.merchant_id = (SELECT merchant_id FROM studios WHERE studio_id = ?1)
+                   AND e.source <> 'membership' AND e.state IN ('active', 'paused')
+                   AND (e.expires_on IS NULL OR e.expires_on >= ?13))
+               WHERE uses_left IS NULL OR uses_left > 0
+             ), members AS (
+               SELECT person_id FROM memberships
+               WHERE merchant_id = (SELECT merchant_id FROM studios WHERE studio_id = ?1)
+                 AND state IN ('active', 'frozen', 'past_due', 'ending')
              ), fits AS (
                SELECT p.person_id,
                  (SELECT c.value FROM contact_points AS c
@@ -49,9 +76,26 @@ macro_rules! audience {
                  AND (json_array_length(?3) = 0 OR p.person_id IN (
                    SELECT person_id FROM person_tags
                    WHERE tag_id IN (SELECT value FROM json_each(?3))))
-                 AND (?4 IS NULL OR p.person_id IN (
-                   SELECT person_id FROM visits
-                   WHERE state IN ('booked', 'attended') AND starts_at BETWEEN ?4 AND ?6))
+                 AND (json_array_length(?7) = 0 OR p.person_id NOT IN (
+                   SELECT person_id FROM person_tags
+                   WHERE tag_id IN (SELECT value FROM json_each(?7))))
+                 AND (?9 IS NULL OR p.person_id IN (
+                   SELECT person_id FROM counted WHERE n >= ?9))
+                 AND (?10 IS NULL OR p.person_id NOT IN (
+                   SELECT person_id FROM counted WHERE n > ?10))
+                 AND (?11 IS NULL OR p.person_id IN (
+                   SELECT person_id FROM came GROUP BY person_id HAVING min(starts_at) >= ?11))
+                 AND (?12 IS NULL OR (p.person_id NOT IN members AND p.person_id IN (
+                   SELECT person_id FROM usable GROUP BY person_id
+                   HAVING max(CASE state WHEN 'active' THEN coalesce(expires_on, '9999')
+                     ELSE '9999' END) <= ?12)))
+                 AND (?14 IS NULL OR (p.person_id NOT IN members AND p.person_id IN (
+                   SELECT person_id FROM usable GROUP BY person_id
+                   HAVING count(*) = count(uses_left) AND sum(uses_left) <= ?14)))
+                 AND (?15 IS NULL OR ?15 = CASE
+                   WHEN p.person_id IN members THEN 'membership'
+                   WHEN p.person_id IN (SELECT person_id FROM usable) THEN 'pass'
+                   ELSE 'nothing' END)
                  AND (?5 IS NULL OR (p.person_id NOT IN (
                      SELECT person_id FROM visits
                      WHERE starts_at >= ?5 AND (state IN ('booked', 'attended')
@@ -73,8 +117,23 @@ fn ago(days: Option<u16>, now: Timestamp) -> SqlValue {
     }))
 }
 
-fn asked(campaign: &CampaignRow, now: Timestamp) -> Result<Vec<SqlValue>, DbFault> {
+/// Whoever asks for a time or a class asks for one visit at least.
+fn fewest(audience: &Audience) -> Option<i64> {
+    let asks = audience.visited_within_days.is_some() || !audience.service_ids.is_empty();
+    let fewest = audience.min_visits.map(i64::from);
+    fewest.or_else(|| asks.then_some(1))
+}
+
+fn last_day(days: u16, today: Date) -> String {
+    let span = Span::new().days(i64::from(days));
+    today.checked_add(span).unwrap_or(Date::MAX).to_string()
+}
+
+fn asked(campaign: &CampaignRow, moment: Moment) -> Result<Vec<SqlValue>, DbFault> {
     let audience = &campaign.audience;
+    let Moment { now, today } = moment;
+    let until = audience.pass_ends_within_days;
+    let holds = audience.holds.as_ref().map(word).transpose()?;
     Ok(vec![
         campaign.studio.as_str().into(),
         i64::from(audience.of == AudienceOf::Company).into(),
@@ -82,6 +141,15 @@ fn asked(campaign: &CampaignRow, now: Timestamp) -> Result<Vec<SqlValue>, DbFaul
         ago(audience.visited_within_days, now),
         ago(audience.away_for_days, now),
         at(now),
+        as_json(&audience.without_tag_ids)?,
+        as_json(&audience.service_ids)?,
+        fewest(audience).into(),
+        audience.max_visits.map(i64::from).into(),
+        ago(audience.first_visit_within_days, now),
+        until.map(|days| last_day(days, today)).as_deref().into(),
+        today.to_string().as_str().into(),
+        audience.max_visits_left.map(i64::from).into(),
+        holds.unwrap_or(SqlValue::Null),
     ])
 }
 
@@ -185,7 +253,7 @@ impl<S: Sql> CampaignRepo for SqlRepos<'_, S> {
         Ok(saved(changed))
     }
 
-    fn count(&self, campaign: &CampaignRow, now: Timestamp) -> Result<AudienceCounts, DbFault> {
+    fn count(&self, campaign: &CampaignRow, now: Moment) -> Result<AudienceCounts, DbFault> {
         let counts = self.0.rows(
             audience!(
                 "SELECT count(*) AS people, count(*) FILTER (WHERE agreed) AS agreed,
@@ -204,13 +272,13 @@ impl<S: Sql> CampaignRepo for SqlRepos<'_, S> {
         Ok(first(counts).unwrap_or_default())
     }
 
-    fn line_up(&self, campaign: &CampaignRow, now: Timestamp) -> Result<(), DbFault> {
+    fn line_up(&self, campaign: &CampaignRow, now: Moment) -> Result<(), DbFault> {
         let mut values = asked(campaign, now)?;
         values.push(campaign.id.as_str().into());
         self.0.run(
             audience!(
                 "INSERT INTO campaign_people (campaign_id, person_id, state)
-                 SELECT ?7, min(person_id), 'queued' FROM fits
+                 SELECT ?16, min(person_id), 'queued' FROM fits
                  WHERE agreed AND email IS NOT NULL GROUP BY email"
             ),
             &values,

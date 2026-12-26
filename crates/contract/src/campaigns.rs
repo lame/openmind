@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use openmind_core::campaign::CampaignState;
-use openmind_core::id::{Campaign, Id, MarketingPlan, Person, Studio, Tag};
+use openmind_core::id::{Campaign, Id, MarketingPlan, Person, Service, Studio, Tag};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +18,17 @@ pub enum AudienceOf {
     Company,
 }
 
+/// What someone has now to come with, at the legal entity of the studio.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Holds {
+    /// One that runs, also while it is frozen or a payment is late.
+    Membership,
+    /// Visits or days left on a pass, and no membership.
+    Pass,
+    Nothing,
+}
+
 /// Who an email is for. Only those of them who agreed to marketing email ever get it. A person
 /// must fit everything that is said here.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -28,6 +39,13 @@ pub struct Audience {
     /// With at least one of these tags.
     #[serde(default)]
     pub tag_ids: Vec<Id<Tag>>,
+    /// With none of these tags.
+    #[serde(default)]
+    pub without_tag_ids: Vec<Id<Tag>>,
+    /// Who came to at least one of these. If it is said, only visits to them count for
+    /// `visited_within_days`, `min_visits` and `max_visits`.
+    #[serde(default)]
+    pub service_ids: Vec<Id<Service>>,
     /// Who came at least once in so many days.
     #[serde(default)]
     #[schemars(range(min = 1, max = 3650))]
@@ -36,6 +54,31 @@ pub struct Audience {
     #[serde(default)]
     #[schemars(range(min = 1, max = 3650))]
     pub away_for_days: Option<u16>,
+    /// Who came at least so many times, in `visited_within_days` if that is said, or ever.
+    #[serde(default)]
+    #[schemars(range(min = 1, max = 10_000))]
+    pub min_visits: Option<u16>,
+    /// Who came no more than so many times, by the same rule. Without anything else that asks for
+    /// a visit, someone who never came fits too.
+    #[serde(default)]
+    #[schemars(range(max = 10_000))]
+    pub max_visits: Option<u16>,
+    /// Whose first visit of all was in so many days.
+    #[serde(default)]
+    #[schemars(range(min = 1, max = 3650))]
+    pub first_visit_within_days: Option<u16>,
+    /// Whose last pass that still has visits ends in so many days. Who has a membership, or a pass
+    /// without an end, does not fit.
+    #[serde(default)]
+    #[schemars(range(max = 3650))]
+    pub pass_ends_within_days: Option<u16>,
+    /// Who has at least one visit left on passes, and no more than so many. Who has a membership,
+    /// or a pass without a limit, does not fit.
+    #[serde(default)]
+    #[schemars(range(min = 1, max = 10_000))]
+    pub max_visits_left: Option<u16>,
+    #[serde(default)]
+    pub holds: Option<Holds>,
 }
 
 /// The words in one language. `{name}` stands for the first name of whoever gets it. The studio's

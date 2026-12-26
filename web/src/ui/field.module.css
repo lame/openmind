@@ -4,6 +4,17 @@
   margin: var(--gap) 0;
 }
 
+.more > summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.inside {
+  display: grid;
+  gap: var(--gap);
+  margin-top: var(--gap);
+}
+
 .field {
   display: grid;
   gap: 0.25rem;

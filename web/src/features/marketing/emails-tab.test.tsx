@@ -12,12 +12,26 @@ const list = '/api/v1/marketing/campaigns';
 const at = (step: string) => `${list}/${step}`;
 const nobody = { waiting: 0, sent: 0, skipped: 0, failed: 0 };
 
+const everyone: Schemas['CampaignInfo']['audience'] = {
+  of: 'studio',
+  tag_ids: [],
+  without_tag_ids: [],
+  service_ids: [],
+  visited_within_days: null,
+  away_for_days: null,
+  first_visit_within_days: null,
+  min_visits: null,
+  max_visits: null,
+  pass_ends_within_days: null,
+  max_visits_left: null,
+  holds: null,
+};
 const draft: Schemas['CampaignInfo'] = {
   campaign_id: 'cmp_1',
   studio_id: bay.studio.studio_id,
   plan_id: null,
   name: 'Spring',
-  audience: { of: 'studio', tag_ids: [], visited_within_days: 90, away_for_days: null },
+  audience: { ...everyone, visited_within_days: 90 },
   letters: { en: { subject: 'Spring is here', text: 'Hi {name}' } },
   state: 'draft',
   send_at: null,
@@ -77,7 +91,8 @@ it('writes an email in both languages for a group', async () => {
   expect(await screen.findByText('This is missing.')).toBeTruthy();
   expect(sent).toEqual([]);
   await type('Text · Spanish', 'Hola {name}');
-  fireEvent.click(screen.getByLabelText('Regulars'));
+  const [only] = screen.getAllByLabelText('Regulars');
+  fireEvent.click(only ?? document.body);
   await type('Only who has not come for days', '60');
   await press('Save');
   await waitFor(() => {
@@ -85,12 +100,7 @@ it('writes an email in both languages for a group', async () => {
       studio_id: bay.studio.studio_id,
       name: 'Spring',
       plan_id: null,
-      audience: {
-        of: 'studio',
-        tag_ids: ['tag_1'],
-        visited_within_days: null,
-        away_for_days: 60,
-      },
+      audience: { ...everyone, tag_ids: ['tag_1'], away_for_days: 60 },
       letters: {
         en: { subject: 'Spring is here', text: 'Hi {name}' },
         es: { subject: 'Llegó la primavera', text: 'Hola {name}' },
@@ -99,11 +109,44 @@ it('writes an email in both languages for a group', async () => {
   });
 });
 
+it('asks for more about who gets it, and says all of it to whoever approves', async () => {
+  const sent = show([draft], { [at('change')]: {} });
+  await press('Change: Spring');
+  const field = 'Their last pass ends in the next days';
+  expect(screen.getByLabelText(field).closest('details')?.open).toBe(false);
+  await type(field, '7');
+  await type('Has at most so many visits left', '1');
+  fireEvent.change(screen.getByLabelText('What they have now'), { target: { value: 'pass' } });
+  const [, never] = screen.getAllByLabelText('Regulars');
+  fireEvent.click(never ?? document.body);
+  await press('Save');
+  const audience = {
+    ...draft.audience,
+    without_tag_ids: ['tag_1'],
+    pass_ends_within_days: 7,
+    max_visits_left: 1,
+    holds: 'pass' as const,
+  };
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ audience });
+  });
+  cleanup();
+  show([{ ...draft, audience }]);
+  await press('Look at it: Spring');
+  const said =
+    'Who has booked at this studio · without these tags: Regulars · came in the last 90 days · last pass ends within 7 days · has 1 visit left · With a pass, and no membership';
+  expect(await screen.findByText(said)).toBeTruthy();
+  cleanup();
+  show([{ ...draft, audience }]);
+  await press('Change: Spring');
+  expect(screen.getByLabelText(field).closest('details')?.open).toBe(true);
+});
+
 it('keeps a tag that the writer cannot see, and refuses days that are none', async () => {
   const hidden = { ...draft, audience: { ...draft.audience, tag_ids: ['tag_9'] } };
   const sent = show([hidden], { [at('change')]: {}, '/api/v1/tags': refused('not_allowed') });
   await press('Change: Spring');
-  expect(await screen.findByText(/clients with certain tags/)).toBeTruthy();
+  expect(await screen.findByText(/tags that you cannot see/)).toBeTruthy();
   await type('Only who came in the last days', '-3');
   await press('Save');
   expect(await screen.findByText('This does not fit here.')).toBeTruthy();

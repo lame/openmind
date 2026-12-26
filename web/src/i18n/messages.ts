@@ -9,6 +9,7 @@ import { desk } from './texts/desk.ts';
 import { forms } from './texts/forms.ts';
 import { general } from './texts/general.ts';
 import { emailsPage } from './texts/emails.ts';
+import { groupsPage } from './texts/groups.ts';
 import { flagsPage } from './texts/flags.ts';
 import { feedsPage } from './texts/feeds.ts';
 import { marketing } from './texts/marketing.ts';
@@ -58,6 +59,7 @@ const inOne = (language: AppLanguage) => ({
   schedulePage: schedule[language],
   marketingPage: marketing[language],
   emailsPage: emailsPage[language],
+  groupsPage: groupsPage[language],
   feedsPage: feedsPage[language],
   codesPage: codesPage[language],
   referralsPage: referralsPage[language],
