@@ -33,7 +33,6 @@ struct Period {
 
 struct Due {
     days: Days,
-    first_try: Timestamp,
     tries: u32,
     next_try: Timestamp,
 }
@@ -134,7 +133,6 @@ impl Member {
                 self.facts.next_bill_on = period.until;
                 self.due = Some(Due {
                     days: period,
-                    first_try: now,
                     tries: 0,
                     next_try: now,
                 });
@@ -172,7 +170,7 @@ impl Member {
             return;
         }
         let policy = RetryPolicy::default();
-        match after_failure(&policy, ChargeFailure::MayPass, due.first_try, due.tries) {
+        match after_failure(&policy, ChargeFailure::MayPass, now, due.tries) {
             Retry::At(next) => due.next_try = next,
             Retry::GiveUp => {
                 self.due = None;

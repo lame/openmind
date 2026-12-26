@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use openmind_core::card_account::PublicKey;
-use openmind_core::id::{Connection, Id};
+use openmind_core::id::{Connection, Id, Merchant};
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::connections::{AccountRow, ConnectionRepo};
 
@@ -30,6 +30,17 @@ impl<S: Sql> ConnectionRepo for SqlRepos<'_, S> {
             &[],
             account,
         )
+    }
+
+    fn last_card_account(&self, merchant: &Id<Merchant>) -> Result<Option<AccountRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT connection_id, merchant_id, outside_account, credentials_sealed, state
+             FROM connections WHERE service = 'stripe' AND merchant_id = ?
+             ORDER BY rowid DESC LIMIT 1",
+            &[merchant.as_str().into()],
+            account,
+        )?;
+        Ok(first(found))
     }
 
     fn card_account(&self, id: &Id<Connection>) -> Result<Option<AccountRow>, DbFault> {

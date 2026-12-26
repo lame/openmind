@@ -20,6 +20,7 @@ use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::payments::{AccountAccess, PaymentAccounts, Payments};
 use openmind_ports::repos::connections::AccountRow;
+use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::{DomainEvent, Ending, Repos};
 use openmind_ports::service::{FaultKind, Written};
 use schemars::JsonSchema;
@@ -29,9 +30,12 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Said,
 use crate::checkout::{give_back, settle};
 use crate::effects::Outside;
 use crate::run::require;
+use crate::saved_cards::plan_to_read;
 
 /// Until then we ask Stripe to send us its news. Without them payments go through all the same.
 const ASKS_FOR_NEWS: SignedDuration = SignedDuration::from_hours(12);
+/// Of so many people we ask again which cards they have, when a key is new.
+const LOOKED_UP: u32 = 200;
 
 fn manages() -> Need {
     Need::Can(Permission::ConnectionsEdit, Scope::Company)
@@ -240,6 +244,19 @@ fn ask_for_news(row: &AccountRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<()
     repos.effects().add(&effect, ask.now)
 }
 
+/// A card may have been saved while the key did not work, and then we never read of it.
+fn look_for_cards(
+    merchant: &Id<Merchant>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    for person in repos.saved_cards().without_card(merchant, LOOKED_UP)? {
+        let merchant = merchant.clone();
+        plan_to_read(&Payer { person, merchant }, ask.now, repos, ask)?;
+    }
+    Ok(())
+}
+
 impl Command for ConnectCardAccount {
     type Done = CardAccount;
     const FACTS: Facts = Facts {
@@ -272,12 +289,17 @@ impl Command for ConnectCardAccount {
         if !merchants.any(|one| one.id == self.merchant_id) {
             return Err(ProblemCode::NotFound.into());
         }
+        let last = repos.connections().last_card_account(&self.merchant_id)?;
+        if last.is_some_and(|last| !last.public.is_of_the_account_of(&keys.public)) {
+            repos.saved_cards().forget_all(&self.merchant_id)?;
+        }
         let row = with_keys(&self.merchant_id, keys, repos, ask)?;
         repos.connections().keep_card_account(&row, ask.now)?;
         if row.state == AccountState::Connecting {
             ask_for_news(&row, repos, ask)?;
         }
         give_back::go_on(&row.merchant, repos, ask)?;
+        look_for_cards(&row.merchant, repos, ask)?;
         moved(&row, repos, ask)?;
         Ok(shown(&row))
     }
@@ -317,18 +339,19 @@ impl Command for DisconnectCardAccount {
         if is_busy && !self.even_if_open {
             return Err(ProblemCode::InUse.into());
         }
-        for payment in payments {
-            settle::let_go(payment, repos, ask)?;
-        }
-        for refund in refunds {
-            give_back::let_go(refund, repos, ask)?;
-        }
+        // It goes first, so that nothing new is charged to it by what follows.
         let removed = AccountRow {
             sealed: None,
             state: AccountState::Removed,
             ..row
         };
         repos.connections().keep_card_account(&removed, ask.now)?;
+        for payment in payments {
+            settle::let_go(payment, repos, ask)?;
+        }
+        for refund in refunds {
+            give_back::let_go(refund, repos, ask)?;
+        }
         moved(&removed, repos, ask)?;
         Ok(Done {})
     }

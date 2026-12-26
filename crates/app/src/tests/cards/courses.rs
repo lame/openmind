@@ -12,6 +12,8 @@ use super::buying::{PAID, Shop, minutes, over, stands};
 use super::*;
 
 const PLACES: &str = "SELECT count(*) AS n FROM bookings WHERE state = 'booked'";
+const BY_THE_BUYER: &str =
+    "SELECT count(*) AS n FROM bookings WHERE source = 'client' AND booked_by = person_id";
 
 fn sells(course: Course) -> Shop {
     Shop::of(course.desk.classes.office, course.product)
@@ -33,6 +35,18 @@ fn a_course_is_joined_once_the_card_paid() {
     assert!(shop.till.stripe.fills_in("pi_000", GOOD_CARD));
     assert_eq!(stands(&shop.checks(&order)), PAID);
     assert_eq!(shop.till.office.studio.count(PLACES), 4);
+    assert_eq!(shop.till.office.studio.count(BY_THE_BUYER), 4);
+}
+
+/// The page is closed, and the job hears of the money first.
+#[test]
+fn the_buyer_is_the_one_who_booked_whoever_hears_of_the_money() {
+    let shop = sells(Course::open());
+    shop.starts();
+    shop.till.works();
+    assert!(shop.till.stripe.fills_in("pi_000", GOOD_CARD));
+    shop.waits(minutes(3));
+    assert_eq!(shop.till.office.studio.count(BY_THE_BUYER), 4);
 }
 
 #[test]
@@ -60,7 +74,7 @@ fn who_pays_after_the_last_place_went_has_the_money_back() {
 
 /// Each course has a place for Bo, but no longer both.
 #[test]
-fn what_only_shows_while_it_is_given_gives_the_money_back_too() {
+fn courses_that_are_at_one_time_by_now_give_the_money_back() {
     let course = Course::open();
     let product_id = another(&course, &["2027-01-20"]);
     let shop = sells(course);
@@ -78,8 +92,8 @@ fn what_only_shows_while_it_is_given_gives_the_money_back_too() {
         "UPDATE sessions SET (starts_at, ends_at) = (SELECT starts_at, ends_at FROM sessions
            WHERE local_on = '2027-01-19') WHERE local_on = '2027-01-20'",
     );
-    shop.waits(minutes(3));
     assert_eq!(stands(&shop.checks(&order)), over(PaymentFailure::SentBack));
+    shop.waits(minutes(3));
     assert_eq!(shop.till.stripe.refunded(), 17_000);
     assert_eq!(shop.till.office.studio.count(PLACES), 0);
     assert_eq!((shop.passes(), shop.holds("deferred_revenue")), (0, 0));

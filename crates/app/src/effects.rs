@@ -12,6 +12,7 @@ use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Notice};
 use openmind_ports::files::{FilePart, Files};
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
 use openmind_ports::payments::PaymentAccounts;
+use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
@@ -21,6 +22,7 @@ use crate::card_accounts;
 use crate::checkout::{follow, give_back};
 use crate::marketing::clips;
 use crate::marketing::reminders;
+use crate::saved_cards;
 use crate::telling::{self, sending};
 use crate::words;
 
@@ -175,7 +177,9 @@ fn write(
         | Effect::ForgetVisitors(_)
         | Effect::SetUpCardAccount { .. }
         | Effect::FollowPayment { .. }
-        | Effect::FollowRefund { .. } => Ok(None),
+        | Effect::FollowRefund { .. }
+        | Effect::ReadCards { .. }
+        | Effect::RemoveCard(_) => Ok(None),
     }
 }
 
@@ -194,6 +198,8 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::SetUpCardAccount { .. }
         | Effect::FollowPayment { .. }
         | Effect::FollowRefund { .. }
+        | Effect::ReadCards { .. }
+        | Effect::RemoveCard(_)
         | Effect::RemindToPost { .. } => false,
     }
 }
@@ -222,6 +228,14 @@ async fn act_outside(
         Effect::FollowRefund { refund, asked } => {
             give_back::ask_about(outside, refund, *asked).await?
         }
+        Effect::ReadCards { person, merchant } => {
+            let payer = Payer {
+                person: person.clone(),
+                merchant: merchant.clone(),
+            };
+            saved_cards::read_cards(outside, &payer).await?
+        }
+        Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
         Effect::SendSignInCode(_)
         | Effect::SendNotice { .. }
         | Effect::SendLastNotice { .. }

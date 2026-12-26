@@ -3,19 +3,22 @@
 use openmind_contract::problem::ProblemCode;
 use openmind_core::books::{SourceKind, Tender, payment};
 use openmind_core::merchant::KeepsBooks;
-use openmind_core::order::{OrderEvent, OrderState};
+use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
 use openmind_core::payment::{PaymentEvent, PaymentFailure, PaymentState, PaymentStep, Shown};
 use openmind_ports::database::DbFault;
-use openmind_ports::payments::PaymentSeen;
+use openmind_ports::payments::{DeclineReason, PaymentSeen};
 use openmind_ports::repos::card_payments::CardPaymentRow;
-use openmind_ports::repos::orders::{OrderRow, SoldThrough};
+use openmind_ports::repos::orders::{OrderRow, SoldLine, SoldThrough};
+use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::follow::send_back;
 use crate::action::{Ask, Stop};
 use crate::books::{Happened, sums, write};
 use crate::courses::joining::check_order;
+use crate::memberships::charge;
 use crate::sales::{check_people, complete, moves, source};
+use crate::saved_cards::plan_to_read;
 
 /// Whether an answer of the provider is about this payment.
 pub fn is_of(seen: &PaymentSeen, row: &CardPaymentRow) -> bool {
@@ -36,7 +39,20 @@ pub fn hear(
         row.provider = Some(seen.payment.clone());
         repos.card_payments().change(&row)?;
     }
+    if row.card.is_some()
+        && let Some(decline) = &seen.decline
+    {
+        row.failure = Some(why_declined(decline.reason));
+    }
     happens(row, PaymentEvent::Shows(seen.shown), repos, ask)
+}
+
+fn why_declined(reason: DeclineReason) -> PaymentFailure {
+    match reason {
+        DeclineReason::MayPass => PaymentFailure::Declined,
+        DeclineReason::Final => PaymentFailure::DeclinedForGood,
+        DeclineReason::NeedsPerson => PaymentFailure::NeedsPerson,
+    }
 }
 
 /// It was paid, and giving what it was for was refused, for a reason that no check before saw. The
@@ -74,7 +90,8 @@ pub fn happens(
             if state.is_open() {
                 return Ok(repos.card_payments().change(&row)?);
             }
-            row.failure = Some(why(event));
+            // A saved card that was declined is given up then, and the decline is what counts.
+            row.failure = row.failure.or(Some(why(event)));
             ends(row, repos, ask)
         }
         // Money that is only on its way cannot be sent back. We hear of it again when it is here.
@@ -100,23 +117,38 @@ fn why(event: PaymentEvent) -> PaymentFailure {
 }
 
 /// No money comes from it any more. An order of the web is over with its payment. A bill of a
-/// membership stays, and is tried again.
+/// membership stays, and is tried again if it was charged to a saved card.
 pub fn ends(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     row.settled_at = Some(ask.now);
     repos.card_payments().change(&row)?;
     let mut order = order_of(&row, repos)?;
-    if order.through == SoldThrough::Web && order.state == OrderState::AwaitingPayment {
+    if order.state != OrderState::AwaitingPayment {
+        return Ok(());
+    }
+    if order.through == SoldThrough::Web {
         moves(&mut order, OrderEvent::GivenUp, repos)?;
+    } else if row.failure == Some(PaymentFailure::SentBack) {
+        charge::ask_staff(&order, repos, ask)?;
+    } else if row.card.is_some() {
+        charge::failed(&row, &order, repos, ask)?;
     }
     Ok(())
 }
 
 /// We can no longer ask about it, because the account goes. If it took money after all, that shows
-/// at the provider.
+/// at the provider only. So a bill is not charged again before a person looked there.
 pub fn let_go(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let was_declined = row.card.is_some() && row.state == PaymentState::NeedsClient;
     row.state = PaymentState::Failed;
-    row.failure = Some(PaymentFailure::NotTaken);
-    ends(row, repos, ask)
+    row.failure = row.failure.or(Some(PaymentFailure::NotTaken));
+    let order = order_of(&row, repos)?;
+    let is_open_bill =
+        order.through == SoldThrough::Billing && order.state == OrderState::AwaitingPayment;
+    ends(row, repos, ask)?;
+    if is_open_bill && !was_declined {
+        charge::ask_staff(&order, repos, ask)?;
+    }
+    Ok(())
 }
 
 fn order_of(row: &CardPaymentRow, repos: &dyn Repos) -> Result<OrderRow, Stop> {
@@ -139,6 +171,7 @@ fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(),
         return send_back(row, repos, ask);
     }
     row.state = PaymentState::Succeeded;
+    row.failure = None;
     row.settled_at = Some(ask.now);
     repos.card_payments().change(&row)?;
     let mut merchants = repos.books().merchants()?.into_iter();
@@ -155,7 +188,20 @@ fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(),
         source: source(SourceKind::Payment, row.id.as_str()),
     };
     write(repos, ask, &what, sums(payment(Tender::Card, row.amount))?)?;
+    if let Some(payer) = kept_for(&row, &order, &lines) {
+        plan_to_read(&payer, ask.now, repos, ask)?;
+    }
     Ok(())
+}
+
+/// Whose card is kept when it is filled in to pay this: a membership is charged to it later.
+pub fn kept_for(row: &CardPaymentRow, order: &OrderRow, lines: &[SoldLine]) -> Option<Payer> {
+    let mut lines = lines.iter().map(|one| one.line.gives);
+    let is_kept = row.card.is_none() && lines.any(|gives| gives == Fulfilment::Membership);
+    order.buyer.clone().filter(|_| is_kept).map(|person| Payer {
+        person,
+        merchant: order.merchant.clone(),
+    })
 }
 
 /// Notes that the money goes back.

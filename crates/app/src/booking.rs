@@ -377,6 +377,8 @@ fn refused(why: &BookingRefusal) -> Refusal {
 pub struct Guest<'a> {
     pub person: &'a Id<Person>,
     pub source: BookingSource,
+    /// Who booked, if it is not whoever asks now.
+    pub by: Option<&'a Id<Person>>,
 }
 
 /// Books, joins the line or takes an offer. Someone who has a booking keeps it.
@@ -452,7 +454,7 @@ fn begin(
         id: ask.new_id()?,
         session,
         person: guest.person.clone(),
-        booked_by: ask.person().ok().cloned(),
+        booked_by: guest.by.or(ask.person().ok()).cloned(),
         mode,
         state,
         source: guest.source,

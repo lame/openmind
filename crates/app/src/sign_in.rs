@@ -183,6 +183,16 @@ fn ways_changed(
         notice,
     };
     repos.events().add(&event, ask.actor, ask.now)?;
+    Ok(tell(person, notice, repos, ask)?)
+}
+
+/// Tells a person something by email.
+pub fn tell(
+    person: &Id<Person>,
+    notice: Notice,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
     let effect = Effect::SendNotice {
         person: person.clone(),
         notice,
@@ -208,10 +218,15 @@ pub(crate) fn tell_at(
         address: sealed.map_err(|_| DbFault::TooLarge)?,
         notice,
     };
-    send(effect, person, repos, ask)
+    Ok(send(effect, person, repos, ask)?)
 }
 
-fn send(effect: Effect, person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+fn send(
+    effect: Effect,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
     let id = ask.new_id()?;
     let effect = NewEffect {
         once_key: format!("notice:{id}"),
@@ -222,8 +237,7 @@ fn send(effect: Effect, person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -
         give_up_at: after(ask.now, NOTICE_HELPS),
         id,
     };
-    repos.effects().add(&effect, ask.now)?;
-    Ok(())
+    repos.effects().add(&effect, ask.now)
 }
 
 fn started_by(answer: &SignInAnswer) -> SessionChange {

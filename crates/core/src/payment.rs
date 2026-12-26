@@ -200,7 +200,12 @@ fn later(first: i64, asked: u32, now: Timestamp) -> Timestamp {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PaymentFailure {
+    /// It may work another day.
     Declined,
+    /// The bank will never take this saved card again, such as one that was stolen.
+    DeclinedForGood,
+    /// The bank wants the person to confirm it, and they were not there.
+    NeedsPerson,
     /// The provider did not take the request, or it never arrived.
     NotTaken,
     /// The person left, or the time was over.

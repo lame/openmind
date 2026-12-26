@@ -13,10 +13,12 @@ const TRY: Step = Step("stripe.try_key");
 const WEBHOOK: Step = Step("stripe.add_webhook");
 
 /// What a key must be able to read. Each one is a right of its own.
-const NEEDED: [&str; 4] = [
+const NEEDED: [&str; 6] = [
     "payment_intents",
     "refunds",
     "customers",
+    "payment_methods",
+    "setup_intents",
     "balance_transactions",
 ];
 

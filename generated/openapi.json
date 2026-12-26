@@ -3034,6 +3034,20 @@
         ],
         "type": "object"
       },
+      "CheckMyCards": {
+        "additionalProperties": false,
+        "description": "Asks which cards of the caller Stripe keeps. A page sends it when the form says that it is done.",
+        "properties": {
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id"
+        ],
+        "type": "object"
+      },
       "Checkout": {
         "properties": {
           "order": {
@@ -7158,6 +7172,17 @@
       },
       "MembershipInfo": {
         "properties": {
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavedCard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is charged to. Missing if there is none, and for who may not see the price."
+          },
           "committed_until": {
             "description": "The member agreed to stay until this day.",
             "type": [
@@ -8706,8 +8731,26 @@
       "OwedPeriod": {
         "description": "A period that is not paid.",
         "properties": {
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentFailure"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What became of the last try by card."
+          },
           "from": {
             "type": "string"
+          },
+          "next_try_at": {
+            "description": "When the saved card is charged again.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "order_id": {
             "pattern": "^ord_[0-9a-z]{26}$",
@@ -9165,6 +9208,20 @@
         ],
         "type": "object"
       },
+      "PayMyBill": {
+        "additionalProperties": false,
+        "description": "Begins to pay a bill of a membership in the card form. The card is kept for the next ones.",
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object"
+      },
       "PaySale": {
         "additionalProperties": false,
         "description": "Takes the money, and gives what was bought. Together the payments must be the whole total.",
@@ -9212,9 +9269,18 @@
         "description": "Why no money came.",
         "oneOf": [
           {
-            "enum": [
-              "declined"
-            ],
+            "const": "declined",
+            "description": "It may work another day.",
+            "type": "string"
+          },
+          {
+            "const": "declined_for_good",
+            "description": "The bank will never take this saved card again, such as one that was stolen.",
+            "type": "string"
+          },
+          {
+            "const": "needs_person",
+            "description": "The bank wants the person to confirm it, and they were not there.",
             "type": "string"
           },
           {
@@ -11551,6 +11617,20 @@
         ],
         "type": "object"
       },
+      "RemoveMyCard": {
+        "additionalProperties": false,
+        "description": "Forgets a card, here and at Stripe.",
+        "properties": {
+          "card_id": {
+            "pattern": "^pmt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id"
+        ],
+        "type": "object"
+      },
       "RemoveMyPlace": {
         "additionalProperties": false,
         "description": "Forgets the address for good.",
@@ -12386,6 +12466,77 @@
         },
         "required": [
           "product_id"
+        ],
+        "type": "object"
+      },
+      "SaveCardForm": {
+        "properties": {
+          "client_secret": {
+            "description": "Opens the form.",
+            "type": "string"
+          },
+          "public_key": {
+            "description": "Names the studio's account to Stripe.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_key",
+          "client_secret"
+        ],
+        "type": "object"
+      },
+      "SavedCard": {
+        "properties": {
+          "brand": {
+            "description": "Such as \"visa\".",
+            "type": "string"
+          },
+          "card_id": {
+            "pattern": "^pmt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "expires": {
+            "description": "Year and month, such as \"2030-12\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_in_use": {
+            "description": "Memberships are charged to it.",
+            "type": "boolean"
+          },
+          "last4": {
+            "type": "string"
+          },
+          "merchant_id": {
+            "description": "Who keeps it. In a franchise, a studio of another owner cannot charge it.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id",
+          "merchant_id",
+          "brand",
+          "last4",
+          "is_in_use"
+        ],
+        "type": "object"
+      },
+      "SavedCards": {
+        "properties": {
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/SavedCard"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -14679,6 +14830,20 @@
         "required": [
           "given_name",
           "family_name"
+        ],
+        "type": "object"
+      },
+      "UseMyCard": {
+        "additionalProperties": false,
+        "description": "From now on memberships are charged to this card.",
+        "properties": {
+          "card_id": {
+            "pattern": "^pmt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id"
         ],
         "type": "object"
       },
@@ -18676,7 +18841,7 @@
     },
     "/api/v1/checkout/card-form": {
       "get": {
-        "description": "What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere.",
+        "description": "What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere. For a membership the form also keeps the card, as `start_checkout` says.",
         "operationId": "get_card_form",
         "parameters": [
           {
@@ -18826,7 +18991,7 @@
     },
     "/api/v1/checkout/start": {
       "post": {
-        "description": "Works out what the caller pays for visits, packs, memberships and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.",
+        "description": "Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
         "operationId": "start_checkout",
         "parameters": [
           {
@@ -24254,6 +24419,61 @@
         "summary": "Stay after all"
       }
     },
+    "/api/v1/me/memberships/pay": {
+      "post": {
+        "description": "Begins to pay what the caller owes for a period of a membership, by card. Go on with it as with a checkout. The page must say that the card is kept, and that the membership is charged to it from now on.",
+        "operationId": "pay_my_bill",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PayMyBill"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Pay a bill of a membership"
+      }
+    },
     "/api/v1/me/memberships/unfreeze": {
       "post": {
         "description": "A membership of the caller goes on today. A freeze that is only planned is called off.",
@@ -25739,6 +25959,241 @@
           }
         },
         "summary": "Add visits to a pass, or take some away"
+      }
+    },
+    "/api/v1/payment-methods": {
+      "get": {
+        "description": "The cards that the caller lets the studio keep, and which one memberships are charged to. Only the last four digits are known.",
+        "operationId": "list_my_cards",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedCards"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My saved cards"
+      }
+    },
+    "/api/v1/payment-methods/check": {
+      "post": {
+        "description": "Asks Stripe which cards of the caller it keeps for the business of this studio. A new one is used for memberships from now on, and a bill that failed before is charged to it.",
+        "operationId": "check_my_cards",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CheckMyCards"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedCards"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Ask which cards were saved"
+      }
+    },
+    "/api/v1/payment-methods/form": {
+      "get": {
+        "description": "What a page needs to show the form of Stripe that saves a card of the caller, without paying now. The page must say that memberships are charged to it from now on, also a bill that failed before. Nothing of the answer is stored.",
+        "operationId": "get_save_card_form",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "description": "The card is saved for the business that sells there.",
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveCardForm"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The form to save a card in"
+      }
+    },
+    "/api/v1/payment-methods/remove": {
+      "post": {
+        "description": "Forgets a card of the caller, here and at Stripe. If memberships were charged to it, the card that was saved last takes its place, and a bill that failed before is charged to that one at once. Without another one, their bills wait until they are paid in another way.",
+        "operationId": "remove_my_card",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "card_id": "pmt_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveMyCard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Forget a card"
+      }
+    },
+    "/api/v1/payment-methods/use": {
+      "post": {
+        "description": "From now on the memberships that the caller pays for there are charged to this card. A bill that failed with the card before is charged to it at once.",
+        "operationId": "use_my_card",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "card_id": "pmt_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UseMyCard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Pay memberships with this card"
       }
     },
     "/api/v1/people": {

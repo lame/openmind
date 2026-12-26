@@ -74,6 +74,7 @@ impl Command for BookSession {
         let guest = Guest {
             person: &person,
             source: BookingSource::Client,
+            by: None,
         };
         Ok(made(book(&place, &guest, &wish, repos, ask)?))
     }

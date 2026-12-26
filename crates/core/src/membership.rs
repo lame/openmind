@@ -231,16 +231,17 @@ pub fn end_after_cancel(rhythm: Rhythm, next_bill_on: Date, committed_until: Opt
     end
 }
 
-/// When a failed charge is tried again: hours after the first try.
+/// When a failed charge is tried again: the hours from one try to the next. They count from the last
+/// try and not from the first, so that a delay never brings two tries close together.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RetryPolicy {
-    pub hours_after_first: Vec<u16>,
+    pub hours_between: Vec<u16>,
 }
 
 impl Default for RetryPolicy {
     fn default() -> Self {
         Self {
-            hours_after_first: vec![24, 3 * 24, 5 * 24, 7 * 24],
+            hours_between: vec![24, 48, 48, 48],
         }
     }
 }
@@ -264,7 +265,7 @@ pub enum Retry {
 pub fn after_failure(
     policy: &RetryPolicy,
     failure: ChargeFailure,
-    first_try: Timestamp,
+    this_try: Timestamp,
     tries: u32,
 ) -> Retry {
     let hours = match failure {
@@ -272,11 +273,11 @@ pub fn after_failure(
         ChargeFailure::MayPass => usize::try_from(tries)
             .ok()
             .and_then(|tries| tries.checked_sub(1))
-            .and_then(|place| policy.hours_after_first.get(place)),
+            .and_then(|place| policy.hours_between.get(place)),
     };
     hours.map_or(Retry::GiveUp, |hours| {
         Retry::At(after(
-            first_try,
+            this_try,
             SignedDuration::from_hours(i64::from(*hours)),
         ))
     })

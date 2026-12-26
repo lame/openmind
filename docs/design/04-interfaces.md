@@ -276,7 +276,8 @@ A visitor's request has no receipt, because strangers cannot be told apart and a
 pub enum Effect {
     FollowPayment { payment: Id<Payment>, asked: Option<u32> }, // start, look, find or cancel: section 5
     FollowRefund { refund: Id<Refund>, asked: Option<u32> },
-    BeginSaveMethod { person: Id<Person>, merchant: Id<Merchant> }, RemovePaymentMethod(Id<PaymentMethod>),
+    ReadCards { person: Id<Person>, merchant: Id<Merchant> },
+    RemoveCard(Id<PaymentMethod>),
     SetUpConnection(Id<Connection>), RenewConnection(Id<Connection>), // webhook addresses, our calendar, tokens
     SendMessage(Id<Message>), SyncAudience { connection: Id<Connection>, person: Id<Person> },
     PutCalendarEvent { connection: Id<Connection>, session: Id<Session> },

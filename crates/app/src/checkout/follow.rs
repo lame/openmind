@@ -7,24 +7,30 @@ use openmind_core::access::{Actor, OwnWork};
 use openmind_core::card_account::AccountState;
 use openmind_core::id::{Id, Merchant, Payment};
 use openmind_core::money::Money;
+use openmind_core::order::OrderState;
 use openmind_core::payment::{
     Move, PaymentEvent, PaymentState, Shown, Times, ask_again, next_move,
 };
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
-use openmind_ports::payments::{PayHow, PaymentAsk, PaymentSeen, Payments};
+use openmind_ports::payments::{
+    PayHow, PaymentAsk, PaymentSeen, Payments, ProviderCustomer, ProviderMethod,
+};
 use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::connections::AccountRow;
 use openmind_ports::repos::orders::OrderRow;
-use openmind_ports::repos::{DomainEvent, Ending, Repos};
+use openmind_ports::repos::saved_cards::Payer;
+use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
 use super::give_back::give_all_back;
-use super::settle::{cannot_give, ends, happens, hear, note_sent_back};
+use super::settle::{cannot_give, ends, happens, hear, kept_for, note_sent_back};
 use crate::action::{Ask, Stop};
 use crate::card_accounts::{account_of, open};
 use crate::effects::Outside;
+use crate::sales::HOLDS;
+use crate::saved_cards::customer;
 
 const GIVE_UP: SignedDuration = SignedDuration::from_hours(14 * 24);
 
@@ -92,34 +98,60 @@ pub fn send_back(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> R
     ends(row, repos, ask)
 }
 
+/// Where the money of a payment comes from.
+#[derive(Clone)]
+enum From {
+    Form,
+    /// The form also saves the card, for memberships.
+    FormToKeep(Payer),
+    Saved(ProviderCustomer, ProviderMethod),
+    /// The saved card belongs to an account that the merchant no longer has.
+    Gone,
+}
+
+fn from(row: &CardPaymentRow, order: &OrderRow, repos: &dyn Repos) -> Result<From, DbFault> {
+    let Some(card) = &row.card else {
+        let lines = repos.orders().lines(&order.id)?;
+        return Ok(kept_for(row, order, &lines).map_or(From::Form, From::FormToKeep));
+    };
+    let Some(card) = repos.saved_cards().get(card)? else {
+        return Ok(From::Gone);
+    };
+    let customer = repos.saved_cards().customer(&card.payer)?;
+    Ok(customer.map_or(From::Gone, |customer| From::Saved(customer, card.known_as)))
+}
+
 /// What is known of a payment when we ask about it.
 struct Facts {
     row: CardPaymentRow,
     order: OrderRow,
+    from: From,
     account: Rc<dyn Payments>,
 }
 
 /// `None`: the payment or its account is not there any more.
 fn facts(outside: Outside<'_>, id: &Id<Payment>) -> Result<Option<Facts>, DbFault> {
-    let mut found: Option<(CardPaymentRow, OrderRow, AccountRow)> = None;
+    let mut found: Option<(CardPaymentRow, OrderRow, From, AccountRow)> = None;
     outside.store.look(&mut |repos| {
         let Some(row) = repos.card_payments().get(id)? else {
             return Ok(());
         };
-        let order = repos.orders().get(&row.order)?;
+        let Some(order) = repos.orders().get(&row.order)? else {
+            return Ok(());
+        };
+        let from = from(&row, &order, repos)?;
         let account = account_of(&row.merchant, repos)?;
-        found = order
-            .zip(account)
-            .map(|(order, account)| (row, order, account));
+        found = account.map(|account| (row, order, from, account));
         Ok(())
     })?;
-    let Some((row, order, account)) = found else {
+    let Some((row, order, from, account)) = found else {
         return Ok(None);
     };
     let account = open(&account, &outside.secrets.root, outside.accounts)?;
     Ok(account.map(|account| Facts {
         row,
         order,
+        from,
         account,
     }))
 }
@@ -176,39 +208,77 @@ fn is_final(fault: &ServiceFault) -> bool {
     }
 }
 
-async fn start(facts: &Facts) -> Heard {
-    let Facts {
-        row,
-        order,
-        account,
-    } = facts;
+/// How the provider is to take the money.
+async fn way(facts: &Facts, store: &dyn Store) -> Result<Written<PayHow>, DbFault> {
+    let how = match &facts.from {
+        From::Form | From::Gone => PayHow::Form { customer: None },
+        From::FormToKeep(payer) => match customer(&*facts.account, store, payer).await? {
+            Written::Done(customer) => PayHow::FormAndKeep { customer },
+            Written::Maybe(fault) => return Ok(Written::Maybe(fault)),
+            Written::Not(fault) => return Ok(Written::Not(fault)),
+        },
+        From::Saved(customer, method) => PayHow::Saved {
+            customer: customer.clone(),
+            method: method.clone(),
+        },
+    };
+    Ok(Written::Done(how))
+}
+
+async fn start(facts: &Facts, store: &dyn Store) -> Result<Heard, DbFault> {
+    let Facts { row, order, .. } = facts;
+    let refused = |fault: ServiceFault| {
+        let is_over = row.state == PaymentState::Starting && is_final(&fault);
+        Heard {
+            event: is_over.then_some(PaymentEvent::Shows(Shown::Unknown)),
+            ..Heard::nothing(fault)
+        }
+    };
+    let how = match way(facts, store).await? {
+        Written::Done(how) => how,
+        // The payment itself was not sent yet.
+        Written::Maybe(fault) => return Ok(Heard::nothing(fault)),
+        Written::Not(fault) => return Ok(refused(fault)),
+    };
     let ask = PaymentAsk {
         payment: row.id.clone(),
         money: Money {
             amount: row.amount,
             currency: order.currency,
         },
-        how: PayHow::Form { customer: None },
+        how,
     };
-    match account.start(&ask).await {
-        Written::Not(fault) if row.state == PaymentState::Starting && is_final(&fault) => Heard {
-            event: Some(PaymentEvent::Shows(Shown::Unknown)),
-            ..Heard::nothing(fault)
-        },
-        written @ (Written::Done(_) | Written::Maybe(_) | Written::Not(_)) => {
-            Heard::written(written)
-        }
-    }
+    Ok(match facts.account.start(&ask).await {
+        Written::Not(fault) => refused(fault),
+        written @ (Written::Done(_) | Written::Maybe(_)) => Heard::written(written),
+    })
 }
 
-async fn ask_provider(facts: &Facts, now: Timestamp) -> Heard {
+/// When a form stops taking money. A bill has no end of its own, but its form has.
+fn closes_at(row: &CardPaymentRow, order: &OrderRow) -> Option<Timestamp> {
+    let is_form = row.card.is_none();
+    let own = is_form.then(|| after(row.created_at, HOLDS));
+    order.expires_at.or(own)
+}
+
+/// Whether the payment may still go on as it stands.
+fn is_wanted(row: &CardPaymentRow, order: &OrderRow, now: Timestamp) -> bool {
+    let is_over = closes_at(row, order).is_some_and(|until| until <= now);
+    // Nobody is there to try another card.
+    let is_declined = row.card.is_some() && row.state == PaymentState::NeedsClient;
+    row.state != PaymentState::Cancelling
+        && order.state == OrderState::AwaitingPayment
+        && !is_over
+        && !is_declined
+}
+
+async fn ask_provider(facts: &Facts, store: &dyn Store, now: Timestamp) -> Result<Heard, DbFault> {
     let Facts {
         row,
         order,
         account,
+        ..
     } = facts;
-    let is_over = order.expires_at.is_some_and(|until| until <= now);
-    let is_wanted = row.state != PaymentState::Cancelling && !is_over;
     let times = Times {
         first_sent: row.created_at,
         now,
@@ -217,8 +287,9 @@ async fn ask_provider(facts: &Facts, now: Timestamp) -> Heard {
         Ok(seen) => Heard::seen(seen),
         Err(fault) => Heard::nothing(fault),
     };
+    let is_wanted = is_wanted(row, order, now);
     let next = next_move(row.state, row.provider.is_some(), is_wanted, times);
-    match (next, &row.provider) {
+    Ok(match (next, &row.provider) {
         (Move::Look, Some(known_as)) => looked(account.look(known_as).await),
         (Move::Cancel, Some(known_as)) => Heard::written(account.cancel(known_as).await),
         (Move::Find, _) => match account.find(&row.id, row.created_at).await {
@@ -226,8 +297,11 @@ async fn ask_provider(facts: &Facts, now: Timestamp) -> Heard {
             Ok(None) => Heard::event(PaymentEvent::Shows(Shown::Unknown)),
             Err(fault) => Heard::nothing(fault),
         },
-        (Move::Start | Move::Look | Move::Cancel, _) => start(facts).await,
-    }
+        (Move::Start | Move::Look | Move::Cancel, _) if matches!(facts.from, From::Gone) => {
+            Heard::event(PaymentEvent::Shows(Shown::Unknown))
+        }
+        (Move::Start | Move::Look | Move::Cancel, _) => return start(facts, store).await,
+    })
 }
 
 /// The key was refused, so nobody can pay by card until there is a new one.
@@ -323,7 +397,7 @@ fn change(
             && let Some(at) = ask_again(row.state, asked, ask.now)
         {
             let order = repos.orders().get(&row.order)?;
-            let until = order.and_then(|order| order.expires_at);
+            let until = order.and_then(|order| closes_at(&row, &order));
             let at = until.map_or(at, |until| at.min(in_time(until, ask.now)));
             follow(&row, asked.saturating_add(1), at, repos, &ask)?;
         }
@@ -365,7 +439,7 @@ pub async fn ask_about(
     if asked.is_some() && !facts.row.state.is_open() {
         return Ok(None);
     }
-    let heard = ask_provider(&facts, outside.clock.now()).await;
+    let heard = ask_provider(&facts, outside.store, outside.clock.now()).await?;
     change(outside, id, &heard, asked)?;
     let fault = heard.fault.filter(|_| asked.is_none());
     Ok(Some(outcome(fault.as_ref())))
