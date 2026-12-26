@@ -158,6 +158,10 @@ fn office(row: SessionRow, filled: Filled) -> OfficeSession {
         cancelled_reason: row.cancelled_reason,
         booked: filled.taken.in_person.saturating_add(filled.taken.online),
         waiting: filled.waiting,
+        client_place_id: row
+            .private
+            .as_ref()
+            .and_then(|private| private.home.clone()),
         appointment_option_id: row.private.map(|private| private.option),
         series_id: row.in_series.map(|place| place.series),
         changed: row.changed != Changed::default(),

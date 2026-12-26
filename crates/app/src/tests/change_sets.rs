@@ -496,6 +496,16 @@ fn an_agent_does_not_learn_who_someone_is_from_what_it_makes() {
 }
 
 #[test]
+fn what_is_named_by_its_client_counts_as_about_people() {
+    let named = ["req_1", "std_1", "plc_1"];
+    let mut tried = proposal::Tried::default();
+    for id in named {
+        tried.name(id.to_owned(), id, "Cy Fox".to_owned());
+    }
+    assert_eq!(tried.about_people.len(), named.len());
+}
+
+#[test]
 fn an_agent_sees_only_what_it_proposed() {
     let classes = Classes::open();
     let set: ChangeSetInfo = read(classes.office.act(ANA, &proposal(new_class())));

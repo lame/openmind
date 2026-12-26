@@ -43,6 +43,11 @@ agents: with ReadStudio
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
+agents: never
+  get_visit_address *
+
+people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
+sign-in: usual
 agents: proposes with BookForPeople
   move_appointment_for_client *
   answer_request *
@@ -54,6 +59,7 @@ agents: with BookForPeople
   check_in *
   undo_check_in *
   mark_no_show *
+  set_travel_time *
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
@@ -61,6 +67,7 @@ agents: with ReadPeople
   get_roster *
   list_open_requests
   list_standing_times
+  list_client_places *
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
@@ -121,6 +128,8 @@ people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontD
 sign-in: usual
 agents: never
   start_sale
+  add_client_place
+  remove_client_place *
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual
@@ -389,6 +398,9 @@ agents: never
   unfreeze_my_membership *
   end_my_membership *
   keep_my_membership *
+  list_my_places
+  add_my_place *
+  remove_my_place *
   get_access_asked
   list_grants
   end_grant *

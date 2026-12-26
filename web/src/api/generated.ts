@@ -200,6 +200,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/appointments/address": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Where a private session is
+         * @description The address of a private session at the client's place, for its instructor and the desk, until a day after its end.
+         */
+        readonly get: operations["get_visit_address"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/appointments/book": {
         readonly parameters: {
             readonly query?: never;
@@ -2740,6 +2760,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/places": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My places
+         * @description The addresses that the person who asks, or someone they look after, keeps for private sessions at their place.
+         */
+        readonly get: operations["list_my_places"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/places/add": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Keep a place of mine
+         * @description Keeps an address of the person who asks, or of someone they look after, for private sessions that are held at the client's place. Only they and the staff of a session there see it.
+         */
+        readonly post: operations["add_my_place"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/places/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a place of mine
+         * @description Deletes an address for good. It is refused while something is booked or asked for there.
+         */
+        readonly post: operations["remove_my_place"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/requests": {
         readonly parameters: {
             readonly query?: never;
@@ -3374,6 +3454,86 @@ export interface paths {
         readonly get: operations["list_client_passes"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/places": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The places of a client
+         * @description What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses. Instructors see those of their own clients.
+         */
+        readonly get: operations["list_client_places"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/places/add": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Keep a place of a client
+         * @description Keeps an address of a client for private sessions that are held there, and how long the way takes. Afterwards only the client and the staff of a session there see the address.
+         */
+        readonly post: operations["add_client_place"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/places/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a place of a client
+         * @description Deletes an address of a client for good. It is refused while something is booked or asked for there.
+         */
+        readonly post: operations["remove_client_place"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/places/travel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say how long the way to a client takes
+         * @description Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has. It is refused while a time there is offered. The answer names the days on which a standing time there cannot be, now that the way is longer. Instructors can do it for their own clients.
+         */
+        readonly post: operations["set_travel_time"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -4620,9 +4780,31 @@ export interface components {
             /** @description The site that describes it. `None` for one that the company wrote down. */
             readonly site?: string | null;
         };
+        /** @description The same for a client, by the desk. */
+        readonly AddClientPlace: {
+            readonly address: string;
+            readonly label: string;
+            readonly person_id: string;
+            readonly studio_id: string;
+            /**
+             * Format: uint16
+             * @description How long the way there takes. It is also added for the way back.
+             * @default 0
+             */
+            readonly travel_minutes: number;
+        };
         readonly AddContact: {
             readonly address: components["schemas"]["ContactAddress"];
             readonly person_id: string;
+        };
+        /** @description Keeps a place of the caller, or of someone they look after. */
+        readonly AddMyPlace: {
+            /** @description With all that is needed to find the door. At most 500 characters. */
+            readonly address: string;
+            /** @description What they call it, such as "Home". Staff see it. */
+            readonly label: string;
+            /** @default null */
+            readonly person_id: string | null;
         };
         /** @description For a program that does not describe itself at an address of its own. */
         readonly AddProgram: {
@@ -4877,6 +5059,11 @@ export interface components {
         readonly BookAppointment: {
             readonly appointment_option_id: string;
             /**
+             * @description Where, if the option is held at the client's place. One of the client's own places.
+             * @default null
+             */
+            readonly client_place_id: string | null;
+            /**
              * @description Nothing means anyone who is free.
              * @default null
              */
@@ -4897,6 +5084,11 @@ export interface components {
         /** @description The same for a client, at any time that the instructor and a room are free. */
         readonly BookAppointmentForClient: {
             readonly appointment_option_id: string;
+            /**
+             * @description Where, if the option is held at the client's place. One of the client's own places.
+             * @default null
+             */
+            readonly client_place_id: string | null;
             readonly instructor_id: string;
             /**
              * @description Without it, the best one. Without any pass, they pay at the session.
@@ -5361,6 +5553,16 @@ export interface components {
         readonly ClientLevels: {
             /** @description The lowest first. */
             readonly items: readonly components["schemas"]["ClientLevelInfo"][];
+        };
+        /** @description Without the address, which only the staff of a session there see. */
+        readonly ClientPlaceInfo: {
+            readonly client_place_id: string;
+            readonly label: string;
+            /** Format: uint16 */
+            readonly travel_minutes: number;
+        };
+        readonly ClientPlaces: {
+            readonly items: readonly components["schemas"]["ClientPlaceInfo"][];
         };
         /** @description Send the parts in any order, each to the address for parts. Then say that the clip is whole. */
         readonly ClipStarted: {
@@ -5970,11 +6172,8 @@ export interface components {
             /** @description The other of the two. */
             readonly person_id: string;
         };
-        /**
-         * @description Where it is held.
-         * @enum {string}
-         */
-        readonly HeldAt: "studio" | "online";
+        /** @description Where it is held. */
+        readonly HeldAt: ("studio" | "online") | "client";
         /** @description A level that staff gave by hand. */
         readonly HeldClientLevel: {
             readonly client_level_id: string;
@@ -6295,6 +6494,14 @@ export interface components {
             readonly version: number;
             readonly when: components["schemas"]["PostWhen"];
         };
+        readonly MyPlace: {
+            readonly address: string;
+            readonly client_place_id: string;
+            readonly label: string;
+        };
+        readonly MyPlaces: {
+            readonly items: readonly components["schemas"]["MyPlace"][];
+        };
         readonly NamedRole: {
             readonly permissions: readonly components["schemas"]["Permission"][];
             readonly role: components["schemas"]["Role"];
@@ -6390,6 +6597,8 @@ export interface components {
             readonly cancelled_reason?: string | null;
             /** @description Someone changed it apart from its series. */
             readonly changed: boolean;
+            /** @description Set when it is at the client's place. */
+            readonly client_place_id?: string | null;
             readonly plan: components["schemas"]["Plan"];
             readonly series_id?: string | null;
             readonly service_id: string;
@@ -6786,6 +6995,9 @@ export interface components {
              * @description To send with the next change.
              */
             readonly version: number;
+        };
+        readonly PlaceAdded: {
+            readonly client_place_id: string;
         };
         /** @description Every studio with its rooms, for staff. */
         readonly Places: {
@@ -7202,6 +7414,11 @@ export interface components {
             readonly change_set_id: string;
         };
         readonly RemoveAuthenticator: Record<string, never>;
+        /** @description Deletes the address for good, such as one that was written down wrong. */
+        readonly RemoveClientPlace: {
+            readonly client_place_id: string;
+            readonly studio_id: string;
+        };
         readonly RemoveContact: {
             readonly contact_point_id: string;
             readonly person_id: string;
@@ -7212,6 +7429,10 @@ export interface components {
         };
         readonly RemoveMedia: {
             readonly media_id: string;
+        };
+        /** @description Forgets the address for good. */
+        readonly RemoveMyPlace: {
+            readonly client_place_id: string;
         };
         readonly RemovePasskey: {
             readonly credential_id: string;
@@ -7257,6 +7478,11 @@ export interface components {
         readonly RequestAppointment: {
             readonly appointment_option_id: string;
             /**
+             * @description Where, if the option is held at the client's place. One of the client's own places.
+             * @default null
+             */
+            readonly client_place_id: string | null;
+            /**
              * @description Nothing means anyone.
              * @default null
              */
@@ -7281,6 +7507,8 @@ export interface components {
         readonly RequestInfo: {
             readonly appointment_option_id: string;
             readonly asked_at: string;
+            /** @description Set when it is at the client's place. */
+            readonly client_place_id?: string | null;
             /** @description Until when the one whose turn it is can answer. */
             readonly expires_at: string;
             /** @description Whom the client asked for. Nothing means anyone. */
@@ -7667,6 +7895,13 @@ export interface components {
             readonly rules: components["schemas"]["TimeRules"];
             readonly studio_id: string;
         };
+        /** @description How long the way to a client takes, from now on. What is booked keeps the time it has. */
+        readonly SetTravelTime: {
+            readonly client_place_id: string;
+            readonly studio_id: string;
+            /** Format: uint16 */
+            readonly travel_minutes: number;
+        };
         /** @description Everything a new instance needs to know. All of it can be changed later. */
         readonly SetUp: {
             /** @description The code the installer showed. */
@@ -7738,6 +7973,8 @@ export interface components {
         };
         readonly StandingTimeInfo: {
             readonly appointment_option_id: string;
+            /** @description Set when it is at the client's place. */
+            readonly client_place_id?: string | null;
             /** Format: uint8 */
             readonly every_weeks: number;
             readonly family_name: string;
@@ -7822,6 +8059,11 @@ export interface components {
          */
         readonly StartStandingTime: {
             readonly appointment_option_id: string;
+            /**
+             * @description Where, if the option is held at the client's place. One of the client's own places.
+             * @default null
+             */
+            readonly client_place_id: string | null;
             /**
              * Format: uint8
              * @description 1 is every week.
@@ -7986,6 +8228,10 @@ export interface components {
         } | {
             readonly needed: components["schemas"]["TextLimit"];
         };
+        readonly TravelTimeSet: {
+            /** @description Days of the next four months on which a standing time there cannot be. */
+            readonly not_free: readonly string[];
+        };
         /** @description A restore in an empty database of its own. The company's own data stays as it is. */
         readonly TrialState: "different" | "asked" | "equal";
         /** @description Restores a backup in an empty database of its own, to see that it works. */
@@ -8112,6 +8358,8 @@ export interface components {
             readonly attendance: components["schemas"]["Attendance"];
             readonly booking_id: string;
             readonly cancel_until: string;
+            /** @description Set when it is at the client's place. */
+            readonly client_place_id?: string | null;
             /** @description Who it is with, if the company shows them. */
             readonly instructor_id?: string | null;
             readonly kept_until?: string | null;
@@ -8130,6 +8378,10 @@ export interface components {
             /** @description The studio's clock, which `when` is of. */
             readonly time_zone: string;
             readonly when: components["schemas"]["When"];
+        };
+        readonly VisitAddress: {
+            readonly address: string;
+            readonly label: string;
         };
         readonly WaitlistRule: "off" | "book_them" | "ask_them";
         /** @description Lets go of a period that nobody paid. */
@@ -8554,6 +8806,38 @@ export interface operations {
             };
         };
     };
+    readonly get_visit_address: {
+        readonly parameters: {
+            readonly query: {
+                readonly session_id: string;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["VisitAddress"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly book_appointment: {
         readonly parameters: {
             readonly query?: never;
@@ -8569,6 +8853,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "client_place_id": null,
                  *       "instructor_id": null,
                  *       "pass_id": null,
                  *       "person_id": null,
@@ -8615,6 +8900,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "client_place_id": null,
                  *       "instructor_id": "per_00000000010000000000000000",
                  *       "pass_id": null,
                  *       "pays_at_desk": false,
@@ -9188,6 +9474,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "client_place_id": null,
                  *       "instructor_id": null,
                  *       "message": "",
                  *       "person_id": null,
@@ -9402,6 +9689,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "client_place_id": null,
                  *       "every_weeks": 1,
                  *       "from": "2027-01-05",
                  *       "instructor_id": "per_00000000010000000000000000",
@@ -9439,6 +9727,7 @@ export interface operations {
         readonly parameters: {
             readonly query: {
                 readonly appointment_option_id: string;
+                readonly client_place_id?: string | null;
                 readonly from: string;
                 readonly instructor_id?: string | null;
                 readonly person_id?: string | null;
@@ -13752,6 +14041,121 @@ export interface operations {
             };
         };
     };
+    readonly list_my_places: {
+        readonly parameters: {
+            readonly query?: {
+                readonly person_id?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MyPlaces"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly add_my_place: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "address": "1 Example Street, second bell",
+                 *       "label": "Home",
+                 *       "person_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AddMyPlace"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PlaceAdded"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_my_place: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_place_id": "plc_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveMyPlace"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_my_requests: {
         readonly parameters: {
             readonly query?: {
@@ -15006,6 +15410,168 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Passes"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_client_places: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ClientPlaces"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly add_client_place: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "address": "1 Example Street, second bell",
+                 *       "label": "Home",
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "travel_minutes": 20
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AddClientPlace"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PlaceAdded"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_client_place: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_place_id": "plc_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveClientPlace"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_travel_time: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_place_id": "plc_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "travel_minutes": 20
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetTravelTime"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TravelTimeSet"];
                 };
             };
             /** @description A problem */

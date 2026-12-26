@@ -2,7 +2,9 @@
 
 use jiff::Timestamp;
 use openmind_core::appointment::request::RequestState;
-use openmind_core::id::{AppointmentOption, AppointmentRequest, Id, Pass, Person, Studio};
+use openmind_core::id::{
+    AppointmentOption, AppointmentRequest, ClientPlace, Id, Pass, Person, Studio,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +31,9 @@ pub struct RequestAppointment {
     #[serde(default)]
     #[schemars(length(max = 1000))]
     pub message: String,
+    /// Where, if the option is held at the client's place. One of the client's own places.
+    #[serde(default)]
+    pub client_place_id: Option<Id<ClientPlace>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -77,6 +82,8 @@ pub struct RequestInfo {
     #[schemars(with = "String")]
     pub expires_at: Timestamp,
     pub version: u32,
+    /// Set when it is at the client's place.
+    pub client_place_id: Option<Id<ClientPlace>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

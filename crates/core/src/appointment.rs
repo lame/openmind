@@ -25,6 +25,8 @@ use hours::OpenTimes;
 pub enum HeldAt {
     Studio,
     Online,
+    /// At the client's place. The instructor travels.
+    Client,
 }
 
 /// How a client gets a time.
@@ -70,6 +72,15 @@ impl Around {
     /// All that a session takes, from setting up to clearing away.
     pub fn taken(self, slot: &Slot) -> Interval {
         self.around(slot.starts_at, slot.ends_at)
+    }
+
+    /// With the way there and the way back.
+    #[must_use]
+    pub fn with_travel(self, minutes: u16) -> Self {
+        Self {
+            before: self.before.saturating_add(minutes),
+            after: self.after.saturating_add(minutes),
+        }
     }
 
     fn around(self, starts_at: Timestamp, ends_at: Timestamp) -> Interval {

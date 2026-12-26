@@ -239,7 +239,7 @@ fn check_service(form: &mut Form, plan: &OptionPlan, repos: &dyn Repos) -> Resul
         services.find(|one| one.id == plan.service_id && one.kind == ServiceKind::Appointment);
     form.check("option.service_id", service.is_some());
     let is_held = service.is_none_or(|service| match plan.held_at {
-        HeldAt::Studio => service.delivery.is_in_person(),
+        HeldAt::Studio | HeldAt::Client => service.delivery.is_in_person(),
         HeldAt::Online => service.delivery.is_online(),
     });
     form.check("option.held_at", is_held);
@@ -267,6 +267,8 @@ fn check_rooms(form: &mut Form, plan: &OptionPlan, repos: &dyn Repos) -> Result<
     let rooms = repos.places().rooms()?;
     let known = rooms.iter().filter(|room| named.contains(&room.id)).count();
     let fits = plan.room_ids.len() <= MOST_ROOMS && known == plan.room_ids.len();
+    // Nobody brings a room along.
+    let fits = fits && (plan.held_at != HeldAt::Client || plan.room_ids.is_empty());
     form.check("option.room_ids", fits);
     Ok(())
 }
@@ -374,8 +376,12 @@ impl Command for ChangeAppointmentOption {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        let id = option(&self.appointment_option_id, repos)?.id;
-        let row = read(id, &self.option, repos)?;
+        let old = option(&self.appointment_option_id, repos)?;
+        let row = read(old.id, &self.option, repos)?;
+        // A standing time has either a home or a studio.
+        if (old.held_at == HeldAt::Client) != (row.held_at == HeldAt::Client) {
+            check_none(&row.id, repos)?;
+        }
         repos.appointments().change_option(&row)?;
         keep_to_rooms(&row, repos)?;
         note(row.id, repos, ask)

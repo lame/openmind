@@ -28,6 +28,7 @@ mod change_sets;
 mod clips;
 mod desk;
 mod experiments;
+mod homes;
 mod levels;
 mod links;
 mod live;
@@ -487,6 +488,12 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("list_standing_times", ProblemCode::NotFound),
     ("start_standing_time", ProblemCode::NotFound),
     ("end_standing_time", ProblemCode::NotFound),
+    ("remove_my_place", ProblemCode::NotFound),
+    ("list_client_places", ProblemCode::NotFound),
+    ("add_client_place", ProblemCode::NotFound),
+    ("remove_client_place", ProblemCode::NotFound),
+    ("set_travel_time", ProblemCode::NotFound),
+    ("get_visit_address", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),

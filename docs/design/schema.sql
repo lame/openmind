@@ -589,6 +589,7 @@ CREATE TABLE client_places (
   travel_minutes INTEGER NOT NULL CHECK (travel_minutes >= 0), -- each way; added to the instructor's calendar
   archived_at INTEGER
 ) STRICT;
+CREATE INDEX client_places_person ON client_places (person_id);
 
 CREATE TABLE substitution_requests (
   substitution_id TEXT PRIMARY KEY,

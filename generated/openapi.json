@@ -108,6 +108,42 @@
         ],
         "type": "object"
       },
+      "AddClientPlace": {
+        "additionalProperties": false,
+        "description": "The same for a client, by the desk.",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "travel_minutes": {
+            "default": 0,
+            "description": "How long the way there takes. It is also added for the way back.",
+            "format": "uint16",
+            "maximum": 240,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "label",
+          "address"
+        ],
+        "type": "object"
+      },
       "AddContact": {
         "additionalProperties": false,
         "properties": {
@@ -121,6 +157,34 @@
         },
         "required": [
           "person_id",
+          "address"
+        ],
+        "type": "object"
+      },
+      "AddMyPlace": {
+        "additionalProperties": false,
+        "description": "Keeps a place of the caller, or of someone they look after.",
+        "properties": {
+          "address": {
+            "description": "With all that is needed to find the door. At most 500 characters.",
+            "type": "string"
+          },
+          "label": {
+            "description": "What they call it, such as \"Home\". Staff see it.",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "person_id": {
+            "default": null,
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "label",
           "address"
         ],
         "type": "object"
@@ -999,6 +1063,15 @@
             "pattern": "^opt_[0-9a-z]{26}$",
             "type": "string"
           },
+          "client_place_id": {
+            "default": null,
+            "description": "Where, if the option is held at the client's place. One of the client's own places.",
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "instructor_id": {
             "default": null,
             "description": "Nothing means anyone who is free.",
@@ -1048,6 +1121,15 @@
           "appointment_option_id": {
             "pattern": "^opt_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "client_place_id": {
+            "default": null,
+            "description": "Where, if the option is held at the client's place. One of the client's own places.",
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "instructor_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -2602,6 +2684,44 @@
             "description": "The lowest first.",
             "items": {
               "$ref": "#/components/schemas/ClientLevelInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ClientPlaceInfo": {
+        "description": "Without the address, which only the staff of a session there see.",
+        "properties": {
+          "client_place_id": {
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "travel_minutes": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client_place_id",
+          "label",
+          "travel_minutes"
+        ],
+        "type": "object"
+      },
+      "ClientPlaces": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ClientPlaceInfo"
             },
             "type": "array"
           }
@@ -4686,11 +4806,20 @@
       },
       "HeldAt": {
         "description": "Where it is held.",
-        "enum": [
-          "studio",
-          "online"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "studio",
+              "online"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "client",
+            "description": "At the client's place. The instructor travels.",
+            "type": "string"
+          }
+        ]
       },
       "HeldClientLevel": {
         "description": "A level that staff gave by hand.",
@@ -5846,6 +5975,40 @@
         ],
         "type": "object"
       },
+      "MyPlace": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "client_place_id": {
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_place_id",
+          "label",
+          "address"
+        ],
+        "type": "object"
+      },
+      "MyPlaces": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyPlace"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "NamedRole": {
         "properties": {
           "permissions": {
@@ -6182,6 +6345,14 @@
           "changed": {
             "description": "Someone changed it apart from its series.",
             "type": "boolean"
+          },
+          "client_place_id": {
+            "description": "Set when it is at the client's place.",
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "plan": {
             "$ref": "#/components/schemas/Plan"
@@ -7616,6 +7787,18 @@
           "tag_ids",
           "levels",
           "version"
+        ],
+        "type": "object"
+      },
+      "PlaceAdded": {
+        "properties": {
+          "client_place_id": {
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_place_id"
         ],
         "type": "object"
       },
@@ -9238,6 +9421,25 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "RemoveClientPlace": {
+        "additionalProperties": false,
+        "description": "Deletes the address for good, such as one that was written down wrong.",
+        "properties": {
+          "client_place_id": {
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "client_place_id"
+        ],
+        "type": "object"
+      },
       "RemoveContact": {
         "additionalProperties": false,
         "properties": {
@@ -9284,6 +9486,20 @@
         },
         "required": [
           "media_id"
+        ],
+        "type": "object"
+      },
+      "RemoveMyPlace": {
+        "additionalProperties": false,
+        "description": "Forgets the address for good.",
+        "properties": {
+          "client_place_id": {
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_place_id"
         ],
         "type": "object"
       },
@@ -9427,6 +9643,15 @@
             "pattern": "^opt_[0-9a-z]{26}$",
             "type": "string"
           },
+          "client_place_id": {
+            "default": null,
+            "description": "Where, if the option is held at the client's place. One of the client's own places.",
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "instructor_id": {
             "default": null,
             "description": "Nothing means anyone.",
@@ -9479,6 +9704,14 @@
           },
           "asked_at": {
             "type": "string"
+          },
+          "client_place_id": {
+            "description": "Set when it is at the client's place.",
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "expires_at": {
             "description": "Until when the one whose turn it is can answer.",
@@ -10776,6 +11009,32 @@
         ],
         "type": "object"
       },
+      "SetTravelTime": {
+        "additionalProperties": false,
+        "description": "How long the way to a client takes, from now on. What is booked keeps the time it has.",
+        "properties": {
+          "client_place_id": {
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "travel_minutes": {
+            "format": "uint16",
+            "maximum": 240,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "client_place_id",
+          "travel_minutes"
+        ],
+        "type": "object"
+      },
       "SetUp": {
         "additionalProperties": false,
         "description": "Everything a new instance needs to know. All of it can be changed later.",
@@ -11029,6 +11288,14 @@
           "appointment_option_id": {
             "pattern": "^opt_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "client_place_id": {
+            "description": "Set when it is at the client's place.",
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "every_weeks": {
             "format": "uint8",
@@ -11291,6 +11558,15 @@
           "appointment_option_id": {
             "pattern": "^opt_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "client_place_id": {
+            "default": null,
+            "description": "Where, if the option is held at the client's place. One of the client's own places.",
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "every_weeks": {
             "description": "1 is every week.",
@@ -11896,6 +12172,21 @@
           }
         ]
       },
+      "TravelTimeSet": {
+        "properties": {
+          "not_free": {
+            "description": "Days of the next four months on which a standing time there cannot be.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "not_free"
+        ],
+        "type": "object"
+      },
       "TrialState": {
         "description": "A restore in an empty database of its own. The company's own data stays as it is.",
         "oneOf": [
@@ -12272,6 +12563,14 @@
           "cancel_until": {
             "type": "string"
           },
+          "client_place_id": {
+            "description": "Set when it is at the client's place.",
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "instructor_id": {
             "description": "Who it is with, if the company shows them.",
             "pattern": "^per_[0-9a-z]{26}$",
@@ -12336,6 +12635,21 @@
           "payment",
           "session_cancelled",
           "cancel_until"
+        ],
+        "type": "object"
+      },
+      "VisitAddress": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "address"
         ],
         "type": "object"
       },
@@ -13028,6 +13342,55 @@
         "summary": "Remove a program"
       }
     },
+    "/api/v1/appointments/address": {
+      "get": {
+        "description": "The address of a private session at the client's place, for its instructor and the desk, until a day after its end.",
+        "operationId": "get_visit_address",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ses_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitAddress"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Where a private session is"
+      }
+    },
     "/api/v1/appointments/book": {
       "post": {
         "description": "Books a free time for the person who asks, or for someone they look after, and takes the visit from a pass. A time that someone else took meanwhile is refused, with the closest ones that are free.",
@@ -13050,6 +13413,7 @@
             "application/json": {
               "example": {
                 "appointment_option_id": "opt_00000000010000000000000000",
+                "client_place_id": null,
                 "instructor_id": null,
                 "pass_id": null,
                 "person_id": null,
@@ -13110,6 +13474,7 @@
             "application/json": {
               "example": {
                 "appointment_option_id": "opt_00000000010000000000000000",
+                "client_place_id": null,
                 "instructor_id": "per_00000000010000000000000000",
                 "pass_id": null,
                 "pays_at_desk": false,
@@ -13835,6 +14200,7 @@
             "application/json": {
               "example": {
                 "appointment_option_id": "opt_00000000010000000000000000",
+                "client_place_id": null,
                 "instructor_id": null,
                 "message": "",
                 "person_id": null,
@@ -14114,6 +14480,7 @@
             "application/json": {
               "example": {
                 "appointment_option_id": "opt_00000000010000000000000000",
+                "client_place_id": null,
                 "every_weeks": 1,
                 "from": "2027-01-05",
                 "instructor_id": "per_00000000010000000000000000",
@@ -14166,6 +14533,20 @@
             "schema": {
               "pattern": "^opt_[0-9a-z]{26}$",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "client_place_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Where, if the option is held at the client's place. One of the client's own places.",
+              "pattern": "^plc_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -19885,6 +20266,162 @@
         "summary": "My passes"
       }
     },
+    "/api/v1/me/places": {
+      "get": {
+        "description": "The addresses that the person who asks, or someone they look after, keeps for private sessions at their place.",
+        "operationId": "list_my_places",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPlaces"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My places"
+      }
+    },
+    "/api/v1/me/places/add": {
+      "post": {
+        "description": "Keeps an address of the person who asks, or of someone they look after, for private sessions that are held at the client's place. Only they and the staff of a session there see it.",
+        "operationId": "add_my_place",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "address": "1 Example Street, second bell",
+                "label": "Home",
+                "person_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddMyPlace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceAdded"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Keep a place of mine"
+      }
+    },
+    "/api/v1/me/places/remove": {
+      "post": {
+        "description": "Deletes an address for good. It is refused while something is booked or asked for there.",
+        "operationId": "remove_my_place",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "client_place_id": "plc_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveMyPlace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a place of mine"
+      }
+    },
     "/api/v1/me/requests": {
       "get": {
         "description": "The private sessions that the person who asks, or someone they look after, asked for, with what the studio offers.",
@@ -21626,6 +22163,227 @@
           }
         },
         "summary": "The passes of a client"
+      }
+    },
+    "/api/v1/people/places": {
+      "get": {
+        "description": "What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses. Instructors see those of their own clients.",
+        "operationId": "list_client_places",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPlaces"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The places of a client"
+      }
+    },
+    "/api/v1/people/places/add": {
+      "post": {
+        "description": "Keeps an address of a client for private sessions that are held there, and how long the way takes. Afterwards only the client and the staff of a session there see the address.",
+        "operationId": "add_client_place",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "address": "1 Example Street, second bell",
+                "label": "Home",
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "travel_minutes": 20
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddClientPlace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceAdded"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Keep a place of a client"
+      }
+    },
+    "/api/v1/people/places/remove": {
+      "post": {
+        "description": "Deletes an address of a client for good. It is refused while something is booked or asked for there.",
+        "operationId": "remove_client_place",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "client_place_id": "plc_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveClientPlace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a place of a client"
+      }
+    },
+    "/api/v1/people/places/travel": {
+      "post": {
+        "description": "Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has. It is refused while a time there is offered. The answer names the days on which a standing time there cannot be, now that the way is longer. Instructors can do it for their own clients.",
+        "operationId": "set_travel_time",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "client_place_id": "plc_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "travel_minutes": 20
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetTravelTime"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TravelTimeSet"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say how long the way to a client takes"
       }
     },
     "/api/v1/people/restore": {
