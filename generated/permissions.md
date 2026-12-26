@@ -63,3 +63,20 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_service` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `change_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `archive_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `list_people` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `get_person` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `create_person` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `change_person` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `archive_person` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `restore_person` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `add_contact` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `remove_contact` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `make_main_contact` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `set_guardian` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `remove_guardian` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `list_tags` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `create_tag` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `change_tag` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `archive_tag` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `tag_person` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `untag_person` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |

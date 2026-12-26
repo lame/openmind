@@ -2,6 +2,7 @@
 
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_ports::effects::EffectRepo;
+use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::outside::OutsideRepo;
@@ -9,10 +10,12 @@ use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
 use openmind_ports::repos::services::ServiceRepo;
 use openmind_ports::repos::sign_in::SignInRepo;
+use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
 mod company;
+mod directory;
 mod effects;
 mod events;
 mod factors;
@@ -23,7 +26,9 @@ mod places;
 mod receipts;
 mod services;
 mod sign_in;
+mod tags;
 mod team;
+mod words;
 
 /// [`Store`] over any database.
 #[derive(Debug)]
@@ -91,6 +96,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn sign_in(&self) -> &dyn SignInRepo {
+        self
+    }
+    fn directory(&self) -> &dyn DirectoryRepo {
+        self
+    }
+    fn tags(&self) -> &dyn TagRepo {
         self
     }
     fn team(&self) -> &dyn TeamRepo {
