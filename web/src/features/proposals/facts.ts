@@ -52,7 +52,9 @@ function plain(value: unknown, field: string, reader: Reader): string {
     return value ? texts.yes : texts.no;
   }
   if (typeof value === 'number') {
-    return MONEY.has(field) ? moneyText(value, currency, language) : String(value);
+    // Hundredths of a percent are nothing that anyone reads.
+    const plainly = field === 'bps' ? `${value / 100}%` : String(value);
+    return MONEY.has(field) ? moneyText(value, currency, language) : plainly;
   }
   if (typeof value === 'string') {
     return written(value, field, reader);
@@ -184,6 +186,19 @@ function forPrices(reader: Reader): Reader {
   return { ...reader, messages: { ...messages, proposalsPage: { ...page, fields, whenNothing } } };
 }
 
+/** A code holds from a moment on, as a price does, and may have no limit. */
+function forDiscounts(asked: Reader): Reader {
+  const reader = forPrices(asked);
+  const { proposalsPage: page } = reader.messages;
+  const fields = { ...page.fields, ...page.discountFields };
+  const [most_uses, most_each] = [page.noLimit, page.noLimit];
+  const whenNothing = { ...page.whenNothing, most_uses, most_each };
+  return {
+    ...reader,
+    messages: { ...reader.messages, proposalsPage: { ...page, fields, whenNothing } },
+  };
+}
+
 /** Hours of a day, where other actions have days. */
 function forHours(reader: Reader): Reader {
   const { messages } = reader;
@@ -194,6 +209,8 @@ function forHours(reader: Reader): Reader {
 
 const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
   set_price: forPrices,
+  create_discount: forDiscounts,
+  change_discount: forDiscounts,
   set_bookable_hours: forHours,
 };
 

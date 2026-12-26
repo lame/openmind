@@ -1,9 +1,9 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { inLanguage } from '../../domain/copy.ts';
+import { isCode, offOf } from '../../domain/discount.ts';
 import { amountOf, amountText, moneyText } from '../../domain/money.ts';
 import { fullName } from '../../domain/names.ts';
-import { millionthsOf } from '../../domain/percent.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
@@ -18,6 +18,12 @@ type Client = Schemas['PersonRecord'];
 /** How many of each product. */
 export type Basket = ReadonlyMap<string, number>;
 
+/** What is typed for the discount and the tip. */
+export interface Extra {
+  readonly discount: string;
+  readonly tip: string;
+}
+
 export interface Picked {
   readonly studioId: string;
   /** Nothing for someone who does not say who they are. */
@@ -25,6 +31,9 @@ export interface Picked {
   readonly basket: Basket;
   /** From the basket as it is by then, so that two quick presses both count. */
   readonly onBasket: (change: (basket: Basket) => Basket) => void;
+  /** It stays when someone else buys, or when something is changed after all. */
+  readonly extra: Extra;
+  readonly onExtra: (change: (extra: Extra) => Extra) => void;
   readonly onStarted: (order: Schemas['OrderInfo']) => void;
 }
 
@@ -150,14 +159,9 @@ function Taken({ offers, ...picked }: Picked & { offers: readonly Offer[] }) {
   );
 }
 
-/** "10%" or "5.00". `null` for what is neither. */
+/** "10%", "5.00" or a code. `null` for what is none of them. */
 export function discountOf(text: string, currency: string): Schemas['SaleDiscount'] | null {
-  if (!text.endsWith('%')) {
-    const amount = amountOf(text, currency);
-    return amount === null || amount === 0 ? null : { type: 'amount', amount };
-  }
-  const bps = (millionthsOf(text.slice(0, -1)) ?? 0) / 100;
-  return bps > 0 && Number.isInteger(bps) ? { type: 'percent', bps } : null;
+  return offOf(text, currency) ?? (isCode(text) ? { type: 'code', code: text } : null);
 }
 
 const tipOf = (typed: Typed, currency: string): number | null =>
@@ -175,6 +179,8 @@ const misfitsIn = (typed: Typed, currency: string): string[] => {
 function WorkOut({
   studioId,
   client,
+  extra,
+  onExtra,
   onStarted,
   currency,
   lines,
@@ -210,18 +216,30 @@ function WorkOut({
       )}
       <TextField
         name="discount"
+        value={extra.discount}
+        onType={(discount) => {
+          onExtra((now) => ({ ...now, discount }));
+        }}
         label={texts.discount(currency)}
         hint={texts.discountHint(amountText(500, currency))}
       />
-      <TextField name="tip" label={texts.tip(currency)} />
-      <WhyNot />
+      <TextField
+        name="tip"
+        value={extra.tip}
+        onType={(tip) => {
+          onExtra((now) => ({ ...now, tip }));
+        }}
+        label={texts.tip(currency)}
+      />
+      <WhyNot isKnown={client !== null} />
     </ActForm>
   );
 }
 
 /** What the server marks on a line, in words. The lines have no fields of their own here. */
-function WhyNot() {
-  const texts = useMessages().salesPage;
+function WhyNot({ isKnown }: { isKnown: boolean }) {
+  const messages = useMessages();
+  const [texts, codes] = [messages.salesPage, messages.discountsPage];
   const notForThem = useWrongIn('lines.product_id') !== undefined;
   const notHere = useWrongIn('buyer_id') !== undefined;
   const whoMissing = useWrongIn('lines.for_person_id') !== undefined && !notHere;
@@ -231,7 +249,7 @@ function WhyNot() {
   return (
     <>
       {notForThem && <Alert>{texts.notForThem}</Alert>}
-      {notHere && <Alert>{texts.notHere}</Alert>}
+      {notHere && <Alert>{isKnown ? texts.notHere : codes.needsClient}</Alert>}
       {whoMissing && <Alert>{texts.whoMissing}</Alert>}
       {tooMany && <Alert>{texts.tooMany}</Alert>}
     </>

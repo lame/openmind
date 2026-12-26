@@ -13,6 +13,7 @@ pub mod checkout;
 pub mod company;
 pub mod consents;
 pub mod courses;
+pub mod discounts;
 pub mod experiments;
 pub mod feeds;
 pub mod forms;

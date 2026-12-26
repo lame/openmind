@@ -34,6 +34,7 @@ use openmind_contract::courses::{
     AddCourseSession, CancelCourseRun, ChangeCourseRun, CreateCourseRun, LeaveCourse,
     ListCoursePeople, ListCourseRuns, ListCourses, OpenCourseRun,
 };
+use openmind_contract::discounts::{ChangeDiscount, CreateDiscount};
 use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, ForeseeExperiment,
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
@@ -124,6 +125,7 @@ use crate::card_accounts::ListCardAccounts;
 use crate::cash::GetCashDrawer;
 use crate::company::{GetCompany, GetInstance};
 use crate::consents::GetMyConsents;
+use crate::discounts::ListDiscounts;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
@@ -387,6 +389,9 @@ fn money(visitor: &mut impl Visit) {
     visitor.command::<ArchiveProduct>();
     visitor.command::<SetPrice>();
     visitor.command::<EndPrice>();
+    visitor.query::<ListDiscounts>();
+    visitor.command::<CreateDiscount>();
+    visitor.command::<ChangeDiscount>();
     visitor.query::<ListTaxRates>();
     visitor.command::<AddTaxRate>();
     visitor.command::<EndTaxRate>();

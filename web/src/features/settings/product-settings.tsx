@@ -16,6 +16,7 @@ import { Select, Tick } from '../../ui/field.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
 import { InLanguages, readCopies, untitled, useCopyLanguages } from '../../parts/copy-fields.tsx';
 import { CoverageField, readCoverage } from './coverage.tsx';
+import { DiscountCodes } from './discount-codes.tsx';
 import { PricesOf, usePriceLine } from './product-prices.tsx';
 import {
   changedTerms,
@@ -57,6 +58,7 @@ function Selling({ canSell, canTax }: { canSell: boolean; canTax: boolean }) {
       {({ items, sellers }) => (
         <>
           {canSell && <Sold products={items} sellers={sellers} />}
+          {canSell && <DiscountCodes sellers={sellers} />}
           <TaxRates sellers={sellers} canEdit={canTax} />
         </>
       )}

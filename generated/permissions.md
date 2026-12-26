@@ -80,6 +80,9 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `archive_product` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `set_price` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `end_price` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `list_discounts` | Reads | `Can(OfferEdit, Company)` | ReadStudio | OwnPages |
+| `create_discount` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `change_discount` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `list_tax_rates` | Reads | `AnyOf([Can(OfferEdit, Company), Can(MoneyEdit, Company)])` | ReadStudio | OwnPages |
 | `add_tax_rate` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `end_tax_rate` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |

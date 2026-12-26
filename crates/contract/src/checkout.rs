@@ -17,6 +17,10 @@ pub struct StartCheckout {
     pub studio_id: Id<Studio>,
     #[schemars(length(min = 1, max = 50))]
     pub lines: Vec<SaleLine>,
+    /// A discount code of the studio.
+    #[serde(default)]
+    #[schemars(length(max = 40))]
+    pub code: Option<String>,
 }
 
 /// Asks what became of the payment. A page sends it when the card form says that it is done.

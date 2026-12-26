@@ -16,6 +16,7 @@ pub mod clip;
 pub mod consent;
 pub mod contact;
 pub mod course;
+pub mod discount;
 pub mod experiment;
 pub mod feed;
 pub mod form;

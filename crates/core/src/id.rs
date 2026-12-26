@@ -54,6 +54,7 @@ kinds! {
     Product = "prd",
     Price = "prc",
     TaxRate = "tax",
+    Discount = "dsc",
     Order = "ord",
     OrderLine = "oln",
     Payment = "pay",

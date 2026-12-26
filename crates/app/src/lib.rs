@@ -17,6 +17,7 @@ pub mod company;
 pub mod consents;
 pub mod contacts;
 mod courses;
+pub mod discounts;
 pub mod effects;
 mod family;
 mod form;

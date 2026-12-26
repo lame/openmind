@@ -4,7 +4,6 @@
 use std::fmt;
 use std::num::NonZeroU32;
 
-use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -239,42 +238,6 @@ fn price_line(
         tax,
         total,
     })
-}
-
-/// When a discount code works, and how often it was used so far.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DiscountFacts {
-    pub from: Timestamp,
-    /// The first moment it no longer works.
-    pub until: Option<Timestamp>,
-    pub most: Option<NonZeroU32>,
-    pub most_each: Option<NonZeroU32>,
-    pub used: u32,
-    pub used_by_buyer: u32,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum DiscountProblem {
-    NotYet,
-    Over,
-    UsedUp,
-    UsedByYou,
-}
-
-pub fn check_discount(facts: &DiscountFacts, now: Timestamp) -> Result<(), DiscountProblem> {
-    let reached = |most: Option<NonZeroU32>, used| most.is_some_and(|most| used >= most.get());
-    if now < facts.from {
-        Err(DiscountProblem::NotYet)
-    } else if facts.until.is_some_and(|until| now >= until) {
-        Err(DiscountProblem::Over)
-    } else if reached(facts.most, facts.used) {
-        Err(DiscountProblem::UsedUp)
-    } else if reached(facts.most_each, facts.used_by_buyer) {
-        Err(DiscountProblem::UsedByYou)
-    } else {
-        Ok(())
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

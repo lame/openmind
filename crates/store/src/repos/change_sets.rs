@@ -141,6 +141,10 @@ pub const NAMED: &[(&str, &str)] = &[
         "SELECT name FROM merchants WHERE merchant_id = ?",
     ),
     (
+        "dsc",
+        "SELECT code AS name FROM discounts WHERE discount_id = ?",
+    ),
+    (
         "tax",
         "SELECT name || ' ' || rate_millionths / 10000.0 || '%' AS name FROM tax_rates WHERE tax_rate_id = ?",
     ),

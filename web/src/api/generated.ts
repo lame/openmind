@@ -1351,7 +1351,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Start to buy
-         * @description Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.
+         * @description Works out what the caller pays for visits, packs, memberships, courses and things, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.
          */
         readonly post: operations["start_checkout"];
         readonly delete?: never;
@@ -2034,6 +2034,66 @@ export interface paths {
          * @description Takes the visit of a booking that is still to be paid from a pass of the client.
          */
         readonly post: operations["use_pass"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/discounts": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Discount codes
+         * @description The codes that make a sale cheaper, also those that are over, and how often each was used.
+         */
+        readonly get: operations["list_discounts"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/discounts/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a discount code
+         * @description Changes what a code does or when it works. Sales that were started keep what they had. To end a code, set `until` to now, or to its `from` if it has not begun.
+         */
+        readonly post: operations["change_discount"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/discounts/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a discount code
+         * @description Makes a code that takes a percentage or an amount off a sale, on the web and at the desk. It can have a first and a last moment, and a limit for all sales and for each client. A code that takes everything off gives passes away. Of a membership it makes only the first payment cheaper.
+         */
+        readonly post: operations["create_discount"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6817,6 +6877,16 @@ export interface components {
              */
             readonly version: number;
         };
+        /**
+         * @description Sales that were started keep what they had. To end a code, set `until` to now, or to its `from` if
+         *     it has not begun.
+         */
+        readonly ChangeDiscount: {
+            readonly discount_id: string;
+            readonly plan: components["schemas"]["DiscountPlan"];
+            /** Format: uint32 */
+            readonly version: number;
+        };
         readonly ChangeExperiment: {
             readonly experiment_id: string;
             readonly goal: components["schemas"]["ExperimentGoal"];
@@ -7194,6 +7264,18 @@ export interface components {
         readonly CloseStudio: {
             readonly studio_id: string;
         };
+        /** @description Off the whole sale, before tax that is added. Of a membership only the first payment is cheaper. */
+        readonly CodeOff: {
+            /** Format: uint16 */
+            readonly bps: number;
+            /** @constant */
+            readonly type: "percent";
+        } | {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            /** @constant */
+            readonly type: "amount";
+        };
         /** @description The same for every address, whether somebody has it or not. */
         readonly CodeSent: {
             /** @description To send back with the code. */
@@ -7449,6 +7531,14 @@ export interface components {
             readonly single_visits: boolean;
             readonly studio_id: string;
         };
+        readonly CreateDiscount: {
+            /**
+             * @description Whose sales. It may be left out when the company has only one merchant.
+             * @default null
+             */
+            readonly merchant_id: string | null;
+            readonly plan: components["schemas"]["DiscountPlan"];
+        };
         readonly CreateExperiment: {
             readonly goal: components["schemas"]["ExperimentGoal"];
             /**
@@ -7693,6 +7783,57 @@ export interface components {
              * @default false
              */
             readonly even_if_open: boolean;
+        };
+        readonly DiscountCreated: {
+            readonly discount_id: string;
+        };
+        readonly DiscountInfo: {
+            /** @description Three letters, such as `USD`. */
+            readonly currency: string;
+            readonly discount_id: string;
+            readonly merchant_id: string;
+            readonly plan: components["schemas"]["DiscountPlan"];
+            /**
+             * Format: uint32
+             * @description By sales that are paid, or that somebody is paying now.
+             */
+            readonly used: number;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        /** @description What a code does, and when. */
+        readonly DiscountPlan: {
+            /** @description Letters, digits and dashes, with at least one letter. Small and large letters are the same. */
+            readonly code: string;
+            /**
+             * @description Nothing means from now on.
+             * @default null
+             */
+            readonly from: string | null;
+            /**
+             * Format: uint32
+             * @description How many sales of one client it works for.
+             * @default null
+             */
+            readonly most_each: number | null;
+            /**
+             * Format: uint32
+             * @description How many sales it works for.
+             * @default null
+             */
+            readonly most_uses: number | null;
+            readonly off: components["schemas"]["CodeOff"];
+            /**
+             * @description The first moment it no longer works.
+             * @default null
+             */
+            readonly until: string | null;
+        };
+        readonly Discounts: {
+            readonly items: readonly components["schemas"]["DiscountInfo"][];
         };
         /** @description Nothing more to say. */
         readonly Done: Record<string, never>;
@@ -9417,7 +9558,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -9980,6 +10121,10 @@ export interface components {
             readonly amount: number;
             /** @constant */
             readonly type: "amount";
+        } | {
+            readonly code: string;
+            /** @constant */
+            readonly type: "code";
         };
         readonly SaleLine: {
             /**
@@ -10448,6 +10593,11 @@ export interface components {
         readonly StartAuthenticator: Record<string, never>;
         /** @description Works out what the caller has to pay, and begins a payment for it. It holds for half an hour. */
         readonly StartCheckout: {
+            /**
+             * @description A discount code of the studio.
+             * @default null
+             */
+            readonly code: string | null;
             readonly lines: readonly components["schemas"]["SaleLine"][];
             readonly studio_id: string;
         };
@@ -13615,6 +13765,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "code": null,
                  *       "lines": [
                  *         {
                  *           "for_person_id": null,
@@ -15004,6 +15155,140 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_discounts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Discounts"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_discount: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "discount_id": "dsc_00000000010000000000000000",
+                 *       "plan": {
+                 *         "code": "SUMMER-10",
+                 *         "from": null,
+                 *         "most_each": 1,
+                 *         "most_uses": 100,
+                 *         "off": {
+                 *           "bps": 1000,
+                 *           "type": "percent"
+                 *         },
+                 *         "until": null
+                 *       },
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeDiscount"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_discount: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "merchant_id": null,
+                 *       "plan": {
+                 *         "code": "SUMMER-10",
+                 *         "from": null,
+                 *         "most_each": 1,
+                 *         "most_uses": 100,
+                 *         "off": {
+                 *           "bps": 1000,
+                 *           "type": "percent"
+                 *         },
+                 *         "until": null
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateDiscount"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["DiscountCreated"];
                 };
             };
             /** @description A problem */
