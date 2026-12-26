@@ -34,6 +34,7 @@ fn counts(visits: u32, sign_ups: u32, bookings: u32) -> ResultCounts {
         visits,
         sign_ups,
         bookings,
+        ..ResultCounts::default()
     }
 }
 
@@ -82,7 +83,12 @@ fn a_plan_shows_what_its_links_brought_in_by_where_they_stand() {
     desk.link(&plan_id, "instagram");
     desk.link(&plan_id, "door-poster");
     for _ in 0..3 {
-        follow(&desk.classes.office.studio.store, "instagram").unwrap();
+        follow(
+            &desk.classes.office.studio.store,
+            "instagram",
+            Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
     }
     // Flo's account was made just now, Eve's long ago.
     desk.script("UPDATE people SET created_at = 1799157600000 WHERE given_name = 'Flo'");

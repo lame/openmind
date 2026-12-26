@@ -92,6 +92,7 @@ Each is an enum with one function, `next(state, event) -> Result<State, NotAllow
 **Membership**: pending → active ⇄ frozen; active ⇄ past_due; active or frozen → ending → ended; ending → active when the member stays after all; pending or past_due → ended, since nothing is paid ahead.
 **Pay statement**: draft ⇄ held; draft → released → sent → paid; draft → dismissed.
 **Session**: draft → open → finished; draft or open → cancelled.
+**Task**: any state to any other, but to done only as [section 20](20-board-and-time.md) says. **Week of a time card**: open ⇄ sent → approved; approved → open.
 **Merchant**: setup → shadow → live ⇄ paused; setup → live; shadow → setup (undo of an import).
 **Effect**: section 4.
 
@@ -106,9 +107,9 @@ A merchant in `setup` or `shadow` is quiet: the old system still runs the studio
 pub struct LiveMerchant { id: Id<Merchant>, zone: Zone }
 ```
 
-Needing a `&LiveMerchant`: booking by a client, holds, waitlist moves, no-shows and late-cancel results, billing, every message to a client, every calendar or social write. Sign-in codes and messages to staff are the only mail before that. So a job cannot forget the check: it would not compile. The effect runner checks again when it runs, by `effects.merchant_id`.
+Needing a `&LiveMerchant`: booking by a client, holds, waitlist moves, charging a card, every message to a client, every calendar or social write. Sign-in codes and messages to staff are the only mail before that. So a job cannot forget the check: it would not compile. The effect runner checks again when it runs, by `effects.merchant_id`.
 
-Every journal entry needs a `&KeepsBooks`, which a merchant that is `live` or `paused` has. An entry moves no money, so a pause must not lose one: staff can let a visit pass during it, and another owner's studio still earns the visits of its passes.
+Every journal entry needs a `&KeepsBooks`, which a merchant that is `live` or `paused` has. An entry moves no money, so a pause must not lose one: visits are settled and billed during it, staff can let a visit pass during it, and another owner's studio still earns the visits of its passes.
 
 In `shadow`, staff can sign in, look around, correct set-up and practise in the preview. Sessions move to `finished` by time, but bookings stay `booked` until the next catch-up brings the real outcome from the old system. Clients see "opens on ...".
 
@@ -326,7 +327,7 @@ pub enum PayTerms {
 pub enum PayResult { Computed(PayCalculation), CannotCompute(PayGap) }
 ```
 
-A statement keeps to these rules: terms as data, a result that is either a full calculation or a named gap (never a guess), a negative result carried to the next statement, and a person who releases each statement. A released statement is frozen: later changes make a correction line on the next one.
+A statement keeps to these rules: terms as data, a result that is either a full calculation or a named gap (never a guess), a negative result carried to the next statement, and a person who releases each statement. A released statement is frozen: later changes make a correction line on the next one. Where the hours of `Hourly` come from: [section 20](20-board-and-time.md).
 
 ### Segments and tags
 

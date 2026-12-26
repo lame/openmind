@@ -13,7 +13,7 @@ use openmind_core::booking::{
     CanWait, Ended, PayWish, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
 };
 use openmind_core::id::{Booking, Id, Person, Session, Studio};
-use openmind_core::merchant::{LiveMerchant, MerchantState};
+use openmind_core::merchant::{KeepsBooks, LiveMerchant, MerchantState};
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassFacts, UsesLeft, Wish};
 use openmind_core::product::SessionToCover;
@@ -32,6 +32,7 @@ use openmind_ports::repos::schedule::SessionRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, Refusal, Stop};
+use crate::deposits::{ask_for, deposit_of};
 use crate::passes;
 use crate::places::kept;
 use crate::run::require;
@@ -57,6 +58,8 @@ pub struct Place {
     /// Only a live studio moves people by itself, or lets clients book.
     pub live: Option<LiveMerchant>,
     pub live_from: Option<Timestamp>,
+    /// Also while it is paused, because the books go on then.
+    pub books: Option<KeepsBooks>,
     /// What was booked, for a private session.
     pub option: Option<OptionRow>,
     /// The course it is a part of.
@@ -71,8 +74,8 @@ fn policy_of(option: &OptionRow, studio: BookingPolicy) -> BookingPolicy {
         closes_minutes: 0,
         waitlist: WaitlistRule::Off,
         without_pass: match option.paid {
-            PaidWhen::AtBooking => WithoutPass::Refuse,
-            PaidWhen::After => WithoutPass::AtDesk,
+            PaidWhen::AtBooking | PaidWhen::Deposit => WithoutPass::Refuse,
+            PaidWhen::After | PaidWhen::Invoice => WithoutPass::AtDesk,
         },
         ..studio
     }
@@ -115,6 +118,7 @@ impl Place {
             course,
             state: merchant.state,
             live_from: merchant.live_from,
+            books: KeepsBooks::check(merchant.id.clone(), merchant.zone.clone(), merchant.state),
             live: LiveMerchant::check(merchant.id, merchant.zone, merchant.state),
         })
     }
@@ -155,7 +159,7 @@ impl Place {
     /// It ends after the studio went live.
     pub fn is_in_our_books(&self) -> bool {
         let ends_at = self.session.slot.ends_at;
-        self.live.is_some() && self.live_from.is_some_and(|from| from <= ends_at)
+        self.books.is_some() && self.live_from.is_some_and(|from| from <= ends_at)
     }
 
     /// While the old system still runs the studio, its bookings are only followed.
@@ -242,10 +246,14 @@ fn facts(
         .get(person)?
         .is_some_and(|row| row.presence == Presence::Active);
     let mut passes: Vec<_> = repos.passes().of(person)?;
-    if let Some((_, held)) = late_use(place, person, repos)? {
-        // It pays for the same session once more, so nobody pays twice for one place.
+    if let Some((late, held)) = late_use(place, person, repos)? {
+        // It pays for the same session once more, so nobody pays twice for one place. A bill that
+        // nobody paid goes away with the visit, and so does its pass. A deposit goes back, and is
+        // asked for again.
+        let is_owed = repos.orders().open_bill_of(&held.pass)?.is_some()
+            || deposit_of(&late, repos)?.is_some();
         let own = passes.iter_mut().find(|pass| pass.facts.id == held.pass);
-        if let Some(pass) = own {
+        if let Some(pass) = own.filter(|_| !is_owed) {
             pass.facts = with_use_back(&pass.facts, &held)?;
         }
     }
@@ -316,13 +324,13 @@ fn pay(
     place: &Place,
     repos: &dyn Repos,
     ask: &Ask<'_>,
-) -> Result<(), DbFault> {
+) -> Result<(), Stop> {
     if let Some((late, _)) = late_use(place, &row.person, repos)? {
         passes::give_back(&late, repos, ask)?;
     }
     match how {
-        PayWith::Pass(used) => passes::take(used, &row.id, repos, ask),
-        PayWith::AtDesk => Ok(()),
+        PayWith::Pass(used) => Ok(passes::take(used, &row.id, repos, ask)?),
+        PayWith::AtDesk => ask_for(row, place, repos, ask),
     }
 }
 

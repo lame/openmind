@@ -175,8 +175,8 @@ impl Query for ListOwed {
     const FACTS: Facts = Facts {
         name: "list_owed",
         path: "/api/v1/desk/owed",
-        title: "What members owe",
-        description: "The bills of memberships of a studio that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.",
+        title: "Open bills",
+        description: "The bills of a studio for memberships and private sessions that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadMoney),
     };

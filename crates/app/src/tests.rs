@@ -25,6 +25,8 @@ use crate::sign_in::EXAMPLE_SET_UP_CODE;
 mod agents;
 mod arrivals;
 mod backups;
+mod bills;
+mod board;
 mod book_checks;
 mod booking;
 mod books;
@@ -35,6 +37,7 @@ mod change_sets;
 mod clips;
 mod courses;
 mod credit;
+mod deposits;
 mod desk;
 mod discounts;
 mod experiments;
@@ -71,6 +74,7 @@ mod sold;
 mod standing;
 mod tax_rates;
 mod telling;
+mod time_cards;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
@@ -443,6 +447,25 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("end_price", ProblemCode::NotFound),
     ("change_discount", ProblemCode::NotFound),
     ("end_tax_rate", ProblemCode::NotFound),
+    ("get_board", ProblemCode::NotFound),
+    ("get_time_card", ProblemCode::NotFound),
+    ("list_time_cards", ProblemCode::NotFound),
+    ("get_pay_hours", ProblemCode::NotFound),
+    ("save_time_line", ProblemCode::NotFound),
+    ("remove_time_line", ProblemCode::NotFound),
+    ("send_week", ProblemCode::NotFound),
+    ("approve_week", ProblemCode::WrongMoment),
+    ("give_back_week", ProblemCode::WrongMoment),
+    ("set_hour_limits", ProblemCode::NotFound),
+    ("set_pay_period", ProblemCode::NotFound),
+    ("get_task", ProblemCode::NotFound),
+    ("list_closed_tasks", ProblemCode::NotFound),
+    ("create_task", ProblemCode::NotFound),
+    ("change_task", ProblemCode::NotFound),
+    ("move_task", ProblemCode::NotFound),
+    ("comment_on_task", ProblemCode::NotFound),
+    ("create_project", ProblemCode::NotFound),
+    ("change_project", ProblemCode::NotFound),
     ("change_service", ProblemCode::NotFound),
     ("archive_service", ProblemCode::NotFound),
     ("change_form", ProblemCode::NotFound),
@@ -494,6 +517,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_media", ProblemCode::NotFound),
     ("remove_media", ProblemCode::NotFound),
     ("change_short_link", ProblemCode::NotFound),
+    ("set_plan_of_code", ProblemCode::NotFound),
     ("list_feed_posts", ProblemCode::NotFound),
     ("create_feed", ProblemCode::NotFound),
     ("change_feed", ProblemCode::NotFound),
@@ -568,6 +592,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("keep_my_membership", ProblemCode::NotFound),
     ("resume_billing", ProblemCode::NotFound),
     ("waive_period", ProblemCode::NotFound),
+    ("let_bill_go", ProblemCode::NotFound),
     ("get_booking_rules", ProblemCode::NotFound),
     ("set_booking_rules", ProblemCode::NotFound),
     ("list_free_times", ProblemCode::NotFound),

@@ -68,6 +68,7 @@ export const problems = both<Texts>(
     no_postal_address:
       'Each of these emails has to show where the studio is. Add the address of the studio first.',
     their_own_no: 'They said no themselves, so only they can say yes again.',
+    needs_review: 'Someone else has to look at this task before it is done.',
     already_set_up: 'This studio is set up already.',
     not_set_up: 'This studio is not set up yet.',
     unavailable: broken,
@@ -136,6 +137,7 @@ export const problems = both<Texts>(
     no_postal_address:
       'Cada uno de estos correos tiene que decir dónde está el estudio. Agrega primero la dirección del estudio.',
     their_own_no: 'Esta persona dijo que no, así que solo ella puede volver a aceptar.',
+    needs_review: 'Otra persona tiene que revisar esta tarea antes de terminarla.',
     already_set_up: 'Este estudio ya está configurado.',
     not_set_up: 'Este estudio todavía no está configurado.',
     unavailable: roto,

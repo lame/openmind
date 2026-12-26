@@ -42,7 +42,7 @@ pub fn give_bo_an_address(office: &Office) {
 }
 
 /// Bo gives sessions, Eve and Flo have an address, and Gus is Eve's child without one.
-fn give_addresses(office: &Office) {
+pub fn give_addresses(office: &Office) {
     office.studio.script(
         "INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
          VALUES ('cnt_00000000020000000000000000', 'per_00000000020000000000000000', 'email', 'bo@example.com', 1),
@@ -87,7 +87,7 @@ pub fn mail(office: &mut Office) -> Vec<OutgoingMessage> {
     mail.sent.into_inner()
 }
 
-fn mail_at(office: &Office, now: &str) -> Vec<OutgoingMessage> {
+pub fn mail_at(office: &Office, now: &str) -> Vec<OutgoingMessage> {
     let mail = Mailbox::default();
     post(office, now.parse().unwrap(), &mail);
     mail.sent.into_inner()

@@ -7,12 +7,14 @@ use openmind_ports::repos::appointments::AppointmentRepo;
 use openmind_ports::repos::arrivals::ArrivalRepo;
 use openmind_ports::repos::backups::BackupRepo;
 use openmind_ports::repos::balance::BalanceRepo;
+use openmind_ports::repos::board::BoardRepo;
 use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::campaigns::CampaignRepo;
 use openmind_ports::repos::card_payments::CardPaymentRepo;
 use openmind_ports::repos::card_refunds::CardRefundRepo;
 use openmind_ports::repos::change_sets::ChangeSetRepo;
+use openmind_ports::repos::codes::CodeRepo;
 use openmind_ports::repos::connections::ConnectionRepo;
 use openmind_ports::repos::consents::ConsentRepo;
 use openmind_ports::repos::courses::CourseRepo;
@@ -48,6 +50,7 @@ use openmind_ports::repos::sites::SiteRepo;
 use openmind_ports::repos::standing::StandingRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
+use openmind_ports::repos::time_cards::TimeCardRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
 mod agents;
@@ -55,12 +58,14 @@ mod appointments;
 mod arrivals;
 mod backups;
 mod balance;
+mod board;
 mod bookings;
 mod books;
 mod campaigns;
 mod card_payments;
 mod card_refunds;
 pub mod change_sets;
+pub mod codes;
 mod company;
 mod connections;
 mod consents;
@@ -102,6 +107,7 @@ mod sites;
 mod standing;
 mod tags;
 mod team;
+mod time_cards;
 mod words;
 
 /// [`Store`] over any database.
@@ -164,6 +170,13 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn requests(&self) -> &dyn RequestRepo {
         self
     }
+    fn time_cards(&self) -> &dyn TimeCardRepo {
+        self
+    }
+
+    fn board(&self) -> &dyn BoardRepo {
+        self
+    }
     fn bookings(&self) -> &dyn BookingRepo {
         self
     }
@@ -174,6 +187,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn gift_cards(&self) -> &dyn GiftCardRepo {
+        self
+    }
+    fn codes(&self) -> &dyn CodeRepo {
         self
     }
     fn discounts(&self) -> &dyn DiscountRepo {

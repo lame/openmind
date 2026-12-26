@@ -65,6 +65,7 @@ const device: Platform = {
   cardForm: () => Promise.resolve(null),
   shrink: () => Promise.resolve(null),
   saveCode: () => Promise.resolve(false),
+  saveText: () => undefined,
   timeZone: 'America/New_York',
   now: () => new Date('2027-01-05T14:00:00Z'),
 };
@@ -108,6 +109,7 @@ export function open(
     '/api/v1/me': refused('needs_sign_in'),
     '/api/v1/auth/passkeys': { items: [] },
     '/api/v1/change-sets': { items: [] },
+    '/api/v1/me/bills': { items: [] },
     '/api/v1/me/memberships': { items: [] },
     '/api/v1/me/consents': { marketing_email: 'unknown', evidence: null, at: null },
     '/api/v1/people/consents': { marketing_email: 'unknown', evidence: null, at: null },

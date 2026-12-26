@@ -2,11 +2,13 @@ import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useAllPosts, useRead } from '../../api/hooks.ts';
 import { dateText } from '../../domain/days.ts';
+import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Note, Section } from '../../ui/page.tsx';
 import { Table } from '../../ui/table.tsx';
 import { known, type Post, useThisWeek } from './facts.ts';
+import { PlanCodes } from './plan-codes.tsx';
 import { PlanLinks, usePlaceName } from './plan-links.tsx';
 import { OpenedPost, PostList } from './post-list.tsx';
 import { useState } from 'react';
@@ -43,15 +45,16 @@ function PlanDetails({ plan }: { plan: Plan }) {
       <Section title={name}>
         <Note>{texts.fromTo(dateText(first_day, language), dateText(last_day, language))}</Note>
         <Shown reading={reading}>
-          {({ all, by_source }) => (
+          {({ all, income, by_source }) => (
             <>
               {goal != null && <TowardsGoal goal={goal} counts={all} />}
-              <Results all={all} bySource={by_source} />
+              <Results all={{ counts: all, income }} bySource={by_source} />
             </>
           )}
         </Shown>
       </Section>
       <PlanLinks planId={plan_id} />
+      <PlanCodes planId={plan_id} />
       <PlanPosts planId={plan_id} />
     </>
   );
@@ -75,26 +78,38 @@ function TowardsGoal({ goal, counts }: { goal: Schemas['PlanGoal']; counts: Coun
   );
 }
 
-const MEASURES = ['visits', 'sign_ups', 'bookings'] as const;
+const MEASURES = ['visits', 'sign_ups', 'bookings', 'sales', 'new_clients'] as const;
+type Brought = Pick<Schemas['SourceResult'], 'counts' | 'income'>;
 
-function Results({ all, bySource }: { all: Counts; bySource: readonly Schemas['SourceResult'][] }) {
+function Results({
+  all,
+  bySource,
+}: {
+  all: Brought;
+  bySource: readonly Schemas['SourceResult'][];
+}) {
   const texts = useMessages().marketingPage;
   const language = useLanguage();
   const placeName = usePlaceName();
   if (bySource.length === 0) {
     return <p>{texts.noResult}</p>;
   }
-  const row = (id: string, name: string, counts: Counts) => ({
+  const row = (id: string, name: string, { counts, income }: Brought) => ({
     id,
-    cells: [name, ...MEASURES.map((one) => counts[one].toLocaleString(language))],
+    cells: [
+      name,
+      ...MEASURES.map((one) => counts[one].toLocaleString(language)),
+      income.map(({ currency, amount }) => moneyText(amount, currency, language)).join(' + ') ||
+        '0',
+    ],
   });
   return (
     <>
       <Table
-        heads={[texts.stands, ...MEASURES.map((one) => texts.measures[one])]}
+        heads={[texts.stands, ...MEASURES.map((one) => texts.measures[one]), texts.income]}
         rows={[
-          ...bySource.map(({ source, medium, counts }) =>
-            row(`${source}/${medium}`, placeName(source, medium), counts),
+          ...bySource.map((one) =>
+            row(`${one.source}/${one.medium}`, placeName(one.source, one.medium), one),
           ),
           row('all', texts.together, all),
         ]}

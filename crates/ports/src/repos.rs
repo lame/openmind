@@ -6,6 +6,7 @@ use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::appointment::request::RequestState;
+use openmind_core::board::TaskState;
 use openmind_core::booking::BookingState;
 use openmind_core::campaign::CampaignState;
 use openmind_core::card_account::AccountState;
@@ -15,8 +16,8 @@ use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
     Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun, CustomRole,
     Discount, Experiment, Id, Idea, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass,
-    Person, PersonLevel, Product, Refund, RoleGrant, Series, Service, Session, Site, SiteSession,
-    SocialFeed, SocialPost, StandingTime, Studio, Tag,
+    Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
+    SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
 };
 use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
@@ -25,6 +26,7 @@ use openmind_core::posting::PostState;
 use openmind_core::sign_in::Proof;
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
+use openmind_core::time_card::WeekState;
 use openmind_core::zone::Zone;
 use serde::Serialize;
 
@@ -38,12 +40,14 @@ pub mod appointments;
 pub mod arrivals;
 pub mod backups;
 pub mod balance;
+pub mod board;
 pub mod bookings;
 pub mod books;
 pub mod campaigns;
 pub mod card_payments;
 pub mod card_refunds;
 pub mod change_sets;
+pub mod codes;
 pub mod connections;
 pub mod consents;
 pub mod courses;
@@ -79,18 +83,21 @@ pub mod sites;
 pub mod standing;
 pub mod tags;
 pub mod team;
+pub mod time_cards;
 
 use agents::AgentRepo;
 use appointments::AppointmentRepo;
 use arrivals::ArrivalRepo;
 use backups::BackupRepo;
 use balance::BalanceRepo;
+use board::BoardRepo;
 use bookings::BookingRepo;
 use books::BookRepo;
 use campaigns::CampaignRepo;
 use card_payments::CardPaymentRepo;
 use card_refunds::CardRefundRepo;
 use change_sets::ChangeSetRepo;
+use codes::CodeRepo;
 use connections::ConnectionRepo;
 use consents::ConsentRepo;
 use courses::CourseRepo;
@@ -126,6 +133,7 @@ use sites::SiteRepo;
 use standing::StandingRepo;
 use tags::TagRepo;
 use team::TeamRepo;
+use time_cards::TimeCardRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -157,6 +165,8 @@ pub trait Repos {
     fn forms(&self) -> &dyn FormRepo;
     fn standing(&self) -> &dyn StandingRepo;
     fn requests(&self) -> &dyn RequestRepo;
+    fn board(&self) -> &dyn BoardRepo;
+    fn time_cards(&self) -> &dyn TimeCardRepo;
     fn bookings(&self) -> &dyn BookingRepo;
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
@@ -164,6 +174,7 @@ pub trait Repos {
     fn credit(&self) -> &dyn CreditRepo;
     fn gift_cards(&self) -> &dyn GiftCardRepo;
     fn campaigns(&self) -> &dyn CampaignRepo;
+    fn codes(&self) -> &dyn CodeRepo;
     fn discounts(&self) -> &dyn DiscountRepo;
     fn card_payments(&self) -> &dyn CardPaymentRepo;
     fn card_refunds(&self) -> &dyn CardRefundRepo;
@@ -375,6 +386,32 @@ pub enum DomainEvent {
         person: Id<Person>,
     },
     TagsChanged,
+    /// Its lanes, or its kinds of task.
+    BoardChanged,
+    /// Also when it is new.
+    ProjectChanged {
+        project: Id<Project>,
+    },
+    /// Also when it is new, or when someone said something about it.
+    TaskChanged {
+        task: Id<Task>,
+        state: TaskState,
+    },
+    /// A week of a person: its lines, or whether it was sent, approved or given back.
+    TimeCardChanged {
+        person: Id<Person>,
+        studio: Id<Studio>,
+        monday: Date,
+        state: WeekState,
+    },
+    /// How much someone should work there.
+    HourLimitsSet {
+        person: Id<Person>,
+        studio: Id<Studio>,
+    },
+    PayPeriodSet {
+        studio: Id<Studio>,
+    },
     PersonTagged {
         person: Id<Person>,
         tag: Id<Tag>,
@@ -623,7 +660,7 @@ impl DomainEvent {
         subjects!(self, {
             connection connection: LinkMoved;
             custom_role role: CustomRoleSaved | CustomRoleArchived;
-            studio studio: StudioChanged | StudioOpened | StudioClosed;
+            studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet;
             appointment_option option: AppointmentOptionChanged;
             appointment_request request: RequestMoved;
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
@@ -649,14 +686,17 @@ impl DomainEvent {
             experiment experiment: ExperimentChanged;
             media media: MediaChanged;
             idea idea: IdeaChanged;
+            project project: ProjectChanged;
+            task task: TaskChanged;
             post post: PostChanged;
             campaign campaign: CampaignChanged;
             person person: PersonJoined | PersonChanged | CreditChanged | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
-                | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
+                | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
+                | TimeCardChanged | HourLimitsSet | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged
                 | SignedInOnSite | SiteSessionEnded;
-        }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged
+        }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved)
     }
 }

@@ -22,6 +22,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | Websites built by agents on the API: flexible, secure, checkout on the site | [19](19-site-interface.md), [16](16-sites.md) |
 | Connect Google, Mailchimp and other apps in one press | [23](23-connections.md), [5](05-integrations.md) |
 | Businesses with only private sessions, or a mix | [18](18-private-sessions.md) |
+| A board for tasks and projects, and time cards for other work | [20](20-board-and-time.md) |
 | One journey for owners, employees and clients, with administration | [17](17-journeys.md) |
 | Specific interfaces, abstractions and data model | [2](02-domain.md), [3](03-data-model.md), [4](04-interfaces.md), [schema.sql](schema.sql) |
 | Connection patterns proven in an earlier project | [4](04-interfaces.md), [5](05-integrations.md) |

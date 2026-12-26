@@ -1,7 +1,8 @@
 //! Who came from which marketing plan.
 
 use jiff::{SignedDuration, Timestamp};
-use openmind_core::id::{Id, MarketingPlan, Person};
+use openmind_core::id::{Id, MarketingPlan, Person, Studio};
+use openmind_core::money::{Cents, Currency};
 use openmind_core::slug::Slug;
 
 use crate::database::DbFault;
@@ -21,6 +22,17 @@ pub struct SourceRow {
     pub visits: u32,
     pub sign_ups: u32,
     pub bookings: u32,
+}
+
+/// Sales in one currency.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SoldRow {
+    pub source: Slug,
+    pub medium: Slug,
+    pub currency: Currency,
+    pub sales: u32,
+    pub new_clients: u32,
+    pub income: Cents,
 }
 
 pub trait ArrivalRepo {
@@ -43,4 +55,12 @@ pub trait ArrivalRepo {
         plan: &Id<MarketingPlan>,
         within: SignedDuration,
     ) -> Result<Vec<SourceRow>, DbFault>;
+    /// By source and currency, in these studios. A sale counts for the plan of its discount code. Without one of those it
+    /// counts for the last arrival before it, as a booking does.
+    fn sold(
+        &self,
+        plan: &Id<MarketingPlan>,
+        within: SignedDuration,
+        studios: &[Id<Studio>],
+    ) -> Result<Vec<SoldRow>, DbFault>;
 }

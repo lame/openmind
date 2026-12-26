@@ -10,6 +10,10 @@ use openmind_contract::appointments::{
     MoveAppointmentForClient, SetBookableHours, SetTimeRules,
 };
 use openmind_contract::arrivals::{GetPlanResult, NoteArrival};
+use openmind_contract::board::{
+    ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard, GetTask,
+    ListClosedTasks, MoveTask, SetUpBoard,
+};
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
     GetBookingOptions, GetBookingRules, GetRoster, GoLive, ListClientBookings, ListClientPasses,
@@ -26,6 +30,7 @@ use openmind_contract::change_sets::{
 use openmind_contract::checkout::{
     CheckCheckout, GetCardForm, LeaveCheckout, ListUnusedMoney, NoteMoneyReturned, StartCheckout,
 };
+use openmind_contract::codes::SetPlanOfCode;
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::consents::{
     GetPersonConsents, SetMyConsents, SetPersonConsents, StopMarketing,
@@ -92,7 +97,8 @@ use openmind_contract::requests::{
     WithdrawRequest,
 };
 use openmind_contract::sales::{
-    DropSale, GetOrder, ListClientOrders, ListMyOrders, ListSales, PaySale, RefundOrder, StartSale,
+    DropSale, GetOrder, LetBillGo, ListClientOrders, ListMyBills, ListMyOrders, ListSales, PaySale,
+    RefundOrder, StartSale,
 };
 use openmind_contract::saved_cards::{
     CheckMyCards, GetSaveCardForm, PayMyBill, RemoveMyCard, UseMyCard,
@@ -118,6 +124,10 @@ use openmind_contract::standing::{
 use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
 use openmind_contract::telling::{GetMyReminders, SetMyReminders};
+use openmind_contract::time_card::{
+    ApproveWeek, GetPayHours, GetTimeCard, GiveBackWeek, ListTimeCards, RemoveTimeLine,
+    SaveTimeLine, SendWeek, SetHourLimits, SetPayPeriod,
+};
 use openmind_contract::upkeep::{MakeBackup, TryBackup};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Repos, Store};
@@ -142,6 +152,7 @@ use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
 use crate::marketing::campaigns::ListCampaigns;
 use crate::marketing::channels::{ListChannels, ListNetworks};
 use crate::marketing::choosing::ChooseVersion;
+use crate::marketing::codes::{GetCodeResults, ListMarketingCodes};
 use crate::marketing::experiments::ListExperiments;
 use crate::marketing::feeds::{ListFeedPosts, ListFeeds, ShowFeed};
 use crate::marketing::ideas::ListIdeas;
@@ -175,6 +186,8 @@ pub fn visit(visitor: &mut impl Visit) {
     offer(visitor);
     people(visitor);
     visit_marketing(visitor);
+    board(visitor);
+    time_cards(visitor);
     schedule(visitor);
     bookings(visitor);
     sales(visitor);
@@ -239,6 +252,7 @@ fn sales(visitor: &mut impl Visit) {
     visitor.query::<ListClientOrders>();
     visitor.query::<ListClientCredit>();
     visitor.query::<ListOwed>();
+    visitor.query::<ListMyBills>();
     visitor.query::<ListClientMemberships>();
     visitor.query::<ListMyMemberships>();
     visitor.command::<StartSale>();
@@ -274,6 +288,7 @@ fn memberships(visitor: &mut impl Visit) {
     visitor.command::<KeepMyMembership>();
     visitor.command::<ResumeBilling>();
     visitor.command::<WaivePeriod>();
+    visitor.command::<LetBillGo>();
     visitor.query::<GetBookingRules>();
     visitor.command::<SetBookingRules>();
     visitor.command::<GoLive>();
@@ -460,6 +475,32 @@ fn campaigns(visitor: &mut impl Visit) {
     visitor.command::<CancelCampaign>();
 }
 
+fn time_cards(visitor: &mut impl Visit) {
+    visitor.query::<GetTimeCard>();
+    visitor.query::<ListTimeCards>();
+    visitor.query::<GetPayHours>();
+    visitor.command::<SaveTimeLine>();
+    visitor.command::<RemoveTimeLine>();
+    visitor.command::<SendWeek>();
+    visitor.command::<ApproveWeek>();
+    visitor.command::<GiveBackWeek>();
+    visitor.command::<SetHourLimits>();
+    visitor.command::<SetPayPeriod>();
+}
+
+fn board(visitor: &mut impl Visit) {
+    visitor.query::<GetBoard>();
+    visitor.query::<GetTask>();
+    visitor.query::<ListClosedTasks>();
+    visitor.command::<CreateTask>();
+    visitor.command::<ChangeTask>();
+    visitor.command::<MoveTask>();
+    visitor.command::<CommentOnTask>();
+    visitor.command::<CreateProject>();
+    visitor.command::<ChangeProject>();
+    visitor.command::<SetUpBoard>();
+}
+
 fn visit_marketing(visitor: &mut impl Visit) {
     visitor.query::<GetMarketingCalendar>();
     visitor.query::<ListNetworks>();
@@ -492,6 +533,9 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.command::<StartClip>();
     visitor.query::<GetPlanResult>();
     visitor.command::<NoteArrival>();
+    visitor.query::<ListMarketingCodes>();
+    visitor.query::<GetCodeResults>();
+    visitor.command::<SetPlanOfCode>();
     visitor.query::<ListShortLinks>();
     visitor.command::<CreateShortLink>();
     visitor.command::<ChangeShortLink>();

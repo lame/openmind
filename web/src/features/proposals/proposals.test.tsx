@@ -265,7 +265,7 @@ it('says when someone can be booked and how', async () => {
   ]);
   expect(hours.getAllByRole('term').map((term) => term.textContent)).toContain('From (1)');
   const option = within(screen.getByRole('region', { name: /^2\./ }));
-  expect(texts(option)).toEqual(['Asks first', 'At the session', 'Online']);
+  expect(texts(option)).toEqual(['Asks first', 'The day after', 'Online']);
 });
 
 it('says what a form asks, in each language', async () => {
@@ -300,6 +300,32 @@ it('says what a form asks, in each language', async () => {
     'Title (en)': 'Before you come',
     'Option (1) (2) (en)': 'Often',
     'Option (2) (1) (en)': 'Never',
+  });
+});
+
+it('says what a task is about', async () => {
+  const task = `tsk_${'0'.repeat(26)}`;
+  const changes = [
+    change('create_task', {
+      studio_id: 'stu_1',
+      state: 'todo',
+      plan: { title: 'Photos', priority: 'high', review: 'needed', due_on: '2027-01-20' },
+    }),
+    change('move_task', { task_id: task, state: 'in_review', task_lane_id: null, version: 1 }),
+  ];
+  const named = { ...info, changes, names: { ...info.names, [task]: 'Photos' } };
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': named });
+  expect(await region('1. Add a task')).toMatchObject({
+    Title: 'Photos',
+    'Where it is': 'To do',
+    Priority: 'High',
+    'Someone has to look at it': 'Yes, before it is done',
+    Due: 'January 20, 2027',
+  });
+  expect(await region('2. Move a task')).toMatchObject({
+    Tasks: 'Photos',
+    'Where it is': 'In review',
+    Row: 'None',
   });
 });
 

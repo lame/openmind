@@ -1,12 +1,13 @@
 //! Who came from which marketing plan.
 
 use jiff::{SignedDuration, Timestamp};
-use openmind_core::id::{Id, MarketingPlan, Person};
+use openmind_core::id::{Id, MarketingPlan, Person, Studio};
 use openmind_ports::database::{DbFault, Row, Sql};
-use openmind_ports::repos::arrivals::{ArrivalRepo, Origin, SourceRow};
+use openmind_ports::repos::arrivals::{ArrivalRepo, Origin, SoldRow, SourceRow};
 
 use super::SqlRepos;
-use crate::columns::{at, first, number, parsed};
+use super::codes::{income, is_first, is_kept, is_sale};
+use crate::columns::{as_json, at, cents, first, number, parsed};
 
 const RESULT: &str = "
 WITH counted (source, medium, visits, sign_ups, bookings) AS (
@@ -28,6 +29,48 @@ WITH counted (source, medium, visits, sign_ups, bookings) AS (
 SELECT source, medium, sum(visits) AS visits, sum(sign_ups) AS sign_ups, sum(bookings) AS bookings
 FROM counted GROUP BY source, medium
 ORDER BY bookings DESC, sign_ups DESC, visits DESC, source, medium";
+
+const SOLD: &str = concat!(
+    "WITH sold AS (
+       SELECT o.buyer_id, o.currency, ",
+    is_kept!(),
+    " AS is_kept, ",
+    is_first!(),
+    " AS is_first, ",
+    income!(),
+    " AS income,
+         (SELECT c.plan_id FROM discount_uses AS u JOIN plan_codes AS c USING (discount_id)
+          WHERE u.order_id = o.order_id) AS code_plan,
+         (SELECT max(arrived_at) FROM plan_arrivals AS came
+          WHERE came.person_id = o.buyer_id
+            AND came.arrived_at BETWEEN o.created_at - ?3 AND o.created_at) AS came_at
+       FROM orders AS o WHERE ",
+    is_sale!(),
+    " AND o.order_id IN (
+         SELECT order_id FROM orders
+         WHERE buyer_id IN (SELECT person_id FROM plan_arrivals WHERE plan_id = ?2)
+         UNION
+         SELECT order_id FROM plan_codes JOIN discount_uses USING (discount_id)
+         WHERE plan_id = ?2))
+     SELECT coalesce(came.source, 'code') AS source, coalesce(came.medium, 'code') AS medium,
+       sold.currency, sum(sold.is_kept) AS sales, sum(sold.is_first) AS new_clients,
+       sum(sold.income) AS income
+     FROM sold LEFT JOIN plan_arrivals AS came
+       ON came.person_id = sold.buyer_id AND came.arrived_at = sold.came_at AND came.plan_id = ?2
+     WHERE coalesce(sold.code_plan, came.plan_id) = ?2
+     GROUP BY 1, 2, 3 ORDER BY income DESC, 1, 2, 3"
+);
+
+fn sold(row: &dyn Row) -> Result<SoldRow, DbFault> {
+    Ok(SoldRow {
+        source: parsed(row, "source")?,
+        medium: parsed(row, "medium")?,
+        currency: parsed(row, "currency")?,
+        sales: number(row, "sales")?,
+        new_clients: number(row, "new_clients")?,
+        income: cents(row, "income")?,
+    })
+}
 
 fn origin(row: &dyn Row) -> Result<Origin, DbFault> {
     Ok(Origin {
@@ -108,5 +151,16 @@ impl<S: Sql> ArrivalRepo for SqlRepos<'_, S> {
         let within = i64::try_from(within.as_millis()).unwrap_or(i64::MAX);
         self.0
             .rows(RESULT, &[plan.as_str().into(), within.into()], source)
+    }
+
+    fn sold(
+        &self,
+        plan: &Id<MarketingPlan>,
+        within: SignedDuration,
+        studios: &[Id<Studio>],
+    ) -> Result<Vec<SoldRow>, DbFault> {
+        let within = i64::try_from(within.as_millis()).unwrap_or(i64::MAX);
+        let given = [as_json(studios)?, plan.as_str().into(), within.into()];
+        self.0.rows(SOLD, &given, sold)
     }
 }
