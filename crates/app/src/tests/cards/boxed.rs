@@ -1,7 +1,7 @@
 //! Paying in our payment box, on a website of the studio.
 
 use openmind_contract::checkout::{CheckCheckout, Checkout, LeaveCheckout, StartCheckout};
-use openmind_contract::payment_box::{BoxAnswer, BoxNow, BoxShown, GoOnInBox, PayInBox};
+use openmind_contract::payment_box::{BoxAnswer, BoxNow, BoxShown, GoOnInBox, PayInBox, PayWith};
 use openmind_contract::products::CreateProduct;
 use openmind_core::id::Order;
 use openmind_core::money::Money;
@@ -22,8 +22,8 @@ use crate::checkout::settle::hear;
 /// Bo on the studio's website, with an order for the pack.
 pub struct Frame {
     pub shop: Shop,
-    order: Id<Order>,
-    at_box: AtBox,
+    pub order: Id<Order>,
+    pub at_box: AtBox,
 }
 
 pub fn at_box(begun: &Checkout) -> AtBox {
@@ -32,6 +32,7 @@ pub fn at_box(begun: &Checkout) -> AtBox {
     let ticket = url.strip_prefix("https://studio.example/pay/box#");
     AtBox {
         ticket: Secret::new(ticket.unwrap().to_owned()),
+        opened: None,
         network: "192.0.2.1".to_owned(),
     }
 }
@@ -59,8 +60,27 @@ pub fn on_site<C: Command>(shop: &Shop, command: &C) -> Outcome {
     })
 }
 
+/// Does this in the box, now.
+pub fn in_box<C: Command>(shop: &Shop, at_box: &AtBox, command: &C) -> Outcome {
+    let studio = &shop.till.office.studio;
+    let input = serde_json::to_string(command).unwrap();
+    let key = studio.ids.next("press-of-a-button");
+    let sent = Sent {
+        input: Input::Json(&input),
+        idempotency_key: Some(&key),
+    };
+    let ask = Ask {
+        now: shop.till.clock.now(),
+        at_box: Some(at_box),
+        ..studio.ask(&Actor::Visitor)
+    };
+    shop.till.first_as(&ask, (C::FACTS.path, &input), |ask| {
+        execute::<C>(&studio.store, ask, sent)
+    })
+}
+
 impl Frame {
-    fn open() -> Self {
+    pub fn open() -> Self {
         Self::with(&on_sale(10_000))
     }
 
@@ -97,26 +117,20 @@ impl Frame {
         }
     }
 
-    fn sends<C: Command>(&self, command: &C) -> Outcome {
-        let input = serde_json::to_string(command).unwrap();
-        let key = self.shop.till.office.studio.ids.next("press-of-a-button");
-        let sent = Sent {
-            input: Input::Json(&input),
-            idempotency_key: Some(&key),
-        };
-        let store = &self.shop.till.office.studio.store;
-        let ask = self.ask(&Actor::Visitor);
-        self.shop
-            .till
-            .first_as(&ask, (C::FACTS.path, &input), |ask| {
-                execute::<C>(store, ask, sent)
-            })
+    pub fn sends<C: Command>(&self, command: &C) -> Outcome {
+        in_box(&self.shop, &self.at_box, command)
     }
 
     fn pays(&self, token: &str) -> Outcome {
+        self.pays_with(token, None)
+    }
+
+    fn pays_with(&self, token: &str, email: Option<&str>) -> Outcome {
         self.sends(&PayInBox {
-            confirmation_token: token.to_owned(),
-            email: None,
+            with: PayWith::NewCard {
+                confirmation_token: token.to_owned(),
+                email: email.map(str::to_owned),
+            },
         })
     }
 
@@ -127,7 +141,7 @@ impl Frame {
         self.now()
     }
 
-    fn looks(&self) -> Outcome {
+    pub fn looks(&self) -> Outcome {
         let store = &self.shop.till.office.studio.store;
         let sent = Sent {
             input: Input::Pairs(""),
@@ -141,26 +155,26 @@ impl Frame {
             })
     }
 
-    fn shows(&self) -> BoxShown {
+    pub fn shows(&self) -> BoxShown {
         read(self.looks())
     }
 
-    fn now(&self) -> BoxNow {
+    pub fn now(&self) -> BoxNow {
         self.shows().now
     }
 
-    fn goes_on(&self) -> BoxNow {
+    pub fn goes_on(&self) -> BoxNow {
         let answer: BoxAnswer = read(self.sends(&GoOnInBox {}));
         answer.now
     }
 
-    fn checks(&self) -> Checkout {
+    pub fn checks(&self) -> Checkout {
         let order_id = self.order.clone();
         read(on_site(&self.shop, &CheckCheckout { order_id }))
     }
 }
 
-const REFUSED: BoxNow = BoxNow::Declined { try_again: true };
+pub const REFUSED: BoxNow = BoxNow::Declined { try_again: true };
 
 #[test]
 fn the_box_shows_what_is_paid_and_for_whom() {
@@ -272,14 +286,9 @@ fn a_script_of_the_website_can_take_no_money_with_what_it_sees() {
 fn a_card_is_kept_only_when_the_person_types_their_own_email() {
     let frame = Frame::with(&membership());
     assert!(frame.shows().keeps_card);
-    let with = |email: Option<&str>| {
-        frame.sends(&PayInBox {
-            confirmation_token: "ctoken_keep".to_owned(),
-            email: email.map(str::to_owned),
-        })
-    };
+    let with = |email: Option<&str>| frame.pays_with("ctoken_keep", email);
     for other in [None, Some("someone@example.com")] {
-        assert_eq!(wrong(with(other))[0].0, "email");
+        assert_eq!(wrong(with(other))[0].0, "with.email");
     }
     assert!(with(Some(" Bo@Example.com ")).is_ok());
     frame.shop.till.works();
@@ -338,7 +347,7 @@ fn the_box_closes_when_the_owner_turns_payment_off() {
 }
 
 impl Frame {
-    fn leaves(&self) {
+    pub fn leaves(&self) {
         let order_id = self.order.clone();
         assert!(on_site(&self.shop, &LeaveCheckout { order_id }).is_ok());
     }
@@ -447,10 +456,7 @@ fn who_waits_for_their_money_is_never_told_that_none_was_taken() {
 #[test]
 fn nobody_waits_longer_than_a_few_minutes_for_stripe() {
     let frame = Frame::with(&membership());
-    let answer: BoxAnswer = read(frame.sends(&PayInBox {
-        confirmation_token: "ctoken_good".to_owned(),
-        email: Some("bo@example.com".to_owned()),
-    }));
+    let answer: BoxAnswer = read(frame.pays_with("ctoken_good", Some("bo@example.com")));
     assert_eq!(answer.now, BoxNow::Working);
     frame.shop.till.stripe.meets(&lost_from(0));
     frame.shop.till.works();

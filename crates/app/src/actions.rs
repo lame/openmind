@@ -78,7 +78,7 @@ use openmind_contract::outside::{
 use openmind_contract::passes::{
     ChangeVisits, EndPass, FreezePass, GivePass, SetPassEnd, UnfreezePass,
 };
-use openmind_contract::payment_box::{GoOnInBox, PayInBox};
+use openmind_contract::payment_box::{GoOnInBox, OpenSavedCards, PayInBox, StartSavedCard};
 use openmind_contract::people::{
     AddContact, ArchivePerson, ChangePerson, CreatePerson, GetMyFamily, GetPerson, ListPeople,
     MakeMainContact, RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
@@ -256,6 +256,8 @@ fn sales(visitor: &mut impl Visit) {
     visitor.command::<StartCheckout>();
     visitor.query::<GetCardForm>();
     visitor.query::<ShowBox>();
+    visitor.command::<StartSavedCard>();
+    visitor.command::<OpenSavedCards>();
     visitor.command::<PayInBox>();
     visitor.command::<GoOnInBox>();
     visitor.command::<CheckCheckout>();

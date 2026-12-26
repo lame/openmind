@@ -169,6 +169,10 @@ fn write(
     match &claimed.effect {
         Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge),
         Effect::SendSiteCode(challenge) => site_code(repos, outside, challenge),
+        Effect::SendCardCode(challenge) => {
+            let root = &outside.secrets.root;
+            telling::card_code::message(repos, challenge, root, outside.clock.now())
+        }
         Effect::SendNotice { person, notice } => notice_to(repos, person, *notice),
         Effect::SendLastNotice {
             person,
@@ -223,6 +227,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::SendReceipt { .. } => true,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
+        | Effect::SendCardCode(_)
         | Effect::SendNotice { .. }
         | Effect::SendLastNotice { .. }
         | Effect::DeleteFile { .. }
@@ -274,6 +279,7 @@ async fn act_outside(
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
+        | Effect::SendCardCode(_)
         | Effect::SendNotice { .. }
         | Effect::SendLastNotice { .. }
         | Effect::TellOfBookings(_)

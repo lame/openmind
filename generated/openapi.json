@@ -1955,10 +1955,13 @@
             "type": "object"
           },
           {
-            "description": "The bank wants to check the person. The secret opens that, and can't take money.",
+            "description": "The bank wants to check the person. The secret opens that, and can't take money. Missing for\na saved card, if the box did not send what it got for the code. Then ask for a new code.",
             "properties": {
               "client_secret": {
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "type": {
                 "const": "bank_check",
@@ -1966,8 +1969,7 @@
               }
             },
             "required": [
-              "type",
-              "client_secret"
+              "type"
             ],
             "type": "object"
           },
@@ -2047,6 +2049,10 @@
               "null"
             ]
           },
+          "has_saved_card": {
+            "description": "The buyer keeps a card here, and can pay with it after a code by email.",
+            "type": "boolean"
+          },
           "keeps_card": {
             "description": "The card is kept, and memberships are charged to it from now on. Then the email address has\nto be typed.",
             "type": "boolean"
@@ -2068,6 +2074,17 @@
               "null"
             ]
           },
+          "repeats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Repeats2"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A membership is paid again and again."
+          },
           "studio": {
             "description": "Where it is sold.",
             "type": "string"
@@ -2080,6 +2097,7 @@
           "by_card",
           "buyer",
           "keeps_card",
+          "has_saved_card",
           "now"
         ],
         "type": "object"
@@ -2471,6 +2489,21 @@
         ],
         "type": "object"
       },
+      "CardCodeSent": {
+        "properties": {
+          "minutes": {
+            "description": "How long it is good.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "minutes"
+        ],
+        "type": "object"
+      },
       "CardForm": {
         "description": "What a page needs to show the card form of Stripe.",
         "properties": {
@@ -2543,6 +2576,34 @@
           "state",
           "declined",
           "keeps_card"
+        ],
+        "type": "object"
+      },
+      "CardInBox": {
+        "properties": {
+          "brand": {
+            "description": "Such as \"visa\".",
+            "type": "string"
+          },
+          "card_id": {
+            "pattern": "^pmt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "expires": {
+            "description": "Year and month.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last4": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id",
+          "brand",
+          "last4"
         ],
         "type": "object"
       },
@@ -10647,6 +10708,21 @@
         ],
         "type": "object"
       },
+      "OpenSavedCards": {
+        "additionalProperties": false,
+        "description": "Shows the cards that the buyer keeps, for the right code.",
+        "properties": {
+          "code": {
+            "description": "Eight digits. Spaces and dashes do not matter.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
       "OpenSession": {
         "additionalProperties": false,
         "description": "Shows a draft to everyone.",
@@ -11766,26 +11842,14 @@
       },
       "PayInBox": {
         "additionalProperties": false,
-        "description": "Takes the money of what was typed into the form of Stripe.",
+        "description": "Takes the money from a card.",
         "properties": {
-          "confirmation_token": {
-            "description": "Stripe's name for it, which only our key can use.",
-            "maxLength": 255,
-            "minLength": 1,
-            "type": "string"
-          },
-          "email": {
-            "default": null,
-            "description": "Where the card is kept, the buyer types their email address. It shows that they pay into\ntheir own account.",
-            "maxLength": 254,
-            "type": [
-              "string",
-              "null"
-            ]
+          "with": {
+            "$ref": "#/components/schemas/PayWith"
           }
         },
         "required": [
-          "confirmation_token"
+          "with"
         ],
         "type": "object"
       },
@@ -11887,6 +11951,59 @@
           "payments"
         ],
         "type": "object"
+      },
+      "PayWith": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "What was typed into the form of Stripe.",
+            "properties": {
+              "confirmation_token": {
+                "description": "Stripe's name for it, which only our key can use.",
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              "email": {
+                "default": null,
+                "description": "Where the card is kept, the buyer types their email address. It shows that they pay into\ntheir own account.",
+                "maxLength": 254,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "const": "new_card",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "confirmation_token"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "After the emailed code. The box sends what it got for that along.",
+            "properties": {
+              "card_id": {
+                "pattern": "^pmt_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "saved_card",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "card_id"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Payment": {
         "oneOf": [
@@ -14740,6 +14857,29 @@
         ],
         "type": "object"
       },
+      "Repeats2": {
+        "description": "What is taken again, and when.",
+        "properties": {
+          "every": {
+            "$ref": "#/components/schemas/BillingInterval"
+          },
+          "next_on": {
+            "type": "string"
+          },
+          "price": {
+            "description": "Before tax that is added.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "price",
+          "every",
+          "next_on"
+        ],
+        "type": "object"
+      },
       "RequestAnswer": {
         "oneOf": [
           {
@@ -15617,6 +15757,25 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "SavedCardsOpened": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/CardInBox"
+            },
+            "type": "array"
+          },
+          "secret": {
+            "description": "Goes along with each later call of the box, in `Openmind-Card-Secret`. It is good for this\norder, until a new code is asked for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "cards"
         ],
         "type": "object"
       },
@@ -17642,6 +17801,11 @@
           "studio_id",
           "lines"
         ],
+        "type": "object"
+      },
+      "StartSavedCard": {
+        "additionalProperties": false,
+        "description": "Sends the buyer a code, with which a card they keep can pay this one order.",
         "type": "object"
       },
       "StartSiteSignIn": {
@@ -23435,7 +23599,7 @@
     },
     "/api/v1/checkout/box/pay": {
       "post": {
-        "description": "For our payment box only, with its ticket: begins to take the money from the card that was typed.",
+        "description": "For our payment box only, with its ticket: begins to take the money from the card that was typed, or from a saved one after the emailed code.",
         "operationId": "pay_in_box",
         "parameters": [
           {
@@ -23454,8 +23618,11 @@
           "content": {
             "application/json": {
               "example": {
-                "confirmation_token": "ctoken_1Example",
-                "email": null
+                "with": {
+                  "confirmation_token": "ctoken_1Example",
+                  "email": null,
+                  "type": "new_card"
+                }
               },
               "schema": {
                 "$ref": "#/components/schemas/PayInBox"
@@ -23487,6 +23654,114 @@
           }
         },
         "summary": "Pay in the payment box"
+      }
+    },
+    "/api/v1/checkout/box/saved-card/open": {
+      "post": {
+        "description": "For our payment box only, with its ticket and the emailed code: which cards the buyer keeps here, and a secret with which one of them can pay this order.",
+        "operationId": "open_saved_cards",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "12345678"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/OpenSavedCards"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedCardsOpened"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Show the saved cards for a code"
+      }
+    },
+    "/api/v1/checkout/box/saved-card/start": {
+      "post": {
+        "description": "For our payment box only, with its ticket: sends the buyer a code by email, with which a card they keep here can pay this one order. A new code ends the one before.",
+        "operationId": "start_saved_card",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/StartSavedCard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardCodeSent"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Ask for the code of a saved card"
       }
     },
     "/api/v1/checkout/box/show": {

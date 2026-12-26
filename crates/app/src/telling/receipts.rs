@@ -91,7 +91,7 @@ impl Paper<'_> {
     }
 }
 
-fn price(amount: Cents, currency: Currency) -> String {
+pub(super) fn price(amount: Cents, currency: Currency) -> String {
     match currency.to_string().as_str() {
         "USD" => amount.to_dollars(),
         other => format!("{amount} {other}"),
@@ -230,7 +230,7 @@ fn given_back(paper: &Paper<'_>, back: &GivenBack, tender: Tender) -> Letter {
 }
 
 /// The name of the studio, its language and the day there.
-fn place(
+pub(super) fn place(
     order: &OrderRow,
     locale: &Locale,
     at: Timestamp,

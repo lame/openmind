@@ -61,6 +61,8 @@ pub struct Page {
 #[derive(Clone, PartialEq, Eq)]
 pub struct AtBox {
     pub ticket: Secret,
+    /// What the box got for the code of a saved card.
+    pub opened: Option<Secret>,
     pub network: String,
 }
 

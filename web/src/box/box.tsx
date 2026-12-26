@@ -12,6 +12,14 @@ import { Alert, Button, Note, Row } from '../ui/page.tsx';
 import type { Drawn } from './look.ts';
 import type { FromBox } from './messages.ts';
 import type { PageAround } from './page-around.ts';
+import {
+  NEW_CARD,
+  Repeats,
+  SavedCard,
+  type SavedCardFacts,
+  TypeCode,
+  type Way,
+} from './saved-card.tsx';
 
 type Shown = Schemas['BoxShown'];
 
@@ -20,6 +28,8 @@ export interface Around {
   readonly look: Drawn | undefined;
   readonly stripe: (publicKey: string) => Promise<BoxStripe | null>;
   readonly time: () => Date;
+  /** Takes what an emailed code gave, and sends it with each later call. */
+  readonly keepSecret: (secret: string) => void;
   /** The address of this box as a page of its own. */
   readonly outside: string;
 }
@@ -87,7 +97,11 @@ function useTelling({ tell }: PageAround, shown: Shown): () => void {
     tell({ v: 1, type: 'ready' });
     const root = document.documentElement;
     const sizes = new ResizeObserver(() => {
-      tell({ v: 1, type: 'height', px: Math.ceil(root.getBoundingClientRect().height) });
+      tell({
+        v: 1,
+        type: 'height',
+        px: Math.ceil(root.getBoundingClientRect().height),
+      });
     });
     sizes.observe(root);
     return () => {
@@ -153,11 +167,19 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
   const { isBusy, onBusy } = useBusy(page, shown);
   const tellAgain = useTelling(page, shown);
   const [sent, setSent] = useState(0);
+  const [way, setWay] = useState<Way>(NEW_CARD);
   const onSend = () => {
     tellAgain();
     setSent((before) => before + 1);
   };
   const { now, order, buyer } = shown;
+  const saved = {
+    shown,
+    way,
+    onWay: setWay,
+    onOpened: around.keepSecret,
+    again,
+  };
   const isUnderWay = now.type === 'working' || now.type === 'bank_check';
   useAgainWhile(isUnderWay || isBusy, again, `${now.type} ${String(sent)}`);
   useAgainAt(shown.ends_at, around.time, again);
@@ -167,22 +189,22 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
       <p>{texts.boxFor(buyer.name, buyer.email)}</p>
       <OrderLines order={order} />
       <Where shown={shown} />
+      {isTyping(shown) && <About shown={shown} />}
       {isTyping(shown) && (
-        <Typing
-          shown={shown}
+        <Paying
+          saved={saved}
+          isBusy={isBusy}
           stripe={stripe}
           look={around.look}
           page={page}
           outside={outside}
           onSend={onSend}
           onBusy={onBusy}
-          onRefused={again}
         />
       )}
-      {now.type === 'bank_check' && stripe === null && <Outside page={page} address={outside} />}
-      {now.type === 'bank_check' && stripe != null && (
-        <BankCheck
-          key={now.client_secret}
+      {now.type === 'bank_check' && now.client_secret == null && <TypeCode {...saved} />}
+      {now.type === 'bank_check' && now.client_secret != null && (
+        <AtBank
           secret={now.client_secret}
           stripe={stripe}
           page={page}
@@ -191,6 +213,63 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
           onBusy={onBusy}
         />
       )}
+    </>
+  );
+}
+
+/** With a new card, or with one the buyer keeps here. */
+function Paying({
+  saved,
+  isBusy,
+  ...card
+}: Card & Steps & { saved: SavedCardFacts; isBusy: boolean }) {
+  const texts = useMessages().payPage;
+  const { shown, way, onWay, again } = saved;
+  const { onSend, onBusy } = card;
+  if (way.type !== 'new_card') {
+    return (
+      <SavedCard
+        {...saved}
+        onPaying={() => {
+          onBusy('asking');
+          onSend();
+        }}
+        onPaid={(isTaken) => {
+          onBusy(isTaken ? 'asked' : 'free');
+          if (!isTaken) {
+            again();
+          }
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      <Typing shown={shown} onRefused={again} {...card} />
+      {shown.has_saved_card && !isBusy && (
+        <Button
+          quiet
+          onPress={() => {
+            onWay({ type: 'code' });
+          }}
+        >
+          {texts.boxSavedCard}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** What is taken from a card, now and later. */
+function About({ shown }: { shown: Shown }) {
+  const texts = useMessages().creditPage;
+  const language = useLanguage();
+  const { by_card, order } = shown;
+  const byCredit = order.total - by_card;
+  return (
+    <>
+      {byCredit > 0 && <p>{texts.paysPart(moneyText(byCredit, order.currency, language))}</p>}
+      <Repeats shown={shown} />
     </>
   );
 }
@@ -237,14 +316,21 @@ function Outside({ page, address }: { page: PageAround; address: string }) {
   );
 }
 
-type Card = Pick<Around, 'look' | 'page' | 'outside'> & { stripe: BoxStripe | null | undefined };
+type Card = Pick<Around, 'look' | 'page' | 'outside'> & {
+  stripe: BoxStripe | null | undefined;
+};
 
 function useForm(shown: Shown, { stripe, look }: Card) {
   const around = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState<BoxForm | null | undefined>();
   const language = useLanguage();
   const { by_card, order, keeps_card } = shown;
-  const asked = { amount: by_card, currency: order.currency, keepsCard: keeps_card, language };
+  const asked = {
+    amount: by_card,
+    currency: order.currency,
+    keepsCard: keeps_card,
+    language,
+  };
   const facts = JSON.stringify(asked);
   const latest = useRef({ asked, look });
   useEffect(() => {
@@ -295,15 +381,15 @@ function Typing({
   onRefused,
   ...card
 }: Card & Steps & { shown: Shown; onRefused: () => void }) {
-  const messages = useMessages();
-  const texts = messages.payPage;
+  const texts = useMessages().payPage;
   const language = useLanguage();
   const { page, outside } = card;
   const { around, form } = useForm(shown, card);
   const acting = useAct('/api/v1/checkout/box/pay');
-  const [state, setState] = useState<{ busy: boolean; wrong?: string }>({ busy: false });
+  const [state, setState] = useState<{ busy: boolean; wrong?: string }>({
+    busy: false,
+  });
   const { by_card, order, keeps_card } = shown;
-  const money = (amount: number) => moneyText(amount, order.currency, language);
   const pay = async (typed: FormTyped, form: BoxForm) => {
     setState({ busy: true });
     onBusy('asking');
@@ -311,7 +397,9 @@ function Typing({
     if ('token' in read) {
       const email = keeps_card ? typed.text('email') : null;
       onSend();
-      const outcome = await acting.act({ confirmation_token: read.token, email });
+      const outcome = await acting.act({
+        with: { type: 'new_card', confirmation_token: read.token, email },
+      });
       if (outcome.type !== 'ok') {
         // The time may be over, or the order was left.
         onRefused();
@@ -319,21 +407,23 @@ function Typing({
       onBusy(outcome.type === 'ok' ? 'asked' : 'free');
       setState({ busy: false });
     } else {
-      setState({ busy: false, wrong: read.wrong === '' ? texts.noForm : read.wrong });
+      setState({
+        busy: false,
+        wrong: read.wrong === '' ? texts.noForm : read.wrong,
+      });
       onBusy('free');
     }
   };
   const { failure } = acting;
   return (
     <>
-      {order.total > by_card && <p>{messages.creditPage.paysPart(money(order.total - by_card))}</p>}
       {keeps_card && <p>{texts.keepsCard}</p>}
       {form === undefined && <Note>{texts.preparing}</Note>}
       {form === null && <Outside page={page} address={outside} />}
       <PayForm
         isReady={form != null}
         acting={{ busy: state.busy || acting.busy, failure }}
-        submit={texts.pay(money(by_card))}
+        submit={texts.pay(moneyText(by_card, order.currency, language))}
         asksEmail={keeps_card}
         onSend={(typed) => {
           if (form != null) {
@@ -347,6 +437,8 @@ function Typing({
     </>
   );
 }
+
+const MARKS = { 'with.email': ['email'] };
 
 function PayForm({
   isReady,
@@ -366,7 +458,7 @@ function PayForm({
   const texts = useMessages().payPage;
   return (
     <div hidden={!isReady}>
-      <Form acting={acting} submit={submit} onSend={onSend}>
+      <Form acting={acting} submit={submit} marks={MARKS} onSend={onSend}>
         {children}
         {asksEmail && (
           <TextField
@@ -379,6 +471,21 @@ function PayForm({
         )}
       </Form>
     </div>
+  );
+}
+
+function AtBank({
+  stripe,
+  ...facts
+}: Pick<Around, 'page' | 'outside'> &
+  Steps & { secret: string; stripe: BoxStripe | null | undefined }) {
+  if (stripe === undefined) {
+    return null;
+  }
+  return stripe === null ? (
+    <Outside page={facts.page} address={facts.outside} />
+  ) : (
+    <BankCheck key={facts.secret} stripe={stripe} {...facts} />
   );
 }
 

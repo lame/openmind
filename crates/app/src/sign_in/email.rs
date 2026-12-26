@@ -104,7 +104,7 @@ pub(super) fn read_address(
     Ok((email?, language?))
 }
 
-pub(super) fn address_hash(email: &Email, ask: &Ask<'_>) -> String {
+pub fn address_hash(email: &Email, ask: &Ask<'_>) -> String {
     let root = &ask.secrets.root;
     root.mark_text(Purpose::AddressHash, email.as_str())
 }

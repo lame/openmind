@@ -69,6 +69,7 @@ struct Sale {
     status: Status,
     created: i64,
     card: Option<String>,
+    customer: Option<String>,
     /// Whose card is kept once it paid.
     keeps_for: Option<String>,
     ours: Option<String>,
@@ -593,6 +594,7 @@ impl FakeStripe {
             status: Status::NeedsCard,
             created: self.clock.now().as_second(),
             card: None,
+            customer: None,
             keeps_for: None,
             ours: None,
             decline: None,
@@ -629,6 +631,7 @@ impl FakeStripe {
             },
             card,
             is_manual: form.get("confirmation_method").as_deref() == Some("manual"),
+            customer: customer.clone(),
             keeps_for: customer.filter(|_| form.get("setup_future_usage").is_some()),
             ours: form.get("metadata[openmind_payment]"),
             ..self.new_sale(form.need("amount")?, form.need("currency")?)
@@ -636,6 +639,13 @@ impl FakeStripe {
         let shown = sale.shown();
         self.sales.borrow_mut().push(sale);
         Ok(shown)
+    }
+
+    /// Stripe takes a saved card only for the one who keeps it.
+    fn keeps(&self, card: &str, customer: Option<&str>) -> bool {
+        let cards = self.cards.borrow();
+        let mut theirs = cards.iter().filter(|one| one.customer.is_some());
+        theirs.any(|one| one.id == card && one.customer.as_deref() == customer)
     }
 
     fn confirm(&self, id: &str, form: &Fields) -> Outcome {
@@ -649,6 +659,11 @@ impl FakeStripe {
         let shown = self.charge(id, |sale| {
             if let Some(token) = form.get("confirmation_token") {
                 return (sale.status == Status::NeedsCard).then(|| token.replace("ctoken", "pm"));
+            }
+            if let Some(card) = form.get("payment_method") {
+                let is_theirs = self.keeps(&card, sale.customer.as_deref());
+                let card = self.mood.get().map_or(card, str::to_owned);
+                return (is_theirs && sale.status == Status::NeedsCard).then_some(card);
             }
             let waits = sale.status == Status::NeedsConfirmation;
             let card = sale.card.clone().filter(|_| waits)?;
@@ -819,7 +834,9 @@ impl FakeStripe {
     fn post(&self, steps: &[&str], form: &Fields) -> Outcome {
         form.only(match steps {
             ["payment_intents"] => CREATE,
-            ["payment_intents", _, "confirm"] => &["off_session", "confirmation_token"],
+            ["payment_intents", _, "confirm"] => {
+                &["off_session", "confirmation_token", "payment_method"]
+            }
             ["refunds"] => &["payment_intent", "amount", "metadata[openmind_refund]"],
             ["customers"] => &["metadata[openmind_person]"],
             ["setup_intents"] => &["customer", "usage", "allowed_payment_method_types[]"],

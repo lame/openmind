@@ -5,7 +5,7 @@ use std::rc::Rc;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::access::{Actor, OwnWork};
 use openmind_core::card_account::AccountState;
-use openmind_core::id::{Id, Merchant, Payment};
+use openmind_core::id::{Id, Merchant, Payment, PaymentMethod};
 use openmind_core::money::Money;
 use openmind_core::order::OrderState;
 use openmind_core::payment::{
@@ -15,12 +15,13 @@ use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::payments::{
-    ConfirmationToken, PayHow, PaymentAsk, PaymentSeen, Payments, ProviderCustomer, ProviderMethod,
+    CardHere, PayHow, PaymentAsk, PaymentSeen, Payments, ProviderCustomer, ProviderMethod,
     ProviderPayment, WaitsFor,
 };
 use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::connections::AccountRow;
 use openmind_ports::repos::orders::OrderRow;
+use openmind_ports::repos::payment_box::{BoxCard, InBox};
 use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
@@ -109,10 +110,32 @@ enum From {
     /// The form also saves the card, for memberships.
     FormToKeep(Payer),
     Saved(ProviderCustomer, ProviderMethod),
-    /// It was typed into the payment box. With a payer, the card is kept.
-    Here(ConfirmationToken, Option<Payer>),
-    /// The saved card belongs to an account that the merchant no longer has.
+    /// Someone chose it in the payment box.
+    Here(CardHere, Whose),
+    /// The saved card was removed, or belongs to an account that the merchant no longer has.
     Gone,
+}
+
+#[derive(Clone)]
+enum Whose {
+    /// Nobody keeps it.
+    Nobody,
+    /// It is kept for this person from now on.
+    Keeps(Payer),
+    /// This one keeps it already.
+    Known(ProviderCustomer),
+}
+
+/// `None`: there is no such card any more.
+fn saved(
+    card: &Id<PaymentMethod>,
+    repos: &dyn Repos,
+) -> Result<Option<(ProviderCustomer, ProviderMethod)>, DbFault> {
+    let Some(card) = repos.saved_cards().get(card)? else {
+        return Ok(None);
+    };
+    let customer = repos.saved_cards().customer(&card.payer)?;
+    Ok(customer.map(|customer| (customer, card.known_as)))
 }
 
 fn from(row: &CardPaymentRow, order: &OrderRow, repos: &dyn Repos) -> Result<From, DbFault> {
@@ -120,15 +143,26 @@ fn from(row: &CardPaymentRow, order: &OrderRow, repos: &dyn Repos) -> Result<Fro
         let lines = repos.orders().lines(&order.id)?;
         let keep = kept_for(row, order, &lines);
         return Ok(match &row.here {
-            Some(here) => From::Here(here.typed.clone(), keep),
+            Some(InBox {
+                with: BoxCard::Typed(typed),
+                ..
+            }) => {
+                let whose = keep.map_or(Whose::Nobody, Whose::Keeps);
+                From::Here(CardHere::Typed(typed.clone()), whose)
+            }
+            Some(InBox {
+                with: BoxCard::Saved(card),
+                ..
+            }) => saved(card, repos)?.map_or(From::Gone, |(customer, method)| {
+                From::Here(CardHere::Saved(method), Whose::Known(customer))
+            }),
             None => keep.map_or(From::Form, From::FormToKeep),
         });
     };
-    let Some(card) = repos.saved_cards().get(card)? else {
-        return Ok(From::Gone);
-    };
-    let customer = repos.saved_cards().customer(&card.payer)?;
-    Ok(customer.map_or(From::Gone, |customer| From::Saved(customer, card.known_as)))
+    let known = saved(card, repos)?;
+    Ok(known.map_or(From::Gone, |(customer, method)| {
+        From::Saved(customer, method)
+    }))
 }
 
 /// What is known of a payment when we ask about it.
@@ -237,18 +271,24 @@ async fn way(facts: &Facts, store: &dyn Store) -> Result<Written<PayHow>, DbFaul
             Written::Maybe(fault) => return Ok(Written::Maybe(fault)),
             Written::Not(fault) => return Ok(Written::Not(fault)),
         },
-        From::Here(typed, None) => PayHow::Here {
-            typed: typed.clone(),
-            keep_for: None,
+        From::Here(_, Whose::Nobody) => PayHow::Here {
+            customer: None,
+            keeps: false,
         },
-        From::Here(typed, Some(payer)) => match customer(&*facts.account, store, payer).await? {
-            Written::Done(customer) => PayHow::Here {
-                typed: typed.clone(),
-                keep_for: Some(customer),
-            },
-            Written::Maybe(fault) => return Ok(Written::Maybe(fault)),
-            Written::Not(fault) => return Ok(Written::Not(fault)),
+        From::Here(_, Whose::Known(customer)) => PayHow::Here {
+            customer: Some(customer.clone()),
+            keeps: false,
         },
+        From::Here(_, Whose::Keeps(payer)) => {
+            match customer(&*facts.account, store, payer).await? {
+                Written::Done(customer) => PayHow::Here {
+                    customer: Some(customer),
+                    keeps: true,
+                },
+                Written::Maybe(fault) => return Ok(Written::Maybe(fault)),
+                Written::Not(fault) => return Ok(Written::Not(fault)),
+            }
+        }
         From::Saved(customer, method) => PayHow::Saved {
             customer: customer.clone(),
             method: method.clone(),
@@ -319,10 +359,14 @@ async fn look(
         Err(fault) => return Heard::nothing(fault),
     };
     match &facts.from {
-        From::Here(typed, keeps) if is_untried(&facts.row, &seen) => {
+        from @ (From::Here(..) | From::Gone) if is_untried(&facts.row, &seen) => {
             let is_late = has_waited(&facts.row, now);
-            if is_wanted && !is_late {
-                return take(facts, known_as, typed, keeps.is_some()).await;
+            if let From::Here(card, whose) = from
+                && is_wanted
+                && !is_late
+            {
+                let keeps = matches!(whose, Whose::Keeps(_));
+                return take(facts, known_as, card, keeps).await;
             }
             Heard {
                 why: is_wanted.then_some(PaymentFailure::NotTaken),
@@ -342,15 +386,10 @@ async fn look(
 
 /// Asks the card for the money. If the provider takes nothing of it, no money can come any more:
 /// only our own key could ask again.
-async fn take(
-    facts: &Facts,
-    known_as: &ProviderPayment,
-    typed: &ConfirmationToken,
-    keeps: bool,
-) -> Heard {
+async fn take(facts: &Facts, known_as: &ProviderPayment, card: &CardHere, keeps: bool) -> Heard {
     let Facts { row, account, .. } = facts;
     let not_taken = PaymentEvent::Shows(Shown::Unknown);
-    match account.take(&row.id, known_as, typed, keeps).await {
+    match account.take(&row.id, known_as, card, keeps).await {
         Written::Done(seen) if is_untried(row, &seen) => Heard::event(not_taken),
         Written::Not(fault) if is_final(&fault) => Heard {
             event: Some(not_taken),

@@ -24,7 +24,7 @@ use crate::action::{Ask, AtBox, Page, SessionChange, Stop};
 use crate::agents;
 
 pub mod authenticator;
-mod email;
+pub(crate) mod email;
 pub mod on_site;
 mod outside;
 mod passkey;

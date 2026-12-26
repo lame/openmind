@@ -28,7 +28,7 @@ use crate::checkout::news::{News, hear_news};
 /// Bo, at a shop with a pack for $100.
 pub struct Shop {
     pub till: Till,
-    pack: Id<Product>,
+    pub pack: Id<Product>,
 }
 
 pub fn minutes(count: i64) -> SignedDuration {

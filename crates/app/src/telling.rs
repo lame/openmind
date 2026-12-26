@@ -18,6 +18,7 @@ use openmind_ports::repos::schedule::SessionRow;
 use crate::action::{Ask, Stop};
 
 mod calendar;
+pub(crate) mod card_code;
 mod dates;
 mod letters;
 pub(crate) mod receipts;

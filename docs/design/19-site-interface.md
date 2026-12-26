@@ -225,23 +225,23 @@ They take only the ticket, and only the box makes them. A site never has to know
 | Call | Does |
 |---|---|
 | `GET /checkout/box/show` | The order, whose it is (masked), what is kept, our public key at Stripe and the studio's account |
-| `POST /checkout/box/pay` | Pays with a ConfirmationToken, and *new* with a saved card and the secret below. If a card is kept, with the email address too. It answers `working` at once, and `show` then says what became of it: `paid`, `declined`, `sent_back`, or `bank_check` with the client secret |
-| `POST /checkout/box/go-on` | After the bank's check. Our server confirms, and `show` says what became of it. Too early, that is `bank_check` again, and nothing counts as declined. For a saved card it needs the secret below, as does every call that answers with the client secret |
-| `POST /checkout/box/saved-card/start`, `/open` | *New:* the code for a saved card |
+| `POST /checkout/box/pay` | Pays `with` a `new_card` (a ConfirmationToken) or a `saved_card` (its id, and the secret below). If a card is kept, with the email address too. It answers `working` at once, and `show` then says what became of it: `paid`, `declined`, `sent_back`, or `bank_check` with the client secret |
+| `POST /checkout/box/go-on` | After the bank's check. Our server confirms, and `show` says what became of it. Too early, that is `bank_check` again, and nothing counts as declined. For a saved card, `show` gives the client secret only to who sends the secret below. Without it the box asks for a new code |
+| `POST /checkout/box/saved-card/start`, `/open` | The code for a saved card, and what it opens |
 
 A bad script holds the ticket and can call all of these itself. What it gets: it can pay the order with a card it types, which is no gain, or ask for a code that it can't read. The client secret of `bank_check` lets nobody pay (section 5).
 
-### A saved card in the box *new*
+### A saved card in the box
 
 A site session is not enough to use a saved card, because a bad script has that too. So the box asks for a code that only the visitor's mailbox has, **for this one order** (Ryan, 2026-12-26).
 
 | Step | What happens |
 |---|---|
 | 1 | The box offers "Use a saved card" if the buyer has one there. It does not say which |
-| 2 | The visitor presses it. `start` sends a code to the buyer's main address. The answer says only how long it is good. Without a saved card it is refused, and no mail goes out |
+| 2 | The visitor presses it. The form for a new card goes away, the box says why a code is needed and where it goes, and one more press sends it. `start` sends a code to the buyer's main address. The answer says only how long it is good. Without a saved card it is refused, and no mail goes out |
 | 3 | The email begins with what is paid: "8 digits to pay **$120.00** to Example Yoga for **10 classes**, with your saved card". For a membership it says there too what is taken again and when, and that this card then pays for all memberships. Then: only type it if you are buying this now, on `www.example.com` |
-| 4 | The visitor types it in the box. `open` checks it and answers with the brand, the last four digits and the end of each card, and a **secret** of 256 bits, which stays in the memory of the frame |
-| 5 | The visitor picks one and presses "Pay $120.00". Stripe's form for a new card is taken away before that. `pay` needs the secret, and checks in its transaction that the card is the buyer's, kept with this merchant, and good. If the bank wants to check, that opens in the box as for a new card |
+| 4 | The visitor types it in the box. `open` checks it and answers with the brand, the last four digits and the end of each card, and a **secret** of 256 bits, which stays in the memory of the frame and goes along with each later call in `Openmind-Card-Secret` |
+| 5 | The visitor picks one and presses "Pay $120.00". `pay` needs the secret, and checks in its transaction that the card is the buyer's, kept with this merchant, and good. If the bank wants to check, that opens in the box as for a new card |
 
 - **The code belongs to one order as it is.** An order's lines and total never change after `start`, so what the email said is what is charged. It is 8 digits, good for 10 minutes and 5 tries, and works once. It signs nobody in.
 - **The newest code counts.** A new `start` ends the one before and its secret. `open` is one transaction, so of two at the same moment one is refused. The secret is good for that order until it is paid or ends, so another try after a decline needs no new code. Reloading the box forgets it, and an answer of `open` that was lost can't be had again: both cost a new code.
@@ -352,7 +352,7 @@ Each is one pull request with its tests, in this order. Nothing is reachable fro
 2. **Sites.** *Built.* Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
 3. **Site sessions.** *Built, without the server key.* The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for every call from another page in the one place where permissions are checked. The bad script of R7 tries every action there is, which proves the marks; tests of their own cover what a marked action leaves out. Besides the marks, `/bookings/cancel`, `/appointments/…` and requests refuse what costs something or is at a client's home, and `/me/memberships` leaves the saved card out. Still open: an instance with two addresses takes the one it is called at for its own.
 4. **Kept places in the checkout.** *Built, for classes.* `booking_id`, with the hold of section 2, and `site_data`. Our own booking page uses it too.
-5. **The payment box.** *Built, but for saved cards by code, a new ticket after a reload, Turnstile, and bills.* With its ticket, messages, policy and limits, and `continue_outside`. A payment is created at Stripe without a way for a browser to confirm it, and our server confirms it in a second request. Tried in Chromium with a made-up Stripe. Still to come: the parts above, and the hosted page's links with `back`.
+5. **The payment box.** *Built, but for a new ticket after a reload, Turnstile, and bills.* With its ticket, messages, policy and limits, and `continue_outside`. A payment is created at Stripe without a way for a browser to confirm it, and our server confirms it in a second request. Tried in Chromium with a made-up Stripe. Still to come: the parts above, and the hosted page's links with `back`.
 6. **The try-out studio:** the kind `try_out`, made-up cards and mail, the local command. The local one needs the signed release of M5.
 7. **SDK and `booking-flow`.** Our own app moves onto both, so they are used every day.
 8. **The guide,** `studio.json`, `problems.json`, `Next`, and the examples as tests.

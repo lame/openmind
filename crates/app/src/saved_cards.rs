@@ -37,7 +37,7 @@ const LOOKS_AFTER: SignedDuration = SignedDuration::from_mins(15);
 const LOOKS_ONCE_MORE: SignedDuration = SignedDuration::from_mins(1);
 
 /// Those they can pay with at a merchant, the newest first.
-fn usable(payer: &Payer, repos: &dyn Repos) -> Result<Vec<SavedCardRow>, DbFault> {
+pub fn usable(payer: &Payer, repos: &dyn Repos) -> Result<Vec<SavedCardRow>, DbFault> {
     let mut cards = repos.saved_cards().of(&payer.person)?;
     cards.retain(|card| card.is_usable() && card.payer == *payer);
     Ok(cards)
@@ -73,6 +73,22 @@ fn put_in_use(chosen: &SavedCardRow, repos: &dyn Repos) -> Result<(), DbFault> {
         is_default: true,
         ..chosen.clone()
     })
+}
+
+/// They paid for a membership with this one, so it pays for all of them there from now on.
+pub fn use_for_memberships(
+    card: &Id<PaymentMethod>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let card = repos.saved_cards().get(card)?;
+    match card.filter(SavedCardRow::is_usable) {
+        Some(card) if !card.is_default => {
+            put_in_use(&card, repos)?;
+            with_new_card(&card.payer, repos, ask)
+        }
+        Some(_) | None => Ok(()),
+    }
 }
 
 fn stop_using(mut card: SavedCardRow, state: CardState, repos: &dyn Repos) -> Result<(), DbFault> {

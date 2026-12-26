@@ -22,9 +22,10 @@ use openmind_testkit::stripe::GOOD_CARD;
 use super::super::booking::{Desk, EVE, booking};
 use super::super::office::CY;
 use super::super::products::on_sale;
-use super::boxed::{Frame, on_site};
+use super::boxed::{Frame, at_box, in_box, on_site};
 use super::buying::{PAID, Shop, minutes, stands};
 use super::*;
+use openmind_contract::payment_box::StartSavedCard;
 
 /// Bo at a studio where a pack for $100 pays for any class, and whoever has no pass pays at once.
 /// Its classes have one place each.
@@ -599,4 +600,36 @@ fn no_second_order_begins_while_a_card_is_asked() {
     assert_eq!(code(second), Some(ProblemCode::WrongMoment));
     frame.shop.till.works();
     assert_eq!(frame.shop.till.stripe.paid(), 1);
+}
+
+#[test]
+fn a_place_is_kept_longer_once_for_someone_who_reads_an_email() {
+    let studio = open(1);
+    let office = &studio.shop.till.office;
+    office.lists_the_website();
+    office.studio.script(
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
+         VALUES ('cpt_00000000090000000000000000', 'per_00000000020000000000000000', 'email',
+           'bo@example.com', 1);
+         INSERT INTO payment_methods (payment_method_id, person_id, merchant_id, provider_ref,
+           kind, brand, last4, expires, is_default, state)
+         VALUES ('pmt_00000000010000000000000000', 'per_00000000020000000000000000',
+           'mer_00000000010000000000000000', 'pm_000', 'card', 'visa', '4242', '2030-01', 1,
+           'usable');",
+    );
+    let place = studio.keeps(0);
+    let ends = || {
+        let ends = "SELECT hold_expires_at AS n FROM bookings WHERE state = 'held'";
+        studio.shop.till.office.studio.count(ends)
+    };
+    let first = ends();
+    let begun: Checkout = read(on_site(&studio.shop, &studio.wants(&place)));
+    let later = |passed: i64| {
+        studio.shop.till.clock.pass(minutes(passed));
+        assert!(in_box(&studio.shop, &at_box(&begun), &StartSavedCard {}).is_ok());
+        ends()
+    };
+    let longer = later(6);
+    assert!(longer > first);
+    assert_eq!(later(3), longer);
 }

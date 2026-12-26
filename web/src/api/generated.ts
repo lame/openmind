@@ -1371,9 +1371,49 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay in the payment box
-         * @description For our payment box only, with its ticket: begins to take the money from the card that was typed.
+         * @description For our payment box only, with its ticket: begins to take the money from the card that was typed, or from a saved one after the emailed code.
          */
         readonly post: operations["pay_in_box"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/checkout/box/saved-card/open": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Show the saved cards for a code
+         * @description For our payment box only, with its ticket and the emailed code: which cards the buyer keeps here, and a secret with which one of them can pay this order.
+         */
+        readonly post: operations["open_saved_cards"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/checkout/box/saved-card/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask for the code of a saved card
+         * @description For our payment box only, with its ticket: sends the buyer a code by email, with which a card they keep here can pay this one order. A new code ends the one before.
+         */
+        readonly post: operations["start_saved_card"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -7540,7 +7580,7 @@ export interface components {
             /** @constant */
             readonly type: "working";
         } | {
-            readonly client_secret: string;
+            readonly client_secret?: string | null;
             /** @constant */
             readonly type: "bank_check";
         } | {
@@ -7564,6 +7604,8 @@ export interface components {
             readonly by_card: number;
             /** @description Until then the price holds. */
             readonly ends_at?: string | null;
+            /** @description The buyer keeps a card here, and can pay with it after a code by email. */
+            readonly has_saved_card: boolean;
             /**
              * @description The card is kept, and memberships are charged to it from now on. Then the email address has
              *     to be typed.
@@ -7575,6 +7617,8 @@ export interface components {
             readonly page: string;
             /** @description Names the studio's account to Stripe. Missing if there is none any more. */
             readonly public_key?: string | null;
+            /** @description A membership is paid again and again. */
+            readonly repeats?: components["schemas"]["Repeats2"] | null;
             /** @description Where it is sold. */
             readonly studio: string;
         };
@@ -7709,6 +7753,13 @@ export interface components {
             /** @description Every merchant, also one without an account. */
             readonly items: readonly components["schemas"]["MerchantCards"][];
         };
+        readonly CardCodeSent: {
+            /**
+             * Format: uint8
+             * @description How long it is good.
+             */
+            readonly minutes: number;
+        };
         /** @description What a page needs to show the card form of Stripe. */
         readonly CardForm: {
             /** @description What is paid by card. Credit pays the rest of the order, once this is paid. */
@@ -7736,6 +7787,14 @@ export interface components {
             readonly public_key?: string | null;
             /** @description An order that is paid has succeeded, also if it cost nothing. */
             readonly state: components["schemas"]["PaymentState"];
+        };
+        readonly CardInBox: {
+            /** @description Such as "visa". */
+            readonly brand: string;
+            readonly card_id: string;
+            /** @description Year and month. */
+            readonly expires?: string | null;
+            readonly last4: string;
         };
         readonly CardPayment: {
             readonly failure?: components["schemas"]["PaymentFailure"] | null;
@@ -10129,6 +10188,11 @@ export interface components {
             /** @description The one that waits the longest first. */
             readonly items: readonly components["schemas"]["OpenRequest"][];
         };
+        /** @description Shows the cards that the buyer keeps, for the right code. */
+        readonly OpenSavedCards: {
+            /** @description Eight digits. Spaces and dashes do not matter. */
+            readonly code: string;
+        };
         /** @description Shows a draft to everyone. */
         readonly OpenSession: {
             readonly session_id: string;
@@ -10454,16 +10518,9 @@ export interface components {
             readonly lines: readonly components["schemas"]["PayLine"][];
             readonly until: string;
         };
-        /** @description Takes the money of what was typed into the form of Stripe. */
+        /** @description Takes the money from a card. */
         readonly PayInBox: {
-            /** @description Stripe's name for it, which only our key can use. */
-            readonly confirmation_token: string;
-            /**
-             * @description Where the card is kept, the buyer types their email address. It shows that they pay into
-             *     their own account.
-             * @default null
-             */
-            readonly email: string | null;
+            readonly with: components["schemas"]["PayWith"];
         };
         readonly PayLine: {
             readonly day: string;
@@ -10536,6 +10593,22 @@ export interface components {
         readonly PaySale: {
             readonly order_id: string;
             readonly payments: readonly components["schemas"]["DeskPayment"][];
+        };
+        readonly PayWith: {
+            /** @description Stripe's name for it, which only our key can use. */
+            readonly confirmation_token: string;
+            /**
+             * @description Where the card is kept, the buyer types their email address. It shows that they pay into
+             *     their own account.
+             * @default null
+             */
+            readonly email: string | null;
+            /** @constant */
+            readonly type: "new_card";
+        } | {
+            readonly card_id: string;
+            /** @constant */
+            readonly type: "saved_card";
         };
         readonly People: {
             readonly items: readonly components["schemas"]["PersonLine"][];
@@ -11216,6 +11289,13 @@ export interface components {
              */
             readonly until: string | null;
         };
+        /** @description What is taken again, and when. */
+        readonly Repeats2: {
+            readonly every: components["schemas"]["BillingInterval"];
+            readonly next_on: string;
+            /** @description Before tax that is added. */
+            readonly price: number;
+        };
         readonly RequestAnswer: {
             readonly instructor_id: string;
             readonly starts_at: string;
@@ -11496,6 +11576,14 @@ export interface components {
         readonly SavedCards: {
             /** @description The newest first. */
             readonly items: readonly components["schemas"]["SavedCard"][];
+        };
+        readonly SavedCardsOpened: {
+            readonly cards: readonly components["schemas"]["CardInBox"][];
+            /**
+             * @description Goes along with each later call of the box, in `Openmind-Card-Secret`. It is good for this
+             *     order, until a new code is asked for.
+             */
+            readonly secret: string;
         };
         /** @description Adds a line, or replaces one. A week that was sent has to be sent again after it. */
         readonly SaveTimeLine: {
@@ -12139,6 +12227,8 @@ export interface components {
              */
             readonly tip: number;
         };
+        /** @description Sends the buyer a code, with which a card they keep can pay this one order. */
+        readonly StartSavedCard: Record<string, never>;
         /** @description Sends a code to an email address. It opens this website only. */
         readonly StartSiteSignIn: {
             readonly email: string;
@@ -15525,8 +15615,11 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "confirmation_token": "ctoken_1Example",
-                 *       "email": null
+                 *       "with": {
+                 *         "confirmation_token": "ctoken_1Example",
+                 *         "email": null,
+                 *         "type": "new_card"
+                 *       }
                  *     }
                  */
                 readonly "application/json": components["schemas"]["PayInBox"];
@@ -15540,6 +15633,84 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["BoxAnswer"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly open_saved_cards: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "code": "12345678"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OpenSavedCards"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SavedCardsOpened"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_saved_card: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["StartSavedCard"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CardCodeSent"];
                 };
             };
             /** @description A problem */

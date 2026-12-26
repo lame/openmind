@@ -596,6 +596,8 @@ people: nobody; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
   show_payment_box
+  start_saved_card
+  open_saved_cards
   pay_in_box
   go_on_in_box
 

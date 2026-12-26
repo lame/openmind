@@ -264,6 +264,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `start_checkout` | Money | `SignedIn` | only a person | StudioSites |
 | `get_card_form` | Reads | `SignedIn` | only a person | OwnPages |
 | `show_payment_box` | Reads | `Public` | only a person | OwnPages |
+| `start_saved_card` | ReachesPeople | `Public` | only a person | OwnPages |
+| `open_saved_cards` | Change | `Public` | only a person | OwnPages |
 | `pay_in_box` | Money | `Public` | only a person | OwnPages |
 | `go_on_in_box` | Change | `Public` | only a person | OwnPages |
 | `check_checkout` | Change | `SignedIn` | only a person | StudioSites |

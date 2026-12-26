@@ -7,7 +7,7 @@ use openmind_core::payment::{
 };
 use openmind_ports::ambient::Clock;
 use openmind_ports::payments::{
-    DeclineReason, MethodKind, MoneyMove, Moved, PayHow, PaymentOf, WaitsFor,
+    CardHere, DeclineReason, MethodKind, MoneyMove, Moved, PayHow, PaymentOf, WaitsFor,
 };
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
@@ -466,22 +466,22 @@ fn the_address_of_stripe_is_one() {
     assert_eq!(Url::parse(LIVE), Some(Url::fixed(LIVE)));
 }
 
-fn typed(token: &str, keep_for: Option<&str>) -> PaymentAsk {
-    ask(PayHow::Here {
-        typed: token.parse().unwrap(),
-        keep_for: keep_for.map(|customer| customer.parse().unwrap()),
-    })
+fn typed(token: &str, keep_for: Option<&str>) -> (PaymentAsk, CardHere) {
+    let how = PayHow::Here {
+        customer: keep_for.map(|customer| customer.parse().unwrap()),
+        keeps: keep_for.is_some(),
+    };
+    (ask(how), CardHere::Typed(token.parse().unwrap()))
 }
 
 /// Makes the payment, and then asks the card for the money.
-fn takes(scene: &Scene, ask: &PaymentAsk) -> Written<PaymentSeen> {
-    let PayHow::Here { typed, keep_for } = &ask.how else {
+fn takes(scene: &Scene, (ask, card): &(PaymentAsk, CardHere)) -> Written<PaymentSeen> {
+    let PayHow::Here { keeps, .. } = ask.how else {
         panic!("not in the box");
     };
     let made = done(block_on(scene.stripe.start(ask)));
     assert_eq!((made.waits_for, made.decline), (Some(WaitsFor::Card), None));
-    let keeps = keep_for.is_some();
-    block_on(scene.stripe.take(&ask.payment, &made.payment, typed, keeps))
+    block_on(scene.stripe.take(&ask.payment, &made.payment, card, keeps))
 }
 
 #[test]
@@ -490,10 +490,8 @@ fn only_our_key_confirms_what_was_typed_on_a_website() {
     let paid = done(takes(&scene, &typed("ctoken_good", Some("cus_000"))));
     assert_eq!((paid.shown, paid.waits_for), (Shown::Succeeded, None));
     assert_eq!(scene.fake.cards(), 1);
-    let second = PaymentAsk {
-        payment: Id::example(2),
-        ..typed("ctoken_empty", None)
-    };
+    let mut second = typed("ctoken_empty", None);
+    second.0.payment = Id::example(2);
     let declined = done(takes(&scene, &second));
     assert_eq!(declined.waits_for, Some(WaitsFor::Card));
     assert_eq!(declined.decline.unwrap().reason, DeclineReason::MayPass);
@@ -518,7 +516,7 @@ fn after_the_bank_has_checked_someone_we_confirm_once_more() {
         let now = scene.clock.now();
         let again = scene
             .stripe
-            .confirm_again(&ask.payment, &waits.payment, now);
+            .confirm_again(&ask.0.payment, &waits.payment, now);
         block_on(again)
     };
     assert_eq!(done(again()).shown, Shown::Succeeded);

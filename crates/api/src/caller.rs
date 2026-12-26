@@ -72,6 +72,8 @@ pub fn read(request: &Request) -> Result<Brought> {
     }
 }
 
+const CARD_SECRET: &str = "Openmind-Card-Secret";
+
 /// What our payment box brings. It counts only from our own page, and only at the actions of the
 /// box, which take nothing else.
 pub fn at_box(request: &Request) -> Result<Option<AtBox>> {
@@ -82,9 +84,11 @@ pub fn at_box(request: &Request) -> Result<Option<AtBox>> {
     }
     let sent = headers.get("Authorization")?;
     let ticket = sent.and_then(|sent| sent.strip_prefix("Ticket ").map(str::to_owned));
+    let opened = headers.get(CARD_SECRET)?.map(Secret::new);
     let network = headers.get("CF-Connecting-IP")?.unwrap_or_default();
     Ok(ticket.map(|ticket| AtBox {
         ticket: Secret::new(ticket),
+        opened,
         network,
     }))
 }

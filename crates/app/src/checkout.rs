@@ -2,6 +2,7 @@
 //! then. The person fills in the card in a form of Stripe, so we never see it.
 
 pub mod balance;
+pub mod box_cards;
 pub mod box_page;
 pub mod follow;
 pub mod give_back;

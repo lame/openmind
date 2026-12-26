@@ -66,6 +66,8 @@ pub enum Purpose {
     BoxTicket,
     /// Counts the declined cards of a network without storing its address.
     NetworkHash,
+    /// Lets a saved card pay one order.
+    CardCode,
 }
 
 impl Purpose {
@@ -97,6 +99,7 @@ impl Purpose {
             Self::SiteRenewal => "site renewal",
             Self::BoxTicket => "box ticket",
             Self::NetworkHash => "network hash",
+            Self::CardCode => "card code",
         }
     }
 }

@@ -1,0 +1,182 @@
+import type { Schemas } from '../api/client.ts';
+import { useAct } from '../api/hooks.ts';
+import { dateText } from '../domain/days.ts';
+import { moneyText } from '../domain/money.ts';
+import { useLanguage, useMessages } from '../i18n/context.ts';
+import { ActButton, ActForm } from '../parts/act.tsx';
+import { cardText } from '../parts/cards.ts';
+import { ChoicesField, Form, TextField } from '../parts/form.tsx';
+import { Button, Row } from '../ui/page.tsx';
+
+type Shown = Schemas['BoxShown'];
+type Cards = readonly Schemas['CardInBox'][];
+
+/**
+ * How someone pays. A code is asked for and typed while the form for a new card is away, so nobody
+ * types a card where the code belongs.
+ */
+export type Way =
+  | { readonly type: 'new_card' }
+  | { readonly type: 'code'; readonly minutes?: number }
+  | { readonly type: 'cards'; readonly cards: Cards };
+
+export const NEW_CARD: Way = { type: 'new_card' };
+
+export interface SavedCardFacts {
+  readonly shown: Shown;
+  readonly way: Way;
+  readonly onWay: (way: Way) => void;
+  /** Keeps what the code gave, for each later call. */
+  readonly onOpened: (secret: string) => void;
+  /** What stands on the server may be another thing now. */
+  readonly again: () => void;
+}
+
+/** What a membership takes later on. */
+export function Repeats({ shown: { repeats, order } }: { shown: Shown }) {
+  const messages = useMessages();
+  const language = useLanguage();
+  if (repeats == null) {
+    return null;
+  }
+  const { every } = repeats;
+  const price = moneyText(repeats.price, order.currency, language);
+  const often = messages.shopPage.every(every.type, every.count);
+  return <p>{messages.payPage.repeats(price, often, dateText(repeats.next_on, language))}</p>;
+}
+
+export function AskCode({
+  onWay,
+  isNew = false,
+}: Pick<SavedCardFacts, 'onWay'> & { isNew?: boolean }) {
+  const texts = useMessages().payPage;
+  return (
+    <ActButton
+      path="/api/v1/checkout/box/saved-card/start"
+      input={{}}
+      onDone={({ minutes }) => {
+        onWay({ type: 'code', minutes });
+      }}
+    >
+      {isNew ? texts.boxNewCode : texts.boxSendCode}
+    </ActButton>
+  );
+}
+
+/** Also for a bank that waits for someone whose box was closed meanwhile. */
+export function TypeCode({ shown, way, onWay, onOpened, again }: SavedCardFacts) {
+  const texts = useMessages().payPage;
+  if (way.type !== 'code' || way.minutes === undefined) {
+    return (
+      <>
+        <p>{texts.boxCodeWhy(shown.buyer.email)}</p>
+        <AskCode onWay={onWay} />
+      </>
+    );
+  }
+  return (
+    <>
+      <p role="status">{texts.boxCodeSent(shown.buyer.email, way.minutes)}</p>
+      <ActForm
+        path="/api/v1/checkout/box/saved-card/open"
+        read={(typed) => ({ code: typed.text('code') })}
+        needs={(typed) => (typed.text('code') === '' ? ['code'] : [])}
+        submit={texts.boxShowCards}
+        onDone={({ secret, cards }) => {
+          onOpened(secret);
+          onWay({ type: 'cards', cards });
+          again();
+        }}
+      >
+        <TextField
+          name="code"
+          label={texts.boxCode}
+          hint={texts.boxCodeHint}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+        />
+      </ActForm>
+      <AskCode onWay={onWay} isNew />
+    </>
+  );
+}
+
+export function SavedCard({
+  onPaying,
+  onPaid,
+  ...facts
+}: SavedCardFacts & {
+  onPaying: () => void;
+  onPaid: (isTaken: boolean) => void;
+}) {
+  const texts = useMessages().payPage;
+  const { shown, way, onWay } = facts;
+  return (
+    <>
+      {way.type === 'cards' ? (
+        <PickCard
+          shown={shown}
+          cards={way.cards}
+          onWay={onWay}
+          onPaying={onPaying}
+          onPaid={onPaid}
+        />
+      ) : (
+        <TypeCode {...facts} />
+      )}
+      <Row>
+        <Button
+          quiet
+          onPress={() => {
+            onWay(NEW_CARD);
+          }}
+        >
+          {texts.boxNewCard}
+        </Button>
+      </Row>
+    </>
+  );
+}
+
+function PickCard({
+  shown,
+  cards,
+  onWay,
+  onPaying,
+  onPaid,
+}: Pick<SavedCardFacts, 'shown' | 'onWay'> & {
+  cards: Cards;
+  onPaying: () => void;
+  onPaid: (isTaken: boolean) => void;
+}) {
+  const texts = useMessages().payPage;
+  const language = useLanguage();
+  const acting = useAct('/api/v1/checkout/box/pay');
+  const pay = async (card_id: string) => {
+    onPaying();
+    const outcome = await acting.act({ with: { type: 'saved_card', card_id } });
+    onPaid(outcome.type === 'ok');
+  };
+  const [first] = cards;
+  return first === undefined ? (
+    <p>{texts.boxNoCards}</p>
+  ) : (
+    <>
+      {shown.keeps_card && <p>{texts.boxCardForAll}</p>}
+      <Form
+        acting={acting}
+        submit={texts.pay(moneyText(shown.by_card, shown.order.currency, language))}
+        onSend={(typed) => void pay(typed.text('card_id'))}
+      >
+        <ChoicesField
+          kind="one"
+          name="card_id"
+          label={texts.boxWhichCard}
+          chosen={[first.card_id]}
+          choices={cards.map((card) => [card.card_id, cardText(card)])}
+        />
+      </Form>
+      <AskCode onWay={onWay} isNew />
+    </>
+  );
+}

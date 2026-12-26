@@ -83,13 +83,22 @@ pub enum PayHow {
         customer: ProviderCustomer,
         method: ProviderMethod,
     },
-    /// What the person has just typed into the payment box on a website. Only our own key can
-    /// confirm it, because a script of that website may get hold of what the browser has.
+    /// In the payment box on a website. Only our own key can confirm it, because a script of that
+    /// website may get hold of what the browser has. The card comes with [`Payments::take`].
     Here {
-        typed: ConfirmationToken,
+        customer: Option<ProviderCustomer>,
         /// The card is kept for this person.
-        keep_for: Option<ProviderCustomer>,
+        keeps: bool,
     },
+}
+
+/// The card that someone chose in the payment box.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CardHere {
+    /// They have just typed it.
+    Typed(ConfirmationToken),
+    /// They keep it here, and showed that they mean this order.
+    Saved(ProviderMethod),
 }
 
 /// Whose turn it is with a payment that waits.
@@ -279,12 +288,12 @@ pub trait Payments {
     /// Sent again with the same payment, it is the same payment. One made with [`PayHow::Here`] takes
     /// no money before [`Payments::take`].
     async fn start(&self, ask: &PaymentAsk) -> Written<PaymentSeen>;
-    /// Takes the money with what was typed, of a payment that has not been tried yet.
+    /// Takes the money from this card, of a payment that has not been tried yet.
     async fn take(
         &self,
         ours: &Id<Payment>,
         payment: &ProviderPayment,
-        typed: &ConfirmationToken,
+        card: &CardHere,
         keeps: bool,
     ) -> Written<PaymentSeen>;
     /// After the bank has checked the person: takes the money of a payment made with

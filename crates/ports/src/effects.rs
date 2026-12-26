@@ -18,6 +18,8 @@ pub enum Effect {
     SendSignInCode(Id<Challenge>),
     /// The same for a website of the studio.
     SendSiteCode(Id<Challenge>),
+    /// A code that lets a saved card pay one order on a website.
+    SendCardCode(Id<Challenge>),
     /// Tells a person that someone, they hope they themselves, changed how they sign in.
     SendNotice {
         person: Id<Person>,
@@ -142,6 +144,7 @@ impl Effect {
         match self {
             Self::SendSignInCode(_) => "SendSignInCode",
             Self::SendSiteCode(_) => "SendSiteCode",
+            Self::SendCardCode(_) => "SendCardCode",
             Self::SendNotice { .. } => "SendNotice",
             Self::SendLastNotice { .. } => "SendLastNotice",
             Self::DeleteFile { .. } => "DeleteFile",

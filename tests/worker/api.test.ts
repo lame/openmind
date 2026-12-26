@@ -264,6 +264,8 @@ it("runs every action's example on the platform's database", async () => {
     'start_checkout failed: NotFound',
     'get_card_form failed: NotFound',
     'show_payment_box failed: NeedsSignIn',
+    'start_saved_card failed: NeedsSignIn',
+    'open_saved_cards failed: NeedsSignIn',
     'pay_in_box failed: NeedsSignIn',
     'go_on_in_box failed: NeedsSignIn',
     'check_checkout failed: NotFound',
