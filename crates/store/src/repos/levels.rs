@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use openmind_core::id::{ClientLevel, Id, Person, PersonLevel};
 use openmind_core::level::HeldLevel;
 use openmind_ports::database::{DbFault, Sql};
-use openmind_ports::repos::levels::{GivenLevel, LevelRepo, LevelRow};
+use openmind_ports::repos::levels::{GivenLevel, HandGiven, LevelRepo, LevelRow};
 
 use super::SqlRepos;
 use crate::columns::{at, first, maybe_parsed, number, parsed};
@@ -68,20 +68,20 @@ impl<S: Sql> LevelRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn held_by(&self, person: &Id<Person>) -> Result<Vec<HeldLevel>, DbFault> {
+    fn held_by(&self, person: &Id<Person>) -> Result<Vec<HandGiven>, DbFault> {
         self.0.rows(
             "SELECT person_level_id, client_level_id, name, rank, last_day
              FROM person_levels JOIN client_levels USING (client_level_id)
              WHERE person_id = ? AND ended_at IS NULL ORDER BY rank DESC",
             &[person.as_str().into()],
             |row| {
-                Ok(HeldLevel {
-                    id: parsed(row, "person_level_id")?,
+                let held = HeldLevel {
                     level: parsed(row, "client_level_id")?,
                     name: row.text("name")?,
                     rank: number(row, "rank")?,
                     last_day: maybe_parsed(row, "last_day")?,
-                })
+                };
+                Ok((parsed(row, "person_level_id")?, held))
             },
         )
     }

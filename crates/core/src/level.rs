@@ -3,11 +3,10 @@
 
 use jiff::civil::Date;
 
-use crate::id::{ClientLevel, Id, PersonLevel};
+use crate::id::{ClientLevel, Id};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HeldLevel {
-    pub id: Id<PersonLevel>,
     pub level: Id<ClientLevel>,
     pub name: String,
     /// The higher, the better.
@@ -32,7 +31,6 @@ mod tests {
     #[test]
     fn the_highest_that_is_not_over_counts() {
         let held = |number: u8, rank, last_day| HeldLevel {
-            id: Id::example(number),
             level: Id::example(number),
             name: String::new(),
             rank,
@@ -42,7 +40,7 @@ mod tests {
         let all = [held(1, 1, None), held(2, 2, june(9)), held(3, 2, june(10))];
         for (day, expected) in [(9, 3), (10, 3), (11, 1)] {
             let found = highest(&all, date(2027, 6, day)).unwrap();
-            assert_eq!(found.id, Id::example(expected), "day {day}");
+            assert_eq!(found.level, Id::example(expected), "day {day}");
         }
         assert_eq!(highest(&all[1..], date(2027, 6, 11)), None);
     }

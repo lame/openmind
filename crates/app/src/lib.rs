@@ -24,6 +24,7 @@ pub mod live;
 pub mod marketing;
 pub mod mcp;
 pub mod me;
+pub mod memberships;
 pub mod passes;
 pub mod people;
 pub mod places;

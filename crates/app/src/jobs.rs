@@ -20,6 +20,7 @@ use crate::booking::later::pay_due;
 use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
 use crate::forms::signing::ANSWERS_KEPT;
+use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
@@ -31,6 +32,8 @@ const SESSIONS_AT_ONCE: u32 = 200;
 const HOLDS_AT_ONCE: u32 = 50;
 const LINES_AT_ONCE: u32 = 200;
 const SETTLED_AT_ONCE: u32 = 20;
+const BILLED_AT_ONCE: u32 = 20;
+const EARNED_AT_ONCE: u32 = 200;
 const PASSES_AT_ONCE: u32 = 200;
 const ANSWERS_AT_ONCE: u32 = 200;
 /// Between two parts of a longer job.
@@ -58,25 +61,35 @@ pub fn run_due(store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
 
 /// Its work and its next time are kept together.
 fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
-    let went = store.change(&mut |repos| {
-        let next = match job.name {
-            JobName::MakeSessions => again(make_sessions(repos, ask)?, ask),
-            JobName::FinishSessions => again(finish_sessions(repos, ask)?, ask),
-            JobName::MoveWaitlists => move_waitlists(repos, ask)?,
-            JobName::SettleVisits => {
-                again(settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?, ask)
-            }
-            JobName::KeepStandingTimes => again(keep(repos, ask).map_err(fault)?, ask),
-            JobName::PayStandingTimes => {
-                again(pay_due(repos, ask, PAID_AT_ONCE).map_err(fault)?, ask)
-            }
-            JobName::EndPasses => end_passes(repos, ask)?,
-            JobName::ForgetAnswers => forget_answers(repos, ask)?,
-            // Not among those asked for: they wait for others, which no transaction may.
-            JobName::BackUp | JobName::TryBackup => after(ask.now, HOUR),
-        };
-        repos.jobs().went_well(job.name, ask.now, next)?;
-        Ok(Ending::Keep)
+    // Each membership is kept by itself, so one that cannot be billed does not stop the others.
+    let billed = if job.name == JobName::BillMemberships {
+        bill_some(BILLED_AT_ONCE, store, ask)
+    } else {
+        Ok(false)
+    };
+    let went = billed.and_then(|more_to_bill| {
+        store.change(&mut |repos| {
+            let next = match job.name {
+                JobName::MakeSessions => again(make_sessions(repos, ask)?, ask),
+                JobName::FinishSessions => again(finish_sessions(repos, ask)?, ask),
+                JobName::MoveWaitlists => move_waitlists(repos, ask)?,
+                JobName::SettleVisits => {
+                    again(settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?, ask)
+                }
+                JobName::KeepStandingTimes => again(keep(repos, ask).map_err(fault)?, ask),
+                JobName::PayStandingTimes => {
+                    again(pay_due(repos, ask, PAID_AT_ONCE).map_err(fault)?, ask)
+                }
+                JobName::EndPasses => end_passes(repos, ask)?,
+                JobName::ForgetAnswers => forget_answers(repos, ask)?,
+                JobName::BillMemberships => again(more_to_bill, ask),
+                JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
+                // Not among those asked for: they wait for others, which no transaction may.
+                JobName::BackUp | JobName::TryBackup => after(ask.now, HOUR),
+            };
+            repos.jobs().went_well(job.name, ask.now, next)?;
+            Ok(Ending::Keep)
+        })
     });
     let Err(fault) = went else {
         return Ok(());
@@ -94,7 +107,7 @@ fn again(more: bool, ask: &Ask<'_>) -> Timestamp {
 }
 
 /// A job asks for nothing that can be refused, so a refusal means that what is stored is wrong.
-fn fault(stop: Stop) -> DbFault {
+pub fn fault(stop: Stop) -> DbFault {
     match stop {
         Stop::Db(fault) => fault,
         Stop::Refused(_) | Stop::RefusedAndNoted(_) => DbFault::Corrupt { column: "bookings" },

@@ -31,7 +31,7 @@ fn looks_after_passes() -> Need {
 }
 
 /// In a franchise, staff of one owner leave the passes that another one sold alone.
-fn check_seller(seller: &Id<Merchant>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+pub fn check_seller(seller: &Id<Merchant>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let mut places = vec![Scope::Company];
     for studio in repos.places().studios()? {
         let rules = repos.places().rules(&studio.id)?;

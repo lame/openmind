@@ -44,6 +44,11 @@ use openmind_contract::marketing::{
 };
 use openmind_contract::me::{EndSession, SignOut, UpdateMe};
 use openmind_contract::media::{ChangeMedia, RemoveMedia, StartClip};
+use openmind_contract::memberships::{
+    EndMembership, EndMyMembership, FreezeMembership, FreezeMyMembership, KeepMembership,
+    KeepMyMembership, ListClientMemberships, ListMyMemberships, ListOwed, ResumeBilling,
+    UnfreezeMembership, UnfreezeMyMembership, WaivePeriod,
+};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
@@ -183,10 +188,23 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.query::<ListSales>();
     visitor.query::<GetOrder>();
     visitor.query::<ListClientOrders>();
+    visitor.query::<ListOwed>();
+    visitor.query::<ListClientMemberships>();
+    visitor.query::<ListMyMemberships>();
     visitor.command::<StartSale>();
     visitor.command::<PaySale>();
     visitor.command::<DropSale>();
     visitor.command::<RefundOrder>();
+    visitor.command::<FreezeMembership>();
+    visitor.command::<FreezeMyMembership>();
+    visitor.command::<UnfreezeMembership>();
+    visitor.command::<UnfreezeMyMembership>();
+    visitor.command::<EndMembership>();
+    visitor.command::<EndMyMembership>();
+    visitor.command::<KeepMembership>();
+    visitor.command::<KeepMyMembership>();
+    visitor.command::<ResumeBilling>();
+    visitor.command::<WaivePeriod>();
     visitor.query::<GetBookingRules>();
     visitor.command::<SetBookingRules>();
     visitor.command::<GoLive>();

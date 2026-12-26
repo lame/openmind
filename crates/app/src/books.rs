@@ -43,7 +43,8 @@ pub fn write(
     write_on(repos, ask, what, day, entry)
 }
 
-fn write_on(
+/// The same, for a day that is over. In a closed month it is today.
+pub fn write_on(
     repos: &dyn Repos,
     ask: &Ask<'_>,
     what: &Happened<'_>,
@@ -85,11 +86,22 @@ pub fn correct(
     wrong: &EntryRow,
     right: Option<BalancedEntry>,
 ) -> Result<(), DbFault> {
+    take_back(repos, ask, what.merchant, wrong, wrong.on_day)?;
+    write_on(repos, ask, what, wrong.on_day, right)
+}
+
+fn take_back(
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+    merchant: &KeepsBooks,
+    wrong: &EntryRow,
+    day: Date,
+) -> Result<(), DbFault> {
     let back = EntryRow {
         id: ask.new_id()?,
         merchant: wrong.merchant.clone(),
         studio: wrong.studio.clone(),
-        on_day: open_day(repos, ask, what.merchant, wrong.on_day)?,
+        on_day: open_day(repos, ask, merchant, day)?,
         source: Source {
             kind: SourceKind::JournalEntry,
             id: wrong.id.as_str().to_owned(),
@@ -98,8 +110,27 @@ pub fn correct(
         reverses: Some(wrong.id.clone()),
         entry: wrong.entry.reversed(),
     };
-    repos.books().write(&back, ask.now)?;
-    write_on(repos, ask, what, wrong.on_day, right)
+    repos.books().write(&back, ask.now)
+}
+
+/// What was written about this was right, and is over from the day of `what`, such as a debt that
+/// is let go. The days before keep what they said.
+pub fn call_off(
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+    what: &Happened<'_>,
+    kind: EntryKind,
+) -> Result<(), DbFault> {
+    match repos.books().last(kind, &what.source)? {
+        Some(LastEntry {
+            row,
+            standing: Standing::Counts,
+        }) => {
+            let day = what.merchant.zone().day(what.at);
+            take_back(repos, ask, what.merchant, &row, day)
+        }
+        Some(_) | None => Ok(()),
+    }
 }
 
 /// Brings what the books say about this to what is right now, whatever they said before.
