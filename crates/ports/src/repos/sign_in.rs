@@ -2,6 +2,7 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{AuthSession, Challenge, Id, Person};
+use openmind_core::linked::LinkedApp;
 use openmind_core::outside::Provider;
 use openmind_core::sign_in::{ChallengeFacts, Client, Proof};
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,8 @@ pub enum ChallengeKind {
     PasskeyRegister,
     PasskeySignIn,
     OutsideSignIn,
+    /// Someone connects apps of the studio.
+    ConnectApp,
 }
 
 /// What is needed to go on.
@@ -36,6 +39,8 @@ pub struct ChallengeData {
     pub session: Option<Id<AuthSession>>,
     /// The service someone went to.
     pub provider: Option<Provider>,
+    /// The apps someone connects. All are of one provider.
+    pub apps: Vec<LinkedApp>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

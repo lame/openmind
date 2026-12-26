@@ -187,7 +187,7 @@ CREATE UNIQUE INDEX level_once ON person_levels (person_id, client_level_id) WHE
 CREATE TABLE auth_challenges (
   challenge_id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN (
-    'set_up','email_code','password','second_step','passkey_register','passkey_sign_in','outside_sign_in')),
+    'set_up','email_code','password','second_step','passkey_register','passkey_sign_in','outside_sign_in','connect_app')),
   subject_hash TEXT NOT NULL,
   data_json TEXT,                           -- ChallengeData. The code itself is not stored: it is worked out from the id and the root key
   attempts_left INTEGER NOT NULL,
@@ -1453,28 +1453,67 @@ CREATE TABLE live_visits (
 ---------------------------------------------------------------- social and outside connections
 CREATE TABLE connections (
   connection_id TEXT PRIMARY KEY,
-  service TEXT NOT NULL CHECK (service IN ('stripe','google_calendar','google_business','meta','threads','tiktok','youtube','pinterest','linkedin','mailchimp','cloudflare_email','resend','twilio','realtimekit','cloudflare_stream','mindbody','arketa')),
+  service TEXT NOT NULL CHECK (service IN ('stripe','google_calendar','google_drive','google_business','meta','threads','tiktok','youtube','pinterest','linkedin','mailchimp','quickbooks','zoom','cloudflare_email','resend','twilio','realtimekit','cloudflare_stream','mindbody','arketa')),
   studio_id TEXT REFERENCES studios,
   merchant_id TEXT REFERENCES merchants,
   person_id TEXT REFERENCES people,         -- an instructor's own calendar
-  outside_account TEXT,
+  app_version INTEGER NOT NULL DEFAULT 1,   -- how we work with it: core::linked::AppVersion
+  outside_account TEXT,                     -- the provider's own id of the account, or a public key
+  outside_name TEXT,                        -- what a person knows the account by
+  outside_place TEXT,                       -- what we write in there, such as a calendar that we made
   credentials_sealed TEXT,                  -- Sealed; never leaves the store except to an adapter
   via TEXT NOT NULL CHECK (via IN ('own_app','broker','key','platform')),
   state TEXT NOT NULL CHECK (state IN ('connecting','working','needs_sign_in','paused','removed')),
   switches_json TEXT NOT NULL,              -- ConnectionSwitches: each write that has been turned on
   last_ok_at INTEGER,
-  last_fault_json TEXT,                     -- ServiceFault, without values
+  last_fault_json TEXT,                     -- LinkTrouble or ServiceFault, without values
   created_at INTEGER NOT NULL
 ) STRICT;
 
 CREATE UNIQUE INDEX one_stripe ON connections (merchant_id) WHERE service = 'stripe' AND state <> 'removed';
+-- The whole company has one of each app that is connected on the page for it.
+CREATE UNIQUE INDEX one_link ON connections (service)
+  WHERE service IN ('google_calendar','google_drive','mailchimp','quickbooks','zoom') AND person_id IS NULL AND state <> 'removed';
 
 CREATE TABLE calendar_links (
   connection_id TEXT NOT NULL REFERENCES connections,
-  session_id TEXT NOT NULL REFERENCES sessions,
+  session_id TEXT NOT NULL,                 -- no reference: a session that is gone still has to be taken out there
   outside_event TEXT NOT NULL,
   content_hash TEXT NOT NULL,
+  ends_at INTEGER NOT NULL,                 -- as it was sent. What is over stays there
+  refused_at INTEGER,                       -- this content was not taken. It is tried again hours later
   PRIMARY KEY (connection_id, session_id)
+) STRICT, WITHOUT ROWID;
+
+-- Who is in the list of people that a connected newsletter tool has. Only of people of the company:
+-- an address that is nobody's here is never written down.
+CREATE TABLE audience_links (
+  connection_id TEXT NOT NULL REFERENCES connections,
+  address TEXT NOT NULL,                    -- in small letters
+  state TEXT NOT NULL CHECK (state IN ('on','left')),
+  people_json TEXT NOT NULL,                -- Id<Person>[]: for whom it was sent. A no there is theirs, wherever they moved
+  said_at INTEGER,                          -- the answer here that this stands for. NULL if it is nobody's any more
+  left_at INTEGER,                          -- when they left, by the clock there
+  content_hash TEXT NOT NULL,               -- of what was sent. Empty if it was not we who sent it
+  refused_at INTEGER,                       -- this content was not taken. It is tried again hours later
+  PRIMARY KEY (connection_id, address)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE audience_reads (
+  connection_id TEXT PRIMARY KEY REFERENCES connections,
+  read_json TEXT NOT NULL                   -- AudienceRead: how far we have read what people chose there
+) STRICT, WITHOUT ROWID;
+
+-- The files that a connected drive has from us.
+CREATE TABLE folder_files (
+  connection_id TEXT NOT NULL REFERENCES connections,
+  file_key TEXT NOT NULL,                   -- what it is, such as 'money/<merchant>/2026-11'
+  outside_file TEXT,                        -- its id there. NULL while there is nothing to say
+  content_hash TEXT NOT NULL,               -- of what was sent. Empty until we know that it arrived
+  is_final INTEGER NOT NULL CHECK (is_final IN (0,1)), -- it never changes again, or a person removed it there
+  checked_at INTEGER NOT NULL,              -- when it was last compared with what we have here
+  refused_at INTEGER,                       -- it was not taken. It is tried again hours later
+  PRIMARY KEY (connection_id, file_key)
 ) STRICT, WITHOUT ROWID;
 
 ---------------------------------------------------------------- marketing hub (section 14)

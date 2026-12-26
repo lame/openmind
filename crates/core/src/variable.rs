@@ -32,6 +32,12 @@ pub enum Variable {
     MarketingFrom,
     /// Opens the account at Resend that sends news and offers.
     ResendKey,
+    /// The app registered with Google, to connect apps of Google.
+    GoogleAppId,
+    GoogleAppSecret,
+    /// The app registered with Mailchimp. A pasted key works without.
+    MailchimpAppId,
+    MailchimpAppSecret,
 }
 
 /// What a value has to look like.
@@ -41,12 +47,22 @@ pub enum ValueForm {
     Address,
     /// The same, or `Studio <news@studio.example>`.
     NamedAddress,
-    /// Never shown again. It begins with this.
+    /// One word that ends with this, where that is known.
+    EndsWith(&'static str),
+    /// Never shown again. It begins with this, where that is known.
     Key(&'static str),
 }
 
 impl Variable {
-    pub const ALL: [Self; 3] = [Self::EmailFrom, Self::MarketingFrom, Self::ResendKey];
+    pub const ALL: [Self; 7] = [
+        Self::EmailFrom,
+        Self::MarketingFrom,
+        Self::ResendKey,
+        Self::GoogleAppId,
+        Self::GoogleAppSecret,
+        Self::MailchimpAppId,
+        Self::MailchimpAppSecret,
+    ];
 
     /// As it is called at Cloudflare too.
     pub fn as_str(self) -> &'static str {
@@ -54,6 +70,10 @@ impl Variable {
             Self::EmailFrom => "EMAIL_FROM",
             Self::MarketingFrom => "MARKETING_FROM",
             Self::ResendKey => "RESEND_KEY",
+            Self::GoogleAppId => "GOOGLE_APP_ID",
+            Self::GoogleAppSecret => "GOOGLE_APP_SECRET",
+            Self::MailchimpAppId => "MAILCHIMP_APP_ID",
+            Self::MailchimpAppSecret => "MAILCHIMP_APP_SECRET",
         }
     }
 
@@ -67,6 +87,9 @@ impl Variable {
             Self::EmailFrom => ValueForm::Address,
             Self::MarketingFrom => ValueForm::NamedAddress,
             Self::ResendKey => ValueForm::Key("re_"),
+            Self::GoogleAppId => ValueForm::EndsWith(".apps.googleusercontent.com"),
+            Self::MailchimpAppId => ValueForm::EndsWith(""),
+            Self::GoogleAppSecret | Self::MailchimpAppSecret => ValueForm::Key(""),
         }
     }
 
@@ -88,6 +111,7 @@ impl Variable {
 impl ValueForm {
     fn takes(self, text: &str) -> bool {
         let is_address = |text: &str| text.parse::<Email>().is_ok();
+        let is_word = |rest: &str| !rest.is_empty() && !rest.contains(char::is_whitespace);
         match self {
             Self::Address => is_address(text),
             Self::NamedAddress => {
@@ -96,9 +120,8 @@ impl ValueForm {
                     None => is_address(text),
                 }
             }
-            Self::Key(start) => text
-                .strip_prefix(start)
-                .is_some_and(|rest| !rest.is_empty() && !rest.contains(char::is_whitespace)),
+            Self::EndsWith(end) => text.strip_suffix(end).is_some_and(is_word),
+            Self::Key(start) => text.strip_prefix(start).is_some_and(is_word),
         }
     }
 }
@@ -270,6 +293,15 @@ mod tests {
             (Variable::ResendKey, "re_made up", false),
             (Variable::ResendKey, "sk_made_up", false),
             (Variable::ResendKey, "", false),
+            (
+                Variable::GoogleAppId,
+                "1-a.apps.googleusercontent.com",
+                true,
+            ),
+            (Variable::GoogleAppId, "made_up_secret", false),
+            (Variable::GoogleAppId, ".apps.googleusercontent.com", false),
+            (Variable::GoogleAppSecret, "made_up_secret", true),
+            (Variable::GoogleAppSecret, "made up", false),
         ] {
             assert_eq!(variable.read(typed).is_some(), fits, "{typed:?}");
         }

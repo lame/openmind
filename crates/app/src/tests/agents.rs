@@ -17,7 +17,7 @@ use openmind_ports::programs::Programs;
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
 use serde_json::{Value, json};
 
-use super::cards::no_cards;
+use super::cards::{no_apps, no_cards};
 use super::office::{ANA, BO, Office, wrong};
 use super::second_factor::read;
 use super::*;
@@ -541,6 +541,7 @@ fn meet(office: &Office, actor: &Actor, site: &Site) -> Result<Option<Said>, Fai
         sign_in: site,
         programs: site,
         accounts: &no_cards(),
+        apps: &no_apps(),
     };
     let path = GetAccessAsked::FACTS.path;
     let said = before(services, &office.studio.store, &ask, (path, &input));

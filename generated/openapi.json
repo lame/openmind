@@ -559,6 +559,58 @@
         ],
         "type": "object"
       },
+      "AppInfo": {
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/LinkedApp"
+          },
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing if it is not connected."
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/AppProvider"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "registered": {
+            "description": "Whether an app is registered with the provider for this instance. Nobody can connect before.",
+            "type": "boolean"
+          },
+          "takes_key": {
+            "description": "Whether a person can paste a key of their account instead. Then nothing has to be registered.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "app",
+          "name",
+          "provider",
+          "provider_name",
+          "registered",
+          "takes_key"
+        ],
+        "type": "object"
+      },
+      "AppProvider": {
+        "description": "Where a person says yes. One visit is enough for all apps of one provider.",
+        "enum": [
+          "google",
+          "mailchimp"
+        ],
+        "type": "string"
+      },
       "ApplyChanges": {
         "additionalProperties": false,
         "description": "Makes all the changes, or none if one of them is no longer what was looked at.",
@@ -4893,6 +4945,129 @@
         ],
         "type": "object"
       },
+      "ConnectWithKey": {
+        "additionalProperties": false,
+        "description": "Connects an app with a key that the person made in their account there.",
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/LinkedApp"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "key"
+        ],
+        "type": "object"
+      },
+      "Connected": {
+        "properties": {
+          "apps": {
+            "description": "Those that work now. It can be fewer than were asked for, if the person took rights out.",
+            "items": {
+              "$ref": "#/components/schemas/LinkedApp"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "apps"
+        ],
+        "type": "object"
+      },
+      "ConnectionInfo": {
+        "properties": {
+          "account": {
+            "description": "What the account is known by there, such as an address.",
+            "type": "string"
+          },
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "last_ok_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "newer_version": {
+            "description": "We can do more with this app than when it was connected. To connect again brings it.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/LinkState"
+          },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkTrouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last try did not work. Missing if it did."
+          }
+        },
+        "required": [
+          "connection_id",
+          "account",
+          "state",
+          "newer_version"
+        ],
+        "type": "object"
+      },
+      "ConnectionStarted": {
+        "properties": {
+          "address": {
+            "description": "Where to send the person.",
+            "type": "string"
+          },
+          "browser_secret": {
+            "description": "To keep in this browser until the person comes back. So nobody can be made to connect an\naccount that is not theirs.",
+            "type": "string"
+          },
+          "challenge_id": {
+            "description": "The provider sends the same text back as `state`.",
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "address",
+          "browser_secret"
+        ],
+        "type": "object"
+      },
+      "Connections": {
+        "properties": {
+          "is_test": {
+            "description": "This is a deployment for tests. It still writes in the account that is connected here.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Every app there could be.",
+            "items": {
+              "$ref": "#/components/schemas/AppInfo"
+            },
+            "type": "array"
+          },
+          "return_address": {
+            "description": "To enter at a provider as the place where people come back.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "is_test",
+          "items",
+          "return_address"
+        ],
+        "type": "object"
+      },
       "ConsentState": {
         "oneOf": [
           {
@@ -6751,6 +6926,19 @@
         ],
         "type": "string"
       },
+      "DisconnectApp": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection_id"
+        ],
+        "type": "object"
+      },
       "DisconnectCardAccount": {
         "additionalProperties": false,
         "properties": {
@@ -7819,6 +8007,28 @@
           "by_guardian",
           "on_paper",
           "signed_at"
+        ],
+        "type": "object"
+      },
+      "FinishConnection": {
+        "additionalProperties": false,
+        "properties": {
+          "browser_secret": {
+            "type": "string"
+          },
+          "challenge_id": {
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "code": {
+            "description": "What the provider gave the person to bring back.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "browser_secret",
+          "code"
         ],
         "type": "object"
       },
@@ -11153,6 +11363,76 @@
             "type": "string"
           }
         ]
+      },
+      "LinkState": {
+        "oneOf": [
+          {
+            "enum": [
+              "working",
+              "removed"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "needs_sign_in",
+            "description": "The provider refuses our keys. A person has to connect again.",
+            "type": "string"
+          },
+          {
+            "const": "paused",
+            "description": "Someone removed there what we write in, so we stopped.",
+            "type": "string"
+          }
+        ]
+      },
+      "LinkTrouble": {
+        "description": "Why the last try did not work.",
+        "oneOf": [
+          {
+            "const": "not_reached",
+            "description": "It is down or busy. We try again.",
+            "type": "string"
+          },
+          {
+            "const": "signed_out",
+            "description": "The keys no longer work.",
+            "type": "string"
+          },
+          {
+            "const": "place_gone",
+            "description": "What we write in was removed there.",
+            "type": "string"
+          },
+          {
+            "const": "not_registered",
+            "description": "The app that is registered with the provider is no longer in the settings here.",
+            "type": "string"
+          },
+          {
+            "const": "turned_off_there",
+            "description": "The registered app may not use this interface. It has to be turned on at the provider.",
+            "type": "string"
+          },
+          {
+            "const": "refused",
+            "description": "It said no, and we do not know why.",
+            "type": "string"
+          },
+          {
+            "const": "our_fault",
+            "description": "The fault is ours. The other apps go on.",
+            "type": "string"
+          }
+        ]
+      },
+      "LinkedApp": {
+        "description": "A new one is a line here, and what it is in [`LinkedApp::facts`].",
+        "enum": [
+          "google_calendar",
+          "mailchimp",
+          "google_drive"
+        ],
+        "type": "string"
       },
       "ListInSegment": {
         "additionalProperties": false,
@@ -16144,6 +16424,16 @@
             "const": "service_unavailable",
             "description": "Another service that this needs did not answer as it should.",
             "type": "string"
+          },
+          {
+            "const": "rights_not_given",
+            "description": "The person said yes, but took out the rights that the app needs.",
+            "type": "string"
+          },
+          {
+            "const": "app_not_registered",
+            "description": "No app is registered with that provider for this instance.",
+            "type": "string"
           }
         ]
       },
@@ -21059,6 +21349,22 @@
         "description": "Asks someone who is signed in for their second factor again, before a serious step.",
         "type": "object"
       },
+      "StartConnection": {
+        "additionalProperties": false,
+        "description": "Begins to connect one or more apps of one provider.",
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/LinkedApp"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "apps"
+        ],
+        "type": "object"
+      },
       "StartEmailSignIn": {
         "additionalProperties": false,
         "properties": {
@@ -22959,6 +23265,13 @@
         "description": "Closed, because a value that nothing reads would only look as if it did something. A new one is\na line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.",
         "oneOf": [
           {
+            "enum": [
+              "GOOGLE_APP_SECRET",
+              "MAILCHIMP_APP_SECRET"
+            ],
+            "type": "string"
+          },
+          {
             "const": "EMAIL_FROM",
             "description": "Where codes, bookings and receipts come from.",
             "type": "string"
@@ -22971,6 +23284,16 @@
           {
             "const": "RESEND_KEY",
             "description": "Opens the account at Resend that sends news and offers.",
+            "type": "string"
+          },
+          {
+            "const": "GOOGLE_APP_ID",
+            "description": "The app registered with Google, to connect apps of Google.",
+            "type": "string"
+          },
+          {
+            "const": "MAILCHIMP_APP_ID",
+            "description": "The app registered with Mailchimp. A pasted key works without.",
             "type": "string"
           }
         ]
@@ -28281,6 +28604,260 @@
           }
         },
         "summary": "Start to take bookings"
+      }
+    },
+    "/api/v1/connections": {
+      "get": {
+        "description": "Which apps of others the studio can connect, which are connected, to which account, and whether they work. No key is ever shown.",
+        "operationId": "list_connections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connections"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connected apps"
+      }
+    },
+    "/api/v1/connections/disconnect": {
+      "post": {
+        "description": "Stops at once, gives the right back at the provider unless another app still uses the same account, and then forgets the keys, after two days at the latest. What was written there stays.",
+        "operationId": "disconnect_app",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "connection_id": "con_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DisconnectApp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Disconnect an app"
+      }
+    },
+    "/api/v1/connections/finish": {
+      "post": {
+        "description": "Connects the apps that the person said yes to at the provider. Its first work starts in the same minute.",
+        "operationId": "finish_connection",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "browser_secret": "from-the-first-step",
+                "challenge_id": "cha_00000000010000000000000000",
+                "code": "from-the-provider"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FinishConnection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connected"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connect an app"
+      }
+    },
+    "/api/v1/connections/key": {
+      "post": {
+        "description": "Connects an app with a key that the person made in their account there, for providers that have such keys. No app has to be registered for it.",
+        "operationId": "connect_with_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "app": "mailchimp",
+                "key": "0123456789abcdef-us19"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ConnectWithKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connected"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connect an app with a key"
+      }
+    },
+    "/api/v1/connections/start": {
+      "post": {
+        "description": "Gives the address at the provider where the person says yes, for one or more apps of that provider. They come back to the page /connections/return with a code.",
+        "operationId": "start_connection",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "apps": [
+                  "google_calendar"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartConnection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Begin to connect an app"
       }
     },
     "/api/v1/courses": {

@@ -169,6 +169,10 @@ pub enum ProblemCode {
     Unavailable,
     /// Another service that this needs did not answer as it should.
     ServiceUnavailable,
+    /// The person said yes, but took out the rights that the app needs.
+    RightsNotGiven,
+    /// No app is registered with that provider for this instance.
+    AppNotRegistered,
 }
 
 impl ProblemCode {
@@ -220,6 +224,8 @@ impl ProblemCode {
             | Self::CodeGivesNothing
             | Self::DiscountNotForThis
             | Self::GiftCardOver
+            | Self::RightsNotGiven
+            | Self::AppNotRegistered
             | Self::AlreadyThere => 409,
             Self::WrongFields
             | Self::DoesNotFit

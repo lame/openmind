@@ -34,6 +34,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_sign_in_providers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `connect_card_account` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `disconnect_card_account` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `start_connection` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `finish_connection` | Access | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `connect_with_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `disconnect_app` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `list_sites` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
@@ -100,6 +104,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `add_tax_rate` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `end_tax_rate` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `list_card_accounts` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `list_connections` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `money_statement` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
 | `close_month` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `list_payouts` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
