@@ -2,14 +2,19 @@
 //! transaction waits for nothing.
 
 use openmind_contract::agents::{AllowAgent, GetAccessAsked};
+use openmind_contract::card_accounts::ConnectCardAccount;
+use openmind_contract::checkout::{CheckCheckout, GetCardForm};
 use openmind_contract::outside::FinishOutsideSignIn;
 use openmind_ports::outside_sign_in::OutsideSignIn;
+use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::programs::Programs;
 use openmind_ports::repos::Store;
 
-use crate::action::{Ask, Command, Query, Said};
+use crate::action::{Ask, Command, Query, Said, Stop};
 use crate::actions::{Failed, Input};
 use crate::agents::describe;
+use crate::card_accounts::try_keys;
+use crate::checkout::glimpse;
 use crate::run::{failed, read};
 use crate::sign_in::identify;
 
@@ -17,6 +22,7 @@ use crate::sign_in::identify;
 pub struct Services<'a> {
     pub sign_in: &'a dyn OutsideSignIn,
     pub programs: &'a dyn Programs,
+    pub accounts: &'a dyn PaymentAccounts,
 }
 
 impl std::fmt::Debug for Services<'_> {
@@ -30,23 +36,47 @@ pub async fn before(
     services: Services<'_>,
     store: &dyn Store,
     ask: &Ask<'_>,
-    (path, input): (&str, &str),
+    asked: (&str, &str),
 ) -> Result<Option<Said>, Failed> {
-    let said = if path == FinishOutsideSignIn::FACTS.path {
-        let identity = identify(services.sign_in, store, ask, input).await;
-        identity.map(|identity| Some(Said::Identity(identity)))
+    let said = said(services, store, ask, asked).await;
+    said.map_err(|stop| failed(stop, ask))
+}
+
+async fn said(
+    services: Services<'_>,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    (path, input): (&str, &str),
+) -> Result<Option<Said>, Stop> {
+    if path == FinishOutsideSignIn::FACTS.path {
+        let identity = identify(services.sign_in, store, ask, input).await?;
+        Ok(Some(Said::Identity(identity)))
     } else if path == GetAccessAsked::FACTS.path {
-        match read(Input::Pairs(input)) {
-            Ok(asked) => describe(services.programs, &asked, ask).await,
-            Err(code) => Err(code.into()),
-        }
+        describe(services.programs, &read(Input::Pairs(input))?, ask).await
     } else if path == AllowAgent::FACTS.path {
-        match read::<AllowAgent>(Input::Json(input)) {
-            Ok(allow) => describe(services.programs, &allow.asked, ask).await,
-            Err(code) => Err(code.into()),
-        }
+        let allow: AllowAgent = read(Input::Json(input))?;
+        describe(services.programs, &allow.asked, ask).await
+    } else {
+        said_of_cards(services.accounts, store, ask, (path, input)).await
+    }
+}
+
+async fn said_of_cards(
+    accounts: &dyn PaymentAccounts,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    (path, input): (&str, &str),
+) -> Result<Option<Said>, Stop> {
+    if path == ConnectCardAccount::FACTS.path {
+        let wanted = read(Input::Json(input))?;
+        try_keys(accounts, &wanted, ask).await.map(Some)
+    } else if path == CheckCheckout::FACTS.path {
+        let check: CheckCheckout = read(Input::Json(input))?;
+        glimpse(accounts, store, &check.order_id, ask).await
+    } else if path == GetCardForm::FACTS.path {
+        let form: GetCardForm = read(Input::Pairs(input))?;
+        glimpse(accounts, store, &form.order_id, ask).await
     } else {
         Ok(None)
-    };
-    said.map_err(|stop| failed(stop, ask))
+    }
 }

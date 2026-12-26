@@ -108,6 +108,28 @@
         ],
         "type": "object"
       },
+      "AccountState": {
+        "oneOf": [
+          {
+            "enum": [
+              "working",
+              "paused",
+              "removed"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "connecting",
+            "description": "It works. Stripe does not tell us its news yet, so we ask for them.",
+            "type": "string"
+          },
+          {
+            "const": "needs_sign_in",
+            "description": "Stripe refuses the key. Until there is a new one, nobody pays by card.",
+            "type": "string"
+          }
+        ]
+      },
       "AddClientPlace": {
         "additionalProperties": false,
         "description": "The same for a client, by the desk.",
@@ -1757,6 +1779,108 @@
         ],
         "type": "object"
       },
+      "CardAccount": {
+        "properties": {
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "money": {
+            "$ref": "#/components/schemas/MoneyKind",
+            "description": "With `test`, cards are only played with: nobody pays, and what they buy is given all the\nsame."
+          },
+          "state": {
+            "$ref": "#/components/schemas/AccountState"
+          }
+        },
+        "required": [
+          "connection_id",
+          "state",
+          "money"
+        ],
+        "type": "object"
+      },
+      "CardAccounts": {
+        "properties": {
+          "items": {
+            "description": "Every merchant, also one without an account.",
+            "items": {
+              "$ref": "#/components/schemas/MerchantCards"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "CardForm": {
+        "description": "What a page needs to show the card form of Stripe.",
+        "properties": {
+          "client_secret": {
+            "description": "Opens the form. Missing while the payment is still being made, so ask again a moment later,\nand once there is nothing left to do.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declined": {
+            "description": "The last card was refused. The form takes another one.",
+            "type": "boolean"
+          },
+          "public_key": {
+            "description": "Names the studio's account to Stripe.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PaymentState"
+          }
+        },
+        "required": [
+          "state",
+          "public_key",
+          "declined"
+        ],
+        "type": "object"
+      },
+      "CardPayment": {
+        "properties": {
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "money_back": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefundState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `sent_back`, how far the money is on its way back. After `failed` it is tried again."
+          },
+          "payment_id": {
+            "pattern": "^pay_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PaymentState"
+          }
+        },
+        "required": [
+          "payment_id",
+          "state"
+        ],
+        "type": "object"
+      },
       "ChangeAppointmentOption": {
         "additionalProperties": false,
         "description": "Replaces all of it. What is booked stays as it was booked.",
@@ -2834,6 +2958,20 @@
         ],
         "type": "object"
       },
+      "CheckCheckout": {
+        "additionalProperties": false,
+        "description": "Asks what became of the payment. A page sends it when the card form says that it is done.",
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object"
+      },
       "CheckIn": {
         "additionalProperties": false,
         "description": "Someone came.",
@@ -2850,6 +2988,28 @@
         "required": [
           "studio_id",
           "booking_id"
+        ],
+        "type": "object"
+      },
+      "Checkout": {
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardPayment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing for an order that costs nothing, which is paid at once."
+          }
+        },
+        "required": [
+          "order"
         ],
         "type": "object"
       },
@@ -3142,6 +3302,30 @@
         },
         "required": [
           "code"
+        ],
+        "type": "object"
+      },
+      "ConnectCardAccount": {
+        "additionalProperties": false,
+        "description": "Connects an account, or brings new keys for the one that is there.",
+        "properties": {
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "public_key": {
+            "description": "The publishable key of the same account, which begins with `pk_`.",
+            "type": "string"
+          },
+          "secret_key": {
+            "description": "A restricted key, which begins with `rk_`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "secret_key",
+          "public_key"
         ],
         "type": "object"
       },
@@ -4335,6 +4519,24 @@
           "mixed"
         ],
         "type": "string"
+      },
+      "DisconnectCardAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "even_if_open": {
+            "default": false,
+            "description": "For a key that will never work again. Payments under way count as not made then, and refunds\nthat Stripe did not confirm as not sent. Whether it was so shows only at Stripe.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connection_id"
+        ],
+        "type": "object"
       },
       "Done": {
         "description": "Nothing more to say.",
@@ -6039,6 +6241,20 @@
           }
         ]
       },
+      "LeaveCheckout": {
+        "additionalProperties": false,
+        "description": "Gives up the order, so that its form takes no money any more.",
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object"
+      },
       "LeaveCourse": {
         "additionalProperties": false,
         "description": "Takes one person out of a course.",
@@ -6669,6 +6885,32 @@
         ],
         "type": "object"
       },
+      "MerchantCards": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "merchant_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "merchant_name"
+        ],
+        "type": "object"
+      },
       "MissedRule": {
         "description": "When someone does not come.",
         "oneOf": [
@@ -6722,6 +6964,14 @@
           "before"
         ],
         "type": "object"
+      },
+      "MoneyKind": {
+        "description": "Whether real money moves. Stripe has a separate world to try things in.",
+        "enum": [
+          "real",
+          "test"
+        ],
+        "type": "string"
       },
       "MoneyStatement": {
         "properties": {
@@ -7096,6 +7346,26 @@
         "required": [
           "goal",
           "visitor"
+        ],
+        "type": "object"
+      },
+      "NoteMoneyReturned": {
+        "additionalProperties": false,
+        "description": "Notes that such money went back in another way: at Stripe itself, or by hand.",
+        "properties": {
+          "payment_id": {
+            "pattern": "^pay_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_id",
+          "reason"
         ],
         "type": "object"
       },
@@ -7784,6 +8054,12 @@
             },
             "type": "array"
           },
+          "refunds": {
+            "items": {
+              "$ref": "#/components/schemas/RefundInfo"
+            },
+            "type": "array"
+          },
           "state": {
             "$ref": "#/components/schemas/OrderState"
           },
@@ -7836,7 +8112,8 @@
           "total",
           "created_at",
           "lines",
-          "payments"
+          "payments",
+          "refunds"
         ],
         "type": "object"
       },
@@ -8517,6 +8794,32 @@
           }
         ]
       },
+      "PaymentFailure": {
+        "description": "Why no money came.",
+        "oneOf": [
+          {
+            "enum": [
+              "declined"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "not_taken",
+            "description": "The provider did not take the request, or it never arrived.",
+            "type": "string"
+          },
+          {
+            "const": "given_up",
+            "description": "The person left, or the time was over.",
+            "type": "string"
+          },
+          {
+            "const": "sent_back",
+            "description": "It was paid, but what it was for could not be given any more. So the money goes back.",
+            "type": "string"
+          }
+        ]
+      },
       "PaymentInfo": {
         "properties": {
           "amount": {
@@ -8530,7 +8833,7 @@
             "type": "string"
           },
           "refunded": {
-            "description": "Whole cents: 1999 is 19.99",
+            "description": "Also what is still on its way back.",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -8546,6 +8849,31 @@
           "refunded"
         ],
         "type": "object"
+      },
+      "PaymentState": {
+        "oneOf": [
+          {
+            "enum": [
+              "starting",
+              "processing",
+              "cancelling",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "needs_client",
+            "description": "The person must fill in or confirm something.",
+            "type": "string"
+          },
+          {
+            "const": "uncertain",
+            "description": "An answer was lost, so it may have taken money.",
+            "type": "string"
+          }
+        ]
       },
       "People": {
         "properties": {
@@ -9815,6 +10143,11 @@
             "type": "string"
           },
           {
+            "const": "no_cards",
+            "description": "The studio takes no cards here at the moment.",
+            "type": "string"
+          },
+          {
             "const": "already_set_up",
             "description": "The set-up was done before, so it is closed for good.",
             "type": "string"
@@ -10569,6 +10902,51 @@
         ],
         "type": "object"
       },
+      "RefundInfo": {
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "at": {
+            "type": "string"
+          },
+          "back_to": {
+            "$ref": "#/components/schemas/BackTo"
+          },
+          "order_line_id": {
+            "description": "Nothing for the tip.",
+            "pattern": "^oln_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_id": {
+            "pattern": "^pay_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "refund_id": {
+            "pattern": "^rfd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RefundState",
+            "description": "One that failed counts for nothing: the money is still at the studio."
+          }
+        },
+        "required": [
+          "refund_id",
+          "payment_id",
+          "amount",
+          "back_to",
+          "state",
+          "at"
+        ],
+        "type": "object"
+      },
       "RefundOrder": {
         "additionalProperties": false,
         "description": "Pays back some or all of one line, or of the tip.",
@@ -10619,6 +10997,16 @@
           "reason"
         ],
         "type": "object"
+      },
+      "RefundState": {
+        "enum": [
+          "starting",
+          "processing",
+          "succeeded",
+          "failed",
+          "uncertain"
+        ],
+        "type": "string"
       },
       "Refunded": {
         "properties": {
@@ -12845,6 +13233,29 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "StartCheckout": {
+        "additionalProperties": false,
+        "description": "Works out what the caller has to pay, and begins a payment for it. It holds for half an hour.",
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SaleLine"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "lines"
+        ],
+        "type": "object"
+      },
       "StartClip": {
         "additionalProperties": false,
         "properties": {
@@ -13726,6 +14137,52 @@
         "required": [
           "person_id",
           "tag_id"
+        ],
+        "type": "object"
+      },
+      "UnusedMoney": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnusedPayment"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "UnusedPayment": {
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo"
+          },
+          "payment_id": {
+            "pattern": "^pay_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RefundState",
+            "description": "Of the last try."
+          }
+        },
+        "required": [
+          "payment_id",
+          "order",
+          "amount",
+          "state",
+          "since"
         ],
         "type": "object"
       },
@@ -17355,6 +17812,148 @@
         "summary": "Can I book this?"
       }
     },
+    "/api/v1/card-accounts": {
+      "get": {
+        "description": "Which account at Stripe takes the cards of each merchant, and whether it works. No key is ever shown.",
+        "operationId": "list_card_accounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardAccounts"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Accounts that take cards"
+      }
+    },
+    "/api/v1/card-accounts/connect": {
+      "post": {
+        "description": "Keeps the keys of a merchant's own Stripe account, after they were tried there. The secret one is sealed and never shown again.",
+        "operationId": "connect_card_account",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "merchant_id": "mer_00000000010000000000000000",
+                "public_key": "pk_test_from_stripe",
+                "secret_key": "rk_test_from_stripe"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ConnectCardAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardAccount"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connect an account that takes cards"
+      }
+    },
+    "/api/v1/card-accounts/disconnect": {
+      "post": {
+        "description": "Forgets the keys of a merchant's Stripe account. Nobody can pay by card then. The account, its money and the address that its news go to stay as they are at Stripe. While a payment or a refund is under way, it is refused, unless `even_if_open` says that the key will never work again.",
+        "operationId": "disconnect_card_account",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "connection_id": "con_00000000010000000000000000",
+                "even_if_open": false
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DisconnectCardAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Disconnect an account that takes cards"
+      }
+    },
     "/api/v1/change-sets": {
       "get": {
         "description": "What was proposed: by the program itself, by the person who asks or, for who runs the company, by anyone. The newest hundred.",
@@ -17597,6 +18196,218 @@
           }
         },
         "summary": "Drop the proposed changes"
+      }
+    },
+    "/api/v1/checkout/card-form": {
+      "get": {
+        "description": "What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere.",
+        "operationId": "get_card_form",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ord_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardForm"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The form to pay in"
+      }
+    },
+    "/api/v1/checkout/check": {
+      "post": {
+        "description": "Asks Stripe about the payment of an order of the caller. If it was paid, the caller has what they bought.",
+        "operationId": "check_checkout",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CheckCheckout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Ask what became of a payment"
+      }
+    },
+    "/api/v1/checkout/leave": {
+      "post": {
+        "description": "Gives up an order of the caller that is not paid. Its form takes no money any more. If it was paid just before, it stays paid.",
+        "operationId": "leave_checkout",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LeaveCheckout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Give up buying"
+      }
+    },
+    "/api/v1/checkout/start": {
+      "post": {
+        "description": "Works out what the caller pays for visits, packs, memberships and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.",
+        "operationId": "start_checkout",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "lines": [
+                  {
+                    "for_person_id": null,
+                    "product_id": "prd_00000000010000000000000000",
+                    "quantity": 1
+                  }
+                ],
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartCheckout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start to buy"
       }
     },
     "/api/v1/client-levels": {
@@ -23502,7 +24313,7 @@
     },
     "/api/v1/money/refund": {
       "post": {
-        "description": "Notes that some or all of the money for one thing, or of a tip, went back to the client. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.",
+        "description": "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.",
         "operationId": "refund_order",
         "parameters": [
           {
@@ -23622,6 +24433,102 @@
           }
         },
         "summary": "Income, costs, and what is owed"
+      }
+    },
+    "/api/v1/money/unused": {
+      "get": {
+        "description": "Payments by card that came too late to give anything for them, and are not back at the client yet. They go back by themselves. One that stays needs a look at Stripe.",
+        "operationId": "list_unused_money",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnusedMoney"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Money that has to go back"
+      }
+    },
+    "/api/v1/money/unused/returned": {
+      "post": {
+        "description": "Says that a payment which came too late went back in another way, at Stripe itself or by hand. It is not sent back again. It does not move any money.",
+        "operationId": "note_money_returned",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "payment_id": "pay_00000000010000000000000000",
+                "reason": "Refunded in the Stripe dashboard"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NoteMoneyReturned"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Note that money went back"
       }
     },
     "/api/v1/passes/end": {

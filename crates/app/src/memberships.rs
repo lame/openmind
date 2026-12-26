@@ -18,9 +18,10 @@ use openmind_contract::memberships::{
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Need, Permission};
-use openmind_core::id::{Id, Membership, Person};
+use openmind_core::id::{Id, Membership, Merchant, OrderLine, Person};
 use openmind_core::membership::{Days, MembershipState};
 use openmind_core::merchant::KeepsBooks;
+use openmind_core::money::Cents;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::books::MerchantRow;
@@ -104,10 +105,7 @@ pub fn end_with_refund(id: &Id<Membership>, repos: &dyn Repos, ask: &Ask<'_>) ->
     if row.state == MembershipState::Ended {
         return Ok(());
     }
-    let mut merchants = repos.books().merchants()?.into_iter();
-    let merchant = merchants.find(|one| one.id == row.merchant);
-    let merchant = merchant.ok_or(ProblemCode::NotFound)?;
-    let books = keeper(repos, &row.merchant)?.ok_or(ProblemCode::NotLive)?;
+    let (merchant, books) = keeps(&row.merchant, repos)?;
     let work = Work {
         seller: &merchant,
         books: &books,
@@ -116,6 +114,43 @@ pub fn end_with_refund(id: &Id<Membership>, repos: &dyn Repos, ask: &Ask<'_>) ->
     };
     let how = (leave::Held::Refuse, leave::Debts::LetGo);
     leave::end_now(&mut row, None, how, &work)
+}
+
+/// Who sold it, also when they are paused.
+fn keeps(id: &Id<Merchant>, repos: &dyn Repos) -> Result<(MerchantRow, KeepsBooks), Stop> {
+    let mut merchants = repos.books().merchants()?.into_iter();
+    let merchant = merchants.find(|one| one.id == *id);
+    let merchant = merchant.ok_or(ProblemCode::NotFound)?;
+    let books = keeper(repos, id)?.ok_or(ProblemCode::NotLive)?;
+    Ok((merchant, books))
+}
+
+/// A refund of this period did not arrive, so it is worth again what was taken from it. If the
+/// membership ended, there are no days left to earn it by, so it is income now.
+pub fn worth_again(
+    line: &Id<OrderLine>,
+    (unearned, earned): (Cents, Cents),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let period = repos.memberships().period_of(line)?;
+    let mut period = period.ok_or(ProblemCode::NotFound)?;
+    let row = repos.memberships().get(&period.membership)?;
+    let row = row.ok_or(ProblemCode::NotFound)?;
+    let sum = |amounts: [Cents; 3]| Cents::sum(amounts).map_err(|_| DbFault::TooLarge);
+    period.amount = sum([period.amount, unearned, earned])?;
+    period.earned = sum([period.earned, earned, Cents::ZERO])?;
+    if row.state != MembershipState::Ended {
+        return Ok(repos.memberships().change_period(&period)?);
+    }
+    let (merchant, books) = keeps(&row.merchant, repos)?;
+    let work = Work {
+        seller: &merchant,
+        books: &books,
+        repos,
+        ask,
+    };
+    Ok(earning::earn_rest(&row, period, &work)?)
 }
 
 fn unfreeze(row: &mut MembershipRow, work: &Work<'_>) -> Result<(), Stop> {

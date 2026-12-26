@@ -5,6 +5,7 @@ use std::rc::Rc;
 use openmind_adapters::client::Outside;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
+use openmind_adapters::stripe::StripeAccounts;
 use openmind_app::action::Secrets;
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
@@ -49,6 +50,10 @@ fn outside() -> Outside {
 
 pub fn outside_sign_in() -> OpenIdConnect {
     OpenIdConnect::new(outside())
+}
+
+pub fn card_accounts() -> StripeAccounts {
+    StripeAccounts::new(outside())
 }
 
 pub fn programs() -> DescribedPrograms {

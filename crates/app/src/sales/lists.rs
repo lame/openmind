@@ -3,13 +3,13 @@
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::{
     GetOrder, ListClientOrders, ListMyOrders, ListSales, OrderInfo, OrderLineInfo, Orders,
-    PaymentInfo,
+    PaymentInfo, RefundInfo,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Studio};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::orders::{OrderRow, PaymentRow, SoldLine};
+use openmind_ports::repos::orders::{GivenBack, OrderRow, PaymentRow, SoldLine};
 
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
@@ -60,9 +60,22 @@ fn payment(row: PaymentRow) -> PaymentInfo {
     }
 }
 
+fn refund(row: GivenBack) -> RefundInfo {
+    RefundInfo {
+        refund_id: row.id,
+        payment_id: row.payment,
+        order_line_id: row.line,
+        amount: row.amount,
+        back_to: row.back_to,
+        state: row.state,
+        at: row.at,
+    }
+}
+
 pub fn info(order: OrderRow, repos: &dyn Repos) -> Result<OrderInfo, Stop> {
     let lines = repos.orders().lines(&order.id)?;
     let payments = repos.orders().payments(&order.id)?;
+    let refunds = repos.orders().refunds(&order.id)?;
     let buyer = match &order.buyer {
         Some(buyer) => repos.directory().get(buyer)?,
         None => None,
@@ -89,6 +102,7 @@ pub fn info(order: OrderRow, repos: &dyn Repos) -> Result<OrderInfo, Stop> {
         paid_at: order.paid_at,
         lines: lines.into_iter().map(line).collect(),
         payments: payments.into_iter().map(payment).collect(),
+        refunds: refunds.into_iter().map(refund).collect(),
     })
 }
 

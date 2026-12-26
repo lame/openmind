@@ -34,10 +34,10 @@ use super::second_factor::read;
 use super::*;
 
 /// Four Tuesdays in the evening for two people, sold for $120.
-struct Course {
-    desk: Desk,
+pub struct Course {
+    pub desk: Desk,
     run: Id<CourseRun>,
-    product: Id<Product>,
+    pub product: Id<Product>,
 }
 
 fn planned(desk: &Desk) -> CreateCourseRun {
@@ -55,7 +55,7 @@ fn planned(desk: &Desk) -> CreateCourseRun {
 }
 
 impl Course {
-    fn with(change: impl FnOnce(&mut CreateCourseRun)) -> Self {
+    pub fn with(change: impl FnOnce(&mut CreateCourseRun)) -> Self {
         let desk = Desk::open();
         desk.classes.office.studio.script(
             r#"INSERT INTO services VALUES ('svc_00000000080000000000000000', 'course', 'begin',
@@ -73,7 +73,7 @@ impl Course {
         Self { desk, run, product }
     }
 
-    fn open() -> Self {
+    pub fn open() -> Self {
         Self::with(|_| {})
     }
 
@@ -633,7 +633,7 @@ fn whoever_decides_about_a_change_reads_which_course_it_is() {
     assert_eq!(name.as_deref(), Some("Beginners, 2027-01-12 18:00, X"));
 }
 
-fn joining(course: &Course, buyer: u8, people: &[u8]) -> StartSale {
+pub fn joining(course: &Course, buyer: u8, people: &[u8]) -> StartSale {
     let line = |person: &u8| SaleLine {
         product_id: course.product.clone(),
         quantity: 1,
@@ -666,7 +666,7 @@ fn a_sale_for_two_wants_two_places() {
 }
 
 /// Another course with these days, and its product.
-fn another(course: &Course, days: &[&str]) -> Id<Product> {
+pub fn another(course: &Course, days: &[&str]) -> Id<Product> {
     let wanted = CreateCourseRun {
         days: days.iter().map(|day| (*day).to_owned()).collect(),
         plan: openmind_contract::schedule::Plan {

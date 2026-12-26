@@ -47,6 +47,15 @@ it('leads an unknown short link to the start, and takes only an opening', async 
   expect(posted.status).toBe(405);
 });
 
+it('hears no news from a service that nobody connected', async () => {
+  const news = await server.fetch('/hooks/con_00000000010000000000000000', {
+    method: 'POST',
+    body: '{}',
+  });
+  expect(await news.json()).toEqual(problem('not_found', 404));
+  expect((await server.fetch('/hooks/x')).status).toBe(404);
+});
+
 it('serves the web app, which may load nothing from elsewhere', async () => {
   for (const path of ['/', '/schedule']) {
     const response = await server.fetch(path);
@@ -76,6 +85,8 @@ it("runs every action's example on the platform's database", async () => {
     'remove_authenticator failed: NotFound',
     'end_session failed: NotFound',
     'sign_out failed: NotFound',
+    'connect_card_account failed: ServiceUnavailable',
+    'disconnect_card_account failed: NotFound',
     'change_role failed: NotFound',
     'archive_role failed: NotFound',
     'take_role failed: NotFound',
@@ -176,8 +187,13 @@ it("runs every action's example on the platform's database", async () => {
     'get_order failed: NotFound',
     'start_sale failed: NotFound',
     'pay_sale failed: NotFound',
+    'start_checkout failed: NotFound',
+    'get_card_form failed: NotFound',
+    'check_checkout failed: NotFound',
+    'leave_checkout failed: NotFound',
     'drop_sale failed: NotFound',
     'refund_order failed: NotFound',
+    'note_money_returned failed: NotFound',
     'freeze_membership failed: NotFound',
     'freeze_my_membership failed: NotFound',
     'unfreeze_membership failed: NotFound',

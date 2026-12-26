@@ -5,6 +5,7 @@ people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookk
 sign-in: again, with all factors
 agents: never
   refund_order *
+  note_money_returned *
 
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -34,6 +35,7 @@ sign-in: usual
 agents: with ReadMoney
   list_sales
   list_owed
+  list_unused_money
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: Owner Admin Manager FrontDesk Instructor Marketer
 sign-in: usual
@@ -302,6 +304,8 @@ people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
 agents: never
   change_company
+  connect_card_account
+  disconnect_card_account *
   set_sign_in_provider
   remove_sign_in_provider *
   create_role
@@ -331,6 +335,7 @@ agents: never
   list_sign_in_providers
   list_team
   list_roles
+  list_card_accounts
   list_programs
   remove_program *
   list_backups
@@ -418,6 +423,10 @@ agents: never
   note_arrival
   list_my_orders
   list_my_memberships
+  start_checkout
+  get_card_form *
+  check_checkout *
+  leave_checkout *
   freeze_my_membership *
   unfreeze_my_membership *
   end_my_membership *

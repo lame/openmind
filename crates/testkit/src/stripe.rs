@@ -3,13 +3,15 @@
 //! It does what Stripe's API description says: the same key gives the same answer, also when that
 //! was a failure; a declined card leaves the payment open; what is paid cannot be cancelled. A request that it cannot read, it refuses.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::fmt::Display;
 use std::rc::Rc;
 use std::str::FromStr;
 
 use async_trait::async_trait;
+use openmind_core::secret::Secret;
+use openmind_core::signed::sign_hex;
 use openmind_ports::ambient::Clock;
 use openmind_ports::http::{Answer, Http, Limits, Method, NoAnswer, Request};
 use serde_json::{Value, json};
@@ -86,6 +88,9 @@ impl Sale {
     }
 
     fn charge(&mut self, card: &str) -> Outcome {
+        if matches!(self.status, Status::Paid | Status::Cancelled) {
+            return Err(refusal(400, "payment_intent_unexpected_state"));
+        }
         let decline = match card {
             EMPTY_CARD => Some(("card_declined", "insufficient_funds")),
             STOLEN_CARD => Some(("card_declined", "stolen_card")),
@@ -131,6 +136,7 @@ struct GivenBack {
     amount: i64,
     payment: String,
     ours: Option<String>,
+    status: &'static str,
 }
 
 impl GivenBack {
@@ -140,7 +146,7 @@ impl GivenBack {
             "object": "refund",
             "amount": self.amount,
             "payment_intent": self.payment,
-            "status": "succeeded",
+            "status": self.status,
             "metadata": metadata("openmind_refund", self.ours.as_deref()),
         })
     }
@@ -250,6 +256,10 @@ fn numbered(kind: &str, number: impl Display) -> String {
     format!("{kind}_{number:0>3}")
 }
 
+fn webhook_secret(number: usize) -> String {
+    format!("whsec_example_{number}")
+}
+
 #[derive(Debug)]
 pub struct FakeStripe {
     clock: Rc<SetClock>,
@@ -260,6 +270,11 @@ pub struct FakeStripe {
     customers: RefCell<Vec<String>>,
     cards: RefCell<Vec<Card>>,
     answers: RefCell<BTreeMap<String, Answer>>,
+    /// What the key has no right to.
+    closed: RefCell<Vec<String>>,
+    webhooks: RefCell<Vec<String>>,
+    slow_refunds: Cell<bool>,
+    no_refunds: Cell<bool>,
 }
 
 impl FakeStripe {
@@ -274,7 +289,85 @@ impl FakeStripe {
             customers: RefCell::default(),
             cards: RefCell::default(),
             answers: RefCell::default(),
+            closed: RefCell::default(),
+            webhooks: RefCell::default(),
+            slow_refunds: Cell::default(),
+            no_refunds: Cell::default(),
         }
+    }
+
+    /// From now on a refund only begins, and [`FakeStripe::settles`] ends it.
+    pub fn takes_time(&self) {
+        self.slow_refunds.set(true);
+    }
+
+    /// Such as when the balance is too low.
+    pub fn refuses_refunds(&self, refuses: bool) {
+        self.no_refunds.set(refuses);
+    }
+
+    /// The bank says what became of every refund that did not fail yet.
+    pub fn settles(&self, status: &'static str) {
+        let mut refunds = self.refunds.borrow_mut();
+        for refund in refunds.iter_mut().filter(|one| one.status != "failed") {
+            refund.status = status;
+        }
+    }
+
+    /// It is a day later, so Stripe no longer knows what it was asked before.
+    pub fn forgets(&self) {
+        self.answers.borrow_mut().clear();
+    }
+
+    /// The next requests meet these mishaps, in place of what was to come.
+    pub fn meets(&self, mishaps: &[Mishap]) {
+        self.mishaps.replace(mishaps.iter().copied().collect());
+    }
+
+    /// From now on the key has no right to this, such as `refunds`.
+    pub fn closes(&self, name: &str) {
+        self.closed.borrow_mut().push(name.to_owned());
+    }
+
+    /// The key has every right again.
+    pub fn opens(&self) {
+        self.closed.borrow_mut().clear();
+    }
+
+    /// Where Stripe sends its news.
+    pub fn webhooks(&self) -> Vec<String> {
+        self.webhooks.borrow().clone()
+    }
+
+    /// The header and the body of what Stripe tells about a payment, to the last webhook.
+    pub fn tells(&self, payment: &str) -> (String, String) {
+        self.signs("payment_intent.succeeded", &json!({ "id": payment }))
+    }
+
+    /// The same, when something about its refunds changed.
+    pub fn tells_of_refund(&self, payment: &str) -> (String, String) {
+        self.signs("refund.failed", &json!({ "payment_intent": payment }))
+    }
+
+    fn signs(&self, kind: &str, object: &Value) -> (String, String) {
+        let news = json!({ "type": kind, "data": { "object": object } });
+        let (sent, body) = (self.clock.now().as_second().to_string(), news.to_string());
+        let secret = Secret::new(webhook_secret(self.webhooks.borrow().len()));
+        let message = [sent.as_bytes(), b".", body.as_bytes()];
+        let signature = sign_hex(&secret, &message).unwrap_or_default();
+        (format!("t={sent},v1={signature}"), body)
+    }
+
+    /// Stripe can only reach an address that is open to everyone.
+    fn add_webhook(&self, form: &Fields) -> Outcome {
+        let address: String = form.need("url")?;
+        if !address.starts_with("https://") {
+            return Err(refusal(400, "url_invalid"));
+        }
+        let mut webhooks = self.webhooks.borrow_mut();
+        webhooks.push(address);
+        let number = webhooks.len();
+        Ok(json!({ "id": numbered("we", number), "secret": webhook_secret(number) }))
     }
 
     /// How many payments took money.
@@ -292,11 +385,12 @@ impl FakeStripe {
         sales.iter().filter(|sale| wanted(sale.status)).count()
     }
 
-    /// The sum of all refunds, in cents.
+    /// The sum of all refunds that did not fail, in cents.
     pub fn refunded(&self) -> i64 {
         self.refunds
             .borrow()
             .iter()
+            .filter(|refund| refund.status != "failed")
             .map(|refund| refund.amount)
             .sum()
     }
@@ -435,13 +529,57 @@ impl FakeStripe {
         })
     }
 
+    /// What is not paid back yet.
+    fn left_of(&self, payment: &str) -> Result<i64, Refusal> {
+        let sales = self.sales.borrow();
+        let sale = sales.iter().find(|sale| sale.id == payment);
+        let sale = sale.ok_or_else(missing)?;
+        if sale.status != Status::Paid {
+            return Err(refusal(400, "payment_intent_unexpected_state"));
+        }
+        let refunds = self.refunds.borrow();
+        let back = refunds
+            .iter()
+            .filter(|refund| refund.payment == payment && refund.status != "failed");
+        let back: i64 = back.map(|refund| refund.amount).sum();
+        Ok(sale.amount.saturating_sub(back))
+    }
+
+    /// Someone pays it back in Stripe's own dashboard.
+    pub fn refunds_by_hand(&self, payment: &str) {
+        let amount = self.left_of(payment).unwrap_or_default();
+        self.refunds.borrow_mut().push(GivenBack {
+            id: "re_by_hand".to_owned(),
+            amount,
+            payment: payment.to_owned(),
+            ours: None,
+            status: "succeeded",
+        });
+    }
+
     fn refund(&self, form: &Fields) -> Outcome {
+        if self.no_refunds.get() {
+            return Err(refusal(400, "insufficient_funds"));
+        }
+        let payment: String = form.need("payment_intent")?;
+        let left = self.left_of(&payment)?;
+        if left == 0 {
+            return Err(refusal(400, "charge_already_refunded"));
+        }
+        if form.need::<i64>("amount")? > left {
+            return Err(refusal(400, "amount_too_large"));
+        }
         let mut refunds = self.refunds.borrow_mut();
         let refund = GivenBack {
             id: numbered("re", refunds.len()),
             amount: form.need("amount")?,
             payment: form.need("payment_intent")?,
             ours: form.get("metadata[openmind_refund]"),
+            status: if self.slow_refunds.get() {
+                "pending"
+            } else {
+                "succeeded"
+            },
         };
         let shown = refund.shown();
         self.moves("refund", refund.amount.saturating_neg(), &[], &shown);
@@ -453,6 +591,14 @@ impl FakeStripe {
         let refunds = self.refunds.borrow();
         let found = refunds.iter().find(|refund| refund.id == id);
         found.map(GivenBack::shown).ok_or_else(missing)
+    }
+
+    fn list_refunds(&self, query: &Fields) -> Outcome {
+        let payment: String = query.need("payment_intent")?;
+        let refunds = self.refunds.borrow();
+        let all = refunds.iter().filter(|refund| refund.payment == payment);
+        let all: Vec<_> = all.map(GivenBack::shown).collect();
+        Ok(json!({ "object": "list", "data": all, "has_more": false }))
     }
 
     fn list_sales(&self, query: &Fields) -> Outcome {
@@ -513,6 +659,7 @@ impl FakeStripe {
             ["refunds"] => &["payment_intent", "amount", "metadata[openmind_refund]"],
             ["customers"] => &["metadata[openmind_person]"],
             ["setup_intents"] => &["customer", "usage", "allowed_payment_method_types[]"],
+            ["webhook_endpoints"] => &["url", "api_version", "enabled_events[]"],
             _ => &[],
         })?;
         match steps {
@@ -523,14 +670,21 @@ impl FakeStripe {
             ["customers"] => Ok(self.make_customer()),
             ["setup_intents"] => self.open_card_form(form),
             ["payment_methods", id, "detach"] => self.detach(id),
+            ["webhook_endpoints"] => self.add_webhook(form),
             _ => Err(missing()),
         }
     }
 
     fn get(&self, steps: &[&str], query: &Fields) -> Outcome {
         match steps {
+            ["payment_intents" | "refunds" | "customers" | "balance_transactions"]
+                if query.get("limit").as_deref() == Some("1") =>
+            {
+                Ok(json!({ "object": "list", "data": [{}], "has_more": true }))
+            }
             ["payment_intents"] => self.list_sales(query),
             ["payment_intents", id] => self.with_sale(id, |sale| Ok(sale.shown())),
+            ["refunds"] => self.list_refunds(query),
             ["refunds", id] => self.look_refund(id),
             ["customers", id, "payment_methods"] => Ok(self.cards_of(id)),
             ["payment_methods", id] => self.with_card(id, |card| Ok(card.shown())),
@@ -546,6 +700,10 @@ impl FakeStripe {
         let address = address.ok_or_else(missing)?;
         let (path, query) = address.split_once('?').unwrap_or((address, ""));
         let steps: Vec<_> = path.split('/').collect();
+        let named = |name: &String| steps.first() == Some(&name.as_str());
+        if self.closed.borrow().iter().any(named) {
+            return Err(refusal(403, "more_permissions_required"));
+        }
         let form = request.body.as_ref().map_or(&[][..], |body| &body.bytes);
         let form = std::str::from_utf8(form).ok().and_then(Fields::read);
         let form = form.ok_or_else(unreadable)?;
@@ -556,7 +714,8 @@ impl FakeStripe {
         }
     }
 
-    /// Stripe keeps the first answer of a key, and gives it again whatever happened since.
+    /// Stripe keeps the first answer of a key, and gives it again whatever happened since. A key
+    /// without the right to ask is turned away before that.
     fn with_key(&self, request: &Request, mishap: Mishap) -> Reply {
         let key = request
             .headers
@@ -574,7 +733,9 @@ impl FakeStripe {
         } else {
             reply(self.carry_out(request))
         };
-        if let (Some(key), Ok(answer)) = (key, &answered) {
+        if let (Some(key), Ok(answer)) = (key, &answered)
+            && answer.status != 403
+        {
             self.answers.borrow_mut().insert(key, answer.clone());
         }
         answered

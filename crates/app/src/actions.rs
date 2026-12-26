@@ -16,8 +16,12 @@ use openmind_contract::bookings::{
     ListMyBookings, ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn, UsePass,
 };
 use openmind_contract::books::CloseMonth;
+use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount};
 use openmind_contract::change_sets::{
     ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
+};
+use openmind_contract::checkout::{
+    CheckCheckout, GetCardForm, LeaveCheckout, ListUnusedMoney, NoteMoneyReturned, StartCheckout,
 };
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::courses::{
@@ -105,6 +109,7 @@ use crate::agents::{ListGrants, ListPrograms};
 use crate::appointments::options::{ListAppointmentOptions, ListOfficeOptions};
 use crate::backups::{CompareBackup, ListBackups};
 use crate::books::GetMoneyStatement;
+use crate::card_accounts::ListCardAccounts;
 use crate::company::{GetCompany, GetInstance};
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
@@ -198,8 +203,14 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.query::<ListMyMemberships>();
     visitor.command::<StartSale>();
     visitor.command::<PaySale>();
+    visitor.command::<StartCheckout>();
+    visitor.query::<GetCardForm>();
+    visitor.command::<CheckCheckout>();
+    visitor.command::<LeaveCheckout>();
     visitor.command::<DropSale>();
     visitor.command::<RefundOrder>();
+    visitor.query::<ListUnusedMoney>();
+    visitor.command::<NoteMoneyReturned>();
     visitor.command::<FreezeMembership>();
     visitor.command::<FreezeMyMembership>();
     visitor.command::<UnfreezeMembership>();
@@ -292,6 +303,8 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<GetCompany>();
     visitor.command::<ChangeCompany>();
     visitor.query::<ListSignInProviders>();
+    visitor.command::<ConnectCardAccount>();
+    visitor.command::<DisconnectCardAccount>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
 }
@@ -350,6 +363,7 @@ fn money(visitor: &mut impl Visit) {
     visitor.query::<ListTaxRates>();
     visitor.command::<AddTaxRate>();
     visitor.command::<EndTaxRate>();
+    visitor.query::<ListCardAccounts>();
     visitor.query::<GetMoneyStatement>();
     visitor.command::<CloseMonth>();
 }
