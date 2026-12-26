@@ -13,7 +13,7 @@ use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, ChangeSet, Channel,
     ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Experiment, Id, Idea,
     MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person, PersonLevel, Product,
-    Refund, RoleGrant, Series, Service, Session, SocialPost, StandingTime, Studio, Tag,
+    Refund, RoleGrant, Series, Service, Session, SocialFeed, SocialPost, StandingTime, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -43,6 +43,7 @@ pub mod courses;
 pub mod directory;
 pub mod experiments;
 pub mod factors;
+pub mod feeds;
 pub mod forms;
 pub mod homes;
 pub mod jobs;
@@ -80,6 +81,7 @@ use courses::CourseRepo;
 use directory::DirectoryRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
+use feeds::FeedRepo;
 use forms::FormRepo;
 use homes::HomeRepo;
 use jobs::JobRepo;
@@ -147,6 +149,7 @@ pub trait Repos {
     fn jobs(&self) -> &dyn JobRepo;
     fn levels(&self) -> &dyn LevelRepo;
     fn links(&self) -> &dyn LinkRepo;
+    fn feeds(&self) -> &dyn FeedRepo;
     fn arrivals(&self) -> &dyn ArrivalRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
@@ -442,6 +445,9 @@ pub enum DomainEvent {
     ShortLinkChanged {
         code: String,
     },
+    FeedChanged {
+        feed: Id<SocialFeed>,
+    },
     ExperimentChanged {
         experiment: Id<Experiment>,
         state: ExperimentState,
@@ -564,6 +570,7 @@ impl DomainEvent {
             channel channel: ChannelChanged;
             marketing_plan plan: MarketingPlanChanged;
             short_link code: ShortLinkChanged;
+            feed feed: FeedChanged;
             experiment experiment: ExperimentChanged;
             media media: MediaChanged;
             idea idea: IdeaChanged;

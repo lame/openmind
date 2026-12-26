@@ -6,7 +6,7 @@ use openmind_app::actions::{Failed, Input, Kind, Outcome, Sent, find};
 use openmind_app::agents::oauth;
 use openmind_app::before::{Services, before};
 use openmind_app::checkout::news::{News, hear_news};
-use openmind_app::marketing::{clips, links, media};
+use openmind_app::marketing::{clips, feeds, links, media, small};
 use openmind_app::mcp;
 use openmind_contract::problem::{Problem, ProblemCode};
 use openmind_core::access::Actor;
@@ -22,6 +22,7 @@ pub const LONGEST_BODY: usize = 256 * 1024;
 pub fn longest_body(path: &str) -> usize {
     match path {
         media::ADDRESS => media::LARGEST_PICTURE,
+        small::ADDRESS => small::LARGEST,
         clips::PART_ADDRESS => usize::try_from(clips::PART.get()).unwrap_or(LONGEST_BODY),
         _ => LONGEST_BODY,
     }
@@ -66,7 +67,16 @@ pub async fn act(
         },
         idempotency_key: idempotency_key.as_deref(),
     };
-    respond((action.run)(store, &ask, sent))
+    let outcome = (action.run)(store, &ask, sent);
+    let may_be_kept = action.facts.path == feeds::ADDRESS && outcome.is_ok();
+    let response = respond(outcome)?;
+    if may_be_kept {
+        // Long enough for a busy page, and short enough to hide a post in time. A browser may get it
+        // at the end of our five minutes, so it keeps it for less.
+        let keep = "public, max-age=60, s-maxage=300";
+        response.headers().set("Cache-Control", keep)?;
+    }
+    Ok(response)
 }
 
 /// The addresses at which a program learns how to sign in. `None` if it is another one.

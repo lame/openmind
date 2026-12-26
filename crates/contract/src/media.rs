@@ -22,6 +22,8 @@ pub struct MediaInfo {
     pub height: u32,
     /// Where staff who are signed in can load it from. A clip also in pieces.
     pub address: String,
+    /// The same for the small copy of a picture, if there is one.
+    pub small_address: Option<String>,
     /// To send with the next change.
     pub version: u32,
 }

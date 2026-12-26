@@ -39,6 +39,7 @@ export type ActAnswer<Path extends ActPath> = AnswerOf<paths[Path]['post']>;
 /** What takes the bytes of a file, not JSON, and what it answers. */
 export interface BytePaths {
   '/api/v1/marketing/media/file': Schemas['MediaInfo'];
+  '/api/v1/marketing/media/small': Schemas['MediaInfo'];
   '/api/v1/marketing/media/clips/part': Schemas['Done'];
   '/api/v1/marketing/media/clips/finish': Schemas['MediaInfo'];
 }

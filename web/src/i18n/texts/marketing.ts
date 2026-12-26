@@ -87,7 +87,7 @@ export const marketing = both(
       count === 1 ? '1 post made from it' : `${count} posts made from it`,
     removesIdea: 'It leaves this list. Posts made from it stay.',
     removesChannel:
-      'It leaves this list. Its drafts, and posts that did not go out, are cancelled. What was posted stays.',
+      'It leaves this list. Its drafts, and posts that did not go out, are cancelled. What was posted stays at the network, but its feeds disappear from your website.',
     doesNotFit: (networks: string) => `This does not fit yet: ${networks}`,
     counted: {
       text: (now: string, most: string) => `${now} of ${most} characters`,
@@ -280,7 +280,7 @@ export const marketing = both(
       count === 1 ? '1 publicación hecha con ella' : `${count} publicaciones hechas con ella`,
     removesIdea: 'Desaparece de esta lista. Las publicaciones hechas con ella se quedan.',
     removesChannel:
-      'Desaparece de esta lista. Se cancelan sus borradores y lo que no salió. Lo publicado se queda.',
+      'Desaparece de esta lista. Se cancelan sus borradores y lo que no salió. Lo publicado se queda en la red, pero sus galerías desaparecen de tu sitio web.',
     doesNotFit: (networks) => `Esto todavía no cabe: ${networks}`,
     counted: {
       text: (now, most) => `${now} de ${most} caracteres`,

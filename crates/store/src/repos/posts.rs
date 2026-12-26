@@ -68,6 +68,15 @@ impl<S: Sql> PostRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn published(&self, channel: &Id<Channel>, at_most: u16) -> Result<Vec<PostRow>, DbFault> {
+        self.0.rows(
+            "SELECT * FROM social_posts WHERE channel_id = ? AND state = 'published'
+             ORDER BY published_at DESC, social_post_id DESC LIMIT ?",
+            &[channel.as_str().into(), i64::from(at_most).into()],
+            post,
+        )
+    }
+
     fn times_taken(
         &self,
         channel: &Id<Channel>,

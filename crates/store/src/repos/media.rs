@@ -16,14 +16,11 @@ use super::SqlRepos;
 use crate::columns::{at, chosen, first, maybe_time, number, parsed, saved, time, word};
 
 fn media(row: &dyn Row) -> Result<MediaRow, DbFault> {
-    let kind = MediaKind::from_media_type(&row.text("media_type")?);
     Ok(MediaRow {
         id: parsed(row, "media_item_id")?,
         file: FileRow {
             id: parsed(row, "file_id")?,
-            kind: kind.ok_or(DbFault::Corrupt {
-                column: "media_type",
-            })?,
+            kind: kind(row)?,
             bytes: number(row, "bytes")?,
             mark: row.text("sha256")?,
             clip: match row.maybe_int("seconds")? {
@@ -38,6 +35,7 @@ fn media(row: &dyn Row) -> Result<MediaRow, DbFault> {
         alt_text: row.text("alt_text")?,
         people: chosen(row, "people")?,
         credit: row.text("credit")?,
+        has_small: row.maybe_text("small_file_id")?.is_some(),
         width: number(row, "width")?,
         height: number(row, "height")?,
         kept: match maybe_time(row, "archived_at")? {
@@ -48,44 +46,18 @@ fn media(row: &dyn Row) -> Result<MediaRow, DbFault> {
     })
 }
 
+fn kind(row: &dyn Row) -> Result<MediaKind, DbFault> {
+    let column = "media_type";
+    MediaKind::from_media_type(&row.text(column)?).ok_or(DbFault::Corrupt { column })
+}
+
 fn part_bytes(row: &dyn Row) -> Result<NonZeroU32, DbFault> {
     let column = "part_bytes";
     NonZeroU32::new(number(row, column)?).ok_or(DbFault::Corrupt { column })
 }
 
-impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
-    fn list(&self) -> Result<Vec<MediaRow>, DbFault> {
-        self.0.rows(
-            "SELECT * FROM media_items JOIN files USING (file_id)
-             LEFT JOIN clips USING (file_id)
-             WHERE archived_at IS NULL ORDER BY media_item_id DESC",
-            &[],
-            media,
-        )
-    }
-
-    fn get(&self, id: &Id<MediaItem>) -> Result<Option<MediaRow>, DbFault> {
-        let found = self.0.rows(
-            "SELECT * FROM media_items JOIN files USING (file_id) LEFT JOIN clips USING (file_id)
-             WHERE media_item_id = ?",
-            &[id.as_str().into()],
-            media,
-        )?;
-        Ok(first(found))
-    }
-
-    fn of_file(&self, file: &Id<StoredFile>) -> Result<Option<MediaRow>, DbFault> {
-        let found = self.0.rows(
-            "SELECT * FROM media_items JOIN files USING (file_id) LEFT JOIN clips USING (file_id)
-             WHERE file_id = ?",
-            &[file.as_str().into()],
-            media,
-        )?;
-        Ok(first(found))
-    }
-
-    fn add(&self, media: &MediaRow, now: Timestamp) -> Result<(), DbFault> {
-        let file = &media.file;
+impl<S: Sql> SqlRepos<'_, S> {
+    fn add_file(&self, file: &FileRow, now: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO files
                (file_id, r2_key, purpose, media_type, bytes, sha256, visibility, created_at)
@@ -99,6 +71,46 @@ impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
                 file.clip.map_or("image", |_| "video_master").into(),
             ],
         )?;
+        Ok(())
+    }
+}
+
+impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
+    fn list(&self) -> Result<Vec<MediaRow>, DbFault> {
+        self.0.rows(
+            "SELECT * FROM media_items JOIN files USING (file_id)
+             LEFT JOIN clips USING (file_id) LEFT JOIN small_pictures USING (media_item_id)
+             WHERE archived_at IS NULL ORDER BY media_item_id DESC",
+            &[],
+            media,
+        )
+    }
+
+    fn get(&self, id: &Id<MediaItem>) -> Result<Option<MediaRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT * FROM media_items JOIN files USING (file_id)
+             LEFT JOIN clips USING (file_id) LEFT JOIN small_pictures USING (media_item_id)
+             WHERE media_item_id = ?",
+            &[id.as_str().into()],
+            media,
+        )?;
+        Ok(first(found))
+    }
+
+    fn of_file(&self, file: &Id<StoredFile>) -> Result<Option<MediaRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT * FROM media_items JOIN files USING (file_id)
+             LEFT JOIN clips USING (file_id) LEFT JOIN small_pictures USING (media_item_id)
+             WHERE file_id = ?",
+            &[file.as_str().into()],
+            media,
+        )?;
+        Ok(first(found))
+    }
+
+    fn add(&self, media: &MediaRow, now: Timestamp) -> Result<(), DbFault> {
+        let file = &media.file;
+        self.add_file(file, now)?;
         if let Some(clip) = file.clip {
             self.0.run(
                 "INSERT INTO clips (file_id, seconds, part_bytes) VALUES (?, ?, ?)",
@@ -144,6 +156,38 @@ impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
             ],
         )?;
         Ok(saved(changed))
+    }
+
+    fn small(&self, media: &Id<MediaItem>) -> Result<Option<FileRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT files.* FROM small_pictures JOIN files ON files.file_id = small_file_id
+             WHERE media_item_id = ?",
+            &[media.as_str().into()],
+            |row| {
+                Ok(FileRow {
+                    id: parsed(row, "file_id")?,
+                    kind: kind(row)?,
+                    bytes: number(row, "bytes")?,
+                    mark: row.text("sha256")?,
+                    clip: None,
+                })
+            },
+        )?;
+        Ok(first(found))
+    }
+
+    fn set_small(
+        &self,
+        media: &Id<MediaItem>,
+        file: &FileRow,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        self.add_file(file, now)?;
+        self.0.run(
+            "INSERT INTO small_pictures (media_item_id, small_file_id) VALUES (?, ?)",
+            &[media.as_str().into(), file.id.as_str().into()],
+        )?;
+        Ok(())
     }
 
     fn is_in_use(&self, media: &Id<MediaItem>) -> Result<bool, DbFault> {

@@ -132,7 +132,7 @@ function needed(outcome: Outcome<unknown>): Confirming | null {
 }
 
 /** Sends a picture or video, and says how much of it is there. */
-export function useSendFile() {
+export function useSendFile(shrink: (picture: Blob) => Promise<Blob | null>) {
   const api = useApi();
   const queries = useQueryClient();
   const [state, setState] = useState<{ sent: number | null; failure?: Failure }>({ sent: null });
@@ -142,7 +142,7 @@ export function useSendFile() {
     const onProgress = (sent: number) => {
       setState({ sent });
     };
-    const outcome = await sendFile(api, what, { onProgress });
+    const outcome = await sendFile(api, what, { onProgress, shrink });
     if (outcome.type === 'ok') {
       await queries.invalidateQueries();
       setState({ sent: null });

@@ -19,6 +19,8 @@ const pauseFor = (milliseconds: number): Promise<void> =>
 export interface Way {
   /** From 0 to 1. */
   readonly onProgress: (sent: number) => void;
+  /** Makes the small copy for lists and websites. */
+  readonly shrink: (picture: Blob) => Promise<Blob | null>;
   readonly pause?: (milliseconds: number) => Promise<void>;
 }
 
@@ -26,7 +28,20 @@ export interface Way {
 export function sendFile(api: Api, what: FileToSend, way: Way): Promise<Outcome<Media>> {
   return what.file.type.startsWith('video/')
     ? sendClip(api, what, way)
-    : api.send('/api/v1/marketing/media/file', { title: what.title }, what.file);
+    : sendPicture(api, what, way);
+}
+
+/** Without its small copy a picture is only slower to load, so that may fail. */
+async function sendPicture(api: Api, { title, file }: FileToSend, way: Way) {
+  const sent = await api.send('/api/v1/marketing/media/file', { title }, file);
+  if (sent.type !== 'ok' || typeof sent.value.small_address === 'string') {
+    return sent;
+  }
+  const small = await way.shrink(file);
+  if (small !== null) {
+    await api.send('/api/v1/marketing/media/small', { media_id: sent.value.media_id }, small);
+  }
+  return sent;
 }
 
 /** What came of each video so far, so that sending it once more goes on where it stopped. */

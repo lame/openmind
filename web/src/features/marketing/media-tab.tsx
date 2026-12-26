@@ -5,6 +5,7 @@ import { useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
 import { Failed, LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { usePlatform } from '../../platform/platform.ts';
 import { FileInput, FormBody } from '../../ui/field.tsx';
 import { Thumb } from '../../ui/media.tsx';
 import { Alert, Button, Dialog, Note, Row, Section } from '../../ui/page.tsx';
@@ -79,7 +80,7 @@ function NotSent({ failure }: { failure: Failure | undefined }) {
 function AddFile({ close }: { close: () => void }) {
   const messages = useMessages();
   const texts = messages.marketingPage;
-  const { send, sent, busy, failure } = useSendFile();
+  const { send, sent, busy, failure } = useSendFile(usePlatform().shrink);
   const [wrong, setWrong] = useState<string>();
   const start = async (file: File | undefined) => {
     const isTooLarge = file !== undefined && file.size > mostBytes(file);

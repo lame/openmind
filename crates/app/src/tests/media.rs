@@ -23,14 +23,18 @@ use crate::marketing::media::{ListMedia, find_file, piece, upload};
 const SOON: &str = "2027-01-07T15:00:00Z";
 
 /// A PNG of two by two, with a note in it. `shade` makes it another picture.
-fn picture(shade: u8) -> Vec<u8> {
+pub fn picture(shade: u8) -> Vec<u8> {
+    sized(2, 2, shade)
+}
+
+pub fn sized(width: u8, height: u8, shade: u8) -> Vec<u8> {
     let chunk = |name: &[u8], body: &[u8]| {
         let length = u32::try_from(body.len()).unwrap().to_be_bytes();
         [&length[..], name, body, &[0; 4]].concat()
     };
     [
         b"\x89PNG\r\n\x1a\n".to_vec(),
-        chunk(b"IHDR", &[0, 0, 0, 2, 0, 0, 0, 2, 8, 0, 0, 0, 0]),
+        chunk(b"IHDR", &[0, 0, 0, width, 0, 0, 0, height, 8, 0, 0, 0, 0]),
         chunk(b"tEXt", b"Comment\0a secret"),
         chunk(b"IDAT", &[shade]),
         chunk(b"IEND", b""),
@@ -39,7 +43,7 @@ fn picture(shade: u8) -> Vec<u8> {
 }
 
 impl Office {
-    fn send(&self, files: &MemoryFiles, by: u8, title: &str, bytes: &[u8]) -> Outcome {
+    pub fn send(&self, files: &MemoryFiles, by: u8, title: &str, bytes: &[u8]) -> Outcome {
         let actor = self.person(by);
         let ask = Ask {
             now: self.now,

@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use futures_util::stream;
 use openmind_app::action::Ask;
-use openmind_app::marketing::{clips, media};
+use openmind_app::marketing::{clips, feeds, media, small};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::media::asked_bytes;
 use openmind_platform::files::BucketFiles;
@@ -15,9 +15,21 @@ use worker::{Headers, Method, Request, Response, Result};
 
 use crate::routes::{longest_body, problem, respond};
 
+/// The bytes never change, but only this person may see them.
+const ONLY_THEIRS: &str = "private, max-age=86400, immutable";
+/// Short, so a picture that was hidden or removed is soon gone everywhere. The second number is ours.
+const FOR_ALL: &str = "public, max-age=600, s-maxage=3600";
+
 /// Whether this address is about bytes, and not about JSON.
 pub fn is_about_bytes(path: &str) -> bool {
-    [media::ADDRESS, clips::PART_ADDRESS, clips::FINISH_ADDRESS].contains(&path)
+    [
+        media::ADDRESS,
+        small::ADDRESS,
+        feeds::PICTURE_ADDRESS,
+        clips::PART_ADDRESS,
+        clips::FINISH_ADDRESS,
+    ]
+    .contains(&path)
 }
 
 pub async fn answer(
@@ -33,9 +45,23 @@ pub async fn answer(
         found.unwrap_or_default()
     };
     let path = request.path();
-    if request.method() == Method::Get && path == media::ADDRESS {
-        return match media::find_file(store, ask, &said("media_id")) {
-            Ok(file) => show(files, file, &request).await,
+    if request.method() == Method::Get {
+        let found = match path.as_str() {
+            media::ADDRESS => media::find_file(store, ask, &said("media_id")),
+            small::ADDRESS => small::find_file(store, ask, &said("media_id")),
+            feeds::PICTURE_ADDRESS => {
+                let which = (&*said("feed_id"), &*said("media_id"));
+                feeds::find_picture(store, ask, which)
+            }
+            _ => return problem(ProblemCode::NotFound),
+        };
+        let keep = if path == feeds::PICTURE_ADDRESS {
+            FOR_ALL
+        } else {
+            ONLY_THEIRS
+        };
+        return match found {
+            Ok(file) => show(files, (file, keep), &request).await,
             Err(failed) => respond(Err(failed)),
         };
     }
@@ -53,14 +79,21 @@ pub async fn answer(
             clips::take_part(kept, ask, (&upload_id, &said("number")), bytes).await
         }
         clips::FINISH_ADDRESS => clips::finish(kept, ask, &upload_id).await,
-        _ => media::upload(kept, ask, &said("title"), &bytes).await,
+        small::ADDRESS => small::upload(kept, ask, &said("media_id"), &bytes).await,
+        media::ADDRESS => media::upload(kept, ask, &said("title"), &bytes).await,
+        _ => return problem(ProblemCode::NotFound),
     })
 }
 
 /// A player asks for a clip piece by piece. Whoever saves it asks for the whole.
-async fn show(files: &Rc<BucketFiles>, file: FileRow, request: &Request) -> Result<Response> {
+async fn show(
+    files: &Rc<BucketFiles>,
+    (file, keep): (FileRow, &str),
+    request: &Request,
+) -> Result<Response> {
     let size = u64::from(file.bytes);
     let headers = headers_of(&file)?;
+    headers.set("Cache-Control", keep)?;
     let Some(asked) = request.headers().get("Range")? else {
         return whole(files, file, headers);
     };
@@ -106,7 +139,5 @@ fn headers_of(file: &FileRow) -> Result<Headers> {
     headers.set("X-Content-Type-Options", "nosniff")?;
     headers.set("Content-Security-Policy", "default-src 'none'; sandbox")?;
     headers.set("Accept-Ranges", "bytes")?;
-    // The bytes never change, but only this person may see them.
-    headers.set("Cache-Control", "private, max-age=86400, immutable")?;
     Ok(headers)
 }
