@@ -148,6 +148,25 @@ impl Rhythm {
         Days { from, until }
     }
 
+    /// The period that ends on `until`, which is a billing day.
+    pub fn before(self, until: Date) -> Days {
+        let months = match self.every {
+            BillingInterval::Weeks(weeks) => {
+                let from = until.saturating_sub(Span::new().weeks(weeks.get()));
+                return Days { from, until };
+            }
+            BillingInterval::Months(months) => u16::from(months.get()),
+            BillingInterval::Years(years) => u16::from(years.get()).saturating_mul(12),
+        };
+        let month = until
+            .first_of_month()
+            .saturating_sub(Span::new().months(months));
+        Days {
+            from: self.billing_day(month),
+            until,
+        }
+    }
+
     /// The billing day in the month of `day`.
     fn billing_day(self, day: Date) -> Date {
         let anchor = i8::try_from(self.anchor.get()).unwrap_or(i8::MAX);

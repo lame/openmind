@@ -383,3 +383,12 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `make_test_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_test_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `read_test_variables` | Draft | `Public` | only a person | OwnPages |
+| `get_import` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `list_import_rows` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `list_past_visits` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `start_import` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `start_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `set_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `decide_import_names` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `run_import` | Money | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `cut_over` | Money | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |

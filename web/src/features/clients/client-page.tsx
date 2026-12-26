@@ -16,7 +16,7 @@ import { PassesOf } from './passes.tsx';
 import { PurchasesOf } from './purchases.tsx';
 import { DetailFields, readDetails } from './details.tsx';
 import { Family } from './family.tsx';
-import { BookingsOf, FormsOf } from './visits.tsx';
+import { BookingsOf, FormsOf, PastVisitsOf } from './visits.tsx';
 
 type Person = Schemas['PersonRecord'];
 export interface About {
@@ -38,6 +38,7 @@ export function ClientPage({ personId }: { personId: string }) {
             <Contacts person={person} canEdit={canEdit} />
             <NewsOf person={personId} canEdit={canEdit} />
             <BookingsOf person={personId} />
+            <PastVisitsOf person={personId} />
             <MembershipsOf person={personId} />
             <PassesOf person={personId} isHere={!person.archived} />
             <PurchasesOf person={personId} isHere={!person.archived} />

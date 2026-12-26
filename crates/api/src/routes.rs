@@ -8,6 +8,7 @@ use openmind_app::before::{Services, before};
 use openmind_app::checkout::news::{News, hear_news};
 use openmind_app::consents;
 use openmind_app::flags::triggers;
+use openmind_app::imports::files;
 use openmind_app::marketing::{clips, feeds, links, media, small};
 use openmind_app::mcp;
 use openmind_app::run::{check_page, failed};
@@ -26,6 +27,7 @@ pub fn longest_body(path: &str) -> usize {
     match path {
         media::ADDRESS => media::LARGEST_PICTURE,
         small::ADDRESS => small::LARGEST,
+        files::PART_ADDRESS => usize::try_from(files::PART.get()).unwrap_or(LONGEST_BODY),
         clips::PART_ADDRESS => usize::try_from(clips::PART.get()).unwrap_or(LONGEST_BODY),
         _ => LONGEST_BODY,
     }

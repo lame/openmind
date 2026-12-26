@@ -10,7 +10,7 @@ use openmind_ports::repos::media::FileRow;
 use openmind_ports::service::Written;
 
 #[derive(Clone, Debug)]
-pub(super) struct Parts {
+pub(crate) struct Parts {
     pub file: Id<StoredFile>,
     pub bytes: u32,
     pub part_bytes: NonZeroU32,

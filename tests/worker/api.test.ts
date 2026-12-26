@@ -333,5 +333,12 @@ it("runs every action's example on the platform's database", async () => {
     'try_backup failed: NotFound',
     'forget_deployment failed: NotFound',
     'read_test_variables failed: NotAllowed',
+    'list_import_rows failed: NotFound',
+    'start_import failed: NotFound',
+    'start_import_file failed: NotFound',
+    'set_import_file failed: NotFound',
+    'decide_import_names failed: NotFound',
+    'run_import failed: NotFound',
+    'cut_over failed: NotFound',
   ]);
 });
