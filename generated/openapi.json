@@ -454,6 +454,29 @@
         ],
         "type": "object"
       },
+      "CloseMonth": {
+        "additionalProperties": false,
+        "description": "Closes the books up to a day. Nothing can be written there afterwards, and it cannot be undone.",
+        "properties": {
+          "merchant_id": {
+            "default": null,
+            "description": "Whose books. It may be left out when the company has only one merchant.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "through": {
+            "description": "The last day of a month that is over, such as `2026-11-30`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "through"
+        ],
+        "type": "object"
+      },
       "CloseStudio": {
         "additionalProperties": false,
         "description": "Hides a studio for good, or until it is opened again.",
@@ -984,6 +1007,33 @@
         ],
         "type": "object"
       },
+      "Group": {
+        "description": "Where an account stands in a statement.",
+        "oneOf": [
+          {
+            "enum": [
+              "income",
+              "cost"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "has",
+            "description": "What the studio has, or is owed.",
+            "type": "string"
+          },
+          {
+            "const": "owes",
+            "description": "What it owes, to clients, instructors or the state.",
+            "type": "string"
+          },
+          {
+            "const": "start",
+            "description": "What it started with.",
+            "type": "string"
+          }
+        ]
+      },
       "HeldPermission": {
         "properties": {
           "permission": {
@@ -1197,6 +1247,71 @@
           "has_password",
           "second_ways",
           "strong"
+        ],
+        "type": "object"
+      },
+      "MoneyStatement": {
+        "properties": {
+          "closed_through": {
+            "description": "The last day of the last closed month.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "costs": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "currency": {
+            "description": "Three letters, such as `USD`. Every amount is in it.",
+            "type": "string"
+          },
+          "earned": {
+            "description": "What was earned and what it cost, over the days asked for.",
+            "items": {
+              "$ref": "#/components/schemas/StatementLine"
+            },
+            "type": "array"
+          },
+          "income": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "merchant_name": {
+            "type": "string"
+          },
+          "result": {
+            "description": "Income less costs.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "standing": {
+            "description": "What the studio has and owes at the end of the last day.",
+            "items": {
+              "$ref": "#/components/schemas/StatementLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "merchant_name",
+          "currency",
+          "earned",
+          "income",
+          "costs",
+          "result",
+          "standing"
         ],
         "type": "object"
       },
@@ -1515,7 +1630,9 @@
           "schedule.view",
           "offer.edit",
           "people.view",
-          "people.edit"
+          "people.edit",
+          "money.view",
+          "money.edit"
         ],
         "type": "string"
       },
@@ -2480,6 +2597,37 @@
       },
       "StartPasskeySignIn": {
         "additionalProperties": false,
+        "type": "object"
+      },
+      "StatementLine": {
+        "properties": {
+          "account": {
+            "description": "Such as `revenue_classes` or `deferred_revenue`.",
+            "type": "string"
+          },
+          "amount": {
+            "description": "Income and debts are above zero.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "group": {
+            "$ref": "#/components/schemas/Group"
+          },
+          "other_merchant_id": {
+            "description": "Another merchant of the franchise, when this is owed by it, or to it when below zero.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "account",
+          "group",
+          "amount"
+        ],
         "type": "object"
       },
       "StudioCreated": {
@@ -4537,6 +4685,125 @@
           }
         },
         "summary": "Change my name"
+      }
+    },
+    "/api/v1/money/close-month": {
+      "post": {
+        "description": "Closes the books up to the last day of a month that is over. Nothing can be written there afterwards: a later correction is dated on the day it is made. It cannot be undone.",
+        "operationId": "close_month",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "merchant_id": null,
+                "through": "2026-11-30"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CloseMonth"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Close a month"
+      }
+    },
+    "/api/v1/money/statement": {
+      "get": {
+        "description": "What a merchant earned and spent over some days, and what it has and owes at the end of them. A pass counts as income when it is used, not when it is sold.",
+        "operationId": "money_statement",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The first day, such as `2027-01-01`.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Whose books. It may be left out when the company has only one merchant.",
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "description": "The last day. It counts too.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyStatement"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Income, costs, and what is owed"
       }
     },
     "/api/v1/places": {

@@ -2,6 +2,7 @@
 //! implementation; it runs in the Durable Object and, in tests, on rusqlite.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::id::{
@@ -21,6 +22,7 @@ use openmind_core::outside::Provider;
 
 use crate::effects::{EffectRepo, Notice};
 
+pub mod books;
 pub mod factors;
 pub mod levels;
 pub mod outside;
@@ -30,6 +32,7 @@ pub mod services;
 pub mod sign_in;
 pub mod team;
 
+use books::BookRepo;
 use factors::FactorRepo;
 use levels::LevelRepo;
 use outside::OutsideRepo;
@@ -60,6 +63,7 @@ pub trait Store {
 
 /// Every repository, for one transaction.
 pub trait Repos {
+    fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
@@ -176,6 +180,10 @@ pub enum DomainEvent {
         service: Id<Service>,
     },
     ClientLevelsChanged,
+    BooksClosed {
+        merchant: Id<Merchant>,
+        through: Date,
+    },
     ClientLevelGiven {
         person: Id<Person>,
         level: Id<ClientLevel>,
@@ -205,6 +213,7 @@ impl DomainEvent {
             Self::StudioChanged { studio }
             | Self::StudioOpened { studio }
             | Self::StudioClosed { studio } => ("studio", studio.as_str()),
+            Self::BooksClosed { merchant, .. } => ("merchant", merchant.as_str()),
             Self::ServiceChanged { service } => ("service", service.as_str()),
             Self::PersonJoined { person }
             | Self::RoleGiven { person, .. }

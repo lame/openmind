@@ -700,6 +700,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/money/close-month": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Close a month
+         * @description Closes the books up to the last day of a month that is over. Nothing can be written there afterwards: a later correction is dated on the day it is made. It cannot be undone.
+         */
+        readonly post: operations["close_month"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/statement": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Income, costs, and what is owed
+         * @description What a merchant earned and spent over some days, and what it has and owes at the end of them. A pass counts as income when it is used, not when it is sold.
+         */
+        readonly get: operations["money_statement"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/places": {
         readonly parameters: {
             readonly query?: never;
@@ -1324,6 +1364,16 @@ export interface components {
             /** @description The lowest first. */
             readonly items: readonly components["schemas"]["ClientLevelInfo"][];
         };
+        /** @description Closes the books up to a day. Nothing can be written there afterwards, and it cannot be undone. */
+        readonly CloseMonth: {
+            /**
+             * @description Whose books. It may be left out when the company has only one merchant.
+             * @default null
+             */
+            readonly merchant_id: string | null;
+            /** @description The last day of a month that is over, such as `2026-11-30`. */
+            readonly through: string;
+        };
         /** @description Hides a studio for good, or until it is opened again. */
         readonly CloseStudio: {
             readonly studio_id: string;
@@ -1477,6 +1527,8 @@ export interface components {
              */
             readonly studio_id: string | null;
         };
+        /** @description Where an account stands in a statement. */
+        readonly Group: ("income" | "cost") | "has" | "owes" | "start";
         readonly HeldPermission: {
             readonly permission: components["schemas"]["Permission"];
             /** @description Without one, it counts in the whole company. */
@@ -1539,6 +1591,24 @@ export interface components {
             readonly second_ways: readonly components["schemas"]["SecondWay"][];
             /** @description Whether they may take serious steps now, such as a refund, without signing in again. */
             readonly strong: boolean;
+        };
+        readonly MoneyStatement: {
+            /** @description The last day of the last closed month. */
+            readonly closed_through?: string | null;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly costs: number;
+            /** @description Three letters, such as `USD`. Every amount is in it. */
+            readonly currency: string;
+            /** @description What was earned and what it cost, over the days asked for. */
+            readonly earned: readonly components["schemas"]["StatementLine"][];
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly income: number;
+            readonly merchant_id: string;
+            readonly merchant_name: string;
+            /** @description Income less costs. */
+            readonly result: number;
+            /** @description What the studio has and owes at the end of the last day. */
+            readonly standing: readonly components["schemas"]["StatementLine"][];
         };
         readonly NamedRole: {
             readonly permissions: readonly components["schemas"]["Permission"][];
@@ -1629,7 +1699,7 @@ export interface components {
          * @description What a role can hold. Each one comes with the first command that needs it.
          * @enum {string}
          */
-        readonly Permission: "company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "offer.edit" | "people.view" | "people.edit";
+        readonly Permission: "company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "offer.edit" | "people.view" | "people.edit" | "money.view" | "money.edit";
         /** @description Every studio with its rooms, for staff. */
         readonly Places: {
             readonly items: readonly components["schemas"]["StudioPlaces"][];
@@ -1868,6 +1938,15 @@ export interface components {
         };
         readonly StartPasskey: Record<string, never>;
         readonly StartPasskeySignIn: Record<string, never>;
+        readonly StatementLine: {
+            /** @description Such as `revenue_classes` or `deferred_revenue`. */
+            readonly account: string;
+            /** @description Income and debts are above zero. */
+            readonly amount: number;
+            readonly group: components["schemas"]["Group"];
+            /** @description Another merchant of the franchise, when this is owed by it, or to it when below zero. */
+            readonly other_merchant_id?: string | null;
+        };
         readonly StudioCreated: {
             readonly studio_id: string;
         };
@@ -3318,6 +3397,81 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly close_month: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "merchant_id": null,
+                 *       "through": "2026-11-30"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CloseMonth"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly money_statement: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly merchant_id?: string | null;
+                readonly until: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MoneyStatement"];
                 };
             };
             /** @description A problem */

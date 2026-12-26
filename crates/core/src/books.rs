@@ -44,6 +44,15 @@ macro_rules! accounts {
                 }
             }
 
+            /// Who owes or is owed, between two merchants of a franchise.
+            pub fn other_merchant(&self) -> Option<&Id<Merchant>> {
+                if let Self::DueBetweenStudios(other) = self {
+                    Some(other)
+                } else {
+                    None
+                }
+            }
+
             /// Every name there is.
             pub const WORDS: &[&str] = &[$($word,)+ DUE];
         }
@@ -79,6 +88,64 @@ accounts! {
     OtherExpense = "other_expense",
     DisputeLoss = "dispute_loss",
     OpeningEquity = "opening_equity",
+}
+
+/// Where an account stands in a statement.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Group {
+    Income,
+    Cost,
+    /// What the studio has, or is owed.
+    Has,
+    /// What it owes, to clients, instructors or the state.
+    Owes,
+    /// What it started with.
+    Start,
+}
+
+impl Account {
+    pub fn group(&self) -> Group {
+        match self {
+            Self::RevenueClasses
+            | Self::RevenueCourses
+            | Self::RevenueMemberships
+            | Self::RevenueRetail
+            | Self::RevenueRental
+            | Self::RevenueVideo
+            | Self::RevenueFees
+            | Self::BreakageIncome => Group::Income,
+            Self::ProcessingFees
+            | Self::PlatformFees
+            | Self::InstructorCost
+            | Self::OtherExpense
+            | Self::DisputeLoss => Group::Cost,
+            Self::CashOnHand
+            | Self::ProviderClearing
+            | Self::Bank
+            | Self::Receivable
+            | Self::DueBetweenStudios(_) => Group::Has,
+            Self::DeferredRevenue
+            | Self::GiftCardLiability
+            | Self::ClientCredit
+            | Self::TaxPayable
+            | Self::TipsPayable
+            | Self::InstructorPayable => Group::Owes,
+            Self::OpeningEquity => Group::Start,
+        }
+    }
+}
+
+impl Line {
+    /// The amount as people say it: income and debts are above zero, although they are credits.
+    pub fn plain(&self) -> Cents {
+        match self.account.group() {
+            Group::Has | Group::Cost => self.amount,
+            Group::Income | Group::Owes | Group::Start => self.amount.negated(),
+        }
+    }
 }
 
 #[derive(
@@ -132,6 +199,28 @@ impl From<AmountError> for BooksError {
 pub struct Line {
     pub account: Account,
     pub amount: Cents,
+}
+
+/// What an entry is about. Each thing has one entry of a kind, so writing it twice is refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceKind {
+    Order,
+    Payment,
+    Refund,
+    Dispute,
+    DisputeWon,
+    Payout,
+    PassUse,
+    Pass,
+    /// A membership, its period and the day up to which it is earned.
+    BillingPeriod,
+    GiftCard,
+    StoredValueMove,
+    CashCount,
+    ImportRun,
+    /// The entry that is taken back.
+    JournalEntry,
 }
 
 fn debit(account: Account, amount: Cents) -> Line {

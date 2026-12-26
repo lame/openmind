@@ -11,6 +11,7 @@ pub mod keys;
 pub mod level;
 pub mod locale;
 pub mod membership;
+pub mod merchant;
 pub mod money;
 pub mod order;
 pub mod outside;

@@ -2,6 +2,7 @@
 
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_ports::effects::EffectRepo;
+use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::outside::OutsideRepo;
@@ -12,6 +13,7 @@ use openmind_ports::repos::sign_in::SignInRepo;
 use openmind_ports::repos::team::TeamRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
+mod books;
 mod company;
 mod effects;
 mod events;
@@ -60,6 +62,9 @@ impl<D: Database> Store for SqlStore<D> {
 struct SqlRepos<'a, S>(&'a S);
 
 impl<S: Sql> Repos for SqlRepos<'_, S> {
+    fn books(&self) -> &dyn BookRepo {
+        self
+    }
     fn company(&self) -> &dyn CompanyRepo {
         self
     }

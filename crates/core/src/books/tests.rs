@@ -247,6 +247,14 @@ fn every_account_reads_back_from_its_name() {
 }
 
 #[test]
+fn income_and_debts_read_as_amounts_above_zero() {
+    let entry = sale(&one(SoldAs::Retail, 2_500)).unwrap().unwrap();
+    let plain = |line: &Line| (line.account.group(), line.plain().get());
+    let found: Vec<_> = entry.lines().iter().map(plain).collect();
+    assert_eq!(found, [(Group::Has, 2_500), (Group::Income, 2_500)]);
+}
+
+#[test]
 fn whatever_the_amounts_an_entry_is_balanced_and_so_is_its_reversal() {
     let amount = || (0_i64..10_000_000).prop_map(cents);
     proptest!(|(a in amount(), b in amount(), c in amount(), d in amount())| {

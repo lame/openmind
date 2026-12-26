@@ -63,3 +63,5 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_service` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `change_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `archive_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `money_statement` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
+| `close_month` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |

@@ -28,7 +28,7 @@ impl Office {
         let studio = Studio::set_up();
         studio.script(
             "INSERT INTO studios VALUES
-               ('stu_00000000010000000000000000', 'both', 'mer_1', 'x', 'X', 'America/New_York',
+               ('stu_00000000010000000000000000', 'both', 'mer_00000000010000000000000000', 'x', 'X', 'America/New_York',
                 'en', '{}', 'open', 0, 1);
              INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
              VALUES ('per_00000000020000000000000000', 'Bo', 'Eng', 'active', 0, 0),

@@ -3,6 +3,7 @@
 
 pub mod action;
 pub mod actions;
+pub mod books;
 pub mod company;
 pub mod effects;
 mod form;

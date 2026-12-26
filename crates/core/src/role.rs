@@ -37,10 +37,14 @@ pub enum Permission {
     PeopleView,
     #[serde(rename = "people.edit")]
     PeopleEdit,
+    #[serde(rename = "money.view")]
+    MoneyView,
+    #[serde(rename = "money.edit")]
+    MoneyEdit,
 }
 
 impl Permission {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::CompanyEdit,
         Self::ConnectionsEdit,
         Self::RolesEdit,
@@ -48,13 +52,20 @@ impl Permission {
         Self::OfferEdit,
         Self::PeopleView,
         Self::PeopleEdit,
+        Self::MoneyView,
+        Self::MoneyEdit,
     ];
 
     /// Only for owners and admins, because whoever holds it could soon hold all the others.
     pub fn is_for_administrators(self) -> bool {
         match self {
             Self::CompanyEdit | Self::ConnectionsEdit | Self::RolesEdit => true,
-            Self::ScheduleView | Self::OfferEdit | Self::PeopleView | Self::PeopleEdit => false,
+            Self::ScheduleView
+            | Self::OfferEdit
+            | Self::PeopleView
+            | Self::PeopleEdit
+            | Self::MoneyView
+            | Self::MoneyEdit => false,
         }
     }
 }
@@ -80,6 +91,9 @@ impl Role {
             Permission::OfferEdit => self.is_administrator() || self == Self::Manager,
             Permission::PeopleView | Permission::PeopleEdit => {
                 self.is_administrator() || matches!(self, Self::Manager | Self::FrontDesk)
+            }
+            Permission::MoneyView | Permission::MoneyEdit => {
+                self.is_administrator() || matches!(self, Self::Manager | Self::Bookkeeper)
             }
         }
     }
@@ -198,6 +212,14 @@ mod tests {
             assert_eq!(role.holds(Permission::RolesEdit), company, "{role:?}");
             assert_eq!(role.holds(Permission::PeopleView), people, "{role:?}");
         }
+    }
+
+    #[test]
+    fn money_is_not_for_the_desk() {
+        let may = |role: &Role| role.holds(Permission::MoneyView);
+        let found: Vec<_> = Role::ALL.into_iter().filter(may).collect();
+        let expected = [Role::Owner, Role::Admin, Role::Manager, Role::Bookkeeper];
+        assert_eq!(found, expected);
     }
 
     #[test]
