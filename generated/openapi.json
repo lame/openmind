@@ -1829,21 +1829,44 @@
             "description": "The last card was refused. The form takes another one.",
             "type": "boolean"
           },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_bill": {
+            "description": "A bill of a membership. It is still owed when this payment comes to nothing.",
+            "type": "boolean"
+          },
           "keeps_card": {
             "description": "The card is kept, and memberships are charged to it from now on. The page must say so before\nit is filled in.",
             "type": "boolean"
           },
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo",
+            "description": "What is paid for, so that the page can say how much before the card is filled in."
+          },
           "public_key": {
-            "description": "Names the studio's account to Stripe.",
-            "type": "string"
+            "description": "Names the studio's account to Stripe. Missing if there is none any more.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "state": {
-            "$ref": "#/components/schemas/PaymentState"
+            "$ref": "#/components/schemas/PaymentState",
+            "description": "An order that is paid has succeeded, also if it cost nothing."
           }
         },
         "required": [
+          "order",
+          "is_bill",
           "state",
-          "public_key",
           "declined",
           "keeps_card"
         ],
@@ -5644,6 +5667,76 @@
           }
         ]
       },
+      "Fulfilment": {
+        "description": "What the buyer gets once a line is paid.",
+        "oneOf": [
+          {
+            "description": "A visit or a pack, for the person the line is for.",
+            "properties": {
+              "type": {
+                "const": "pass",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A period of a membership. The first one begins the membership.",
+            "properties": {
+              "type": {
+                "const": "membership",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Signing up for a membership, which is paid once.",
+            "properties": {
+              "type": {
+                "const": "sign_up_fee",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A place in all that is left of a course.",
+            "properties": {
+              "type": {
+                "const": "course",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "It is handed over, or it is a fee. Nothing is left to give.",
+            "properties": {
+              "type": {
+                "const": "nothing",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "GetAccessAsked": {
         "additionalProperties": false,
         "description": "What a program sent the person here with, as it stands in the address (OAuth 2.1).",
@@ -8263,6 +8356,10 @@
               "null"
             ]
           },
+          "gives": {
+            "$ref": "#/components/schemas/Fulfilment",
+            "description": "Tells a membership from signing up for it, which have the same name."
+          },
           "name": {
             "additionalProperties": {
               "type": "string"
@@ -8320,6 +8417,7 @@
           "order_line_id",
           "product_id",
           "name",
+          "gives",
           "quantity",
           "unit",
           "discount",
@@ -27027,6 +27125,22 @@
       "get": {
         "description": "What clients can buy now, with today's price for everyone and for someone new. `tax_mode` says whether tax comes on top: `exclusive` adds it to the price, `inclusive` has it in the price.",
         "operationId": "list_for_sale",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only what this studio sells. Studios of one company can have different merchants.",
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

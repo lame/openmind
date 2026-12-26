@@ -6105,13 +6105,19 @@ export interface components {
             readonly client_secret?: string | null;
             /** @description The last card was refused. The form takes another one. */
             readonly declined: boolean;
+            readonly failure?: components["schemas"]["PaymentFailure"] | null;
+            /** @description A bill of a membership. It is still owed when this payment comes to nothing. */
+            readonly is_bill: boolean;
             /**
              * @description The card is kept, and memberships are charged to it from now on. The page must say so before
              *     it is filled in.
              */
             readonly keeps_card: boolean;
-            /** @description Names the studio's account to Stripe. */
-            readonly public_key: string;
+            /** @description What is paid for, so that the page can say how much before the card is filled in. */
+            readonly order: components["schemas"]["OrderInfo"];
+            /** @description Names the studio's account to Stripe. Missing if there is none any more. */
+            readonly public_key?: string | null;
+            /** @description An order that is paid has succeeded, also if it cost nothing. */
             readonly state: components["schemas"]["PaymentState"];
         };
         readonly CardPayment: {
@@ -7248,6 +7254,23 @@ export interface components {
             /** @constant */
             readonly type: "days_in_a_year";
         };
+        /** @description What the buyer gets once a line is paid. */
+        readonly Fulfilment: {
+            /** @constant */
+            readonly type: "pass";
+        } | {
+            /** @constant */
+            readonly type: "membership";
+        } | {
+            /** @constant */
+            readonly type: "sign_up_fee";
+        } | {
+            /** @constant */
+            readonly type: "course";
+        } | {
+            /** @constant */
+            readonly type: "nothing";
+        };
         /** @description What a program sent the person here with, as it stands in the address (OAuth 2.1). */
         readonly GetAccessAsked: {
             readonly client_id: string;
@@ -8001,6 +8024,8 @@ export interface components {
             /** @description Whole cents: 1999 is 19.99 */
             readonly discount: number;
             readonly for_person_id?: string | null;
+            /** @description Tells a membership from signing up for it, which have the same name. */
+            readonly gives: components["schemas"]["Fulfilment"];
             /** @description By language. */
             readonly name: {
                 readonly [key: string]: string;
@@ -18929,7 +18954,9 @@ export interface operations {
     };
     readonly list_for_sale: {
         readonly parameters: {
-            readonly query?: never;
+            readonly query?: {
+                readonly studio_id?: string | null;
+            };
             readonly header?: never;
             readonly path?: never;
             readonly cookie?: never;

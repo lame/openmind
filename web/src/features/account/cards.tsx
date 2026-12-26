@@ -1,7 +1,7 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
-import { ActButton } from '../../parts/act.tsx';
+import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Button, Item, List, Note, Row, Section } from '../../ui/page.tsx';
@@ -44,17 +44,33 @@ function OneCard({ card }: { card: Card }) {
       actions={
         <>
           {!card.is_in_use && (
-            <ActButton path="/api/v1/payment-methods/use" input={input} said={texts.useThis(name)}>
-              {texts.use}
-            </ActButton>
+            <OpenForm label={texts.use} said={texts.useThis(name)} title={name}>
+              {(close, cancel) => (
+                <ActForm
+                  path="/api/v1/payment-methods/use"
+                  read={() => input}
+                  submit={texts.use}
+                  onDone={close}
+                  more={cancel}
+                >
+                  <p>{texts.useWhy}</p>
+                </ActForm>
+              )}
+            </OpenForm>
           )}
-          <ActButton
-            path="/api/v1/payment-methods/remove"
-            input={input}
-            said={texts.removeThis(name)}
-          >
-            {messages.remove}
-          </ActButton>
+          <OpenForm label={messages.remove} said={texts.removeThis(name)} title={name}>
+            {(close, cancel) => (
+              <ActForm
+                path="/api/v1/payment-methods/remove"
+                read={() => input}
+                submit={messages.remove}
+                onDone={close}
+                more={cancel}
+              >
+                {card.is_in_use && <p>{texts.removeWhy}</p>}
+              </ActForm>
+            )}
+          </OpenForm>
         </>
       }
     >

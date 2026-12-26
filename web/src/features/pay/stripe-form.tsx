@@ -7,23 +7,17 @@ type Asked = Pick<CardFormAsk, 'publicKey' | 'clientSecret' | 'goal'>;
 
 /** The form in its place, once it is there. `null` if it cannot be shown. */
 function useCardForm({ publicKey, clientSecret, goal }: Asked, back: string) {
-  const place = useRef<HTMLDivElement>(null);
+  const around = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState<CardForm | null | undefined>();
   const language = useLanguage();
   const { cardForm, origin } = usePlatform();
   useEffect(() => {
-    if (place.current === null) {
-      return;
-    }
+    // Each form has a place of its own, because the one before it may still be going away.
+    const place = document.createElement('div');
+    around.current?.append(place);
     let isGone = false;
     let made: CardForm | null = null;
-    const asked = {
-      publicKey,
-      clientSecret,
-      goal,
-      language,
-      place: place.current,
-    };
+    const asked = { publicKey, clientSecret, goal, language, place };
     void cardForm({ ...asked, back: `${origin}${back}` }).then((form) => {
       made = form;
       if (isGone) {
@@ -35,9 +29,10 @@ function useCardForm({ publicKey, clientSecret, goal }: Asked, back: string) {
     return () => {
       isGone = true;
       made?.close();
+      place.remove();
     };
   }, [cardForm, origin, publicKey, clientSecret, goal, language, back]);
-  return { place, form };
+  return { around, form };
 }
 
 /** The card is filled in at Stripe, inside our page. */
@@ -51,27 +46,29 @@ export function StripeForm({
   /** The address of this page. */
   back: string;
   submit: string;
-  onSent: () => void;
+  /** Also after an error: the connection may have been lost once the money was taken. */
+  onSent: (isTaken: boolean) => void;
   /** Another button, next to the main one. */
   more?: ReactNode;
 }) {
-  const texts = useMessages().payPage;
-  const { place, form } = useCardForm(asked, back);
-  const [state, setState] = useState<{ busy: boolean; wrong?: string }>({
-    busy: false,
-  });
+  const messages = useMessages();
+  const texts = messages.payPage;
+  const { leave } = usePlatform();
+  const { around, form } = useCardForm(asked, back);
+  const [state, setState] = useState<{ busy: boolean; wrong?: string }>({ busy: false });
   const send = async (form: CardForm) => {
     setState({ busy: true });
-    const wrong = await form.send();
-    if (wrong === null) {
-      onSent();
-    } else {
-      setState({ busy: false, wrong: wrong === '' ? texts.notTaken : wrong });
-    }
+    const wrong = await form.send().catch(() => '');
+    setState(
+      wrong === null
+        ? { busy: false }
+        : { busy: false, wrong: wrong === '' ? texts.failed : wrong },
+    );
+    onSent(wrong === null);
   };
   return (
     <>
-      <div ref={place} />
+      <div ref={around} />
       {form === undefined && <Note>{texts.preparing}</Note>}
       {form === null && <Alert>{texts.noForm}</Alert>}
       {state.wrong !== undefined && <Alert>{state.wrong}</Alert>}
@@ -79,6 +76,15 @@ export function StripeForm({
         {form != null && (
           <Button busy={state.busy} onPress={() => void send(form)}>
             {submit}
+          </Button>
+        )}
+        {form === null && (
+          <Button
+            onPress={() => {
+              leave(back);
+            }}
+          >
+            {messages.tryAgain}
           </Button>
         )}
         {more}

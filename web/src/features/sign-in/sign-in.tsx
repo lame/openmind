@@ -142,10 +142,17 @@ export const KEPT = 'outside-sign-in';
 /** And where the person goes on afterwards. */
 export const GO_ON = 'go-on';
 
+/** The page that sent the person to sign in, if it is one of ours. */
+export function cameFrom(search: string, origin: string): string {
+  const asked = new URLSearchParams(search).get('to') ?? '/';
+  const address = URL.canParse(asked, origin) ? new URL(asked, origin) : null;
+  return address?.origin === origin ? `${address.pathname}${address.search}` : '/';
+}
+
 function Services(): ReactNode {
   const texts = useMessages().signInPage;
   const platform = usePlatform();
-  const { pathname, href } = useLocation();
+  const { pathname, href, searchStr } = useLocation();
   const { outcome } = useRead('/api/instance');
   const starting = useAct('/api/v1/auth/outside/start');
   const services = outcome?.type === 'ok' ? outcome.value.sign_in_with : [];
@@ -153,7 +160,10 @@ function Services(): ReactNode {
     const started = await starting.act({ provider });
     if (started.type === 'ok') {
       platform.kept.put(KEPT, started.value.browser_secret);
-      platform.kept.put(GO_ON, pathname === '/sign-in' ? '/' : href);
+      platform.kept.put(
+        GO_ON,
+        pathname === '/sign-in' ? cameFrom(searchStr, platform.origin) : href,
+      );
       platform.leave(started.value.address);
     }
   };

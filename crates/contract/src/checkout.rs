@@ -91,9 +91,15 @@ pub struct NoteMoneyReturned {
 /// What a page needs to show the card form of Stripe.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CardForm {
+    /// What is paid for, so that the page can say how much before the card is filled in.
+    pub order: OrderInfo,
+    /// A bill of a membership. It is still owed when this payment comes to nothing.
+    pub is_bill: bool,
+    /// An order that is paid has succeeded, also if it cost nothing.
     pub state: PaymentState,
-    /// Names the studio's account to Stripe.
-    pub public_key: String,
+    pub failure: Option<PaymentFailure>,
+    /// Names the studio's account to Stripe. Missing if there is none any more.
+    pub public_key: Option<String>,
     /// Opens the form. Missing while the payment is still being made, so ask again a moment later,
     /// and once there is nothing left to do.
     pub client_secret: Option<Token>,

@@ -83,6 +83,15 @@ it('says why a bill is not paid, and goes to where one pays', async () => {
   });
 });
 
+it('asks for no money while the studio looks at a bill', async () => {
+  const held = { ...membership, is_on_hold: true, owed: [{ ...owed, next_try_at: null }] };
+  open('/account', { ...home, '/api/v1/me/memberships': { items: [held] } });
+  const memberships = await section('Memberships');
+  expect(memberships.getByText(/The studio is looking at it/)).toBeTruthy();
+  expect(memberships.queryByText(/Next bill on/)).toBeNull();
+  expect(memberships.queryByRole('button', { name: 'Pay it now' })).toBeNull();
+});
+
 it('leaves the bills of a child to who pays them', async () => {
   const child = { ...membership, payer_id: 'per_2', card: null };
   open('/account', { ...home, '/api/v1/me/memberships': { items: [child] } });
@@ -116,10 +125,16 @@ it('chooses, removes and adds cards', async () => {
   const cards = await section('Saved cards');
   expect(await cards.findByText('Ends 2029-04 · Memberships are charged to this one')).toBeTruthy();
   await press('Use for memberships: Visa •••• 1881');
+  // Money may be taken at once, so it says so first.
+  expect(await screen.findByText(/not paid yet is charged to it at once/)).toBeTruthy();
+  expect(sent).toHaveLength(0);
+  await press('Use for memberships');
   await waitFor(() => {
-    expect(sent).toHaveLength(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
   await press('Remove Visa •••• 4242');
+  expect(await screen.findByText(/If you have another card here/)).toBeTruthy();
+  await press('Remove');
   await waitFor(() => {
     expect(sent.map(({ input }) => input)).toEqual([{ card_id: 'pmt_2' }, { card_id: 'pmt_1' }]);
   });

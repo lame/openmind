@@ -40,6 +40,7 @@ fn line(sold: SoldLine) -> OrderLineInfo {
         order_line_id: sold.line.id,
         product_id: sold.line.product,
         name: sold.name,
+        gives: sold.line.gives,
         for_person_id: sold.line.for_person,
         quantity: sold.line.quantity,
         unit: sold.line.unit,

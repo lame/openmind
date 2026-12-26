@@ -1,17 +1,17 @@
 import { Link } from '@tanstack/react-router';
-import type { Schemas } from '../../api/client.ts';
-import { useRead } from '../../api/hooks.ts';
+import type { Failure, Schemas } from '../../api/client.ts';
+import { useAct, useRead } from '../../api/hooks.ts';
 import { inLanguage } from '../../domain/copy.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
-import { ActButton } from '../../parts/act.tsx';
 import { useOwnLanguage } from '../../parts/company.ts';
+import { Failed } from '../../parts/form.tsx';
 import { useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Select } from '../../ui/field.tsx';
-import { Item, List, Note, Page } from '../../ui/page.tsx';
+import { Alert, Button, Item, List, Note, Page } from '../../ui/page.tsx';
 
 type Offer = Schemas['Offer'];
 type Terms = Offer['terms'];
@@ -59,7 +59,7 @@ export function ShopPage({
 function Offers({ studioId }: { studioId: string }) {
   const texts = useMessages().shopPage;
   return (
-    <Shown reading={useRead('/api/v1/products')}>
+    <Shown reading={useRead('/api/v1/products', { studio_id: studioId })}>
       {({ items }) => {
         const offers = items.filter(({ terms }) => BOUGHT_HERE.includes(terms.type));
         return offers.length === 0 ? (
@@ -110,20 +110,32 @@ function factsOf(terms: Terms, money: (amount: number) => string, texts: Texts):
   }
 }
 
-function usePrice({ price, new_client_price, currency, tax_mode, terms }: Offer) {
+/** What someone new pays, and what comes on top. */
+function moreOf(offer: Offer, money: (amount: number) => string, texts: Texts): string[] {
+  const { price, new_client_price, tax_mode, tax_rate_millionths, terms } = offer;
+  const tax = tax_mode === 'exclusive' && tax_rate_millionths > 0 ? [texts.plusTax] : [];
+  if (new_client_price == null) {
+    return tax;
+  }
+  if (price == null) {
+    return [texts.onlyNew, ...tax];
+  }
+  // Of a membership, someone new pays less for the first period only.
+  const forNew = terms.type === 'membership' ? texts.forNewAtFirst : texts.forNew;
+  return new_client_price < price ? [forNew(money(new_client_price)), ...tax] : tax;
+}
+
+function usePrice(offer: Offer) {
   const texts = useMessages().shopPage;
   const language = useLanguage();
+  const { currency, terms } = offer;
   const money = (amount: number) => moneyText(amount, currency, language);
-  const now = price ?? new_client_price;
+  const now = offer.price ?? offer.new_client_price;
   const every = terms.type === 'membership' ? texts.every(terms.every.type, terms.every.count) : '';
-  const isLess = price != null && new_client_price != null && new_client_price < price;
   return {
     money,
     price: now == null ? '' : `${money(now)} ${every}`.trim(),
-    more: [
-      isLess ? texts.forNew(money(new_client_price)) : '',
-      tax_mode === 'exclusive' ? texts.plusTax : '',
-    ],
+    more: moreOf(offer, money, texts),
   };
 }
 
@@ -147,28 +159,59 @@ function OneOffer({ offer, studioId }: { offer: Offer; studioId: string }) {
 function Buy({ productId, name, studioId }: { productId: string; name: string; studioId: string }) {
   const texts = useMessages().shopPage;
   const me = useMe();
-  const { leave } = usePlatform();
   if (me === null) {
     return (
-      <Link to="/sign-in" aria-label={`${texts.signIn}: ${name}`}>
+      <Link
+        to="/sign-in"
+        search={{ to: `/prices?studio=${studioId}` }}
+        aria-label={`${texts.signIn}: ${name}`}
+      >
         {texts.signIn}
       </Link>
     );
   }
+  return <BuyIt productId={productId} name={name} studioId={studioId} />;
+}
+
+/** The fields that the server marks, in words. There is no form here in which to mark them. */
+const whyNot = (failure: Failure, texts: Texts): string | undefined => {
+  const fields = failure.type === 'problem' ? (failure.problem.fields ?? []) : [];
+  const names = fields.map(({ field }) => field);
+  if (names.includes('lines.product_id')) {
+    return texts.notForYou;
+  }
+  return names.includes('lines.for_person_id') ? texts.hasIt : undefined;
+};
+
+function BuyIt({
+  productId,
+  name,
+  studioId,
+}: {
+  productId: string;
+  name: string;
+  studioId: string;
+}) {
+  const texts = useMessages().shopPage;
+  const { leave } = usePlatform();
+  const { act, busy, failure } = useAct('/api/v1/checkout/start');
+  const buy = async () => {
+    const outcome = await act({
+      studio_id: studioId,
+      lines: [{ product_id: productId, quantity: 1, for_person_id: null }],
+    });
+    if (outcome.type === 'ok') {
+      // That page may load a form of Stripe, and only a page that is loaded anew may.
+      leave(`/pay/${outcome.value.order.order_id}`);
+    }
+  };
+  const why = failure === undefined ? undefined : whyNot(failure, texts);
   return (
-    <ActButton
-      path="/api/v1/checkout/start"
-      input={{
-        studio_id: studioId,
-        lines: [{ product_id: productId, quantity: 1, for_person_id: null }],
-      }}
-      said={texts.buyThis(name)}
-      // The page to pay in may load a form of Stripe, and only a page that is loaded anew may.
-      onDone={({ order }) => {
-        leave(`/pay/${order.order_id}`);
-      }}
-    >
-      {texts.buy}
-    </ActButton>
+    <>
+      <Button quiet busy={busy} said={texts.buyThis(name)} onPress={() => void buy()}>
+        {texts.buy}
+      </Button>
+      {why === undefined ? <Failed failure={failure} /> : <Alert>{why}</Alert>}
+    </>
   );
 }

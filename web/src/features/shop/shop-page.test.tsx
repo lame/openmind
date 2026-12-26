@@ -9,7 +9,7 @@ const offer = {
   merchant_id: 'mer_1',
   currency: 'USD',
   tax_mode: 'exclusive',
-  tax_rate_millionths: 0,
+  tax_rate_millionths: 70_000,
   coverage: [],
 };
 const once = { lasts: { type: 'days', count: 60 }, starts: 'purchase' };
@@ -27,7 +27,7 @@ const month = {
   copy: { en: { name: 'Every day' } },
   tax_mode: 'none',
   price: 12_000,
-  new_client_price: 12_000,
+  new_client_price: 9_900,
   terms: {
     type: 'membership',
     every: { type: 'months', count: 1 },
@@ -60,7 +60,7 @@ it('says what things cost and what one agrees to', async () => {
   );
   expect(second?.textContent).toContain('Every day · $120.00 every month');
   expect(second?.textContent).toContain(
-    'As many visits as you like · $20.00 once, when you join · You stay for at least 3 months',
+    'As many visits as you like · $20.00 once, when you join · You stay for at least 3 months · $99.00 the first time if you are new here',
   );
   // A gift card is not sold here yet.
   expect(others).toEqual([]);
@@ -101,7 +101,9 @@ it('asks a visitor to sign in first', async () => {
   const links = await screen.findAllByRole('link', {
     name: /Sign in to buy: /,
   });
-  expect(links.map((link) => link.getAttribute('href'))).toEqual(['/sign-in', '/sign-in']);
+  expect(links.map((link) => link.getAttribute('href'))).toEqual(
+    Array(2).fill('/sign-in?to=%2Fprices%3Fstudio%3Dstu_1'),
+  );
 });
 
 it('speaks Spanish', async () => {
@@ -109,4 +111,32 @@ it('speaks Spanish', async () => {
   const [, second] = await screen.findAllByRole('listitem');
   expect(second?.textContent).toContain('cada mes');
   expect(second?.textContent).toContain('Te quedas al menos 3 meses');
+});
+
+it('says who can buy it, and why someone cannot', async () => {
+  const intro = { ...pack, tax_rate_millionths: 0, price: null, new_client_price: 3_000 };
+  open('/prices', {
+    ...shop,
+    '/api/v1/products': { items: [intro] },
+    '/api/v1/checkout/start': [
+      refused('wrong_fields', [{ field: 'lines.product_id', code: 'wrong_form' }]),
+      refused('wrong_fields', [{ field: 'lines.for_person_id', code: 'wrong_form' }]),
+    ],
+  });
+  const one = await screen.findByRole('listitem');
+  expect(one.textContent).toContain('$30.00');
+  expect(one.textContent).toContain('only if you are new here');
+  expect(one.textContent).not.toContain('plus tax');
+  await press('Buy Five visits');
+  expect(await alertText()).toContain('only for people who are new here');
+  await press('Buy Five visits');
+  expect(await screen.findByText('You have this already.')).toBeTruthy();
+});
+
+it('shows what the studio itself sells', async () => {
+  open('/prices?studio=stu_2', {
+    ...shop,
+    '/api/v1/products?studio_id=stu_2': { items: [month] },
+  });
+  expect(await screen.findAllByRole('listitem')).toHaveLength(1);
 });

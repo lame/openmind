@@ -18,7 +18,7 @@ import type { Asked } from '../features/consent/consent-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
 import { SetUpPage } from '../features/set-up/set-up-page.tsx';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
-import { GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
+import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
 import type { Place } from '../parts/week-of-studio.tsx';
 import { usePlatform } from '../platform/platform.ts';
@@ -383,15 +383,38 @@ const setUp = createRoute({
   },
 });
 
+/** Goes where the person wanted to go before they signed in. */
+function useGoOn(): (address: string) => void {
+  const { history } = useRouter();
+  const { leave } = usePlatform();
+  return (address) => {
+    if (address.startsWith('/pay/')) {
+      leave(address);
+    } else {
+      history.replace(address);
+    }
+  };
+}
+
 const signIn = createRoute({
   getParentRoute: () => root,
   path: '/sign-in',
+  validateSearch: (search: Record<string, unknown>): { to?: string } => {
+    const to = text(search['to']);
+    return to === '' ? {} : { to };
+  },
   component: function SignInRoute() {
     const messages = useMessages();
-    const navigate = useNavigate();
+    const { searchStr } = useLocation();
+    const { origin } = usePlatform();
+    const goOn = useGoOn();
     return (
       <Page title={messages.signInPage.title}>
-        <SignIn onDone={() => void navigate({ to: '/' })} />
+        <SignIn
+          onDone={() => {
+            goOn(cameFrom(searchStr, origin));
+          }}
+        />
       </Page>
     );
   },
@@ -407,6 +430,7 @@ const signInReturn = createRoute({
     const [back] = useState(() => new URLSearchParams(hash));
     const { history } = useRouter();
     const { kept } = usePlatform();
+    const goOn = useGoOn();
     return (
       <ReturnPage
         state={back.get('state') ?? ''}
@@ -415,7 +439,7 @@ const signInReturn = createRoute({
           history.replace('/sign-in/return');
         }}
         onDone={() => {
-          history.replace(kept.take(GO_ON) ?? '/');
+          goOn(kept.take(GO_ON) ?? '/');
         }}
         onStartOver={() => void navigate({ to: '/sign-in', replace: true })}
       />

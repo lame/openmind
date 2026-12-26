@@ -12,11 +12,11 @@ use openmind_contract::saved_cards::{
 use openmind_core::access::OwnWork;
 use openmind_core::id::Order;
 use openmind_core::membership::MembershipState;
-use openmind_core::order::OrderState;
+use openmind_core::order::{Fulfilment, OrderState};
 use openmind_core::payment::PaymentFailure;
 use openmind_testkit::stripe::{CAREFUL_BANK, EMPTY_CARD, GOOD_CARD, STOLEN_CARD};
 
-use super::super::products::shop;
+use super::super::products::{cents, shop};
 use super::buying::{PAID, Shop, membership, minutes, stands};
 use super::*;
 use crate::saved_cards::ListMyCards;
@@ -154,7 +154,23 @@ fn the_page_knows_whether_the_card_is_kept() {
     let owes = shop.owes();
     assert_eq!(owes.currency, "USD");
     assert!(shop.pays(&owes.order_id).is_ok());
-    assert!(shop.form(&owes.order_id).keeps_card);
+    let form = shop.form(&owes.order_id);
+    assert!(form.keeps_card && form.is_bill);
+    assert_eq!(form.order.total, owes.total);
+}
+
+#[test]
+fn the_page_says_what_is_paid_for() {
+    let shop = Shop::open(&[]);
+    let order_id = shop.starts();
+    let form = shop.form(&order_id);
+    assert_eq!((form.order.total, form.is_bill), (cents(10_000), false));
+    assert_eq!(form.order.lines[0].gives, Fulfilment::Pass);
+    // It has nothing to do with the list of what was bought, which has only what is paid.
+    shop.waits(minutes(40));
+    let form = shop.form(&order_id);
+    assert_eq!(form.failure, Some(PaymentFailure::GivenUp));
+    assert_eq!(form.client_secret, None);
 }
 
 #[test]

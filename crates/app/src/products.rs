@@ -11,7 +11,7 @@ use openmind_contract::products::{
     ProductCopy, ProductCreated, ProductInfo, Products,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::id::{CourseRun, Id, Merchant, Product, TaxRate as TaxRateKind};
+use openmind_core::id::{CourseRun, Id, Merchant, Product, Studio, TaxRate as TaxRateKind};
 use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
 use openmind_core::order::TaxRate;
@@ -135,9 +135,13 @@ fn price_info(row: &PriceRow) -> PriceInfo {
     }
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ListForSale {}
+pub struct ListForSale {
+    /// Only what this studio sells. Studios of one company can have different merchants.
+    #[serde(default)]
+    pub studio_id: Option<Id<Studio>>,
+}
 
 impl Query for ListForSale {
     type Answer = ForSale;
@@ -151,7 +155,7 @@ impl Query for ListForSale {
     };
 
     fn example() -> Self {
-        Self {}
+        Self::default()
     }
 
     fn needs(&self) -> Need {
@@ -159,16 +163,22 @@ impl Query for ListForSale {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ForSale, Stop> {
-        let sellers = repos.books().merchants()?;
+        let mut sellers = repos.books().merchants()?;
+        if let Some(studio) = &self.studio_id {
+            let rules = repos.places().rules(studio)?.ok_or(ProblemCode::NotFound)?;
+            sellers.retain(|one| one.id == rules.merchant);
+        }
         let prices = repos.products().prices(ask.now)?;
         let rates = repos.products().tax_rates()?;
         let mut items = Vec::new();
         for row in repos.products().all()? {
-            let seller = seller(&row, &sellers)?;
             // Before a merchant is live, and while it is paused, nobody can buy from it.
-            if seller.state != MerchantState::Live || !row.on_sale {
+            let mut live = sellers
+                .iter()
+                .filter(|one| one.state == MerchantState::Live);
+            let Some(seller) = live.find(|one| one.id == row.merchant && row.on_sale) else {
                 continue;
-            }
+            };
             let Some(row) = still_of_use(row, repos, ask.now)? else {
                 continue;
             };

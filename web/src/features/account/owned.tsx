@@ -38,14 +38,20 @@ export function Memberships({ me }: { me: Me }) {
 }
 
 /** When it goes on or ends, and with which card. */
-function useWhen({ state, end_on, next_bill_on, card }: Membership, isPayer: boolean): string {
+function useWhen(membership: Membership, isPayer: boolean): string {
+  const { state, end_on, next_bill_on, card, is_on_hold } = membership;
   const texts = useMessages().ownedPage;
   const language = useLanguage();
   const goesOn = state === 'active' || state === 'frozen';
+  const bill = is_on_hold
+    ? texts.onHold
+    : goesOn && end_on == null
+      ? texts.nextBill(dateText(next_bill_on, language))
+      : '';
   const facts = [
     texts.states[state],
     end_on == null ? '' : texts.endsOn(dateText(end_on, language)),
-    goesOn && end_on == null && isPayer ? texts.nextBill(dateText(next_bill_on, language)) : '',
+    isPayer ? bill : '',
     goesOn && card != null ? texts.paysWith(cardText(card)) : '',
   ];
   return facts.filter((fact) => fact !== '').join(' · ');
@@ -78,7 +84,12 @@ function OneMembership({ membership, isPayer }: { membership: Membership; isPaye
       {name}
       <Note>{when}</Note>
       {membership.owed.map((owed) => (
-        <Owed key={owed.order_id} owed={owed} />
+        <Owed
+          key={owed.order_id}
+          owed={owed}
+          // The money may have come after all. Nobody should pay it again before someone looked.
+          waits={membership.is_on_hold && owed.next_try_at == null}
+        />
       ))}
     </Item>
   );
@@ -88,7 +99,7 @@ function OneMembership({ membership, isPayer }: { membership: Membership; isPaye
 const why = (failure: string | null | undefined, texts: Readonly<Record<string, string>>): string =>
   texts[failure ?? ''] ?? '';
 
-function Owed({ owed }: { owed: Schemas['OwedPeriod'] }) {
+function Owed({ owed, waits }: { owed: Schemas['OwedPeriod']; waits: boolean }) {
   const texts = useMessages().ownedPage;
   const language = useLanguage();
   const { leave } = usePlatform();
@@ -101,15 +112,17 @@ function Owed({ owed }: { owed: Schemas['OwedPeriod'] }) {
   return (
     <>
       <Alert>{said.filter((one) => one !== '').join(' ')}</Alert>
-      <ActButton
-        path="/api/v1/me/memberships/pay"
-        input={{ order_id: owed.order_id }}
-        onDone={() => {
-          leave(`/pay/${owed.order_id}`);
-        }}
-      >
-        {texts.payNow}
-      </ActButton>
+      {!waits && (
+        <ActButton
+          path="/api/v1/me/memberships/pay"
+          input={{ order_id: owed.order_id }}
+          onDone={() => {
+            leave(`/pay/${owed.order_id}`);
+          }}
+        >
+          {texts.payNow}
+        </ActButton>
+      )}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { Link, Outlet, useNavigate } from '@tanstack/react-router';
+import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useRead } from '../api/hooks.ts';
 import { AskAgain } from '../features/sign-in/confirm.tsx';
 import { settingsFor } from '../features/settings/parts.ts';
@@ -22,6 +22,9 @@ function ToDecide() {
 function Menu() {
   const messages = useMessages();
   const me = useMe();
+  const { pathname, href } = useLocation();
+  // Where one arrives by itself, or already is.
+  const isHere = ['/', '/sign-in', '/sign-in/return'].includes(pathname);
   return (
     <>
       {can(me, 'schedule.view') && <Link to="/calendar">{messages.schedulePage.title}</Link>}
@@ -30,7 +33,11 @@ function Menu() {
       {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
       {me != null && <ToDecide />}
       <Link to="/prices">{messages.shopPage.title}</Link>
-      {me === null && <Link to="/sign-in">{messages.signIn}</Link>}
+      {me === null && (
+        <Link to="/sign-in" search={isHere ? {} : { to: href }}>
+          {messages.signIn}
+        </Link>
+      )}
       {me != null && <Link to="/account">{messages.account}</Link>}
     </>
   );

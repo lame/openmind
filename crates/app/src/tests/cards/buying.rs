@@ -160,7 +160,7 @@ fn the_form_opens_once_stripe_knows_the_payment() {
     assert_eq!(form.client_secret, None);
     shop.till.works();
     let form = shop.form(&order);
-    assert_eq!(form.public_key, KEYS.1);
+    assert_eq!(form.public_key.as_deref(), Some(KEYS.1));
     assert_eq!((form.client_secret.is_some(), form.declined), (true, false));
     // The same form takes another card.
     assert!(!shop.till.stripe.fills_in("pi_000", EMPTY_CARD));
@@ -428,7 +428,7 @@ fn renewed_keys_reach_the_page() {
     assert!(connects("live", "x").is_ok());
     assert!(connects("live", "y").is_ok());
     let form = shop.form(&shop.starts());
-    assert_eq!(form.public_key, key("pk_live", "y"));
+    assert_eq!(form.public_key, Some(key("pk_live", "y")));
     let test = connects("test", "y");
     assert_eq!(refused(test), ProblemCode::AlreadyThere);
 }
@@ -498,4 +498,10 @@ fn what_costs_nothing_is_given_at_once() {
         (OrderState::Paid, None)
     );
     assert_eq!(shop.passes(), 1);
+    // The page to pay in is asked for all the same, and says that there is nothing left to do.
+    let form = shop.form(&checkout.order.order_id);
+    assert_eq!(
+        (form.state, form.client_secret),
+        (PaymentState::Succeeded, None)
+    );
 }
