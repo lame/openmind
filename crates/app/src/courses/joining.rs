@@ -12,12 +12,13 @@ use openmind_core::booking::{
 use openmind_core::course::{CannotJoin, RunFacts, RunState, pass_until};
 use openmind_core::id::{CourseRun, Id, Pass, Person};
 use openmind_core::money::Cents;
+use openmind_core::order::Fulfilment;
 use openmind_core::pass::{PassSource, PassState, UsesLeft, Window, Wish};
 use openmind_core::product::ProductTerms;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource};
 use openmind_ports::repos::courses::{EnrolmentRow, JoinedRow, RunRow};
-use openmind_ports::repos::orders::{OrderLineRow, OrderRow};
+use openmind_ports::repos::orders::{OrderLineRow, OrderRow, SoldLine};
 use openmind_ports::repos::passes::{NamedPass, NewPass, UseReason, UseRow};
 use openmind_ports::repos::schedule::SessionRow;
 use openmind_ports::repos::{DomainEvent, PassChange, Repos};
@@ -132,6 +133,38 @@ pub fn check_join(
         check_one(session, (person, joiner.ahead), repos, ask.now)?;
     }
     Ok(sessions)
+}
+
+/// Whether everyone in a paid order can still join what it is for.
+pub fn check_order(
+    order: &OrderRow,
+    lines: &[SoldLine],
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let mut before: Vec<(Id<CourseRun>, &Id<Person>)> = Vec::new();
+    let courses = lines.iter().map(|one| &one.line);
+    for line in courses.filter(|line| line.gives == Fulfilment::Course) {
+        let terms = repos.products().terms(&line.product)?;
+        let Some((run, person)) = terms
+            .as_ref()
+            .and_then(run_of)
+            .zip(line.for_person.as_ref())
+        else {
+            continue;
+        };
+        let ahead = before.iter().filter(|(one, _)| one == run);
+        let ahead: Vec<_> = ahead.map(|(_, person)| *person).collect();
+        let joiner = Joiner {
+            run,
+            person,
+            asked_at: order.created_at,
+            ahead: &ahead,
+        };
+        check_join(&joiner, repos, ask)?;
+        before.push((run.clone(), person));
+    }
+    Ok(())
 }
 
 /// The run that a product sells.

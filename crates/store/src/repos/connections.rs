@@ -1,0 +1,64 @@
+//! The accounts of other services that the company has connected.
+
+use jiff::Timestamp;
+use openmind_core::card_account::PublicKey;
+use openmind_core::id::{Connection, Id};
+use openmind_ports::database::{DbFault, Row, Sql};
+use openmind_ports::repos::connections::{AccountRow, ConnectionRepo};
+
+use super::SqlRepos;
+use crate::columns::{at, chosen, first, parsed, word};
+
+fn account(row: &dyn Row) -> Result<AccountRow, DbFault> {
+    let column = "outside_account";
+    let public = PublicKey::read(&row.text(column)?);
+    Ok(AccountRow {
+        id: parsed(row, "connection_id")?,
+        merchant: parsed(row, "merchant_id")?,
+        public: public.ok_or(DbFault::Corrupt { column })?,
+        sealed: row.maybe_text("credentials_sealed")?,
+        state: chosen(row, "state")?,
+    })
+}
+
+impl<S: Sql> ConnectionRepo for SqlRepos<'_, S> {
+    fn card_accounts(&self) -> Result<Vec<AccountRow>, DbFault> {
+        self.0.rows(
+            "SELECT connection_id, merchant_id, outside_account, credentials_sealed, state
+             FROM connections WHERE service = 'stripe' AND state <> 'removed'
+             ORDER BY connection_id",
+            &[],
+            account,
+        )
+    }
+
+    fn card_account(&self, id: &Id<Connection>) -> Result<Option<AccountRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT connection_id, merchant_id, outside_account, credentials_sealed, state
+             FROM connections WHERE service = 'stripe' AND connection_id = ?",
+            &[id.as_str().into()],
+            account,
+        )?;
+        Ok(first(found))
+    }
+
+    fn keep_card_account(&self, row: &AccountRow, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO connections (connection_id, service, merchant_id, outside_account,
+               credentials_sealed, via, state, switches_json, created_at)
+             VALUES (?, 'stripe', ?, ?, ?, 'key', ?, '{}', ?)
+             ON CONFLICT (connection_id) DO UPDATE SET
+               outside_account = excluded.outside_account,
+               credentials_sealed = excluded.credentials_sealed, state = excluded.state",
+            &[
+                row.id.as_str().into(),
+                row.merchant.as_str().into(),
+                row.public.as_str().into(),
+                row.sealed.as_deref().into(),
+                word(&row.state)?,
+                at(now),
+            ],
+        )?;
+        Ok(())
+    }
+}

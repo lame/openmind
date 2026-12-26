@@ -8,7 +8,7 @@ use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::orders::{
-    OrderLineRow, OrderRepo, OrderRow, PaymentRow, RefundRow, SoldLine,
+    GivenBack, OrderLineRow, OrderRepo, OrderRow, PaymentRow, RefundRow, SoldLine,
 };
 use serde::Deserialize;
 
@@ -194,6 +194,28 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn refunds(&self, order: &Id<Order>) -> Result<Vec<GivenBack>, DbFault> {
+        self.0.rows(
+            "SELECT r.refund_id, r.payment_id, t.order_line_id, r.amount_cents, r.destination,
+               r.state, r.created_at
+             FROM payments AS p JOIN refunds AS r USING (payment_id)
+             JOIN refund_parts AS t USING (refund_id)
+             WHERE p.order_id = ? ORDER BY r.rowid",
+            &[order.as_str().into()],
+            |row| {
+                Ok(GivenBack {
+                    id: parsed(row, "refund_id")?,
+                    payment: parsed(row, "payment_id")?,
+                    line: maybe_parsed(row, "order_line_id")?,
+                    amount: cents(row, "amount_cents")?,
+                    back_to: chosen(row, "destination")?,
+                    state: chosen(row, "state")?,
+                    at: time(row, "created_at")?,
+                })
+            },
+        )
+    }
+
     fn tip_refunded(&self, order: &Id<Order>) -> Result<Cents, DbFault> {
         self.sum(
             "SELECT coalesce(sum(r.amount_cents), 0) AS sum FROM payments AS p
@@ -253,7 +275,7 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         self.0.run(
             "INSERT INTO refunds (refund_id, payment_id, amount_cents, destination, state, reason,
                idempotency_key, by_person_id, created_at)
-             VALUES (?1, ?2, ?3, ?4, 'succeeded', ?5, ?1, ?6, ?7)",
+             VALUES (?1, ?2, ?3, ?4, ?8, ?5, ?1, ?6, ?7)",
             &[
                 refund.id.as_str().into(),
                 refund.payment.as_str().into(),
@@ -262,6 +284,7 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
                 refund.reason.as_str().into(),
                 refund.by.as_ref().map(Id::as_str).into(),
                 at(now),
+                word(&refund.state)?,
             ],
         )?;
         let parts = refund.parts.as_ref();
@@ -340,7 +363,7 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
 
     fn owed_to(&self, studio: &Id<Studio>, most: u32) -> Result<Vec<OrderRow>, DbFault> {
         let sql = orders!(
-            "WHERE studio_id = ? AND state = 'awaiting_payment' ORDER BY created_at LIMIT ?"
+            "WHERE studio_id = ? AND state = 'awaiting_payment' AND channel = 'billing' ORDER BY created_at LIMIT ?"
         );
         let values = [studio.as_str().into(), i64::from(most).into()];
         self.0.rows(sql, &values, order)

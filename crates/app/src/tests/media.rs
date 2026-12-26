@@ -12,6 +12,7 @@ use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::{MemoryFiles, faults_in};
 use openmind_testkit::messages::Mailbox;
 
+use super::cards::no_cards;
 use super::marketing::{at, hub};
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::second_factor::read;
@@ -80,9 +81,12 @@ impl Office {
         let outside = Outside {
             store: &self.studio.store,
             clock: &SetClock::at(now),
-            root: &self.studio.secrets.root,
+            secrets: &self.studio.secrets,
+            ids: &self.studio.ids,
             messages: &Mailbox::default(),
             files,
+            accounts: &no_cards(),
+            entropy: &CountedBytes::default(),
         };
         run_due(outside).now_or_never().unwrap().unwrap();
     }

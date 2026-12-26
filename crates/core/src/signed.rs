@@ -7,6 +7,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
+use crate::keys::hex;
 use crate::secret::Secret;
 
 const MIN_SECRET_BYTES: usize = 32;
@@ -65,15 +66,23 @@ pub fn verify(
         .is_ok_and(|bytes| mac.verify_slice(&bytes).is_ok()))
 }
 
-/// Whether another service signed `message`: HMAC-SHA256, written in hex.
-pub fn signed_by(secret: &Secret, message: &[&[u8]], signature: &str) -> bool {
-    let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(secret.reveal().as_bytes()) else {
-        return false;
-    };
+fn mac_of(secret: &Secret, message: &[&[u8]]) -> Option<Hmac<Sha256>> {
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.reveal().as_bytes()).ok()?;
     for part in message {
         mac.update(part);
     }
-    from_hex(signature).is_some_and(|bytes| mac.verify_slice(&bytes).is_ok())
+    Some(mac)
+}
+
+/// Signs as other services do: HMAC-SHA256, written in hex.
+pub fn sign_hex(secret: &Secret, message: &[&[u8]]) -> Option<String> {
+    mac_of(secret, message).map(|mac| hex(&mac.finalize().into_bytes()))
+}
+
+/// Whether another service signed `message` like that.
+pub fn signed_by(secret: &Secret, message: &[&[u8]], signature: &str) -> bool {
+    let mac = mac_of(secret, message).zip(from_hex(signature));
+    mac.is_some_and(|(mac, bytes)| mac.verify_slice(&bytes).is_ok())
 }
 
 fn from_hex(text: &str) -> Option<Vec<u8>> {

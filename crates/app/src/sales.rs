@@ -13,7 +13,7 @@ use openmind_contract::sales::{
 };
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::books::{Sale, SoldAs, SourceKind, payment, sale};
-use openmind_core::id::{Id, Merchant, Order, Studio};
+use openmind_core::id::{Id, Merchant, Order, Person, Studio};
 use openmind_core::merchant::{KeepsBooks, LiveMerchant};
 use openmind_core::money::Cents;
 use openmind_core::order::{
@@ -42,6 +42,7 @@ use shelf::{Picked, Shelf, pick_all, price_later};
 
 /// How long the prices hold while someone looks for their purse.
 const HOLDS: SignedDuration = SignedDuration::from_mins(30);
+pub const MOST_LINES: usize = 50;
 const MOST_PAYMENTS: usize = 5;
 
 fn sells_at(studio: &Id<Studio>) -> Need {
@@ -49,7 +50,10 @@ fn sells_at(studio: &Id<Studio>) -> Need {
 }
 
 /// Who takes the money of a studio. Only a live one does.
-fn till_of(studio: &Id<Studio>, repos: &dyn Repos) -> Result<(MerchantRow, LiveMerchant), Stop> {
+pub fn till_of(
+    studio: &Id<Studio>,
+    repos: &dyn Repos,
+) -> Result<(MerchantRow, LiveMerchant), Stop> {
     let rules = repos.places().rules(studio)?;
     let rules = rules.ok_or(ProblemCode::NotFound)?;
     seller(&rules.merchant, repos)
@@ -114,6 +118,66 @@ fn line_row(picked: Picked, priced: &PricedLine, ask: &Ask<'_>) -> Result<OrderL
     })
 }
 
+fn seller_of(through: SoldThrough, ask: &Ask<'_>) -> Option<Id<Person>> {
+    let is_desk = through == SoldThrough::Desk;
+    ask.person().ok().filter(|_| is_desk).cloned()
+}
+
+/// Adds an order at today's prices, which hold for a while.
+pub fn work_out(
+    wanted: &StartSale,
+    seller: MerchantRow,
+    through: SoldThrough,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<OrderRow, Stop> {
+    repos.orders().drop_old(ask.now)?;
+    let (merchant, currency, mode) = (seller.id.clone(), seller.currency, seller.tax_mode);
+    let goods = Shelf::open(seller, repos, ask.now)?;
+    let picked = pick_all(wanted, &goods, repos, ask)?;
+    let is_shown = |one: &Picked| one.product.on_sale;
+    if through == SoldThrough::Web && !picked.iter().all(is_shown) {
+        return Err(Refusal::wrong("lines.product_id").into());
+    }
+    let asked = OrderAsk {
+        lines: picked.iter().map(|one| one.ask).collect(),
+        discount: discount_of(wanted)?,
+        tax: mode,
+        tip: wanted.tip,
+    };
+    let priced = price_order(&asked).map_err(|refusal| match refusal {
+        OrderRefusal::Empty | OrderRefusal::Amount(_) => Refusal::wrong("lines"),
+        OrderRefusal::BelowZero => Refusal::wrong("tip"),
+    })?;
+    check_gift(wanted, &picked, &priced.lines, ask)?;
+    let order = OrderRow {
+        id: ask.new_id()?,
+        number: repos.orders().next_number()?,
+        merchant,
+        studio: wanted.studio_id.clone(),
+        buyer: wanted.buyer_id.clone(),
+        sold_by: seller_of(through, ask),
+        through,
+        state: OrderState::Open,
+        currency,
+        subtotal: priced.subtotal,
+        discount: priced.discount,
+        tax: priced.tax,
+        tip: priced.tip,
+        total: priced.total,
+        expires_at: ask.now.checked_add(HOLDS).ok(),
+        created_at: ask.now,
+        paid_at: None,
+        version: 1,
+    };
+    let lines = picked.into_iter().zip(&priced.lines);
+    let lines = lines
+        .map(|(picked, priced)| line_row(picked, priced, ask))
+        .collect::<Result<Vec<_>, _>>()?;
+    repos.orders().add(&order, &lines)?;
+    Ok(order)
+}
+
 impl Command for StartSale {
     type Done = OrderInfo;
     const FACTS: Facts = Facts {
@@ -145,47 +209,8 @@ impl Command for StartSale {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderInfo, Stop> {
-        let (row, _) = till_of(&self.studio_id, repos)?;
-        repos.orders().drop_old(ask.now)?;
-        let (merchant, currency, mode) = (row.id.clone(), row.currency, row.tax_mode);
-        let goods = Shelf::open(row, repos, ask.now)?;
-        let picked = pick_all(self, &goods, repos, ask)?;
-        let wanted = OrderAsk {
-            lines: picked.iter().map(|one| one.ask).collect(),
-            discount: discount_of(self)?,
-            tax: mode,
-            tip: self.tip,
-        };
-        let priced = price_order(&wanted).map_err(|refusal| match refusal {
-            OrderRefusal::Empty | OrderRefusal::Amount(_) => Refusal::wrong("lines"),
-            OrderRefusal::BelowZero => Refusal::wrong("tip"),
-        })?;
-        check_gift(self, &picked, &priced.lines, ask)?;
-        let order = OrderRow {
-            id: ask.new_id()?,
-            number: repos.orders().next_number()?,
-            merchant,
-            studio: self.studio_id.clone(),
-            buyer: self.buyer_id.clone(),
-            sold_by: ask.person().ok().cloned(),
-            through: SoldThrough::Desk,
-            state: OrderState::Open,
-            currency,
-            subtotal: priced.subtotal,
-            discount: priced.discount,
-            tax: priced.tax,
-            tip: priced.tip,
-            total: priced.total,
-            expires_at: ask.now.checked_add(HOLDS).ok(),
-            created_at: ask.now,
-            paid_at: None,
-            version: 1,
-        };
-        let lines = picked.into_iter().zip(&priced.lines);
-        let lines = lines
-            .map(|(picked, priced)| line_row(picked, priced, ask))
-            .collect::<Result<Vec<_>, _>>()?;
-        repos.orders().add(&order, &lines)?;
+        let (seller, _) = till_of(&self.studio_id, repos)?;
+        let order = work_out(self, seller, SoldThrough::Desk, repos, ask)?;
         info(order, repos)
     }
 }
@@ -293,9 +318,9 @@ fn check_whole(paid: &PaySale, order: &OrderRow) -> Result<(), Stop> {
 
 /// Between the start and the payment someone can leave, or stop being new. Then the sale starts
 /// again, with the prices that are right now.
-fn check_people(order: &OrderRow, lines: &[SoldLine], repos: &dyn Repos) -> Result<(), Stop> {
+pub fn check_people(order: &OrderRow, lines: &[SoldLine], repos: &dyn Repos) -> Result<(), Stop> {
     // A bill stays what it is, whatever became of the client.
-    if order.state == OrderState::AwaitingPayment {
+    if order.through == SoldThrough::Billing {
         return Ok(());
     }
     let changed = || Stop::from(ProblemCode::ChangedMeanwhile);
@@ -320,6 +345,46 @@ fn check_people(order: &OrderRow, lines: &[SoldLine], repos: &dyn Repos) -> Resu
         }
     }
     Ok(())
+}
+
+/// Gives what was bought, once the whole order is paid. How it was paid is written elsewhere.
+pub fn complete(
+    order: &mut OrderRow,
+    lines: &[SoldLine],
+    books: &KeepsBooks,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    order.paid_at = Some(ask.now);
+    moves(order, OrderEvent::Paid, repos)?;
+    let goods = goods(lines, repos)?;
+    for (SoldLine { line, .. }, (_, value)) in lines.iter().zip(&goods) {
+        match line.gives {
+            Fulfilment::Pass => give(line, *value, order, repos, ask)?,
+            Fulfilment::Membership => {
+                give_membership((line, *value), order, books, repos, ask)?;
+            }
+            Fulfilment::Course => join((line, *value), order, repos, ask)?,
+            Fulfilment::SignUpFee | Fulfilment::Nothing => {}
+        }
+    }
+    repos.orders().note_given(&order.id, ask.now)?;
+    let sold = Sale {
+        goods,
+        tax: order.tax,
+        tips: order.tip,
+    };
+    let what = Happened {
+        merchant: books,
+        studio: Some(&order.studio),
+        at: ask.now,
+        source: source(SourceKind::Order, order.id.as_str()),
+    };
+    write(repos, ask, &what, sums(sale(&sold))?)?;
+    let paid = DomainEvent::OrderPaid {
+        order: order.id.clone(),
+    };
+    Ok(repos.events().add(&paid, ask.actor, ask.now)?)
 }
 
 fn take_money(
@@ -381,40 +446,16 @@ impl Command for PaySale {
             return Err(ProblemCode::NotOpen.into());
         }
         check_whole(self, &order)?;
+        // The card may still take the money.
+        let by_card = repos.card_payments().last_of(&order.id)?;
+        if by_card.is_some_and(|payment| payment.state.is_open()) {
+            return Err(ProblemCode::WrongMoment.into());
+        }
         let lines = repos.orders().lines(&order.id)?;
         check_people(&order, &lines, repos)?;
-        order.paid_at = Some(ask.now);
-        moves(&mut order, OrderEvent::Paid, repos)?;
         let books = KeepsBooks::from(&live);
-        let goods = goods(&lines, repos)?;
-        for (SoldLine { line, .. }, (_, value)) in lines.iter().zip(&goods) {
-            match line.gives {
-                Fulfilment::Pass => give(line, *value, &order, repos, ask)?,
-                Fulfilment::Membership => {
-                    give_membership((line, *value), &order, &books, repos, ask)?;
-                }
-                Fulfilment::Course => join((line, *value), &order, repos, ask)?,
-                Fulfilment::SignUpFee | Fulfilment::Nothing => {}
-            }
-        }
-        repos.orders().note_given(&order.id, ask.now)?;
-        let sold = Sale {
-            goods,
-            tax: order.tax,
-            tips: order.tip,
-        };
-        let what = Happened {
-            merchant: &books,
-            studio: Some(&order.studio),
-            at: ask.now,
-            source: source(SourceKind::Order, order.id.as_str()),
-        };
-        write(repos, ask, &what, sums(sale(&sold))?)?;
+        complete(&mut order, &lines, &books, repos, ask)?;
         take_money(self, &order, &books, repos, ask)?;
-        let paid = DomainEvent::OrderPaid {
-            order: order.id.clone(),
-        };
-        repos.events().add(&paid, ask.actor, ask.now)?;
         info(order, repos)
     }
 }

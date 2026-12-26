@@ -7,12 +7,14 @@ use jiff::Timestamp;
 use openmind_contract::problem::{FieldCode, FieldProblem, Param, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, Need};
 use openmind_core::agent::Program;
+use openmind_core::card_account::AccountKeys;
 use openmind_core::id::{AuthSession, Id, Kind, Person};
 use openmind_core::keys::RootKey;
 use openmind_core::outside::Identity;
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
+use openmind_ports::payments::PaymentSeen;
 use openmind_ports::repos::Repos;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -32,6 +34,10 @@ pub enum Said {
     Identity(Identity),
     /// What a program is.
     Program(Program),
+    /// These keys open an account that takes cards.
+    CardAccount(AccountKeys),
+    /// How a payment stands.
+    Payment(Box<PaymentSeen>),
 }
 
 /// Who asks, and when.

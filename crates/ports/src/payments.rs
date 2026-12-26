@@ -1,5 +1,6 @@
 //! Taking and giving back money through a payment provider.
 
+use std::rc::Rc;
 use std::str::FromStr;
 
 use async_trait::async_trait;
@@ -217,9 +218,27 @@ pub enum PaymentNotice {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotGenuine;
 
+/// What opens one merchant's account.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AccountAccess {
+    pub key: Secret,
+    /// Signs the news. `None` until the provider was told where to send them.
+    pub news_secret: Option<Secret>,
+}
+
+/// Every account that takes cards.
+pub trait PaymentAccounts {
+    fn open(&self, access: AccountAccess) -> Rc<dyn Payments>;
+}
+
 /// One merchant's account at a provider.
 #[async_trait(?Send)]
 pub trait Payments {
+    /// Reads a little of each thing we need, so a key without the rights shows at once.
+    async fn try_out(&self) -> Result<(), ServiceFault>;
+    /// Asks for the news of payments at this address of ours. Sent again with the same `once`, it
+    /// is asked once. The answer is the secret that signs them.
+    async fn send_news_to(&self, address: &str, once: &str) -> Written<Secret>;
     /// Sent again with the same payment, it is the same payment.
     async fn start(&self, ask: &PaymentAsk) -> Written<PaymentSeen>;
     async fn look(&self, payment: &ProviderPayment) -> Result<PaymentSeen, ServiceFault>;
@@ -233,6 +252,8 @@ pub trait Payments {
     /// The answer says what is true now: cancelled, or paid just before.
     async fn cancel(&self, payment: &ProviderPayment) -> Written<PaymentSeen>;
     async fn refund(&self, ask: &RefundAsk) -> Written<RefundSeen>;
+    /// All refunds of a payment, also those that someone made at the provider itself.
+    async fn refunds_of(&self, payment: &ProviderPayment) -> Result<Vec<RefundSeen>, ServiceFault>;
     async fn look_refund(&self, refund: &ProviderRefund) -> Result<RefundSeen, ServiceFault>;
     /// Makes the person known, by our number only. A second one for the same person does no harm.
     async fn customer(&self, person: &Id<Person>) -> Written<ProviderCustomer>;
