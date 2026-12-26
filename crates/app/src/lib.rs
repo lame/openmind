@@ -7,6 +7,7 @@ pub mod agents;
 pub mod appointments;
 pub mod backups;
 pub mod before;
+pub mod board;
 pub mod booking;
 pub mod books;
 pub mod card_accounts;
@@ -53,6 +54,7 @@ pub mod sites;
 pub mod tags;
 pub mod team;
 pub mod telling;
+pub mod time_cards;
 mod version;
 mod words;
 

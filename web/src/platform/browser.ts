@@ -4,6 +4,7 @@ import { cardForm } from './card-form.ts';
 import { listen } from './listen.ts';
 import type { Kept, NewPasskey, Platform } from './platform.ts';
 import { saveCode } from './save-code.ts';
+import { saveText } from './save-file.ts';
 import { shrink } from './shrink.ts';
 
 const known = (ids: readonly string[]): PublicKeyCredentialDescriptor[] =>
@@ -117,6 +118,7 @@ export const browser: Platform = {
   chance,
   shrink,
   saveCode,
+  saveText,
   // eslint-disable-next-line no-restricted-syntax -- the one place where the time comes in
   now: () => new Date(),
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

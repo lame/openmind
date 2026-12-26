@@ -135,6 +135,11 @@ pub const NAMED: &[(&str, &str)] = &[
     ("stu", "SELECT name FROM studios WHERE studio_id = ?"),
     ("loc", "SELECT name FROM locations WHERE location_id = ?"),
     ("roo", "SELECT name FROM rooms WHERE room_id = ?"),
+    (
+        "tim",
+        "SELECT coalesce(t.title, l.note) || ': ' || printf('%.2f h', l.minutes / 60.0) AS name
+         FROM time_lines AS l LEFT JOIN tasks AS t USING (task_id) WHERE l.time_line_id = ?",
+    ),
     ("tag", "SELECT name FROM tags WHERE tag_id = ?"),
     (
         "mer",
@@ -213,6 +218,10 @@ pub const NAMED: &[(&str, &str)] = &[
     ("chn", "SELECT name FROM channels WHERE channel_id = ?"),
     ("mpl", "SELECT name FROM marketing_plans WHERE plan_id = ?"),
     ("cmp", "SELECT name FROM campaigns WHERE campaign_id = ?"),
+    ("tsk", "SELECT title AS name FROM tasks WHERE task_id = ?"),
+    ("tln", "SELECT name FROM task_lanes WHERE task_lane_id = ?"),
+    ("tkd", "SELECT name FROM task_kinds WHERE task_kind_id = ?"),
+    ("prj", "SELECT name FROM projects WHERE project_id = ?"),
     ("fed", "SELECT name FROM social_feeds WHERE feed_id = ?"),
     ("ide", "SELECT title AS name FROM ideas WHERE idea_id = ?"),
     (
