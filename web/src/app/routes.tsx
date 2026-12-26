@@ -436,6 +436,11 @@ const marketingParts = [
     path: '/media',
     component: lazyRouteComponent(() => import('../features/marketing/media-tab.tsx'), 'MediaTab'),
   }),
+  createRoute({
+    getParentRoute: () => marketing,
+    path: '/tests',
+    component: lazyRouteComponent(() => import('../features/marketing/tests-tab.tsx'), 'TestsTab'),
+  }),
 ] as const;
 
 const setUp = createRoute({

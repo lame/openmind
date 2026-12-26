@@ -16,6 +16,7 @@ import { schedule } from './texts/schedule.ts';
 import { setUp } from './texts/set-up.ts';
 import { settings } from './texts/settings.ts';
 import { signIn } from './texts/sign-in.ts';
+import { testsPage } from './texts/tests.ts';
 
 export type AppLanguage = 'en' | 'es';
 
@@ -37,6 +38,7 @@ const inOne = (language: AppLanguage) => ({
   formsPage: forms[language],
   schedulePage: schedule[language],
   marketingPage: marketing[language],
+  testsPage: testsPage[language],
   settingsPage: settings[language],
   clientsPage: clients[language],
 });
