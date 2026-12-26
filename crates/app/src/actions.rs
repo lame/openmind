@@ -24,6 +24,10 @@ use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, NoteGoalReached,
     NoteVersionSeen, PauseExperiment, StartExperiment,
 };
+use openmind_contract::forms::{
+    ArchiveForm, ChangeForm, CreateForm, GetClientForm, GetMyForm, ListClientForms, ListMyForms,
+    NotePaperForm, PublishForm, SetFormServices, SignForm,
+};
 use openmind_contract::homes::{
     AddClientPlace, AddMyPlace, GetVisitAddress, ListClientPlaces, ListMyPlaces, RemoveClientPlace,
     RemoveMyPlace, SetTravelTime,
@@ -98,6 +102,7 @@ use crate::appointments::options::{ListAppointmentOptions, ListOfficeOptions};
 use crate::backups::{CompareBackup, ListBackups};
 use crate::books::GetMoneyStatement;
 use crate::company::{GetCompany, GetInstance};
+use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
 use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
@@ -238,6 +243,12 @@ fn appointments(visitor: &mut impl Visit) {
     visitor.command::<RemoveClientPlace>();
     visitor.command::<SetTravelTime>();
     visitor.query::<GetVisitAddress>();
+    visitor.query::<ListMyForms>();
+    visitor.query::<GetMyForm>();
+    visitor.command::<SignForm>();
+    visitor.query::<ListClientForms>();
+    visitor.query::<GetClientForm>();
+    visitor.command::<NotePaperForm>();
 }
 
 fn change_sets(visitor: &mut impl Visit) {
@@ -315,6 +326,12 @@ fn offer(visitor: &mut impl Visit) {
     visitor.command::<CreateService>();
     visitor.command::<ChangeService>();
     visitor.command::<ArchiveService>();
+    visitor.query::<ListForms>();
+    visitor.command::<CreateForm>();
+    visitor.command::<ChangeForm>();
+    visitor.command::<PublishForm>();
+    visitor.command::<SetFormServices>();
+    visitor.command::<ArchiveForm>();
     money(visitor);
 }
 

@@ -107,6 +107,10 @@ fn sort(happened: &Happened, news: &mut News) {
         }
         "person" => {
             news.tell.insert(of_person(id));
+            // Who leads a class sees whose form is missing.
+            if happened.kind == "FormSigned" {
+                news.tell.insert(SCHEDULE.to_owned());
+            }
             PEOPLE
         }
         _ => OFFICE,

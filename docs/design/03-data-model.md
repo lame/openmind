@@ -8,7 +8,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 |---|---|
 | Company and places | company, merchants, studios, locations, rooms, tax_rates |
 | People and access | people, contact_points, person_words, guardianships, custom_roles, role_grants, client_levels, person_levels, auth_challenges, passwords, passkeys, authenticators, recovery_codes, sign_in_providers, outside_identities, auth_sessions, devices |
-| Client record | tags, person_tags, notes, forms, form_answers, files |
+| Client record | tags, person_tags, notes, forms, form_editions, form_answers, files |
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests |
 | Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, booking_rules, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
@@ -71,7 +71,7 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 | Message text | 180 days, then only that it was sent | Company |
 | Web visits | 400 days | Company |
 | Which plan brought a client in | 400 days | Fixed |
-| Health answers in forms | 2 years after the last visit | Company, shorter or longer |
+| Health answers in forms | 730 days after the last visit, or after signing if they never came. That a form was signed stays | Later: company, shorter or longer |
 | Live room visits | 90 days, then only counts | Company |
 | Events | 400 days in the database, then R2 archive for 7 years | Company |
 | Command receipts | 7 days | Fixed |

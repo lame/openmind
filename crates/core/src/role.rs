@@ -42,6 +42,9 @@ pub enum Permission {
     PeopleView,
     #[serde(rename = "people.edit")]
     PeopleEdit,
+    /// Read what clients said about their health.
+    #[serde(rename = "people.sensitive")]
+    PeopleSensitive,
     /// Book and cancel for clients, and check them in.
     #[serde(rename = "bookings.edit")]
     BookingsEdit,
@@ -64,7 +67,7 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::CompanyEdit,
         Self::ConnectionsEdit,
         Self::RolesEdit,
@@ -74,6 +77,7 @@ impl Permission {
         Self::OfferEdit,
         Self::PeopleView,
         Self::PeopleEdit,
+        Self::PeopleSensitive,
         Self::BookingsEdit,
         Self::PassesAdjust,
         Self::SalesCreate,
@@ -93,6 +97,7 @@ impl Permission {
             | Self::OfferEdit
             | Self::PeopleView
             | Self::PeopleEdit
+            | Self::PeopleSensitive
             | Self::BookingsEdit
             | Self::PassesAdjust
             | Self::SalesCreate
@@ -130,6 +135,7 @@ impl Role {
             Permission::ScheduleEdit
             | Permission::OfferEdit
             | Permission::PassesAdjust
+            | Permission::PeopleSensitive
             | Permission::MarketingApprove => self.is_administrator() || self == Self::Manager,
             Permission::PeopleView
             | Permission::PeopleEdit

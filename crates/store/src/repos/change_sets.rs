@@ -174,6 +174,12 @@ pub const NAMED: &[(&str, &str)] = &[
         "SELECT p.given_name || ' ' || p.family_name AS name
          FROM appointment_requests JOIN people AS p USING (person_id) WHERE request_id = ?",
     ),
+    ("frm", "SELECT name FROM forms WHERE form_id = ?"),
+    (
+        "fan",
+        "SELECT p.given_name || ' ' || p.family_name AS name
+         FROM form_answers JOIN people AS p USING (person_id) WHERE form_answer_id = ?",
+    ),
     // Not what the client calls it.
     (
         "plc",

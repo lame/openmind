@@ -64,6 +64,12 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_service` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `change_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `archive_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `list_forms` | Reads | `Can(OfferEdit, Company)` | ReadStudio | OwnPages |
+| `create_form` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `change_form` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `publish_form` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `set_form_services` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `archive_form` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `list_for_sale` | Reads | `Public` | ReadPublic | StudioSites |
 | `list_products` | Reads | `Can(OfferEdit, Company)` | ReadStudio | OwnPages |
 | `create_product` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
@@ -225,6 +231,12 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `remove_client_place` | Change | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `set_travel_time` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
 | `get_visit_address` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
+| `list_my_forms` | Reads | `SignedIn` | only a person | StudioSites |
+| `get_my_form` | Reads | `SignedIn` | only a person | StudioSites |
+| `sign_form` | Change | `SignedIn` | only a person | StudioSites |
+| `list_client_forms` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
+| `get_client_form` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
+| `note_paper_form` | Change | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `propose_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `list_change_sets` | Reads | `SignedIn` | Draft | OwnPages |
 | `get_change_set` | Reads | `SignedIn` | Draft | OwnPages |

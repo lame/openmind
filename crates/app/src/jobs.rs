@@ -19,6 +19,7 @@ use crate::booking::Place;
 use crate::booking::later::pay_due;
 use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
+use crate::forms::signing::ANSWERS_KEPT;
 use crate::marketing::results;
 use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
@@ -35,6 +36,7 @@ const SETTLED_AT_ONCE: u32 = 20;
 const BILLED_AT_ONCE: u32 = 20;
 const EARNED_AT_ONCE: u32 = 200;
 const PASSES_AT_ONCE: u32 = 200;
+const ANSWERS_AT_ONCE: u32 = 200;
 /// Between two parts of a longer job.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
@@ -84,6 +86,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     results::forget_old(repos, ask.now)?;
                     after(ask.now, DAY)
                 }
+                JobName::ForgetAnswers => forget_answers(repos, ask)?,
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
                 // Not among those asked for: they wait for others, which no transaction may.
@@ -172,6 +175,16 @@ fn end_passes(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     repos.jobs().set_cursor(job, &cursor, ask.now)?;
     let pause = if reached.is_some() { PAUSE } else { QUARTER };
     Ok(after(ask.now, pause))
+}
+
+/// Nobody's health is kept on file for longer than it is of use to them.
+fn forget_answers(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    let before = ask.now.checked_sub(ANSWERS_KEPT).unwrap_or(ask.now);
+    let forgotten = repos
+        .forms()
+        .forget_answers(before, ask.now, ANSWERS_AT_ONCE)?;
+    let more = forgotten >= u64::from(ANSWERS_AT_ONCE);
+    Ok(after(ask.now, if more { PAUSE } else { DAY }))
 }
 
 /// One minute, two, four and so on.

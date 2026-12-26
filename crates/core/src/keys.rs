@@ -50,6 +50,8 @@ pub enum Purpose {
     ExperimentDraw,
     /// Where a client lives.
     HomeAddress,
+    /// What a client answered in a form.
+    FormAnswers,
 }
 
 impl Purpose {
@@ -73,6 +75,7 @@ impl Purpose {
             Self::Backup => "backup",
             Self::ExperimentDraw => "experiment draw",
             Self::HomeAddress => "home address",
+            Self::FormAnswers => "form answers",
         }
     }
 }

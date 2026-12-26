@@ -158,6 +158,14 @@ it('says what stands in the way, and can only be dropped then', async () => {
   });
 });
 
+/** What one change says, line by line. */
+const region = async (name: string) => {
+  const part = within(await screen.findByRole('region', { name }));
+  const labels = part.getAllByRole('term').map((term) => term.textContent);
+  const values = part.getAllByRole('definition').map((fact) => fact.textContent);
+  return Object.fromEntries(labels.map((label, at) => [label, values[at]]));
+};
+
 it('says what would be sold, for how much and to whom', async () => {
   const [tag, product] = [`tag_${'0'.repeat(26)}`, `prd_${'0'.repeat(26)}`];
   const changes = [
@@ -182,12 +190,6 @@ it('says what would be sold, for how much and to whom', async () => {
   ];
   const names = { [tag]: 'Gentle', [product]: '10 classes' };
   open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes, names } });
-  const region = async (name: string) => {
-    const part = within(await screen.findByRole('region', { name }));
-    const labels = part.getAllByRole('term').map((term) => term.textContent);
-    const values = part.getAllByRole('definition').map((fact) => fact.textContent);
-    return Object.fromEntries(labels.map((label, at) => [label, values[at]]));
-  };
   expect(await region('1. Add something to sell')).toEqual({
     'Who sells it': 'The only one',
     'What it is': 'A pack of visits',
@@ -240,6 +242,41 @@ it('says when someone can be booked and how', async () => {
   expect(hours.getAllByRole('term').map((term) => term.textContent)).toContain('From (1)');
   const option = within(screen.getByRole('region', { name: /^2\./ }));
   expect(texts(option)).toEqual(['Asks first', 'At the session', 'Online']);
+});
+
+it('says what a form asks, in each language', async () => {
+  const ask = { en: 'Do you smoke?', es: '¿Fumas?' };
+  const question = { key: 'smokes', ask, kind: { type: 'yes_no' }, required: true };
+  const options = [{ en: 'Never' }, { en: 'Often' }];
+  const choice = { key: 'how', ask: { en: 'How?' }, kind: { type: 'one_of', options } };
+  const copy = { en: { title: 'Before you come' }, es: { title: 'Antes de venir' } };
+  const changes = [
+    change('create_form', { kind: 'intake', content: { copy, questions: [question] } }),
+    change('set_form_services', { asked_for: { type: 'everything' } }),
+    change('publish_form', {
+      sign_again: 'nobody',
+      content: { copy, questions: [choice, choice] },
+    }),
+  ];
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes } });
+  expect(await region('1. Add a form for clients')).toMatchObject({
+    'What it is': 'Questions',
+    'Title (en)': 'Before you come',
+    'Title (es)': 'Antes de venir',
+    'Question (1) (en)': 'Do you smoke?',
+    'Question (1) (es)': '¿Fumas?',
+    'What it is (1)': 'Yes or no',
+    'Has to be answered (1)': 'Yes',
+  });
+  expect(await region('2. Choose when a form is asked')).toEqual({
+    'Is asked before': 'Every visit',
+  });
+  expect(await region('3. Publish a form')).toMatchObject({
+    'Who signs it again': 'Nobody',
+    'Title (en)': 'Before you come',
+    'Option (1) (2) (en)': 'Often',
+    'Option (2) (1) (en)': 'Never',
+  });
 });
 
 it('has words for every change that can be proposed', () => {
