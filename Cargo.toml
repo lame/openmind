@@ -60,9 +60,16 @@ disallowed_types = "deny"
 allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
 
+# Small, because a Worker is loaded where the visitor is, and a free plan takes 3 MB at most.
 [profile.release]
 lto = true
 codegen-units = 1
+opt-level = "s"
+# Hashing a password is the one thing here that takes long.
+[profile.release.package.argon2]
+opt-level = 3
+[profile.release.package.blake2]
+opt-level = 3
 
 # A password takes real work on purpose. Without this, each one takes a second in tests.
 [profile.dev.package.argon2]

@@ -18,6 +18,12 @@ pub fn too_many(within: SignedDuration) -> Stop {
     refusal.into()
 }
 
+/// Such as `#336699`.
+pub fn is_color(text: &str) -> bool {
+    text.strip_prefix('#')
+        .is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
+}
+
 #[derive(Debug, Default)]
 pub struct Form(Vec<(&'static str, FieldCode)>);
 

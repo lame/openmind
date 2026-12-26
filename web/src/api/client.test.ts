@@ -45,3 +45,14 @@ it('sends a change with its key', async () => {
     },
   ]);
 });
+
+it('puts what a question asks for in its address', async () => {
+  const sent: string[] = [];
+  const api = connect((path) => {
+    sent.push(typeof path === 'string' ? path : 'not a path');
+    return Promise.resolve(Response.json({ items: [], next: null }));
+  });
+  await api.read('/api/v1/people', { search: 'José & co', limit: 20, after: null });
+  await api.read('/api/v1/people');
+  expect(sent).toEqual(['/api/v1/people?search=Jos%C3%A9+%26+co&limit=20', '/api/v1/people']);
+});
