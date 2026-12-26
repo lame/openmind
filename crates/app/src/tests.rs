@@ -23,6 +23,7 @@ use crate::sign_in::EXAMPLE_SET_UP_CODE;
 mod agents;
 mod arrivals;
 mod backups;
+mod book_checks;
 mod booking;
 mod books;
 mod campaigns;
@@ -108,6 +109,8 @@ struct Studio {
     ids: CountedIds,
     bytes: CountedBytes,
     secrets: Secrets,
+    /// Its books are wrong on purpose.
+    is_spoiled: std::cell::Cell<bool>,
 }
 
 impl Studio {
@@ -134,6 +137,7 @@ impl Studio {
             ids: CountedIds::default(),
             bytes: CountedBytes::default(),
             secrets: secrets(),
+            is_spoiled: std::cell::Cell::default(),
         }
     }
 

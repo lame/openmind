@@ -2,6 +2,7 @@
 
 mod codes;
 mod members;
+mod receipts;
 mod rules;
 
 use std::collections::BTreeSet;

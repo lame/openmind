@@ -31,6 +31,7 @@ use crate::gift_cards;
 use crate::memberships;
 use crate::passes::worth::bring_up_to_date;
 use crate::run::require;
+use crate::telling::receipts;
 
 const LONGEST_REASON: usize = 300;
 
@@ -353,6 +354,8 @@ impl Command for RefundOrder {
         }
         if state == RefundState::Starting {
             follow(&row.id, 0, ask.now, repos, ask)?;
+        } else {
+            receipts::plan(&order, Some(&row.id), repos, ask)?;
         }
         let event = event(&order, repos)?;
         moves(&mut order, event, repos)?;

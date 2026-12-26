@@ -40,10 +40,12 @@ pub enum JobName {
     PlanReminders,
     /// Plans to read what moved in the balances at the provider.
     ReadBalances,
+    /// Counts what the books should say in another way.
+    CheckBooks,
 }
 
 impl JobName {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -58,11 +60,12 @@ impl JobName {
         Self::ForgetAnswers,
         Self::PlanReminders,
         Self::ReadBalances,
+        Self::CheckBooks,
         Self::BackUp,
         Self::TryBackup,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 14] = [
+    pub const INSIDE: [Self; 15] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -77,6 +80,7 @@ impl JobName {
         Self::ForgetAnswers,
         Self::PlanReminders,
         Self::ReadBalances,
+        Self::CheckBooks,
     ];
     pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }

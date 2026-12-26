@@ -13,6 +13,7 @@ use openmind_core::membership::MembershipState;
 use openmind_core::product::{BillingInterval, FreezePolicy, MembershipTerms, UsesPerPeriod};
 use openmind_core::zone::Zone;
 
+use super::super::telling::{give_bo_an_address, mail};
 use super::*;
 
 mod edges;
@@ -730,4 +731,18 @@ fn whatever_members_do_the_books_say_what_they_have_and_owe() {
             assert_eq!(count(good_twice), 0, "seed {seed}");
         }
     }
+}
+
+#[test]
+fn a_receipt_tells_the_fee_for_joining_from_the_month() {
+    let mut club = Club::open(monthly());
+    give_bo_an_address(&club.till.office);
+    club.till.sells(vec![line(&club.month, 1)]);
+    let letters = mail(&mut club.till.office);
+    let text = &letters[0].text;
+    assert_eq!(letters.len(), 1);
+    assert!(
+        text.contains("10 classes: $100.00\nJoining 10 classes, once: $20.00\n"),
+        "{text}"
+    );
 }

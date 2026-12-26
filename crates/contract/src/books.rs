@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::balance::{LineKind, PayoutState};
-use openmind_core::books::Group;
+use openmind_core::books::{Group, Mismatch};
 use openmind_core::id::{CashCount, Id, Merchant, Order, Payout, Studio};
 use openmind_core::money::Cents;
 use schemars::JsonSchema;
@@ -26,8 +26,20 @@ pub struct MoneyStatement {
     /// The last day of the last closed month.
     #[schemars(with = "Option<String>")]
     pub closed_through: Option<Date>,
+    /// What the last check found. Nothing before the first one.
+    pub check: Option<BooksCheck>,
     /// All merchants of the company, whose books can be asked for in the same way.
     pub merchants: Vec<BookOwner>,
+}
+
+/// Each night the books are counted a second time, from orders, passes, gift cards and credit.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BooksCheck {
+    #[schemars(with = "String")]
+    pub at: Timestamp,
+    /// Where the two counts differ. Empty: all is well. It is a mistake in Openmind, and is never
+    /// put right by itself.
+    pub off: Vec<Mismatch>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
