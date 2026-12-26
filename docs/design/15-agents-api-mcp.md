@@ -53,6 +53,7 @@ Tools carry the protocol's hints (read only, destructive, repeatable), taken fro
 pub enum ApiScope { ReadPublic, ReadStudio, ReadPeople, ReadSensitive, ReadMoney,
                     Draft, EditSite, EditOffer, EditSchedule, EditPeople, BookForPeople,
                     Publish, SendMessages, MoveMoney,
+                    ServeSite,           // a website's server, for its visitors' site sessions. Opens nothing by itself
                     MySchedule, BookForMe }   // for a client's own assistant
 // Comes with the first command that an owner may let an agent run without asking.
 pub struct GrantLimits { pub people_reached_a_day: u32, pub money_moved_a_day: Cents }
@@ -98,8 +99,9 @@ A client can connect an assistant too, with client scopes only: see the schedule
 
 ## For developers
 
-- **SDK** `@openmind/sdk`: typed, small, works in browsers, Node and Workers.
+- **SDK** `@openmind/sdk`: typed, small, without a look, works in browsers, Node and Workers.
+- **A guide for building a website** on the API, for agents, with examples to copy and `check-site` (section 16).
 - **CLI** `npx openmind`: the same commands, made from the registry, with `--dry-run` and JSON output.
-- **Webhooks out:** signed, repeated for a day with growing waits, then paused with a task. Each has a `seq`, so a receiver can ask for what it missed: `GET /events?after=`. Public event kinds are a chosen list, with no contact details.
-- **A try-out studio:** a separate instance, made from a copy of the set-up with made-up clients, to try an agent on. Its merchant stays in `setup`, so section 2's rule keeps every message and payment inside. The managed service makes one with a button, and `openmind-host create --try-out` does for self-hosters.
+- **Webhooks out:** signed, repeated for a day with growing waits, then paused with a task. Each has a `seq`, so a receiver can ask for what it missed: `GET /events?after=`. Public event kinds are a chosen list, with ids and no contact details: booking made, moved, cancelled; order paid, refunded; class changed, cancelled; offer changed. A receiver reads the rest with its key.
+- **A try-out studio:** a separate instance, made from a copy of the set-up with made-up clients, to try an agent or a website on. It can book and sell, and nothing leaves it, because every port has a made-up adapter for good (section 19). `npx openmind try-out` starts one on one's own computer, the managed service makes one in the net with a button, and `openmind-host create --try-out` does for self-hosters.
 - `/llms.txt`, `/openapi.json` and readable API pages on every instance.

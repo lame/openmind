@@ -49,7 +49,7 @@ This is Stripe Connect with *direct charges*: the sale is made on the studio's a
 - The studio sees the share on each payment, in the books (`platform_fees`) and in the month's report.
 - The platform key opens every connected account. So it is only in the payment relay, a Worker of its own with no public address, and each call is written down with its instance. The relay stores no person and no card.
 - Stripe sends events for all accounts to one address of the relay, which passes each to its instance. The relay checks Stripe's signature and signs the forwarded event with the control plane's key, which the instance knows from its release settings. As always, the instance then reads the truth.
-- The checkout page gets our public key and the studio's account id from `GET /checkout/card-form`, together with the secret.
+- The checkout page, and the payment box on a studio's site (section 16), get our public key and the studio's account id from `GET /checkout/card-form`, together with the secret.
 - If a studio disconnects us in its Stripe dashboard, the connection becomes `needs_sign_in`, card sales pause with a clear message, billing waits, and the owner is told at once.
 
 By its price page, Stripe charges the platform nothing extra when Stripe sets the processing price with the studio ("Stripe handles pricing"), and otherwise $2 a month for each account and 0.25% + 25 cents a payout. We use the first. That it can be combined with an application fee on direct charges is a **[check]** in M0 (section 13).

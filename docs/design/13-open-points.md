@@ -6,13 +6,16 @@ None of these stops milestone 0. Each has a default that the plan uses until he 
 
 | Choice | Default in the plan | Needed by |
 |---|---|---|
-| License | **Decided by Ryan:** nobody else may host it as a service. Elastic License 2.0 does that, with no end date, and lets studios host it for themselves. The small packages for a studio's own website (`sdk`, `elements`, `edge`) are better under MIT, so any site can use them. Outside contributors would need to sign an agreement first. A lawyer should read it before the first outside studio | Done; MIT packages at M6 |
+| License | **Decided by Ryan:** nobody else may host it as a service. Elastic License 2.0 does that, with no end date, and lets studios host it for themselves. The small packages for a studio's own website (`sdk`, `edge`, the examples) are better under MIT, so any site can use them. Outside contributors would need to sign an agreement first. A lawyer should read it before the first outside studio | Done; MIT packages at M6 |
 | Who is the first pilot | One real studio, with its owner's agreement | M4, for real sample exports |
 | Name, domain and store accounts for the shared app | "Openmind", if the name is free. Not checked | M5 |
 | The exact price of the managed version | Decided outside this repository | M5 for the pilot, M12 for all |
 | Which networks after Instagram, Facebook and Google Business | TikTok, YouTube, Threads, then Pinterest and LinkedIn. X and Bluesky if a studio asks | M8 |
 | May an owner let an agent send or charge small amounts without asking each time | Yes, off by default, with daily limits the owner sets | M7 |
 | Sell video and online group classes inside the iPhone app | No. On the web only | M10 |
+| May a visitor pay with a saved card without leaving the studio's site | No. On the site: a new card, Apple Pay or Google Pay. A saved card takes one step to the hosted page, because a bad script on the site could use it (section 16) | M6 |
+| Signing a waiver on the studio's own site | No. A link to the hosted page, after paying. It is asked for after booking and stops nothing. If a studio may one day demand it before booking, its new clients have to leave the site for that step | M6 |
+| Our payment box, or Stripe's form directly in the site | Our box, with Stripe's form in it. It always shows the true price and terms. Stripe's form alone would give the site more freedom | M6 |
 
 ## Checked, with source
 
@@ -46,7 +49,7 @@ Ryan decided on 2026-12-25 to go on without them for now. Until then these stay 
 | Needs | What it would show |
 |---|---|
 | A Cloudflare account for Openmind | The shell on a deployed Worker; going back to a bookmark; (c) an object with alarms in a Workers for Platforms namespace; (d) the deploy button; (i) Workers Cache, also in a namespace; the real start time |
-| The same, with a domain | (l) sign-in shared from `book.` to `www.` in each browser and in-app browser |
+| The same, with a domain | (l) sign-in and the payment box on a site at `www.` and at an unrelated address, in each browser and in-app browser |
 | Apple and Google developer accounts, and real phones | (e) the app with push |
 | Stripe, Meta, Google, Mindbody and Arketa accounts | Everything in the table below that names them |
 
@@ -61,6 +64,11 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Stripe Connect: direct charges with Stripe setting the processing price and no platform cost; existing accounts can be connected; saved cards stay usable when a studio leaves | Platform costs become a metered cost like any other. The port stays the same | M0, with Stripe |
 | Stripe's approval of the platform; terms and sales tax on our invoice | Managed studios paste a restricted key, as self-hosted ones do | M5 |
 | Stripe: creating webhook endpoints with a restricted key; that both keys of an account name it in the same place; the adapter, written from the types of Stripe's own library, against a real test account | The person pastes the webhook secret; the adapter is corrected | M3 |
+| Stripe's form in our frame in a studio's page: works without cookies across sites; Apple Pay and Google Pay there (Stripe's pages, by search, ask for `allow="payment"` and for both addresses to be registered, and Apple Pay needs Safari 17); the bank's check in a small frame | Stripe's form goes directly into the site, or the person pays on the hosted page | M6 |
+| Registering each origin for Apple Pay and Google Pay: whether a restricted key may, and whether Apple wants a file at the site's address | The box offers cards only on that site | M6 |
+| The renewal cookie of `book.` in Safari: 30 days, or 7 when `book.` points to another company's servers | People sign in again after a week | M6 |
+| Card-industry rules for a site that shows the box: which questionnaire, and what the studio must confirm about scripts | The hosted page is advised for studios that cannot confirm it | M6 |
+| Wix, Squarespace, Webflow, GoDaddy, WordPress.com: which plan takes code, whether it runs in the page or in a frame, and at which address | That builder gets a link to the hosted page | M6 |
 | Mindbody: price and daily limit of calls, app approval by the studio, which lists exist, contents and price of the full export | More comes from files; the estimate screen changes | M4 |
 | Arketa: fields and paging of the Partner API; credit and gift cards only in reports; who controls the Stripe account | More comes from files; clients re-enter cards | M4 |
 | Both: whether their terms limit using the API to move away | Use files the studio exports itself | M4 |

@@ -119,7 +119,7 @@ Type assertions are banned, with one exempt file for brands. `eslint-disable` ne
 | **Store and app** | Commands, jobs, effects | Real SQLite through `rusqlite`, the same SQL as in production, fake outside. A small scheduler stops at each await point and "crashes" there, then checks nothing is lost or doubled |
 | **Worker** | `api` | The compiled wasm in `workerd` through Miniflare: sign-in, booking, checkout with a fake Stripe, alarm, WebSocket, migration, backup and restore |
 | **Web** | `web` | Vitest and Testing Library for features with a fake `Api`. Playwright for the journeys of section 17 against the real Worker |
-| **Embeds** | `packages` | Each element on a plain HTML page, a Hugo site and a React page; from a same-site and a cross-site address; with scripts off |
+| **Sites** | `packages` | Each example of the guide: sign in, book, buy, cancel, from a same-site and a cross-site address, in the engines of Chrome, Safari and Firefox. Every route is called with a site session, and only those on a checked-in list answer. A made-up bad script on the page tries what section 16 says it cannot do |
 | **Agents** | `/mcp` | The official MCP conformance tests; each tool's example; a scripted agent that tries what it may not do, and reads a client message with orders in it |
 | **Compile-fail** | Types | `trybuild`: mixing ids, waiting inside a transaction, or building an unbalanced entry must not compile |
 

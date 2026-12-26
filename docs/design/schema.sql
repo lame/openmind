@@ -1653,12 +1653,56 @@ CREATE TABLE sites (
   studio_id TEXT REFERENCES studios,        -- NULL: the whole company
   kind TEXT NOT NULL CHECK (kind IN ('hosted','outside')),
   name TEXT NOT NULL,
-  origins_json TEXT NOT NULL,               -- list of origins that may embed and call the public API
+  origins_json TEXT NOT NULL,               -- whole origins that may sign people in, book and show the payment box
   theme_json TEXT NOT NULL,                 -- Theme tokens
   live_release_id TEXT REFERENCES site_releases,
   rebuild_hook_sealed TEXT,                 -- outside sites: the address that starts their build
+  returns_json TEXT NOT NULL,               -- list of whole addresses the hosted page may send someone back to
+  allows_json TEXT NOT NULL,                -- SiteAllows: sign_in, payment
+  -- cookie: under the same domain as the instance, renewed for 30 days. tab: 12 hours, not renewed
+  keeps_sign_in TEXT NOT NULL CHECK (keeps_sign_in IN ('cookie','tab')),
   created_at INTEGER NOT NULL,
   version INTEGER NOT NULL
+) STRICT;
+
+-- A visitor who signed in on an outside site. Apart from auth_sessions, so that it can never be
+-- taken for a full sign-in: it opens only client actions marked StudioSites.
+CREATE TABLE site_sessions (
+  site_session_id TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL REFERENCES sites,
+  person_id TEXT NOT NULL REFERENCES people,
+  origin TEXT NOT NULL,
+  renewal_hash TEXT UNIQUE,                 -- NULL for a site that keeps it in the tab. Tokens are signed, not stored
+  renewal_before_hash TEXT,                 -- the one before works for a minute more, for a second tab
+  renewed_at INTEGER,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  revoked_at INTEGER
+) STRICT;
+CREATE INDEX site_sessions_person ON site_sessions (person_id);
+
+-- A sign-in on a site that has begun. Apart from auth_challenges, so a code of one never fits the other.
+CREATE TABLE site_challenges (
+  challenge_id TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL REFERENCES sites,
+  origin TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('email_code','grant')),
+  subject_hash TEXT NOT NULL,               -- of the address; for a grant, of its code
+  person_id TEXT REFERENCES people,         -- a grant: who signed in on the hosted page
+  verifier_challenge TEXT,                  -- a grant: PKCE S256
+  attempts_left INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER,
+  CHECK ((kind = 'grant') = (verifier_challenge IS NOT NULL AND person_id IS NOT NULL))
+) STRICT;
+CREATE INDEX site_challenges_expiry ON site_challenges (expires_at);
+
+-- An order that began on a site, with the site's own few words about it.
+CREATE TABLE site_orders (
+  order_id TEXT PRIMARY KEY REFERENCES orders,
+  site_id TEXT NOT NULL REFERENCES sites,
+  origin TEXT NOT NULL,
+  site_data_json TEXT NOT NULL              -- at most 10 short texts. Never acted on
 ) STRICT;
 
 CREATE TABLE site_pages (
@@ -1779,6 +1823,8 @@ CREATE TABLE webhook_targets (
   webhook_target_id TEXT PRIMARY KEY,
   url TEXT NOT NULL,
   secret_sealed TEXT NOT NULL,
+  secret_number INTEGER NOT NULL,           -- `k` in the signature
+  secret_before_sealed TEXT,                -- also signs until the receiver has the new one
   kinds_json TEXT NOT NULL,                 -- list of public event kinds
   created_by TEXT NOT NULL REFERENCES people,
   paused_at INTEGER,

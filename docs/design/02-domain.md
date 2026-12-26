@@ -112,6 +112,8 @@ Every journal entry needs a `&KeepsBooks`, which a merchant that is `live` or `p
 
 In `shadow`, staff can sign in, look around, correct set-up and practise in the preview. Sessions move to `finished` by time, but bookings stay `booked` until the next catch-up brings the real outcome from the old system. Clients see "opens on ...".
 
+**A try-out studio** (section 19) is the one instance whose `live` merchant reaches nobody. Not the merchant's state but the kind of instance keeps it apart: it is made with made-up adapters behind every port, for good.
+
 `paused` is set by an owner, or by a restore: clients can read but not book or buy, and nothing is charged or sent until a person turns it on again. What became due in the pause is listed first, and the person chooses. The settling of visits has to wait in a pause too: the command that pauses must come with that.
 
 A franchise can go live one merchant at a time.
