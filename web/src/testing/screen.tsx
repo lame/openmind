@@ -23,6 +23,8 @@ export const refused = (
 
 /** The connection is lost. */
 export const LOST = Symbol('lost');
+/** The answer does not come. */
+export const NEVER = Symbol('never');
 
 export const harbour: Schemas['Instance'] = {
   name: 'Harbour Yoga',
@@ -75,6 +77,16 @@ function next(answer: unknown): unknown {
   return Array.isArray(answer) ? (answer.length > 1 ? answer.shift() : answer[0]) : answer;
 }
 
+function reply(answer: unknown): Promise<Response> {
+  if (answer === LOST) {
+    return Promise.reject(new TypeError('lost'));
+  }
+  if (answer === NEVER) {
+    return new Promise(() => undefined);
+  }
+  return Promise.resolve(answer instanceof Response ? answer.clone() : Response.json(answer));
+}
+
 /** Shows the screen at an address, before a server that says what the test wants. */
 export function open(
   address: string,
@@ -98,10 +110,7 @@ export function open(
       sent.push({ path: at, input, key: new Headers(request.headers).get('Idempotency-Key') });
     }
     const answer = next(all[at] ?? all[at.split('?')[0] ?? ''] ?? refused('not_found'));
-    if (answer === LOST) {
-      return Promise.reject(new TypeError('lost'));
-    }
-    return Promise.resolve(answer instanceof Response ? answer.clone() : Response.json(answer));
+    return reply(answer);
   };
   const history = createMemoryHistory({ initialEntries: [address] });
   render(

@@ -76,10 +76,12 @@ export function ActButton<Path extends ActPath>({
 /** A button that opens a form over the page. */
 export function OpenForm({
   label,
+  said,
   title = label,
   children,
 }: {
   label: string;
+  said?: string;
   title?: string;
   /** Gets how to close it, and a button that does. */
   children: (close: () => void, cancel: ReactNode) => ReactNode;
@@ -98,6 +100,7 @@ export function OpenForm({
     <>
       <Button
         quiet
+        said={said}
         onPress={() => {
           setIsOpen(true);
         }}

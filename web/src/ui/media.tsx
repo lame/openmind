@@ -50,7 +50,7 @@ export function PickThumb({
       type="button"
       className={style['pick']}
       aria-pressed={place !== undefined}
-      aria-label={medium.title}
+      aria-label={place === undefined ? medium.title : `${medium.title}, ${String(place)}`}
       onClick={onPress}
     >
       <Thumb medium={medium} />

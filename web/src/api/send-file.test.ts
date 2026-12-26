@@ -5,7 +5,7 @@ import { sendFile } from './send-file.ts';
 
 const problem = (code: string) => Response.json({ code, reference: 'ref_1' }, { status: 409 });
 
-/** Answers the parts with these, one after another, then well. */
+/** Answers the parts and the end with these, one after another, then well. */
 function server(parts: (Response | 'lost')[]) {
   const got: string[] = [];
   const send = async (path: RequestInfo | URL, request?: RequestInit): Promise<Response> => {
@@ -13,7 +13,7 @@ function server(parts: (Response | 'lost')[]) {
     if (at.endsWith('/start')) {
       return Response.json({ upload_id: 'fil_1', part_bytes: 4, parts: 3 });
     }
-    if (at.includes('/part')) {
+    if (at.includes('/part') || at.includes('/finish')) {
       const next = parts.shift();
       if (next === 'lost') {
         throw new TypeError('lost');
@@ -30,9 +30,12 @@ function server(parts: (Response | 'lost')[]) {
   return { api, got };
 }
 
-const file = new Blob(['0123456789'], { type: 'video/mp4' });
+const clip = () => new Blob(['0123456789'], { type: 'video/mp4' });
 
-async function sendTo(api: Api): Promise<{ outcome: Outcome<unknown>; seen: number[] }> {
+async function sendTo(
+  api: Api,
+  file = clip(),
+): Promise<{ outcome: Outcome<unknown>; seen: number[] }> {
   const seen: number[] = [];
   const way = { onProgress: (sent: number) => seen.push(sent), pause: () => Promise.resolve() };
   return { outcome: await sendFile(api, { title: 'Clip', file }, way), seen };
@@ -57,4 +60,13 @@ it('stops when a part is refused, or the connection stays away', async () => {
   const away = server(['lost', 'lost', 'lost', 'lost', 'lost']);
   expect((await sendTo(away.api)).outcome).toEqual({ type: 'offline' });
   expect([...no.got, ...away.got]).toEqual([]);
+});
+
+it('goes on where it stopped when the same video is sent again', async () => {
+  const lost = Array<'lost'>(5).fill('lost');
+  const file = clip();
+  const { api, got } = server([Response.json({}), ...lost]);
+  expect((await sendTo(api, file)).outcome).toEqual({ type: 'offline' });
+  expect((await sendTo(api, file)).outcome).toMatchObject({ type: 'ok' });
+  expect(got.map((step) => step.split(' ').at(-1))).toEqual(['4567', '89', '']);
 });

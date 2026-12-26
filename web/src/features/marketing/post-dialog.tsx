@@ -38,24 +38,41 @@ interface About {
 /** One post, and what can be done with it. */
 export function PostDialog({ onClose, ...about }: About & { onClose: () => void }) {
   const texts = useMessages().marketingPage;
-  const [deed, setDeed] = useState<Deed>();
-  const { channel } = about;
+  // The post as it was when they began: what they approve or change is what they saw.
+  const [doing, setDoing] = useState<{ deed: Deed; post: Post }>();
+  const { channel, post } = about;
   const goBack = () => {
-    setDeed(undefined);
+    setDoing(undefined);
   };
   const back = (
     <Button quiet onPress={goBack}>
       {texts.goBack}
     </Button>
   );
-  const DeedForm = deed && FORMS[deed];
+  const DeedForm = doing && FORMS[doing.deed];
   return (
-    <Dialog title={channel === undefined ? texts.gone : channelName(channel)} onClose={onClose}>
+    <Dialog
+      // Each step is a new one, so that the keyboard starts in it.
+      key={doing?.deed ?? 'post'}
+      title={channel === undefined ? texts.gone : channelName(channel)}
+      onClose={onClose}
+    >
       {DeedForm === undefined ? (
-        <Overview {...about} onDo={setDeed} onClose={onClose} />
+        <Overview
+          {...about}
+          onDo={(deed) => {
+            setDoing({ deed, post });
+          }}
+          onClose={onClose}
+        />
       ) : (
         // After a change it is shown again, as it may still need something.
-        <DeedForm {...about} back={back} onDone={deed === 'change' ? goBack : onClose} />
+        <DeedForm
+          {...about}
+          post={doing?.post ?? post}
+          back={back}
+          onDone={doing?.deed === 'change' ? goBack : onClose}
+        />
       )}
     </Dialog>
   );
@@ -72,6 +89,7 @@ function Overview({
   const problems = useProblems(post);
   return (
     <>
+      {channel === undefined && <Note>{texts.goneMeans}</Note>}
       <Facts {...about} />
       <Content post={post} />
       {problems.length > 0 && (
@@ -124,10 +142,10 @@ function Facts({ post, zone }: About) {
 /** What it says and shows, ready to be posted by hand. */
 function Content({ post }: { post: Post }) {
   const texts = useMessages().marketingPage;
-  const media = useMedia();
+  const media = useMedia() ?? [];
   const { title, text, first_comment, media: ids } = post.body;
   const shown = ids.flatMap((id) => media.filter(({ media_id }) => media_id === id));
-  const isDue = post.state === 'reminded' || post.state === 'scheduled';
+  const isDue = ['scheduled', 'reminded', 'failed'].includes(post.state);
   return (
     <>
       {title && (
@@ -138,7 +156,7 @@ function Content({ post }: { post: Post }) {
       {text && <Words>{text}</Words>}
       <Thumbs>
         {shown.map((medium) => (
-          <Thumb key={medium.media_id} medium={medium} />
+          <Thumb key={medium.media_id} medium={medium} large />
         ))}
       </Thumbs>
       {first_comment && (
@@ -223,6 +241,10 @@ function useUsual({ post, zone }: About): OnClock {
   return onClock(zone, post.publish_at ?? tomorrow);
 }
 
+/** The next free time is there only where the channel has posting times. */
+const nextFree = (channel: Channel | undefined): WhenChoice[] =>
+  (channel?.posting_times.length ?? 0) > 0 ? ['next_free_time'] : [];
+
 function AskForIt({ back, onDone, ...about }: Doing) {
   const texts = useMessages().marketingPage;
   const usual = useUsual(about);
@@ -235,7 +257,7 @@ function AskForIt({ back, onDone, ...about }: Doing) {
       onDone={onDone}
       more={back}
     >
-      <WhenFields choices={['next_free_time', 'at', 'open']} usual={usual} />
+      <WhenFields choices={[...nextFree(about.channel), 'at', 'open']} usual={usual} />
     </ActForm>
   );
 }
@@ -245,8 +267,13 @@ function ApproveIt({ back, onDone, ...about }: Doing) {
   const usual = useUsual(about);
   const { post, zone } = about;
   const inWords = useMoment(zone);
-  const choices: readonly [WhenChoice, ...WhenChoice[]] =
-    post.publish_at == null ? ['next_free_time', 'at'] : ['asked', 'next_free_time', 'at'];
+  const { now } = usePlatform();
+  const isAhead = post.publish_at != null && new Date(post.publish_at) > now();
+  const choices: readonly WhenChoice[] = [
+    ...(isAhead ? (['asked'] as const) : []),
+    ...nextFree(about.channel),
+    'at',
+  ];
   return (
     <ActForm
       path="/api/v1/marketing/posts/approve"
@@ -276,7 +303,7 @@ function MoveIt({ back, onDone, ...about }: Doing) {
       onDone={onDone}
       more={back}
     >
-      <WhenFields choices={['at', 'next_free_time']} usual={usual} />
+      <WhenFields choices={['at', ...nextFree(about.channel)]} usual={usual} />
     </ActForm>
   );
 }

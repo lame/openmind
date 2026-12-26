@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
-import { useRead } from '../../api/hooks.ts';
+import { type Reading, useAllPosts, useRead } from '../../api/hooks.ts';
 import { dayIn, dayText, onClock, timeText, weekOf } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { OpenForm } from '../../parts/act.tsx';
@@ -20,59 +20,69 @@ interface WeekFacts {
   readonly onGo: (day: string | undefined) => void;
 }
 
+const useCalendar = (days: readonly string[]) =>
+  useRead('/api/v1/marketing/calendar', { first_day: days[0] ?? '', last_day: days[6] ?? '' });
+
+const known = <T,>({ outcome }: Reading<T>): T | undefined =>
+  outcome?.type === 'ok' ? outcome.value : undefined;
+
 /** The posts of a week, and those that wait for someone. */
 export function PostsTab({ day, onGo }: { day: string | undefined; onGo: WeekFacts['onGo'] }) {
   const { now, timeZone } = usePlatform();
-  const days = weekOf(day ?? dayIn(timeZone, now()));
-  const week = { first_day: days[0] ?? '', last_day: days[6] ?? '' };
-  const reading = useRead('/api/v1/marketing/calendar', week);
+  // The week of today says which clock the company has, also while another week is read.
+  const zone = known(useCalendar(weekOf(dayIn(timeZone, now()))))?.time_zone;
+  const days = weekOf(day ?? dayIn(zone ?? timeZone, now()));
+  const reading = useCalendar(days);
   // The buttons stay where they are while another week is read.
-  const { outcome } = reading;
-  const known = outcome?.type === 'ok' ? outcome.value : undefined;
+  const calendar = known(reading);
   return (
     <Posts
       days={days}
       onGo={onGo}
-      calendar={known ?? { time_zone: timeZone, plans: [], posts: [] }}
-      pending={known === undefined ? <Shown reading={reading}>{() => null}</Shown> : null}
+      zone={calendar?.time_zone ?? zone}
+      calendar={calendar ?? { plans: [], posts: [] }}
+      pending={calendar === undefined ? <Shown reading={reading}>{() => null}</Shown> : null}
     />
   );
 }
 
 /** What waits for someone, in the order of how soon it needs them. */
-const WAITING = ['reminded', 'waiting_approval', 'draft'] as const;
+const WAITING = ['failed', 'reminded', 'waiting_approval', 'draft'] as const;
 
 function useWaiting() {
   const read = {
-    reminded: useRead('/api/v1/marketing/posts', { state: 'reminded' }),
-    waiting_approval: useRead('/api/v1/marketing/posts', { state: 'waiting_approval' }),
-    draft: useRead('/api/v1/marketing/posts', { state: 'draft' }),
+    failed: useAllPosts('failed'),
+    reminded: useAllPosts('reminded'),
+    waiting_approval: useAllPosts('waiting_approval'),
+    draft: useAllPosts('draft'),
   };
-  return WAITING.map((state) => {
-    const { outcome } = read[state];
-    return { state, posts: outcome?.type === 'ok' ? outcome.value.items : [] };
-  });
+  return WAITING.map((state) => ({ state, reading: read[state] }));
 }
 
 function Posts({
   days,
   onGo,
+  zone,
   calendar,
   pending,
-}: WeekFacts & { calendar: Calendar; pending: React.ReactNode }) {
+}: WeekFacts & {
+  /** The clock of the company, once it is known. No time is shown or asked for before. */
+  zone: string | undefined;
+  calendar: Pick<Calendar, 'plans' | 'posts'>;
+  pending: React.ReactNode;
+}) {
   const { marketingPage: texts, schedulePage: schedule } = useMessages();
   const language = useLanguage();
   const { timeZone } = usePlatform();
   const [opened, setOpened] = useState<string>();
   const channels = useChannels();
   const waiting = useWaiting();
-  const toCard = useCard(calendar.time_zone);
-  const zone = calendar.time_zone;
-  const all = [...calendar.posts, ...waiting.flatMap(({ posts }) => posts)];
+  const toCard = useCard(zone);
+  const all = [...calendar.posts, ...waiting.flatMap(({ reading }) => known(reading) ?? [])];
   const post = all.find(({ post_id }) => post_id === opened);
   return (
     <>
-      {zone !== timeZone && <Note>{schedule.clock(zone)}</Note>}
+      {zone !== undefined && zone !== timeZone && <Note>{schedule.clock(zone)}</Note>}
       <Week
         wide
         title={schedule.weekOf(dayText(days[0] ?? '', language))}
@@ -89,20 +99,21 @@ function Posts({
       {calendar.plans.map(({ plan_id, name }) => (
         <Note key={plan_id}>{texts.plan(name)}</Note>
       ))}
-      {waiting.map(({ state, posts }) => (
-        <Waiting
-          key={state}
-          title={texts.states[state]}
-          posts={posts}
-          zone={zone}
-          onOpen={setOpened}
-        />
-      ))}
-      {post !== undefined && (
+      {zone !== undefined &&
+        waiting.map(({ state, reading }) => (
+          <Waiting
+            key={state}
+            title={texts.states[state]}
+            reading={reading}
+            zone={zone}
+            onOpen={setOpened}
+          />
+        ))}
+      {post !== undefined && channels !== undefined && zone !== undefined && (
         <PostDialog
           key={post.post_id}
           post={post}
-          channel={channels?.find(({ channel_id }) => channel_id === post.channel_id)}
+          channel={channels.find(({ channel_id }) => channel_id === post.channel_id)}
           zone={zone}
           onClose={() => {
             setOpened(undefined);
@@ -140,21 +151,24 @@ function useWords(): (post: Post) => string {
 
 function useNames(): (post: Post) => string {
   const texts = useMessages().marketingPage;
-  const channels = useChannels() ?? [];
+  const channels = useChannels();
   return ({ channel_id }) => {
+    if (channels === undefined) {
+      return '';
+    }
     const channel = channels.find((one) => one.channel_id === channel_id);
     return channel === undefined ? texts.gone : channelName(channel);
   };
 }
 
 /** None for a post without a time. */
-function useCard(zone: string): (post: Post, onOpen: (id: string) => void) => Card[] {
+function useCard(zone: string | undefined): (post: Post, onOpen: (id: string) => void) => Card[] {
   const texts = useMessages().marketingPage;
   const language = useLanguage();
   const nameOf = useNames();
   const wordsOf = useWords();
   return (post, onOpen) => {
-    if (post.publish_at == null) {
+    if (post.publish_at == null || zone === undefined) {
       return [];
     }
     const { day, time } = onClock(zone, post.publish_at);
@@ -174,12 +188,12 @@ function useCard(zone: string): (post: Post, onOpen: (id: string) => void) => Ca
 
 function Waiting({
   title,
-  posts,
+  reading,
   zone,
   onOpen,
 }: {
   title: string;
-  posts: readonly Post[];
+  reading: Reading<readonly Post[]>;
   zone: string;
   onOpen: (id: string) => void;
 }) {
@@ -187,6 +201,18 @@ function Waiting({
   const nameOf = useNames();
   const wordsOf = useWords();
   const inWords = useMoment(zone);
+  const { outcome } = reading;
+  if (outcome === undefined) {
+    return null;
+  }
+  if (outcome.type !== 'ok') {
+    return (
+      <Section title={title}>
+        <Shown reading={reading}>{() => null}</Shown>
+      </Section>
+    );
+  }
+  const posts = outcome.value;
   if (posts.length === 0) {
     return null;
   }

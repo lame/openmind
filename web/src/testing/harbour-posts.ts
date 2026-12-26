@@ -4,7 +4,7 @@ import { ana } from './screen.tsx';
 
 /** A made-up marketing hub with one page at Instagram. The week is of 4 January 2027. */
 
-const instagram: Schemas['ChannelInfo'] = {
+export const instagram: Schemas['ChannelInfo'] = {
   channel_id: 'cha_1',
   network: 'instagram',
   name: 'harbouryoga',
@@ -81,7 +81,7 @@ export const hub = (
   '/api/v1/marketing/media': { items: [mats, film] },
   '/api/v1/marketing/calendar': { time_zone: 'America/New_York', plans: [], posts: week },
   ...Object.fromEntries(
-    (['reminded', 'waiting_approval', 'draft'] as const).map((state) => [
+    (['failed', 'reminded', 'waiting_approval', 'draft'] as const).map((state) => [
       `${posts}?state=${state}`,
       { items: waits.filter((post) => post.state === state) },
     ]),

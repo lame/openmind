@@ -2,12 +2,12 @@ import { type ReactNode, useState } from 'react';
 import type { Failure, Schemas } from '../../api/client.ts';
 import { useRead, useSendFile } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
-import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
+import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { Failed, LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { FileInput, FormBody } from '../../ui/field.tsx';
 import { Thumb } from '../../ui/media.tsx';
-import { Alert, Button, Item, List, Note, Row, Section } from '../../ui/page.tsx';
+import { Alert, Button, Dialog, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 import type { Media } from './facts.ts';
 
 const KINDS = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime';
@@ -19,11 +19,24 @@ const PEOPLE = [
 
 export function MediaTab() {
   const texts = useMessages().marketingPage;
+  const [isAdding, setIsAdding] = useState(false);
   return (
     <Section title={texts.media}>
-      <OpenForm label={texts.add}>
-        {(close, cancel) => <AddFile close={close} cancel={cancel} />}
-      </OpenForm>
+      <Button
+        quiet
+        onPress={() => {
+          setIsAdding(true);
+        }}
+      >
+        {texts.add}
+      </Button>
+      {isAdding && (
+        <AddFile
+          close={() => {
+            setIsAdding(false);
+          }}
+        />
+      )}
       <Shown reading={useRead('/api/v1/marketing/media')}>
         {({ items }) => (
           <>
@@ -45,53 +58,69 @@ const isRefused = (failure: Failure | undefined): boolean =>
   failure?.type === 'problem' &&
   (failure.problem.fields ?? []).some(({ field }) => ['picture', 'clip', 'bytes'].includes(field));
 
+/** The server has the same limits. */
+const mostBytes = ({ type }: File): number => (type.startsWith('video/') ? 500 : 10) * 1024 * 1024;
+
 const withoutEnding = (name: string): string => name.replace(/\.[^.]*$/, '').slice(0, 80);
 
-function AddFile({ close, cancel }: { close: () => void; cancel: ReactNode }) {
-  const texts = useMessages().marketingPage;
+function AddFile({ close }: { close: () => void }) {
+  const messages = useMessages();
+  const texts = messages.marketingPage;
   const { send, sent, busy, failure } = useSendFile();
-  const [isMissing, setIsMissing] = useState(false);
+  const [wrong, setWrong] = useState<string>();
   const start = async (file: File | undefined) => {
-    if (file === undefined) {
-      setIsMissing(true);
+    const isTooLarge = file !== undefined && file.size > mostBytes(file);
+    setWrong(isTooLarge ? messages.problems.too_large : file ? undefined : texts.noFile);
+    if (file === undefined || isTooLarge) {
       return;
     }
-    setIsMissing(false);
     if (await send({ title: withoutEnding(file.name) || texts.file, file })) {
       close();
     }
   };
+  // It stays open while something is on its way, or nobody would hear how it went.
+  const leave = () => {
+    if (!busy) {
+      close();
+    }
+  };
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void start(event.currentTarget.querySelector('input')?.files?.[0]);
-      }}
-    >
-      <FormBody>
-        <FileInput
-          name="file"
-          label={texts.file}
-          hint={texts.fileHint}
-          accept={KINDS}
-          wrong={isMissing ? texts.noFile : undefined}
-        />
-      </FormBody>
-      {sent !== null && <p role="status">{texts.sent(Math.round(sent * 100))}</p>}
-      {isRefused(failure) ? <Alert>{texts.notTaken}</Alert> : <Failed failure={failure} />}
-      <Row>
-        <Button busy={busy}>{texts.send}</Button>
-        {!busy && cancel}
-      </Row>
-    </form>
+    <Dialog title={texts.add} onClose={leave}>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void start(event.currentTarget.querySelector('input')?.files?.[0]);
+        }}
+      >
+        <FormBody>
+          <FileInput
+            name="file"
+            label={texts.file}
+            hint={texts.fileHint}
+            accept={KINDS}
+            wrong={wrong}
+          />
+        </FormBody>
+        {sent !== null && <p role="status">{texts.sent(Math.round(sent * 100))}</p>}
+        {isRefused(failure) ? <Alert>{texts.notTaken}</Alert> : <Failed failure={failure} />}
+        <Row>
+          <Button busy={busy}>{texts.send}</Button>
+          {!busy && (
+            <Button quiet onPress={close}>
+              {messages.cancel}
+            </Button>
+          )}
+        </Row>
+      </form>
+    </Dialog>
   );
 }
 
 function OneMedium({ medium }: { medium: Media }) {
   const messages = useMessages();
   const texts = messages.marketingPage;
-  const { media_id, title, alt_text, people, credit, seconds, version } = medium;
+  const { media_id, title, alt_text, people, credit, seconds } = medium;
   const facts = [
     `${texts.people}: ${texts.peoples[people]}`,
     ...(alt_text === '' ? [texts.notDescribed] : []),
@@ -102,37 +131,22 @@ function OneMedium({ medium }: { medium: Media }) {
     <Item
       actions={
         <>
-          <OpenForm label={texts.describe} title={title}>
+          <OpenForm label={texts.describe} said={`${texts.describe}: ${title}`} title={title}>
+            {(close, cancel) => <Describe medium={medium} close={close} cancel={cancel} />}
+          </OpenForm>
+          <OpenForm label={messages.remove} said={`${messages.remove}: ${title}`} title={title}>
             {(close, cancel) => (
               <ActForm
-                path="/api/v1/marketing/media/change"
-                read={(typed) => ({
-                  media_id,
-                  version,
-                  title: typed.text('title'),
-                  alt_text: typed.text('alt_text'),
-                  people: PEOPLE.find((one) => one === typed.text('people')) ?? 'not_asked_yet',
-                  credit: typed.text('credit'),
-                })}
+                path="/api/v1/marketing/media/remove"
+                submit={messages.remove}
+                read={() => ({ media_id })}
                 onDone={close}
                 more={cancel}
               >
-                <Thumb medium={medium} large />
-                <TextField name="title" label={texts.name} value={title} />
-                <LongTextField name="alt_text" label={texts.altText} value={alt_text} />
-                <SelectField
-                  name="people"
-                  label={texts.people}
-                  value={people}
-                  choices={PEOPLE.map((one) => [one, texts.peoples[one]])}
-                />
-                <TextField name="credit" label={texts.credit} value={credit} />
+                <p>{texts.reallyRemove}</p>
               </ActForm>
             )}
           </OpenForm>
-          <ActButton path="/api/v1/marketing/media/remove" input={{ media_id }}>
-            {messages.remove}
-          </ActButton>
         </>
       }
     >
@@ -140,5 +154,46 @@ function OneMedium({ medium }: { medium: Media }) {
       <strong>{title}</strong>
       <Note>{facts.join(' · ')}</Note>
     </Item>
+  );
+}
+
+function Describe({
+  medium: given,
+  close,
+  cancel,
+}: {
+  medium: Media;
+  close: () => void;
+  cancel: ReactNode;
+}) {
+  const texts = useMessages().marketingPage;
+  // What a colleague saves meanwhile must not pass for something this person saw.
+  const [medium] = useState(given);
+  const { media_id, title, alt_text, people, credit, version } = medium;
+  return (
+    <ActForm
+      path="/api/v1/marketing/media/change"
+      read={(typed) => ({
+        media_id,
+        version,
+        title: typed.text('title'),
+        alt_text: typed.text('alt_text'),
+        people: PEOPLE.find((one) => one === typed.text('people')) ?? 'not_asked_yet',
+        credit: typed.text('credit'),
+      })}
+      onDone={close}
+      more={cancel}
+    >
+      <Thumb medium={medium} large />
+      <TextField name="title" label={texts.name} value={title} />
+      <LongTextField name="alt_text" label={texts.altText} value={alt_text} />
+      <SelectField
+        name="people"
+        label={texts.people}
+        value={people}
+        choices={PEOPLE.map((one) => [one, texts.peoples[one]])}
+      />
+      <TextField name="credit" label={texts.credit} value={credit} />
+    </ActForm>
   );
 }

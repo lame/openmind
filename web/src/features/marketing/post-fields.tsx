@@ -3,9 +3,9 @@ import type { Schemas } from '../../api/client.ts';
 import { momentOn, type OnClock } from '../../domain/days.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
-import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
+import { LongTextField, SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
 import { PickThumb, Thumbs } from '../../ui/media.tsx';
-import { Note } from '../../ui/page.tsx';
+import { Alert, Note } from '../../ui/page.tsx';
 import { useMedia } from './facts.ts';
 
 type Body = Schemas['PostBody'];
@@ -51,11 +51,11 @@ export function PostFields({
         hint={texts.postTitleHint}
         value={body.title}
       />
-      <TextField
+      <LongTextField
         name="body.first_comment"
         label={texts.firstComment}
         hint={texts.firstCommentHint}
-        value={body.first_comment}
+        value={body.first_comment ?? ''}
       />
     </>
   );
@@ -64,12 +64,14 @@ export function PostFields({
 function MediaPicker({ chosen }: { chosen: readonly string[] }) {
   const texts = useMessages().marketingPage;
   const media = useMedia();
+  const wrong = useWrongIn('body.media');
   const [picked, setPicked] = useState(chosen);
   return (
     <div role="group" aria-label={texts.pictures}>
-      <Note>{media.length === 0 ? texts.noPictures : texts.pictures}</Note>
+      <Note>{media?.length === 0 ? texts.noPictures : texts.pictures}</Note>
+      {wrong !== undefined && <Alert>{wrong}</Alert>}
       <Thumbs>
-        {media.map((medium) => {
+        {media?.map((medium) => {
           const id = medium.media_id;
           const place = picked.indexOf(id) + 1;
           return (
@@ -94,6 +96,8 @@ function MediaPicker({ chosen }: { chosen: readonly string[] }) {
 /** `asked`: as it was asked for. `open`: whoever approves it decides. */
 export type WhenChoice = 'asked' | 'next_free_time' | 'at' | 'open';
 
+const LONG_AGO = '2000-01-01T00:00:00Z';
+
 /** `null` leaves the time as it was asked for, or to someone else. */
 export function readWhen(typed: Typed, zone: string, usual: OnClock): When | null {
   const choice = typed.text('when');
@@ -105,7 +109,8 @@ export function readWhen(typed: Typed, zone: string, usual: OnClock): When | nul
   }
   const day = typed.text('day') || usual.day;
   const time = typed.text('time') || usual.time;
-  return { type: 'at', at: momentOn(zone, { day, time }) };
+  // A year typed wrong is sent as a time that is over, so the server marks the field.
+  return { type: 'at', at: /^2\d{3}-/.test(day) ? momentOn(zone, { day, time }) : LONG_AGO };
 }
 
 export function WhenFields({
@@ -113,11 +118,11 @@ export function WhenFields({
   usual,
 }: {
   /** The first one is picked. */
-  choices: readonly [WhenChoice, ...WhenChoice[]];
+  choices: readonly WhenChoice[];
   usual: OnClock;
 }) {
   const texts = useMessages().marketingPage;
-  const [choice, setChoice] = useState<string>(choices[0]);
+  const [choice, setChoice] = useState<string>(choices[0] ?? 'at');
   return (
     <>
       <SelectField
@@ -129,7 +134,13 @@ export function WhenFields({
       />
       {choice === 'at' && (
         <>
-          <TextField name="day" type="date" label={texts.day} value={usual.day} />
+          <TextField
+            name="day"
+            type="date"
+            label={texts.day}
+            hint={texts.dayHint}
+            value={usual.day}
+          />
           <TextField name="time" type="time" label={texts.time} value={usual.time} />
         </>
       )}

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { film, hub, mats } from '../../testing/harbour-posts.ts';
-import { alertText, open, press, refused, type } from '../../testing/screen.tsx';
+import { alertText, NEVER, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -42,20 +42,41 @@ it('says why a video was not taken', async () => {
 
 it('describes a picture, and removes one', async () => {
   const sent = open('/marketing/media', { ...hub([]), [at('change')]: {}, [at('remove')]: {} });
-  const [describe] = await screen.findAllByRole('button', { name: 'Describe it' });
-  fireEvent.click(describe ?? document.body);
+  await press('Describe it: Mats');
   await type('What it shows, for people who cannot see it', 'A dozen mats');
   await type('People in it', 'agreed');
   await press('Save');
   await waitFor(() => {
     expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
   });
-  const [, remove] = await screen.findAllByRole('button', { name: 'Remove' });
-  fireEvent.click(remove ?? document.body);
+  await press('Remove: Stretching');
+  expect(await screen.findByText('It will be deleted for good.')).toBeTruthy();
+  await press('Remove');
   await waitFor(() => {
     expect(sent.map(({ input }) => input)).toMatchObject([
       { media_id: 'med_1', alt_text: 'A dozen mats', people: 'agreed', version: 1 },
       { media_id: film.media_id },
     ]);
   });
+});
+
+it('says at once that a picture is too large', async () => {
+  const sent = open('/marketing/media', hub([]));
+  await press('Add a picture or video');
+  const file = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' });
+  fireEvent.change(await screen.findByLabelText('File'), { target: { files: [file] } });
+  await press('Add it');
+  expect(await screen.findByText('That is too large to send.')).toBeTruthy();
+  expect(sent).toEqual([]);
+});
+
+it('stays open while a file is on its way', async () => {
+  // It never answers.
+  open('/marketing/media', { ...hub([]), [at('file')]: NEVER });
+  await press('Add a picture or video');
+  await pick('mats.jpg', 'image/jpeg');
+  await press('Add it');
+  expect(await screen.findByRole('status')).toBeTruthy();
+  fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+  expect(screen.getByRole('dialog')).toBeTruthy();
 });

@@ -1,15 +1,15 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
-import { useRead } from '../../api/hooks.ts';
+import { useAct, useRead } from '../../api/hooks.ts';
 import { timeText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { NETWORKS } from '../../i18n/texts/marketing.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
-import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
+import { ChoicesField, Failed, SelectField, TextField } from '../../parts/form.tsx';
 import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import type { Choice } from '../../ui/field.tsx';
-import { Item, List, Note, Section } from '../../ui/page.tsx';
+import { Button, Item, List, Note, Section } from '../../ui/page.tsx';
 import { type Channel, channelName } from './facts.ts';
 
 type Time = Schemas['PostingTime'];
@@ -142,7 +142,9 @@ interface FormFacts {
   readonly cancel: ReactNode;
 }
 
-function ChangeChannel({ channel, close, cancel }: FormFacts) {
+function ChangeChannel({ channel: given, close, cancel }: FormFacts) {
+  // What a colleague saves meanwhile must not pass for something this person saw.
+  const [channel] = useState(given);
   return (
     <ActForm
       path="/api/v1/marketing/channels/change"
@@ -168,6 +170,8 @@ function Times({ channel, canEdit }: { channel: Channel; canEdit: boolean }) {
   const texts = messages.marketingPage;
   const language = useLanguage();
   const { channel_id, posting_times: times } = channel;
+  // One for all, as each sends every time that stays.
+  const removing = useAct('/api/v1/marketing/channels/set-posting-times');
   if (times.length === 0) {
     return (
       <Note>
@@ -189,18 +193,20 @@ function Times({ channel, canEdit }: { channel: Channel; canEdit: boolean }) {
             <li key={text}>
               {text}{' '}
               {canEdit && (
-                <ActButton
-                  path="/api/v1/marketing/channels/set-posting-times"
-                  input={{ channel_id, posting_times: others }}
+                <Button
+                  quiet
+                  busy={removing.busy}
                   said={texts.removeTime(text)}
+                  onPress={() => void removing.act({ channel_id, posting_times: others })}
                 >
                   {messages.remove}
-                </ActButton>
+                </Button>
               )}
             </li>
           );
         })}
       </ul>
+      <Failed failure={removing.failure} />
     </>
   );
 }
@@ -214,11 +220,13 @@ function AddTimes({ channel, close, cancel }: FormFacts) {
       path="/api/v1/marketing/channels/set-posting-times"
       read={(typed) => {
         const time = typed.text('time');
-        const days = typed.all('days');
-        const added = DAYS.filter((day) => days.includes(day)).map((weekday) => ({
-          weekday,
-          time,
-        }));
+        const days = typed.all('posting_times');
+        const added = DAYS.filter((day) => days.length === 0 || days.includes(day)).map(
+          (weekday) => ({
+            weekday,
+            time,
+          }),
+        );
         const known = times.filter((one) => !added.some((other) => isSame(one, other)));
         return { channel_id, posting_times: [...known, ...added] };
       }}
@@ -227,8 +235,9 @@ function AddTimes({ channel, close, cancel }: FormFacts) {
     >
       <ChoicesField
         kind="any"
-        name="days"
+        name="posting_times"
         label={texts.days}
+        hint={texts.daysHint}
         chosen={[]}
         choices={DAYS.map((day) => [day, messages.schedulePage.weekdays[day]])}
       />

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { draft, hub, planned } from '../../testing/harbour-posts.ts';
-import { ana, alertText, open, press, refused, type } from '../../testing/screen.tsx';
+import { draft, hub, instagram, planned } from '../../testing/harbour-posts.ts';
+import { ana, alertText, LOST, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -160,8 +160,96 @@ it('leads to the channels while there are none', async () => {
   expect(await screen.findByRole('link', { name: 'Go to the channels' })).toBeTruthy();
 });
 
-it('goes to another week', async () => {
-  open('/marketing', hub([planned]));
+it('asks for another week', async () => {
+  const calendar = '/api/v1/marketing/calendar';
+  const next = `${calendar}?first_day=2027-01-11&last_day=2027-01-17`;
+  const empty = { time_zone: 'America/New_York', plans: [], posts: [] };
+  open('/marketing', { ...hub([planned]), [next]: empty });
+  expect(await screen.findByText('Come to the bay')).toBeTruthy();
   await press('Later week');
   expect(await screen.findByRole('heading', { name: /January 11/ })).toBeTruthy();
+  await waitFor(() => {
+    expect(screen.getAllByText('No posts')).toHaveLength(7);
+  });
+});
+
+const drafts = '/api/v1/marketing/posts?state=draft';
+const change = '/api/v1/marketing/posts/change';
+
+it('keeps what was typed when the connection is lost and a colleague was faster', async () => {
+  const theirs = { ...draft, version: 3, body: { ...draft.body, text: 'Good evening' } };
+  const sent = open('/marketing', {
+    ...hub([]),
+    [drafts]: [{ items: [draft] }, LOST, { items: [theirs] }],
+    '/api/v1/marketing/channels': [{ items: [instagram] }, LOST],
+    [change]: refused('changed_meanwhile'),
+  });
+  await press('Good morning');
+  await press('Change it');
+  await type('Text', 'Mine');
+  await press('Save');
+  expect(await alertText()).toContain('Someone else changed this');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent).toHaveLength(2);
+  });
+  // It is still about what this person saw, so nothing of the colleague is lost.
+  expect(sent.map(({ input }) => input)).toMatchObject([
+    { version: 2, body: { text: 'Mine' } },
+    { version: 2, body: { text: 'Mine' } },
+  ]);
+  await press('Back');
+  expect(await within(await screen.findByRole('dialog')).findByText('Good evening')).toBeTruthy();
+});
+
+it('shows no times before it knows the clock of the company', async () => {
+  const lost = { '/api/v1/marketing/calendar': LOST };
+  open('/marketing', { ...hub([], [waiting]), ...lost }, { timeZone: 'Europe/Paris' });
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.queryByText('Good morning')).toBeNull();
+});
+
+it('shows every page of the drafts', async () => {
+  const second = { ...draft, post_id: 'pos_9', body: { ...draft.body, text: 'An older one' } };
+  open('/marketing', {
+    ...hub([]),
+    [drafts]: { items: [draft], next: 'pos_1' },
+    [`${drafts}&after=pos_1`]: { items: [second], next: null },
+  });
+  expect(await screen.findByRole('button', { name: 'An older one' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Good morning' })).toBeTruthy();
+});
+
+it('offers nothing for a post whose channel was removed', async () => {
+  open('/marketing', { ...hub([], [draft]), '/api/v1/marketing/channels': { items: [] } });
+  await press('Good morning');
+  expect(await screen.findByText(/its channel was removed/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Change it' })).toBeNull();
+});
+
+it('offers the next free time only where there are posting times', async () => {
+  const channel = { ...instagram, posting_times: [] };
+  open('/marketing', { ...hub([], [draft]), '/api/v1/marketing/channels': { items: [channel] } });
+  await press('Good morning');
+  await press('Ask for approval');
+  expect(await screen.findByRole('option', { name: 'At a time I choose' })).toBeTruthy();
+  expect(screen.queryByRole('option', { name: 'At the next free posting time' })).toBeNull();
+});
+
+it('lets the server refuse a year typed wrong', async () => {
+  const answers = { '/api/v1/marketing/posts/move': {} };
+  const sent = open('/marketing', { ...hub([], [waiting]), ...answers });
+  await press('Good morning');
+  await press('Move it');
+  await type('Day', '0027-01-07');
+  await press('Move it');
+  await isClosed();
+  expect(sent.at(-1)?.input).toMatchObject({ when: { at: '2000-01-01T00:00:00Z' } });
+});
+
+it('speaks Spanish', async () => {
+  open('/marketing', hub([], [draft]), { language: 'es' });
+  await press('Good morning');
+  expect(await screen.findByText('Borrador · Una imagen')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Pedir aprobación' })).toBeTruthy();
 });

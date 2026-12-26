@@ -9,7 +9,9 @@ import type {
   ReadAnswer,
   ReadInput,
   ReadPath,
+  Schemas,
 } from './client.ts';
+import { isPassing } from './client.ts';
 import { useApi } from './context.ts';
 import { type FileToSend, sendFile } from './send-file.ts';
 
@@ -24,11 +26,48 @@ export function useRead<Path extends ReadPath>(
   ...input: ReadInput<Path>
 ): Reading<ReadAnswer<Path>> {
   const api = useApi();
+  return useKept([path, ...input], () => api.read(path, ...input));
+}
+
+/**
+ * What was read stays while the server can't be reached. An open form would close otherwise, with
+ * all that was typed.
+ */
+function useKept<T>(key: readonly unknown[], read: () => Promise<Outcome<T>>): Reading<T> {
+  const queries = useQueryClient();
   const { data, refetch } = useQuery({
-    queryKey: [path, ...input],
-    queryFn: () => api.read(path, ...input),
+    queryKey: key,
+    queryFn: async () => {
+      const outcome = await read();
+      const before = queries.getQueryData<Outcome<T>>(key);
+      return isPassing(outcome) && before?.type === 'ok' ? before : outcome;
+    },
   });
   return { outcome: data, again: () => void refetch() };
+}
+
+type Post = Schemas['PostInfo'];
+
+/** All posts in a state, however many pages they fill. */
+export function useAllPosts(state: Post['state']): Reading<readonly Post[]> {
+  const api = useApi();
+  const path = '/api/v1/marketing/posts';
+  return useKept([path, state, 'all'], async () => {
+    const all: Post[] = [];
+    let after: string | null = null;
+    do {
+      const page: Outcome<ReadAnswer<typeof path>> = await api.read(path, {
+        state,
+        ...(after === null ? {} : { after }),
+      });
+      if (page.type !== 'ok') {
+        return page;
+      }
+      all.push(...page.value.items);
+      after = page.value.next ?? null;
+    } while (after !== null);
+    return { type: 'ok', value: all };
+  });
 }
 
 export type Confirming = 'fresh' | 'strong';
@@ -72,6 +111,11 @@ export function useSendFile() {
   return { send, sent: state.sent, busy: state.sent !== null, failure: state.failure };
 }
 
+/** What is on the screen is older than what the server has. */
+const isBehind = (failure: Failure): boolean =>
+  failure.type === 'problem' &&
+  ['changed_meanwhile', 'wrong_moment', 'not_found'].includes(failure.problem.code);
+
 export interface Acting<Path extends ActPath> {
   readonly act: (input: ActInput<Path>) => Promise<Outcome<ActAnswer<Path>>>;
   readonly busy: boolean;
@@ -103,6 +147,9 @@ export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
       setState({ busy: false });
     } else {
       setState({ busy: false, failure: outcome });
+      if (isBehind(outcome)) {
+        void queries.invalidateQueries();
+      }
     }
     return outcome;
   }

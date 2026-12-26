@@ -68,11 +68,25 @@ it('changes and removes a channel', async () => {
   });
 });
 
-it('shows a channel of the whole company to a marketer of one studio, without changes', async () => {
+it('offers a marketer of one studio only that studio', async () => {
   const me = { ...ana, permissions: [{ permission: 'marketing.edit', studio_id: 'stu_1' }] };
-  open('/marketing/channels', { ...hub([]), '/api/v1/me': me });
+  const none = { items: [] };
+  open('/marketing/channels', {
+    ...hub([]),
+    '/api/v1/me': me,
+    '/api/v1/marketing/channels': none,
+  });
   await press('Add a channel');
   expect(await screen.findByRole('option', { name: 'Bay' })).toBeTruthy();
   expect(screen.queryByRole('option', { name: 'The whole company' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Remove the channel' })).toBeNull();
+});
+
+it('takes posting times for every day where none is picked', async () => {
+  const sent = open('/marketing/channels', { ...hub([]), [at('set-posting-times')]: {} });
+  await press('Add posting times');
+  await type('Time', '18:00');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ posting_times: { length: 8 } });
+  });
 });

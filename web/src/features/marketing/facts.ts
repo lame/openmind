@@ -18,9 +18,10 @@ export function useChannels(): readonly Channel[] | undefined {
   return outcome?.type === 'ok' ? outcome.value.items : undefined;
 }
 
-export function useMedia(): readonly Media[] {
+/** Missing until it is known. */
+export function useMedia(): readonly Media[] | undefined {
   const { outcome } = useRead('/api/v1/marketing/media');
-  return outcome?.type === 'ok' ? outcome.value.items : [];
+  return outcome?.type === 'ok' ? outcome.value.items : undefined;
 }
 
 /** What a post needs before it can be planned, in words. */
@@ -57,11 +58,15 @@ export function deedsFor(
   post: Post,
   channel: Channel | undefined,
 ): readonly Deed[] {
+  // Nothing can be done for a channel that was removed.
+  if (channel === undefined) {
+    return [];
+  }
   const isReady = post.problems.length === 0;
   return DEEDS.filter(
     ([deed, permission, states]) =>
       states.includes(post.state) &&
       (isReady || !NEEDS_READY.includes(deed)) &&
-      canFor(me, permission, channel?.studio_id),
+      canFor(me, permission, channel.studio_id),
   ).map(([deed]) => deed);
 }

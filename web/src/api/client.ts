@@ -105,3 +105,9 @@ function withInput(path: string, input: object | undefined): string {
 function isProblem(body: unknown): body is Problem {
   return typeof body === 'object' && body !== null && 'code' in body && 'reference' in body;
 }
+
+/** Whether the same may work in a moment. */
+export const isPassing = (outcome: Outcome<unknown>): boolean =>
+  outcome.type === 'offline' ||
+  (outcome.type === 'problem' &&
+    ['service_unavailable', 'unavailable', 'too_many_requests'].includes(outcome.problem.code));
