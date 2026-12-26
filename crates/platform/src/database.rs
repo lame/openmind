@@ -2,7 +2,7 @@
 //! as on rusqlite.
 
 use openmind_ports::database::{
-    ConstraintName, Database, DbFault, Row, Sql, SqlValue, Table, check_values,
+    ConstraintName, Database, DbFault, Page, Row, Sql, SqlValue, Table, check_values,
 };
 use worker::{SqlCursor, SqlStorage, SqlStorageValue, State, Storage};
 
@@ -127,18 +127,25 @@ impl Sql for Statements {
         self.start(sql, &[]).map(drop)
     }
 
-    fn each_row(
+    fn page(
         &self,
         table: &Table,
-        each: &mut dyn FnMut(&str) -> Result<(), DbFault>,
-    ) -> Result<(), DbFault> {
-        for row in self.start(&table.read_all(), &[])?.raw() {
-            match row.map_err(|error| fault(&error))?.as_slice() {
-                [SqlStorageValue::String(row)] => each(row)?,
-                _ => return Err(DbFault::Corrupt { column: "row" }),
+        after: Option<&str>,
+        at_most: u16,
+    ) -> Result<Option<Page>, DbFault> {
+        let values = [after.into(), i64::from(at_most).into()];
+        let page = self
+            .start(&table.page(after.is_none()), &values)?
+            .raw()
+            .next();
+        match page.transpose().map_err(|error| fault(&error))?.as_deref() {
+            Some([SqlStorageValue::String(rows), SqlStorageValue::String(last)]) => {
+                let (rows, last) = (rows.clone(), last.clone());
+                Ok(Some(Page { rows, last }))
             }
+            Some([SqlStorageValue::Null, _]) => Ok(None),
+            _ => Err(DbFault::Corrupt { column: "rows" }),
         }
-        Ok(())
     }
 
     fn fill(&self, table: &Table, rows: &str) -> Result<(), DbFault> {

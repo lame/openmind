@@ -35,6 +35,7 @@ pub fn cases<D: Database>() -> Vec<(&'static str, Case<D>)> {
         ("a list goes in as one JSON array", takes_a_list),
         ("a failed script leaves nothing", failed_script),
         ("whole tables come out and go in again", whole_tables),
+        ("rows that are long together come one by one", long_rows),
     ]
 }
 
@@ -44,6 +45,29 @@ CREATE TABLE children (parent TEXT NOT NULL REFERENCES parents) STRICT;
 CREATE INDEX parents_by_amount ON parents (amount);
 CREATE TABLE numbers (n INTEGER) STRICT;
 ";
+
+fn long_rows<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let pages = settle(db.look(|tx| {
+        let long = "x".repeat(900_000);
+        for start in ["a", "b", "c"] {
+            let name = format!("{start}{long}");
+            tx.run("INSERT INTO parents VALUES (?, 1)", &[name.as_str().into()])?;
+        }
+        let tables = tx.tables()?;
+        let parents = tables.iter().find(|table| table.name() == "parents");
+        let parents = parents.ok_or(DbFault::Unavailable)?;
+        let first = tx.page(parents, None, 1)?.ok_or(DbFault::Unavailable)?;
+        Ok::<_, DbFault>((
+            // Where the limit lies differs. But too long a page fails, and is never cut short.
+            tx.page(parents, None, 3)
+                .map_or(3, |page| page.map_or(0, |page| page.rows.lines().count())),
+            tx.page(parents, Some(&first.last), 1)?
+                .map(|page| page.rows.starts_with("[\"b")),
+        ))
+    }))?;
+    expect("pages", &pages, &(3, Some(true)))
+}
 
 /// Odd names and texts, a row before its parent, and an index that holds every column.
 fn whole_tables<D: Database>(db: &D) -> Outcome {
@@ -57,10 +81,13 @@ fn whole_tables<D: Database>(db: &D) -> Outcome {
     let copy = |tx: &D::Tx| {
         let mut rows = Vec::new();
         for table in tx.tables()? {
-            tx.each_row(&table, &mut |row| {
-                rows.push((table.name().to_owned(), row.to_owned()));
-                Ok(())
-            })?;
+            let mut after = None;
+            // Two at once, so that a table takes more than one page.
+            while let Some(page) = tx.page(&table, after.as_deref(), 2)? {
+                let lines = page.rows.lines();
+                rows.extend(lines.map(|row| (table.name().to_owned(), row.to_owned())));
+                after = Some(page.last);
+            }
         }
         Ok::<_, DbFault>(rows)
     };

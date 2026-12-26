@@ -6,25 +6,27 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use openmind_app::backups::fetch;
-use openmind_core::backup::{Manifest, Seal, Stopped, TableSum, Tally, Unpacker};
+use openmind_core::backup::{BITE, Line, Manifest, Seal, Stopped, TableSum, Tally, Unpacker};
 use openmind_platform::ambient::WorkerClock;
 use openmind_platform::archive::BucketArchive;
 use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::{Copier, TrialRestore};
-use openmind_ports::database::DbFault;
+use openmind_ports::backups::TrialRestore;
+use openmind_ports::database::{Database, DbFault};
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
-use openmind_store::backup::restore;
-use openmind_store::repos::SqlStore;
+use openmind_store::backup::{Filling, Reading};
 use worker::{
-    DurableObject, Env, Method, ObjectNamespace, Request, RequestInit, Response, Result, State,
-    durable_object, wasm_bindgen,
+    Delay, DurableObject, Env, Method, ObjectNamespace, Request, RequestInit, Response, Result,
+    State, durable_object, wasm_bindgen,
 };
 
 use crate::settings;
 
 /// If a trial is cut short, what it left is wiped after this time.
 const WIPE_AFTER: Duration = Duration::from_secs(3600);
+const PAGES_AT_ONCE: u32 = 4;
+/// Between two pieces of work.
+const PAUSE: Duration = Duration::from_millis(10);
 const RUN: Step = Step("trial_restore.run");
 /// Nothing outside reaches this object. The address is only a form.
 const ADDRESS: &str = "https://trial.internal/";
@@ -84,28 +86,67 @@ impl TrialDatabase {
         let parts = fetch(&archive, seal, manifest.parts).await;
         let parts = parts.map_err(|fault| fault.to_string())?;
         let database = DurableDatabase::of(&self.state);
-        let when = (manifest.schema_version, WorkerClock.now());
-        let unreadable = DbFault::Corrupt { column: "backup" };
-        let restored = restore(&database, when, |each| {
-            let mut unpacker = Unpacker::default();
-            let lines = parts
-                .iter()
-                .try_for_each(|part| unpacker.add(part, each))
-                .and_then(|()| unpacker.finish(each));
-            lines.map_err(|stopped| match stopped {
-                Stopped::Broken => unreadable,
-                Stopped::By(fault) => fault,
-            })
+        let filling = Filling::begin(&database, manifest.schema_version, WorkerClock.now());
+        let filling = filling.map_err(|fault| fault.to_string())?;
+        let storage = self.state.storage();
+        let filled = storage.transaction(move |_| async move {
+            let filled = fill(&database, filling, &parts).await;
+            filled.map_err(|fault| worker::Error::RustError(fault.to_string()))
         });
-        restored.map_err(|fault| fault.to_string())?;
-        let mut tally = Tally::default();
-        let copied = SqlStore(database).copy_out(&mut |line| {
-            tally.add(line);
-            Ok(())
-        });
-        copied.map_err(|fault| fault.to_string())?;
-        Ok(tally.finish())
+        filled.await.map_err(|error| error.to_string())?;
+        let sums = sum(&DurableDatabase::of(&self.state)).await;
+        sums.map_err(|fault| fault.to_string())
     }
+}
+
+/// Lets others go first. This object may share its one thread with the studio's own.
+async fn pause() {
+    Delay::from(PAUSE).await;
+}
+
+async fn fill(
+    database: &DurableDatabase,
+    mut filling: Filling,
+    parts: &[Vec<u8>],
+) -> std::result::Result<(), DbFault> {
+    let mut unpacker = Unpacker::default();
+    database.transact(Filling::check_later)?;
+    for bite in parts.iter().flat_map(|part| part.chunks(BITE)) {
+        database.transact(|tx| {
+            let lines = unpacker.add(bite, &mut |line| filling.add(tx, line));
+            lines.map_err(stopped)
+        })?;
+        pause().await;
+    }
+    database.transact(|tx| {
+        let lines = unpacker.finish(&mut |line| filling.add(tx, line));
+        lines.map_err(stopped)?;
+        filling.finish(tx)
+    })
+}
+
+fn stopped(stopped: Stopped<DbFault>) -> DbFault {
+    match stopped {
+        Stopped::Broken => DbFault::Corrupt { column: "backup" },
+        Stopped::By(fault) => fault,
+    }
+}
+
+async fn sum(database: &DurableDatabase) -> std::result::Result<Vec<TableSum>, DbFault> {
+    let mut tally = Tally::default();
+    let mut reading = database.look(Reading::begin)?;
+    let mut each = |line: Line<'_>| {
+        tally.add(line);
+        Ok(())
+    };
+    let mut pages = 0_u32;
+    while database.look(|tx| reading.go_on(tx, &mut each))? {
+        pages = pages.wrapping_add(1);
+        if pages.is_multiple_of(PAGES_AT_ONCE) {
+            pause().await;
+        }
+    }
+    Ok(tally.finish())
 }
 
 /// The way there, for the company's own object.

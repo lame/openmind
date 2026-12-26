@@ -30,7 +30,7 @@ What it costs, and why that is acceptable:
 
 | Limit | Figure (Cloudflare docs, checked 2026-12-25) | Our use |
 |---|---|---|
-| Requests per object | about 1,000 a second (soft) | A 100-studio franchise with 100,000 clients peaks far below this. Milestone 1 load-tests 200 mixed requests a second |
+| Requests per object | about 1,000 a second (soft) | A 100-studio franchise with 100,000 clients peaks far below this. 200 mixed requests a second were tried with 100,000 people, on our own machine ([section 7](07-frontend.md#speed-targets)) |
 | Database size | 10 GB | Rows only. Files and video are in R2 and Stream. The doctor page warns at 60% |
 | CPU per request | 30 s | Reports read `daily_measures`; long work is cut into job steps under 200 ms so bookings never wait behind it |
 | One home region | Placed near the first request | Far-away franchise studios see the round trip. Public pages are served from the edge cache |

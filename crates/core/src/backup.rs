@@ -13,10 +13,10 @@ use sha2::{Digest, Sha256};
 use crate::id::{Backup, Id};
 use crate::keys::{NONCE_BYTES, Purpose, RootKey, hex};
 
-/// Of one part, before it is sealed.
-const PART: usize = 4 << 20;
+/// Of one part, before it is sealed. Small, because others wait while one is opened.
+const PART: usize = 1 << 20;
 /// Unpacked at once, so a part never stands in memory as a whole.
-const BITE: usize = 64 << 10;
+pub const BITE: usize = 16 << 10;
 
 /// One line of a backup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -339,7 +339,7 @@ mod tests {
             backup: &backup,
         };
         // Hashes do not pack well, so there is more than one part.
-        let rows: Vec<_> = (0..150_000_u32)
+        let rows: Vec<_> = (0..45_000_u32)
             .map(|n| format!("[\"{}\"]", hex(&Sha256::digest(n.to_be_bytes()))))
             .collect();
         let mut lines = vec![Line::Table("people")];

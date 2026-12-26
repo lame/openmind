@@ -35,6 +35,7 @@ mod office;
 mod outside;
 mod passkeys;
 mod people;
+mod permissions;
 mod places;
 mod roles;
 mod schedule;

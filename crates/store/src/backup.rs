@@ -12,10 +12,76 @@ use crate::repos::SqlStore;
 const STEPS: &str = "schema_steps";
 /// Of rows that go in at once. The platform takes no longer text than 2 MB.
 const LONGEST: usize = 500_000;
+/// Rows that come out at once.
+const PAGE: u16 = 500;
 
-fn tables(tx: &impl Sql) -> Result<impl Iterator<Item = Table>, DbFault> {
-    let tables = tx.tables()?.into_iter();
-    Ok(tables.filter(|table| table.name() != STEPS))
+/// Each table after those its rows point to. Otherwise a restore looks for the children of every
+/// parent it adds, which takes hours in a large database.
+fn tables(tx: &impl Sql) -> Result<Vec<Table>, DbFault> {
+    let mut left = tx.tables()?;
+    left.retain(|table| table.name() != STEPS);
+    let mut sorted: Vec<Table> = Vec::new();
+    while !left.is_empty() {
+        let next = next_of(&left);
+        sorted.push(left.remove(next));
+    }
+    Ok(sorted)
+}
+
+/// Goes from the first table to one it waits for, and on, until none is waited for. Tables that
+/// point to each other have no order, so it also ends where it has been.
+fn next_of(left: &[Table]) -> usize {
+    let mut been = vec![0];
+    loop {
+        let at = been.last().copied().unwrap_or_default();
+        let parents = left.get(at).map_or(&[][..], Table::parents);
+        let waits_for = |table: &Table| parents.iter().any(|parent| parent == table.name());
+        let mut others = left.iter().enumerate();
+        match others.find(|(place, table)| waits_for(table) && !been.contains(place)) {
+            Some((parent, _)) => been.push(parent),
+            None => return at,
+        }
+    }
+}
+
+/// Reads everything, some rows at a time. So whoever must not hold others up can pause in between.
+#[derive(Debug)]
+pub struct Reading {
+    /// The last one is next.
+    left: Vec<Table>,
+    after: Option<String>,
+}
+
+impl Reading {
+    pub fn begin(tx: &impl Sql) -> Result<Self, DbFault> {
+        let mut left = tables(tx)?;
+        left.reverse();
+        Ok(Self { left, after: None })
+    }
+
+    /// Hands out the next rows. Answers whether there may be more.
+    pub fn go_on(&mut self, tx: &impl Sql, each: Each<'_>) -> Result<bool, DbFault> {
+        let Some(table) = self.left.last() else {
+            return Ok(false);
+        };
+        let after = self.after.as_deref();
+        if after.is_none() {
+            each(Line::Table(table.name()))?;
+        }
+        let page = tx.page(table, after, PAGE);
+        // Long rows do not fit together, so they come one by one.
+        let page = page.or_else(|_| tx.page(table, after, 1))?;
+        let Some(page) = page else {
+            self.left.pop();
+            self.after = None;
+            return Ok(true);
+        };
+        for row in page.rows.lines() {
+            each(Line::Row(row))?;
+        }
+        self.after = Some(page.last);
+        Ok(true)
+    }
 }
 
 impl<D: Database> Copier for SqlStore<D> {
@@ -23,40 +89,61 @@ impl<D: Database> Copier for SqlStore<D> {
         u32::try_from(migrations::ALL.len()).unwrap_or(u32::MAX)
     }
 
-    fn copy_out(
-        &self,
-        each: &mut dyn FnMut(Line<'_>) -> Result<(), DbFault>,
-    ) -> Result<(), DbFault> {
+    fn copy_out(&self, each: Each<'_>) -> Result<(), DbFault> {
         self.0.look(|tx| {
-            for table in tables(tx)? {
-                each(Line::Table(table.name()))?;
-                tx.each_row(&table, &mut |row| each(Line::Row(row)))?;
-            }
+            let mut reading = Reading::begin(tx)?;
+            while reading.go_on(tx, each)? {}
             Ok(())
         })
     }
 }
 
-/// Rows that wait to go into their table together.
-struct Filling<'a, S> {
-    tx: &'a S,
+/// Fills an empty database with a copy. The tables have the shape they had when it was made, until
+/// the migrations run again.
+#[derive(Debug)]
+pub struct Filling {
     tables: Vec<Table>,
     open: Option<Table>,
+    /// Rows that wait to go into their table together.
     rows: String,
 }
 
-impl<S: Sql> Filling<'_, S> {
-    fn add(&mut self, line: Line<'_>) -> Result<(), DbFault> {
+impl Filling {
+    pub fn begin(
+        database: &impl Database,
+        schema_version: u32,
+        now: Timestamp,
+    ) -> Result<Self, MigrateFault> {
+        let version = usize::try_from(schema_version).unwrap_or(usize::MAX);
+        let Some(then) = migrations::ALL.get(..version) else {
+            let version = i64::from(schema_version);
+            return Err(MigrateFault::NewerDatabase { version });
+        };
+        migrations::migrate(database, then, now)?;
+        Ok(Self {
+            tables: database.look(tables)?,
+            open: None,
+            rows: String::new(),
+        })
+    }
+
+    /// In this transaction a row may come before another of its table that it points to. All of
+    /// it is checked at the end.
+    pub fn check_later(tx: &impl Sql) -> Result<(), DbFault> {
+        tx.script("PRAGMA defer_foreign_keys = ON")
+    }
+
+    pub fn add(&mut self, tx: &impl Sql, line: Line<'_>) -> Result<(), DbFault> {
         match line {
             Line::Table(name) => {
-                self.empty()?;
+                self.finish(tx)?;
                 let known = self.tables.iter().find(|table| table.name() == name);
                 let known = known.ok_or(DbFault::Corrupt { column: "table" })?;
                 self.open = Some(known.clone());
             }
             Line::Row(row) => {
                 if self.rows.len().saturating_add(row.len()) > LONGEST {
-                    self.empty()?;
+                    self.finish(tx)?;
                 }
                 self.rows.push(if self.rows.is_empty() { '[' } else { ',' });
                 self.rows.push_str(row);
@@ -65,14 +152,15 @@ impl<S: Sql> Filling<'_, S> {
         Ok(())
     }
 
-    fn empty(&mut self) -> Result<(), DbFault> {
+    /// Writes the rows that still wait.
+    pub fn finish(&mut self, tx: &impl Sql) -> Result<(), DbFault> {
         if self.rows.is_empty() {
             return Ok(());
         }
         let table = self.open.as_ref();
         let table = table.ok_or(DbFault::Corrupt { column: "table" })?;
         self.rows.push(']');
-        self.tx.fill(table, &self.rows)?;
+        tx.fill(table, &self.rows)?;
         self.rows.clear();
         Ok(())
     }
@@ -81,30 +169,17 @@ impl<S: Sql> Filling<'_, S> {
 /// Where each line goes.
 pub type Each<'a> = &'a mut dyn FnMut(Line<'_>) -> Result<(), DbFault>;
 
-/// Fills an empty database with a copy, all or nothing. The tables get the shape they had when it
-/// was made, and only then that of today. `feed` hands in the lines.
+/// Fills an empty database in one go, all or nothing. `feed` hands in the lines.
 pub fn restore(
     database: &impl Database,
     (schema_version, now): (u32, Timestamp),
     feed: impl FnOnce(Each<'_>) -> Result<(), DbFault>,
 ) -> Result<(), MigrateFault> {
-    let version = usize::try_from(schema_version).unwrap_or(usize::MAX);
-    let Some(then) = migrations::ALL.get(..version) else {
-        let version = i64::from(schema_version);
-        return Err(MigrateFault::NewerDatabase { version });
-    };
-    migrations::migrate(database, then, now)?;
+    let mut filling = Filling::begin(database, schema_version, now)?;
     database.transact(|tx| {
-        // A row may come before the one it points to. All of it is checked at the end.
-        tx.script("PRAGMA defer_foreign_keys = ON")?;
-        let mut filling = Filling {
-            tx,
-            tables: tables(tx)?.collect(),
-            open: None,
-            rows: String::new(),
-        };
-        feed(&mut |line| filling.add(line))?;
-        filling.empty()
+        Filling::check_later(tx)?;
+        feed(&mut |line| filling.add(tx, line))?;
+        filling.finish(tx)
     })?;
     Ok(())
 }
@@ -146,7 +221,7 @@ mod tests {
         migrations::migrate(&database, &migrations::ALL[..steps], NOW).unwrap();
         let long = "x".repeat(LONGEST / 2);
         let filled = database.transact(|tx| {
-            for name in ["Ana", "Bo", "Cy", &long, &long] {
+            for name in ["Ana", "Bo", "Cy"].into_iter().chain([long.as_str(); 10]) {
                 tx.run(
                     "INSERT INTO people (person_id, given_name, family_name, state, created_at,
                        updated_at)
@@ -170,6 +245,21 @@ mod tests {
         let version = u32::try_from(migrations::ALL.len()).unwrap();
         restore(&empty, (version, NOW), |each| feed(&before, each)).unwrap();
         assert_eq!(lines(&SqlStore(empty)), before);
+    }
+
+    #[test]
+    fn every_table_comes_after_those_it_points_to() {
+        let store = studio(migrations::ALL.len());
+        let sorted = store.0.look(tables).unwrap();
+        for (at, table) in sorted.iter().enumerate() {
+            let before: Vec<_> = sorted[..at].iter().map(Table::name).collect();
+            for parent in table.parents() {
+                let parent = sorted.iter().find(|table| table.name() == parent).unwrap();
+                // An experiment points to the version that won, and each version to its experiment.
+                let both = parent.parents().iter().any(|name| name == table.name());
+                assert!(both || before.contains(&parent.name()), "{}", table.name());
+            }
+        }
     }
 
     #[test]

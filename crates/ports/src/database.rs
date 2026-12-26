@@ -122,6 +122,8 @@ pub struct Table {
     columns: Vec<String>,
     /// The columns that say where a row is kept.
     order: Vec<String>,
+    /// The tables that its rows point to.
+    parents: Vec<String>,
 }
 
 impl Table {
@@ -129,10 +131,27 @@ impl Table {
         &self.name
     }
 
-    /// Each row as a JSON array in `row`, in the order they are kept in.
-    pub fn read_all(&self) -> String {
+    pub fn parents(&self) -> &[String] {
+        &self.parents
+    }
+
+    /// Some rows in the order they are kept in, each a JSON array on a line of its own in `rows`,
+    /// and where the last one is in `last`. The rows after `?1`, and no more than `?2`.
+    pub fn page(&self, is_first: bool) -> String {
         let (columns, order, name) = (quoted(&self.columns), quoted(&self.order), &self.name);
-        format!("SELECT json_array({columns}) AS row FROM \"{name}\" ORDER BY {order}")
+        let after: Vec<_> = (0..self.order.len())
+            .map(|at| format!("?1 ->> {at}"))
+            .collect();
+        let after = if is_first {
+            "?1 IS NULL".to_owned()
+        } else {
+            format!("({order}) > ({})", after.join(", "))
+        };
+        format!(
+            "SELECT group_concat(line, char(10)) AS rows, json_group_array(place) ->> '$[#-1]' AS last
+             FROM (SELECT json_array({columns}) AS line, json_array({order}) AS place
+                   FROM \"{name}\" WHERE {after} ORDER BY {order} LIMIT ?2)"
+        )
     }
 
     /// Adds the rows of one JSON array of such arrays.
@@ -148,6 +167,14 @@ impl Table {
     pub fn count(&self) -> String {
         format!("SELECT count(*) AS n FROM \"{}\"", self.name)
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Page {
+    /// Each a JSON array, on a line of its own.
+    pub rows: String,
+    /// Where the last one is kept. The next page begins after it.
+    pub last: String,
 }
 
 fn quoted(columns: &[String]) -> String {
@@ -177,7 +204,9 @@ pub trait Sql {
             "SELECT t.name AS name, json_group_array(c.name) AS columns,
                CASE t.wr WHEN 0 THEN '[\"rowid\"]' ELSE
                  json_group_array(c.name ORDER BY c.pk) FILTER (WHERE c.pk > 0)
-               END AS row_order
+               END AS row_order,
+               (SELECT json_group_array(DISTINCT f.\"table\") FROM pragma_foreign_key_list(t.name) f
+                WHERE f.\"table\" <> t.name) AS parents
              FROM pragma_table_list t JOIN pragma_table_info(t.name) c
              WHERE t.schema = 'main' AND t.type = 'table' AND t.name NOT GLOB 'sqlite_*'
                AND t.name NOT GLOB '_*'
@@ -192,19 +221,22 @@ pub trait Sql {
                     name: row.text("name")?,
                     columns: names("columns")?,
                     order: names("row_order")?,
+                    parents: names("parents")?,
                 })
             },
         )
     }
 
-    /// Hands out each row as a JSON array, so the table never stands in memory as a whole.
-    fn each_row(
+    /// The rows after a place, or the first ones. `None` when there are no more. The platform takes
+    /// no text over 2 MB, so with long rows it fails unless `at_most` is small.
+    fn page(
         &self,
         table: &Table,
-        each: &mut dyn FnMut(&str) -> Result<(), DbFault>,
-    ) -> Result<(), DbFault>;
+        after: Option<&str>,
+        at_most: u16,
+    ) -> Result<Option<Page>, DbFault>;
 
-    /// Adds rows: a JSON array of what [`Sql::each_row`] hands out.
+    /// Adds rows: a JSON array of such rows.
     fn fill(&self, table: &Table, rows: &str) -> Result<(), DbFault>;
 
     fn count(&self, table: &Table) -> Result<u64, DbFault>;

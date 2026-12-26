@@ -99,7 +99,7 @@ The owner sees the use and the expected invoice on one page, every day.
 - **Point-in-time recovery** from Cloudflare covers the last 30 days, for mistakes noticed quickly.
 - **Our own backup** goes to R2 nightly, encrypted, and can be opened without Cloudflare's help.
 
-*How it is made:* the object reads all tables in one go, without a pause, so nothing can change in between. It packs and seals the rows as it reads them, in parts of 4 MB. Then it writes the parts to R2. For a database of 100 MB the studio waits a few seconds, at three at night. Only the packed parts stand in memory. Before a company comes near the memory limit, a larger method is built: the same read in pages, with changed rows read again at the end. The settings page shows the size.
+*How it is made:* the object reads all tables in one go, without a pause, so nothing can change in between. It packs and seals the rows as it reads them, in parts of 1 MB. Then it writes the parts to R2. For a database of 100 MB the studio waits a few seconds, at three at night. Only the packed parts stand in memory. Before a company comes near the memory limit, a larger method is built: the same read in pages, with changed rows read again at the end. The settings page shows the size.
 
 *The form:* a gzip file of lines of JSON, cut into parts. Each part is sealed with a key made from `ROOT_SECRET`, for its backup and its place in it, so a part that is changed, swapped or missing is noticed. `tools/open-backup` opens a downloaded one on any computer. **Without `ROOT_SECRET` no backup opens,** so the recovery sheet of the installer matters.
 
