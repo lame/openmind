@@ -2,6 +2,7 @@
 
 use openmind_app::action::Ask;
 use openmind_app::actions::{Failed, Kind, Outcome, Sent, find};
+use openmind_app::mcp;
 use openmind_contract::problem::{Problem, ProblemCode};
 use openmind_core::access::Actor;
 use openmind_platform::ambient::{IDS, WorkerClock};
@@ -32,17 +33,50 @@ pub async fn act(store: &dyn Store, mut request: Request) -> Result<Response> {
         return problem(ProblemCode::TooLarge);
     }
     let idempotency_key = request.headers().get("Idempotency-Key")?;
-    let ask = Ask {
-        // Until people can sign in.
-        actor: &Actor::Visitor,
-        now: WorkerClock.now(),
-        ids: &IDS,
-    };
     let sent = Sent {
         input: &input,
         idempotency_key: idempotency_key.as_deref(),
     };
-    respond((action.run)(store, &ask, sent))
+    respond((action.run)(store, &visitor(), sent))
+}
+
+/// Answers an agent. A page of another site may not speak to it with the reader's browser.
+pub async fn agent(store: &dyn Store, mut request: Request) -> Result<Response> {
+    if request.method() != Method::Post {
+        return Response::empty().map(|response| response.with_status(405));
+    }
+    let headers = request.headers().clone();
+    let own = request.url()?.origin().ascii_serialization();
+    if headers.get("Origin")?.is_some_and(|origin| origin != own) {
+        return problem(ProblemCode::NotAllowed);
+    }
+    let body = request.text().await?;
+    if body.len() > LONGEST_BODY {
+        return problem(ProblemCode::TooLarge);
+    }
+    let version = headers.get("MCP-Protocol-Version")?;
+    let method = headers.get("Mcp-Method")?;
+    let name = headers.get("Mcp-Name")?;
+    let post = mcp::Post {
+        version: version.as_deref(),
+        method: method.as_deref(),
+        name: name.as_deref(),
+        body: &body,
+    };
+    let reply = mcp::reply(store, &visitor(), post);
+    match reply.body {
+        None => Ok(Response::empty()?.with_status(reply.status)),
+        Some(body) => json(reply.status, body),
+    }
+}
+
+/// Everyone, until people and agents can sign in.
+fn visitor() -> Ask<'static> {
+    Ask {
+        actor: &Actor::Visitor,
+        now: WorkerClock.now(),
+        ids: &IDS,
+    }
 }
 
 /// A refusal that comes before any action.
@@ -60,10 +94,6 @@ pub fn problem(code: ProblemCode) -> Result<Response> {
 }
 
 fn respond(outcome: Outcome) -> Result<Response> {
-    let headers = Headers::new();
-    headers.set("Content-Type", "application/json")?;
-    // An answer may be private. The public ones that may be kept say so themselves.
-    headers.set("Cache-Control", "no-store")?;
     let (status, body) = match outcome {
         Ok(answer) => (200, answer),
         Err(Failed { problem, cause }) => {
@@ -73,6 +103,14 @@ fn respond(outcome: Outcome) -> Result<Response> {
             (problem.status, serde_json::to_string(&problem)?)
         }
     };
+    json(status, body)
+}
+
+fn json(status: u16, body: String) -> Result<Response> {
+    let headers = Headers::new();
+    headers.set("Content-Type", "application/json")?;
+    // An answer may be private. The public ones that may be kept say so themselves.
+    headers.set("Cache-Control", "no-store")?;
     Ok(Response::ok(body)?
         .with_status(status)
         .with_headers(headers))

@@ -4,6 +4,7 @@
 pub mod action;
 pub mod actions;
 pub mod company;
+pub mod mcp;
 pub mod run;
 
 #[cfg(test)]

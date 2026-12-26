@@ -313,3 +313,97 @@ fn every_action_has_its_own_name_and_path_and_its_example_runs() {
         assert!(outcome.is_ok(), "{}: {outcome:?}", facts.name);
     }
 }
+
+mod agents {
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::mcp::{Post, Reply, reply};
+
+    fn say(body: &Value, headers: [Option<&str>; 3]) -> (u16, Value) {
+        let studio = Studio::set_up();
+        let [version, method, name] = headers;
+        let body = body.to_string();
+        let post = Post {
+            version,
+            method,
+            name,
+            body: &body,
+        };
+        let Reply { status, body } = reply(&studio.store, &studio.ask(&Actor::Visitor), post);
+        let body = body.map(|body| serde_json::from_str(&body).unwrap());
+        (status, body.unwrap_or_default())
+    }
+
+    fn request(method: &str, mut params: Value) -> Value {
+        params["_meta"] = json!({
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {},
+        });
+        json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params })
+    }
+
+    const NOW: Option<&str> = Some("2026-07-28");
+
+    #[test]
+    fn a_tool_gives_the_same_answer_as_the_api() {
+        let call = request("tools/call", json!({ "name": "get_instance" }));
+        let headers = [NOW, Some("tools/call"), Some("get_instance")];
+        let (status, body) = say(&call, headers);
+        assert_eq!((status, &body["id"]), (200, &json!(7)));
+        assert_eq!(body["result"]["isError"], json!(false));
+        let data = &body["result"]["structuredContent"];
+        assert_eq!(data["name"], json!("Harbour Yoga"));
+    }
+
+    #[test]
+    fn a_problem_is_an_answer_the_agent_can_read() {
+        let arguments = json!({ "name": "get_instance", "arguments": { "no": "such" } });
+        let headers = [NOW, Some("tools/call"), Some("get_instance")];
+        let (status, body) = say(&request("tools/call", arguments), headers);
+        assert_eq!((status, &body["result"]["isError"]), (200, &json!(true)));
+        let text = body["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("unreadable_request"));
+    }
+
+    #[test]
+    fn what_only_a_person_may_do_is_no_tool() {
+        let (_, body) = say(
+            &request("tools/list", json!({})),
+            [NOW, Some("tools/list"), None],
+        );
+        let tools = body["result"]["tools"].as_array().unwrap();
+        assert_eq!(tools[0]["name"], json!("get_instance"));
+        assert!(tools.iter().all(|tool| tool["name"] != "change_company"));
+        let call = request("tools/call", json!({ "name": "change_company" }));
+        let headers = [NOW, Some("tools/call"), Some("change_company")];
+        assert_eq!(say(&call, headers).1["error"]["code"], json!(-32602));
+    }
+
+    #[test]
+    fn a_header_that_says_something_else_is_refused() {
+        let call = request("tools/call", json!({ "name": "get_instance" }));
+        for headers in [
+            [None, Some("tools/call"), Some("get_instance")],
+            [NOW, Some("tools/list"), Some("get_instance")],
+            [NOW, Some("tools/call"), Some("another")],
+            [NOW, Some("tools/call"), None],
+        ] {
+            let (status, body) = say(&call, headers);
+            assert_eq!((status, &body["error"]["code"]), (400, &json!(-32020)));
+        }
+    }
+
+    #[test]
+    fn the_version_before_is_greeted_and_gets_the_tools() {
+        let old = |method: &str| json!({ "jsonrpc": "2.0", "id": 1, "method": method });
+        let (_, hello) = say(&old("initialize"), [None; 3]);
+        assert_eq!(hello["result"]["protocolVersion"], json!("2025-11-25"));
+        let (_, tools) = say(&old("tools/list"), [Some("2025-11-25"), None, None]);
+        assert!(tools["result"]["tools"].is_array());
+        let (status, none) = say(&old("no/such"), [Some("2025-11-25"), None, None]);
+        assert_eq!((status, &none["error"]["code"]), (200, &json!(-32601)));
+        let notice = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+        assert_eq!(say(&notice, [None; 3]), (202, Value::Null));
+    }
+}

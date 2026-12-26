@@ -21,6 +21,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
+    "@modelcontextprotocol/conformance": "0.2.0",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/node": "22.20.8",

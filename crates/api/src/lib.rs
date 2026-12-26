@@ -11,7 +11,8 @@ const COMPANY: &str = "company";
 
 #[event(fetch)]
 async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
-    if !request.path().starts_with("/api/") {
+    let path = request.path();
+    if !path.starts_with("/api/") && path != "/mcp" {
         return routes::problem(ProblemCode::NotFound);
     }
     // Refused here by what it says of itself, so a large body never reaches the one object.

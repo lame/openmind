@@ -32,8 +32,10 @@ On 2026-12-25 and 26, in Cloudflare's own runtime (`workerd`) on one machine, no
 | (b) Recovery bookmarks through the raw binding | **Asking for one works.** Going back to one needs the real platform |
 | (f) TypeScript 7 with `typescript-eslint` | **Not yet.** Version 8.77 stops before 6.1, so we use 6.0.3 |
 | (g) What a panic does | **It fails every request that is on its way to that object, not only its own.** The next request gets a new copy, and what was saved before is there. `worker-build --panic-unwind` would keep it to one request, but needs nightly Rust. So we stay on stable, and the lints refuse what can panic: `unwrap`, `expect`, `panic!`, indexing and unchecked arithmetic |
-| (h) Size of the wasm Worker | **94 kB compressed** with the database and the migrations. CI refuses more than 1,000 kB. The start time is still open |
+| (h) Size and start of the wasm Worker | **241 kB compressed** with the database, the API and the agent tools (94 kB before the last two). CI refuses more than 1,000 kB. Starting it took about 5 ms of work on our machine; the time on Cloudflare is still open |
 | (j) Whole numbers from JavaScript in STRICT columns | **Exact, up to 2^53 - 1 either way.** A larger one is refused before it is written |
+| (k) `rmcp` 3.17 in wasm, with the conformance tests | **We write our own small part instead.** The HTTP server of `rmcp` starts tasks and timers of Tokio, which has no runtime in a Worker (read in its code, not run). Ours is `crates/app/src/mcp.rs`. It speaks 2026-07-28 and greets 2025-11-25. `tests/worker/mcp.test.ts` runs 7 scenarios of the official tests: 5 pass whole. In the other two, the checks that fail need tools made for those tests, or prompts and resources, which we do not have yet; the test names each one |
+| (m) Hook times | **17 s for all gates with a warm cache, 102 s with an empty one**, on 4 cores. The budget is 90 s warm, so all tests stay in the hook. The tests of the hooks take minutes and stay in CI |
 
 One surprise: the platform counts index entries as written rows. So a statement's row count comes from SQLite's `changes()`.
 
@@ -63,8 +65,7 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Arketa: fields and paging of the Partner API; credit and gift cards only in reports; who controls the Stripe account | More comes from files; clients re-enter cards | M4 |
 | Both: whether their terms limit using the API to move away | Use files the studio exports itself | M4 |
 | Workers Cache works inside a namespace | The front door caches | M0 spike |
-| The wasm Worker is small enough and starts fast enough | Split the edge part from the object into two Workers | M0 spike |
-| `rmcp` works in wasm | We write the small part of the protocol ourselves | M0 spike |
+| The wasm Worker starts fast enough on Cloudflare | Split the edge part from the object into two Workers | M0 spike |
 | A wait of one or two seconds for the nightly backup of 100 MB | Read in pages, with changed rows read again | M1 |
 | Assistants in use support the newest MCP version and metadata-document clients | The version before, and clients registered by an admin | M1 |
 | Apple: in-person classes by card; online group classes and recorded video need in-app purchase; links out allowed in the US | `sale_route` data changes | M9 |

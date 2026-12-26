@@ -35,6 +35,7 @@ impl DurableObject for CompanyStore {
     async fn fetch(&self, request: Request) -> Result<Response> {
         match &self.store {
             Ok(_) if request.path() == "/api/health" => Response::ok("ok"),
+            Ok(store) if request.path() == "/mcp" => routes::agent(store, request).await,
             Ok(store) => routes::act(store, request).await,
             Err(fault) => {
                 worker::console_error!("upgrade failed: {fault}");

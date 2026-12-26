@@ -19,7 +19,7 @@ Android apps; it is not started yet.
 | `crates/adapters` | One client for every outside call; later one module for each provider |
 | `crates/store` | The database: migrations and SQL |
 | `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
-| `crates/api` | The Cloudflare Worker and the company's one Durable Object. It serves the web app and runs the actions of `crates/app` |
+| `crates/api` | The Cloudflare Worker and the company's one Durable Object. It serves the web app, the API and `/mcp` for agents, all from the actions of `crates/app` |
 | `web` | The app in React. Today one screen: who the instance belongs to |
 | `generated` | Made from the list of actions by `npm run gen`: API description, agent tools, table of permissions |
 | `tests/worker` | Tests inside Cloudflare's runtime, on your own machine |
