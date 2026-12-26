@@ -3,6 +3,7 @@
 
 use openmind_contract::agents::{AllowAgent, GetAccessAsked};
 use openmind_contract::card_accounts::ConnectCardAccount;
+use openmind_contract::card_readers::{CheckReader, GetCardReaders, PlaceCardReader};
 use openmind_contract::checkout::{CheckCheckout, GetCardForm};
 use openmind_contract::outside::FinishOutsideSignIn;
 use openmind_contract::payment_box::GoOnInBox;
@@ -10,15 +11,17 @@ use openmind_contract::saved_cards::{CheckMyCards, GetSaveCardForm};
 use openmind_ports::outside_sign_in::OutsideSignIn;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::programs::Programs;
-use openmind_ports::repos::Store;
+use openmind_ports::repos::{Repos, Store};
 
 use crate::action::{Ask, Command, Query, Said, Stop};
 use crate::actions::{Failed, Input};
 use crate::agents::describe;
 use crate::card_accounts::try_keys;
+use crate::card_readers::seen;
 use crate::checkout::in_box::{self, ShowBox};
 use crate::checkout::{glimpse, glimpse_of};
 use crate::run::{failed, read};
+use crate::sales::own;
 use crate::saved_cards::{cards_at, form_for};
 use crate::sign_in::identify;
 
@@ -104,6 +107,28 @@ async fn said_of_saved_cards(
             .await
             .map(Some)
     } else {
-        Ok(None)
+        said_of_readers(accounts, store, ask, (path, input)).await
     }
+}
+
+async fn said_of_readers(
+    accounts: &dyn PaymentAccounts,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    (path, input): (&str, &str),
+) -> Result<Option<Said>, Stop> {
+    let merchant = if path == CheckReader::FACTS.path {
+        let check: CheckReader = read(Input::Json(input))?;
+        let order = |repos: &dyn Repos| own(&check.order_id, repos, ask);
+        return glimpse_of(accounts, store, ask, &order).await;
+    } else if path == GetCardReaders::FACTS.path {
+        let get: GetCardReaders = read(Input::Pairs(input))?;
+        get.merchant_id
+    } else if path == PlaceCardReader::FACTS.path {
+        let place: PlaceCardReader = read(Input::Json(input))?;
+        place.merchant_id
+    } else {
+        return Ok(None);
+    };
+    seen(accounts, store, &merchant, ask).await.map(Some)
 }

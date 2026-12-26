@@ -23,6 +23,7 @@ use openmind_testkit::http::{Reports, SameByte};
 use openmind_testkit::messages::Mailbox;
 use openmind_testkit::stripe::{FakeStripe, Mishap};
 
+mod at_reader;
 mod balance;
 mod balance_odd;
 mod boxed;

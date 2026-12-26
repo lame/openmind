@@ -68,6 +68,7 @@ export const problems = both<Texts>(
     unknown_gift_card: 'There is no gift card with this code here. Check how it is written.',
     gift_card_over: 'This gift card was used or paid back, or has run out.',
     no_cards: 'This studio does not take cards here at the moment.',
+    reader_at_work: 'This reader still asks for another card.',
     does_not_fit: 'What you chose does not pay for this place, or the place is not yours.',
     pass_frozen: 'This pass is frozen. Unfreeze it first.',
     no_marketing_email:
@@ -141,6 +142,7 @@ export const problems = both<Texts>(
       'Aquí no hay ninguna tarjeta de regalo con este código. Revisa cómo está escrito.',
     gift_card_over: 'Esta tarjeta de regalo ya se usó, se devolvió o venció.',
     no_cards: 'Este estudio no acepta tarjetas aquí por ahora.',
+    reader_at_work: 'Este lector todavía pide otra tarjeta.',
     does_not_fit: 'Lo que elegiste no paga este lugar, o el lugar no es tuyo.',
     pass_frozen: 'Este pase está congelado. Descongélalo primero.',
     no_marketing_email:

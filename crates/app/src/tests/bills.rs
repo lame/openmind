@@ -4,6 +4,9 @@ use std::num::NonZeroU16;
 
 use openmind_contract::appointments::OptionPlan;
 use openmind_contract::bookings::{BookingMade, CancelBooking, ForgiveBooking, Payment, UsePass};
+use openmind_contract::card_readers::{
+    AtReader, CheckReader, PayAtReader, PlaceCardReader, ReaderPlace,
+};
 use openmind_contract::checkout::{CheckCheckout, Checkout};
 use openmind_contract::sales::{
     Bills, DeskPayment, DeskTender, LetBillGo, ListMyBills, OrderInfo, PaySale,
@@ -293,6 +296,40 @@ fn a_bill_can_be_paid_by_card() {
     assert_eq!((owed, paid.order.total), ([0, -9_000], cents(9_000)));
     let passes = "SELECT count(*) AS n FROM entitlements";
     assert_eq!(studio.count(passes), 1);
+}
+
+#[test]
+fn a_bill_can_be_paid_at_the_reader_on_the_counter() {
+    let room = Room::booked(FLO, after());
+    room.comes_to(NEXT_DAY);
+    let order_id = room.bills(FLO).remove(0).order_id;
+    let mut office = room.private.desk.classes.office;
+    office.now = LATER.parse().unwrap();
+    let shop = Shop::of(office, id(2));
+    let known_as = shop.till.stripe.sets_up_reader("Front desk");
+    let place = PlaceCardReader {
+        merchant_id: id(1),
+        known_as: known_as.clone(),
+        studio_id: id(1),
+    };
+    let placed: ReaderPlace = read(shop.till.act(ANA, &place));
+    let send = PayAtReader {
+        order_id: order_id.clone(),
+        reader_id: placed.reader_id,
+    };
+    assert!(shop.till.act(ANA, &send).is_ok());
+    shop.till.works();
+    // Meanwhile the client does not pay it a second time on their phone.
+    let pay = PayMyBill {
+        order_id: order_id.clone(),
+    };
+    let twice = shop.till.act(FLO, &pay);
+    assert_eq!(code(twice), Some(ProblemCode::WrongMoment));
+    assert!(shop.till.stripe.taps(&known_as, GOOD_CARD));
+    let paid: AtReader = read(shop.till.act(ANA, &CheckReader { order_id }));
+    assert_eq!(paid.order.state, OrderState::Paid);
+    assert_eq!(shop.till.office.studio.holds("receivable"), 0);
+    assert_eq!(shop.till.stripe.cards(), 0);
 }
 
 #[test]

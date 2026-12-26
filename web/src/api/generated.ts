@@ -1260,6 +1260,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/card-readers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Card readers of a merchant
+         * @description The card readers in a merchant's Stripe account, whether each is on, and in which studio it stands. A new one is set up at Stripe first, and then placed here.
+         */
+        readonly get: operations["get_card_readers"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/card-readers/place": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say where a card reader stands
+         * @description Lets the desk of a studio take cards at this reader of the merchant's Stripe account. A reader stands in one studio at a time.
+         */
+        readonly post: operations["place_card_reader"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/card-readers/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a card reader
+         * @description The desk takes no more cards at this reader. It stays as it is at Stripe, and a payment that is on it now goes on.
+         */
+        readonly post: operations["remove_card_reader"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/change-sets": {
         readonly parameters: {
             readonly query?: never;
@@ -2052,6 +2112,86 @@ export interface paths {
          * @description What can be sold at the desk of a studio today, also fees and what clients cannot buy by themselves, with today's price for everyone and for someone new. Without either price, it is only for people with some tag, who pay the price of that.
          */
         readonly get: operations["list_at_desk"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/reader/check": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask what became of a card at the reader
+         * @description Asks Stripe about the last try to pay a sale at a card reader. If it was paid, the client has what they bought.
+         */
+        readonly post: operations["check_reader"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/reader/pay": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take a card at the reader
+         * @description Sends the total of a sale or a bill to a card reader in its studio, and the client holds their card to it. The sale is paid once Stripe says so: ask with `check_reader`. If the reader is off or at work, or the card is refused, another try or another way to pay can follow.
+         */
+        readonly post: operations["pay_at_reader"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/reader/stop": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Call off a card at the reader
+         * @description The reader stops asking for a card for this sale. If the card was taken just before, the sale is paid. Otherwise it can be paid in another way.
+         */
+        readonly post: operations["stop_reader"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/readers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Card readers of a studio
+         * @description The card readers that stand in a studio, for who sells there.
+         */
+        readonly get: operations["list_desk_readers"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -8177,6 +8317,11 @@ export interface components {
             /** @constant */
             readonly type: "services";
         };
+        readonly AtReader: {
+            readonly order: components["schemas"]["OrderInfo"];
+            /** @description The last try at a reader. `None`: there was none. */
+            readonly payment?: components["schemas"]["ReaderPayment"] | null;
+        };
         /**
          * @description How someone takes part.
          * @enum {string}
@@ -8740,6 +8885,20 @@ export interface components {
             readonly payment_id: string;
             readonly state: components["schemas"]["PaymentState"];
         };
+        readonly CardReaderInfo: {
+            readonly is_online: boolean;
+            /** @description Stripe's name for it, which begins with `tmr_`. */
+            readonly known_as: string;
+            readonly name: string;
+            /** @description Where it stands. `None`: nowhere yet. */
+            readonly place?: components["schemas"]["ReaderPlace"] | null;
+        };
+        readonly CardReaders: {
+            /** @description Those that Stripe has now, and those that stand here and are no longer there. */
+            readonly items: readonly components["schemas"]["CardReaderInfo"][];
+            /** @description Why only those that stand here are shown. */
+            readonly no_answer?: components["schemas"]["NoReaders"] | null;
+        };
         readonly CashCounted: {
             readonly at: string;
             /** @description Whole cents: 1999 is 19.99 */
@@ -9217,6 +9376,9 @@ export interface components {
             readonly payment?: components["schemas"]["CardPayment"] | null;
             /** @description The place that the order is for, if there is one. */
             readonly place?: components["schemas"]["PaidPlace"] | null;
+        };
+        readonly CheckReader: {
+            readonly order_id: string;
         };
         readonly Chosen: {
             readonly key: string;
@@ -10022,6 +10184,14 @@ export interface components {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
             readonly with: components["schemas"]["DeskTender"];
+        };
+        readonly DeskReader: {
+            readonly name: string;
+            readonly reader_id: string;
+        };
+        readonly DeskReaders: {
+            /** @description Empty where no cards are taken. */
+            readonly items: readonly components["schemas"]["DeskReader"][];
         };
         /** @description Money that is there at once, and that no provider brings. */
         readonly DeskTender: ("cash" | "check") | "external" | "credit";
@@ -11602,6 +11772,7 @@ export interface components {
         };
         /** @description What one person does with someone they have never had before. */
         readonly NewClients: ("at_once" | "ask_first") | "closed";
+        readonly NoReaders: "no_account" | "no_right" | "not_now";
         /** @description The tags of the address a person came in with, told after they signed in. */
         readonly NoteArrival: {
             /** @description `utm_campaign`: the tag of a plan. Any other is left out. */
@@ -12125,6 +12296,11 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        /** @description Has a reader ask for a card for the whole of a sale or a bill. */
+        readonly PayAtReader: {
+            readonly order_id: string;
+            readonly reader_id: string;
+        };
         readonly PayHours: {
             readonly from: string;
             /** @description By person, then by day. */
@@ -12155,7 +12331,7 @@ export interface components {
         };
         readonly Payment: ("pass" | "order") | "deposit" | "bill" | "open" | "not_needed";
         /** @description Why no money came. */
-        readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back";
+        readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back" | "reader_off" | "reader_busy";
         readonly PaymentInfo: {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
@@ -12277,6 +12453,12 @@ export interface components {
         };
         readonly PlaceAdded: {
             readonly client_place_id: string;
+        };
+        /** @description Says in which studio a reader stands, or that it stands in another one now. */
+        readonly PlaceCardReader: {
+            readonly known_as: string;
+            readonly merchant_id: string;
+            readonly studio_id: string;
         };
         /** @description Every studio with its rooms, for staff. */
         readonly Places: {
@@ -12533,7 +12715,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -12798,6 +12980,19 @@ export interface components {
             /** @constant */
             readonly type: "one_of";
         };
+        readonly ReaderPayment: {
+            /** @description Known a little before the end too. */
+            readonly failure?: components["schemas"]["PaymentFailure"] | null;
+            readonly is_open: boolean;
+            readonly payment_id: string;
+            readonly reader_name: string;
+            /** @description While it is open, the sale cannot be paid in another way. */
+            readonly state: components["schemas"]["PaymentState"];
+        };
+        readonly ReaderPlace: {
+            readonly reader_id: string;
+            readonly studio_id: string;
+        };
         /** @description Sent by a test deployment itself. */
         readonly ReadTestVariables: {
             /** @description The name of the one that asks. Without one, it gets what counts for all. */
@@ -12911,6 +13106,9 @@ export interface components {
             readonly hours_before?: number | null;
         };
         readonly RemoveAuthenticator: Record<string, never>;
+        readonly RemoveCardReader: {
+            readonly reader_id: string;
+        };
         /** @description Deletes the address for good, such as one that was written down wrong. */
         readonly RemoveClientPlace: {
             readonly client_place_id: string;
@@ -14244,6 +14442,9 @@ export interface components {
         readonly StopMarketing: {
             /** @description From the link at the end of the email. */
             readonly token: string;
+        };
+        readonly StopReader: {
+            readonly order_id: string;
         };
         readonly StudioCreated: {
             readonly studio_id: string;
@@ -17464,6 +17665,121 @@ export interface operations {
             };
         };
     };
+    readonly get_card_readers: {
+        readonly parameters: {
+            readonly query: {
+                readonly merchant_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CardReaders"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly place_card_reader: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "known_as": "tmr_from_stripe",
+                 *       "merchant_id": "mer_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PlaceCardReader"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ReaderPlace"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_card_reader: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reader_id": "rdr_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveCardReader"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_change_sets: {
         readonly parameters: {
             readonly query?: never;
@@ -19051,6 +19367,161 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ForSale"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly check_reader: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CheckReader"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AtReader"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly pay_at_reader: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000",
+                 *       "reader_id": "rdr_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayAtReader"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AtReader"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly stop_reader: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StopReader"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AtReader"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_desk_readers: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["DeskReaders"];
                 };
             };
             /** @description A problem */

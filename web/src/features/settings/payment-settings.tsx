@@ -6,6 +6,7 @@ import { TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Tick } from '../../ui/field.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
+import { CardReadersOf } from './card-readers.tsx';
 
 type Seller = Schemas['MerchantCards'];
 
@@ -37,6 +38,7 @@ function OneSeller({ seller }: { seller: Seller }) {
       actions={
         <>
           <Connect seller={seller} label={isThere ? texts.newKeys : texts.connectStripe} />
+          {isThere && <CardReadersOf merchantId={seller.merchant_id} name={merchant_name} />}
           {isThere && <Disconnect connectionId={account.connection_id} />}
         </>
       }

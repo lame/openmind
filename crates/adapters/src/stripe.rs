@@ -11,9 +11,10 @@ use openmind_core::id::{Id, Payment, Person};
 use openmind_core::secret::Secret;
 use openmind_ports::http::{Answer, HeaderText, Method, Request, Url};
 use openmind_ports::payments::{
-    AccountAccess, ConfirmationToken, MethodSeen, MovesAsk, MovesPage, NotGenuine, PayHow,
-    PaymentAccounts, PaymentAsk, PaymentNotice, PaymentSeen, Payments, ProviderCustomer,
-    ProviderMethod, ProviderPayment, ProviderRefund, RefundAsk, RefundSeen,
+    AccountAccess, ConfirmationToken, MethodSeen, MovesAsk, MovesPage, NotGenuine, OnReader,
+    PayHow, PaymentAccounts, PaymentAsk, PaymentNotice, PaymentSeen, Payments, ProviderCustomer,
+    ProviderMethod, ProviderPayment, ProviderReader, ProviderRefund, ReaderSeen, RefundAsk,
+    RefundSeen,
 };
 use openmind_ports::service::{
     FaultKind, IdempotencyKey, Resend, SafeCode, Service, ServiceFault, Step, Written,
@@ -26,6 +27,7 @@ mod cards;
 mod connect;
 mod moves;
 mod notice;
+mod readers;
 mod wire;
 
 use wire::{Intent, List, StripeRefund, Typed};
@@ -176,6 +178,7 @@ impl Stripe {
                     ]);
                 }
             }
+            PayHow::Reader => form.push((ONLY_KINDS, "card_present")),
         }
         let request = self.request(Method::Post, self.intents()).form(&form);
         let key = IdempotencyKey(ask.payment.as_str().to_owned());
@@ -276,6 +279,7 @@ impl Payments for Stripe {
             PayHow::Form { .. } | PayHow::FormAndKeep { .. } | PayHow::Here { .. } => {
                 return Written::Done(created);
             }
+            PayHow::Reader => return Written::Done(readers::not_shown(created)),
             PayHow::Saved { .. } => ("off_session", "true"),
         };
         let key = format!("{}-confirm", ask.payment);
@@ -314,6 +318,43 @@ impl Payments for Stripe {
         let request = self.request(Method::Get, url);
         let intent: Intent = self.client.read(LOOK, request).await?;
         intent.seen().ok_or_else(|| changed(LOOK))
+    }
+
+    async fn readers(&self) -> Result<Vec<ReaderSeen>, ServiceFault> {
+        self.all_readers().await
+    }
+
+    async fn look_at(
+        &self,
+        reader: &ProviderReader,
+        payment: &ProviderPayment,
+    ) -> Result<PaymentSeen, ServiceFault> {
+        // The reader first: what it has just ended shows in the payment then.
+        let is_shown = match self.reader(reader).await {
+            Ok(reader) => reader.asks_for(payment),
+            // It is gone from the account, or the key may not use it. So it asks for nothing.
+            Err(fault) if matches!(fault.kind, FaultKind::Refused | FaultKind::NotFound) => false,
+            Err(fault) => return Err(fault),
+        };
+        let seen = self.look(payment).await?;
+        Ok(if is_shown || seen.decline.is_some() {
+            seen
+        } else {
+            readers::not_shown(seen)
+        })
+    }
+
+    async fn show_on(
+        &self,
+        reader: &ProviderReader,
+        ours: &Id<Payment>,
+        payment: &ProviderPayment,
+    ) -> Written<OnReader> {
+        self.put_on_reader(reader, ours, payment).await
+    }
+
+    async fn take_off(&self, reader: &ProviderReader, payment: &ProviderPayment) {
+        self.clear_reader(reader, payment).await;
     }
 
     async fn find(

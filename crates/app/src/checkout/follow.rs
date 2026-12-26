@@ -15,8 +15,8 @@ use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::payments::{
-    ConfirmationToken, PayHow, PaymentAsk, PaymentSeen, Payments, ProviderCustomer, ProviderMethod,
-    ProviderPayment, WaitsFor,
+    ConfirmationToken, OnReader, PayHow, PaymentAsk, PaymentSeen, Payments, ProviderCustomer,
+    ProviderMethod, ProviderPayment, ProviderReader, WaitsFor,
 };
 use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::connections::AccountRow;
@@ -26,14 +26,14 @@ use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
 use super::give_back::give_all_back;
-use super::settle::{cannot_give, ends, happens, hear, is_untried, kept_for, note_sent_back};
+use super::settle::{cannot_give, ends, happens, hear, is_untried, kept_for, note_sent_back, stop};
 use crate::action::{Ask, Stop};
 use crate::card_accounts::{account_of, open};
 use crate::effects::Outside;
 use crate::sales::HOLDS;
 use crate::saved_cards::customer;
 
-/// How long someone at the payment box waits until a card is asked for the money. Then they are told
+/// How long someone at the payment box or a reader waits until a card is asked for. Then they are told
 /// that nothing was taken, rather than be charged when they no longer expect it.
 const WAITS_FOR: SignedDuration = SignedDuration::from_mins(2);
 const GIVE_UP: SignedDuration = SignedDuration::from_hours(14 * 24);
@@ -111,11 +111,31 @@ enum From {
     Saved(ProviderCustomer, ProviderMethod),
     /// It was typed into the payment box. With a payer, the card is kept.
     Here(ConfirmationToken, Option<Payer>),
+    /// A card is held to a reader on the counter.
+    Reader(ProviderReader),
     /// The saved card belongs to an account that the merchant no longer has.
     Gone,
 }
 
+/// The reader that asks for the card, if one does.
+pub fn reader_of(
+    row: &CardPaymentRow,
+    repos: &dyn Repos,
+) -> Result<Option<ProviderReader>, DbFault> {
+    let Some(reader) = &row.reader else {
+        return Ok(None);
+    };
+    let reader = repos.card_readers().get(reader)?;
+    let reader = reader.ok_or(DbFault::Corrupt {
+        column: "reader_id",
+    })?;
+    Ok(Some(reader.known_as))
+}
+
 fn from(row: &CardPaymentRow, order: &OrderRow, repos: &dyn Repos) -> Result<From, DbFault> {
+    if let Some(reader) = reader_of(row, repos)? {
+        return Ok(From::Reader(reader));
+    }
     let Some(card) = &row.card else {
         let lines = repos.orders().lines(&order.id)?;
         let keep = kept_for(row, order, &lines);
@@ -232,6 +252,7 @@ fn is_final(fault: &ServiceFault) -> bool {
 async fn way(facts: &Facts, store: &dyn Store) -> Result<Written<PayHow>, DbFault> {
     let how = match &facts.from {
         From::Form | From::Gone => PayHow::Form { customer: None },
+        From::Reader(_) => PayHow::Reader,
         From::FormToKeep(payer) => match customer(&*facts.account, store, payer).await? {
             Written::Done(customer) => PayHow::FormAndKeep { customer },
             Written::Maybe(fault) => return Ok(Written::Maybe(fault)),
@@ -287,7 +308,7 @@ async fn start(facts: &Facts, store: &dyn Store) -> Result<Heard, DbFault> {
 }
 
 fn has_waited(row: &CardPaymentRow, now: Timestamp) -> bool {
-    row.here.is_some() && after(row.created_at, WAITS_FOR) <= now
+    row.waits_for_our_go() && after(row.created_at, WAITS_FOR) <= now
 }
 
 /// When a form stops taking money. A bill has no end of its own, but its form has.
@@ -308,34 +329,90 @@ fn is_wanted(row: &CardPaymentRow, order: &OrderRow, now: Timestamp) -> bool {
         && !is_declined
 }
 
+async fn look_from(
+    from: &From,
+    account: &dyn Payments,
+    known_as: &ProviderPayment,
+) -> Result<PaymentSeen, ServiceFault> {
+    match from {
+        From::Reader(reader) => account.look_at(reader, known_as).await,
+        From::Here(..) | From::Form | From::FormToKeep(_) | From::Saved(..) | From::Gone => {
+            account.look(known_as).await
+        }
+    }
+}
+
+/// Has the reader ask for a card. If it does not, this try is over, and staff see why.
+async fn show_on(facts: &Facts, known_as: &ProviderPayment, reader: &ProviderReader) -> Heard {
+    let Facts { row, account, .. } = facts;
+    let over = |why: PaymentFailure| Heard {
+        why: Some(why),
+        ..Heard::event(PaymentEvent::CancelAsked)
+    };
+    match account.show_on(reader, &row.id, known_as).await {
+        Written::Done(OnReader::Shown) => Heard::event(PaymentEvent::Shows(Shown::NeedsClient)),
+        Written::Done(OnReader::Off) => over(PaymentFailure::ReaderOff),
+        Written::Done(OnReader::Busy) => over(PaymentFailure::ReaderBusy),
+        Written::Not(fault) if is_final(&fault) => Heard {
+            fault: Some(fault),
+            ..over(PaymentFailure::NotTaken)
+        },
+        Written::Not(fault) => Heard::nothing(fault),
+        Written::Maybe(fault) => Heard {
+            event: Some(PaymentEvent::AnswerLost),
+            ..Heard::nothing(fault)
+        },
+    }
+}
+
+/// Nobody can pay it any more. The reader is cleared first, so that the next one can use it.
+async fn cancel(facts: &Facts, known_as: &ProviderPayment) -> Heard {
+    if let From::Reader(reader) = &facts.from {
+        facts.account.take_off(reader, known_as).await;
+    }
+    Heard::written(facts.account.cancel(known_as).await)
+}
+
 /// What the provider shows, and then our own part, where it waits for us.
 async fn look(
     facts: &Facts,
     known_as: &ProviderPayment,
     (is_wanted, now): (bool, Timestamp),
 ) -> Heard {
-    let seen = match facts.account.look(known_as).await {
+    let seen = match look_from(&facts.from, &*facts.account, known_as).await {
         Ok(seen) => seen,
         Err(fault) => return Heard::nothing(fault),
     };
+    if is_untried(&facts.row, &seen) {
+        return go(facts, known_as, (is_wanted, now)).await;
+    }
+    let is_here = matches!(facts.from, From::Here(..));
+    if is_here && is_wanted && seen.waits_for == Some(WaitsFor::Us) {
+        // The bank is done with the person, also if they closed the page since.
+        let again = facts.account.confirm_again(&facts.row.id, known_as, now);
+        return Heard::written(again.await);
+    }
+    Heard::seen(seen)
+}
+
+/// Asks for the money of a payment that waits for our go, or cancels it if nobody expects that any
+/// more.
+async fn go(
+    facts: &Facts,
+    known_as: &ProviderPayment,
+    (is_wanted, now): (bool, Timestamp),
+) -> Heard {
+    if !is_wanted || has_waited(&facts.row, now) {
+        return Heard {
+            why: is_wanted.then_some(PaymentFailure::NotTaken),
+            ..Heard::written(facts.account.cancel(known_as).await)
+        };
+    }
     match &facts.from {
-        From::Here(typed, keeps) if is_untried(&facts.row, &seen) => {
-            let is_late = has_waited(&facts.row, now);
-            if is_wanted && !is_late {
-                return take(facts, known_as, typed, keeps.is_some()).await;
-            }
-            Heard {
-                why: is_wanted.then_some(PaymentFailure::NotTaken),
-                ..Heard::written(facts.account.cancel(known_as).await)
-            }
-        }
-        From::Here(..) if is_wanted && seen.waits_for == Some(WaitsFor::Us) => {
-            // The bank is done with the person, also if they closed the page since.
-            let again = facts.account.confirm_again(&facts.row.id, known_as, now);
-            Heard::written(again.await)
-        }
-        From::Here(..) | From::Form | From::FormToKeep(_) | From::Saved(..) | From::Gone => {
-            Heard::seen(seen)
+        From::Here(typed, keeps) => take(facts, known_as, typed, keeps.is_some()).await,
+        From::Reader(reader) => show_on(facts, known_as, reader).await,
+        From::Form | From::FormToKeep(_) | From::Saved(..) | From::Gone => {
+            Heard::event(PaymentEvent::Shows(Shown::NeedsClient))
         }
     }
 }
@@ -378,7 +455,7 @@ async fn ask_provider(facts: &Facts, store: &dyn Store, now: Timestamp) -> Resul
     let next = next_move(row.state, row.provider.is_some(), is_wanted, times);
     Ok(match (next, &row.provider) {
         (Move::Look, Some(known_as)) => look(facts, known_as, (is_wanted, now)).await,
-        (Move::Cancel, Some(known_as)) => Heard::written(account.cancel(known_as).await),
+        (Move::Cancel, Some(known_as)) => cancel(facts, known_as).await,
         (Move::Find, _) => match account.find(&row.id, row.created_at).await {
             Ok(Some(seen)) => Heard::seen(seen),
             Ok(None) => Heard::event(PaymentEvent::Shows(Shown::Unknown)),
@@ -390,7 +467,7 @@ async fn ask_provider(facts: &Facts, store: &dyn Store, now: Timestamp) -> Resul
         // Without its number no card was asked for money. If it is at Stripe after all, only our own
         // key could take money with it.
         (Move::Start | Move::Look | Move::Cancel, None)
-            if row.here.is_some() && (!is_wanted || has_waited(row, now)) =>
+            if row.waits_for_our_go() && (!is_wanted || has_waited(row, now)) =>
         {
             let why = if is_wanted {
                 PaymentFailure::NotTaken
@@ -437,6 +514,12 @@ fn keep(id: &Id<Payment>, heard: &Heard, repos: &dyn Repos, ask: &Ask<'_>) -> Re
     }
     match (&heard.seen, heard.event) {
         (Some(seen), _) => hear(row, seen, repos, ask),
+        (None, Some(PaymentEvent::CancelAsked)) => stop(
+            row,
+            heard.why.unwrap_or(PaymentFailure::GivenUp),
+            repos,
+            ask,
+        ),
         (None, Some(event)) => happens(row, event, repos, ask),
         (None, None) => Ok(()),
     }
@@ -546,7 +629,7 @@ pub async fn ask_about(
         return Ok(None);
     }
     let mut heard = ask_provider(&facts, outside.store, outside.clock.now()).await?;
-    let is_new = facts.row.here.is_some() && facts.row.provider.is_none();
+    let is_new = facts.row.waits_for_our_go() && facts.row.provider.is_none();
     if is_new && heard.seen.is_some() {
         // Its number is kept before the card is asked for money. The person may have left since.
         change(outside, id, &heard, None)?;

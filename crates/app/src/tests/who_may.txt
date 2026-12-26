@@ -134,6 +134,9 @@ agents: never
   set_person_consents
   pay_sale *
   drop_sale *
+  pay_at_reader *
+  check_reader *
+  stop_reader *
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
@@ -184,6 +187,7 @@ agents: never
   list_at_desk
   count_cash
   start_sale
+  list_desk_readers
   use_gift_card_for_client
   add_client_place
   remove_client_place *
@@ -486,6 +490,9 @@ people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
   list_sign_in_providers
+  get_card_readers
+  place_card_reader
+  remove_card_reader *
   list_team
   list_roles
   list_card_accounts

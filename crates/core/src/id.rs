@@ -97,6 +97,7 @@ kinds! {
     Backup = "bak",
     Membership = "mbr",
     PaymentMethod = "pmt",
+    CardReader = "rdr",
     Connection = "con",
     Task = "tsk",
     TaskLane = "tln",

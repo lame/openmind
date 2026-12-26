@@ -12,6 +12,7 @@ pub mod board;
 pub mod booking;
 pub mod books;
 pub mod card_accounts;
+pub mod card_readers;
 pub mod cash;
 pub mod change_sets;
 pub mod checkout;

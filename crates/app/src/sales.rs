@@ -1,6 +1,7 @@
 //! Selling at the desk. A sale is worked out first and paid then, so what the client hears is what
 //! they pay.
 
+pub mod at_reader;
 pub mod billing;
 pub mod lists;
 pub mod refund;
@@ -296,7 +297,7 @@ impl Command for StartSale {
 }
 
 /// The order, for someone who may sell in its studio.
-fn own(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
+pub fn own(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
     let order = repos.orders().get(id)?.ok_or(ProblemCode::NotFound)?;
     require(ask.actor, &sells_at(&order.studio))?;
     Ok(order)
@@ -478,6 +479,16 @@ pub fn complete(
     paying::paid(&order.id, lines, repos, ask)
 }
 
+/// A card that is still being asked may take the money.
+fn check_no_card(order: &OrderRow, repos: &dyn Repos) -> Result<(), Stop> {
+    let by_card = repos.card_payments().last_of(&order.id)?;
+    let is_open = by_card.is_some_and(|payment| payment.state.is_open());
+    if is_open {
+        return Err(ProblemCode::WrongMoment.into());
+    }
+    Ok(())
+}
+
 fn take_money(
     paid: &PaySale,
     order: &OrderRow,
@@ -552,11 +563,7 @@ impl Command for PaySale {
             return Err(ProblemCode::NotOpen.into());
         }
         check_whole(self, &order)?;
-        // The card may still take the money.
-        let by_card = repos.card_payments().last_of(&order.id)?;
-        if by_card.is_some_and(|payment| payment.state.is_open()) {
-            return Err(ProblemCode::WrongMoment.into());
-        }
+        check_no_card(&order, repos)?;
         let lines = repos.orders().lines(&order.id)?;
         check_people(&order, &lines, repos)?;
         let books = KeepsBooks::from(&live);
@@ -591,9 +598,11 @@ impl Command for DropSale {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut order = own(&self.order_id, repos, ask)?;
         // A bill of a membership is let go with `waive_period`, by who may give passes.
-        if order.state == OrderState::AwaitingPayment {
+        let is_bill = order.through != SoldThrough::Desk;
+        if is_bill && order.state == OrderState::AwaitingPayment {
             return Err(ProblemCode::NotAllowed.into());
         }
+        check_no_card(&order, repos)?;
         if order.state != OrderState::Void {
             moves(&mut order, OrderEvent::GivenUp, repos)?;
         }

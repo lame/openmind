@@ -1093,6 +1093,28 @@
           }
         ]
       },
+      "AtReader": {
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReaderPayment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last try at a reader. `None`: there was none."
+          }
+        },
+        "required": [
+          "order"
+        ],
+        "type": "object"
+      },
       "Attendance": {
         "description": "How someone takes part.",
         "enum": [
@@ -2785,6 +2807,63 @@
         ],
         "type": "object"
       },
+      "CardReaderInfo": {
+        "properties": {
+          "is_online": {
+            "type": "boolean"
+          },
+          "known_as": {
+            "description": "Stripe's name for it, which begins with `tmr_`.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReaderPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it stands. `None`: nowhere yet."
+          }
+        },
+        "required": [
+          "known_as",
+          "name",
+          "is_online"
+        ],
+        "type": "object"
+      },
+      "CardReaders": {
+        "properties": {
+          "items": {
+            "description": "Those that Stripe has now, and those that stand here and are no longer there.",
+            "items": {
+              "$ref": "#/components/schemas/CardReaderInfo"
+            },
+            "type": "array"
+          },
+          "no_answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NoReaders"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why only those that stand here are shown."
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "CashCounted": {
         "properties": {
           "at": {
@@ -4308,6 +4387,19 @@
         },
         "required": [
           "studio_id"
+        ],
+        "type": "object"
+      },
+      "CheckReader": {
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
         ],
         "type": "object"
       },
@@ -6790,6 +6882,37 @@
         "required": [
           "with",
           "amount"
+        ],
+        "type": "object"
+      },
+      "DeskReader": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "reader_id": {
+            "pattern": "^rdr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reader_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "DeskReaders": {
+        "properties": {
+          "items": {
+            "description": "Empty where no cards are taken.",
+            "items": {
+              "$ref": "#/components/schemas/DeskReader"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -12733,6 +12856,25 @@
           }
         ]
       },
+      "NoReaders": {
+        "oneOf": [
+          {
+            "const": "no_account",
+            "description": "The merchant has no account that takes cards.",
+            "type": "string"
+          },
+          {
+            "const": "no_right",
+            "description": "The key may not use card readers.",
+            "type": "string"
+          },
+          {
+            "const": "not_now",
+            "description": "Stripe did not answer.",
+            "type": "string"
+          }
+        ]
+      },
       "NoteArrival": {
         "additionalProperties": false,
         "description": "The tags of the address a person came in with, told after they signed in.",
@@ -14475,6 +14617,25 @@
         ],
         "type": "object"
       },
+      "PayAtReader": {
+        "additionalProperties": false,
+        "description": "Has a reader ask for a card for the whole of a sale or a bill.",
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reader_id": {
+            "pattern": "^rdr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "reader_id"
+        ],
+        "type": "object"
+      },
       "PayHours": {
         "properties": {
           "from": {
@@ -14684,6 +14845,16 @@
           {
             "const": "sent_back",
             "description": "It was paid, but what it was for could not be given any more. So the money goes back.",
+            "type": "string"
+          },
+          {
+            "const": "reader_off",
+            "description": "The card reader on the counter is off, or has no network.",
+            "type": "string"
+          },
+          {
+            "const": "reader_busy",
+            "description": "The card reader is at work for something else.",
             "type": "string"
           }
         ]
@@ -15127,6 +15298,29 @@
         },
         "required": [
           "client_place_id"
+        ],
+        "type": "object"
+      },
+      "PlaceCardReader": {
+        "additionalProperties": false,
+        "description": "Says in which studio a reader stands, or that it stands in another one now.",
+        "properties": {
+          "known_as": {
+            "type": "string"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "known_as",
+          "studio_id"
         ],
         "type": "object"
       },
@@ -16226,6 +16420,11 @@
             "type": "string"
           },
           {
+            "const": "reader_at_work",
+            "description": "The card reader still asks for another card.",
+            "type": "string"
+          },
+          {
             "const": "no_marketing_email",
             "description": "No email service that takes marketing is connected here.",
             "type": "string"
@@ -17197,6 +17396,59 @@
         ],
         "type": "object"
       },
+      "ReaderPayment": {
+        "properties": {
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentFailure"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Known a little before the end too."
+          },
+          "is_open": {
+            "type": "boolean"
+          },
+          "payment_id": {
+            "pattern": "^pay_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reader_name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PaymentState",
+            "description": "While it is open, the sale cannot be paid in another way."
+          }
+        },
+        "required": [
+          "payment_id",
+          "reader_name",
+          "state",
+          "is_open"
+        ],
+        "type": "object"
+      },
+      "ReaderPlace": {
+        "properties": {
+          "reader_id": {
+            "pattern": "^rdr_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reader_id",
+          "studio_id"
+        ],
+        "type": "object"
+      },
       "RecoveryCodes": {
         "description": "For the day the phone is lost. They are shown once, and each works once. Empty if the person has\nsome already, from another second factor.",
         "properties": {
@@ -17533,6 +17785,19 @@
       },
       "RemoveAuthenticator": {
         "additionalProperties": false,
+        "type": "object"
+      },
+      "RemoveCardReader": {
+        "additionalProperties": false,
+        "properties": {
+          "reader_id": {
+            "pattern": "^rdr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reader_id"
+        ],
         "type": "object"
       },
       "RemoveClientPlace": {
@@ -21579,6 +21844,19 @@
         },
         "required": [
           "token"
+        ],
+        "type": "object"
+      },
+      "StopReader": {
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
         ],
         "type": "object"
       },
@@ -27454,6 +27732,158 @@
         "summary": "Disconnect an account that takes cards"
       }
     },
+    "/api/v1/card-readers": {
+      "get": {
+        "description": "The card readers in a merchant's Stripe account, whether each is on, and in which studio it stands. A new one is set up at Stripe first, and then placed here.",
+        "operationId": "get_card_readers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardReaders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Card readers of a merchant"
+      }
+    },
+    "/api/v1/card-readers/place": {
+      "post": {
+        "description": "Lets the desk of a studio take cards at this reader of the merchant's Stripe account. A reader stands in one studio at a time.",
+        "operationId": "place_card_reader",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "known_as": "tmr_from_stripe",
+                "merchant_id": "mer_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PlaceCardReader"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderPlace"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say where a card reader stands"
+      }
+    },
+    "/api/v1/card-readers/remove": {
+      "post": {
+        "description": "The desk takes no more cards at this reader. It stays as it is at Stripe, and a payment that is on it now goes on.",
+        "operationId": "remove_card_reader",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "reader_id": "rdr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveCardReader"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a card reader"
+      }
+    },
     "/api/v1/change-sets": {
       "get": {
         "description": "What was proposed: by the program itself, by the person who asks or, for who runs the company, by anyone. The newest hundred.",
@@ -29531,6 +29961,212 @@
           }
         },
         "summary": "What the desk can sell"
+      }
+    },
+    "/api/v1/desk/reader/check": {
+      "post": {
+        "description": "Asks Stripe about the last try to pay a sale at a card reader. If it was paid, the client has what they bought.",
+        "operationId": "check_reader",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CheckReader"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtReader"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Ask what became of a card at the reader"
+      }
+    },
+    "/api/v1/desk/reader/pay": {
+      "post": {
+        "description": "Sends the total of a sale or a bill to a card reader in its studio, and the client holds their card to it. The sale is paid once Stripe says so: ask with `check_reader`. If the reader is off or at work, or the card is refused, another try or another way to pay can follow.",
+        "operationId": "pay_at_reader",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000",
+                "reader_id": "rdr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PayAtReader"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtReader"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take a card at the reader"
+      }
+    },
+    "/api/v1/desk/reader/stop": {
+      "post": {
+        "description": "The reader stops asking for a card for this sale. If the card was taken just before, the sale is paid. Otherwise it can be paid in another way.",
+        "operationId": "stop_reader",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StopReader"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtReader"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Call off a card at the reader"
+      }
+    },
+    "/api/v1/desk/readers": {
+      "get": {
+        "description": "The card readers that stand in a studio, for who sells there.",
+        "operationId": "list_desk_readers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskReaders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Card readers of a studio"
       }
     },
     "/api/v1/desk/roster": {

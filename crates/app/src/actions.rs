@@ -25,6 +25,10 @@ use openmind_contract::campaigns::{
     CancelCampaign, ChangeCampaign, CountAudience, CreateCampaign, ScheduleCampaign,
 };
 use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount};
+use openmind_contract::card_readers::{
+    CheckReader, GetCardReaders, ListDeskReaders, PayAtReader, PlaceCardReader, RemoveCardReader,
+    StopReader,
+};
 use openmind_contract::change_sets::{
     ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
 };
@@ -303,6 +307,10 @@ fn sales(visitor: &mut impl Visit) {
     visitor.command::<RemoveMyCard>();
     visitor.command::<PayMyBill>();
     visitor.command::<DropSale>();
+    visitor.query::<ListDeskReaders>();
+    visitor.command::<PayAtReader>();
+    visitor.command::<CheckReader>();
+    visitor.command::<StopReader>();
     visitor.command::<RefundOrder>();
     visitor.command::<ChangeCredit>();
     visitor.query::<GetGiftCardCode>();
@@ -408,6 +416,9 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<ListSignInProviders>();
     visitor.command::<ConnectCardAccount>();
     visitor.command::<DisconnectCardAccount>();
+    visitor.query::<GetCardReaders>();
+    visitor.command::<PlaceCardReader>();
+    visitor.command::<RemoveCardReader>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
     visitor.query::<ListSites>();

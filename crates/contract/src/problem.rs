@@ -138,6 +138,8 @@ pub enum ProblemCode {
     NeedsSecondPerson,
     /// The studio takes no cards here at the moment.
     NoCards,
+    /// The card reader still asks for another card.
+    ReaderAtWork,
     /// No email service that takes marketing is connected here.
     NoMarketingEmail,
     /// A marketing email has to name the studio's postal address, and it has none yet.
@@ -211,6 +213,7 @@ impl ProblemCode {
             | Self::NotLive
             | Self::NeedsSecondPerson
             | Self::NoCards
+            | Self::ReaderAtWork
             | Self::NoMarketingEmail
             | Self::NoPostalAddress
             | Self::TheirOwnNo

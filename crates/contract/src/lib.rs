@@ -9,6 +9,7 @@ pub mod bookings;
 pub mod books;
 pub mod campaigns;
 pub mod card_accounts;
+pub mod card_readers;
 pub mod change_sets;
 pub mod checkout;
 pub mod codes;

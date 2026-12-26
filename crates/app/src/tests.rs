@@ -486,6 +486,12 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     // Nobody asked Stripe about the keys.
     ("connect_card_account", ProblemCode::ServiceUnavailable),
     ("disconnect_card_account", ProblemCode::NotFound),
+    ("place_card_reader", ProblemCode::ServiceUnavailable),
+    ("remove_card_reader", ProblemCode::NotFound),
+    ("list_desk_readers", ProblemCode::NotFound),
+    ("pay_at_reader", ProblemCode::NotFound),
+    ("check_reader", ProblemCode::NotFound),
+    ("stop_reader", ProblemCode::NotFound),
     ("start_checkout", ProblemCode::NotFound),
     ("get_card_form", ProblemCode::NotFound),
     ("show_payment_box", ProblemCode::NeedsSignIn),

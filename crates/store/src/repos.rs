@@ -12,6 +12,7 @@ use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::campaigns::CampaignRepo;
 use openmind_ports::repos::card_payments::CardPaymentRepo;
+use openmind_ports::repos::card_readers::CardReaderRepo;
 use openmind_ports::repos::card_refunds::CardRefundRepo;
 use openmind_ports::repos::change_sets::ChangeSetRepo;
 use openmind_ports::repos::codes::CodeRepo;
@@ -69,6 +70,7 @@ mod bookings;
 mod books;
 mod campaigns;
 mod card_payments;
+mod card_readers;
 mod card_refunds;
 pub mod change_sets;
 pub mod codes;
@@ -235,6 +237,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
 
+    fn card_readers(&self) -> &dyn CardReaderRepo {
+        self
+    }
     fn payment_box(&self) -> &dyn PaymentBoxRepo {
         self
     }

@@ -92,8 +92,9 @@ function Brought({
 function ToPay({ order }: { order: Order }) {
   const texts = useMessages().salesPage;
   const language = useLanguage();
-  const { order_id, state, pay_by } = order;
-  const callOff = state === 'open' && (
+  const { order_id, state, pay_by, at_desk } = order;
+  // A bill is not called off, but let go of.
+  const callOff = (state === 'open' || at_desk) && (
     <ActButton path="/api/v1/desk/sale/drop" input={{ order_id }}>
       {texts.callOff}
     </ActButton>
