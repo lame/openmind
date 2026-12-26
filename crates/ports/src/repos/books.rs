@@ -101,6 +101,8 @@ pub trait BookRepo {
     fn merchants(&self) -> Result<Vec<MerchantRow>, DbFault>;
     /// From now on it runs on Openmind.
     fn go_live(&self, merchant: &Id<Merchant>, now: Timestamp) -> Result<(), DbFault>;
+    /// Between the first set-up and the start, while another system still runs the studio.
+    fn set_state(&self, merchant: &Id<Merchant>, state: MerchantState) -> Result<(), DbFault>;
     /// The last day of the last closed month.
     fn closed_through(&self, merchant: &Id<Merchant>) -> Result<Option<Date>, DbFault>;
     fn close(

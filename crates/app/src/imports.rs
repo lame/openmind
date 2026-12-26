@@ -1,0 +1,425 @@
+//! Bringing a studio over from another system: what a person does. The work itself is done in the
+//! background, by [`job`], one short step after the other.
+
+use openmind_contract::imports::{
+    CutOver, DecideImportNames, DecidedName, ImportStarted, ImportWork, RunImport, StartImport,
+};
+use openmind_contract::me::Done;
+use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_core::access::{Need, Permission, Scope};
+use openmind_core::id::{Id, Import};
+use openmind_core::import::plan::{Compared, Count, ImportState, SignedOff, Step};
+use openmind_core::import::{
+    FutureUses, ImportPart, ImportSource, NameDecision, NameKind, Verdict,
+};
+use openmind_core::merchant::MerchantState;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::imports::{Again, ImportFileRow, ImportRow, NameRow};
+use openmind_ports::repos::jobs::JobName;
+use openmind_ports::repos::{DomainEvent, Repos};
+
+use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use crate::books::merchant;
+use crate::form::Form;
+
+mod bring;
+mod check;
+pub mod files;
+pub mod job;
+mod names;
+mod people;
+mod reading;
+mod round;
+mod settle;
+mod undo;
+pub mod view;
+
+const LONGEST_NOTE: usize = 1_000;
+const MOST_NAMES: usize = 500;
+
+/// Whoever brings a company over sees everyone in it and changes everything.
+fn runs_it() -> Need {
+    Need::Strong(Box::new(sees_it()))
+}
+
+fn sees_it() -> Need {
+    Need::Can(Permission::CompanyEdit, Scope::Company)
+}
+
+fn found(id: &Id<Import>, repos: &dyn Repos) -> Result<ImportRow, Stop> {
+    let import = repos.imports().get(id)?;
+    Ok(import.ok_or(ProblemCode::NotFound)?)
+}
+
+/// One that waits for a person, and has not moved.
+fn waiting(id: &Id<Import>, repos: &dyn Repos) -> Result<ImportRow, Stop> {
+    let import = found(id, repos)?;
+    if import.step.is_some() {
+        return Err(ProblemCode::WrongMoment.into());
+    }
+    match import.state {
+        ImportState::Open | ImportState::Applied => Ok(import),
+        ImportState::Moved | ImportState::Undone => Err(ProblemCode::NotOpen.into()),
+    }
+}
+
+/// One that can still be taken back. Also in the middle of a step, if that step does not work.
+fn undoable(id: &Id<Import>, repos: &dyn Repos) -> Result<ImportRow, Stop> {
+    let import = found(id, repos)?;
+    let is_stuck = import.fault.is_some() && import.step != Some(Step::Undo);
+    if is_stuck && matches!(import.state, ImportState::Open | ImportState::Applied) {
+        return Ok(import);
+    }
+    waiting(id, repos)
+}
+
+/// A studio that takes bookings by now is no longer moved, nor taken back.
+fn is_not_live(import: &ImportRow, repos: &dyn Repos) -> Result<(), Stop> {
+    match merchant(repos, Some(&import.merchant))?.state {
+        MerchantState::Setup | MerchantState::Shadow => Ok(()),
+        MerchantState::Live | MerchantState::Paused => Err(ProblemCode::NotOpen.into()),
+    }
+}
+
+fn note(import: &Id<Import>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    let import = import.clone();
+    let event = DomainEvent::ImportMoved { import };
+    repos.events().add(&event, ask.actor, ask.now)
+}
+
+/// The job does this next.
+fn begin(import: ImportRow, step: Step, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    let import = ImportRow {
+        step: Some(step),
+        fault: None,
+        ..import
+    };
+    repos.imports().change(&import)?;
+    repos.jobs().hurry(JobName::BringOver, ask.now)?;
+    note(&import.id, repos, ask)?;
+    Ok(Done {})
+}
+
+impl Command for StartImport {
+    type Done = ImportStarted;
+    const FACTS: Facts = Facts {
+        name: "start_import",
+        path: "/api/v1/imports/start",
+        title: "Bring a studio over",
+        description: "Begins to bring clients, passes, memberships and bookings over from another system. Nothing of the studio changes until it is applied, and until the move all of it can be undone.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            source: ImportSource::Csv,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        runs_it()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ImportStarted, Stop> {
+        let rules = repos.places().rules(&self.studio_id)?;
+        let rules = rules.ok_or(ProblemCode::NotFound)?;
+        let seller = merchant(repos, Some(&rules.merchant))?;
+        if seller.state != MerchantState::Setup {
+            return Err(ProblemCode::NotOpen.into());
+        }
+        let import = ImportRow {
+            id: ask.new_id()?,
+            merchant: seller.id,
+            studio: self.studio_id.clone(),
+            source: self.source,
+            future_uses: self.source.likely_future_uses(),
+            state: ImportState::Open,
+            round: 0,
+            step: None,
+            fault: None,
+            signed: None,
+            started_by: ask.person()?.clone(),
+            started_at: ask.now,
+            moved_at: None,
+            bills_from: None,
+        };
+        let mut all = repos.imports().all()?.into_iter();
+        if all.any(|one| one.merchant == import.merchant && one.state != ImportState::Undone) {
+            return Err(ProblemCode::InUse.into());
+        }
+        repos.imports().add(&import)?;
+        note(&import.id, repos, ask)?;
+        Ok(ImportStarted {
+            import_id: import.id,
+        })
+    }
+}
+
+/// The first of the files to read. All of them must be here, and a person must have said what each
+/// is about.
+fn first_to_read(import: &ImportRow, repos: &dyn Repos) -> Result<ImportFileRow, Stop> {
+    let mut new = repos.imports().files(&import.id)?;
+    new.retain(|file| file.read_in.is_none());
+    let is_ready = |file: &ImportFileRow| {
+        let is_wanted = file.layout.is_some() && file.head.is_some();
+        is_wanted && files::is_complete(file)
+    };
+    if !new.iter().all(is_ready) {
+        return Err(Refusal::wrong("files").into());
+    }
+    let first = new.into_iter().next();
+    first.ok_or_else(|| Refusal::fields(&[("files", FieldCode::Missing)]).into())
+}
+
+fn read(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    let first = first_to_read(&import, repos)?;
+    let round = import.round.saturating_add(1);
+    let step = Step::Read {
+        at: first.head.map_or(0, |head| head.starts),
+        file: first.id,
+    };
+    begin(ImportRow { round, ..import }, step, repos, ask)
+}
+
+fn apply(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    if import.round == 0 {
+        return Err(Refusal::fields(&[("files", FieldCode::Missing)]).into());
+    }
+    is_not_live(&import, repos)?;
+    // From here on the studio follows the old system, so nobody can book or sell anything.
+    repos
+        .books()
+        .set_state(&import.merchant, MerchantState::Shadow)?;
+    begin(import, Step::Prepare, repos, ask)
+}
+
+/// After the move. The old system charged for the last time, so ours may begin.
+fn start_billing(import: &ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    if import.state != ImportState::Moved || import.bills_from.is_some() {
+        return Err(ProblemCode::NotOpen.into());
+    }
+    repos.imports().release_bills(&import.id)?;
+    repos.imports().change(&ImportRow {
+        bills_from: Some(ask.now),
+        ..import.clone()
+    })?;
+    repos.jobs().hurry(JobName::BillMemberships, ask.now)?;
+    note(&import.id, repos, ask)?;
+    Ok(Done {})
+}
+
+impl Command for RunImport {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "run_import",
+        path: "/api/v1/imports/run",
+        title: "Go on with an import",
+        description: "Reads the new files, brings over what was read, takes all of it back, or lets the first bills go out after the move. It is done in the background.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            import_id: Id::example(1),
+            work: ImportWork::Read,
+            visits_taken_when_booked: None,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        runs_it()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        if self.work == ImportWork::StartBilling {
+            return start_billing(&found(&self.import_id, repos)?, repos, ask);
+        }
+        if self.work == ImportWork::Undo {
+            let import = undoable(&self.import_id, repos)?;
+            is_not_live(&import, repos)?;
+            return begin(import, Step::Undo, repos, ask);
+        }
+        let mut import = waiting(&self.import_id, repos)?;
+        match self.visits_taken_when_booked {
+            Some(true) => import.future_uses = FutureUses::AlreadyTaken,
+            Some(false) => import.future_uses = FutureUses::NotYet,
+            None => {}
+        }
+        match self.work {
+            ImportWork::Read => read(import, repos, ask),
+            ImportWork::Apply => apply(import, repos, ask),
+            ImportWork::Undo | ImportWork::StartBilling => begin(import, Step::Undo, repos, ask),
+        }
+    }
+}
+
+/// `row` as a person decided it.
+fn decided(row: &NameRow, wish: &DecidedName, ours: &names::Ours) -> Result<NameRow, Stop> {
+    let is_made = matches!(
+        row.kind,
+        NameKind::Service | NameKind::Pass | NameKind::Membership
+    );
+    let mut form = Form::default();
+    let is_right = match wish.decision {
+        NameDecision::Ours => {
+            let id = wish.our_id.as_deref();
+            id.is_some_and(|id| ours.has(row.kind, id))
+        }
+        NameDecision::Create => is_made && wish.our_id.is_none(),
+        NameDecision::Open | NameDecision::LeaveOut => wish.our_id.is_none(),
+    };
+    form.check("names", is_right);
+    form.finish()?;
+    Ok(NameRow {
+        decision: wish.decision,
+        our_id: wish.our_id.clone(),
+        ..row.clone()
+    })
+}
+
+/// Whether rows with this name may be here already. Then it stays, or all is undone first.
+fn is_fixed(row: &NameRow, import: &ImportRow) -> bool {
+    let has_rows = matches!(row.decision, NameDecision::Ours | NameDecision::Create);
+    row.made || (import.state == ImportState::Applied && has_rows)
+}
+
+impl Command for DecideImportNames {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "decide_import_names",
+        path: "/api/v1/imports/names",
+        title: "Say what the old names stand for",
+        description: "Says which service, person, room, pass or membership of yours each name of the old system means, whether to make a new one, or to leave its rows out. Then the rows are looked at again.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            import_id: Id::example(1),
+            names: vec![DecidedName {
+                kind: NameKind::Pass,
+                plain: "10 class pass".to_owned(),
+                decision: NameDecision::Create,
+                our_id: None,
+            }],
+        }
+    }
+
+    fn needs(&self) -> Need {
+        runs_it()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let import = waiting(&self.import_id, repos)?;
+        let mut form = Form::default();
+        form.check("names", (1..=MOST_NAMES).contains(&self.names.len()));
+        form.finish()?;
+        let known = repos.imports().names(&import.id)?;
+        let ours = names::Ours::read(&import, repos)?;
+        for wish in &self.names {
+            let mut rows = known.iter();
+            let row = rows.find(|row| row.kind == wish.kind && row.plain == wish.plain);
+            let row = row.ok_or(ProblemCode::NotFound)?;
+            let new = decided(row, wish, &ours)?;
+            if new == *row {
+                continue;
+            }
+            if is_fixed(row, &import) {
+                return Err(ProblemCode::InUse.into());
+            }
+            repos
+                .imports()
+                .decide(&import.id, &new, Some(ask.person()?))?;
+        }
+        for part in ImportPart::ALL {
+            repos.imports().uncheck(&import.id, part, Again::Open)?;
+        }
+        begin(import, Step::Check, repos, ask)
+    }
+}
+
+/// Whether rows of this verdict wait to be brought over.
+fn is_waiting(verdict: Verdict) -> bool {
+    match verdict {
+        Verdict::Unchecked | Verdict::Create | Verdict::Link | Verdict::Update | Verdict::Gone => {
+            true
+        }
+        Verdict::Same | Verdict::LeftOut | Verdict::Over | Verdict::Problem => false,
+    }
+}
+
+/// A row that has a problem now may have come over before.
+fn is_maybe_here(verdict: Verdict) -> bool {
+    matches!(verdict, Verdict::Same | Verdict::Problem)
+}
+
+/// Whether someone has to say why it may stay as it is.
+fn is_unclear(counts: &[Count], compared: &[Compared]) -> bool {
+    let has_problem = |count: &Count| count.troubled > 0 || count.verdict == Verdict::LeftOut;
+    counts.iter().any(has_problem) || compared.iter().any(Compared::is_off)
+}
+
+impl Command for CutOver {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "cut_over",
+        path: "/api/v1/imports/cut-over",
+        title: "Change over",
+        description: "From now on the studio runs here: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            import_id: Id::example(1),
+            autopay_off_on: None,
+            note: None,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        runs_it()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let import = waiting(&self.import_id, repos)?;
+        let counts = repos.imports().counts(&import.id)?;
+        if import.state != ImportState::Applied || counts.iter().any(|one| is_waiting(one.verdict))
+        {
+            return Err(ProblemCode::WrongMoment.into());
+        }
+        let today = merchant(repos, Some(&import.merchant))?.zone.day(ask.now);
+        let has_members = counts
+            .iter()
+            .any(|one| one.part == ImportPart::Memberships && is_maybe_here(one.verdict));
+        let compared = repos.imports().compare(&import.id)?;
+        let mut form = Form::default();
+        let note = self.note.as_deref().unwrap_or_default();
+        let note = form.lines("note", note, LONGEST_NOTE);
+        form.check("note", !note.is_empty() || !is_unclear(&counts, &compared));
+        // Tomorrow, when the old system charged this morning.
+        let tomorrow = today.tomorrow().unwrap_or(today);
+        let is_off = self.autopay_off_on;
+        let is_off = is_off.map_or(!has_members, |day| day <= tomorrow);
+        form.check("autopay_off_on", is_off);
+        form.finish()?;
+        let signed = SignedOff {
+            autopay_off_on: self.autopay_off_on,
+            note: (!note.is_empty()).then_some(note),
+        };
+        let import = ImportRow {
+            signed: Some(signed),
+            ..import
+        };
+        begin(import, Step::Prepare, repos, ask)
+    }
+}

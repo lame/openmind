@@ -59,6 +59,8 @@ struct Someone {
     payer: usize,
     child: Option<usize>,
     visits: Vec<Visit>,
+    /// Before the studio moved here: how many days ago, and what became of it.
+    past: Vec<(i64, &'static str)>,
     tickets: Vec<Ticket>,
 }
 
@@ -144,6 +146,14 @@ impl Dice {
             payer: self.one_of(&[number, other]),
             child: (number > 0 && self.one_in(8)).then_some(other),
             visits: (0..self.below(5)).map(|_| self.visit()).collect(),
+            past: (0..self.below(3).saturating_sub(1))
+                .map(|_| {
+                    (
+                        self.day(70),
+                        self.one_of(&["attended", "unknown", "no_show"]),
+                    )
+                })
+                .collect(),
             tickets: (0..self.below(3)).map(|_| self.ticket()).collect(),
         }
     }
@@ -192,7 +202,19 @@ impl Visit {
 
 impl Someone {
     fn visits_at(&self, of: AudienceOf) -> Vec<Visit> {
-        let all = self.visits.iter().copied();
+        let past = self
+            .past
+            .iter()
+            .filter(|(_, outcome)| *outcome != "no_show");
+        // They were all at the first studio, and in no class of ours.
+        let past = past.map(|(ago, _)| Visit {
+            ago: *ago,
+            class: 9,
+            place: 1,
+            state: "attended",
+            is_called_off: false,
+        });
+        let all = self.visits.iter().copied().chain(past);
         all.filter(|visit| visit.is_at(of) && !visit.is_called_off)
             .collect()
     }
@@ -374,6 +396,10 @@ const BOOKINGS: &str = r"INSERT INTO bookings (booking_id, session_id, person_id
   SELECT printf('bkg_1%05d%020d', p.key, v.key), printf('ses_1%05d%020d', p.key, v.key),
     printf('per_1%025d', p.value ->> 'number'), 'in_person', v.value ->> 'state', 'client', 1, 0, 1
   FROM json_each(?1) AS p, json_each(p.value -> 'visits') AS v";
+const PAST: &str = r"INSERT INTO past_visits (import_id, outside_id, person_id, service_name, on_day, outcome)
+  SELECT 'imp_00000000010000000000000000', p.key || '/' || v.key, printf('per_1%025d', p.value ->> 'number'), 'Flow',
+    date('2027-01-05', (0 - (v.value ->> 0)) || ' days'), v.value ->> 1
+  FROM json_each(?1) AS p, json_each(p.value -> 'past') AS v";
 /// Each began with ten visits more than are left.
 const TICKETS: &str = r"INSERT INTO entitlements
   SELECT printf('pas_1%05d%020d', p.key, t.key), printf('per_1%025d', p.value ->> 'number'),
@@ -410,6 +436,9 @@ fn town(people: &[Someone]) -> Office {
          INSERT INTO studios VALUES
            ('stu_00000000020000000000000000', 'both', 'mer_00000000010000000000000000', 'y', 'Y', 'America/New_York', 'en', '{}', 'open', 0, 1),
            ('stu_00000000030000000000000000', 'both', 'mer_00000000020000000000000000', 'z', 'Z', 'America/New_York', 'en', '{}', 'open', 0, 1);
+         INSERT INTO imports (import_id, merchant_id, studio_id, source, future_uses, state, round, started_by, started_at)
+         VALUES ('imp_00000000010000000000000000', 'mer_00000000010000000000000000', 'stu_00000000010000000000000000',
+           'csv', 'not_yet', 'moved', 1, 'per_00000000010000000000000000', 0);
          INSERT INTO tags VALUES ('tag_00000000010000000000000000', 'Regulars', '#336699', 'person', NULL, NULL),
            ('tag_00000000020000000000000000', 'Early birds', '#336699', 'person', NULL, NULL);
          INSERT INTO services VALUES
@@ -422,7 +451,7 @@ fn town(people: &[Someone]) -> Office {
              '{"kind":"pack","valid":{"starts":"first_use","lasts":{"type":"months","count":1}}}', 'none', NULL, NULL, 1, 1, NULL);"#,
     );
     let people = serde_json::to_string(people).unwrap();
-    let rest = [TAGGED, CHILDREN, MEMBERS, SESSIONS, BOOKINGS, TICKETS];
+    let rest = [TAGGED, CHILDREN, MEMBERS, SESSIONS, BOOKINGS, PAST, TICKETS];
     for sql in PEOPLE.into_iter().chain(rest).chain(USED) {
         let run = |tx: &_| Sql::run(tx, sql, &[people.as_str().into()]);
         office.studio.store.0.transact(run).unwrap();
@@ -507,6 +536,7 @@ fn a_month_from_january_31_ends_with_february() {
             state: "booked",
             is_called_off: false,
         }],
+        past: vec![],
         tickets: vec![Ticket {
             runs: Runs::FromVisit(0),
             product: 2,

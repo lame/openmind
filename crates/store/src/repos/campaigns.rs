@@ -31,6 +31,9 @@ use crate::columns::{
 /// A tag that was removed is on nobody, and nobody can tell who had it. So a group without that tag
 /// is empty, and the email reaches nobody it was to leave out.
 ///
+/// Visits from before the studio moved here count too, or a client of many years would be new. Of
+/// those only the name of the class is known, so they count for no class of ours.
+///
 /// Who only waited for a place that never came was not there. Who came lately is read
 /// once for all people, not once for each of them, or it takes many seconds for a large company.
 ///
@@ -46,6 +49,9 @@ macro_rules! audience {
                SELECT b.person_id, b.state, s.starts_at, s.service_id
                FROM bookings AS b JOIN sessions AS s USING (session_id)
                WHERE s.studio_id IN places AND s.state <> 'cancelled'
+               UNION ALL SELECT p.person_id, 'attended', unixepoch(p.on_day) * 1000, NULL
+               FROM past_visits AS p JOIN imports AS i USING (import_id)
+               WHERE i.studio_id IN places AND p.outcome IN ('attended', 'unknown')
              ), came AS (
                SELECT person_id, starts_at, service_id FROM visits
                WHERE state IN ('booked', 'attended') AND starts_at <= ?6
