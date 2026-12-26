@@ -37,6 +37,7 @@ use crate::run::require;
 pub mod cancel;
 pub mod client;
 pub mod desk;
+pub mod later;
 pub mod lists;
 pub mod options;
 pub mod rules;

@@ -26,6 +26,7 @@ pub mod sales;
 pub mod schedule;
 pub mod services;
 pub mod sign_in;
+pub mod standing;
 pub mod tags;
 pub mod team;
 pub mod upkeep;

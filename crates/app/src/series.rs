@@ -16,10 +16,13 @@ use openmind_ports::repos::schedule::{InSeries, SeriesRow, SessionRow, Staging};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use crate::appointments::times::{DAYS_TO_MEET, StandingNeeds};
 use crate::booking::waitlist;
 use crate::form::Form;
 use crate::places::kept;
-use crate::plan::{Setting, check_free, edits, example_plan, read_plan, setting, slot_on};
+use crate::plan::{
+    Setting, check_free_for_class, check_standing, edits, example_plan, read_plan, setting, slot_on,
+};
 use crate::sessions::take_out;
 
 /// How far ahead the sessions are made.
@@ -137,11 +140,12 @@ fn made(
     for day in days_to_make(series) {
         let session = on_day(series, day, zone, ask)?;
         if session.slot.ends_at > ask.now {
-            check_free(&session, repos, ask.now)?;
+            check_free_for_class(&session, None, repos, ask.now)?;
             repos.schedule().add_session(&session)?;
             sessions = sessions.saturating_add(1);
         }
     }
+    check_later(series, None, zone, repos, ask)?;
     Ok(SeriesCreated {
         series_id: series.id.clone(),
         sessions,
@@ -166,7 +170,7 @@ impl Command for CreateSeries {
         name: "create_series",
         path: "/api/v1/series/create",
         title: "Plan what repeats",
-        description: "Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months.",
+        description: "Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months, or if it would ever meet a client's standing time.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSchedule),
     };
@@ -276,7 +280,7 @@ fn sorted(rows: Vec<SessionRow>, days: &[Date]) -> (Vec<SessionRow>, Vec<Session
 /// Gives the days of `new` to the sessions that were planned, and plans the others.
 fn replan(
     planned: Vec<SessionRow>,
-    new: &SeriesRow,
+    (new, was): (&SeriesRow, &SeriesRow),
     zone: &Zone,
     repos: &dyn Repos,
     ask: &Ask<'_>,
@@ -297,24 +301,58 @@ fn replan(
             .iter()
             .position(own)
             .map(|at| staying.swap_remove(at));
-        put(old, session, repos, ask)?;
+        if let Some(old) = old {
+            put(&old, session, repos, ask)?;
+        } else {
+            let before = before(was, day, zone, ask)?;
+            check_free_for_class(&session, before.as_ref(), repos, ask.now)?;
+            repos.schedule().add_session(&session)?;
+        }
+    }
+    check_later(new, Some(was), zone, repos, ask)
+}
+
+/// What the series had on a day before it changed, also if that was not made yet.
+fn before(
+    was: &SeriesRow,
+    day: Date,
+    zone: &Zone,
+    ask: &Ask<'_>,
+) -> Result<Option<SessionRow>, Stop> {
+    if was.rule.days_between(day, day).is_empty() {
+        return Ok(None);
+    }
+    on_day(was, day, zone, ask).map(Some)
+}
+
+/// On the days that are made later it must not meet a standing time either, because the series is made
+/// further ahead and would always win. What it `was` going to have, it keeps.
+fn check_later(
+    series: &SeriesRow,
+    was: Option<&SeriesRow>,
+    zone: &Zone,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let first = series.made_until.saturating_add(1.day());
+    let first = first.max(series.rule.from_on);
+    let last = first.saturating_add(DAYS_TO_MEET.days());
+    let needs = StandingNeeds::of_staging(&series.staging, last, repos)?;
+    if needs.is_empty() {
+        return Ok(());
+    }
+    for day in series.rule.days_between(first, last) {
+        let session = on_day(series, day, zone, ask)?;
+        let before = was.map(|was| before(was, day, zone, ask)).transpose()?;
+        check_standing(&session, before.flatten().as_ref(), &needs)?;
     }
     Ok(())
 }
 
-fn put(
-    old: Option<SessionRow>,
-    new: SessionRow,
-    repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<(), Stop> {
-    let Some(old) = old else {
-        check_free(&new, repos, ask.now)?;
-        return Ok(repos.schedule().add_session(&new)?);
-    };
-    let row = renewed(old, new);
+fn put(old: &SessionRow, new: SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let row = renewed(old.clone(), new);
     if is_coming(&row) {
-        check_free(&row, repos, ask.now)?;
+        check_free_for_class(&row, Some(old), repos, ask.now)?;
     }
     kept(repos.schedule().change_session(&row)?)?;
     waitlist::after_change(&row, repos, ask)
@@ -375,7 +413,7 @@ impl Command for ChangeSeries {
             .map_or(last_day, |until| until.min(last_day));
         kept(repos.schedule().end_series(&old, last_day)?)?;
         repos.schedule().add_series(&new)?;
-        replan(planned, &new, &setting.studio.time_zone, repos, ask)?;
+        replan(planned, (&new, &old), &setting.studio.time_zone, repos, ask)?;
         note(&DomainEvent::SeriesEnded { series: old.id }, repos, ask)?;
         let series = new.id.clone();
         note(&DomainEvent::SeriesStarted { series }, repos, ask)?;

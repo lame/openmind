@@ -4,7 +4,7 @@ use openmind_contract::bookings::{BookingCancelled, CancelBooking, CancelForClie
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::booking::{
-    BookingEvent, BookingState, CancelledBy, CannotCancel, decide_cancel,
+    BookingEvent, BookingState, CancelledBy, CannotCancel, Uses, decide_cancel,
 };
 use openmind_core::id::{Booking, Id};
 use openmind_core::schedule::SessionState;
@@ -12,7 +12,7 @@ use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::schedule::{SessionRow, Staging};
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use super::{Over, Place, end, is_over, step, waitlist, works_the_desk};
+use super::{Over, Place, end, is_over, later, step, waitlist, works_the_desk};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::family::on_behalf_of;
 use crate::passes;
@@ -30,6 +30,9 @@ fn cancel(
         CannotCancel::TooLate => ProblemCode::BookingClosed,
         CannotCancel::NotBooked => ProblemCode::NotOpen,
     })?;
+    if ended.uses == Uses::Keep {
+        later::pay_now(&row, place, repos, ask)?;
+    }
     let Over { row, returned } = end(row, ended, repos, ask)?;
     if row.state == BookingState::LateCancelled {
         // Nothing more can come of it, so what is kept is earned now.

@@ -20,26 +20,34 @@ pub enum JobName {
     MoveWaitlists,
     /// Settles who came, a day after the end.
     SettleVisits,
+    /// Makes the sessions of standing times.
+    KeepStandingTimes,
+    /// Takes their visits from passes, once they can no longer be cancelled for free.
+    PayStandingTimes,
     /// Ends the passes whose last day is over.
     EndPasses,
 }
 
 impl JobName {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
         Self::SettleVisits,
+        Self::KeepStandingTimes,
+        Self::PayStandingTimes,
         Self::EndPasses,
         Self::BackUp,
         Self::TryBackup,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 5] = [
+    pub const INSIDE: [Self; 7] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
         Self::SettleVisits,
+        Self::KeepStandingTimes,
+        Self::PayStandingTimes,
         Self::EndPasses,
     ];
     pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];

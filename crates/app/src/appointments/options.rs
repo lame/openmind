@@ -23,6 +23,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::standing::{check_none, keep_to_rooms};
 use super::{offered, option};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
@@ -376,6 +377,7 @@ impl Command for ChangeAppointmentOption {
         let id = option(&self.appointment_option_id, repos)?.id;
         let row = read(id, &self.option, repos)?;
         repos.appointments().change_option(&row)?;
+        keep_to_rooms(&row, repos)?;
         note(row.id, repos, ask)
     }
 }
@@ -406,6 +408,7 @@ impl Command for ArchiveAppointmentOption {
         // Also one whose service is gone.
         let row = repos.appointments().option(&self.appointment_option_id)?;
         let id = row.ok_or(ProblemCode::NotFound)?.id;
+        check_none(&id, repos)?;
         repos.appointments().archive_option(&id, ask.now)?;
         note(id, repos, ask)
     }

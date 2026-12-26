@@ -51,6 +51,7 @@ mod series;
 mod services;
 mod sign_in;
 mod sold;
+mod standing;
 mod tax_rates;
 
 const KEY: &str = "a-key-of-one-press";
@@ -473,6 +474,9 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("accept_offer", ProblemCode::NotFound),
     ("withdraw_request", ProblemCode::NotFound),
     ("answer_request", ProblemCode::NotFound),
+    ("list_standing_times", ProblemCode::NotFound),
+    ("start_standing_time", ProblemCode::NotFound),
+    ("end_standing_time", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),
