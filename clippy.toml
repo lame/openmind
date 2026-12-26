@@ -11,6 +11,7 @@ allow-indexing-slicing-in-tests = true
 disallowed-methods = [
   { path = "jiff::Timestamp::now", reason = "the caller passes the time in" },
   { path = "jiff::Zoned::now", reason = "the caller passes the time in", allow-invalid = true },
+  { path = "openmind_ports::http::Http::send", reason = "use ServiceClient, the one place that calls out", allow-invalid = true },
 ]
 disallowed-types = [
   { path = "std::time::SystemTime", reason = "the caller passes the time in" },

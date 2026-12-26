@@ -16,17 +16,18 @@ const MAY_USE: Readonly<Record<string, readonly string[]>> = {
   import: ['core', 'contract', 'ports'],
   app: ['core', 'contract', 'ports'],
   sites: ['core'],
+  platform: ['core', 'contract', 'ports'],
   testkit: ['core', 'contract', 'ports'],
-  api: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites'],
-  cloud: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites'],
+  api: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites', 'platform'],
+  cloud: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites', 'platform'],
   complexity: [],
-  'worker-tests': ['ports', 'testkit'],
+  'worker-tests': ['platform', 'ports', 'testkit'],
 };
 
 /** Outside crates that tie code to one place, and who may name them. */
 const ONLY_IN: Readonly<Record<string, readonly string[]>> = {
-  worker: ['api', 'cloud', 'worker-tests'],
-  'worker-macros': ['api', 'cloud'],
+  worker: ['api', 'cloud', 'platform', 'worker-tests'],
+  'worker-macros': ['api', 'cloud', 'platform'],
   rusqlite: ['testkit'],
 };
 

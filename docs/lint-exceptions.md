@@ -5,3 +5,5 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 
 | File | Rule | Why |
 | ---- | ---- | --- |
+| `crates/adapters/src/client.rs` | `clippy::disallowed_methods` | The one place that may call `Http::send` |
+| `tests/worker/src/outbound.rs` | `clippy::disallowed_methods` | Tests `Http::send` itself |

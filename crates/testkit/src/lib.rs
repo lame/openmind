@@ -6,3 +6,4 @@ pub mod sqlite;
 
 pub mod ambient;
 pub mod database_suite;
+pub mod http;

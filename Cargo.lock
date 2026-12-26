@@ -207,6 +207,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e"
 
 [[package]]
+name = "futures-executor"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432"
+dependencies = [
+ "futures-core",
+ "futures-task",
+ "futures-util",
+]
+
+[[package]]
 name = "futures-io"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -541,10 +552,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "openmind-adapters"
+version = "0.1.0"
+dependencies = [
+ "futures-executor",
+ "jiff",
+ "openmind-ports",
+ "openmind-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "openmind-api"
 version = "0.1.0"
 dependencies = [
- "jiff",
+ "openmind-platform",
  "openmind-ports",
  "openmind-store",
  "worker",
@@ -567,13 +590,29 @@ dependencies = [
  "jiff",
  "proptest",
  "sha2",
+ "zeroize",
+]
+
+[[package]]
+name = "openmind-platform"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "jiff",
+ "openmind-ports",
+ "worker",
 ]
 
 [[package]]
 name = "openmind-ports"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "jiff",
+ "openmind-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -590,6 +629,7 @@ dependencies = [
 name = "openmind-testkit"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "jiff",
  "openmind-core",
  "openmind-ports",
@@ -600,6 +640,8 @@ dependencies = [
 name = "openmind-worker-tests"
 version = "0.1.0"
 dependencies = [
+ "jiff",
+ "openmind-platform",
  "openmind-ports",
  "openmind-testkit",
  "worker",
@@ -1213,6 +1255,12 @@ dependencies = [
  "syn 3.0.10",
  "synstructure",
 ]
+
+[[package]]
+name = "zeroize"
+version = "1.9.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
 
 [[package]]
 name = "zerotrie"

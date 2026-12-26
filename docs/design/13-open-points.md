@@ -79,7 +79,7 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Risk | What we do |
 |---|---|
 | The scope is large | Each milestone is useful alone. The pilot is after M7, not at the end. The hub, video and hosted sites are not needed for it |
-| Rust on Workers has fewer users than TypeScript | The `worker` crate is named in two crates only. Rules, SQL and adapters are ordinary Rust and could move |
+| Rust on Workers has fewer users than TypeScript | The `worker` crate is named in three crates only. Rules, SQL and adapters are ordinary Rust and could move |
 | One object per company is a bottleneck | Load test in M1, short job steps, a known way to split |
 | Wrong books | Journal checks each night, an accountant's review in M7, "management accounts" wording |
 | Old systems export bad data | Named problems on each row, rehearsals, zero-difference report |

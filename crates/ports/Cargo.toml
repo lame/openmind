@@ -8,7 +8,11 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+async-trait.workspace = true
 jiff.workspace = true
+openmind-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

@@ -5,6 +5,7 @@
 pub mod busy;
 pub mod id;
 pub mod money;
+pub mod secret;
 pub mod signed;
 pub mod split;
 pub mod zone;

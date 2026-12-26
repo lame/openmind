@@ -57,6 +57,7 @@ crates/
   app/        Commands, queries, jobs and the effect runner. Uses core and ports only.
   store/      SQL repositories and migrations, written against ports::Database.
   adapters/   One module per outside service, all built on one ServiceClient.
+  platform/   The ports Cloudflare itself fulfils: database, clock, HTTP, files, live updates.
   import/     Mindbody, Arketa and CSV readers, and the import engine.
   sites/      Turns page blocks into HTML. Pure.
   api/        The instance Worker: routes, MCP, the Durable Object, the one composition root.
@@ -73,10 +74,11 @@ Allowed dependencies, checked by a script in the commit hooks that reads `cargo 
 ```
 core ← contract ← ports ← store, adapters, import, app ← api, cloud
 core ← sites ← api
+ports ← platform ← api, cloud
 testkit may be used only as a dev-dependency
 ```
 
-`app` never names `store` or an adapter. `store` never names an adapter. Only `api` and `cloud` name the `worker` crate, so every rule, query and connection is tested as ordinary Rust.
+`app` never names `store` or an adapter. `store` never names an adapter. Only `platform`, `api` and `cloud` name the `worker` crate, so every rule, query and connection is tested as ordinary Rust.
 
 ## A write, start to finish
 

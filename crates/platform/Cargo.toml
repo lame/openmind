@@ -1,0 +1,18 @@
+[package]
+name = "openmind-platform"
+description = "The ports that Cloudflare itself fulfils: database, clock and HTTP"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+futures-util.workspace = true
+jiff.workspace = true
+openmind-ports.workspace = true
+worker.workspace = true
+
+[lints]
+workspace = true

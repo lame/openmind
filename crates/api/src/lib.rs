@@ -1,8 +1,6 @@
 //! The Worker: routes in, rules from `openmind-core`, answers out.
 
-mod ambient;
 mod company_store;
-mod database;
 
 use worker::{Context, Env, Request, Response, Result, Router, event};
 

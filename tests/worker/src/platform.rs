@@ -3,6 +3,7 @@
 use std::cell::Cell;
 use std::time::Duration;
 
+use openmind_platform::database::DurableDatabase;
 use openmind_ports::database::{Database, DbFault, Row, Sql};
 use worker::js_sys::{Function, Promise, Reflect};
 use worker::wasm_bindgen::{JsCast, JsValue};
@@ -11,8 +12,6 @@ use worker::{
     Delay, DurableObject, Env, Error, Request, Response, Result, State, WebSocket,
     WebSocketIncomingMessage, WebSocketPair, durable_object, wasm_bindgen,
 };
-
-use crate::database::DurableDatabase;
 
 #[durable_object]
 #[derive(Debug)]
