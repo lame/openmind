@@ -19,7 +19,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::setting::{MOST_STEPS, change, stepped};
-use super::{approves, makes, setting_of};
+use super::{approves, makes, setting_of, tell};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_SUMMARY};
 
@@ -41,6 +41,10 @@ fn same_values(then: &[Variation], flag: &FlagRow) -> bool {
 fn make(plan: &PlanRow, by: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let flag = repos.flags().flag(&plan.flag)?;
     let flag = flag.ok_or(ProblemCode::NotFound)?;
+    if *by == plan.made_by {
+        // It could need two people only since this was approved.
+        check_alone(&flag, plan.environment)?;
+    }
     if !same_values(&plan.variations, &flag) {
         return Err(ProblemCode::ChangedMeanwhile.into());
     }
@@ -56,7 +60,10 @@ pub fn make_due(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> 
         // One that does not fit any more must not stop the others.
         let state = match make(&plan, by, repos, ask) {
             Ok(()) => FlagPlanState::Done,
-            Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => FlagPlanState::Failed,
+            Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => {
+                tell(&plan.flag, repos, ask)?;
+                FlagPlanState::Failed
+            }
             Err(Stop::Db(fault)) => return Err(fault),
         };
         repos.flag_plans().end(&plan.id, state, None, ask.now)?;
@@ -74,7 +81,7 @@ impl Command for PlanFlagChange {
         name: "plan_flag_change",
         path: "/api/v1/flags/plans/create",
         title: "Plan a change to a flag",
-        description: "Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none.",
+        description: "Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none. The step `replace` can't be planned.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSite),
     };
@@ -101,6 +108,9 @@ impl Command for PlanFlagChange {
         let mut form = Form::default();
         let note = form.maybe_text("note", &self.note, LONGEST_SUMMARY);
         form.check("steps", (1..=MOST_STEPS).contains(&self.steps.len()));
+        // It would undo whatever was changed until then, such as turning it off in a hurry.
+        let is_whole = |step: &FlagStep| matches!(step, FlagStep::Replace { .. });
+        form.check("steps", !self.steps.iter().any(is_whole));
         form.check("at", self.at.map_or(is_live, |at| at > ask.now));
         form.finish()?;
         if repos.flag_plans().waiting()? >= MOST_WAITING {
@@ -129,6 +139,7 @@ impl Command for PlanFlagChange {
         if let Some(at) = self.at.filter(|_| !is_live) {
             repos.jobs().wake(JobName::ChangeFlags, at)?;
         }
+        tell(&plan.flag, repos, ask)?;
         Ok(FlagChangePlanned {
             flag_plan_id: plan.id,
         })
@@ -167,12 +178,13 @@ impl Command for ApproveFlagPlan {
         let flag = repos.flags().flag(&plan.flag)?;
         let flag = flag.ok_or(ProblemCode::NotFound)?;
         let by = ask.person()?;
-        if flag.two_people && plan.made_by == *by {
-            return Err(ProblemCode::NeedsSecondPerson.into());
+        if plan.made_by == *by {
+            check_alone(&flag, plan.environment)?;
         }
         if let Some(due) = plan.due_at.filter(|due| *due > ask.now) {
             repos.flag_plans().approve(&plan.id, by)?;
             repos.jobs().wake(JobName::ChangeFlags, due)?;
+            tell(&plan.flag, repos, ask)?;
         } else {
             make(&plan, by, repos, ask)?;
             let done = FlagPlanState::Done;
@@ -230,6 +242,7 @@ impl Command for CancelFlagPlan {
         let by = Some(ask.person()?);
         let cancelled = FlagPlanState::Cancelled;
         repos.flag_plans().end(&plan.id, cancelled, by, ask.now)?;
+        tell(&plan.flag, repos, ask)?;
         Ok(Done {})
     }
 }

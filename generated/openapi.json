@@ -8196,6 +8196,13 @@
       },
       "FlagTriggerInfo": {
         "properties": {
+          "ended_at": {
+            "description": "Since then it does nothing.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "environment": {
             "$ref": "#/components/schemas/Environment"
           },
@@ -8207,6 +8214,9 @@
             "type": "string"
           },
           "made_at": {
+            "type": "string"
+          },
+          "made_by_name": {
             "type": "string"
           },
           "turns_on": {
@@ -8230,6 +8240,7 @@
           "environment",
           "turns_on",
           "made_at",
+          "made_by_name",
           "uses"
         ],
         "type": "object"
@@ -28004,7 +28015,7 @@
     },
     "/api/v1/flags/plans/create": {
       "post": {
-        "description": "Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none.",
+        "description": "Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none. The step `replace` can't be planned.",
         "operationId": "plan_flag_change",
         "parameters": [
           {
@@ -28465,7 +28476,7 @@
     },
     "/api/v1/flags/triggers": {
       "get": {
-        "description": "The addresses that other services call to turn a flag on or off, with when each was last used. The secret part is not shown again.",
+        "description": "The addresses that other services call to turn a flag on or off, with who made each and when it was last used. Those that were ended are there too, because the history names them. The secret part is not shown again.",
         "operationId": "list_flag_triggers",
         "responses": {
           "200": {

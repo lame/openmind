@@ -2371,7 +2371,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Plan a change to a flag
-         * @description Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none.
+         * @description Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none. The step `replace` can't be planned.
          */
         readonly post: operations["plan_flag_change"];
         readonly delete?: never;
@@ -2529,7 +2529,7 @@ export interface paths {
         };
         /**
          * Addresses that turn flags on or off
-         * @description The addresses that other services call to turn a flag on or off, with when each was last used. The secret part is not shown again.
+         * @description The addresses that other services call to turn a flag on or off, with who made each and when it was last used. Those that were ended are there too, because the history names them. The secret part is not shown again.
          */
         readonly get: operations["list_flag_triggers"];
         readonly put?: never;
@@ -9890,10 +9890,13 @@ export interface components {
             readonly why: components["schemas"]["FlagReason"];
         };
         readonly FlagTriggerInfo: {
+            /** @description Since then it does nothing. */
+            readonly ended_at?: string | null;
             readonly environment: components["schemas"]["Environment"];
             readonly flag_trigger_id: string;
             readonly key: string;
             readonly made_at: string;
+            readonly made_by_name: string;
             readonly turns_on: boolean;
             readonly used_at?: string | null;
             /** Format: uint32 */

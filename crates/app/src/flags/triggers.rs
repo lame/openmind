@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::plans::check_alone;
 use super::setting::{change, stepped};
-use super::{approves, makes, setting_of};
+use super::{approves, makes, note, setting_of, tell};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 
 /// What stands before the secret in such an address.
@@ -33,16 +33,19 @@ fn pull(trigger: &TriggerRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), St
         // It could need two people only since this address was made.
         check_alone(&flag, trigger.environment)?;
     }
-    let step = if trigger.turns_on {
-        FlagStep::TurnOn
-    } else {
-        FlagStep::TurnOff
-    };
     let row = setting_of(&trigger.flag, trigger.environment, repos)?;
-    let setting = stepped(&flag, &row, &[step], repos, ask)?;
-    // The history names the address, because nobody pressed anything.
-    let why = (trigger.id.as_str(), None);
-    change(&row, &setting, why, repos, ask)?;
+    // One that was never set decides nothing, and turning it off would make it decide.
+    if trigger.turns_on || row.setting.is_on {
+        let step = if trigger.turns_on {
+            FlagStep::TurnOn
+        } else {
+            FlagStep::TurnOff
+        };
+        let setting = stepped(&flag, &row, &[step], repos, ask)?;
+        // The history names the address, because nobody pressed anything.
+        let why = (trigger.id.as_str(), None);
+        change(&row, &setting, why, repos, ask)?;
+    }
     repos.flag_plans().trigger_used(&trigger.id, ask.now)?;
     Ok(())
 }
@@ -96,7 +99,9 @@ impl Command for CreateFlagTrigger {
         if self.turns_on {
             check_alone(&flag, self.environment)?;
         }
-        if repos.flag_plans().triggers()?.len() >= MOST_TRIGGERS {
+        let triggers = repos.flag_plans().triggers()?;
+        let open = triggers.iter().filter(|one| one.ended_at.is_none());
+        if open.count() >= MOST_TRIGGERS {
             return Err(ProblemCode::WrongMoment.into());
         }
         let trigger = TriggerRow {
@@ -110,6 +115,7 @@ impl Command for CreateFlagTrigger {
         repos
             .flag_plans()
             .add_trigger(&trigger, &hash, ask.person()?, ask.now)?;
+        tell(&trigger.flag, repos, ask)?;
         let address = format!("{}{PULLED_AT}{}", ask.origin, secret.reveal());
         Ok(FlagTriggerMade {
             flag_trigger_id: trigger.id,
@@ -140,10 +146,15 @@ impl Command for RemoveFlagTrigger {
         approves()
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Done, Stop> {
-        let was_there = repos.flag_plans().remove_trigger(&self.flag_trigger_id)?;
-        let done = was_there.then_some(Done {});
-        done.ok_or_else(|| ProblemCode::NotFound.into())
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let triggers = repos.flag_plans().triggers()?;
+        let mut open = triggers.iter().filter(|one| one.ended_at.is_none());
+        let trigger = open.find(|one| one.flag_trigger_id == self.flag_trigger_id);
+        let trigger = trigger.ok_or(ProblemCode::NotFound)?;
+        repos
+            .flag_plans()
+            .end_trigger(&trigger.flag_trigger_id, ask.now)?;
+        note(&trigger.key, repos, ask)
     }
 }
 
@@ -157,7 +168,7 @@ impl Query for ListFlagTriggers {
         name: "list_flag_triggers",
         path: "/api/v1/flags/triggers",
         title: "Addresses that turn flags on or off",
-        description: "The addresses that other services call to turn a flag on or off, with when each was last used. The secret part is not shown again.",
+        description: "The addresses that other services call to turn a flag on or off, with who made each and when it was last used. Those that were ended are there too, because the history names them. The secret part is not shown again.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadStudio),
     };

@@ -64,11 +64,10 @@ A change is a list of steps, with the versions of the setting and of the flag th
 | Anything else in `live`; archive; show it to sites | `marketing.approve` | Proposes it |
 | A segment | `marketing.edit`, and `marketing.approve` once a live flag uses it | Proposes it |
 | Try it for a client, by their id | also `people.view` | The same |
-
 | Plan a change, and take back one's own before it is approved | `marketing.edit` | Does it alone |
 | Approve a planned change of `live` | `marketing.approve` | Never: it proposes the change itself |
 | Say that a flag needs two people | `marketing.edit` | Does it alone |
-| Say that it does not any more | `company.edit` | Does it alone |
+| Say that it does not any more | `company.edit` | Never |
 | An address that turns a flag on or off | `marketing.approve` | Never |
 
 A new flag decides nothing until someone sets it, so making one never changes a page. Once it was set in either environment, its variations keep their values and none can be taken away, only added. So the history tells what people saw. One that another flag needs stays too. A flag that an active one needs can't be archived, and a segment in use can't be removed. An archived flag can still be set, so that it lets go of a segment or fits again before it comes back.
@@ -78,13 +77,13 @@ A new flag decides nothing until someone sets it, so making one never changes a 
 
 ## Changes that wait
 
-A change can be written down now and made later (`plan_flag_change`): at a time, or as soon as someone approves it. It holds steps, not a finished setting, so two planned changes can both be made. In `live` a plan does nothing until someone who may approve it does. One whose time has passed by then is made at once. In `test` it needs a time and no approval.
+A change can be written down now and made later (`plan_flag_change`): at a time, or as soon as someone approves it. It holds steps, not a finished setting, so two planned changes can both be made. The step `replace` can't be planned: it would undo what was changed until then, such as turning the flag off in a hurry. In `live` a plan does nothing until someone who may approve it does. One whose time has passed by then is made at once. In `test` it needs a time and no approval.
 
-When its time comes, a timed job (`ChangeFlags`) makes the steps on whatever is set then, all or none, and checks the result as if someone pressed the button. A plan that does not fit any more, because a rule is gone or a value is not what was seen, changes nothing and shows as `failed`. The history names who approved it.
+When its time comes, a timed job (`ChangeFlags`) makes the steps on whatever is set then, all or none, and checks the result as if someone pressed the button. A plan that does not fit any more, because a rule is gone or a value is not what was seen, changes nothing and shows as `failed`. So does one that a person approved alone, if the flag needs two people by then. The history names who approved it.
 
-**Two people.** A flag can ask for a second person (`two_people`). Then its `live` setting changes only by a plan that someone other than its maker approved. Three things stay possible for one person: turning it off, because that must be quick, setting it in `test`, and changing a segment that it uses. An archived flag that is on does not come back before it is turned off, because it would decide again at once.
+**Two people.** A flag can ask for a second person (`two_people`). Then its `live` setting changes only by a plan that someone other than its maker approved. One person can still turn it off, archive it or hide it from sites, because taking something away must be quick, and set it in `test`. While it is on, it can't be brought back from the archive or shown to sites: turn it off first. What it uses is not covered: a segment, or another flag that it needs. That other flag can ask for two people too.
 
-**Addresses for other services** (`create_flag_trigger`). A service that watches a website calls `POST /t/<secret>`, and the flag is turned off, or on. The secret is shown once, and only its hash is kept. The address keeps working when whoever made it has left, until someone ends it. Opening it in a browser does nothing. An address can turn a flag that needs two people off, but never on. The history shows the address, because no person did it.
+**Addresses for other services** (`create_flag_trigger`). A service that watches a website calls `POST /t/<secret>`, and the flag is turned off, or on. The secret is shown once, and only its hash is kept. The address keeps working when whoever made it has left, until someone ends it. An ended one stays in the list, because the history names it. Opening it in a browser does nothing, and turning off a flag that is off changes nothing. The Worker keeps no line for each request in its logs (`invocation_logs`), because the address would stand there. An address can turn a flag that needs two people off, but never on. The history shows the address, because no person did it.
 
 ## Order of work
 

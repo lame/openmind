@@ -10,7 +10,7 @@ use openmind_core::flag::{Environment, FlagStep};
 use openmind_core::id::{FlagPlan, FlagTrigger, Id};
 use serde_json::json;
 
-use super::flags::{Site, sent, steps};
+use super::flags::{Site, agent_of_ana, sent, steps};
 use super::office::{ANA, BO, wrong};
 use super::second_factor::read;
 use super::*;
@@ -18,6 +18,8 @@ use crate::action::Stop;
 use crate::flags::plans::ListFlagPlans;
 use crate::flags::triggers::{ListFlagTriggers, PULLED_AT, pull_at};
 use crate::sign_in::Caller;
+
+type Run = fn(&dyn openmind_ports::repos::Store, &Ask<'_>, Sent<'_>) -> Outcome;
 
 impl Site {
     fn plan(&self, by: u8, plan: &PlanFlagChange) -> Id<FlagPlan> {
@@ -39,6 +41,21 @@ impl Site {
         let all: FlagPlans = read(self.0.look::<ListFlagPlans>(BO));
         let mut items = all.items.into_iter();
         items.find(|one| one.flag_plan_id == *plan).unwrap()
+    }
+
+    fn by_agent(&self, command: &str, run: Run) -> Outcome {
+        let agent = agent_of_ana();
+        let ask = Ask {
+            now: self.0.now,
+            ..self.0.studio.ask(&agent)
+        };
+        let key = format!("an-agent-pressed-{command}");
+        let key: String = key.chars().filter(char::is_ascii_alphanumeric).collect();
+        let sent = Sent {
+            input: Input::Json(command),
+            idempotency_key: key.get(..60).or(Some(&key)),
+        };
+        run(&self.0.studio.store, &ask, sent)
     }
 
     fn is_on(&self, environment: Environment) -> bool {
@@ -243,29 +260,40 @@ fn a_flag_that_needs_two_people_is_never_changed_by_one() {
     assert!(site.is_on(Environment::Live));
     let states = [&own, &by_bo].map(|plan| site.planned(plan).state);
     assert_eq!(states, [FlagPlanState::Asked, FlagPlanState::Done]);
-    // Turning it off must be quick.
+}
+
+#[test]
+fn one_person_still_turns_it_off_and_sets_the_test_environment() {
+    let site = Site::new();
+    site.set(&json!([{ "type": "turn_on" }]));
+    assert_eq!(site.two_people(BO, true), None);
     assert_eq!(site.turn(BO, FlagStep::TurnOff), None);
+    let test = site.setting(Environment::Test, &json!([{ "type": "turn_on" }]));
+    assert_eq!(code(site.0.act(BO, &test)), None);
     assert_eq!(site.two_people(ANA, false), None);
 }
 
 #[test]
-fn one_that_needs_two_people_does_not_come_back_turned_on() {
+fn one_that_needs_two_people_does_not_come_back_or_show_itself_turned_on() {
     let site = Site::new();
     assert_eq!(site.turn(ANA, FlagStep::TurnOn), None);
     assert_eq!(site.two_people(ANA, true), None);
-    let state = |state| {
+    let set = |state, for_sites| {
         let change = SetFlagState {
             state,
+            for_sites,
             version: site.flag("new-heading").version,
             ..SetFlagState::example()
         };
         code(site.0.act(ANA, &change))
     };
-    assert_eq!(state(FlagState::Archived), None);
     let alone = Some(ProblemCode::NeedsSecondPerson);
-    assert_eq!(state(FlagState::Active), alone);
+    assert_eq!(set(FlagState::Active, false), None);
+    assert_eq!(set(FlagState::Active, true), alone);
+    assert_eq!(set(FlagState::Archived, false), None);
+    assert_eq!(set(FlagState::Active, false), alone);
     assert_eq!(site.turn(ANA, FlagStep::TurnOff), None);
-    assert_eq!(state(FlagState::Active), None);
+    assert_eq!(set(FlagState::Active, true), None);
 }
 
 #[test]
@@ -288,6 +316,95 @@ fn a_service_turns_a_flag_off_at_its_address() {
         .map(|one| (one.uses, one.used_at))
         .collect();
     assert_eq!(uses, [(2, Some(site.0.now))]);
+}
+
+#[test]
+fn turning_off_a_flag_that_was_never_set_does_not_make_it_decide() {
+    let site = Site::new();
+    let made = site.trigger(false);
+    assert_eq!(site.pull(&made.address), None);
+    assert_eq!(site.heading("v", &json!({})), None);
+}
+
+#[test]
+fn who_approved_alone_before_the_flag_needed_two_people_is_not_enough() {
+    let mut site = Site::new();
+    let due = at(&site, 1);
+    let later = PlanFlagChange {
+        at: Some(due),
+        ..PlanFlagChange::example()
+    };
+    let plans = [ANA, BO].map(|by| site.plan(by, &later));
+    assert_eq!(site.approve(ANA, &plans[0]), None);
+    assert_eq!(site.two_people(BO, true), None);
+    site.0.now = due;
+    site.0.run_jobs();
+    assert_eq!(site.planned(&plans[0]).state, FlagPlanState::Failed);
+    assert!(!site.is_on(Environment::Live));
+    assert_eq!(site.approve(ANA, &plans[1]), None);
+    assert!(site.is_on(Environment::Live));
+}
+
+#[test]
+fn a_plan_for_other_values_than_those_there_now_fails() {
+    let mut site = Site::new();
+    let due = at(&site, 1);
+    let later = PlanFlagChange {
+        at: Some(due),
+        ..PlanFlagChange::example()
+    };
+    let plan = site.plan(BO, &later);
+    assert_eq!(site.approve(ANA, &plan), None);
+    let mut change = ChangeFlag::example();
+    for variation in &mut change.variations {
+        variation.value = json!(variation.key == "off");
+    }
+    assert_eq!(code(site.0.act(BO, &change)), None);
+    site.0.now = due;
+    site.0.run_jobs();
+    assert_eq!(site.planned(&plan).state, FlagPlanState::Failed);
+}
+
+#[test]
+fn a_whole_setting_cannot_be_planned() {
+    let site = Site::new();
+    let setting = Box::new(site.flag("new-heading").test.setting);
+    let plan = PlanFlagChange {
+        steps: vec![FlagStep::Replace { setting }],
+        ..PlanFlagChange::example()
+    };
+    assert_eq!(code(site.0.act(BO, &plan)), Some(ProblemCode::WrongFields));
+}
+
+#[test]
+fn an_agent_plans_and_takes_back_but_never_ends_what_people_agreed_on() {
+    let site = Site::new();
+    let by_agent = |command: &str, run: Run| code(site.by_agent(command, run));
+    let cancel = |plan: &Id<FlagPlan>| {
+        let flag_plan_id = plan.clone();
+        serde_json::to_string(&CancelFlagPlan { flag_plan_id }).unwrap()
+    };
+    let later = PlanFlagChange {
+        at: Some(at(&site, 1)),
+        ..PlanFlagChange::example()
+    };
+    let text = serde_json::to_string(&later).unwrap();
+    assert_eq!(by_agent(&text, execute::<PlanFlagChange>), None);
+    let own = site.plan(ANA, &later);
+    assert_eq!(by_agent(&cancel(&own), execute::<CancelFlagPlan>), None);
+    let approved = site.plan(BO, &later);
+    assert_eq!(site.approve(ANA, &approved), None);
+    let person = Some(ProblemCode::NeedsPerson);
+    let refused = by_agent(&cancel(&approved), execute::<CancelFlagPlan>);
+    assert_eq!(refused, person);
+    assert_eq!(site.two_people(ANA, true), None);
+    let alone = ChangeFlag {
+        two_people: Some(false),
+        version: 2,
+        ..ChangeFlag::example()
+    };
+    let text = serde_json::to_string(&alone).unwrap();
+    assert_eq!(by_agent(&text, execute::<ChangeFlag>), person);
 }
 
 #[test]

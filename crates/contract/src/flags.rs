@@ -417,7 +417,11 @@ pub struct FlagTriggerInfo {
     pub turns_on: bool,
     #[schemars(with = "String")]
     pub made_at: Timestamp,
+    pub made_by_name: String,
     #[schemars(with = "Option<String>")]
     pub used_at: Option<Timestamp>,
+    /// Since then it does nothing.
+    #[schemars(with = "Option<String>")]
+    pub ended_at: Option<Timestamp>,
     pub uses: u32,
 }

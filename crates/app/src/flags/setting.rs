@@ -10,7 +10,7 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::flags::{FlagRow, NewSetting, SettingRow};
 
 use super::plans::check_alone;
-use super::{FIRST, approves, known, makes, note, setting_of, wrong};
+use super::{FIRST, approves, known, makes, setting_of, tell, wrong};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
 
@@ -67,7 +67,7 @@ pub fn change(
         by,
     };
     repos.flags().add_setting(&new, ask.now)?;
-    note(&row.flag, repos, ask)?;
+    tell(&row.flag, repos, ask)?;
     Ok(())
 }
 

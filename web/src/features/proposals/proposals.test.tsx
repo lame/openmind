@@ -326,6 +326,17 @@ it('says what becomes of a flag', async () => {
   ]);
 });
 
+it('says when a planned change to a flag is made', async () => {
+  const steps = [{ type: 'turn_off' }];
+  const input = { key: 'new-heading', environment: 'live', steps, at: null };
+  const changes = [change('plan_flag_change', input)];
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes } });
+  expect(await region('1. Plan a change to a feature flag')).toMatchObject({
+    Where: 'On the live site',
+    When: 'Once it is approved',
+  });
+});
+
 it('shows the data of a flag as it is', async () => {
   const value = { type: 'banner', version: 2 };
   const changes = [change('change_flag', { variations: [{ key: 'big', value }] })];

@@ -63,7 +63,9 @@ fn trigger_info(row: &dyn Row) -> Result<FlagTriggerInfo, DbFault> {
         environment: trigger.environment,
         turns_on: trigger.turns_on,
         made_at: time(row, "made_at")?,
+        made_by_name: row.text("made_by_name")?,
         used_at: maybe_time(row, "used_at")?,
+        ended_at: maybe_time(row, "ended_at")?,
         uses: number(row, "uses")?,
     })
 }
@@ -189,13 +191,18 @@ impl<S: Sql> FlagPlanRepo for SqlRepos<'_, S> {
     }
 
     fn trigger(&self, token_hash: &str) -> Result<Option<TriggerRow>, DbFault> {
-        let sql = "SELECT * FROM flag_triggers WHERE token_hash = ?";
+        let sql = "SELECT * FROM flag_triggers WHERE token_hash = ? AND ended_at IS NULL";
         Ok(first(self.0.rows(sql, &[token_hash.into()], trigger)?))
     }
 
     fn triggers(&self) -> Result<Vec<FlagTriggerInfo>, DbFault> {
-        let sql = "SELECT * FROM flag_triggers ORDER BY flag_key, made_at, flag_trigger_id";
-        self.0.rows(sql, &[], trigger_info)
+        self.0.rows(
+            "SELECT t.*, trim(p.given_name || ' ' || p.family_name) AS made_by_name
+             FROM flag_triggers t JOIN people p ON p.person_id = t.made_by
+             ORDER BY t.flag_key, t.made_at, t.flag_trigger_id",
+            &[],
+            trigger_info,
+        )
     }
 
     fn trigger_used(&self, id: &Id<FlagTrigger>, when: Timestamp) -> Result<(), DbFault> {
@@ -206,8 +213,11 @@ impl<S: Sql> FlagPlanRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn remove_trigger(&self, id: &Id<FlagTrigger>) -> Result<bool, DbFault> {
-        let sql = "DELETE FROM flag_triggers WHERE flag_trigger_id = ?";
-        Ok(self.0.run(sql, &[id.as_str().into()])? > 0)
+    fn end_trigger(&self, id: &Id<FlagTrigger>, when: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE flag_triggers SET ended_at = ? WHERE flag_trigger_id = ?",
+            &[at(when), id.as_str().into()],
+        )?;
+        Ok(())
     }
 }

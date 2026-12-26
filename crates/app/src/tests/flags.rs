@@ -91,7 +91,7 @@ impl Site {
         values.map(|(key, value)| (key, value.variation)).collect()
     }
 
-    fn heading(&self, visitor: &str, who: &Value) -> Option<String> {
+    pub fn heading(&self, visitor: &str, who: &Value) -> Option<String> {
         self.given(CY, Some(visitor), who).remove("new-heading")
     }
 
@@ -142,10 +142,9 @@ fn only_who_approves_changes_what_visitors_see_but_anyone_who_makes_it_turns_it_
     assert_eq!(site.heading("v", &json!({})).unwrap(), "off");
 }
 
-#[test]
-fn an_agent_sets_the_test_environment_and_only_proposes_for_the_live_one() {
-    let site = Site::new();
-    let agent = Actor::Agent {
+/// It may edit the site for Ana, who owns the studio.
+pub fn agent_of_ana() -> Actor {
+    Actor::Agent {
         person: id(ANA),
         roles: vec![RoleAt {
             role: HeldRole::Named(Role::Owner),
@@ -153,7 +152,13 @@ fn an_agent_sets_the_test_environment_and_only_proposes_for_the_live_one() {
         }],
         grant: id::<ApiGrant>(1),
         scopes: vec![ApiScope::EditSite],
-    };
+    }
+}
+
+#[test]
+fn an_agent_sets_the_test_environment_and_only_proposes_for_the_live_one() {
+    let site = Site::new();
+    let agent = agent_of_ana();
     let ask = Ask {
         now: site.0.now,
         ..site.0.studio.ask(&agent)

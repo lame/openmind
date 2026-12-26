@@ -1767,7 +1767,8 @@ CREATE TABLE flag_triggers (
   made_by TEXT NOT NULL REFERENCES people,
   made_at INTEGER NOT NULL,
   used_at INTEGER,
-  uses INTEGER NOT NULL
+  uses INTEGER NOT NULL,
+  ended_at INTEGER                          -- it does nothing any more, but the history names it
 ) STRICT;
 CREATE INDEX flag_triggers_of ON flag_triggers (flag_key);
 

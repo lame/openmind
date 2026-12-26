@@ -8,7 +8,7 @@ use openmind_contract::flags::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::access::{Actor, ApiScope, Need, Permission, Scope};
 use openmind_core::flag::{
     Environment, Purpose, Setting, ValueKind, Variation, check_setting, check_variations,
 };
@@ -55,11 +55,16 @@ fn kept(saved: Saved) -> Result<(), ProblemCode> {
     }
 }
 
-fn note(flag: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+/// Whoever has the flags open sees it, and the record says who did it.
+fn tell(flag: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     let event = DomainEvent::FlagChanged {
         flag: flag.to_owned(),
     };
-    repos.events().add(&event, ask.actor, ask.now)?;
+    repos.events().add(&event, ask.actor, ask.now)
+}
+
+fn note(flag: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    tell(flag, repos, ask)?;
     Ok(Done {})
 }
 
@@ -372,6 +377,9 @@ fn two_people(asked: Option<bool>, row: &FlagRow, ask: &Ask<'_>) -> Result<bool,
     if row.two_people && !now && ask.actor.meets(&runs_it).is_err() {
         return Err(ProblemCode::NotAllowed.into());
     }
+    if row.two_people && !now && matches!(ask.actor, Actor::Agent { .. }) {
+        return Err(ProblemCode::NeedsPerson.into());
+    }
     Ok(now)
 }
 
@@ -472,6 +480,9 @@ impl Command for SetFlagState {
         } else if row.state == FlagState::Archived {
             check_comes_back(&row, repos)?;
         }
+        if self.for_sites && !row.for_sites {
+            check_live_alone(&row, repos)?;
+        }
         row.state = self.state;
         row.for_sites = self.for_sites;
         kept(repos.flags().change_flag(&row)?)?;
@@ -490,11 +501,15 @@ fn needed(flags: &[FlagRow], settings: &[SettingRow]) -> BTreeSet<String> {
     needs.map(|need| need.flag.clone()).collect()
 }
 
-/// One that is on would decide again at once, so a flag that needs two people is turned off first.
 fn check_comes_back(row: &FlagRow, repos: &dyn Repos) -> Result<(), Stop> {
     if !still_fits(row, repos)? {
         return Err(ProblemCode::WrongMoment.into());
     }
+    check_live_alone(row, repos)
+}
+
+/// One that is on would reach visitors at once, so a flag that needs two people is turned off first.
+fn check_live_alone(row: &FlagRow, repos: &dyn Repos) -> Result<(), Stop> {
     if setting_of(&row.key, Environment::Live, repos)?
         .setting
         .is_on

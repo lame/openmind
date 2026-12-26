@@ -60,10 +60,11 @@ pub trait FlagPlanRepo {
         by: &Id<Person>,
         at: Timestamp,
     ) -> Result<(), DbFault>;
+    /// One that was not ended.
     fn trigger(&self, token_hash: &str) -> Result<Option<TriggerRow>, DbFault>;
     /// By flag, the oldest first.
     fn triggers(&self) -> Result<Vec<FlagTriggerInfo>, DbFault>;
     fn trigger_used(&self, id: &Id<FlagTrigger>, at: Timestamp) -> Result<(), DbFault>;
-    /// Whether it was there.
-    fn remove_trigger(&self, id: &Id<FlagTrigger>) -> Result<bool, DbFault>;
+    /// The row stays, because the history of the flag names it.
+    fn end_trigger(&self, id: &Id<FlagTrigger>, at: Timestamp) -> Result<(), DbFault>;
 }
