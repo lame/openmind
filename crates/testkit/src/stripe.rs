@@ -339,6 +339,9 @@ impl FakeStripe {
         let mut refunds = self.refunds.borrow_mut();
         for refund in refunds.iter_mut().filter(|one| one.status != "failed") {
             refund.status = status;
+            if status == "failed" {
+                self.moves("refund_failure", refund.amount, &[], &refund.shown());
+            }
         }
     }
 
@@ -448,8 +451,41 @@ impl FakeStripe {
 
     /// The balance goes to the bank, where it arrives on the day of this second.
     pub fn pays_out(&self, amount: i64, arrives: i64) {
-        let source = json!({ "id": "po_1", "object": "payout", "arrival_date": arrives });
+        let lines = self.lines.borrow();
+        let before = lines
+            .iter()
+            .filter(|line| line.shown.get("type").is_some_and(|kind| kind == "payout"));
+        let id = format!("po_{}", before.count().saturating_add(1));
+        drop(lines);
+        let source = json!({ "id": id, "object": "payout", "arrival_date": arrives });
         self.moves("payout", amount.saturating_neg(), &[], &source);
+    }
+
+    /// What is in the balance, after the fees.
+    pub fn balance(&self) -> i64 {
+        let of = |line: &Line, name: &str| {
+            line.shown
+                .get(name)
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or_default()
+        };
+        let lines = self.lines.borrow();
+        let left = lines
+            .iter()
+            .map(|line| of(line, "amount").saturating_sub(of(line, "fee")));
+        left.sum()
+    }
+
+    /// The bank does not take the first payout.
+    pub fn bank_sends_back(&self, amount: i64, arrives: i64) {
+        let source = json!({ "id": "po_1", "object": "payout", "arrival_date": arrives });
+        self.moves("payout_failure", amount, &[], &source);
+    }
+
+    /// The old website of the studio sells something through the same account.
+    pub fn takes_elsewhere(&self, amount: i64) {
+        let source = json!({ "id": "ch_old", "object": "charge", "payment_intent": "pi_old" });
+        self.moves("charge", amount, &FEES, &source);
     }
 
     /// The bank of a client takes a payment back, or gives it back above zero.
@@ -488,12 +524,19 @@ impl FakeStripe {
     fn charge(&self, id: &str, card: impl FnOnce(&Sale) -> Option<String>) -> Outcome {
         let wrong = || refusal(400, "payment_intent_unexpected_state");
         let mut paid = 0;
+        let mut ours = None;
         let outcome = self.with_sale(id, |sale| {
             let card = card(sale).ok_or_else(wrong)?;
             paid = sale.amount;
+            ours.clone_from(&sale.ours);
             sale.charge(&card)
         })?;
-        let source = json!({ "id": "ch_1", "object": "charge", "payment_intent": id });
+        let source = json!({
+            "id": "ch_1",
+            "object": "charge",
+            "payment_intent": id,
+            "metadata": metadata("openmind_payment", ours.as_deref()),
+        });
         self.moves("charge", paid, &FEES, &source);
         Ok(outcome)
     }
@@ -594,13 +637,15 @@ impl FakeStripe {
     /// Someone pays it back in Stripe's own dashboard.
     pub fn refunds_by_hand(&self, payment: &str) {
         let amount = self.left_of(payment).unwrap_or_default();
-        self.refunds.borrow_mut().push(GivenBack {
+        let refund = GivenBack {
             id: "re_by_hand".to_owned(),
             amount,
             payment: payment.to_owned(),
             ours: None,
             status: "succeeded",
-        });
+        };
+        self.moves("refund", amount.saturating_neg(), &[], &refund.shown());
+        self.refunds.borrow_mut().push(refund);
     }
 
     fn refund(&self, form: &Fields) -> Outcome {

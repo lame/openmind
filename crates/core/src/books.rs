@@ -208,9 +208,8 @@ pub enum SourceKind {
     Order,
     Payment,
     Refund,
-    Dispute,
-    DisputeWon,
-    Payout,
+    /// A line of the balance at the provider: a fee, a dispute, a payout.
+    BalanceLine,
     PassUse,
     /// The same use, in the books of the merchant whose studio the visit was in, when another one
     /// sold the pass.
@@ -471,7 +470,7 @@ pub fn refund(lines: &[RefundParts], tips: Cents, back_to: Tender) -> Posting {
     BalancedEntry::new(EntryKind::Refund, wanted)
 }
 
-/// A client's bank took a payment back for now. The provider's own fee for it is a [`fee`].
+/// A client's bank took a payment back for now. Below zero, the studio won it. The provider's own fee for it is a [`fee`].
 pub fn dispute_opened(amount: Cents) -> Posting {
     let lines = [
         debit(Account::DisputeLoss, amount),
@@ -480,8 +479,14 @@ pub fn dispute_opened(amount: Cents) -> Posting {
     BalancedEntry::new(EntryKind::Dispute, lines)
 }
 
-pub fn dispute_won(amount: Cents) -> Posting {
-    dispute_opened(amount.negated())
+/// The provider paid a client back, and nobody said here what for. So it is a cost, until someone
+/// looks at it.
+pub fn paid_back_elsewhere(amount: Cents) -> Posting {
+    let lines = [
+        debit(Account::OtherExpense, amount),
+        credit(Account::ProviderClearing, amount),
+    ];
+    BalancedEntry::new(EntryKind::Refund, lines)
 }
 
 /// The provider sent money to the bank. Below zero, it took some.
@@ -502,12 +507,14 @@ pub fn credit_given(amount: Cents) -> Posting {
     BalancedEntry::new(EntryKind::CreditChange, lines)
 }
 
-/// The drawer was counted, and the books follow what is in it.
-pub fn cash_counted(expected: Cents, counted: Cents) -> Posting {
+/// The drawer was counted, and the books follow what is in it. Some of it is taken to the bank.
+pub fn cash_counted(expected: Cents, counted: Cents, banked: Cents) -> Posting {
     let more = counted.minus(expected)?;
     let lines = [
         debit(Account::CashOnHand, more),
         credit(Account::OtherExpense, more),
+        debit(Account::Bank, banked),
+        credit(Account::CashOnHand, banked),
     ];
     BalancedEntry::new(EntryKind::Adjustment, lines)
 }

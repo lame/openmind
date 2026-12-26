@@ -27,7 +27,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Said, Stop};
-use crate::checkout::{give_back, settle};
+use crate::checkout::{balance, give_back, settle};
 use crate::effects::Outside;
 use crate::run::require;
 use crate::saved_cards::plan_to_read;
@@ -290,11 +290,14 @@ impl Command for ConnectCardAccount {
             return Err(ProblemCode::NotFound.into());
         }
         let last = repos.connections().last_card_account(&self.merchant_id)?;
-        if last.is_some_and(|last| !last.public.is_of_the_account_of(&keys.public)) {
+        let had_one = last.is_some();
+        let same = last.filter(|last| last.public.is_of_the_account_of(&keys.public));
+        if had_one && same.is_none() {
             repos.saved_cards().forget_all(&self.merchant_id)?;
         }
         let row = with_keys(&self.merchant_id, keys, repos, ask)?;
         repos.connections().keep_card_account(&row, ask.now)?;
+        balance::begin(&row.id, same.as_ref().map(|same| &same.id), repos, ask)?;
         if row.state == AccountState::Connecting {
             ask_for_news(&row, repos, ask)?;
         }

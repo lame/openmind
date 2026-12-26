@@ -136,7 +136,7 @@ fn a_membership_is_charged_each_month_to_the_card_it_began_with() {
         let owed = (shop.member().owed.len(), shop.holds("receivable"));
         assert_eq!((shop.till.stripe.paid(), owed), (paid, (0, 0)));
     }
-    assert_eq!(shop.holds("provider_clearing"), 32_000);
+    assert_eq!(shop.taken(), 32_000);
     let letters = shop.till.mail.sent.borrow().len();
     assert_eq!((shop.till.stripe.customers(), letters), (1, 0));
 }
@@ -328,7 +328,7 @@ fn whatever_answer_is_lost_a_month_is_paid_once() {
         shop.on("2027-02-08");
         assert_eq!(shop.till.stripe.paid(), 2, "{mishaps:?}");
         assert_eq!(shop.member().owed, [], "{mishaps:?}");
-        assert_eq!(shop.holds("provider_clearing"), 22_000, "{mishaps:?}");
+        assert_eq!(shop.taken(), 22_000, "{mishaps:?}");
         assert_eq!(shop.till.stripe.refunded(), 0, "{mishaps:?}");
     }
 }

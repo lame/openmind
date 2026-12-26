@@ -5,11 +5,11 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use openmind_core::money::{Cents, Money};
 use openmind_ports::http::Method;
-use openmind_ports::payments::{MoneyMove, Moved, MovesAsk, MovesPage};
+use openmind_ports::payments::{MoneyMove, Moved, MovesAsk, MovesPage, PaymentOf};
 use openmind_ports::service::{SafeCode, ServiceFault, Step};
 use serde::Deserialize;
 
-use super::wire::{List, currency};
+use super::wire::{List, Metadata, currency};
 use super::{PAGE, Stripe, changed};
 
 const MOVES: Step = Step("stripe.list_moves");
@@ -34,14 +34,34 @@ struct FeePart {
     kind: String,
 }
 
-/// A charge, a refund, a dispute or a payout. We ask for the whole of it.
+/// A charge, a refund, a dispute or a payout. We ask for the whole of it. Stripe copies what we said
+/// about a payment to its charge.
 #[derive(Deserialize)]
 struct Source {
     id: String,
     object: String,
     payment_intent: Option<String>,
+    metadata: Option<Metadata>,
     /// The first second of the day, by UTC.
     arrival_date: Option<i64>,
+}
+
+impl Source {
+    fn payment(&self) -> PaymentOf {
+        let known_as = self.payment_intent.as_deref();
+        PaymentOf {
+            payment: known_as.and_then(|known_as| known_as.parse().ok()),
+            ours: self.metadata.as_ref().and_then(Metadata::payment),
+        }
+    }
+
+    fn refund(&self) -> Moved {
+        Moved::Refund {
+            of: self.payment(),
+            refund: self.id.parse().ok(),
+            ours: self.metadata.as_ref().and_then(Metadata::refund),
+        }
+    }
 }
 
 fn day(second: i64) -> Option<Date> {
@@ -52,15 +72,19 @@ fn day(second: i64) -> Option<Date> {
 impl BalanceLine {
     fn what(&self) -> Option<Moved> {
         let source = self.source.as_ref();
-        let payment = || {
-            let payment = source?.payment_intent.as_deref()?;
-            payment.parse().ok()
-        };
+        let payment = || source.map(Source::payment).unwrap_or_default();
         let disputed = source.is_some_and(|source| source.object == "dispute");
         Some(match self.kind.as_str() {
             "charge" | "payment" => Moved::Payment(payment()),
-            "refund" | "payment_refund" | "refund_failure" => Moved::Refund(payment()),
-            "adjustment" if disputed => Moved::Dispute(payment()),
+            "refund" | "payment_refund" | "refund_failure" => source.map_or(
+                Moved::Refund {
+                    of: PaymentOf::default(),
+                    refund: None,
+                    ours: None,
+                },
+                Source::refund,
+            ),
+            "adjustment" if disputed => Moved::Dispute(payment().payment),
             "payout" | "payout_cancel" | "payout_failure" => Moved::Payout {
                 payout: source?.id.parse().ok()?,
                 arrives_on: day(source?.arrival_date?)?,

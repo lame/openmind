@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { OrderList } from '../../parts/order-item.tsx';
@@ -23,7 +24,9 @@ export function SalesPage({
   place: SalesPlace;
   onGo: (place: SalesPlace) => void;
 }) {
-  const texts = useMessages().salesPage;
+  const messages = useMessages();
+  const texts = messages.salesPage;
+  const { drawer } = messages.booksPage;
   return (
     <Page title={texts.title}>
       <OpenStudio
@@ -36,6 +39,11 @@ export function SalesPage({
       >
         {({ studio_id }) => (
           <>
+            <Row>
+              <Link to="/cash" search={{ studio: studio_id }}>
+                {drawer}
+              </Link>
+            </Row>
             {place.below === undefined && <Owed studioId={studio_id} />}
             <Sold
               studioId={studio_id}

@@ -1048,16 +1048,6 @@ CREATE INDEX orders_waiting ON orders (expires_at) WHERE state = 'open';
 CREATE INDEX orders_studio ON orders (studio_id, number) WHERE paid_at IS NOT NULL;
 CREATE INDEX order_lines_person ON order_lines (for_person_id);
 
-CREATE TABLE disputes (
-  dispute_id TEXT PRIMARY KEY,
-  payment_id TEXT NOT NULL REFERENCES payments,
-  provider_ref TEXT NOT NULL UNIQUE,
-  amount_cents INTEGER NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('open','won','lost')),
-  answer_by_at INTEGER,
-  opened_at INTEGER NOT NULL
-) STRICT;
-
 CREATE TABLE payouts (
   payout_id TEXT PRIMARY KEY,
   merchant_id TEXT NOT NULL REFERENCES merchants,
@@ -1067,6 +1057,38 @@ CREATE TABLE payouts (
   state TEXT NOT NULL CHECK (state IN ('on_the_way','arrived','failed')),
   UNIQUE (merchant_id, provider_ref)
 ) STRICT;
+
+-- Every line of the balance that Stripe keeps for a merchant, once. What of it the books have is in
+-- `books_cents`, and the rest is of sales that were not made here.
+CREATE TABLE balance_lines (
+  merchant_id TEXT NOT NULL REFERENCES merchants,
+  provider_ref TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('payment','refund','unused','paid_back_there','dispute','provider_fee','payout','elsewhere','unknown')),
+  provider_word TEXT,                       -- of an unknown kind, SafeCode
+  currency TEXT NOT NULL,                   -- a line in another one than the merchant's has no shares
+  amount_cents INTEGER NOT NULL,            -- before the fees; what left the balance is below zero
+  processing_fee_cents INTEGER NOT NULL,
+  platform_fee_cents INTEGER NOT NULL,      -- Openmind Cloud's share
+  books_cents INTEGER NOT NULL,             -- after the fees
+  elsewhere_cents INTEGER NOT NULL,
+  payment_id TEXT REFERENCES payments,
+  payout_id TEXT REFERENCES payouts,
+  PRIMARY KEY (merchant_id, provider_ref)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX balance_lines_look ON balance_lines (merchant_id, at)
+  WHERE kind IN ('paid_back_there','dispute','unknown');
+CREATE INDEX balance_lines_payout ON balance_lines (payout_id) WHERE payout_id IS NOT NULL;
+
+-- How far the balance of an account has been read, and what was in it then.
+CREATE TABLE balance_reads (
+  connection_id TEXT PRIMARY KEY REFERENCES connections,
+  read_until INTEGER NOT NULL,
+  books_cents INTEGER NOT NULL,
+  elsewhere_cents INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX payouts_day ON payouts (merchant_id, arrives_on);
 
 CREATE TABLE gift_cards (
   gift_card_id TEXT PRIMARY KEY,
@@ -1146,6 +1168,13 @@ CREATE TABLE cash_counts (
   note TEXT,
   at INTEGER NOT NULL
 ) STRICT;
+
+-- What was taken out of the drawer after it was counted, and brought to the bank.
+CREATE TABLE cash_banked (
+  cash_count_id TEXT PRIMARY KEY REFERENCES cash_counts,
+  banked_cents INTEGER NOT NULL CHECK (banked_cents > 0)
+) STRICT;
+CREATE INDEX cash_counts_studio ON cash_counts (studio_id, at);
 
 CREATE TABLE book_closings (
   merchant_id TEXT NOT NULL REFERENCES merchants,

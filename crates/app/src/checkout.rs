@@ -1,6 +1,7 @@
 //! Buying on the web, with a card. The order and its payment are written first, and Stripe is asked
 //! then. The person fills in the card in a form of Stripe, so we never see it.
 
+pub mod balance;
 pub mod follow;
 pub mod give_back;
 pub mod news;

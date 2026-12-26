@@ -188,9 +188,14 @@ pub struct MoneyMove {
 /// What a movement is about. The payment is `None` for what was not paid in the usual way.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Moved {
-    Payment(Option<ProviderPayment>),
+    Payment(PaymentOf),
     /// Above zero, a refund that did not arrive came back.
-    Refund(Option<ProviderPayment>),
+    Refund {
+        of: PaymentOf,
+        refund: Option<ProviderRefund>,
+        /// Our own id of the refund, if we asked for it.
+        ours: Option<Id<Refund>>,
+    },
     /// Above zero, the merchant won.
     Dispute(Option<ProviderPayment>),
     /// To the bank. Above zero, the bank sent it back.
@@ -202,6 +207,14 @@ pub enum Moved {
     ProviderFee,
     /// Not known to us. A person looks at it, because the books would miss it.
     Other(Option<SafeCode>),
+}
+
+/// Which payment a movement is of.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PaymentOf {
+    pub payment: Option<ProviderPayment>,
+    /// Our own id of it, which also tells while we do not know the provider's yet.
+    pub ours: Option<Id<Payment>>,
 }
 
 /// A hint to look. What it says about money is not believed: the provider is asked.

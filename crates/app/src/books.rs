@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_contract::books::{CloseMonth, MoneyStatement, StatementLine};
+use openmind_contract::books::{BookOwner, CloseMonth, MoneyStatement, StatementLine};
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
@@ -195,6 +195,16 @@ pub(crate) fn merchant(
     found.ok_or_else(|| ProblemCode::NotFound.into())
 }
 
+/// To look at, it need not be named: the answer says whose it is.
+pub(crate) fn merchant_or_first(
+    repos: &dyn Repos,
+    named: Option<&Id<Merchant>>,
+) -> Result<MerchantRow, Stop> {
+    let mut all = repos.books().merchants()?.into_iter();
+    let found = all.find(|row| named.is_none_or(|id| row.id == *id));
+    found.ok_or_else(|| ProblemCode::NotFound.into())
+}
+
 /// Money is shown and closed for a whole merchant, so a role in one studio is not enough.
 fn for_the_company(permission: Permission) -> Need {
     Need::Can(permission, Scope::Company)
@@ -203,7 +213,7 @@ fn for_the_company(permission: Permission) -> Need {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GetMoneyStatement {
-    /// Whose books. It may be left out when the company has only one merchant.
+    /// Whose books. Left out, those of the first merchant.
     #[serde(default)]
     pub merchant_id: Option<Id<Merchant>>,
     /// The first day, such as `2027-01-01`.
@@ -241,8 +251,12 @@ impl Query for GetMoneyStatement {
         let mut form = Form::default();
         form.check("until", self.from <= self.until);
         form.finish()?;
-        let merchant = merchant(repos, self.merchant_id.as_ref())?;
+        let merchant = merchant_or_first(repos, self.merchant_id.as_ref())?;
         let books = repos.books();
+        let merchants = books.merchants()?.into_iter().map(|row| BookOwner {
+            merchant_id: row.id,
+            name: row.name,
+        });
         let earned = books.totals(&merchant.id, Some(self.from), self.until)?;
         let earned = lines(&earned, |group| {
             matches!(group, Group::Income | Group::Cost)
@@ -261,6 +275,7 @@ impl Query for GetMoneyStatement {
             costs,
             result: income.minus(costs).map_err(|_| DbFault::TooLarge)?,
             standing,
+            merchants: merchants.collect(),
         })
     }
 }
