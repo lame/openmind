@@ -152,11 +152,11 @@ fn leaving_waits_for_what_is_paid_and_what_was_agreed() {
 
 #[test]
 fn a_failed_charge_is_tried_again_a_few_times() {
-    let first: Timestamp = "2027-02-10T15:00:00Z".parse().unwrap();
+    let this: Timestamp = "2027-02-10T15:00:00Z".parse().unwrap();
     let policy = RetryPolicy::default();
-    let retry = |failure, tries| after_failure(&policy, failure, first, tries);
-    let days_later = |days: i64| Retry::At(after(first, SignedDuration::from_hours(days * 24)));
-    for (tries, days) in [(1, 1), (2, 3), (3, 5), (4, 7)] {
+    let retry = |failure, tries| after_failure(&policy, failure, this, tries);
+    let days_later = |days: i64| Retry::At(after(this, SignedDuration::from_hours(days * 24)));
+    for (tries, days) in [(1, 1), (2, 2), (3, 2), (4, 2)] {
         assert_eq!(retry(ChargeFailure::MayPass, tries), days_later(days));
     }
     assert_eq!(retry(ChargeFailure::MayPass, 5), Retry::GiveUp);

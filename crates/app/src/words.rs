@@ -4,7 +4,7 @@
 use openmind_contract::marketing::PostBody;
 use openmind_core::locale::Locale;
 use openmind_core::social::Network;
-use openmind_ports::effects::Notice;
+use openmind_ports::effects::{CardNews, Notice};
 use openmind_ports::repos::marketing::ChannelRow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,36 +51,156 @@ pub fn sign_in_code(locale: &Locale, company: &str, code: &str) -> Letter {
 }
 
 /// The person cannot undo it themselves, so they have to ask the studio.
-fn is_by_staff(notice: Notice) -> bool {
-    match notice {
-        Notice::EmailAdded | Notice::EmailRemoved | Notice::MainEmailChanged => true,
-        Notice::PasswordChanged
-        | Notice::SecondFactorAdded
-        | Notice::SecondFactorRemoved
-        | Notice::PasskeyAdded
-        | Notice::PasskeyRemoved => false,
+fn is_by_staff(change: Change) -> bool {
+    match change {
+        Change::EmailAdded | Change::EmailRemoved | Change::MainEmailChanged => true,
+        Change::Password
+        | Change::FactorAdded
+        | Change::FactorRemoved
+        | Change::PasskeyAdded
+        | Change::PasskeyRemoved => false,
     }
 }
 
 /// Tells a person that how they sign in was changed, in case it was someone else.
 pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
+    match notice {
+        Notice::Card(news) => card_news(locale, company, news),
+        Notice::PasswordChanged => ways_changed(locale, company, Change::Password),
+        Notice::SecondFactorAdded => ways_changed(locale, company, Change::FactorAdded),
+        Notice::SecondFactorRemoved => ways_changed(locale, company, Change::FactorRemoved),
+        Notice::PasskeyAdded => ways_changed(locale, company, Change::PasskeyAdded),
+        Notice::PasskeyRemoved => ways_changed(locale, company, Change::PasskeyRemoved),
+        Notice::EmailAdded => ways_changed(locale, company, Change::EmailAdded),
+        Notice::EmailRemoved => ways_changed(locale, company, Change::EmailRemoved),
+        Notice::MainEmailChanged => ways_changed(locale, company, Change::MainEmailChanged),
+    }
+}
+
+/// About the card that a membership is charged to.
+fn card_news(locale: &Locale, company: &str, news: CardNews) -> Letter {
+    let (subject, text) = match language(locale) {
+        Language::English => card_news_in_english(news),
+        Language::Spanish => card_news_in_spanish(news),
+    };
+    Letter {
+        subject: format!("{company}: {subject}"),
+        text: format!("{text}\n\n{company}\n"),
+    }
+}
+
+fn card_news_in_english(news: CardNews) -> (&'static str, &'static str) {
+    match news {
+        CardNews::Declined => (
+            "Your card was declined",
+            "We could not charge your card for your membership. We will try it again in the next \
+                 days, so there may be nothing to do. You can also sign in and pay with another card.",
+        ),
+        CardNews::DeclinedTooOften => (
+            "Your card was declined",
+            "We could not charge your card for your membership, and we will not try it again. \
+                 Please sign in and pay with another card.",
+        ),
+        CardNews::DeclinedForGood => (
+            "Your card no longer works",
+            "We could not charge your card for your membership, and your bank says that it will \
+                 not work again. Please sign in and pay with another card.",
+        ),
+        CardNews::BankAsks => (
+            "Your bank wants you to confirm a payment",
+            "We could not charge your card for your membership, because your bank wants to hear \
+                 from you first. Please sign in and pay there.",
+        ),
+        CardNews::NoCard => (
+            "Your membership is due",
+            "A new period of your membership has begun, and we have no card to charge it to. \
+                 Please sign in and pay within a week, or pay at the studio.",
+        ),
+        CardNews::EndedUnpaid => (
+            "Your membership has ended with an open bill",
+            "Your membership has ended, and its last bill is not paid yet. Please sign in and \
+                 pay it, or ask the studio.",
+        ),
+        CardNews::StandsStill => (
+            "Your membership is on hold",
+            "Your membership is not paid, so you cannot book with it for now. Sign in and pay, \
+                 or ask the studio. Then it goes on at once.",
+        ),
+    }
+}
+
+fn card_news_in_spanish(news: CardNews) -> (&'static str, &'static str) {
+    match news {
+        CardNews::Declined => (
+            "Tu tarjeta fue rechazada",
+            "No pudimos cobrar tu membresía a tu tarjeta. Lo intentaremos de nuevo en los \
+                 próximos días, así que quizá no tengas que hacer nada. También puedes entrar y \
+                 pagar con otra tarjeta.",
+        ),
+        CardNews::DeclinedTooOften => (
+            "Tu tarjeta fue rechazada",
+            "No pudimos cobrar tu membresía a tu tarjeta, y no lo intentaremos de nuevo. Entra y \
+                 paga con otra tarjeta, por favor.",
+        ),
+        CardNews::DeclinedForGood => (
+            "Tu tarjeta ya no funciona",
+            "No pudimos cobrar tu membresía a tu tarjeta, y tu banco dice que no volverá a \
+                 funcionar. Entra y paga con otra tarjeta, por favor.",
+        ),
+        CardNews::BankAsks => (
+            "Tu banco quiere que confirmes un pago",
+            "No pudimos cobrar tu membresía a tu tarjeta, porque tu banco quiere que lo confirmes \
+                 antes. Entra y paga allí, por favor.",
+        ),
+        CardNews::NoCard => (
+            "Tu membresía está por pagar",
+            "Empezó un nuevo período de tu membresía y no tenemos una tarjeta para cobrarlo. \
+                 Entra y paga en el plazo de una semana, o paga en el estudio.",
+        ),
+        CardNews::EndedUnpaid => (
+            "Tu membresía terminó con una cuenta por pagar",
+            "Tu membresía terminó y su última cuenta aún no está pagada. Entra y págala, o \
+                 pregunta en el estudio.",
+        ),
+        CardNews::StandsStill => (
+            "Tu membresía está en pausa",
+            "Tu membresía no está pagada, así que por ahora no puedes reservar con ella. Entra y \
+                 paga, o pregunta en el estudio. Después sigue de inmediato.",
+        ),
+    }
+}
+
+/// How someone signs in changed in this way.
+#[derive(Clone, Copy)]
+enum Change {
+    Password,
+    FactorAdded,
+    FactorRemoved,
+    PasskeyAdded,
+    PasskeyRemoved,
+    EmailAdded,
+    EmailRemoved,
+    MainEmailChanged,
+}
+
+fn ways_changed(locale: &Locale, company: &str, change: Change) -> Letter {
     match language(locale) {
         Language::English => {
-            let what = match notice {
-                Notice::PasswordChanged => "Your password was changed",
-                Notice::SecondFactorAdded => "An authenticator app was added",
-                Notice::SecondFactorRemoved => "Your authenticator app was removed",
-                Notice::PasskeyAdded => "A passkey was added",
-                Notice::PasskeyRemoved => "A passkey was removed",
-                Notice::EmailAdded => "The studio added another email address for you",
-                Notice::EmailRemoved => "The studio removed this email address from your account",
-                Notice::MainEmailChanged => {
+            let what = match change {
+                Change::Password => "Your password was changed",
+                Change::FactorAdded => "An authenticator app was added",
+                Change::FactorRemoved => "Your authenticator app was removed",
+                Change::PasskeyAdded => "A passkey was added",
+                Change::PasskeyRemoved => "A passkey was removed",
+                Change::EmailAdded => "The studio added another email address for you",
+                Change::EmailRemoved => "The studio removed this email address from your account",
+                Change::MainEmailChanged => {
                     "The studio now writes to another email address of yours"
                 }
             };
             Letter {
                 subject: format!("{what} at {company}"),
-                text: if is_by_staff(notice) {
+                text: if is_by_staff(change) {
                     format!(
                         "{what} at {company}.\n\nIf you asked for it, there is nothing to do. If \
                          you did not, tell the studio, and ask them to put it right.\n"
@@ -94,21 +214,21 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
             }
         }
         Language::Spanish => {
-            let what = match notice {
-                Notice::PasswordChanged => "Se cambió tu contraseña",
-                Notice::SecondFactorAdded => "Se añadió una aplicación de autenticación",
-                Notice::SecondFactorRemoved => "Se quitó tu aplicación de autenticación",
-                Notice::PasskeyAdded => "Se añadió una llave de acceso",
-                Notice::PasskeyRemoved => "Se quitó una llave de acceso",
-                Notice::EmailAdded => "El estudio añadió otra dirección de correo para ti",
-                Notice::EmailRemoved => "El estudio quitó esta dirección de correo de tu cuenta",
-                Notice::MainEmailChanged => {
+            let what = match change {
+                Change::Password => "Se cambió tu contraseña",
+                Change::FactorAdded => "Se añadió una aplicación de autenticación",
+                Change::FactorRemoved => "Se quitó tu aplicación de autenticación",
+                Change::PasskeyAdded => "Se añadió una llave de acceso",
+                Change::PasskeyRemoved => "Se quitó una llave de acceso",
+                Change::EmailAdded => "El estudio añadió otra dirección de correo para ti",
+                Change::EmailRemoved => "El estudio quitó esta dirección de correo de tu cuenta",
+                Change::MainEmailChanged => {
                     "El estudio ahora te escribe a otra dirección de correo"
                 }
             };
             Letter {
                 subject: format!("{what} en {company}"),
-                text: if is_by_staff(notice) {
+                text: if is_by_staff(change) {
                     format!(
                         "{what} en {company}.\n\nSi lo pediste tú, no tienes que hacer nada. Si \
                          no, avisa al estudio y pide que lo corrijan.\n"

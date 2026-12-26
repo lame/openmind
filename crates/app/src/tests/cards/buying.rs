@@ -142,9 +142,11 @@ pub const PAID: (OrderState, PaymentState, Option<PaymentFailure>) =
 pub fn over(failure: PaymentFailure) -> (OrderState, PaymentState, Option<PaymentFailure>) {
     let state = match failure {
         PaymentFailure::GivenUp => PaymentState::Cancelled,
-        PaymentFailure::Declined | PaymentFailure::NotTaken | PaymentFailure::SentBack => {
-            PaymentState::Failed
-        }
+        PaymentFailure::DeclinedForGood
+        | PaymentFailure::NeedsPerson
+        | PaymentFailure::Declined
+        | PaymentFailure::NotTaken
+        | PaymentFailure::SentBack => PaymentState::Failed,
     };
     (OrderState::Void, state, Some(failure))
 }

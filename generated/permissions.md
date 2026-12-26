@@ -204,6 +204,12 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_card_form` | Reads | `SignedIn` | only a person | OwnPages |
 | `check_checkout` | Change | `SignedIn` | only a person | OwnPages |
 | `leave_checkout` | Change | `SignedIn` | only a person | OwnPages |
+| `list_my_cards` | Reads | `SignedIn` | only a person | OwnPages |
+| `get_save_card_form` | Reads | `SignedIn` | only a person | OwnPages |
+| `check_my_cards` | Money | `SignedIn` | only a person | OwnPages |
+| `use_my_card` | Money | `SignedIn` | only a person | OwnPages |
+| `remove_my_card` | Money | `SignedIn` | only a person | OwnPages |
+| `pay_my_bill` | Money | `SignedIn` | only a person | OwnPages |
 | `drop_sale` | Draft | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `refund_order` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
 | `list_unused_money` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |

@@ -154,8 +154,9 @@ impl Stripe {
                 form.push(("automatic_payment_methods[enabled]", "true"));
                 form.extend(customer.iter().map(|id| ("customer", id.as_str())));
             }
+            // What is kept has to be a card, so nothing else can be filled in.
             PayHow::FormAndKeep { customer } => form.extend([
-                ("automatic_payment_methods[enabled]", "true"),
+                (ONLY_KINDS, "card"),
                 ("customer", customer.as_str()),
                 ("setup_future_usage", "off_session"),
             ]),

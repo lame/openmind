@@ -14,7 +14,7 @@ use openmind_core::outside::Identity;
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
-use openmind_ports::payments::PaymentSeen;
+use openmind_ports::payments::{MethodSeen, PaymentSeen};
 use openmind_ports::repos::Repos;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -38,6 +38,10 @@ pub enum Said {
     CardAccount(AccountKeys),
     /// How a payment stands.
     Payment(Box<PaymentSeen>),
+    /// Opens a form to save a card in.
+    SaveForm(Secret),
+    /// The cards that Stripe keeps of the caller.
+    Cards(Vec<MethodSeen>),
 }
 
 /// Who asks, and when.

@@ -1,7 +1,7 @@
 //! Payments that go through a provider, from the first request until they are over.
 
 use jiff::Timestamp;
-use openmind_core::id::{Id, Merchant, Order, Payment, Person};
+use openmind_core::id::{Id, Merchant, Order, Payment, PaymentMethod, Person};
 use openmind_core::money::Cents;
 use openmind_core::payment::{PaymentFailure, PaymentState};
 
@@ -21,6 +21,9 @@ pub struct CardPaymentRow {
     pub provider: Option<ProviderPayment>,
     /// Counts the tries to pay one order.
     pub attempt: u32,
+    /// The saved card it is taken from. `None`: the person fills in a form.
+    pub card: Option<Id<PaymentMethod>>,
+    /// Known before the end too, when a saved card was declined.
     pub failure: Option<PaymentFailure>,
     pub created_at: Timestamp,
     pub settled_at: Option<Timestamp>,

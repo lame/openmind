@@ -83,6 +83,9 @@ use openmind_contract::requests::{
 use openmind_contract::sales::{
     DropSale, GetOrder, ListClientOrders, ListMyOrders, ListSales, PaySale, RefundOrder, StartSale,
 };
+use openmind_contract::saved_cards::{
+    CheckMyCards, GetSaveCardForm, PayMyBill, RemoveMyCard, UseMyCard,
+};
 use openmind_contract::schedule::{
     CancelSession, ChangeSeries, ChangeSession, CreateSeries, CreateSession, EndSeries,
     GetOfficeSchedule, GetSchedule, ListSeries, OpenSession,
@@ -128,6 +131,7 @@ use crate::places::{ListPlaces, ListStudios};
 use crate::prices::ListTaxRates;
 use crate::products::{ListForSale, ListProducts};
 use crate::run::{self, Stepped};
+use crate::saved_cards::ListMyCards;
 use crate::services::ListServices;
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
 use crate::tags::ListTags;
@@ -211,6 +215,12 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.query::<GetCardForm>();
     visitor.command::<CheckCheckout>();
     visitor.command::<LeaveCheckout>();
+    visitor.query::<ListMyCards>();
+    visitor.query::<GetSaveCardForm>();
+    visitor.command::<CheckMyCards>();
+    visitor.command::<UseMyCard>();
+    visitor.command::<RemoveMyCard>();
+    visitor.command::<PayMyBill>();
     visitor.command::<DropSale>();
     visitor.command::<RefundOrder>();
     visitor.query::<ListUnusedMoney>();

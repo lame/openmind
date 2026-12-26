@@ -53,7 +53,7 @@ pub enum PeriodState {
     /// It is owed.
     Due,
     Paid,
-    /// A charge failed, and is tried again.
+    /// It is owed, and a saved card is charged at `next_try_at`, or just now if there is none.
     Retrying,
     /// Nobody has to pay for it.
     Waived,
@@ -82,7 +82,10 @@ pub struct PeriodRow {
     /// What it was sold or billed with.
     pub bill: Option<Bill>,
     pub state: PeriodState,
-    /// When waiting for the money ends.
+    /// How often a saved card was charged for it.
+    pub tries: u32,
+    /// When a card is charged again, or otherwise when waiting for the money ends. `None` also while
+    /// a try is under way.
     pub next_try_at: Option<Timestamp>,
 }
 
@@ -129,7 +132,8 @@ pub trait MembershipRepo {
     fn period_of(&self, line: &Id<OrderLine>) -> Result<Option<PeriodRow>, DbFault>;
     /// The newest first.
     fn periods(&self, membership: &Id<Membership>) -> Result<Vec<PeriodRow>, DbFault>;
-    /// Those of a merchant with a period that nobody paid in time.
+    /// Those of a merchant with a period that is tried again now, or that nobody paid in time. While
+    /// a person has to look at one, it is not tried.
     fn unpaid(
         &self,
         merchant: &Id<Merchant>,

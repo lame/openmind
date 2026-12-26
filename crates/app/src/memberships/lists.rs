@@ -11,11 +11,13 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::memberships::{Bill, MembershipRow, PeriodState};
 
+use super::charge::payer_of;
 use super::freeze::open_one;
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
 use crate::run::require;
 use crate::sales::lists::{all, sees_sales};
+use crate::saved_cards::{in_use, shown};
 
 /// At most so many orders that are owed, the oldest first.
 const MOST_OWED: u32 = 100;
@@ -35,10 +37,15 @@ pub fn owed(row: &MembershipRow, repos: &dyn Repos) -> Result<Vec<OwedPeriod>, D
             continue;
         };
         if let Some(order) = repos.orders().get(&order_id)? {
+            let last = repos.card_payments().last_of(&order_id)?;
             owed.push(OwedPeriod {
                 order_id,
                 from: period.days.from,
                 total: order.total,
+                next_try_at: (period.state == PeriodState::Retrying)
+                    .then_some(period.next_try_at)
+                    .flatten(),
+                failure: last.and_then(|last| last.failure),
             });
         }
     }
@@ -53,6 +60,11 @@ fn told(
 ) -> Result<MembershipInfo, DbFault> {
     let freeze = open_one(&row, repos)?;
     Ok(MembershipInfo {
+        card: if sees_money {
+            in_use(&payer_of(&row), repos)?.map(shown)
+        } else {
+            None
+        },
         name: repos.products().name(&row.product)?,
         owed: if sees_money {
             owed(&row, repos)?
