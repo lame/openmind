@@ -113,7 +113,7 @@ Delivery news: Cloudflare Email reports through a queue subscription for each se
 
 An iPhone or Android app can only be sent pushes with the app owner's keys. There is one Openmind app in the stores, so the keys are ours, and a self-hosted instance cannot have them. So we run a small **relay**, also free for self-hosters:
 
-- The instance registers once and signs each request with its own key pair.
+- The instance registers once and signs each request with its own key pair (ML-DSA-87, section 10).
 - The phone gives its push token to the relay and gets back a random handle. The instance only knows the handle, bound to that instance.
 - By default the push says only "You have a message from <studio name>", and the app fetches the text from the instance. The relay stores tokens and daily counts, not messages.
 - A company with its own branded app uses its own keys through a direct adapter.
@@ -124,7 +124,7 @@ Writes only in a calendar the app creates. Each event has a hash of its content,
 
 Sign-in: Google wants a registered app. The managed service uses ours through the **broker**. A self-hoster can use the broker, or their own Google app.
 
-**The broker** holds the client secrets of our Google and Meta apps. It runs the sign-in and hands the tokens to the instance, sealed with the instance's public key. It refreshes on request and keeps no tokens. Whether each provider's terms allow this for self-hosted instances is a **[check]**. If not, self-hosters register their own app, with a guide.
+**The broker** holds the client secrets of our Google and Meta apps. It runs the sign-in and hands the tokens to the instance, sealed with the instance's public key for sealing (ML-KEM-1024, section 10). It refreshes on request and keeps no tokens. Whether each provider's terms allow this for self-hosted instances is a **[check]**. If not, self-hosters register their own app, with a guide.
 
 ## Instagram, Facebook and other networks → `SocialChannel`
 

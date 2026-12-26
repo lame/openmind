@@ -62,8 +62,8 @@ Ryan decided on 2026-12-26 that all cryptography here follows post-quantum stand
 | Tokens, sums of files and tables | SHA-256; tokens hold 256 random bits | in use |
 | Passwords | Argon2id | in use |
 | Passkeys | ML-DSA-87, 65 or 44 (FIPS 204, RFC 9964), when the device can | in use |
-| Sealing to a key whose other half is elsewhere, such as the escrow copy | ML-KEM-1024 (FIPS 203) with AES-256-GCM | when it is built |
-| Our signatures that others check: releases, support requests, events passed on by the relay | ML-DSA-87 | when it is built |
+| Sealing to a key whose other half is elsewhere, such as the escrow copy, and the tokens that the broker hands to an instance | ML-KEM-1024 (FIPS 203) with AES-256-GCM | when it is built |
+| Our signatures that others check: releases, support requests, events passed on by the relay, and what an instance asks of the push relay | ML-DSA-87 | when it is built |
 
 A backup needs no pair of keys, because the instance that seals it also opens it, each night, to prove that it can be restored. ML-KEM there would add a step and no strength.
 
@@ -71,16 +71,20 @@ A backup needs no pair of keys, because the instance that seals it also opens it
 
 | Part | What it uses | Why, and what it means |
 |---|---|---|
-| Passkeys of phones and computers that do not know ML-DSA | ES256, or RS256 on some Windows PCs | Late in 2026 some password managers make ML-DSA passkeys, and we found no announcement for the ones built into Apple, Google and Windows devices. Refusing the older kinds would leave most people without a passkey. A passkey keeps its kind for life, so a better one means adding it again |
+| Passkeys of phones and computers that do not know ML-DSA | ES256, or RS256 on some Windows PCs | At the end of 2026 1Password says it makes ML-DSA passkeys, and we found no announcement for the ones built into Apple, Google and Windows devices. Refusing the older kinds would leave most people without a passkey. A passkey keeps its kind for life. For a better one on the same device, the person removes it and adds it again |
 | Signing in with Apple | ES256 | Apple takes our note to it only so. It lasts an hour |
 | Signing in with Google and Apple | their own signatures | We do not rely on them: the answer comes straight from the service over HTTPS |
 | Authenticator apps | HMAC-SHA-1 | The one kind that all apps know. A quantum computer gives no useful help against it; the six digits are the limit |
 | HTTPS, the exchange of keys | X25519 with ML-KEM-768, where both sides can | Cloudflare does this for every visitor with a browser that can. To Stripe, Google and others it does so if they can. It must not be required for calls out: a service that cannot would stop working |
-| HTTPS, the certificates | RSA or elliptic curves | Browsers trust no post-quantum certificates yet. This matters only once such a computer exists: what is recorded today stays closed because of the exchange above |
+| HTTPS, the certificates | RSA or elliptic curves | Browsers trust no post-quantum certificates yet. This matters only once such a computer exists: what is recorded today stays closed wherever the exchange above was used |
 | Webhooks from Stripe and others | HMAC-SHA-256 | Theirs, and good |
 | Push messages and the app stores | whatever Apple and Google ask for | when it is built |
 
-`check-cryptography` refuses the older kinds of key anywhere else. A new exception goes into its list and into this table.
+An instance so has two pairs of keys: one to sign (ML-DSA) and one to be sealed for (ML-KEM). No one pair does both.
+
+The ML-DSA code is the `ml-dsa` crate, whose authors say that nobody independent has audited it yet. Only ML-DSA passkeys depend on it.
+
+`check-cryptography` refuses the usual names of the older kinds of key, and packages for them, anywhere else. It stops a slip; a reviewer still looks. A new exception goes into its list and into this table.
 
 ## Personal and health data
 
