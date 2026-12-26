@@ -4,7 +4,21 @@ import { parse } from 'yaml';
 
 // What makes CI a gate, pinned. Why each: docs/ci-and-releases.md.
 
-const CHECKS = ['lint', 'js-tests', 'rust-tests', 'worker-tests', 'hook-tests', 'worker-bundle'];
+const INSTALL = { run: 'npm ci' };
+const WORKER_BUILD = { run: 'cargo install -q worker-build@$WORKER_BUILD --locked' };
+const CHECKS: Readonly<Record<string, readonly object[]>> = {
+  lint: [INSTALL, { run: 'npm run gate', env: { LEFTHOOK_EXCLUDE: 'tests' } }],
+  'js-tests': [INSTALL, { run: 'npm test' }],
+  'rust-tests': [{ run: 'cargo test --locked -q' }],
+  'worker-tests': [INSTALL, WORKER_BUILD, { run: 'npm run test:worker' }],
+  'hook-tests': [INSTALL, WORKER_BUILD, { run: 'npm run test:hooks' }],
+  'worker-bundle': [
+    INSTALL,
+    WORKER_BUILD,
+    { run: 'npx wrangler deploy --dry-run', 'working-directory': 'crates/api' },
+    { run: 'node tools/gates/check-size.ts' },
+  ],
+};
 const FOLDER = '.github/workflows';
 const read = (path: string) => readFileSync(path, 'utf8');
 
@@ -23,6 +37,12 @@ const jobsOf = (workflow: Fields) =>
 const stepsOf = (workflow: Fields) =>
   jobsOf(workflow).flatMap(({ job }) => list(job['steps']).map(fields));
 
+/** Every hook, also those inside groups. A group itself may carry no tag, so it is in the list too. */
+const hooksIn = (parent: Fields): readonly Fields[] =>
+  list(parent['jobs'])
+    .map(fields)
+    .flatMap((hook) => [hook, ...hooksIn(fields(hook['group']))]);
+
 const files = readdirSync(FOLDER)
   .filter((name) => /\.ya?ml$/.test(name))
   .map((name) => {
@@ -40,43 +60,49 @@ describe('the CI workflow', () => {
   });
 
   it('has the six checks, each skipped for a draft and for nothing else', () => {
-    expect(jobsOf(ci).map(({ id }) => id)).toEqual(CHECKS);
+    expect(jobsOf(ci).map(({ id }) => id)).toEqual(Object.keys(CHECKS));
     for (const { id, job } of jobsOf(ci)) {
-      expect(job['name'], id).toBe(id);
-      expect(job['if'], id).toBe('${{ !github.event.pull_request.draft }}');
-      expect(job['timeout-minutes'], id).toBeGreaterThan(0);
-      expect(job['continue-on-error'], id).toBeUndefined();
-    }
-    for (const step of stepsOf(ci)) {
-      expect(step['if']).toBeUndefined();
-      expect(step['continue-on-error']).toBeUndefined();
+      const { steps, 'timeout-minutes': minutes, ...rest } = job;
+      expect(rest, id).toEqual({
+        name: id,
+        if: '${{ !github.event.pull_request.draft }}',
+        'runs-on': 'ubuntu-24.04',
+      });
+      expect(minutes, id).toBeGreaterThan(0);
+      expect(steps, id).not.toHaveLength(0);
     }
   });
 
-  it('runs every hook and every group of tests', () => {
-    const runs = stepsOf(ci).map((step) => step['run']);
-    const commands = [
-      'npm run gate',
-      'npm test',
-      'cargo test --locked -q',
-      'npm run test:worker',
-      'npm run test:hooks',
-      'npx wrangler deploy --dry-run',
-      'node tools/gates/check-size.ts',
-    ];
-    for (const command of commands) {
-      expect(runs).toContain(command);
+  it('runs in each check exactly these commands, with nothing that softens them', () => {
+    for (const { id, job } of jobsOf(ci)) {
+      const steps = list(job['steps']).map(fields);
+      expect(
+        steps.filter(({ uses }) => uses === undefined),
+        id,
+      ).toEqual(CHECKS[id]);
+      for (const step of steps.filter(({ uses }) => uses !== undefined)) {
+        expect(['uses', 'uses,with'], id).toContain(Object.keys(step).join());
+      }
     }
+    expect(Object.keys(ci).sort()).toEqual([
+      'concurrency',
+      'env',
+      'jobs',
+      'name',
+      'on',
+      'permissions',
+    ]);
+    expect(Object.keys(fields(ci['env']))).toEqual(['NODE_VERSION', 'WORKER_BUILD']);
   });
 
   it('leaves out of lint only the hooks that other checks run', () => {
-    const left = stepsOf(ci).filter((step) => step['env'] !== undefined);
-    expect(left).toEqual([{ run: 'npm run gate', env: { LEFTHOOK_EXCLUDE: 'tests' } }]);
-    const tagged = [...read('lefthook.yml').matchAll(/- name: (.+)\n\s+tags: \[tests\]/g)];
-    expect(tagged.map(([, name]) => name)).toEqual([
-      'tests web',
-      'tests rust',
-      'tests in the Workers runtime',
+    const hooks = hooksIn(fields(workflowOf(read('lefthook.yml'))['pre-commit']));
+    expect(hooks.length).toBeGreaterThan(10);
+    const tagged = hooks.filter((hook) => hook['tags'] !== undefined);
+    expect(tagged.map(({ name, tags }) => [name, tags])).toEqual([
+      ['tests web', ['tests']],
+      ['tests rust', ['tests']],
+      ['tests in the Workers runtime', ['tests']],
     ]);
   });
 
@@ -90,19 +116,34 @@ describe('the CI workflow', () => {
 });
 
 describe('the rules for main', () => {
-  const rules = workflowOf(read('.github/main-ruleset.json')); // JSON is YAML too
-
-  it('require the same six checks, on a branch that is up to date, from everyone', () => {
-    const required = list(rules['rules'])
-      .map(fields)
-      .find((rule) => rule['type'] === 'required_status_checks');
-    const { strict_required_status_checks_policy: strict, required_status_checks: checks } = fields(
-      required?.['parameters'],
+  it('require a pull request and the same six checks, up to date, from everyone', () => {
+    const { rules, ...rest } = workflowOf(read('.github/main-ruleset.json')); // JSON is YAML too
+    expect(rest).toEqual({
+      name: 'main',
+      target: 'branch',
+      enforcement: 'active',
+      conditions: { ref_name: { include: ['~DEFAULT_BRANCH'], exclude: [] } },
+      bypass_actors: [],
+    });
+    const byType = Object.fromEntries(
+      list(rules)
+        .map(fields)
+        .map((rule) => [String(rule['type']), rule['parameters']]),
     );
-    expect(strict).toBe(true);
-    expect(list(checks).map((check) => fields(check)['context'])).toEqual(CHECKS);
-    expect(rules['bypass_actors']).toEqual([]);
-    expect(rules['enforcement']).toBe('active');
+    expect(Object.keys(byType).sort()).toEqual([
+      'deletion',
+      'non_fast_forward',
+      'pull_request',
+      'required_status_checks',
+    ]);
+    const GITHUB_ACTIONS = 15368; // so nothing else can report a check of that name
+    expect(byType['required_status_checks']).toEqual({
+      strict_required_status_checks_policy: true,
+      required_status_checks: Object.keys(CHECKS).map((context) => ({
+        context,
+        integration_id: GITHUB_ACTIONS,
+      })),
+    });
   });
 });
 
@@ -111,8 +152,11 @@ describe.each(files)('$name, in a repository anyone can send code to', ({ text, 
     expect(workflow['permissions']).toEqual({ contents: 'read' });
     for (const { id, job } of jobsOf(workflow)) {
       expect(job['permissions'], id).toBeUndefined();
+      expect(job['uses'], id).toBeUndefined(); // a workflow from elsewhere
     }
-    expect(text).not.toMatch(/\bsecrets\b|github\.token|pull_request_target|workflow_run/);
+    expect(text).not.toMatch(
+      /\bsecrets\b|github\.token|github\[|\(\s*github\s*\)|pull_request_target|workflow_run/,
+    );
     expect(text).not.toMatch(/git push/);
   });
 

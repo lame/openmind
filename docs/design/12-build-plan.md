@@ -104,7 +104,7 @@ M0 → M1 → M2 → M3 ─┬→ M4 ─┐
 
 ## How work is done
 
-- One branch and pull request per step, with the scenario tests first. Ryan merges.
+- One branch and pull request per step, with the scenario tests first. The thread that built it merges, as in [docs/ci-and-releases.md](../ci-and-releases.md).
 - Every new port, table or permission changes this design in the same pull request.
 - A decision that is costly to undo gets a short note in `docs/decisions/`, with what was turned down.
 - A feature is merged off, and turned on by data when its "done when" is met.

@@ -13,6 +13,7 @@ How a change gets from a branch to a release. The checks themselves, and why eac
    draft, and a skipped check counts as passed. Never merge before the new run is there and green.
 5. **Merge,** with a merge commit, when the six checks are green on the newest commit, the branch is up to
    date with `main`, and no finding is open. The thread that built the change merges it.
+   A pull request from outside waits for Ryan.
 
 More than a small fix to do after it was marked ready? Turn it back into a draft first. If `main` moved,
 bring it in and let the checks run again: only a branch that is up to date may merge.
@@ -46,12 +47,17 @@ one new agent that gets the branch and what the change is for, and not the autho
 | `worker-bundle` | Builds the Worker for release with `wrangler deploy --dry-run` and checks its size. It uploads nothing |
 
 `main` has no run of its own. It does not need one while only branches that are up to date may merge: what
-merges is then exactly what was tested.
+merges is then exactly what was tested. The price is time: GitHub shares no build cache between pull requests,
+so the first full run of each compiles everything.
 
 **The repository is public, so anyone can send code to these jobs.** They can read the repository and nothing
 else, they use no secret, and every action is pinned to a commit. Never add a secret, a write permission or
 `pull_request_target`. `tools/gates/ci-workflow.test.ts` fails if one appears, or if a check is renamed.
 Nothing updates the pinned actions by itself.
+
+A pull request runs the workflow as it is in that pull request, so it can also change what the checks do. Green
+checks alone prove nothing about code from outside. Read changes to `.github`, `lefthook.yml`, `package.json`
+and `tools/gates` first.
 
 ## The rules for `main`
 
@@ -61,7 +67,8 @@ not let the author approve.
 
 The file does nothing by itself. An owner of the repository imports it once, and again when it changes:
 Settings, Rules, Rulesets, New ruleset, Import a ruleset. A new check goes into the workflow, this file, the
-test and the setting. Until the rules are on, the checks only report, and the steps above are kept by hand.
+test and the setting. Until the rules are on, the checks only report, and the steps above are kept by hand. The merge commit and
+the open findings are always kept by hand.
 
 ## Releases
 

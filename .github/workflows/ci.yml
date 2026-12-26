@@ -1,4 +1,4 @@
-# The gate that nothing can skip. See docs/ci-and-releases.md.
+# The checks before a merge. See docs/ci-and-releases.md.
 #
 # A draft pull request runs nothing. Marking it ready for review starts the full run. A skipped
 # job counts as passed, which is safe only because GitHub refuses to merge a draft.
