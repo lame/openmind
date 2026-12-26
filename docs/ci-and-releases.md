@@ -1,0 +1,81 @@
+# Checks, review and releases
+
+How a change gets from a branch to a release. The checks themselves, and why each is there, are in
+[docs/design/11-quality-gates.md](design/11-quality-gates.md).
+
+## The way of a change
+
+1. **Open a draft.** Every pull request starts as a draft. A draft runs no checks, so push to it as often
+   as you like. The commit hooks still run on each commit.
+2. **Get a fresh review** once the work is whole. See below.
+3. **Bring in `main`,** then mark the pull request ready for review. That starts all six checks.
+4. **Wait for that run.** For a few seconds after the click GitHub still shows the skipped checks of the
+   draft, and a skipped check counts as passed. Never merge before the new run is there and green.
+5. **Merge,** with a merge commit, when the six checks are green on the newest commit, the branch is up to
+   date with `main`, and no finding is open. The thread that built the change merges it.
+
+More than a small fix to do after it was marked ready? Turn it back into a draft first. If `main` moved,
+bring it in and let the checks run again: only a branch that is up to date may merge.
+
+With GitHub's API, a pull request is made with `draft: true`.
+
+## Fresh review
+
+Someone who did not write the change reads all of it before it is marked ready. For work by an agent, that is
+one new agent that gets the branch and what the change is for, and not the author's opinion of it.
+
+- **Needed** for every change to how the product or its checks behave. **Not needed** for words in documents,
+  a version, or bringing in `main` without conflicts.
+- The reviewer looks for what is wrong, says how serious each finding is, and runs the code where reading is
+  not enough.
+- The pull request gets a section **Fresh review**: each finding, and whether it was fixed or kept, with the
+  reason. "Nothing found" is said too.
+- A serious finding is fixed before the merge. If the fix is large, the reviewer looks once more.
+
+## The six checks
+
+`.github/workflows/ci.yml` runs on pull requests and on nothing else.
+
+| Check | What it runs |
+|---|---|
+| `lint` | `npm run gate` without the tests: format, types, lints, complexity, borders, secrets, private data, generated files |
+| `js-tests` | `npm test` |
+| `rust-tests` | `cargo test --locked` |
+| `worker-tests` | `npm run test:worker`: the Worker inside Cloudflare's runtime |
+| `hook-tests` | `npm run test:hooks`: a bad commit is refused |
+| `worker-bundle` | Builds the Worker for release with `wrangler deploy --dry-run` and checks its size. It uploads nothing |
+
+`main` has no run of its own. It does not need one while only branches that are up to date may merge: what
+merges is then exactly what was tested.
+
+**The repository is public, so anyone can send code to these jobs.** They can read the repository and nothing
+else, they use no secret, and every action is pinned to a commit. Never add a secret, a write permission or
+`pull_request_target`. `tools/gates/ci-workflow.test.ts` fails if one appears, or if a check is renamed.
+Nothing updates the pinned actions by itself.
+
+## The rules for `main`
+
+`.github/main-ruleset.json` holds them: only through a pull request, all six checks green, up to date, no force
+push, no deletion, and nobody may go around it, owners included. No approval is asked for, because GitHub does
+not let the author approve.
+
+The file does nothing by itself. An owner of the repository imports it once, and again when it changes:
+Settings, Rules, Rulesets, New ruleset, Import a ruleset. A new check goes into the workflow, this file, the
+test and the setting. Until the rules are on, the checks only report, and the steps above are kept by hand.
+
+## Releases
+
+**A merge to `main` is the release.** There is no release branch, no tag and no button. So whatever is merged
+must be fit to run: what is not finished stays off or out of reach.
+
+Nothing is deployed yet, because there is no Cloudflare account for Openmind. When there is one:
+
+1. Connect the repository to the Worker in Cloudflare (Workers Builds), with `main` as its only branch to
+   deploy and builds of other branches off. Cloudflare then builds and deploys each merge. GitHub holds no key
+   to the account.
+2. It does not wait for the checks. The rules for `main` are what stands before it, so turn them on first.
+3. If a build fails, the version before it stays up. To go back, use Cloudflare's rollback, or revert the merge
+   with a pull request.
+
+The signed package for people who host Openmind themselves ([section 9](design/09-hosting.md)) is a later
+milestone and comes on top of this.
