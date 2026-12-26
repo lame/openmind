@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useRef, useState } from 'react';
 import type {
   ActAnswer,
@@ -29,6 +29,25 @@ export function useRead<Path extends ReadPath>(
   return useKept([path, ...input], () => api.read(path, ...input));
 }
 
+/** What was read before someone came in or went out. */
+const fromBefore = new WeakSet<object>();
+
+/** Someone else may sit here now, who must not see what the last person read. */
+function forget(queries: QueryClient): void {
+  for (const [, outcome] of queries.getQueriesData<Outcome<unknown>>({})) {
+    if (outcome !== undefined) {
+      fromBefore.add(outcome);
+    }
+  }
+  queries.removeQueries({ type: 'inactive' });
+}
+
+/** Never what was read before a sign-in, because that may have been someone else. */
+function readBefore<T>(queries: QueryClient, key: readonly unknown[]): Outcome<T> | undefined {
+  const outcome = queries.getQueryData<Outcome<T>>(key);
+  return outcome?.type === 'ok' && !fromBefore.has(outcome) ? outcome : undefined;
+}
+
 /**
  * What was read stays while the server can't be reached. An open form would close otherwise, with
  * all that was typed.
@@ -39,8 +58,7 @@ function useKept<T>(key: readonly unknown[], read: () => Promise<Outcome<T>>): R
     queryKey: key,
     queryFn: async () => {
       const outcome = await read();
-      const before = queries.getQueryData<Outcome<T>>(key);
-      return isPassing(outcome) && before?.type === 'ok' ? before : outcome;
+      return isPassing(outcome) ? (readBefore<T>(queries, key) ?? outcome) : outcome;
     },
   });
   return { outcome: data, again: () => void refetch() };
@@ -147,8 +165,7 @@ export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
     lost.current = outcome.type === 'offline' ? { text, key } : null;
     if (outcome.type === 'ok') {
       if (path.startsWith(SIGNING)) {
-        // Someone else may sit here now, who must not see what the last person read.
-        queries.removeQueries({ type: 'inactive' });
+        forget(queries);
       }
       await queries.invalidateQueries();
       setState({ busy: false });

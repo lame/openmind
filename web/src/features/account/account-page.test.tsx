@@ -98,3 +98,12 @@ it('signs another browser out, but not this one', async () => {
   await press('Sign out there');
   expect(sent[0]?.input).toEqual({ session_id: 'ses_2' });
 });
+
+it('keeps nothing on the screen after signing out, also without a connection', async () => {
+  const answers = { '/api/v1/me': [ana, LOST], '/api/v1/auth/sign-out': {} };
+  open('/account', { ...answers, '/api/v1/auth/sessions': { items: [session] } });
+  await press('Sign out');
+  await waitFor(() => {
+    expect(screen.queryByRole('link', { name: 'Your account' })).toBeNull();
+  });
+});
