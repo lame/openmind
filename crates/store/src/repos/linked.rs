@@ -1,0 +1,157 @@
+//! The apps that the company connected.
+
+use jiff::Timestamp;
+use openmind_core::id::{Connection, Id, Session};
+use openmind_core::linked::LinkedApp;
+use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
+use openmind_ports::linked::OutsideAccount;
+use openmind_ports::repos::linked::{CalendarLink, CalendarLinkRepo, LinkRow, LinkedRepo};
+
+use super::SqlRepos;
+use crate::columns::{
+    as_json, at, chosen, first, maybe_at, maybe_json, maybe_time, number, parsed, time, word,
+};
+
+fn link(row: &dyn Row) -> Result<LinkRow, DbFault> {
+    Ok(LinkRow {
+        id: parsed(row, "connection_id")?,
+        app: chosen(row, "service")?,
+        version: number(row, "app_version")?,
+        account: OutsideAccount {
+            id: row.text("outside_account")?,
+            name: row.text("outside_name")?,
+        },
+        place: row.maybe_text("outside_place")?,
+        sealed: row.maybe_text("credentials_sealed")?,
+        state: chosen(row, "state")?,
+        last_ok_at: maybe_time(row, "last_ok_at")?,
+        trouble: maybe_json(row, "last_fault_json")?,
+    })
+}
+
+/// The words of all apps, as a list for `json_each`.
+fn apps() -> Result<SqlValue, DbFault> {
+    as_json(&LinkedApp::ALL)
+}
+
+impl<S: Sql> LinkedRepo for SqlRepos<'_, S> {
+    fn links(&self) -> Result<Vec<LinkRow>, DbFault> {
+        self.0.rows(
+            "SELECT * FROM connections
+             WHERE service IN (SELECT value FROM json_each(?)) AND person_id IS NULL
+               AND state <> 'removed'
+             ORDER BY connection_id",
+            &[apps()?],
+            link,
+        )
+    }
+
+    fn link(&self, id: &Id<Connection>) -> Result<Option<LinkRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT * FROM connections
+             WHERE service IN (SELECT value FROM json_each(?)) AND connection_id = ?",
+            &[apps()?, id.as_str().into()],
+            link,
+        )?;
+        Ok(first(found))
+    }
+
+    fn last_link(&self, app: LinkedApp) -> Result<Option<LinkRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT * FROM connections WHERE service = ? AND person_id IS NULL
+             ORDER BY state = 'removed', rowid DESC LIMIT 1",
+            &[word(&app)?],
+            link,
+        )?;
+        Ok(first(found))
+    }
+
+    fn keep_link(&self, row: &LinkRow, now: Timestamp) -> Result<(), DbFault> {
+        let trouble = match &row.trouble {
+            Some(trouble) => as_json(trouble)?,
+            None => SqlValue::Null,
+        };
+        self.0.run(
+            "INSERT INTO connections (connection_id, service, app_version, outside_account, outside_name,
+               outside_place, credentials_sealed, via, state, switches_json, last_ok_at,
+               last_fault_json, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'own_app', ?, '{}', ?, ?, ?)
+             ON CONFLICT (connection_id) DO UPDATE SET
+               app_version = excluded.app_version, outside_name = excluded.outside_name,
+               outside_place = excluded.outside_place,
+               credentials_sealed = excluded.credentials_sealed, state = excluded.state,
+               last_ok_at = excluded.last_ok_at, last_fault_json = excluded.last_fault_json",
+            &[
+                row.id.as_str().into(),
+                word(&row.app)?,
+                i64::from(row.version).into(),
+                row.account.id.as_str().into(),
+                row.account.name.as_str().into(),
+                row.place.as_deref().into(),
+                row.sealed.as_deref().into(),
+                word(&row.state)?,
+                maybe_at(row.last_ok_at),
+                trouble,
+                at(now),
+            ],
+        )?;
+        Ok(())
+    }
+}
+
+impl<S: Sql> CalendarLinkRepo for SqlRepos<'_, S> {
+    fn in_calendar(
+        &self,
+        id: &Id<Connection>,
+        now: Timestamp,
+    ) -> Result<Vec<CalendarLink>, DbFault> {
+        self.0.rows(
+            "SELECT session_id, outside_event, content_hash, ends_at FROM calendar_links
+             WHERE connection_id = ? AND ends_at > ? ORDER BY ends_at, session_id",
+            &[id.as_str().into(), at(now)],
+            |row| {
+                Ok(CalendarLink {
+                    session: parsed(row, "session_id")?,
+                    event: row.text("outside_event")?,
+                    content_hash: row.text("content_hash")?,
+                    ends_at: time(row, "ends_at")?,
+                })
+            },
+        )
+    }
+
+    fn put_in_calendar(&self, id: &Id<Connection>, link: &CalendarLink) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO calendar_links
+               (connection_id, session_id, outside_event, content_hash, ends_at)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (connection_id, session_id) DO UPDATE SET
+               outside_event = excluded.outside_event, content_hash = excluded.content_hash,
+               ends_at = excluded.ends_at",
+            &[
+                id.as_str().into(),
+                link.session.as_str().into(),
+                link.event.as_str().into(),
+                link.content_hash.as_str().into(),
+                at(link.ends_at),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn out_of_calendar(&self, id: &Id<Connection>, session: &Id<Session>) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM calendar_links WHERE connection_id = ? AND session_id = ?",
+            &[id.as_str().into(), session.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn forget_calendar(&self, id: &Id<Connection>, over_by: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM calendar_links WHERE connection_id = ? AND ends_at <= ?",
+            &[id.as_str().into(), at(over_by)],
+        )?;
+        Ok(())
+    }
+}

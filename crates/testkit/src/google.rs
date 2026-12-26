@@ -1,0 +1,379 @@
+//! A made-up Google that keeps accounts, keys and calendars in memory, and that can lose requests
+//! and answers.
+//!
+//! It does what the types and descriptions in Google's own libraries say. It has not been compared
+//! with Google itself.
+
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::rc::Rc;
+
+use async_trait::async_trait;
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use openmind_core::outside::code_challenge;
+use openmind_ports::ambient::Clock;
+use openmind_ports::http::{Http, Limits, Method, NoAnswer, Request};
+use serde_json::{Value, json};
+
+use crate::ambient::SetClock;
+use crate::http::{Reply, answer};
+use crate::stripe::{Fields, Mishap};
+
+const CALENDARS: &str = "https://www.googleapis.com/calendar/v3/calendars";
+/// How long an access key lasts, in seconds.
+const LASTS: i64 = 3_599;
+
+pub const APP_ID: &str = "studio.apps.example";
+pub const APP_SECRET: &str = "GOCSPX-example";
+
+/// What a person agreed to, before the code is brought back.
+#[derive(Debug)]
+struct Yes {
+    account: String,
+    rights: String,
+    challenge: String,
+    back_to: String,
+}
+
+#[derive(Debug, Default)]
+struct Calendar {
+    account: String,
+    name: String,
+    events: BTreeMap<String, Value>,
+}
+
+#[derive(Debug)]
+struct Access {
+    account: String,
+    rights: String,
+    until: i64,
+}
+
+#[derive(Debug)]
+pub struct FakeGoogle {
+    clock: Rc<SetClock>,
+    mishaps: RefCell<VecDeque<Mishap>>,
+    codes: RefCell<BTreeMap<String, Yes>>,
+    /// The account and the rights of each lasting key.
+    lasting: RefCell<BTreeMap<String, (String, String)>>,
+    access: RefCell<BTreeMap<String, Access>>,
+    calendars: RefCell<BTreeMap<String, Calendar>>,
+    refuses: RefCell<BTreeSet<String>>,
+    is_down: Cell<bool>,
+    is_turned_off: Cell<bool>,
+    made: Cell<u32>,
+    asked: Cell<u32>,
+}
+
+type Refusal = (u16, Value);
+type Outcome = Result<Value, Refusal>;
+
+fn refusal(status: u16, reason: &str) -> Refusal {
+    let errors = json!([{ "domain": "global", "reason": reason, "message": "Said in words" }]);
+    let error = json!({ "code": status, "message": "Said in words", "errors": errors });
+    (status, json!({ "error": error }))
+}
+
+/// The sign-in answers in a shorter form than the rest of Google.
+fn no_grant(status: u16, word: &str) -> Refusal {
+    let body = json!({ "error": word, "error_description": "Said in words" });
+    (status, body)
+}
+
+fn word<'a>(value: &'a Value, name: &str) -> &'a str {
+    value.get(name).and_then(Value::as_str).unwrap_or_default()
+}
+
+impl Calendar {
+    fn change(&mut self, (method, rest): (Method, &[&str]), sent: Value) -> Outcome {
+        match (method, rest) {
+            (Method::Post, []) => self.add(sent),
+            (Method::Put, [event]) => {
+                self.events.insert((*event).to_owned(), sent.clone());
+                Ok(sent)
+            }
+            (Method::Delete, [event]) => match self.events.remove(*event) {
+                Some(_) => Ok(json!({})),
+                None => Err(refusal(410, "deleted")),
+            },
+            _ => Err(refusal(404, "notFound")),
+        }
+    }
+
+    fn add(&mut self, sent: Value) -> Outcome {
+        let event = word(&sent, "id").to_owned();
+        let is_good = |letter: char| matches!(letter, 'a'..='v' | '0'..='9');
+        if event.len() < 5 || !event.chars().all(is_good) {
+            return Err(refusal(400, "invalid"));
+        }
+        if self.events.contains_key(&event) {
+            return Err(refusal(409, "duplicate"));
+        }
+        self.events.insert(event, sent.clone());
+        Ok(sent)
+    }
+}
+
+impl FakeGoogle {
+    pub fn new(clock: Rc<SetClock>, mishaps: impl IntoIterator<Item = Mishap>) -> Self {
+        Self {
+            clock,
+            mishaps: RefCell::new(mishaps.into_iter().collect()),
+            codes: RefCell::default(),
+            lasting: RefCell::default(),
+            access: RefCell::default(),
+            calendars: RefCell::default(),
+            refuses: RefCell::default(),
+            is_down: Cell::default(),
+            is_turned_off: Cell::default(),
+            made: Cell::default(),
+            asked: Cell::default(),
+        }
+    }
+
+    fn number(&self) -> u32 {
+        self.made.set(self.made.get().saturating_add(1));
+        self.made.get()
+    }
+
+    /// Someone signs in as this account and says yes, but not to rights with this word in them.
+    /// Answers the code that they bring back.
+    ///
+    /// # Panics
+    ///
+    /// If the address asks for a visit that Google would not begin.
+    pub fn says_yes(&self, address: &str, account: &str, but_not: Option<&str>) -> String {
+        let query = address.strip_prefix("https://accounts.google.com/o/oauth2/v2/auth?");
+        let query = query.and_then(Fields::read).unwrap_or_default();
+        let has = |name: &str| query.get(name).unwrap_or_default();
+        assert_eq!(has("client_id"), APP_ID);
+        assert_eq!(has("access_type"), "offline");
+        assert_eq!(has("code_challenge_method"), "S256");
+        let asked = has("scope");
+        let given = asked.split(' ');
+        let given = given.filter(|right| but_not.is_none_or(|word| !right.contains(word)));
+        let code = format!("4/code-{}", self.number());
+        let yes = Yes {
+            account: account.to_owned(),
+            rights: given.collect::<Vec<_>>().join(" "),
+            challenge: has("code_challenge"),
+            back_to: has("redirect_uri"),
+        };
+        self.codes.borrow_mut().insert(code.clone(), yes);
+        code
+    }
+
+    /// These go wrong next, one for each request.
+    pub fn meets(&self, mishaps: &[Mishap]) {
+        self.mishaps.borrow_mut().extend(mishaps.iter().copied());
+    }
+
+    pub fn is_down(&self, is_down: bool) {
+        self.is_down.set(is_down);
+    }
+
+    /// The registered app may not use the calendar.
+    pub fn is_turned_off(&self, is_turned_off: bool) {
+        self.is_turned_off.set(is_turned_off);
+    }
+
+    /// The person takes back all that they allowed us, on Google's own page.
+    pub fn takes_back(&self) {
+        self.lasting.borrow_mut().clear();
+        self.access.borrow_mut().clear();
+    }
+
+    pub fn deletes_calendars(&self) {
+        self.calendars.borrow_mut().clear();
+    }
+
+    /// Never takes an event with this title.
+    pub fn refuses(&self, title: &str) {
+        self.refuses.borrow_mut().insert(title.to_owned());
+    }
+
+    /// How many requests came.
+    pub fn asked(&self) -> u32 {
+        self.asked.get()
+    }
+
+    /// How many accounts still allow us something.
+    pub fn allows(&self) -> usize {
+        self.lasting.borrow().len()
+    }
+
+    /// The names of all calendars, and how many events each has.
+    pub fn calendars(&self) -> Vec<(String, usize)> {
+        let calendars = self.calendars.borrow();
+        let all = calendars.values();
+        all.map(|one| (one.name.clone(), one.events.len()))
+            .collect()
+    }
+
+    /// All events as they are there, by time.
+    pub fn events(&self) -> Vec<Value> {
+        let calendars = self.calendars.borrow();
+        let mut all: Vec<Value> = calendars
+            .values()
+            .flat_map(|one| one.events.values().cloned())
+            .collect();
+        all.sort_by_key(|event| event.pointer("/start/dateTime").map(Value::to_string));
+        all
+    }
+
+    fn allow(&self, account: &str, rights: &str) -> String {
+        let key = format!("ya29.{}", self.number());
+        let access = Access {
+            account: account.to_owned(),
+            rights: rights.to_owned(),
+            until: self.clock.now().as_second().saturating_add(LASTS),
+        };
+        self.access.borrow_mut().insert(key.clone(), access);
+        key
+    }
+
+    fn token(&self, form: &Fields) -> Outcome {
+        let is = |name: &str, wanted: &str| form.get(name).as_deref() == Some(wanted);
+        if !is("client_id", APP_ID) || !is("client_secret", APP_SECRET) {
+            return Err(no_grant(401, "invalid_client"));
+        }
+        if is("grant_type", "refresh_token") {
+            let lasting = form.get("refresh_token").unwrap_or_default();
+            let known = self.lasting.borrow().get(&lasting).cloned();
+            let (account, rights) = known.ok_or_else(|| no_grant(400, "invalid_grant"))?;
+            let access = self.allow(&account, &rights);
+            return Ok(json!({
+                "access_token": access,
+                "expires_in": LASTS,
+                "scope": rights,
+                "token_type": "Bearer",
+            }));
+        }
+        let code = form.get("code").unwrap_or_default();
+        let yes = self.codes.borrow_mut().remove(&code);
+        let yes = yes.ok_or_else(|| no_grant(400, "invalid_grant"))?;
+        let verifier = form.get("code_verifier").unwrap_or_default();
+        if code_challenge(&verifier) != yes.challenge || !is("redirect_uri", &yes.back_to) {
+            return Err(no_grant(400, "invalid_grant"));
+        }
+        let lasting = format!("1//{}", self.number());
+        let of = (yes.account.clone(), yes.rights.clone());
+        self.lasting.borrow_mut().insert(lasting.clone(), of);
+        let claims = json!({ "sub": format!("sub-of-{}", yes.account), "email": yes.account });
+        let claims = URL_SAFE_NO_PAD.encode(claims.to_string());
+        Ok(json!({
+            "access_token": self.allow(&yes.account, &yes.rights),
+            "expires_in": LASTS,
+            "refresh_token": lasting,
+            "scope": yes.rights,
+            "token_type": "Bearer",
+            "id_token": format!("e30.{claims}.c2lnbmVk"),
+        }))
+    }
+
+    /// Ends all that the account allowed, whichever of its keys is brought.
+    fn revoke(&self, form: &Fields) -> Outcome {
+        let key = form.get("token").unwrap_or_default();
+        let known = self.lasting.borrow().get(&key).cloned();
+        let (account, _) = known.ok_or_else(|| no_grant(400, "invalid_token"))?;
+        self.lasting
+            .borrow_mut()
+            .retain(|_, (other, _)| *other != account);
+        self.access
+            .borrow_mut()
+            .retain(|_, access| access.account != account);
+        Ok(json!({}))
+    }
+
+    /// The account that the request may work in.
+    fn account(&self, request: &Request) -> Result<String, Refusal> {
+        let mut headers = request.headers.iter();
+        let key = headers.find(|(name, _)| *name == "authorization");
+        let key = key.and_then(|(_, text)| text.reveal().strip_prefix("Bearer "));
+        let access = self.access.borrow();
+        let access = key.and_then(|key| access.get(key));
+        let now = self.clock.now().as_second();
+        let access = access.filter(|access| access.until > now);
+        let access = access.ok_or_else(|| refusal(401, "authError"))?;
+        if !access.rights.contains("calendar.app.created") {
+            return Err(refusal(403, "insufficientPermissions"));
+        }
+        Ok(access.account.clone())
+    }
+
+    fn calendar(&self, request: &Request, steps: &[&str]) -> Outcome {
+        if self.is_turned_off.get() {
+            return Err(refusal(403, "accessNotConfigured"));
+        }
+        let account = self.account(request)?;
+        let sent = request.body.as_ref().map_or(&b"{}"[..], |body| &body.bytes);
+        let sent: Value = serde_json::from_slice(sent).map_err(|_| refusal(400, "parseError"))?;
+        let mut calendars = self.calendars.borrow_mut();
+        if (request.method, steps) == (Method::Post, &[]) {
+            let id = format!("c_{}@group.calendar.example", self.number());
+            let made = Calendar {
+                account,
+                name: word(&sent, "summary").to_owned(),
+                events: BTreeMap::new(),
+            };
+            calendars.insert(id.clone(), made);
+            return Ok(json!({ "id": id }));
+        }
+        let [id, "events", rest @ ..] = steps else {
+            return Err(refusal(404, "notFound"));
+        };
+        let id = id.replace("%40", "@");
+        let calendar = calendars.get_mut(&id);
+        let calendar = calendar.filter(|calendar| calendar.account == account);
+        let calendar = calendar.ok_or_else(|| refusal(404, "notFound"))?;
+        let title = word(&sent, "summary");
+        if self.refuses.borrow().contains(title) {
+            return Err(refusal(400, "invalid"));
+        }
+        calendar.change((request.method, rest), sent)
+    }
+
+    fn carry_out(&self, request: &Request) -> Reply {
+        if self.is_down.get() {
+            return answer(503, "{}");
+        }
+        let form = request.body.as_ref().map_or(&[][..], |body| &body.bytes);
+        let form = std::str::from_utf8(form).ok().and_then(Fields::read);
+        let form = form.unwrap_or_default();
+        let address = request.url.as_str();
+        let outcome = match address {
+            "https://oauth2.googleapis.com/token" => self.token(&form),
+            "https://oauth2.googleapis.com/revoke" => self.revoke(&form),
+            _ => match address.strip_prefix(CALENDARS) {
+                Some(path) => {
+                    let steps = path.split('/').filter(|step| !step.is_empty());
+                    self.calendar(request, &steps.collect::<Vec<_>>())
+                }
+                None => Err(refusal(404, "notFound")),
+            },
+        };
+        match outcome {
+            // Google answers the end of an event with no body at all.
+            Ok(_) if request.method == Method::Delete => answer(204, ""),
+            Ok(body) => answer(200, &body.to_string()),
+            Err((status, body)) => answer(status, &body.to_string()),
+        }
+    }
+}
+
+#[async_trait(?Send)]
+impl Http for FakeGoogle {
+    async fn send(&self, request: &Request, _: Limits) -> Reply {
+        self.asked.set(self.asked.get().saturating_add(1));
+        let mishap = self.mishaps.borrow_mut().pop_front();
+        match mishap.unwrap_or(Mishap::None) {
+            Mishap::LoseRequest => Err(NoAnswer::ConnectionLost),
+            Mishap::LoseAnswer => {
+                self.carry_out(request).ok();
+                Err(NoAnswer::ConnectionLost)
+            }
+            Mishap::Fail => answer(503, "{}"),
+            Mishap::None => self.carry_out(request),
+        }
+    }
+}

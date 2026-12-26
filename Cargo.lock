@@ -830,6 +830,7 @@ name = "openmind-adapters"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64",
  "futures-executor",
  "jiff",
  "openmind-core",
@@ -984,6 +985,7 @@ name = "openmind-testkit"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64",
  "jiff",
  "openmind-core",
  "openmind-ports",

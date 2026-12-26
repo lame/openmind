@@ -5,12 +5,14 @@ use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, HeldRole, Role, RoleAt, Scope, Strength};
 use openmind_core::id::{Id, Kind};
 use openmind_core::keys::RootKey;
+use openmind_core::linked::Registration;
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::IdSource;
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
 use openmind_testkit::ambient::{CountedBytes, CountedIds, EXAMPLE_ROOT};
+use openmind_testkit::google::{APP_ID, APP_SECRET};
 use openmind_testkit::sqlite::Sqlite;
 use schemars::JsonSchema;
 
@@ -41,6 +43,7 @@ mod forms;
 mod gift_cards;
 mod homes;
 mod levels;
+mod linked;
 mod links;
 mod live;
 mod marketing;
@@ -83,6 +86,10 @@ fn secrets() -> Secrets {
     Secrets {
         root: RootKey::read(EXAMPLE_ROOT).unwrap(),
         set_up_code: Some(Secret::new(EXAMPLE_SET_UP_CODE.to_owned())),
+        google_app: Some(Registration {
+            id: APP_ID.to_owned(),
+            secret: Secret::new(APP_SECRET.to_owned()),
+        }),
     }
 }
 
@@ -449,6 +456,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     // Nobody asked Stripe about the keys.
     ("connect_card_account", ProblemCode::ServiceUnavailable),
     ("disconnect_card_account", ProblemCode::NotFound),
+    ("finish_connection", ProblemCode::CodeOver),
+    ("disconnect_app", ProblemCode::NotFound),
     ("start_checkout", ProblemCode::NotFound),
     ("get_card_form", ProblemCode::NotFound),
     ("check_checkout", ProblemCode::NotFound),

@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use futures_util::future::join;
 use jiff::Timestamp;
+use openmind_adapters::linked::AllApps;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::stripe::StripeAccounts;
@@ -64,6 +65,7 @@ pub struct CompanyStore {
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
     accounts: StripeAccounts,
+    apps: AllApps,
     archive: BucketArchive,
     trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -94,6 +96,7 @@ impl DurableObject for CompanyStore {
             outside_sign_in: settings::outside_sign_in(),
             programs: settings::programs(),
             accounts: settings::card_accounts(),
+            apps: settings::apps(),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
         }
@@ -321,6 +324,7 @@ impl CompanyStore {
                 sign_in: &self.outside_sign_in,
                 programs: &self.programs,
                 accounts: &self.accounts,
+                apps: &self.apps,
             };
             routes::act(store, services, &ask, request).await
         };
@@ -349,6 +353,7 @@ impl CompanyStore {
             messages: &self.messages,
             files: &*self.files,
             accounts: &self.accounts,
+            apps: &self.apps,
             entropy: &WorkerEntropy,
         }
     }

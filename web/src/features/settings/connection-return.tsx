@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Failure } from '../../api/client.ts';
+import { useAct } from '../../api/hooks.ts';
+import { useMessages } from '../../i18n/context.ts';
+import { Failed } from '../../parts/form.tsx';
+import { usePlatform } from '../../platform/platform.ts';
+import { Alert, Button, Page } from '../../ui/page.tsx';
+import { KEPT } from './connection-settings.tsx';
+
+/** Both mean the same to someone who typed no code: begin again. */
+const isOver = (failure: Failure | undefined): boolean =>
+  failure?.type === 'problem' && ['code_over', 'wrong_code'].includes(failure.problem.code);
+
+/** Where every provider sends people back to. */
+export function ConnectionReturn({
+  state,
+  code,
+  onRead,
+  onDone,
+}: {
+  state: string;
+  code: string;
+  /** Takes them out of the address. */
+  onRead: () => void;
+  onDone: () => void;
+}) {
+  const texts = useMessages().connectionsPage;
+  const { kept } = usePlatform();
+  const finishing = useAct('/api/v1/connections/finish');
+  const [lost, setLost] = useState<string>();
+  const isStarted = useRef(false);
+
+  const finish = async () => {
+    const browser_secret = kept.take(KEPT);
+    if (browser_secret === null || code === '') {
+      setLost(browser_secret === null ? texts.over : texts.saidNo);
+      return;
+    }
+    const outcome = await finishing.act({ challenge_id: state, browser_secret, code });
+    if (outcome.type === 'ok') {
+      onDone();
+    }
+  };
+  useEffect(() => {
+    // The code works once, so an effect that runs twice must not send it twice.
+    if (!isStarted.current) {
+      isStarted.current = true;
+      onRead();
+      void finish();
+    }
+  });
+
+  const { failure } = finishing;
+  const said = isOver(failure) ? texts.over : lost;
+  const isStopped = said !== undefined || failure !== undefined;
+  return (
+    <Page title={texts.title}>
+      {said !== undefined && <Alert>{said}</Alert>}
+      {said === undefined && <Failed failure={failure} />}
+      {isStopped ? (
+        <Button onPress={onDone}>{texts.back}</Button>
+      ) : (
+        <p role="status">{texts.returning}</p>
+      )}
+    </Page>
+  );
+}

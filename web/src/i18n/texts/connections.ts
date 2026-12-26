@@ -1,0 +1,141 @@
+import type { Schemas } from '../../api/client.ts';
+import { both } from '../both.ts';
+
+type App = Schemas['LinkedApp'];
+type Provider = Schemas['AppProvider'];
+type Trouble = Schemas['LinkTrouble'];
+
+interface Texts {
+  title: string;
+  why: string;
+  /** What each app gives, in one sentence. */
+  gives: Readonly<Record<App, string>>;
+  connect: string;
+  connectTo: (app: string) => string;
+  again: string;
+  againTo: (app: string) => string;
+  disconnect: string;
+  disconnectFrom: (app: string) => string;
+  disconnectWhy: string;
+  notConnected: string;
+  account: (name: string) => string;
+  begins: string;
+  newer: string;
+  trouble: Readonly<Record<Trouble, string>>;
+  needsApp: (provider: string) => string;
+  how: string;
+  howFor: (provider: string) => string;
+  steps: Readonly<Record<Provider, readonly string[]>>;
+  returnAddress: string;
+  elsewhere: string;
+  stripe: string;
+  networks: string;
+  returning: string;
+  saidNo: string;
+  over: string;
+  back: string;
+}
+
+/** The apps of others that the studio connects. */
+export const connections = both<Texts>(
+  {
+    title: 'Connected apps',
+    why: 'Press Connect, say yes at the app, and it works. You can disconnect at any time.',
+    gives: {
+      google_calendar:
+        'Your open classes in a Google calendar of their own, kept up to date by itself. Private sessions and names of clients never go there.',
+    },
+    connect: 'Connect',
+    connectTo: (app) => `Connect ${app}`,
+    again: 'Connect again',
+    againTo: (app) => `Connect ${app} again`,
+    disconnect: 'Disconnect',
+    disconnectFrom: (app) => `Disconnect ${app}`,
+    disconnectWhy:
+      'We forget the keys at once, and nothing more is sent. What is there already stays in your account.',
+    notConnected: 'Not connected',
+    account: (name) => `Connected to ${name}`,
+    begins: 'The first work starts within a minute.',
+    newer: 'This app can do more now. Connect it again to get it.',
+    trouble: {
+      not_reached: 'The app does not answer at the moment. We keep trying.',
+      signed_out: 'The app no longer lets us in. Connect it again.',
+      place_gone:
+        'What we wrote in was deleted there, so we stopped. Connect it again to start a new one.',
+      turned_off_there:
+        'The registered app may not use this part of the provider yet. Turn it on there. We keep trying.',
+      refused: 'The app did not take some of what we sent. We keep trying.',
+      our_fault: 'Something went wrong on our side. Your other apps are not affected.',
+    },
+    needsApp: (provider) =>
+      `Before anyone can connect, an app has to be registered with ${provider} once.`,
+    how: 'How to register it',
+    howFor: (provider) => `Register an app with ${provider}`,
+    steps: {
+      google: [
+        'Open console.cloud.google.com, make a project, and turn on the Google Calendar API in it.',
+        'Set up the Google Auth Platform there. With Google Workspace choose "Internal". Otherwise choose "External" and publish the app, because Google ends the connections of an app in testing after 7 days.',
+        'Make a client of the kind "Web application", and enter the address below as its redirect URI.',
+        'Give the client ID and the client secret to this installation as GOOGLE_APP_ID and GOOGLE_APP_SECRET.',
+      ],
+    },
+    returnAddress: 'Redirect URI',
+    elsewhere: 'Connected on other pages',
+    stripe: 'Stripe, to take cards',
+    networks: 'Instagram and other networks',
+    returning: 'Connecting…',
+    saidNo: 'Nothing was connected, because you did not say yes there.',
+    over: 'This visit is over, or was begun in another browser. Start again from the page with the apps.',
+    back: 'To the connected apps',
+  },
+  {
+    title: 'Apps conectadas',
+    why: 'Pulsa Conectar, di que sí en la app y ya funciona. Puedes desconectarla cuando quieras.',
+    gives: {
+      google_calendar:
+        'Tus clases abiertas en un calendario de Google propio, que se mantiene al día solo. Las sesiones privadas y los nombres de clientes nunca van ahí.',
+    },
+    connect: 'Conectar',
+    connectTo: (app) => `Conectar ${app}`,
+    again: 'Conectar de nuevo',
+    againTo: (app) => `Conectar ${app} de nuevo`,
+    disconnect: 'Desconectar',
+    disconnectFrom: (app) => `Desconectar ${app}`,
+    disconnectWhy:
+      'Olvidamos las claves enseguida y no se envía nada más. Lo que ya está allí se queda en tu cuenta.',
+    notConnected: 'Sin conectar',
+    account: (name) => `Conectada a ${name}`,
+    begins: 'El primer trabajo empieza en menos de un minuto.',
+    newer: 'Esta app ahora puede hacer más. Conéctala de nuevo para tenerlo.',
+    trouble: {
+      not_reached: 'La app no responde en este momento. Seguimos intentando.',
+      signed_out: 'La app ya no nos deja entrar. Conéctala de nuevo.',
+      place_gone:
+        'Allí borraron el lugar donde escribíamos, así que paramos. Conéctala de nuevo para empezar otro.',
+      turned_off_there:
+        'La app registrada todavía no puede usar esta parte del proveedor. Actívala allí. Seguimos intentando.',
+      refused: 'La app no aceptó una parte de lo que enviamos. Seguimos intentando.',
+      our_fault: 'Algo salió mal de nuestro lado. Tus otras apps siguen igual.',
+    },
+    needsApp: (provider) =>
+      `Antes de que alguien pueda conectar, hay que registrar una app con ${provider} una vez.`,
+    how: 'Cómo registrarla',
+    howFor: (provider) => `Registrar una app con ${provider}`,
+    steps: {
+      google: [
+        'Abre console.cloud.google.com, crea un proyecto y activa en él la Google Calendar API.',
+        'Configura allí la Google Auth Platform. Con Google Workspace elige "Interno". Si no, elige "Externo" y publica la app, porque Google termina a los 7 días las conexiones de una app en prueba.',
+        'Crea un cliente del tipo "Aplicación web" y pon la dirección de abajo como URI de redirección.',
+        'Dale a esta instalación el ID y el secreto del cliente como GOOGLE_APP_ID y GOOGLE_APP_SECRET.',
+      ],
+    },
+    returnAddress: 'URI de redirección',
+    elsewhere: 'Conectadas en otras páginas',
+    stripe: 'Stripe, para cobrar con tarjeta',
+    networks: 'Instagram y otras redes',
+    returning: 'Conectando…',
+    saidNo: 'No se conectó nada, porque allí no dijiste que sí.',
+    over: 'Esta visita terminó o empezó en otro navegador. Empieza de nuevo desde la página de las apps.',
+    back: 'A las apps conectadas',
+  },
+);

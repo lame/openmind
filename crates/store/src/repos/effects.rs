@@ -119,6 +119,16 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
         Ok(first(found).unwrap_or_default())
     }
 
+    fn is_busy(&self, lane: &str) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT EXISTS (SELECT 1 FROM effects
+               WHERE lane = ? AND state IN ('waiting', 'running', 'uncertain')) AS busy",
+            &[lane.into()],
+            |row| Ok(row.int("busy")? == 1),
+        )?;
+        Ok(first(found).unwrap_or_default())
+    }
+
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault> {
         let found = self.0.rows(
             "SELECT min(CASE effects.state WHEN 'waiting' THEN run_after ELSE lease_until END) AS due

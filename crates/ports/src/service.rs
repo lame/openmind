@@ -12,6 +12,8 @@ pub enum Service {
     /// A program that describes itself at its own address.
     Program,
     Stripe,
+    /// The sign-in for all apps of Google that a studio connects.
+    GoogleAccount,
     GoogleCalendar,
     GoogleBusiness,
     Meta,

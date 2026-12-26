@@ -4,12 +4,14 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use openmind_adapters::client::Outside;
+use openmind_adapters::linked::AllApps;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::resend::{Resend, ResendAccount, no_account};
 use openmind_adapters::stripe::StripeAccounts;
 use openmind_app::action::Secrets;
 use openmind_core::keys::RootKey;
+use openmind_core::linked::Registration;
 use openmind_core::secret::Secret;
 use openmind_platform::ambient::{WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
@@ -26,6 +28,12 @@ pub fn secrets(env: &Env) -> Option<Secrets> {
     Some(Secrets {
         root: RootKey::read(&secret("ROOT_SECRET")?).ok()?,
         set_up_code: secret("SETUP_CODE").map(Secret::new),
+        google_app: env
+            .var("GOOGLE_APP_ID")
+            .ok()
+            .map(|id| id.to_string())
+            .zip(secret("GOOGLE_APP_SECRET").map(Secret::new))
+            .map(|(id, secret)| Registration { id, secret }),
     })
 }
 
@@ -57,6 +65,10 @@ pub fn outside_sign_in() -> OpenIdConnect {
 
 pub fn card_accounts() -> StripeAccounts {
     StripeAccounts::new(outside())
+}
+
+pub fn apps() -> AllApps {
+    AllApps::new(&outside())
 }
 
 pub fn programs() -> DescribedPrograms {

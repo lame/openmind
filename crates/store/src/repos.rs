@@ -27,6 +27,7 @@ use openmind_ports::repos::gift_cards::GiftCardRepo;
 use openmind_ports::repos::homes::HomeRepo;
 use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::levels::LevelRepo;
+use openmind_ports::repos::linked::{CalendarLinkRepo, LinkedRepo};
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
@@ -77,6 +78,7 @@ mod gift_cards;
 mod homes;
 mod jobs;
 mod levels;
+mod linked;
 mod links;
 mod marketing;
 mod media;
@@ -200,6 +202,13 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn connections(&self) -> &dyn ConnectionRepo {
+        self
+    }
+    fn calendar_links(&self) -> &dyn CalendarLinkRepo {
+        self
+    }
+
+    fn linked(&self) -> &dyn LinkedRepo {
         self
     }
     fn effects(&self) -> &dyn EffectRepo {

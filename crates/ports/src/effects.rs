@@ -6,6 +6,7 @@ use openmind_core::id::{
     AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, Id,
     Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
 };
+use openmind_core::linked::AppProvider;
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -91,6 +92,14 @@ pub enum Effect {
     },
     /// Asks the provider what came into the balance of an account, and what left it.
     ReadBalance(Id<Connection>),
+    /// Brings what a connected app holds closer to what the studio has here, some of it at a time.
+    CatchUpApp(Id<Connection>),
+    /// Gives back what an account at a provider allowed us. The key is sealed for the connection.
+    GiveBackAccess {
+        connection: Id<Connection>,
+        provider: AppProvider,
+        sealed: String,
+    },
     /// Asks the provider to forget a card.
     RemoveCard(Id<PaymentMethod>),
     /// Asks the provider to pay money back, and then what became of it, in the same way.
@@ -159,6 +168,8 @@ impl Effect {
             Self::ReadBalance(_) => "ReadBalance",
             Self::ReadCards { .. } => "ReadCards",
             Self::RemoveCard(_) => "RemoveCard",
+            Self::CatchUpApp(_) => "CatchUpApp",
+            Self::GiveBackAccess { .. } => "GiveBackAccess",
         }
     }
 }
@@ -213,6 +224,8 @@ pub trait EffectRepo {
     fn settle(&self, id: &Id<EffectRow>, result: &EffectResult) -> Result<(), DbFault>;
     /// Whether one with this key is being done, or was. A new one with the key would be left out.
     fn has_begun(&self, once_key: &str) -> Result<bool, DbFault>;
+    /// Whether something in this lane is still to be done.
+    fn is_busy(&self, lane: &str) -> Result<bool, DbFault>;
     /// When the next one is due.
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault>;
 }

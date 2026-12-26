@@ -163,7 +163,8 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
             | JobName::ReadBalances
             | JobName::CheckBooks
             | JobName::BillMemberships
-            | JobName::EarnMemberships => continue,
+            | JobName::EarnMemberships
+            | JobName::CompareApps => continue,
         };
         note(tools.store, ask, |repos| match &went {
             Ok(next) => repos.jobs().went_well(job.name, ask.now, *next),

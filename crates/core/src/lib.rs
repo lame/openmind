@@ -25,6 +25,7 @@ pub mod gift_card;
 pub mod id;
 pub mod keys;
 pub mod level;
+pub mod linked;
 pub mod locale;
 pub mod media;
 pub mod membership;

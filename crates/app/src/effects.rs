@@ -10,6 +10,7 @@ use openmind_ports::ambient::{Clock, Entropy, IdSource};
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Notice};
 use openmind_ports::files::{FilePart, Files};
+use openmind_ports::linked::OutsideApps;
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::saved_cards::Payer;
@@ -20,6 +21,7 @@ use openmind_ports::service::{FaultKind, ServiceFault, Written};
 use crate::action::Secrets;
 use crate::card_accounts;
 use crate::checkout::{balance, follow, give_back};
+use crate::linked;
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
@@ -46,6 +48,7 @@ pub struct Outside<'a> {
     pub messages: &'a dyn MessageSender,
     pub files: &'a dyn Files,
     pub accounts: &'a dyn PaymentAccounts,
+    pub apps: &'a dyn OutsideApps,
     pub entropy: &'a dyn Entropy,
 }
 
@@ -210,7 +213,9 @@ fn write(
         | Effect::FollowRefund { .. }
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
-        | Effect::RemoveCard(_) => Ok(None),
+        | Effect::RemoveCard(_)
+        | Effect::CatchUpApp(_)
+        | Effect::GiveBackAccess { .. } => Ok(None),
     }
 }
 
@@ -234,6 +239,8 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_)
+        | Effect::CatchUpApp(_)
+        | Effect::GiveBackAccess { .. }
         | Effect::SendCampaign { .. }
         | Effect::RemindToPost { .. } => false,
     }
@@ -272,6 +279,9 @@ async fn act_outside(
         }
         Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
+        Effect::CatchUpApp(_) | Effect::GiveBackAccess { .. } => {
+            linked::carry_out(outside, &claimed.effect).await?
+        }
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
         | Effect::SendNotice { .. }

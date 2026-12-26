@@ -28,6 +28,7 @@ mod homes;
 pub mod instructors;
 pub mod jobs;
 pub mod levels;
+pub mod linked;
 pub mod live;
 pub mod marketing;
 pub mod mcp;

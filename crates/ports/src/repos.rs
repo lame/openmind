@@ -13,11 +13,12 @@ use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
-    Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Discount,
-    Experiment, Id, Idea, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person,
-    PersonLevel, Product, Refund, RoleGrant, Series, Service, Session, Site, SiteSession,
+    Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun, CustomRole,
+    Discount, Experiment, Id, Idea, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass,
+    Person, PersonLevel, Product, Refund, RoleGrant, Series, Service, Session, Site, SiteSession,
     SocialFeed, SocialPost, StandingTime, Studio, Tag,
 };
+use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
 use openmind_core::posting::PostState;
@@ -57,6 +58,7 @@ pub mod gift_cards;
 pub mod homes;
 pub mod jobs;
 pub mod levels;
+pub mod linked;
 pub mod marketing;
 pub mod media;
 pub mod memberships;
@@ -103,6 +105,7 @@ use gift_cards::GiftCardRepo;
 use homes::HomeRepo;
 use jobs::JobRepo;
 use levels::LevelRepo;
+use linked::{CalendarLinkRepo, LinkedRepo};
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use memberships::MembershipRepo;
@@ -173,6 +176,8 @@ pub trait Repos {
     fn factors(&self) -> &dyn FactorRepo;
     fn jobs(&self) -> &dyn JobRepo;
     fn levels(&self) -> &dyn LevelRepo;
+    fn calendar_links(&self) -> &dyn CalendarLinkRepo;
+    fn linked(&self) -> &dyn LinkedRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn feeds(&self) -> &dyn FeedRepo;
     fn arrivals(&self) -> &dyn ArrivalRepo;
@@ -279,6 +284,12 @@ pub enum DomainEvent {
     CardAccountMoved {
         merchant: Id<Merchant>,
         to: AccountState,
+    },
+    /// An app was connected, or its connection changed.
+    LinkMoved {
+        connection: Id<Connection>,
+        app: LinkedApp,
+        to: LinkState,
     },
     CustomRoleSaved {
         role: Id<CustomRole>,
@@ -610,6 +621,7 @@ impl DomainEvent {
     /// The kind and id of what the event is about.
     pub fn subject(&self) -> (&'static str, &str) {
         subjects!(self, {
+            connection connection: LinkMoved;
             custom_role role: CustomRoleSaved | CustomRoleArchived;
             studio studio: StudioChanged | StudioOpened | StudioClosed;
             appointment_option option: AppointmentOptionChanged;

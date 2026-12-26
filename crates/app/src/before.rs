@@ -4,8 +4,10 @@
 use openmind_contract::agents::{AllowAgent, GetAccessAsked};
 use openmind_contract::card_accounts::ConnectCardAccount;
 use openmind_contract::checkout::{CheckCheckout, GetCardForm};
+use openmind_contract::linked::FinishConnection;
 use openmind_contract::outside::FinishOutsideSignIn;
 use openmind_contract::saved_cards::{CheckMyCards, GetSaveCardForm};
+use openmind_ports::linked::OutsideApps;
 use openmind_ports::outside_sign_in::OutsideSignIn;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::programs::Programs;
@@ -16,6 +18,7 @@ use crate::actions::{Failed, Input};
 use crate::agents::describe;
 use crate::card_accounts::try_keys;
 use crate::checkout::glimpse;
+use crate::linked;
 use crate::run::{failed, read};
 use crate::saved_cards::{cards_at, form_for};
 use crate::sign_in::identify;
@@ -25,6 +28,7 @@ pub struct Services<'a> {
     pub sign_in: &'a dyn OutsideSignIn,
     pub programs: &'a dyn Programs,
     pub accounts: &'a dyn PaymentAccounts,
+    pub apps: &'a dyn OutsideApps,
 }
 
 impl std::fmt::Debug for Services<'_> {
@@ -58,6 +62,9 @@ async fn said(
     } else if path == AllowAgent::FACTS.path {
         let allow: AllowAgent = read(Input::Json(input))?;
         describe(services.programs, &allow.asked, ask).await
+    } else if path == FinishConnection::FACTS.path {
+        let granted = linked::exchange(services.apps, store, ask, input).await?;
+        Ok(Some(granted))
     } else {
         said_of_cards(services.accounts, store, ask, (path, input)).await
     }

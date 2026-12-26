@@ -1580,6 +1580,86 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/connections": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Connected apps
+         * @description Which apps of others the studio can connect, which are connected, to which account, and whether they work. No key is ever shown.
+         */
+        readonly get: operations["list_connections"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/connections/disconnect": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Disconnect an app
+         * @description Forgets the keys of a connected app at once, and gives the right back at the provider unless another app still uses the same account. What was written there stays.
+         */
+        readonly post: operations["disconnect_app"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/connections/finish": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Connect an app
+         * @description Connects the apps that the person said yes to at the provider. Its first work starts in the same minute.
+         */
+        readonly post: operations["finish_connection"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/connections/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Begin to connect an app
+         * @description Gives the address at the provider where the person says yes, for one or more apps of that provider. They come back to the page /connections/return with a code.
+         */
+        readonly post: operations["start_connection"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/courses": {
         readonly parameters: {
             readonly query?: never;
@@ -6634,6 +6714,16 @@ export interface components {
             /** Format: uint16 */
             readonly oldest: number;
         };
+        readonly AppInfo: {
+            readonly app: components["schemas"]["LinkedApp"];
+            /** @description Missing if it is not connected. */
+            readonly connection?: components["schemas"]["ConnectionInfo"] | null;
+            readonly name: string;
+            readonly provider: components["schemas"]["AppProvider"];
+            readonly provider_name: string;
+            /** @description Whether an app is registered with the provider for this instance. Nobody can connect before. */
+            readonly registered: boolean;
+        };
         /** @description Makes all the changes, or none if one of them is no longer what was looked at. */
         readonly ApplyChanges: {
             readonly change_set_id: string;
@@ -6677,6 +6767,11 @@ export interface components {
             readonly expires_at: string;
             readonly request_id: string;
         };
+        /**
+         * @description Where a person says yes. One visit is enough for all apps of one provider.
+         * @enum {string}
+         */
+        readonly AppProvider: "google";
         /** @description Approves the words as they are, and plans the post. */
         readonly ApprovePost: {
             readonly post_id: string;
@@ -7739,6 +7834,38 @@ export interface components {
             /** @description A restricted key, which begins with `rk_`. */
             readonly secret_key: string;
         };
+        readonly Connected: {
+            /** @description Those that work now. It can be fewer than were asked for, if the person took rights out. */
+            readonly apps: readonly components["schemas"]["LinkedApp"][];
+        };
+        readonly ConnectionInfo: {
+            /** @description What the account is known by there, such as an address. */
+            readonly account: string;
+            readonly connection_id: string;
+            readonly last_ok_at?: string | null;
+            /** @description We can do more with this app than when it was connected. To connect again brings it. */
+            readonly newer_version: boolean;
+            readonly state: components["schemas"]["LinkState"];
+            /** @description Why the last try did not work. Missing if it did. */
+            readonly trouble?: components["schemas"]["LinkTrouble"] | null;
+        };
+        readonly Connections: {
+            /** @description Every app there could be. */
+            readonly items: readonly components["schemas"]["AppInfo"][];
+            /** @description To enter at a provider as the place where people come back. */
+            readonly return_address: string;
+        };
+        readonly ConnectionStarted: {
+            /** @description Where to send the person. */
+            readonly address: string;
+            /**
+             * @description To keep in this browser until the person comes back. So nobody can be made to connect an
+             *     account that is not theirs.
+             */
+            readonly browser_secret: string;
+            /** @description The provider sends the same text back as `state`. */
+            readonly challenge_id: string;
+        };
         readonly Consents: {
             readonly at?: string | null;
             /** @description Missing when nobody ever said anything. */
@@ -8247,6 +8374,9 @@ export interface components {
          * @enum {string}
          */
         readonly Digital: "none" | "one_to_one" | "group" | "recorded" | "mixed";
+        readonly DisconnectApp: {
+            readonly connection_id: string;
+        };
         readonly DisconnectCardAccount: {
             readonly connection_id: string;
             /**
@@ -8530,6 +8660,12 @@ export interface components {
             readonly on_paper: boolean;
             readonly signed_at: string;
             readonly signed_name?: string | null;
+        };
+        readonly FinishConnection: {
+            readonly browser_secret: string;
+            readonly challenge_id: string;
+            /** @description What the provider gave the person to bring back. */
+            readonly code: string;
         };
         readonly FinishEmailSignIn: {
             readonly challenge_id: string;
@@ -8974,8 +9110,16 @@ export interface components {
         };
         /** @description What a line is about, once it was compared with what we know. */
         readonly LineKind: "payout" | "payment" | "refund" | "unused" | "paid_back_there" | "dispute" | "provider_fee" | "elsewhere" | "unknown";
+        /**
+         * @description A new one is a line here, and what it is in [`LinkedApp::facts`].
+         * @enum {string}
+         */
+        readonly LinkedApp: "google_calendar";
         /** @description What happens to an address in the text. */
         readonly LinkRule: "clickable" | "only_in_profile";
+        readonly LinkState: ("working" | "removed") | "needs_sign_in" | "paused";
+        /** @description Why the last try did not work. */
+        readonly LinkTrouble: "not_reached" | "signed_out" | "place_gone" | "turned_off_there" | "refused" | "our_fault";
         readonly LocationCreated: {
             readonly location_id: string;
         };
@@ -10098,7 +10242,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -11262,6 +11406,10 @@ export interface components {
         };
         /** @description Asks someone who is signed in for their second factor again, before a serious step. */
         readonly StartConfirm: Record<string, never>;
+        /** @description Begins to connect one or more apps of one provider. */
+        readonly StartConnection: {
+            readonly apps: readonly components["schemas"]["LinkedApp"][];
+        };
         readonly StartEmailSignIn: {
             readonly email: string;
             /** @description For the email, such as `es`. Without it, the company's language is used. */
@@ -14895,6 +15043,162 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_connections: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Connections"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly disconnect_app: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "connection_id": "con_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DisconnectApp"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly finish_connection: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "browser_secret": "from-the-first-step",
+                 *       "challenge_id": "cha_00000000010000000000000000",
+                 *       "code": "from-the-provider"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FinishConnection"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Connected"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_connection: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "apps": [
+                 *         "google_calendar"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StartConnection"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ConnectionStarted"];
                 };
             };
             /** @description A problem */

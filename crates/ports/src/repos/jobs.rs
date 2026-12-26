@@ -42,10 +42,12 @@ pub enum JobName {
     ReadBalances,
     /// Counts what the books should say in another way.
     CheckBooks,
+    /// Asks of each connected app whether it is behind.
+    CompareApps,
 }
 
 impl JobName {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -61,11 +63,12 @@ impl JobName {
         Self::PlanReminders,
         Self::ReadBalances,
         Self::CheckBooks,
+        Self::CompareApps,
         Self::BackUp,
         Self::TryBackup,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 15] = [
+    pub const INSIDE: [Self; 16] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -81,6 +84,7 @@ impl JobName {
         Self::PlanReminders,
         Self::ReadBalances,
         Self::CheckBooks,
+        Self::CompareApps,
     ];
     pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }

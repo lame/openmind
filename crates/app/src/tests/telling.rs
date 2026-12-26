@@ -21,7 +21,7 @@ use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
 
 use super::booking::{Desk, EVE, FLO, GUS};
-use super::cards::no_cards;
+use super::cards::{no_apps, no_cards};
 use super::courses::Course;
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::private::{ELEVEN, NINE, Private};
@@ -68,6 +68,7 @@ fn post(office: &Office, now: Timestamp, mail: &Mailbox) {
         messages: mail,
         files: &MemoryFiles::default(),
         accounts: &no_cards(),
+        apps: &no_apps(),
         entropy: &CountedBytes::default(),
     };
     effects::run_due(outside).now_or_never().unwrap().unwrap();

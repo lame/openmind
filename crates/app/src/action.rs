@@ -11,10 +11,12 @@ use openmind_core::agent::Program;
 use openmind_core::card_account::AccountKeys;
 use openmind_core::id::{AuthSession, Id, Kind, Person, Site};
 use openmind_core::keys::RootKey;
+use openmind_core::linked::Registration;
 use openmind_core::outside::Identity;
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
+use openmind_ports::linked::Granted;
 use openmind_ports::payments::{MethodSeen, PaymentSeen};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::sites::SiteRow;
@@ -27,6 +29,8 @@ pub struct Secrets {
     pub root: RootKey,
     /// Opens the first set-up. Never used again afterwards.
     pub set_up_code: Option<Secret>,
+    /// The app that is registered at Google, to connect apps of Google.
+    pub google_app: Option<Registration>,
 }
 
 /// What another service said, asked before the change began.
@@ -44,6 +48,8 @@ pub enum Said {
     SaveForm(Secret),
     /// The cards that Stripe keeps of the caller.
     Cards(Vec<MethodSeen>),
+    /// The account that apps are connected to, and its keys.
+    Granted(Granted),
 }
 
 /// A web page with another address than ours, from which something was asked.

@@ -65,6 +65,7 @@ impl DurableObject for Actions {
         let secrets = Secrets {
             root,
             set_up_code: None,
+            google_app: None,
         };
         Response::ok(run_all(&SqlStore(database), &actor, &secrets))
     }

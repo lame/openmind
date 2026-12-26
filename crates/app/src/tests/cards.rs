@@ -5,6 +5,7 @@ use std::rc::Rc;
 use async_trait::async_trait;
 use futures_util::FutureExt;
 use openmind_adapters::client;
+use openmind_adapters::linked::AllApps;
 use openmind_adapters::stripe::StripeAccounts;
 use openmind_contract::card_accounts::{
     CardAccount, CardAccounts, ConnectCardAccount, DisconnectCardAccount,
@@ -19,6 +20,7 @@ use openmind_ports::programs::Programs;
 use openmind_ports::service::ServiceFault;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
+use openmind_testkit::google::FakeGoogle;
 use openmind_testkit::http::{Reports, SameByte};
 use openmind_testkit::messages::Mailbox;
 use openmind_testkit::stripe::{FakeStripe, Mishap};
@@ -43,14 +45,22 @@ use crate::before::{Services, before};
 use crate::card_accounts::ListCardAccounts;
 use crate::effects::{Outside, run_due};
 
-pub fn through(http: Rc<dyn Http>, clock: &Rc<SetClock>) -> StripeAccounts {
-    StripeAccounts::new(client::Outside {
+fn world(http: Rc<dyn Http>, clock: &Rc<SetClock>) -> client::Outside {
+    client::Outside {
         http,
         clock: Rc::<SetClock>::clone(clock),
         pause: Rc::<SetClock>::clone(clock),
         entropy: Rc::new(SameByte(0)),
         watch: Rc::new(Reports::default()),
-    })
+    }
+}
+
+pub fn through(http: Rc<dyn Http>, clock: &Rc<SetClock>) -> StripeAccounts {
+    StripeAccounts::new(world(http, clock))
+}
+
+pub fn apps_through(http: Rc<dyn Http>, clock: &Rc<SetClock>) -> AllApps {
+    AllApps::new(&world(http, clock))
 }
 
 /// For what has nothing to do with cards.
@@ -59,7 +69,13 @@ pub fn no_cards() -> StripeAccounts {
     through(Rc::new(FakeStripe::new(Rc::clone(&clock), [])), &clock)
 }
 
-struct Nobody;
+/// For what has nothing to do with connected apps.
+pub fn no_apps() -> AllApps {
+    let clock = Rc::new(SetClock::at(Timestamp::UNIX_EPOCH));
+    apps_through(Rc::new(FakeGoogle::new(Rc::clone(&clock), [])), &clock)
+}
+
+pub struct Nobody;
 
 #[async_trait(?Send)]
 impl OutsideSignIn for Nobody {
@@ -112,6 +128,7 @@ impl Till {
             sign_in: &Nobody,
             programs: &Nobody,
             accounts: &self.accounts,
+            apps: &no_apps(),
         };
         let actor = self.office.person(person);
         let store = &self.office.studio.store;
@@ -160,6 +177,7 @@ impl Till {
             messages: &self.mail,
             files: &MemoryFiles::default(),
             accounts: &self.accounts,
+            apps: &no_apps(),
             entropy: &self.office.studio.bytes,
         };
         run_due(outside).now_or_never().unwrap().unwrap();

@@ -1,6 +1,6 @@
 # 5. Connections, one by one
 
-Each adapter is one module in `crates/adapters` with the same parts: a `Profile`, answer structs, a connection type that alone knows addresses and sign-in, and the implementation of one port. Facts marked **[check]** come from search results or older knowledge and must be confirmed on the provider's own page before that adapter is built (list in section 13).
+Each adapter is one module in `crates/adapters` with the same parts: a `Profile`, answer structs, a connection type that alone knows addresses and sign-in, and the implementation of one port. How a studio connects them on one page is in [section 23](23-connections.md). Facts marked **[check]** come from search results or older knowledge and must be confirmed on the provider's own page before that adapter is built (list in section 13).
 
 ## Stripe → `Payments`
 
@@ -148,9 +148,9 @@ An iPhone or Android app can only be sent pushes with the app owner's keys. Ther
 
 ## Google Calendar → `Calendar`
 
-Writes only in a calendar the app creates. Each event has a hash of its content, so nothing is sent when nothing changed. Busy times from an instructor's own calendar are read as start and end only. Every instructor also gets a private calendar link (`busy.rs`, `signed.rs` from PR 1), which needs no Google account at all.
+Writes only in a calendar the app creates. Each event has a hash of its content, so nothing is sent when nothing changed. What is in it, and how a studio connects, is in [section 23](23-connections.md). Busy times from an instructor's own calendar are read as start and end only; that is not built yet. Every instructor also gets a private calendar link (`busy.rs`, `signed.rs` from PR 1), which needs no Google account at all.
 
-Sign-in: Google wants a registered app. The managed service uses ours through the **broker**. A self-hoster can use the broker, or their own Google app.
+Sign-in: Google wants a registered app. The managed service uses ours. A self-hoster registers their own, and could one day use the **broker** instead.
 
 **The broker** holds the client secrets of our Google and Meta apps. It runs the sign-in and hands the tokens to the instance, sealed with the instance's public key for sealing (ML-KEM-1024, section 10). It refreshes on request and keeps no tokens. Whether each provider's terms allow this for self-hosted instances is a **[check]**. If not, self-hosters register their own app, with a guide.
 

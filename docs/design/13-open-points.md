@@ -83,6 +83,9 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Apple: in-person classes by card; online group classes and recorded video need in-app purchase; links out allowed in the US | `sale_route` data changes | M9 |
 | Apple and Google: one app for many studios, with a studio picker | Branded apps come sooner | M9 |
 | Sign in with Apple: the form it posts, the signed note in place of a secret, `nonce` and PKCE. Google's own list of addresses was read at the source, Apple's was not | Apple stays off; the emailed code and passkeys do the same | Before Apple is turned on |
+| Google's rights: whether `calendar.app.created` counts as sensitive, what the review wants, the limit of 100 people before it, and that an "internal" app needs none. From search results; Google's pages could not be opened from here | The page keeps its warning longer; the calendar link needs no right at all | Before the managed service offers it |
+| The Google and Mailchimp adapters, written from the types of their own libraries (`@googleapis/calendar` 20.2, `@mailchimp/mailchimp_marketing` 3.0), against real accounts | The adapter is corrected | When there are accounts |
+| Intuit's questions before real companies can connect; Zoom's review | They come later, or the studio sends files | Before each adapter |
 | Google and Meta: a sign-in broker for self-hosted instances | Self-hosters register their own app | M5, M8 |
 | TikTok, YouTube, Threads, Pinterest, LinkedIn, Google Business: access, audits | The hub plans and reminds; a person posts | M8 |
 | Cloudflare R2 keeps and gives pictures. Tried with Cloudflare's own local program, not at Cloudflare | An S3 bucket behind the same port | M8 |
