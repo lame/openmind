@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
@@ -78,12 +79,16 @@ function useForms(): readonly RowForm<Plan>[] {
   ];
 }
 
-function PlanFacts({ plan: { name, first_day, last_day, goal } }: { plan: Plan }) {
+function PlanFacts({ plan: { plan_id, name, first_day, last_day, goal } }: { plan: Plan }) {
   const texts = useMessages().marketingPage;
   const language = useLanguage();
   return (
     <>
-      <strong>{name}</strong>
+      <strong>
+        <Link to="/marketing/plans/$plan" params={{ plan: plan_id }}>
+          {name}
+        </Link>
+      </strong>
       <Note>{texts.fromTo(dateText(first_day, language), dateText(last_day, language))}</Note>
       {goal != null && (
         <Note>

@@ -2200,6 +2200,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/marketing/plans/result": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What a marketing plan brought in
+         * @description How often the links of a plan were opened, and how many new accounts and bookings came from people who followed them, by where the links stand.
+         */
+        readonly get: operations["plan_result"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/marketing/posts": {
         readonly parameters: {
             readonly query?: never;
@@ -2394,6 +2414,26 @@ export interface paths {
         readonly get: operations["get_me"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/arrivals/note": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say which link I came from
+         * @description Remembers the marketing plan whose link brought the person who asks, so that the studio sees what the plan brought in.
+         */
+        readonly post: operations["note_arrival"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -5755,6 +5795,15 @@ export interface components {
         };
         /** @description What one person does with someone they have never had before. */
         readonly NewClients: ("at_once" | "ask_first") | "closed";
+        /** @description The tags of the address a person came in with, told after they signed in. */
+        readonly NoteArrival: {
+            /** @description `utm_campaign`: the tag of a plan. Any other is left out. */
+            readonly campaign: string;
+            /** @description `utm_medium`, such as `social`. */
+            readonly medium: string;
+            /** @description `utm_source`, such as `instagram`. */
+            readonly source: string;
+        };
         readonly NoteGoalReached: {
             readonly goal: components["schemas"]["ExperimentGoal"];
             readonly visitor: string;
@@ -6225,6 +6274,12 @@ export interface components {
         };
         /** @enum {string} */
         readonly PlanMeasure: "visits" | "sign_ups" | "bookings";
+        /** @description It says what happened after people saw the plan, not because of it. */
+        readonly PlanResult: {
+            readonly all: components["schemas"]["ResultCounts"];
+            /** @description The same, for each place where its links stand. */
+            readonly by_source: readonly components["schemas"]["SourceResult"][];
+        };
         /** @description The words of a post. */
         readonly PostBody: {
             /**
@@ -6649,6 +6704,24 @@ export interface components {
         readonly RestorePerson: {
             readonly person_id: string;
         };
+        readonly ResultCounts: {
+            /**
+             * Format: uint32
+             * @description Places that clients booked themselves within 30 days after they came from it, and have not
+             *     cancelled.
+             */
+            readonly bookings: number;
+            /**
+             * Format: uint32
+             * @description New accounts of people who came from it.
+             */
+            readonly sign_ups: number;
+            /**
+             * Format: uint32
+             * @description How often its short links were opened, by people and by programs that look ahead.
+             */
+            readonly visits: number;
+        };
         readonly ReturnPlace: {
             readonly host: string;
             /** @constant */
@@ -7057,6 +7130,11 @@ export interface components {
             readonly items: readonly components["schemas"]["ProviderInfo"][];
         };
         readonly SignOut: Record<string, never>;
+        readonly SourceResult: {
+            readonly counts: components["schemas"]["ResultCounts"];
+            readonly medium: string;
+            readonly source: string;
+        };
         readonly Staff: {
             readonly items: readonly components["schemas"]["StaffLine"][];
         };
@@ -11927,6 +12005,37 @@ export interface operations {
             };
         };
     };
+    readonly plan_result: {
+        readonly parameters: {
+            readonly query: {
+                readonly plan_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PlanResult"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_posts: {
         readonly parameters: {
             readonly query?: {
@@ -12340,6 +12449,49 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_arrival: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "campaign": "january-launch",
+                 *       "medium": "social",
+                 *       "source": "instagram"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NoteArrival"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

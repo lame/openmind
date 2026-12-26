@@ -1,10 +1,11 @@
 import type { Schemas } from '../../api/client.ts';
-import { useRead } from '../../api/hooks.ts';
-import { dayText, onClock, timeText } from '../../domain/days.ts';
+import { type Reading, useRead } from '../../api/hooks.ts';
+import { dayIn, dayText, onClock, timeText, weekOf } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { fill } from '../../i18n/fill.ts';
 import { NETWORKS } from '../../i18n/texts/marketing.ts';
 import { canFor, type Me } from '../../parts/me.ts';
+import { usePlatform } from '../../platform/platform.ts';
 
 export type Post = Schemas['PostInfo'];
 export type Channel = Schemas['ChannelInfo'];
@@ -12,6 +13,18 @@ export type Media = Schemas['MediaInfo'];
 export type Deed = 'change' | 'ask' | 'approve' | 'back' | 'move' | 'posted' | 'cancel';
 
 export const channelName = ({ network, name }: Channel): string => `${NETWORKS[network]} · ${name}`;
+
+export const known = <T>({ outcome }: Reading<T>): T | undefined =>
+  outcome?.type === 'ok' ? outcome.value : undefined;
+
+export const useCalendar = (days: readonly string[]) =>
+  useRead('/api/v1/marketing/calendar', { first_day: days[0] ?? '', last_day: days[6] ?? '' });
+
+/** The clock of the company, once it is known. The week of today says it. */
+export function useClock(): string | undefined {
+  const { now, timeZone } = usePlatform();
+  return known(useCalendar(weekOf(dayIn(timeZone, now()))))?.time_zone;
+}
 
 export function useChannels(): readonly Channel[] | undefined {
   const { outcome } = useRead('/api/v1/marketing/channels');

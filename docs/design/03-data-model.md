@@ -23,7 +23,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Sites | sites, site_pages, site_releases, site_redirects, inquiries |
 | Agents and software | api_clients, api_grants, api_tokens, auth_codes, change_sets, webhook_targets |
 | Staff administration | shifts, time_entries, playbooks |
-| Growth and tracking | visits_web, attributions, referrals, tasks, daily_measures |
+| Growth and tracking | visits_web, plan_arrivals, attributions, referrals, tasks, daily_measures |
 | Import | import_runs, import_rows, import_mappings, outside_refs, past_visits, past_sales |
 | Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps |
 
@@ -70,6 +70,7 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 | Bookings, orders, journal | As long as the company exists | Law decides; not a setting |
 | Message text | 180 days, then only that it was sent | Company |
 | Web visits | 400 days | Company |
+| Which plan brought a client in | 400 days | Fixed |
 | Health answers in forms | 2 years after the last visit | Company, shorter or longer |
 | Live room visits | 90 days, then only counts | Company |
 | Events | 400 days in the database, then R2 archive for 7 years | Company |
@@ -84,7 +85,7 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 `EraseSubject` runs as a job with steps, each safe to repeat:
 
 1. Refuse if there is an open membership, unpaid order or future booking. The screen shows what to settle.
-2. Remove contact points, search words, notes, forms, answers, messages, threads, devices, passwords, passkeys, authenticators, recovery codes, outside identities, levels, sessions, grants, video progress, files about them, consents, places, appointment requests, inquiries, and import rows with the raw import files. Clear their name from gift card recipients, and cut the link to them in web visits and referrals.
+2. Remove contact points, search words, notes, forms, answers, messages, threads, devices, passwords, passkeys, authenticators, recovery codes, outside identities, levels, sessions, grants, video progress, arrivals from plans, files about them, consents, places, appointment requests, inquiries, and import rows with the raw import files. Clear their name from gift card recipients, and cut the link to them in web visits and referrals.
 3. Overwrite the name with "Erased client", clear birth date and pronouns, and set the state to `erased`. Orders and journal entries stay, pointing to a person with no details, because the law asks a business to keep its books.
 4. Queue effects to remove them at each connected service that holds a copy.
 5. Store a keyed hash in `erasures` and `suppressions`. After any restore, the job runs again for every hash, so an old backup cannot bring the person back.

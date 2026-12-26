@@ -13,6 +13,7 @@
   line-height: 1.5;
   background: var(--paper);
   color: var(--ink);
+  accent-color: var(--accent);
 }
 
 a {

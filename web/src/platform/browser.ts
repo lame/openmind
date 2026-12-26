@@ -95,6 +95,7 @@ export const browser: Platform = {
       return text;
     },
   },
+  origin: window.location.origin,
   leave: (address) => {
     window.location.assign(address);
   },

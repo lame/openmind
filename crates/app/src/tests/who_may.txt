@@ -163,6 +163,7 @@ agents: with ReadStudio
   list_ideas
   list_posts
   list_media
+  plan_result *
   list_short_links
   list_experiments
 
@@ -362,6 +363,7 @@ agents: never
   list_sessions
   end_session *
   sign_out *
+  note_arrival
   list_my_orders
   get_access_asked
   list_grants

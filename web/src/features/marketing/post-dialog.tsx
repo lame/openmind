@@ -1,3 +1,4 @@
+import { CopyButton } from './copy-button.tsx';
 import { type ReactNode, useState } from 'react';
 import { useRead } from '../../api/hooks.ts';
 import { type OnClock, onClock } from '../../domain/days.ts';
@@ -176,7 +177,7 @@ function Content({ post }: { post: Post }) {
           <Words>{first_comment}</Words>
         </>
       )}
-      {isDue && text && <CopyText text={text} />}
+      {isDue && text && <CopyButton text={text} label={texts.copy} />}
       {isDue &&
         shown.map(({ media_id, address, title: name }) => (
           <p key={media_id}>
@@ -186,20 +187,6 @@ function Content({ post }: { post: Post }) {
           </p>
         ))}
     </>
-  );
-}
-
-function CopyText({ text }: { text: string }) {
-  const texts = useMessages().marketingPage;
-  const { copy } = usePlatform();
-  const [worked, setWorked] = useState<boolean>();
-  return (
-    <Row>
-      <Button quiet onPress={() => void copy(text).then(setWorked)}>
-        {texts.copy}
-      </Button>
-      {worked !== undefined && <span role="status">{worked ? texts.copied : texts.notCopied}</span>}
-    </Row>
   );
 }
 

@@ -13336,6 +13336,116 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
+    "description": "How often the links of a plan were opened, and how many new accounts and bookings came from people who followed them, by where the links stand.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "plan_id": {
+          "pattern": "^mpl_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plan_id"
+      ],
+      "title": "GetPlanResult",
+      "type": "object"
+    },
+    "name": "plan_result",
+    "outputSchema": {
+      "description": "It says what happened after people saw the plan, not because of it.",
+      "properties": {
+        "all": {
+          "properties": {
+            "bookings": {
+              "description": "Places that clients booked themselves within 30 days after they came from it, and have not\ncancelled.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sign_ups": {
+              "description": "New accounts of people who came from it.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "visits": {
+              "description": "How often its short links were opened, by people and by programs that look ahead.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "visits",
+            "sign_ups",
+            "bookings"
+          ],
+          "type": "object"
+        },
+        "by_source": {
+          "description": "The same, for each place where its links stand.",
+          "items": {
+            "properties": {
+              "counts": {
+                "properties": {
+                  "bookings": {
+                    "description": "Places that clients booked themselves within 30 days after they came from it, and have not\ncancelled.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "sign_ups": {
+                    "description": "New accounts of people who came from it.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "visits": {
+                    "description": "How often its short links were opened, by people and by programs that look ahead.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "visits",
+                  "sign_ups",
+                  "bookings"
+                ],
+                "type": "object"
+              },
+              "medium": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "medium",
+              "counts"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "all",
+        "by_source"
+      ],
+      "title": "PlanResult",
+      "type": "object"
+    },
+    "title": "What a marketing plan brought in"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
     "description": "The short links with the pages they lead to and how often each was opened.",
     "inputSchema": {
       "additionalProperties": false,

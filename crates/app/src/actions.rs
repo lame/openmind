@@ -9,6 +9,7 @@ use openmind_contract::appointments::{
     CreateAppointmentOption, GetBookableHours, ListFreeTimes, MoveAppointment,
     MoveAppointmentForClient, SetBookableHours, SetTimeRules,
 };
+use openmind_contract::arrivals::{GetPlanResult, NoteArrival};
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
     GetBookingOptions, GetBookingRules, GetRoster, GoLive, ListClientBookings, ListClientPasses,
@@ -314,6 +315,8 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.command::<ChangeMedia>();
     visitor.command::<RemoveMedia>();
     visitor.command::<StartClip>();
+    visitor.query::<GetPlanResult>();
+    visitor.command::<NoteArrival>();
     visitor.query::<ListShortLinks>();
     visitor.command::<CreateShortLink>();
     visitor.command::<ChangeShortLink>();

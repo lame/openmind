@@ -29,6 +29,7 @@ use crate::effects::{EffectRepo, Notice};
 
 pub mod agents;
 pub mod appointments;
+pub mod arrivals;
 pub mod backups;
 pub mod bookings;
 pub mod books;
@@ -54,6 +55,7 @@ pub mod team;
 
 use agents::AgentRepo;
 use appointments::AppointmentRepo;
+use arrivals::ArrivalRepo;
 use backups::BackupRepo;
 use bookings::BookingRepo;
 use books::BookRepo;
@@ -113,6 +115,7 @@ pub trait Repos {
     fn jobs(&self) -> &dyn JobRepo;
     fn levels(&self) -> &dyn LevelRepo;
     fn links(&self) -> &dyn LinkRepo;
+    fn arrivals(&self) -> &dyn ArrivalRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
     fn orders(&self) -> &dyn OrderRepo;

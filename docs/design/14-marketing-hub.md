@@ -72,6 +72,7 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - **Posts** shows a week on the clock of the company, and under it what waits for someone: posts whose time has come, those that wait for approval, and drafts.
 - **A post** opens over the week. It shows what it still needs and offers only what its state and the person's role allow. The server checks both again.
 - When it is time to post by hand, the text can be copied and the pictures downloaded there.
+- **A plan** has a page of its own: its result beside its goal, by where its links stand; the links, each with a QR code; and its posts.
 - **Plans** and **Ideas** are lists. A post can be written straight from an idea: it begins with the note, and keeps the plan.
 - While someone writes, the letters, hashtags and mentions are counted for each network that was picked. `web/src/domain/letters.ts` counts as `core::social` does, and the server checks again.
 - **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows and whether the people in it agreed.
@@ -79,7 +80,7 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 
 Removing a channel cancels its drafts and what did not go out. Its posting times count as a change of the channel, so two people can't overwrite each other's.
 
-Still to come: a preview of each network, and the result of a plan beside its goal.
+Still to come: a preview of each network, and a picture of a QR code to download.
 
 ## Pictures
 
@@ -154,6 +155,15 @@ The hub works fully without AI. A company can connect its own assistant through 
 
 ## From post to booking
 
-Each post, email and QR code uses a short link, `/l/<code>`, that adds campaign tags (`utm_source`, `utm_medium` and the tag of the plan) and counts how often it was opened. It can lead to another page later, so a printed code never goes stale. The count includes programs that look ahead for a preview. The rest of this section follows with bookings. The visit is stored in `visits_web`, and an order remembers the last known touch before it. The plan's page then says, for example, "3 posts and 1 email: 412 visits, 9 bookings, $630". We say "after seeing", not "because of".
+Each post, email and QR code uses a short link, `/l/<code>`, that adds campaign tags (`utm_source`, `utm_medium` and the tag of the plan) and counts how often it was opened. It can lead to another page later, so a printed code never goes stale. The count includes programs that look ahead for a preview.
+
+When a link leads to a page of the instance, the browser keeps the tags in that tab. After the person signed in, it tells the server once, with `POST /me/arrivals/note`. So nothing is ever stored about someone who did not sign in, and no id follows a visitor. `plan_arrivals` holds these for 400 days.
+
+- **New accounts:** the person's account was made in the hour before, and they had not come from a plan before.
+- **Bookings:** places a client booked themselves, for them or their child, in the 30 days after they came from the plan, if no other plan brought them in between. Cancelled ones and those made by staff do not count.
+- **Staff** are never counted.
+- A link that comes from an archived plan still counts, because it may be printed.
+
+`GET /marketing/plans/result` adds these up for each source. We say "after", not "because of". Still to come: visits to outside sites (`visits_web`, section 16), and money, where an order remembers the last known touch before it.
 
 If the site uses Google Analytics or Meta Pixel, the widgets send the usual events to them, with the same event id as our server sends, so nothing is counted twice. No health-related field is ever sent.

@@ -1,16 +1,17 @@
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
-import { type Reading, useAllPosts, useRead } from '../../api/hooks.ts';
+import { useAllPosts } from '../../api/hooks.ts';
 import { dayIn, dayText, onClock, timeText, weekOf } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { OpenForm } from '../../parts/act.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { WeekSteps } from '../../parts/week-of-studio.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Button, Item, List, Note, Section } from '../../ui/page.tsx';
+import { Note } from '../../ui/page.tsx';
 import { type Card, Week } from '../../ui/week.tsx';
-import { channelName, type Post, useChannels, useMoment } from './facts.ts';
-import { PostDialog } from './post-dialog.tsx';
+import { known, type Post, useCalendar, useClock } from './facts.ts';
+import { OpenedPost, PostList, useNames, useWords } from './post-list.tsx';
 import { WriteForm } from './write-form.tsx';
 
 type Calendar = Schemas['MarketingCalendar'];
@@ -19,17 +20,10 @@ interface WeekFacts {
   readonly onGo: (day: string | undefined) => void;
 }
 
-const useCalendar = (days: readonly string[]) =>
-  useRead('/api/v1/marketing/calendar', { first_day: days[0] ?? '', last_day: days[6] ?? '' });
-
-const known = <T,>({ outcome }: Reading<T>): T | undefined =>
-  outcome?.type === 'ok' ? outcome.value : undefined;
-
 /** The posts of a week, and those that wait for someone. */
 export function PostsTab({ day, onGo }: { day: string | undefined; onGo: WeekFacts['onGo'] }) {
   const { now, timeZone } = usePlatform();
-  // The week of today says which clock the company has, also while another week is read.
-  const zone = known(useCalendar(weekOf(dayIn(timeZone, now()))))?.time_zone;
+  const zone = useClock();
   const days = weekOf(day ?? dayIn(zone ?? timeZone, now()));
   const reading = useCalendar(days);
   // The buttons stay where they are while another week is read.
@@ -50,10 +44,10 @@ const WAITING = ['failed', 'reminded', 'waiting_approval', 'draft'] as const;
 
 function useWaiting() {
   const read = {
-    failed: useAllPosts('failed'),
-    reminded: useAllPosts('reminded'),
-    waiting_approval: useAllPosts('waiting_approval'),
-    draft: useAllPosts('draft'),
+    failed: useAllPosts({ state: 'failed' }),
+    reminded: useAllPosts({ state: 'reminded' }),
+    waiting_approval: useAllPosts({ state: 'waiting_approval' }),
+    draft: useAllPosts({ state: 'draft' }),
   };
   return WAITING.map((state) => ({ state, reading: read[state] }));
 }
@@ -96,11 +90,15 @@ function Posts({
         }
       />
       {calendar.plans.map(({ plan_id, name }) => (
-        <Note key={plan_id}>{texts.plan(name)}</Note>
+        <Note key={plan_id}>
+          <Link to="/marketing/plans/$plan" params={{ plan: plan_id }}>
+            {texts.plan(name)}
+          </Link>
+        </Note>
       ))}
       {zone !== undefined &&
         waiting.map(({ state, reading }) => (
-          <Waiting
+          <PostList
             key={state}
             title={texts.states[state]}
             reading={reading}
@@ -109,7 +107,7 @@ function Posts({
           />
         ))}
       {opened !== undefined && zone !== undefined && (
-        <Opened
+        <OpenedPost
           key={opened.post_id}
           seen={opened}
           all={all}
@@ -121,58 +119,6 @@ function Posts({
       )}
     </>
   );
-}
-
-/** It stays open with what was typed, also when a colleague moved the post out of every list here. */
-function Opened({
-  seen,
-  all,
-  zone,
-  onClose,
-}: {
-  /** The post as it was when it was opened. */
-  seen: Post;
-  all: readonly Post[];
-  zone: string;
-  onClose: () => void;
-}) {
-  const channels = useChannels();
-  const latest = all.find(({ post_id }) => post_id === seen.post_id);
-  const post = latest ?? seen;
-  if (channels === undefined) {
-    return null;
-  }
-  return (
-    <PostDialog
-      post={post}
-      isGone={latest === undefined}
-      channel={channels.find(({ channel_id }) => channel_id === post.channel_id)}
-      zone={zone}
-      onClose={onClose}
-    />
-  );
-}
-
-const LONGEST = 80;
-const shortened = (text: string): string =>
-  text.length > LONGEST ? `${text.slice(0, LONGEST).trimEnd()}…` : text;
-
-/** A few words by which people know the post. */
-function useWords(): (post: Post) => string {
-  const texts = useMessages().marketingPage;
-  return ({ body }) => shortened(body.title || body.text || '') || texts.noText;
-}
-
-function useNames(): (post: Post) => string {
-  const texts = useMessages().marketingPage;
-  const channels = useChannels();
-  return ({ channel_id }) => {
-    if (channels === undefined) {
-      return '';
-    }
-    const channel = channels.find((one) => one.channel_id === channel_id);
-    return channel === undefined ? texts.gone : channelName(channel);
-  };
 }
 
 /** None for a post without a time. */
@@ -198,63 +144,4 @@ function useCard(zone: string | undefined): (post: Post, onOpen: (post: Post) =>
     };
     return [card];
   };
-}
-
-function Waiting({
-  title,
-  reading,
-  zone,
-  onOpen,
-}: {
-  title: string;
-  reading: Reading<readonly Post[]>;
-  zone: string;
-  onOpen: (post: Post) => void;
-}) {
-  const texts = useMessages().marketingPage;
-  const nameOf = useNames();
-  const wordsOf = useWords();
-  const inWords = useMoment(zone);
-  const { outcome } = reading;
-  if (outcome === undefined) {
-    return null;
-  }
-  if (outcome.type !== 'ok') {
-    return (
-      <Section title={title}>
-        <Shown reading={reading}>{() => null}</Shown>
-      </Section>
-    );
-  }
-  const posts = outcome.value;
-  if (posts.length === 0) {
-    return null;
-  }
-  return (
-    <Section title={title}>
-      <List>
-        {posts.map((post) => {
-          const { problems, publish_at } = post;
-          const facts = [
-            nameOf(post),
-            ...(publish_at == null ? [] : [inWords(publish_at)]),
-            ...(problems.length === 0 ? [] : [texts.toFix(problems.length)]),
-          ];
-          return (
-            <Item key={post.post_id}>
-              <Button
-                quiet
-                onPress={() => {
-                  onOpen(post);
-                }}
-              >
-                {wordsOf(post)}
-              </Button>
-              <Note>{facts.join(' · ')}</Note>
-            </Item>
-          );
-        })}
-      </List>
-    </Section>
-  );
 }
