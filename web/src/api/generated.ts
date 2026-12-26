@@ -1420,6 +1420,186 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/courses": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The courses
+         * @description The courses and workshops of a studio that have sessions to come, with how many can still join. `list_for_sale` says what they cost.
+         */
+        readonly get: operations["list_courses"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/courses/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel a course
+         * @description Cancels every session of a course that has yet to begin, and takes everyone out of it. What they paid for those sessions is not paid back by itself: `list_course_people` names the order of each, for a refund.
+         */
+        readonly post: operations["cancel_course_run"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/courses/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a course
+         * @description Replaces how many can join, until when, and whether a single session can be booked. Its sessions are changed one by one, with `change_session`.
+         */
+        readonly post: operations["change_course_run"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/courses/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Plan a course
+         * @description Plans a course or a workshop with all of its days. People join it as a whole, with a product of the kind `course` that names it.
+         */
+        readonly post: operations["create_course_run"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/courses/leave": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take someone out of a course
+         * @description Cancels the bookings of a client in every session of a course that has yet to begin, so that someone else can join. The visits go back to their pass. A refund is noted by itself, with `refund_order`.
+         */
+        readonly post: operations["leave_course"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/courses/office": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The courses for staff
+         * @description The courses of a studio with their sessions, also drafts and those that are over, the newest first.
+         */
+        readonly get: operations["list_course_runs"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/courses/open": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Show a course
+         * @description Shows a course that was a draft to everyone, with all of its sessions. From then on people can join.
+         */
+        readonly post: operations["open_course_run"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/courses/people": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who joined a course
+         * @description Everyone who joined a course, also those who left it, with the order they paid.
+         */
+        readonly get: operations["list_course_people"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/courses/sessions/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a session to a course
+         * @description Plans one more session of a course and books everyone who joined it, for nothing. It takes a visit they have left of the course, or gives them one more.
+         */
+        readonly post: operations["add_course_session"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/desk/book": {
         readonly parameters: {
             readonly query?: never;
@@ -1631,7 +1811,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Start a sale
-         * @description Works out what someone pays for visits, packs, memberships, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.
+         * @description Works out what someone pays for visits, packs, memberships, courses, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.
          */
         readonly post: operations["start_sale"];
         readonly delete?: never;
@@ -5037,6 +5217,14 @@ export interface components {
             readonly address: components["schemas"]["ContactAddress"];
             readonly person_id: string;
         };
+        /** @description One more session of a course, for example instead of one that was cancelled. */
+        readonly AddCourseSession: {
+            readonly course_run_id: string;
+            /** @description Such as `2027-01-05`. */
+            readonly day: string;
+            readonly plan: components["schemas"]["Plan"];
+            readonly studio_id: string;
+        };
         /** @description Keeps a place of the caller, or of someone they look after. */
         readonly AddMyPlace: {
             /** @description With all that is needed to find the door. At most 500 characters. */
@@ -5476,6 +5664,16 @@ export interface components {
         readonly CancelBooking: {
             readonly booking_id: string;
         };
+        /** @description Cancels all that is still to come of it. */
+        readonly CancelCourseRun: {
+            readonly course_run_id: string;
+            /**
+             * @description Shown to those who joined.
+             * @default
+             */
+            readonly reason: string;
+            readonly studio_id: string;
+        };
         readonly CancelExperiment: {
             readonly experiment_id: string;
             /** Format: uint32 */
@@ -5527,6 +5725,22 @@ export interface components {
             /**
              * Format: uint32
              * @description The version that was seen before the change. A stale one is refused.
+             */
+            readonly version: number;
+        };
+        readonly ChangeCourseRun: {
+            readonly course_run_id: string;
+            readonly join_until: string;
+            /**
+             * Format: uint32
+             * @description Never fewer than have joined.
+             */
+            readonly places: number;
+            readonly single_visits: boolean;
+            readonly studio_id: string;
+            /**
+             * Format: uint32
+             * @description The one that was read.
              */
             readonly version: number;
         };
@@ -5932,6 +6146,68 @@ export interface components {
         };
         /** @description How a network counts the length of a text. */
         readonly Counting: ("characters" | "bytes") | "utf16" | "emoji_as_bytes";
+        readonly CoursePeople: {
+            /** @description By family name. Also those who left, or whose course was cancelled. */
+            readonly items: readonly components["schemas"]["CoursePerson"][];
+        };
+        readonly CoursePerson: {
+            readonly family_name: string;
+            readonly given_name: string;
+            /** @description They left, or the course was cancelled. */
+            readonly left: boolean;
+            /** @description What they joined with, for a refund. */
+            readonly order_id?: string | null;
+            readonly pass_id?: string | null;
+            readonly person_id: string;
+        };
+        readonly CourseRunCreated: {
+            /** @description To be named in the terms of the product that sells it. */
+            readonly course_run_id: string;
+        };
+        readonly CourseRunInfo: {
+            readonly course_run_id: string;
+            readonly join_until: string;
+            /**
+             * Format: uint32
+             * @description How many have joined.
+             */
+            readonly joined: number;
+            /** Format: uint32 */
+            readonly places: number;
+            readonly service_id: string;
+            readonly sessions: readonly components["schemas"]["CourseSession"][];
+            readonly single_visits: boolean;
+            readonly state: components["schemas"]["RunState"];
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        readonly CourseRuns: {
+            /** @description At most 200. */
+            readonly items: readonly components["schemas"]["CourseRunInfo"][];
+        };
+        readonly Courses: {
+            readonly items: readonly components["schemas"]["PublicCourse"][];
+            /** @description The studio's clock, which `day` and `time` are of. */
+            readonly time_zone: string;
+        };
+        readonly CourseSession: {
+            readonly session_id: string;
+            readonly state: components["schemas"]["SessionState"];
+            readonly when: components["schemas"]["When"];
+        };
+        readonly CourseSessionAdded: {
+            /**
+             * Format: uint32
+             * @description How many of those who joined the course have a place in it.
+             */
+            readonly booked: number;
+            /** @description Those who have something else at that time, or whose pass is over. */
+            readonly not_booked: readonly string[];
+            readonly session_id: string;
+        };
         /**
          * @description Sessions it can be used for. What is left out means any, and all that is named must fit.
          *     A private session is covered only by a line that names its service, a tag of it, or its option.
@@ -5983,6 +6259,37 @@ export interface components {
         /** @description Adds a level above all the others. */
         readonly CreateClientLevel: {
             readonly name: string;
+        };
+        /** @description Plans a course with all of its days. */
+        readonly CreateCourseRun: {
+            /** @description Such as `2027-01-05`, each once, at most 60. */
+            readonly days: readonly string[];
+            /**
+             * @description Only staff see it until it is opened.
+             * @default false
+             */
+            readonly draft: boolean;
+            /**
+             * @description From then on nobody joins any more. Without it, until the first session begins. Whoever
+             *     joins later has the sessions that are left.
+             * @default null
+             */
+            readonly join_until: string | null;
+            /**
+             * Format: uint32
+             * @description How many people can join. Never more than have a place in each session.
+             */
+            readonly places: number;
+            /** @description How each of them is held. A single one can be changed later. */
+            readonly plan: components["schemas"]["Plan"];
+            /** @description A course or a workshop. */
+            readonly service_id: string;
+            /**
+             * @description Whether a single session can be booked as well.
+             * @default false
+             */
+            readonly single_visits: boolean;
+            readonly studio_id: string;
         };
         readonly CreateExperiment: {
             readonly goal: components["schemas"]["ExperimentGoal"];
@@ -6656,6 +6963,12 @@ export interface components {
         };
         /** @description After a late cancel. */
         readonly LateRule: "give_back" | "keep_use";
+        /** @description Takes one person out of a course. */
+        readonly LeaveCourse: {
+            readonly course_run_id: string;
+            readonly person_id: string;
+            readonly studio_id: string;
+        };
         /** @description When a membership is over. */
         readonly LeaveWhen: "today" | "as_agreed" | "paid_days_over";
         /** @description The level that counts for someone today. */
@@ -7002,6 +7315,7 @@ export interface components {
             readonly changed: boolean;
             /** @description Set when it is at the client's place. */
             readonly client_place_id?: string | null;
+            readonly course_run_id?: string | null;
             readonly plan: components["schemas"]["Plan"];
             readonly series_id?: string | null;
             readonly service_id: string;
@@ -7026,6 +7340,11 @@ export interface components {
             readonly day: string;
             /** @constant */
             readonly type: "only";
+        };
+        /** @description Shows a draft to everyone, with all of its sessions. */
+        readonly OpenCourseRun: {
+            readonly course_run_id: string;
+            readonly studio_id: string;
         };
         /** @description Hours in which someone can be booked, on the studio's clock. */
         readonly OpenHours: {
@@ -7630,7 +7949,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "booked_elsewhere" | "not_live" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -7766,10 +8085,30 @@ export interface components {
             /** @description To enter at the service as the place where people come back. */
             readonly return_address: string;
         };
+        readonly PublicCourse: {
+            readonly course_run_id: string;
+            readonly join_until: string;
+            /**
+             * Format: uint32
+             * @description How many can still join. Zero once it is too late.
+             */
+            readonly places_left: number;
+            readonly service_id: string;
+            readonly sessions: readonly components["schemas"]["PublicCourseSession"][];
+            /** @description Whether a single session can be booked as well. */
+            readonly single_visits: boolean;
+        };
+        readonly PublicCourseSession: {
+            readonly cancelled: boolean;
+            readonly session_id: string;
+            readonly when: components["schemas"]["When"];
+        };
         /** @description One time as everyone sees it. */
         readonly PublicSession: {
             /** @description Shown, so nobody comes for nothing. */
             readonly cancelled: boolean;
+            /** @description The course it is a part of. `list_courses` says whether it can be booked by itself. */
+            readonly course_run_id?: string | null;
             /** @description Missing while nobody was chosen, or when they do not want to be public. */
             readonly instructor_id?: string | null;
             readonly online: boolean;
@@ -8104,6 +8443,7 @@ export interface components {
             readonly waitlist_most: number;
             readonly without_pass: components["schemas"]["WithoutPass"];
         };
+        readonly RunState: ("open" | "cancelled" | "finished") | "draft";
         /** @description Off the whole sale, before tax that is added. */
         readonly SaleDiscount: {
             /** Format: uint16 */
@@ -11780,6 +12120,383 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_courses: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Courses"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly cancel_course_run: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "course_run_id": "crn_00000000010000000000000000",
+                 *       "reason": "",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CancelCourseRun"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_course_run: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "course_run_id": "crn_00000000010000000000000000",
+                 *       "join_until": "1970-01-01T00:00:00Z",
+                 *       "places": 8,
+                 *       "single_visits": false,
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeCourseRun"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_course_run: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "days": [
+                 *         "2027-01-05",
+                 *         "2027-01-12"
+                 *       ],
+                 *       "draft": false,
+                 *       "join_until": null,
+                 *       "places": 8,
+                 *       "plan": {
+                 *         "capacity": 12,
+                 *         "instructor_id": null,
+                 *         "minutes": 60,
+                 *         "online_capacity": 0,
+                 *         "room_id": null,
+                 *         "time": "09:30"
+                 *       },
+                 *       "service_id": "svc_00000000010000000000000000",
+                 *       "single_visits": false,
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateCourseRun"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CourseRunCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly leave_course: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "course_run_id": "crn_00000000010000000000000000",
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveCourse"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_course_runs: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CourseRuns"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly open_course_run: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "course_run_id": "crn_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OpenCourseRun"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_course_people: {
+        readonly parameters: {
+            readonly query: {
+                readonly course_run_id: string;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CoursePeople"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly add_course_session: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "course_run_id": "crn_00000000010000000000000000",
+                 *       "day": "2027-01-19",
+                 *       "plan": {
+                 *         "capacity": 12,
+                 *         "instructor_id": null,
+                 *         "minutes": 60,
+                 *         "online_capacity": 0,
+                 *         "room_id": null,
+                 *         "time": "09:30"
+                 *       },
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AddCourseSession"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CourseSessionAdded"];
                 };
             };
             /** @description A problem */

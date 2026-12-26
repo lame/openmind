@@ -21,7 +21,7 @@ use crate::plan::{
     Planned, Setting, check_free_for_class, edits, example_plan, read_plan, setting, slot_on,
 };
 
-const LONGEST_REASON: usize = 300;
+pub const LONGEST_REASON: usize = 300;
 
 /// What a person says about one time.
 struct Said<'a> {
@@ -110,6 +110,7 @@ impl Command for CreateSession {
             service: self.service_id.clone(),
             studio: setting.studio.id,
             in_series: None,
+            course: None,
             slot,
             staging,
             private: None,
@@ -222,6 +223,10 @@ impl Command for OpenSession {
         if row.state == SessionState::Open {
             return Ok(Done {});
         }
+        if row.course.is_some() {
+            // A course is shown as a whole, with `open_course_run`.
+            return Err(ProblemCode::NotOpen.into());
+        }
         let row = SessionRow {
             state: SessionState::Open,
             ..row
@@ -232,7 +237,7 @@ impl Command for OpenSession {
 }
 
 /// Cancels it, with everything that was booked.
-fn call_off(row: SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+pub fn call_off(row: SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
     let row = SessionRow {
         state: SessionState::Cancelled,
         ..row
@@ -288,6 +293,11 @@ impl Command for CancelSession {
             cancelled_reason: Some(reason).filter(|reason| !reason.is_empty()),
             ..coming(&self.session_id, &self.studio_id, repos)?
         };
+        if row.course.is_some() && row.state == SessionState::Draft {
+            // Nobody knows of the course yet.
+            take_out(&row, repos, ask)?;
+            return Ok(Done {});
+        }
         call_off(row, repos, ask)
     }
 }

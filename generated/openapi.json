@@ -161,6 +161,34 @@
         ],
         "type": "object"
       },
+      "AddCourseSession": {
+        "additionalProperties": false,
+        "description": "One more session of a course, for example instead of one that was cancelled.",
+        "properties": {
+          "course_run_id": {
+            "pattern": "^crn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "day": {
+            "description": "Such as `2027-01-05`.",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "course_run_id",
+          "day",
+          "plan"
+        ],
+        "type": "object"
+      },
       "AddMyPlace": {
         "additionalProperties": false,
         "description": "Keeps a place of the caller, or of someone they look after.",
@@ -1620,6 +1648,30 @@
         ],
         "type": "object"
       },
+      "CancelCourseRun": {
+        "additionalProperties": false,
+        "description": "Cancels all that is still to come of it.",
+        "properties": {
+          "course_run_id": {
+            "pattern": "^crn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "description": "Shown to those who joined.",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "course_run_id"
+        ],
+        "type": "object"
+      },
       "CancelExperiment": {
         "additionalProperties": false,
         "properties": {
@@ -1783,6 +1835,46 @@
           "name",
           "default_language",
           "brand",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeCourseRun": {
+        "additionalProperties": false,
+        "properties": {
+          "course_run_id": {
+            "pattern": "^crn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "join_until": {
+            "type": "string"
+          },
+          "places": {
+            "description": "Never fewer than have joined.",
+            "format": "uint32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "single_visits": {
+            "type": "boolean"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "description": "The one that was read.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "course_run_id",
+          "places",
+          "join_until",
+          "single_visits",
           "version"
         ],
         "type": "object"
@@ -3150,6 +3242,212 @@
           }
         ]
       },
+      "CoursePeople": {
+        "properties": {
+          "items": {
+            "description": "By family name. Also those who left, or whose course was cancelled.",
+            "items": {
+              "$ref": "#/components/schemas/CoursePerson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "CoursePerson": {
+        "properties": {
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "left": {
+            "description": "They left, or the course was cancelled.",
+            "type": "boolean"
+          },
+          "order_id": {
+            "description": "What they joined with, for a refund.",
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name",
+          "left"
+        ],
+        "type": "object"
+      },
+      "CourseRunCreated": {
+        "properties": {
+          "course_run_id": {
+            "description": "To be named in the terms of the product that sells it.",
+            "pattern": "^crn_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "course_run_id"
+        ],
+        "type": "object"
+      },
+      "CourseRunInfo": {
+        "properties": {
+          "course_run_id": {
+            "pattern": "^crn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "join_until": {
+            "type": "string"
+          },
+          "joined": {
+            "description": "How many have joined.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "places": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/CourseSession"
+            },
+            "type": "array"
+          },
+          "single_visits": {
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_run_id",
+          "service_id",
+          "state",
+          "places",
+          "joined",
+          "join_until",
+          "single_visits",
+          "sessions",
+          "version"
+        ],
+        "type": "object"
+      },
+      "CourseRuns": {
+        "properties": {
+          "items": {
+            "description": "At most 200.",
+            "items": {
+              "$ref": "#/components/schemas/CourseRunInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "CourseSession": {
+        "properties": {
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SessionState"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "session_id",
+          "when",
+          "state"
+        ],
+        "type": "object"
+      },
+      "CourseSessionAdded": {
+        "properties": {
+          "booked": {
+            "description": "How many of those who joined the course have a place in it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "not_booked": {
+            "description": "Those who have something else at that time, or whose pass is over.",
+            "items": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "booked",
+          "not_booked"
+        ],
+        "type": "object"
+      },
+      "Courses": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicCourse"
+            },
+            "type": "array"
+          },
+          "time_zone": {
+            "description": "The studio's clock, which `day` and `time` are of.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "items"
+        ],
+        "type": "object"
+      },
       "CoverageLine": {
         "additionalProperties": false,
         "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.\nA private session is covered only by a line that names its service, a tag of it, or its option.",
@@ -3283,6 +3581,66 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "CreateCourseRun": {
+        "additionalProperties": false,
+        "description": "Plans a course with all of its days.",
+        "properties": {
+          "days": {
+            "description": "Such as `2027-01-05`, each once, at most 60.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "type": "array"
+          },
+          "draft": {
+            "default": false,
+            "description": "Only staff see it until it is opened.",
+            "type": "boolean"
+          },
+          "join_until": {
+            "default": null,
+            "description": "From then on nobody joins any more. Without it, until the first session begins. Whoever\njoins later has the sessions that are left.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "places": {
+            "description": "How many people can join. Never more than have a place in each session.",
+            "format": "uint32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan",
+            "description": "How each of them is held. A single one can be changed later."
+          },
+          "service_id": {
+            "description": "A course or a workshop.",
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "single_visits": {
+            "default": false,
+            "description": "Whether a single session can be booked as well.",
+            "type": "boolean"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "service_id",
+          "days",
+          "plan",
+          "places"
         ],
         "type": "object"
       },
@@ -5681,6 +6039,30 @@
           }
         ]
       },
+      "LeaveCourse": {
+        "additionalProperties": false,
+        "description": "Takes one person out of a course.",
+        "properties": {
+          "course_run_id": {
+            "pattern": "^crn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "course_run_id",
+          "person_id"
+        ],
+        "type": "object"
+      },
       "LeaveWhen": {
         "description": "When a membership is over.",
         "oneOf": [
@@ -6920,6 +7302,13 @@
               "null"
             ]
           },
+          "course_run_id": {
+            "pattern": "^crn_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "plan": {
             "$ref": "#/components/schemas/Plan"
           },
@@ -7008,6 +7397,25 @@
             "type": "object"
           }
         ]
+      },
+      "OpenCourseRun": {
+        "additionalProperties": false,
+        "description": "Shows a draft to everyone, with all of its sessions.",
+        "properties": {
+          "course_run_id": {
+            "pattern": "^crn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "course_run_id"
+        ],
+        "type": "object"
       },
       "OpenHours": {
         "additionalProperties": false,
@@ -9343,6 +9751,16 @@
             "type": "string"
           },
           {
+            "const": "course_only",
+            "description": "People join this course as a whole, and not one session of it.",
+            "type": "string"
+          },
+          {
+            "const": "already_joined",
+            "description": "They are in this course.",
+            "type": "string"
+          },
+          {
             "const": "booked_elsewhere",
             "description": "The person has something else at that time.",
             "type": "string"
@@ -9835,12 +10253,80 @@
         ],
         "type": "object"
       },
+      "PublicCourse": {
+        "properties": {
+          "course_run_id": {
+            "pattern": "^crn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "join_until": {
+            "type": "string"
+          },
+          "places_left": {
+            "description": "How many can still join. Zero once it is too late.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/PublicCourseSession"
+            },
+            "type": "array"
+          },
+          "single_visits": {
+            "description": "Whether a single session can be booked as well.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "course_run_id",
+          "service_id",
+          "places_left",
+          "join_until",
+          "single_visits",
+          "sessions"
+        ],
+        "type": "object"
+      },
+      "PublicCourseSession": {
+        "properties": {
+          "cancelled": {
+            "type": "boolean"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "session_id",
+          "when",
+          "cancelled"
+        ],
+        "type": "object"
+      },
       "PublicSession": {
         "description": "One time as everyone sees it.",
         "properties": {
           "cancelled": {
             "description": "Shown, so nobody comes for nothing.",
             "type": "boolean"
+          },
+          "course_run_id": {
+            "description": "The course it is a part of. `list_courses` says whether it can be booked by itself.",
+            "pattern": "^crn_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "instructor_id": {
             "description": "Missing while nobody was chosen, or when they do not want to be public.",
@@ -10900,6 +11386,23 @@
           "without_pass"
         ],
         "type": "object"
+      },
+      "RunState": {
+        "oneOf": [
+          {
+            "enum": [
+              "open",
+              "cancelled",
+              "finished"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "draft",
+            "description": "Only staff see it.",
+            "type": "string"
+          }
+        ]
       },
       "SaleDiscount": {
         "description": "Off the whole sale, before tax that is added.",
@@ -17511,6 +18014,502 @@
         "summary": "Start to take bookings"
       }
     },
+    "/api/v1/courses": {
+      "get": {
+        "description": "The courses and workshops of a studio that have sessions to come, with how many can still join. `list_for_sale` says what they cost.",
+        "operationId": "list_courses",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Courses"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The courses"
+      }
+    },
+    "/api/v1/courses/cancel": {
+      "post": {
+        "description": "Cancels every session of a course that has yet to begin, and takes everyone out of it. What they paid for those sessions is not paid back by itself: `list_course_people` names the order of each, for a refund.",
+        "operationId": "cancel_course_run",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "course_run_id": "crn_00000000010000000000000000",
+                "reason": "",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CancelCourseRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Cancel a course"
+      }
+    },
+    "/api/v1/courses/change": {
+      "post": {
+        "description": "Replaces how many can join, until when, and whether a single session can be booked. Its sessions are changed one by one, with `change_session`.",
+        "operationId": "change_course_run",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "course_run_id": "crn_00000000010000000000000000",
+                "join_until": "1970-01-01T00:00:00Z",
+                "places": 8,
+                "single_visits": false,
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCourseRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a course"
+      }
+    },
+    "/api/v1/courses/create": {
+      "post": {
+        "description": "Plans a course or a workshop with all of its days. People join it as a whole, with a product of the kind `course` that names it.",
+        "operationId": "create_course_run",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "days": [
+                  "2027-01-05",
+                  "2027-01-12"
+                ],
+                "draft": false,
+                "join_until": null,
+                "places": 8,
+                "plan": {
+                  "capacity": 12,
+                  "instructor_id": null,
+                  "minutes": 60,
+                  "online_capacity": 0,
+                  "room_id": null,
+                  "time": "09:30"
+                },
+                "service_id": "svc_00000000010000000000000000",
+                "single_visits": false,
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateCourseRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseRunCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Plan a course"
+      }
+    },
+    "/api/v1/courses/leave": {
+      "post": {
+        "description": "Cancels the bookings of a client in every session of a course that has yet to begin, so that someone else can join. The visits go back to their pass. A refund is noted by itself, with `refund_order`.",
+        "operationId": "leave_course",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "course_run_id": "crn_00000000010000000000000000",
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LeaveCourse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take someone out of a course"
+      }
+    },
+    "/api/v1/courses/office": {
+      "get": {
+        "description": "The courses of a studio with their sessions, also drafts and those that are over, the newest first.",
+        "operationId": "list_course_runs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseRuns"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The courses for staff"
+      }
+    },
+    "/api/v1/courses/open": {
+      "post": {
+        "description": "Shows a course that was a draft to everyone, with all of its sessions. From then on people can join.",
+        "operationId": "open_course_run",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "course_run_id": "crn_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/OpenCourseRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Show a course"
+      }
+    },
+    "/api/v1/courses/people": {
+      "get": {
+        "description": "Everyone who joined a course, also those who left it, with the order they paid.",
+        "operationId": "list_course_people",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "course_run_id",
+            "required": true,
+            "schema": {
+              "pattern": "^crn_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoursePeople"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who joined a course"
+      }
+    },
+    "/api/v1/courses/sessions/create": {
+      "post": {
+        "description": "Plans one more session of a course and books everyone who joined it, for nothing. It takes a visit they have left of the course, or gives them one more.",
+        "operationId": "add_course_session",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "course_run_id": "crn_00000000010000000000000000",
+                "day": "2027-01-19",
+                "plan": {
+                  "capacity": 12,
+                  "instructor_id": null,
+                  "minutes": 60,
+                  "online_capacity": 0,
+                  "room_id": null,
+                  "time": "09:30"
+                },
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddCourseSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseSessionAdded"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a session to a course"
+      }
+    },
     "/api/v1/desk/book": {
       "post": {
         "description": "Books a place for a client, also shortly after the start. It takes the visit from a pass of theirs. Without one they pay at the desk.",
@@ -18044,7 +19043,7 @@
     },
     "/api/v1/desk/sale/start": {
       "post": {
-        "description": "Works out what someone pays for visits, packs, memberships, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
+        "description": "Works out what someone pays for visits, packs, memberships, courses, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
         "operationId": "start_sale",
         "parameters": [
           {

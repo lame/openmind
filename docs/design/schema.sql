@@ -444,12 +444,14 @@ CREATE TABLE course_runs (
   course_run_id TEXT PRIMARY KEY,
   service_id TEXT NOT NULL REFERENCES services,
   studio_id TEXT NOT NULL REFERENCES studios,
-  product_id TEXT REFERENCES products,
   capacity INTEGER NOT NULL CHECK (capacity > 0),
   join_until_at INTEGER NOT NULL,
   drop_in_allowed INTEGER NOT NULL CHECK (drop_in_allowed IN (0,1)),
-  state TEXT NOT NULL CHECK (state IN ('draft','open','cancelled','finished'))
+  state TEXT NOT NULL CHECK (state IN ('draft','open','cancelled','finished')),
+  version INTEGER NOT NULL
 ) STRICT;
+CREATE INDEX course_runs_studio ON course_runs (studio_id, state);
+CREATE INDEX sessions_course ON sessions (course_run_id, starts_at) WHERE course_run_id IS NOT NULL;
 
 -- What the public sees about an instructor. Separate from the person, who may not want to be public.
 CREATE TABLE staff_profiles (

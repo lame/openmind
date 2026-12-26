@@ -26,6 +26,7 @@ mod booking;
 mod books;
 mod change_sets;
 mod clips;
+mod courses;
 mod desk;
 mod experiments;
 mod forms;
@@ -434,6 +435,15 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_session", ProblemCode::NotFound),
     ("open_session", ProblemCode::NotFound),
     ("cancel_session", ProblemCode::NotFound),
+    ("list_courses", ProblemCode::NotFound),
+    ("list_course_runs", ProblemCode::NotFound),
+    ("list_course_people", ProblemCode::NotFound),
+    ("create_course_run", ProblemCode::NotFound),
+    ("change_course_run", ProblemCode::NotFound),
+    ("add_course_session", ProblemCode::NotFound),
+    ("open_course_run", ProblemCode::NotFound),
+    ("cancel_course_run", ProblemCode::NotFound),
+    ("leave_course", ProblemCode::NotFound),
     ("list_series", ProblemCode::NotFound),
     ("create_series", ProblemCode::NotFound),
     ("change_series", ProblemCode::NotFound),

@@ -18,7 +18,8 @@ use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::orders::OrderLineRow;
 use openmind_ports::repos::products::{PriceRow, ProductRow, TaxRateRow};
 
-use crate::action::Stop;
+use crate::action::{Ask, Stop};
+use crate::courses::joining::{check_join, run_of};
 use crate::form::Form;
 use crate::prices::versions;
 
@@ -123,7 +124,9 @@ impl Basket {
         match picked.gives {
             Fulfilment::Pass => {}
             Fulfilment::Membership => return self.put_membership(picked),
-            Fulfilment::SignUpFee | Fulfilment::Nothing => return self.picked.push(picked),
+            Fulfilment::Course | Fulfilment::SignUpFee | Fulfilment::Nothing => {
+                return self.picked.push(picked);
+            }
         }
         for _ in 0..picked.ask.quantity.get() {
             self.picked.push(Picked {
@@ -168,18 +171,21 @@ impl Basket {
         self.picked.extend(signing_up);
     }
 
-    /// Whether someone can have what a line gives. Nobody is a member of the same thing twice.
+    /// Whether someone can have what a line gives. Nobody is a member of the same thing twice,
+    /// or twice in a course.
     fn fits(&self, gives: Fulfilment, wish: &Wish<'_>, repos: &dyn Repos) -> Result<bool, DbFault> {
         let Some(person) = wish.person else {
             return Ok(gives == Fulfilment::Nothing);
         };
-        if gives == Fulfilment::Membership {
+        if matches!(gives, Fulfilment::Membership | Fulfilment::Course) {
             let same = self.picked.iter().filter(|one| {
                 one.gives == gives
                     && one.product.id == *wish.product
                     && one.for_person.as_ref() == Some(person)
             });
-            if same.count() > 1 || repos.memberships().has(person, wish.product)? {
+            let is_member =
+                gives == Fulfilment::Membership && repos.memberships().has(person, wish.product)?;
+            if same.count() > 1 || is_member {
                 return Ok(false);
             }
         }
@@ -243,8 +249,24 @@ pub fn is_here(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> 
     Ok(person.is_some_and(|one| one.presence == Presence::Active))
 }
 
+/// Everyone who is to join a course can, as far as anyone knows before they pay.
+fn check_courses(picked: &[Picked], repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    for one in picked {
+        let run = run_of(&one.product.terms);
+        if let Some((run, person)) = run.zip(one.for_person.as_ref()) {
+            check_join(run, person, ask.now, repos, ask)?;
+        }
+    }
+    Ok(())
+}
+
 /// The lines, each with its price. Every line that cannot be sold is a wrong field.
-pub fn pick_all(wanted: &StartSale, shelf: &Shelf, repos: &dyn Repos) -> Result<Vec<Picked>, Stop> {
+pub fn pick_all(
+    wanted: &StartSale,
+    shelf: &Shelf,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Vec<Picked>, Stop> {
     let mut form = Form::default();
     form.check("lines", (1..=MOST_LINES).contains(&wanted.lines.len()));
     let mut basket = Basket::default();
@@ -261,7 +283,8 @@ pub fn pick_all(wanted: &StartSale, shelf: &Shelf, repos: &dyn Repos) -> Result<
             form.check("lines.product_id", false);
             continue;
         };
-        let is_one = gives != Fulfilment::Membership || line.quantity == 1;
+        let is_single = matches!(gives, Fulfilment::Membership | Fulfilment::Course);
+        let is_one = !is_single || line.quantity == 1;
         form.check("lines.quantity", is_one);
         form.check("lines.for_person_id", basket.fits(gives, &wish, repos)?);
     }
@@ -270,5 +293,6 @@ pub fn pick_all(wanted: &StartSale, shelf: &Shelf, repos: &dyn Repos) -> Result<
         form.check("buyer_id", is_here(buyer, repos)?);
     }
     form.finish()?;
+    check_courses(&basket.picked, repos, ask)?;
     Ok(basket.picked)
 }

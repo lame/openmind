@@ -192,6 +192,7 @@ pub(crate) fn wait(faults_before: u32) -> SignedDuration {
 
 fn finish_sessions(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
     let finished = repos.schedule().finish(ask.now, SESSIONS_AT_ONCE)?;
+    repos.courses().finish_runs(ask.now)?;
     Ok(finished >= u64::from(SESSIONS_AT_ONCE))
 }
 

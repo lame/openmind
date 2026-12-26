@@ -19,6 +19,10 @@ use openmind_contract::change_sets::{
     ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
 };
 use openmind_contract::company::ChangeCompany;
+use openmind_contract::courses::{
+    AddCourseSession, CancelCourseRun, ChangeCourseRun, CreateCourseRun, LeaveCourse,
+    ListCoursePeople, ListCourseRuns, ListCourses, OpenCourseRun,
+};
 use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, NoteGoalReached,
     NoteVersionSeen, PauseExperiment, StartExperiment,
@@ -423,6 +427,15 @@ fn schedule(visitor: &mut impl Visit) {
     visitor.command::<ChangeSession>();
     visitor.command::<OpenSession>();
     visitor.command::<CancelSession>();
+    visitor.query::<ListCourses>();
+    visitor.query::<ListCourseRuns>();
+    visitor.query::<ListCoursePeople>();
+    visitor.command::<CreateCourseRun>();
+    visitor.command::<ChangeCourseRun>();
+    visitor.command::<AddCourseSession>();
+    visitor.command::<OpenCourseRun>();
+    visitor.command::<CancelCourseRun>();
+    visitor.command::<LeaveCourse>();
     visitor.query::<ListSeries>();
     visitor.command::<CreateSeries>();
     visitor.command::<ChangeSeries>();

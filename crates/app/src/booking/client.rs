@@ -57,6 +57,7 @@ impl Command for BookSession {
         if place.live.is_none() {
             return Err(ProblemCode::NotLive.into());
         }
+        place.check_single(&person, repos)?;
         let wish = BookingAsk {
             by: AskedBy::Client,
             mode: self.attendance.unwrap_or(place.usual_mode()),

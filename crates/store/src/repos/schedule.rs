@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::appointment::Around;
 use openmind_core::busy::Interval;
-use openmind_core::id::{Id, Series, Session, Studio};
+use openmind_core::id::{CourseRun, Id, Series, Session, Studio};
 use openmind_core::schedule::{Changed, Days, Rule, SessionState, Slot};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
@@ -25,7 +25,7 @@ macro_rules! session_columns {
         "s.session_id, s.service_id, s.studio_id, s.series_id, s.series_on, s.room_id,
                s.starts_at, s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity,
                s.state, s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
-               s.standing_id, s.standing_on,
+               s.standing_id, s.standing_on, s.course_run_id,
                o.before_minutes + coalesce(h.travel_minutes, 0) AS before_minutes,
                o.after_minutes + coalesce(h.travel_minutes, 0) AS after_minutes,
                s.client_place_id,
@@ -103,6 +103,7 @@ pub(super) fn session(row: &dyn Row) -> Result<SessionRow, DbFault> {
         in_series: series
             .zip(day)
             .map(|(series, day)| InSeries { series, day }),
+        course: maybe_parsed(row, "course_run_id")?,
         slot: Slot {
             day: parsed(row, "local_on")?,
             time: parsed(row, "local_time")?,
@@ -305,6 +306,18 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn sessions_of_course(&self, run: &Id<CourseRun>) -> Result<Vec<SessionRow>, DbFault> {
+        self.0.rows(
+            concat!(
+                "SELECT ",
+                session_columns!(),
+                " WHERE s.course_run_id = ? ORDER BY s.starts_at, s.session_id"
+            ),
+            &[run.as_str().into()],
+            session,
+        )
+    }
+
     fn add_session(&self, new: &SessionRow) -> Result<(), DbFault> {
         let in_series = new.in_series.as_ref();
         let standing = new.private.as_ref();
@@ -313,10 +326,10 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
             "INSERT INTO sessions (session_id, service_id, studio_id, series_id, series_on,
                room_id, starts_at, ends_at, local_on, local_time, capacity, online_capacity,
                state, changed_fields, appointment_option_id, place, version, standing_id,
-               standing_on, client_place_id)
+               standing_on, client_place_id, course_run_id)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
                coalesce((SELECT place FROM appointment_options WHERE appointment_option_id = ?15),
-                 'studio'), ?16, ?17, ?18, ?19)",
+                 'studio'), ?16, ?17, ?18, ?19, ?20)",
             &[
                 new.id.as_str().into(),
                 new.service.as_str().into(),
@@ -341,6 +354,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
                         .as_ref()
                         .and_then(|private| private.home.as_ref()),
                 ),
+                id_of(new.course.as_ref()),
             ],
         )?;
         self.hold(new)

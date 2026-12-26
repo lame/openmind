@@ -21,6 +21,7 @@ use openmind_ports::repos::{DomainEvent, PassChange, Repos};
 use super::right_of;
 use super::worth::{bring_up_to_date, earliest_today, state_shown};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::courses::joining::end_with_pass;
 use crate::form::Form;
 use crate::products::product;
 use crate::run::require;
@@ -328,6 +329,7 @@ impl Command for EndPass {
             return Err(ProblemCode::InUse.into());
         }
         repos.passes().set_state(&pass, PassState::Void)?;
+        end_with_pass(&pass, repos, ask)?;
         bring_up_to_date(&pass, repos, ask)?;
         changed(&pass, PassChange::Ended, repos, ask)
     }

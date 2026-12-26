@@ -15730,6 +15730,14 @@
                 "description": "Shown, so nobody comes for nothing.",
                 "type": "boolean"
               },
+              "course_run_id": {
+                "description": "The course it is a part of. `list_courses` says whether it can be booked by itself.",
+                "pattern": "^crn_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "instructor_id": {
                 "description": "Missing while nobody was chosen, or when they do not want to be public.",
                 "pattern": "^per_[0-9a-z]{26}$",
@@ -15880,6 +15888,13 @@
               "client_place_id": {
                 "description": "Set when it is at the client's place.",
                 "pattern": "^plc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "course_run_id": {
+                "pattern": "^crn_[0-9a-z]{26}$",
                 "type": [
                   "string",
                   "null"
@@ -16317,6 +16332,795 @@
       "type": "object"
     },
     "title": "Cancel one time"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The courses and workshops of a studio that have sessions to come, with how many can still join. `list_for_sale` says what they cost.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "The courses of a studio that are still to come or go on, as everyone sees them.",
+      "properties": {
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id"
+      ],
+      "title": "ListCourses",
+      "type": "object"
+    },
+    "name": "list_courses",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "course_run_id": {
+                "pattern": "^crn_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "join_until": {
+                "type": "string"
+              },
+              "places_left": {
+                "description": "How many can still join. Zero once it is too late.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "service_id": {
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "sessions": {
+                "items": {
+                  "properties": {
+                    "cancelled": {
+                      "type": "boolean"
+                    },
+                    "session_id": {
+                      "pattern": "^ses_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "when": {
+                      "properties": {
+                        "day": {
+                          "type": "string"
+                        },
+                        "ends_at": {
+                          "type": "string"
+                        },
+                        "starts_at": {
+                          "type": "string"
+                        },
+                        "time": {
+                          "description": "Such as `09:30`.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "starts_at",
+                        "ends_at",
+                        "day",
+                        "time"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "when",
+                    "cancelled"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "single_visits": {
+                "description": "Whether a single session can be booked as well.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "course_run_id",
+              "service_id",
+              "places_left",
+              "join_until",
+              "single_visits",
+              "sessions"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "time_zone": {
+          "description": "The studio's clock, which `day` and `time` are of.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "time_zone",
+        "items"
+      ],
+      "title": "Courses",
+      "type": "object"
+    },
+    "title": "The courses"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The courses of a studio with their sessions, also drafts and those that are over, the newest first.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "The courses of a studio for its staff, the newest first.",
+      "properties": {
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id"
+      ],
+      "title": "ListCourseRuns",
+      "type": "object"
+    },
+    "name": "list_course_runs",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "description": "At most 200.",
+          "items": {
+            "properties": {
+              "course_run_id": {
+                "pattern": "^crn_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "join_until": {
+                "type": "string"
+              },
+              "joined": {
+                "description": "How many have joined.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "places": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "service_id": {
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "sessions": {
+                "items": {
+                  "properties": {
+                    "session_id": {
+                      "pattern": "^ses_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "state": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "open",
+                            "cancelled",
+                            "finished"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "draft",
+                          "description": "Only staff see it.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "when": {
+                      "properties": {
+                        "day": {
+                          "type": "string"
+                        },
+                        "ends_at": {
+                          "type": "string"
+                        },
+                        "starts_at": {
+                          "type": "string"
+                        },
+                        "time": {
+                          "description": "Such as `09:30`.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "starts_at",
+                        "ends_at",
+                        "day",
+                        "time"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "when",
+                    "state"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "single_visits": {
+                "type": "boolean"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "open",
+                      "cancelled",
+                      "finished"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "draft",
+                    "description": "Only staff see it.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "version": {
+                "description": "To send with the next change.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "course_run_id",
+              "service_id",
+              "state",
+              "places",
+              "joined",
+              "join_until",
+              "single_visits",
+              "sessions",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "CourseRuns",
+      "type": "object"
+    },
+    "title": "The courses for staff"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Everyone who joined a course, also those who left it, with the order they paid.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Who joined a course.",
+      "properties": {
+        "course_run_id": {
+          "pattern": "^crn_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "course_run_id"
+      ],
+      "title": "ListCoursePeople",
+      "type": "object"
+    },
+    "name": "list_course_people",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "description": "By family name. Also those who left, or whose course was cancelled.",
+          "items": {
+            "properties": {
+              "family_name": {
+                "type": "string"
+              },
+              "given_name": {
+                "type": "string"
+              },
+              "left": {
+                "description": "They left, or the course was cancelled.",
+                "type": "boolean"
+              },
+              "order_id": {
+                "description": "What they joined with, for a refund.",
+                "pattern": "^ord_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pass_id": {
+                "pattern": "^pas_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "person_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "person_id",
+              "given_name",
+              "family_name",
+              "left"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "CoursePeople",
+      "type": "object"
+    },
+    "title": "Who joined a course"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Plans a course or a workshop with all of its days. People join it as a whole, with a product of the kind `course` that names it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Plans a course with all of its days.",
+      "properties": {
+        "days": {
+          "description": "Such as `2027-01-05`, each once, at most 60.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 60,
+          "minItems": 1,
+          "type": "array"
+        },
+        "draft": {
+          "default": false,
+          "description": "Only staff see it until it is opened.",
+          "type": "boolean"
+        },
+        "join_until": {
+          "default": null,
+          "description": "From then on nobody joins any more. Without it, until the first session begins. Whoever\njoins later has the sessions that are left.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "places": {
+          "description": "How many people can join. Never more than have a place in each session.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "plan": {
+          "additionalProperties": false,
+          "description": "How each of them is held. A single one can be changed later.",
+          "properties": {
+            "capacity": {
+              "description": "How many people can come. Never more than fit in the room.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "instructor_id": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "minutes": {
+              "format": "uint32",
+              "maximum": 1440,
+              "minimum": 5,
+              "type": "integer"
+            },
+            "online_capacity": {
+              "default": 0,
+              "description": "How many people can join from elsewhere.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "room_id": {
+              "default": null,
+              "pattern": "^roo_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "time": {
+              "description": "On the studio's clock, such as `09:30`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "time",
+            "minutes",
+            "capacity"
+          ],
+          "type": "object"
+        },
+        "service_id": {
+          "description": "A course or a workshop.",
+          "pattern": "^svc_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "single_visits": {
+          "default": false,
+          "description": "Whether a single session can be booked as well.",
+          "type": "boolean"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "service_id",
+        "days",
+        "plan",
+        "places"
+      ],
+      "title": "CreateCourseRun",
+      "type": "object"
+    },
+    "name": "create_course_run",
+    "outputSchema": {
+      "properties": {
+        "course_run_id": {
+          "description": "To be named in the terms of the product that sells it.",
+          "pattern": "^crn_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "course_run_id"
+      ],
+      "title": "CourseRunCreated",
+      "type": "object"
+    },
+    "title": "Plan a course"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Replaces how many can join, until when, and whether a single session can be booked. Its sessions are changed one by one, with `change_session`.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "course_run_id": {
+          "pattern": "^crn_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "join_until": {
+          "type": "string"
+        },
+        "places": {
+          "description": "Never fewer than have joined.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "single_visits": {
+          "type": "boolean"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "description": "The one that was read.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "studio_id",
+        "course_run_id",
+        "places",
+        "join_until",
+        "single_visits",
+        "version"
+      ],
+      "title": "ChangeCourseRun",
+      "type": "object"
+    },
+    "name": "change_course_run",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change a course"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Plans one more session of a course and books everyone who joined it, for nothing. It takes a visit they have left of the course, or gives them one more.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "One more session of a course, for example instead of one that was cancelled.",
+      "properties": {
+        "course_run_id": {
+          "pattern": "^crn_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "day": {
+          "description": "Such as `2027-01-05`.",
+          "type": "string"
+        },
+        "plan": {
+          "additionalProperties": false,
+          "description": "How something is held. A session has it, and so does a series.",
+          "properties": {
+            "capacity": {
+              "description": "How many people can come. Never more than fit in the room.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "instructor_id": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "minutes": {
+              "format": "uint32",
+              "maximum": 1440,
+              "minimum": 5,
+              "type": "integer"
+            },
+            "online_capacity": {
+              "default": 0,
+              "description": "How many people can join from elsewhere.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "room_id": {
+              "default": null,
+              "pattern": "^roo_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "time": {
+              "description": "On the studio's clock, such as `09:30`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "time",
+            "minutes",
+            "capacity"
+          ],
+          "type": "object"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "course_run_id",
+        "day",
+        "plan"
+      ],
+      "title": "AddCourseSession",
+      "type": "object"
+    },
+    "name": "add_course_session",
+    "outputSchema": {
+      "properties": {
+        "booked": {
+          "description": "How many of those who joined the course have a place in it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_booked": {
+          "description": "Those who have something else at that time, or whose pass is over.",
+          "items": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "session_id": {
+          "pattern": "^ses_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "booked",
+        "not_booked"
+      ],
+      "title": "CourseSessionAdded",
+      "type": "object"
+    },
+    "title": "Add a session to a course"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Shows a course that was a draft to everyone, with all of its sessions. From then on people can join.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Shows a draft to everyone, with all of its sessions.",
+      "properties": {
+        "course_run_id": {
+          "pattern": "^crn_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "course_run_id"
+      ],
+      "title": "OpenCourseRun",
+      "type": "object"
+    },
+    "name": "open_course_run",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Show a course"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Cancels every session of a course that has yet to begin, and takes everyone out of it. What they paid for those sessions is not paid back by itself: `list_course_people` names the order of each, for a refund.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Cancels all that is still to come of it.",
+      "properties": {
+        "course_run_id": {
+          "pattern": "^crn_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "reason": {
+          "default": "",
+          "description": "Shown to those who joined.",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "course_run_id"
+      ],
+      "title": "CancelCourseRun",
+      "type": "object"
+    },
+    "name": "cancel_course_run",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Cancel a course"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Cancels the bookings of a client in every session of a course that has yet to begin, so that someone else can join. The visits go back to their pass. A refund is noted by itself, with `refund_order`.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Takes one person out of a course.",
+      "properties": {
+        "course_run_id": {
+          "pattern": "^crn_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "course_run_id",
+        "person_id"
+      ],
+      "title": "LeaveCourse",
+      "type": "object"
+    },
+    "name": "leave_course",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Take someone out of a course"
   },
   {
     "annotations": {
@@ -17266,6 +18070,16 @@
                 {
                   "const": "pass_frozen",
                   "description": "The pass must be unfrozen first.",
+                  "type": "string"
+                },
+                {
+                  "const": "course_only",
+                  "description": "People join this course as a whole, and not one session of it.",
+                  "type": "string"
+                },
+                {
+                  "const": "already_joined",
+                  "description": "They are in this course.",
                   "type": "string"
                 },
                 {
@@ -24313,6 +25127,16 @@
                         "type": "string"
                       },
                       {
+                        "const": "course_only",
+                        "description": "People join this course as a whole, and not one session of it.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "already_joined",
+                        "description": "They are in this course.",
+                        "type": "string"
+                      },
+                      {
                         "const": "booked_elsewhere",
                         "description": "The person has something else at that time.",
                         "type": "string"
@@ -24812,6 +25636,16 @@
                       {
                         "const": "pass_frozen",
                         "description": "The pass must be unfrozen first.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "course_only",
+                        "description": "People join this course as a whole, and not one session of it.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "already_joined",
+                        "description": "They are in this course.",
                         "type": "string"
                       },
                       {
