@@ -15,13 +15,13 @@ use openmind_ports::repos::schedule::SessionRow;
 use openmind_ports::repos::substitutes::SubstitutionRow;
 
 use super::{
-    ask_around, can_give, free, hand_over, is_to_come, let_go_of_taker, live, managers, moved,
-    note, over, policy, reopen, runs_it, warn_in_time,
+    ask_around, can_give, free, given_to, hand_over, is_to_come, let_go_of_taker, live, managers,
+    moved, note, over, policy, reopen, runs_it, warn_in_time,
 };
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::booking::sees_who_comes;
 use crate::form::Form;
-use crate::plan::{edits, on_day};
+use crate::plan::{check_free_for_class, edits};
 use crate::telling::substitutes::tell;
 
 const LONGEST_NOTE: usize = 500;
@@ -162,9 +162,7 @@ fn say_yes(
         hand_over(row, person, session, repos, ask)?;
         return Ok(SubstituteState::Found);
     }
-    if !free(row, session, repos, ask.now)?.contains(person) {
-        return Err(on_day(ProblemCode::InstructorTaken, session.slot.day).into());
-    }
+    check_free_for_class(&given_to(session, person), Some(session), repos, ask.now)?;
     let waiting = SubstitutionRow {
         taken_by: Some(person.clone()),
         state: SubstituteState::Waiting,

@@ -67,7 +67,8 @@ impl<S: Sql> SubstituteRepo for SqlRepos<'_, S> {
                settled_at, version)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (substitution_id) DO UPDATE SET taken_by = excluded.taken_by,
-               state = excluded.state, starts_at = excluded.starts_at,
+               state = excluded.state, note = excluded.note,
+               starts_at = excluded.starts_at,
                warn_at = excluded.warn_at, warned_at = excluded.warned_at,
                settled_at = excluded.settled_at, version = excluded.version",
             &[

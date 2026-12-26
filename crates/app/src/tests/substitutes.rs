@@ -563,3 +563,108 @@ fn the_rules_of_bookings_and_of_substitutes_leave_each_other_alone() {
     };
     assert_eq!(wrong(cover.decide_that(never))[0].0, "rules.warn_hours");
 }
+
+#[test]
+fn managers_hear_again_when_a_yes_is_taken_back_late() {
+    let mut cover = Cover::open().a_manager_agrees();
+    let of = cover.asked(BO).substitution_id;
+    assert_eq!(cover.state(JON, &of, false), SubstituteState::Open);
+    cover.mail();
+    let studio = &cover.desk.classes.office.studio;
+    studio.script("UPDATE substitution_requests SET warned_at = 1");
+    assert_eq!(cover.state(IDA, &of, true), SubstituteState::Waiting);
+    cover.mail();
+    assert_eq!(cover.state(IDA, &of, false), SubstituteState::Open);
+    assert_eq!(cover.mail(), all(&[("kim", NOBODY)]));
+}
+
+#[test]
+fn whoever_said_yes_hears_that_the_new_time_is_not_for_them() {
+    let mut cover = Cover::open().a_manager_agrees();
+    let mut busy = cover.desk.classes.plan("20:00");
+    busy.room_id = None;
+    busy.instructor_id = Some(id(IDA));
+    let other = cover.desk.classes.on(DAY, busy);
+    assert!(cover.desk.act(ANA, &other).is_ok());
+    let of = cover.asked(BO).substitution_id;
+    assert_eq!(cover.state(IDA, &of, true), SubstituteState::Waiting);
+    cover.mail();
+    let mut plan = cover.desk.classes.plan("20:00");
+    plan.capacity = 5;
+    let later = change(cover.class.clone(), DAY, plan, 1);
+    assert!(cover.desk.act(ANA, &later).is_ok());
+    let told = cover.mail();
+    let expected = [
+        ("eve", "Your booking has changed"),
+        ("ida", NOT_NEEDED),
+        ("jon", CAN_YOU),
+    ];
+    assert_eq!(told, all(&expected));
+}
+
+#[test]
+fn a_yes_is_for_the_length_they_saw() {
+    let mut cover = Cover::open();
+    let of = cover.asked(BO).substitution_id;
+    let seen = cover.version();
+    cover.mail();
+    let mut plan = cover.desk.classes.plan("18:00");
+    plan.capacity = 5;
+    plan.minutes = 180;
+    let longer = change(cover.class.clone(), DAY, plan, 1);
+    assert!(cover.desk.act(ANA, &longer).is_ok());
+    let old = cover.answer_as(IDA, &of, (true, seen));
+    assert_eq!(code(old), Some(ProblemCode::ChangedMeanwhile));
+    let mail = mail(&mut cover.desk.classes.office);
+    let ida = mail.iter().find(|one| one.to.as_str() == "ida@example.com");
+    assert!(ida.unwrap().text.contains("6:00 PM, 180 minutes"));
+}
+
+#[test]
+fn a_class_that_someone_offered_to_give_is_cancelled_and_not_just_gone() {
+    let mut cover = Cover::open().a_manager_agrees();
+    let class = cover
+        .desk
+        .classes
+        .on("2027-01-12", cover.desk.classes.plan("09:00"));
+    let made: openmind_contract::schedule::SessionCreated = read(cover.desk.act(ANA, &class));
+    cover.class = made.session_id;
+    let of = cover.asked(BO).substitution_id;
+    assert_eq!(cover.state(IDA, &of, true), SubstituteState::Waiting);
+    cover.mail();
+    assert!(cover.desk.act(ANA, &cancel(cover.class.clone())).is_ok());
+    assert_eq!(cover.mail(), all(&[("ida", NOT_NEEDED)]));
+}
+
+#[test]
+fn a_list_of_people_who_all_left_is_no_list() {
+    let cover = Cover::open();
+    assert!(cover.only(&[JON]).is_ok());
+    let studio = &cover.desk.classes.office.studio;
+    studio.script(
+        "UPDATE people SET state = 'archived' WHERE person_id = 'per_00000000090000000000000000'",
+    );
+    let teachers: openmind_contract::substitutes::Teachers = read(
+        cover
+            .desk
+            .classes
+            .office
+            .look::<crate::substitutes::rules::ListTeachers>(ANA),
+    );
+    assert_eq!(teachers.items, []);
+    assert_eq!(cover.asked(BO).asked, 1);
+}
+
+#[test]
+fn whoever_asks_is_not_counted_and_the_note_goes_when_it_is_settled() {
+    let mut cover = Cover::open();
+    assert!(cover.only(&[KIM]).is_ok());
+    let asked = cover.asked(KIM);
+    assert_eq!(asked.asked, 0);
+    let of = asked.substitution_id;
+    assert_eq!(cover.state(KIM, &of, true), SubstituteState::Found);
+    let studio = &cover.desk.classes.office.studio;
+    let kept = "SELECT count(*) AS n FROM substitution_requests WHERE note <> ''";
+    assert_eq!(studio.count(kept), 0);
+    cover.mail();
+}

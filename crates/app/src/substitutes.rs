@@ -8,13 +8,13 @@ use jiff::{SignedDuration, Timestamp};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{HeldRole, Need, Permission, Role, Scope};
 use openmind_core::id::{Id, Person, Studio, Substitution};
-use openmind_core::schedule::SessionState;
+use openmind_core::schedule::{SessionState, Slot};
 use openmind_core::sign_in::after;
 use openmind_core::substitute::{SubstitutePolicy, SubstituteState};
 use openmind_ports::effects::SubstituteNews;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::schedule::{SessionRow, Staging};
-use openmind_ports::repos::substitutes::SubstitutionRow;
+use openmind_ports::repos::substitutes::{SubstitutionRow, Teachers};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, Stop};
@@ -53,13 +53,26 @@ fn policy(studio: &Id<Studio>, repos: &dyn Repos) -> Result<SubstitutePolicy, St
 fn can_give(session: &SessionRow, repos: &dyn Repos) -> Result<Vec<Id<Person>>, Stop> {
     let staff = repos.schedule().staff_of(&session.studio)?.into_iter();
     let mut staff: Vec<_> = staff.map(|one| one.person).collect();
-    let mut written = repos.substitutes().teachers()?;
+    let mut written = teachers(repos)?;
     let teachers = match written.remove(&session.service) {
         Some(teachers) => teachers.into_iter().collect(),
         None => instructors(&session.studio, repos)?,
     };
     staff.retain(|one| teachers.contains(one) && session.staging.instructor.as_ref() != Some(one));
     Ok(staff)
+}
+
+/// Who can give what, without those who work here no more. If nobody is left on a list, it is as if
+/// there were none.
+pub(crate) fn teachers(repos: &dyn Repos) -> Result<Teachers, Stop> {
+    let grants = repos.team().grants()?.into_iter();
+    let staff: BTreeSet<_> = grants.map(|grant| grant.person).collect();
+    let mut listed = repos.substitutes().teachers()?;
+    listed.retain(|_, people| {
+        people.retain(|one| staff.contains(one));
+        !people.is_empty()
+    });
+    Ok(listed)
 }
 
 /// Those with that role in the studio, and those whom the company describes as such.
@@ -137,18 +150,18 @@ fn note(row: &SubstitutionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), S
     Ok(repos.events().add(&event, ask.actor, ask.now)?)
 }
 
-/// Asks everyone who is free. If nobody is, managers need not wait to hear of it.
+/// Asks everyone who is free, but for whoever asks and so knows. If nobody is, managers need not wait
+/// to hear of it.
 fn ask_around(
     row: &SubstitutionRow,
     session: &SessionRow,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<u32, Stop> {
-    let free = free(row, session, repos, ask.now)?;
+    let mut free = free(row, session, repos, ask.now)?;
+    free.retain(|person| ask.person().ok() != Some(person));
     for person in &free {
-        if ask.person().ok() != Some(person) {
-            tell(person, (row, SubstituteNews::Asked), session, repos, ask)?;
-        }
+        tell(person, (row, SubstituteNews::Asked), session, repos, ask)?;
     }
     warn_in_time(row, free.is_empty(), repos, ask)?;
     Ok(u32::try_from(free.len()).unwrap_or(u32::MAX))
@@ -200,6 +213,7 @@ fn found(
         taken_by: Some(taker.clone()),
         state: SubstituteState::Found,
         settled_at: Some(ask.now),
+        note: String::new(),
         ..row.clone()
     };
     let now = moved(now, repos, ask)?;
@@ -241,13 +255,15 @@ fn over(
         taken_by: None,
         state: SubstituteState::Over,
         settled_at: Some(ask.now),
+        note: String::new(),
         ..row.clone()
     };
     let now = moved(now, repos, ask)?;
     let_go_of_taker(row, &now, session, repos, ask)
 }
 
-/// Looks on, without whoever had said yes.
+/// Looks on, without whoever had said yes. Managers may have heard that someone had, so they hear once
+/// more if nobody else says yes in time.
 fn reopen(
     row: &SubstitutionRow,
     session: &SessionRow,
@@ -257,6 +273,7 @@ fn reopen(
     let now = SubstitutionRow {
         taken_by: None,
         state: SubstituteState::Open,
+        warned_at: None,
         ..row.clone()
     };
     let now = moved(now, repos, ask)?;
@@ -265,7 +282,12 @@ fn reopen(
 }
 
 /// A class changed in another way: it was cancelled, moved, or given to someone by hand.
-pub(crate) fn follow(session: &SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+pub(crate) fn follow(
+    was: &Slot,
+    session: &SessionRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
     let Some(row) = repos.substitutes().live_substitution(&session.id)? else {
         return Ok(());
     };
@@ -277,7 +299,7 @@ pub(crate) fn follow(session: &SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> 
         found(&row, other, session, repos, ask)?;
         return Ok(());
     }
-    if session.slot.starts_at == row.starts_at {
+    if session.slot == *was {
         return Ok(());
     }
     // Whoever could not then may be free now, and the other way round.
@@ -286,10 +308,17 @@ pub(crate) fn follow(session: &SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> 
     let row = SubstitutionRow {
         starts_at: session.slot.starts_at,
         warn_at: rules.warn_at(ask.now, session.slot.starts_at),
-        warned_at: None,
         ..row
     };
-    reopen(&row, session, repos, ask)
+    reopen(&row, session, repos, ask)?;
+    let now = repos.substitutes().substitution(&row.id)?;
+    let now = now.ok_or(ProblemCode::NotFound)?;
+    // Whoever had said yes and is free at the new time too is asked for it like all the others.
+    let free = free(&now, session, repos, ask.now)?;
+    match &row.taken_by {
+        Some(taker) if !free.contains(taker) => let_go_of_taker(&row, &now, session, repos, ask),
+        Some(_) | None => Ok(()),
+    }
 }
 
 /// The job: tells managers when time runs short, and ends what is too late. When to come back.

@@ -196,7 +196,7 @@ impl Command for ChangeSession {
         // There may be more places now.
         waitlist::after_change(&row, repos, ask)?;
         of_session(&was, &row, repos, ask)?;
-        follow(&row, repos, ask)?;
+        follow(&was.slot, &row, repos, ask)?;
         note(&DomainEvent::SessionChanged { session: row.id }, repos, ask)
     }
 }
@@ -273,7 +273,7 @@ pub fn call_off(row: SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Don
     };
     kept(repos.schedule().change_session(&row)?)?;
     session_cancelled(&row, repos, ask)?;
-    follow(&row, repos, ask)?;
+    follow(&row.slot, &row, repos, ask)?;
     note(
         &DomainEvent::SessionCancelled { session: row.id },
         repos,
@@ -282,9 +282,11 @@ pub fn call_off(row: SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Don
 }
 
 /// Takes one that is still to come out of the schedule. If anyone ever booked it, it stays as
-/// cancelled, so that nobody's booking disappears.
+/// cancelled, so that nobody's booking disappears. The same if someone said yes to giving it, and has
+/// to hear that they need not.
 pub fn take_out(row: &SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    if repos.bookings().has_any(&row.id)? {
+    let search = repos.substitutes().live_substitution(&row.id)?;
+    if repos.bookings().has_any(&row.id)? || search.is_some_and(|one| one.taken_by.is_some()) {
         call_off(row.clone(), repos, ask)?;
         return Ok(());
     }

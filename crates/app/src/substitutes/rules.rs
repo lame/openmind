@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::places::kept;
 use crate::plan::setting;
+use crate::substitutes::teachers;
 
 impl Query for GetSubstituteRules {
     type Answer = SubstituteRules;
@@ -116,7 +117,7 @@ impl Query for ListTeachers {
     }
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Teachers, Stop> {
-        let rows = repos.substitutes().teachers()?.into_iter();
+        let rows = teachers(repos)?.into_iter();
         let items = rows.map(|(service_id, person_ids)| ServiceTeachers {
             service_id,
             person_ids,

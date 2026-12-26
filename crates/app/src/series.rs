@@ -360,7 +360,7 @@ fn put(old: &SessionRow, new: SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> R
     kept(repos.schedule().change_session(&row)?)?;
     waitlist::after_change(&row, repos, ask)?;
     of_session(old, &row, repos, ask)?;
-    follow(&row, repos, ask)
+    follow(&old.slot, &row, repos, ask)
 }
 
 impl Command for ChangeSeries {

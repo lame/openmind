@@ -80,6 +80,7 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 | Import rows (raw outside records) | 60 days after cut-over | Company, shorter |
 | Visitors in a test | 30 days after the test ends, then only daily counts | Fixed |
 | Social comments | 400 days | Company |
+| The note of a class that needed a substitute | Until someone has it, or nobody is looked for any more | Fixed |
 | Backups | 30 daily, 12 monthly | Company |
 
 ## Forgetting a person

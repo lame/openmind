@@ -144,9 +144,12 @@ fn facts(
         return Ok(None);
     };
     let copy = copy_in(&service.copy, header.locale, &studio.locale);
+    let when = moment(row.starts_at, &studio.time_zone, header.locale);
+    let slot = &session.slot;
+    let minutes = slot.ends_at.duration_since(slot.starts_at).as_mins();
     Ok(Some(Facts {
         what: copy.map(|copy| copy.name.clone()).unwrap_or_default(),
-        when: moment(row.starts_at, &studio.time_zone, header.locale),
+        when: format!("{when}, {minutes} {}", header.say("minutes", "minutos")),
         studio: studio.name,
         instructor: name(row.instructor.as_ref(), header, repos)?,
         taker: name(row.taken_by.as_ref(), header, repos)?,

@@ -62,8 +62,13 @@ interface About {
   readonly onSaid: (text: string) => void;
 }
 
+const minutesLong = ({ starts_at, ends_at }: Schemas['When']): number =>
+  Math.round((Date.parse(ends_at) - Date.parse(starts_at)) / 60_000);
+
 function One(about: About) {
-  const texts = useMessages().substitutesPage;
+  const messages = useMessages();
+  const texts = messages.substitutesPage;
+  const { minutes } = messages.schedulePage;
   const language = useLanguage();
   const { nameOf } = useOffer();
   const { one } = about;
@@ -82,7 +87,9 @@ function One(about: About) {
       }
     >
       <strong>{what}</strong>
-      <Note>{when}</Note>
+      <Note>
+        {when} · {minutes(minutesLong(one.when))}
+      </Note>
       <Note>{stateOf(one, texts)}</Note>
       {one.note !== '' && <Note>{texts.note(one.note)}</Note>}
       {one.can_stop && <Others one={one} />}

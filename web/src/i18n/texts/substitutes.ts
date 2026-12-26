@@ -44,14 +44,15 @@ export const substitutes = both(
     nowWaits: 'Thank you! A manager has yet to agree. Then it is in your schedule.',
     nowNo: 'Thank you for the answer.',
     nowGiven: 'They give the class now, and the schedule shows it.',
-    nowOn: 'The others are asked again.',
+    nowOn: 'The search goes on without them.',
     nowStopped: 'Nobody is asked any more. The class stays with whoever had it.',
     find: 'Find a substitute',
     ask: 'Ask everyone who can',
     askWhy:
       'Everyone who can give this class and is free then is asked. Until someone says yes, the class stays as it is.',
     noteField: 'Note',
-    noteHint: 'Everyone who is asked can read it. Leave out anything about health.',
+    noteHint:
+      'Everyone who is asked can read it, and so can the desk and managers. Leave out anything about health.',
     asked: (count: number) =>
       count === 0
         ? 'Nobody who can give it is free then. The managers are told.'
@@ -96,14 +97,15 @@ export const substitutes = both(
     nowWaits: '¡Gracias! Falta que lo acepte alguien de gestión. Después aparecerá en tu horario.',
     nowNo: 'Gracias por responder.',
     nowGiven: 'Ahora da la clase esa persona, y ya aparece en el horario.',
-    nowOn: 'Preguntamos de nuevo a los demás.',
+    nowOn: 'Seguimos buscando sin esa persona.',
     nowStopped: 'Ya no preguntamos a nadie. La clase sigue con quien la tenía.',
     find: 'Buscar sustitución',
     ask: 'Preguntar a quienes puedan',
     askWhy:
       'Preguntamos a todas las personas que pueden dar esta clase y están libres. Hasta que alguien diga que sí, la clase sigue como está.',
     noteField: 'Nota',
-    noteHint: 'La leen todas las personas a quienes preguntamos. No escribas nada sobre salud.',
+    noteHint:
+      'La leen todas las personas a quienes preguntamos, la recepción y quienes gestionan. No escribas nada sobre salud.',
     asked: (count) =>
       count === 0
         ? 'Nadie que pueda darla está libre a esa hora. Avisamos a quienes gestionan.'

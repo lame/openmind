@@ -98,7 +98,7 @@ it('shows a manager who can and who cannot, and lets them decide', async () => {
   await press('Give it to Cy Fox: Slow Flow, Tuesday, January 5, 9:30 AM');
   await saidSoFar('They give the class now, and the schedule shows it.');
   await press('Look for someone else: Slow Flow, Tuesday, January 5, 9:30 AM');
-  await saidSoFar('The others are asked again.');
+  await saidSoFar('The search goes on without them.');
   await pressLast('Stop looking: Slow Flow, Tuesday, January 5, 9:30 AM');
   await saidSoFar('Nobody is asked any more. The class stays with whoever had it.');
   expect(sent.map(({ input }) => input)).toMatchObject([
