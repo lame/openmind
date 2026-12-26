@@ -4,6 +4,7 @@ import { momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Failed, Form, TextField } from '../../parts/form.tsx';
 import type { Me } from '../../parts/me.ts';
+import { GrantList } from '../../parts/grants.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
 import { Authenticator, Recovery } from './authenticator.tsx';
@@ -23,6 +24,7 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
             <Passkeys onCodes={setCodes} />
             <Authenticator me={me} onCodes={setCodes} />
             <Recovery me={me} codes={codes} onCodes={setCodes} />
+            <Programs me={me} />
             <Sessions />
             <SignOut onSignedOut={onSignedOut} />
           </>
@@ -92,6 +94,23 @@ function Password({ me }: { me: Me }) {
         />
       </Form>
       {saved > 0 && <p role="status">{messages.saved}</p>}
+    </Section>
+  );
+}
+
+/** The assistants and other programs that this person let in. */
+function Programs({ me }: { me: Me }) {
+  const texts = useMessages().programsPage;
+  return (
+    <Section title={texts.yours}>
+      <Shown reading={useRead('/api/v1/agents/grants')}>
+        {({ items, address }) => (
+          <>
+            <Note>{texts.connect(address)}</Note>
+            <GrantList grants={items.filter((one) => one.person_id === me.person_id)} />
+          </>
+        )}
+      </Shown>
     </Section>
   );
 }

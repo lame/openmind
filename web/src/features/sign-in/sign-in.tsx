@@ -1,3 +1,4 @@
+import { useLocation } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
@@ -138,10 +139,13 @@ function PasskeyButton({ onAnswer }: { onAnswer: (answer: Answer) => void }) {
 
 /** The name under which this tab keeps what finishes a sign-in at another service. */
 export const KEPT = 'outside-sign-in';
+/** And where the person goes on afterwards. */
+export const GO_ON = 'go-on';
 
 function Services(): ReactNode {
   const texts = useMessages().signInPage;
   const platform = usePlatform();
+  const { pathname, href } = useLocation();
   const { outcome } = useRead('/api/instance');
   const starting = useAct('/api/v1/auth/outside/start');
   const services = outcome?.type === 'ok' ? outcome.value.sign_in_with : [];
@@ -149,6 +153,7 @@ function Services(): ReactNode {
     const started = await starting.act({ provider });
     if (started.type === 'ok') {
       platform.kept.put(KEPT, started.value.browser_secret);
+      platform.kept.put(GO_ON, pathname === '/sign-in' ? '/' : href);
       platform.leave(started.value.address);
     }
   };

@@ -84,9 +84,10 @@ impl Classes {
     /// An assistant that Ana connected.
     fn assistant(&self) -> Assistant<'_> {
         self.office.studio.script(
-            "INSERT INTO api_clients VALUES ('app', 'Helper', 'registered', '[]', NULL, NULL, 0, NULL);
+            "INSERT INTO api_clients VALUES ('app', 'Helper', 'registered', '[]',
+               'per_00000000010000000000000000', 0, NULL);
              INSERT INTO api_grants VALUES ('grt_00000000010000000000000000', 'app',
-               'per_00000000010000000000000000', '[]', '{}', NULL, 0, NULL, 1, NULL);",
+               'per_00000000010000000000000000', '[]', 1, NULL, 0, NULL, 1, NULL);",
         );
         Assistant {
             classes: self,

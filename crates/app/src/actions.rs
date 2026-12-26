@@ -1,6 +1,9 @@
 //! The one list of everything Openmind can do. The routes, the API description, the web types and
 //! the agent tools all come from it.
 
+use openmind_contract::agents::{
+    AddProgram, AllowAgent, CreateApiKey, EndGrant, GetAccessAsked, RemoveProgram, StopAgents,
+};
 use openmind_contract::change_sets::{
     ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
 };
@@ -52,6 +55,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::action::{Ask, Command, Facts, Query, SessionChange, Stop};
+use crate::agents::{ListGrants, ListPrograms};
 use crate::company::{GetCompany, GetInstance};
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
@@ -86,6 +90,19 @@ pub fn visit(visitor: &mut impl Visit) {
     visit_marketing(visitor);
     schedule(visitor);
     change_sets(visitor);
+    agents(visitor);
+}
+
+fn agents(visitor: &mut impl Visit) {
+    visitor.query::<GetAccessAsked>();
+    visitor.command::<AllowAgent>();
+    visitor.query::<ListGrants>();
+    visitor.command::<EndGrant>();
+    visitor.command::<StopAgents>();
+    visitor.command::<CreateApiKey>();
+    visitor.query::<ListPrograms>();
+    visitor.command::<AddProgram>();
+    visitor.command::<RemoveProgram>();
 }
 
 fn change_sets(visitor: &mut impl Visit) {

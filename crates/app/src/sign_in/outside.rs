@@ -24,11 +24,10 @@ use openmind_ports::service::FaultKind;
 
 use super::providers::{client_secret, return_address, row_of};
 use super::{add_person, begin_challenge, first_step_done, open_challenge, started_by};
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, SessionChange, Stop};
-use crate::actions::Failed;
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Said, SessionChange, Stop};
 use crate::actions::Input;
 use crate::form::LONGEST_NAME;
-use crate::run::{failed, read};
+use crate::run::read;
 
 /// Worked out from the challenge, so none of them is stored.
 fn mark(purpose: Purpose, id: &Id<Challenge>, ask: &Ask<'_>) -> Secret {
@@ -95,22 +94,8 @@ fn way_there(row: &ProviderRow, id: &Id<Challenge>, ask: &Ask<'_>) -> Option<Url
     Some(address)
 }
 
-/// Asks the other service what an action needs to know from it, if this is such an action. The
-/// answer goes into [`Ask::outside`].
-pub async fn before(
-    services: &dyn OutsideSignIn,
-    store: &dyn Store,
-    ask: &Ask<'_>,
-    (path, input): (&str, &str),
-) -> Result<Option<Identity>, Failed> {
-    if path != FinishOutsideSignIn::FACTS.path {
-        return Ok(None);
-    }
-    let identity = identify(services, store, ask, input).await;
-    identity.map(Some).map_err(|stop| failed(stop, ask))
-}
-
-async fn identify(
+/// Asks the other service who comes back from it.
+pub(crate) async fn identify(
     services: &dyn OutsideSignIn,
     store: &dyn Store,
     ask: &Ask<'_>,
@@ -197,10 +182,10 @@ impl Command for FinishOutsideSignIn {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SignInAnswer, Stop> {
         let provider = opened(self, repos, ask)?;
-        let identity = ask
-            .outside
-            .filter(|identity| identity.provider == provider)
-            .ok_or(ProblemCode::ServiceUnavailable)?;
+        let identity = match ask.outside {
+            Some(Said::Identity(identity)) if identity.provider == provider => identity,
+            Some(_) | None => return Err(ProblemCode::ServiceUnavailable.into()),
+        };
         let person = person_of(identity, repos, ask)?;
         repos.sign_in().use_up(&self.challenge_id, ask.now)?;
         first_step_done(repos, ask, person, (self.client, Proof::Outside))

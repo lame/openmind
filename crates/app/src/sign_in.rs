@@ -20,6 +20,7 @@ use openmind_ports::repos::sign_in::{
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
 use crate::action::{Ask, SessionChange, Stop};
+use crate::agents;
 
 pub mod authenticator;
 mod email;
@@ -31,7 +32,7 @@ mod recovery;
 pub mod second_step;
 mod set_up;
 
-pub use outside::before;
+pub(crate) use outside::identify;
 pub use passkey::ListPasskeys;
 pub use providers::{ListSignInProviders, offered};
 pub use set_up::EXAMPLE_SET_UP_CODE;
@@ -216,12 +217,21 @@ impl Caller {
     };
 }
 
-/// The person whose session a token is, with the roles they have now. A visitor if it is no
-/// longer good for anything.
-pub fn caller(store: &dyn Store, token: Option<&str>, now: Timestamp) -> Result<Caller, DbFault> {
-    let Some(token) = token else {
-        return Ok(Caller::VISITOR);
-    };
+/// Whose token it is, with the roles they have now. A visitor if it is no longer good for
+/// anything.
+pub fn caller(
+    store: &dyn Store,
+    token: Option<&str>,
+    (now, origin): (Timestamp, &str),
+) -> Result<Caller, DbFault> {
+    match token {
+        None => Ok(Caller::VISITOR),
+        Some(token) if agents::is_ours(token) => agents::caller(store, token, (now, origin)),
+        Some(token) => person_of(store, token, now),
+    }
+}
+
+fn person_of(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, DbFault> {
     let hash = token_hash(token);
     let mut found = None;
     store.look(&mut |repos| {

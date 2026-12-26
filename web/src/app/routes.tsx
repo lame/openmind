@@ -7,16 +7,19 @@ import {
   Outlet,
   type RouterHistory,
   useNavigate,
+  useRouter,
 } from '@tanstack/react-router';
 import { isDay } from '../domain/days.ts';
 import { AccountPage } from '../features/account/account-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
+import type { Asked } from '../features/consent/consent-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
 import { SetUpPage } from '../features/set-up/set-up-page.tsx';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
-import { SignIn } from '../features/sign-in/sign-in.tsx';
+import { GO_ON, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
 import type { Place } from '../parts/week-of-studio.tsx';
+import { usePlatform } from '../platform/platform.ts';
 import { Page } from '../ui/page.tsx';
 import { Shell } from './shell.tsx';
 
@@ -132,6 +135,36 @@ const proposal = createRoute({
   },
 });
 
+const Consent = lazyRouteComponent(
+  () => import('../features/consent/consent-page.tsx'),
+  'ConsentPage',
+);
+/** What a program may leave out, by its names in OAuth. */
+const ASKED = [
+  'response_type',
+  'scope',
+  'state',
+  'code_challenge',
+  'code_challenge_method',
+  'resource',
+] as const;
+/** Where a program sends a person to ask them. */
+const consent = createRoute({
+  getParentRoute: () => root,
+  path: '/oauth/authorize',
+  validateSearch: (search): Asked => {
+    const said = ASKED.map((name) => [name, text(search[name])] as const);
+    return {
+      ...Object.fromEntries(said.filter(([, value]) => value !== '')),
+      client_id: text(search['client_id']),
+      redirect_uri: text(search['redirect_uri']),
+    };
+  },
+  component: function ConsentRoute() {
+    return <Consent asked={consent.useSearch()} signIn={<SignIn onDone={() => undefined} />} />;
+  },
+});
+
 const Settings = lazyRouteComponent(
   () => import('../features/settings/settings-page.tsx'),
   'SettingsPage',
@@ -194,6 +227,14 @@ const settingsParts = [
       'ClientSettings',
     ),
   }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/programs',
+    component: lazyRouteComponent(
+      () => import('../features/settings/program-settings.tsx'),
+      'ProgramSettings',
+    ),
+  }),
 ] as const;
 
 const setUp = createRoute({
@@ -225,10 +266,14 @@ const signInReturn = createRoute({
   validateSearch: (search) => ({ state: text(search['state']), code: text(search['code']) }),
   component: function ReturnRoute() {
     const navigate = useNavigate();
+    const { history } = useRouter();
+    const { kept } = usePlatform();
     return (
       <ReturnPage
         {...signInReturn.useSearch()}
-        onDone={() => void navigate({ to: '/', replace: true })}
+        onDone={() => {
+          history.replace(kept.take(GO_ON) ?? '/');
+        }}
         onStartOver={() => void navigate({ to: '/sign-in', replace: true })}
       />
     );
@@ -251,6 +296,7 @@ const routeTree = root.addChildren([
   client,
   proposals,
   proposal,
+  consent,
   settings.addChildren(settingsParts),
   setUp,
   signIn,

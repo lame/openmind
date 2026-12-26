@@ -20,6 +20,7 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod agents;
 mod change_sets;
 mod experiments;
 mod levels;
@@ -410,6 +411,10 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_change_set", ProblemCode::NotFound),
     ("apply_changes", ProblemCode::NotFound),
     ("refuse_changes", ProblemCode::NotFound),
+    ("get_access_asked", ProblemCode::UnknownProgram),
+    ("allow_agent", ProblemCode::UnknownProgram),
+    ("end_grant", ProblemCode::NotFound),
+    ("remove_program", ProblemCode::NotFound),
 ];
 
 struct Examples(Vec<String>);
@@ -450,7 +455,7 @@ fn every_action_has_its_own_name_and_path_and_its_example_runs() {
     }
 }
 
-mod agents {
+mod mcp {
     use serde_json::{Value, json};
 
     use super::*;

@@ -1,5 +1,8 @@
 //! Who may do what. The one rule that every command and query passes.
 
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
 use crate::id::{ApiGrant, Id, Person, Studio};
 pub use crate::role::{HeldRole, Permission, Role, RoleAt};
 
@@ -27,7 +30,8 @@ pub enum Strength {
 }
 
 /// What a person can grant to an agent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum ApiScope {
     ReadPublic,
     ReadStudio,
@@ -45,6 +49,13 @@ pub enum ApiScope {
     MoveMoney,
     MySchedule,
     BookForMe,
+}
+
+impl ApiScope {
+    /// Of use only to someone who works here.
+    pub fn is_for_staff(self) -> bool {
+        !matches!(self, Self::ReadPublic | Self::MySchedule | Self::BookForMe)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

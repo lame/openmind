@@ -1543,11 +1543,10 @@ CREATE TABLE api_clients (
   api_client_id TEXT PRIMARY KEY,           -- for a published client: the address of its metadata
   name TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('metadata_document','registered','key')),
-  redirects_json TEXT NOT NULL,
-  key_hash TEXT UNIQUE,
-  created_by TEXT REFERENCES people,
+  redirects_json TEXT NOT NULL,             -- list of addresses it may send a person back to
+  created_by TEXT NOT NULL REFERENCES people,
   created_at INTEGER NOT NULL,
-  blocked_at INTEGER
+  archived_at INTEGER
 ) STRICT;
 
 -- What one person let one program do. Never more than the person may do themselves.
@@ -1556,8 +1555,8 @@ CREATE TABLE api_grants (
   api_client_id TEXT NOT NULL REFERENCES api_clients,
   person_id TEXT NOT NULL REFERENCES people,
   scopes_json TEXT NOT NULL,                -- list of ApiScope
-  limits_json TEXT NOT NULL,                -- GrantLimits: people reached and money moved in a day
-  refresh_hash TEXT UNIQUE,
+  refresh_number INTEGER NOT NULL,          -- which refresh token is the current one; 0: not connected yet
+  refreshed_at INTEGER,
   granted_at INTEGER NOT NULL,
   last_used_at INTEGER,
   expires_at INTEGER NOT NULL,

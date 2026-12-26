@@ -42,6 +42,7 @@ kinds! {
     Person = "per",
     Session = "ses",
     EffectRow = "eff",
+    ApiClient = "apc",
     ApiGrant = "grt",
     AuthSession = "aus",
     Challenge = "cha",

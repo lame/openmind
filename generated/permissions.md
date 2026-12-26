@@ -139,3 +139,12 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_change_set` | Reads | `SignedIn` | Draft | OwnPages |
 | `apply_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `refuse_changes` | Draft | `SignedIn` | Draft | OwnPages |
+| `get_access_asked` | Reads | `SignedIn` | only a person | OwnPages |
+| `allow_agent` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
+| `list_grants` | Reads | `SignedIn` | only a person | OwnPages |
+| `end_grant` | Access | `SignedIn` | only a person | OwnPages |
+| `stop_agents` | Access | `SignedIn` | only a person | OwnPages |
+| `create_api_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `list_programs` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `add_program` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `remove_program` | Access | `Can(CompanyEdit, Company)` | only a person | OwnPages |

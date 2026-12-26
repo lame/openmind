@@ -86,6 +86,7 @@ export function open(
     '/api/v1/auth/passkeys': { items: [] },
     '/api/v1/change-sets': { items: [] },
     '/api/v1/auth/sessions': { items: [] },
+    '/api/v1/agents/grants': { items: [], scopes: [], address: 'https://studio.example/mcp' },
     ...answers,
   };
   const sent: Sent[] = [];

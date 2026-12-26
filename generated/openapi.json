@@ -1,6 +1,83 @@
 {
   "components": {
     "schemas": {
+      "AccessAsked": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccessInfo"
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "ask",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "For the person to decide."
+          },
+          {
+            "description": "The program asked in a wrong way. Send the person back, so that it can tell them.",
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "type": {
+                "const": "back",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "address"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "AccessInfo": {
+        "properties": {
+          "program": {
+            "description": "The name the program gives itself. Nobody checked it.",
+            "type": "string"
+          },
+          "refuse_address": {
+            "description": "Where to send the person if they say no.",
+            "type": "string"
+          },
+          "returns_to": {
+            "$ref": "#/components/schemas/ReturnPlace"
+          },
+          "scopes": {
+            "description": "What it asks for, and what is of use for this person.",
+            "items": {
+              "$ref": "#/components/schemas/ApiScope"
+            },
+            "type": "array"
+          },
+          "site": {
+            "description": "The site that describes it. `None` for one that the company wrote down.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "program",
+          "returns_to",
+          "scopes",
+          "refuse_address"
+        ],
+        "type": "object"
+      },
       "AddContact": {
         "additionalProperties": false,
         "properties": {
@@ -15,6 +92,30 @@
         "required": [
           "person_id",
           "address"
+        ],
+        "type": "object"
+      },
+      "AddProgram": {
+        "additionalProperties": false,
+        "description": "For a program that does not describe itself at an address of its own.",
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "redirect_uris": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "redirect_uris"
         ],
         "type": "object"
       },
@@ -53,6 +154,85 @@
           "country"
         ],
         "type": "object"
+      },
+      "AgentAllowed": {
+        "properties": {
+          "address": {
+            "description": "Where to send the person now. It holds a code that works once.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
+      "AllowAgent": {
+        "additionalProperties": false,
+        "description": "The person says yes.",
+        "properties": {
+          "asked": {
+            "$ref": "#/components/schemas/GetAccessAsked"
+          },
+          "days": {
+            "format": "uint16",
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scopes": {
+            "description": "Some of those that were asked for.",
+            "items": {
+              "$ref": "#/components/schemas/ApiScope"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "asked",
+          "scopes",
+          "days"
+        ],
+        "type": "object"
+      },
+      "ApiKeyMade": {
+        "properties": {
+          "api_grant_id": {
+            "pattern": "^grt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "key": {
+            "description": "Shown only now. Sent as `Authorization: Bearer ...`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_grant_id",
+          "key"
+        ],
+        "type": "object"
+      },
+      "ApiScope": {
+        "description": "What a person can grant to an agent.",
+        "enum": [
+          "read_public",
+          "read_studio",
+          "read_people",
+          "read_sensitive",
+          "read_money",
+          "draft",
+          "edit_site",
+          "edit_offer",
+          "edit_schedule",
+          "edit_people",
+          "book_for_people",
+          "publish",
+          "send_messages",
+          "move_money",
+          "my_schedule",
+          "book_for_me"
+        ],
+        "type": "string"
       },
       "ApiVersions": {
         "description": "The versions of the API this instance answers, both included.",
@@ -1565,6 +1745,34 @@
           }
         ]
       },
+      "CreateApiKey": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "format": "uint16",
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/ApiScope"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "scopes",
+          "days"
+        ],
+        "type": "object"
+      },
       "CreateChannel": {
         "additionalProperties": false,
         "properties": {
@@ -2145,6 +2353,19 @@
         ],
         "type": "object"
       },
+      "EndGrant": {
+        "additionalProperties": false,
+        "properties": {
+          "api_grant_id": {
+            "pattern": "^grt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_grant_id"
+        ],
+        "type": "object"
+      },
       "EndSeries": {
         "additionalProperties": false,
         "description": "Takes what comes after a day out of the schedule.",
@@ -2557,6 +2778,59 @@
         ],
         "type": "object"
       },
+      "GetAccessAsked": {
+        "additionalProperties": false,
+        "description": "What a program sent the person here with, as it stands in the address (OAuth 2.1).",
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "code_challenge": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code_challenge_method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "redirect_uri": {
+            "type": "string"
+          },
+          "resource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "response_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "client_id",
+          "redirect_uri"
+        ],
+        "type": "object"
+      },
       "GiveClientLevel": {
         "additionalProperties": false,
         "description": "Gives a client a level by hand. It takes the place of the same level given before.",
@@ -2624,6 +2898,85 @@
         "required": [
           "role_grant_id",
           "held"
+        ],
+        "type": "object"
+      },
+      "GrantInfo": {
+        "properties": {
+          "api_grant_id": {
+            "pattern": "^grt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "granted_at": {
+            "type": "string"
+          },
+          "is_key": {
+            "description": "It has a key, and no person takes part when it signs in.",
+            "type": "boolean"
+          },
+          "last_used_at": {
+            "description": "To the hour.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_name": {
+            "type": "string"
+          },
+          "program": {
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/ApiScope"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "api_grant_id",
+          "program",
+          "is_key",
+          "person_id",
+          "person_name",
+          "scopes",
+          "granted_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "Grants": {
+        "properties": {
+          "address": {
+            "description": "What an assistant is given to connect: our MCP server.",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GrantInfo"
+            },
+            "type": "array"
+          },
+          "scopes": {
+            "description": "What an API key can be allowed.",
+            "items": {
+              "$ref": "#/components/schemas/ApiScope"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "address",
+          "scopes"
         ],
         "type": "object"
       },
@@ -4963,6 +5316,11 @@
             "type": "string"
           },
           {
+            "const": "unknown_program",
+            "description": "A program does not say who it is, or would send the person to an address it did not name.",
+            "type": "string"
+          },
+          {
             "const": "last_owner",
             "description": "The company would have no owner left.",
             "type": "string"
@@ -5023,6 +5381,43 @@
             "type": "string"
           }
         ]
+      },
+      "ProgramInfo": {
+        "properties": {
+          "client_id": {
+            "description": "What the program sends as `client_id`.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "redirect_uris": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_id",
+          "name",
+          "redirect_uris"
+        ],
+        "type": "object"
+      },
+      "Programs": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "Proof": {
         "description": "How a person proved who they are.",
@@ -5261,6 +5656,18 @@
         ],
         "type": "object"
       },
+      "RemoveProgram": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id"
+        ],
+        "type": "object"
+      },
       "RemoveSignInProvider": {
         "additionalProperties": false,
         "properties": {
@@ -5341,6 +5748,54 @@
           "person_id"
         ],
         "type": "object"
+      },
+      "ReturnPlace": {
+        "oneOf": [
+          {
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "type": {
+                "const": "site",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "host"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "this_computer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "scheme": {
+                "type": "string"
+              },
+              "type": {
+                "const": "app",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "scheme"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Role": {
         "enum": [
@@ -6402,6 +6857,20 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "StopAgents": {
+        "additionalProperties": false,
+        "description": "Ends all grants at once.",
+        "properties": {
+          "everyone": {
+            "description": "Those of everyone, not only one's own.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "everyone"
+        ],
+        "type": "object"
+      },
       "StudioCreated": {
         "properties": {
           "studio_id": {
@@ -6950,6 +7419,528 @@
           }
         },
         "summary": "About this instance"
+      }
+    },
+    "/api/v1/agents/allow": {
+      "post": {
+        "description": "Gives a program some of what it asked for, until a day. It never gets more than the person may do themselves.",
+        "operationId": "allow_agent",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "asked": {
+                  "client_id": "apc_00000000010000000000000000",
+                  "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                  "code_challenge_method": "S256",
+                  "redirect_uri": "http://127.0.0.1:4711/back",
+                  "resource": null,
+                  "response_type": "code",
+                  "scope": "read_studio draft",
+                  "state": "abc"
+                },
+                "days": 90,
+                "scopes": [
+                  "read_studio",
+                  "draft"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AllowAgent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAllowed"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Let a program act for me"
+      }
+    },
+    "/api/v1/agents/asked": {
+      "get": {
+        "description": "Reads the address that a program sent the person here with, for the page that asks them.",
+        "operationId": "get_access_asked",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code_challenge",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "code_challenge_method",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "redirect_uri",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "response_type",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessAsked"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a program asks for"
+      }
+    },
+    "/api/v1/agents/grants": {
+      "get": {
+        "description": "Which programs act for the caller or, for who runs the company, for anyone.",
+        "operationId": "list_grants",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Grants"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Programs that may act for someone"
+      }
+    },
+    "/api/v1/agents/grants/end": {
+      "post": {
+        "description": "The program can do nothing more from now on.",
+        "operationId": "end_grant",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "api_grant_id": "grt_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndGrant"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stop a program"
+      }
+    },
+    "/api/v1/agents/grants/stop-all": {
+      "post": {
+        "description": "Ends every grant and every API key: one's own, or those of everyone.",
+        "operationId": "stop_agents",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "everyone": false
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StopAgents"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stop all programs"
+      }
+    },
+    "/api/v1/agents/keys/create": {
+      "post": {
+        "description": "For a server that acts without anyone at a browser. It acts for the person who made it, and is shown once.",
+        "operationId": "create_api_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "days": 365,
+                "name": "Our own website",
+                "scopes": [
+                  "read_public"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateApiKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make an API key"
+      }
+    },
+    "/api/v1/agents/programs": {
+      "get": {
+        "description": "Those that do not describe themselves at an address of their own.",
+        "operationId": "list_programs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Programs"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Programs written down here"
+      }
+    },
+    "/api/v1/agents/programs/add": {
+      "post": {
+        "description": "Lets a program that does not describe itself ask people for access. Each person still decides.",
+        "operationId": "add_program",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Our assistant",
+                "redirect_uris": [
+                  "https://assistant.example/back"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddProgram"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Write a program down"
+      }
+    },
+    "/api/v1/agents/programs/remove": {
+      "post": {
+        "description": "It can ask nobody any more, and all that people let it do ends.",
+        "operationId": "remove_program",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "client_id": "apc_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveProgram"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a program"
       }
     },
     "/api/v1/auth/authenticator/confirm": {

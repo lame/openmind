@@ -29,6 +29,8 @@ export const problems = both<Texts>(
     shown_once: 'This was done, and its answer was shown only once.',
     use_email_code: 'Please sign in with a code by email this time.',
     already_there: 'It is there already. Remove it first.',
+    unknown_program:
+      'This program does not say who it is, or wants to send you somewhere it did not name.',
     last_owner: 'Someone has to stay the owner.',
     wrong_moment: 'That does not fit any more, because it has moved on since.',
     post_not_ready: 'The network would not take this post yet.',
@@ -64,6 +66,7 @@ export const problems = both<Texts>(
     shown_once: 'Ya se hizo, y la respuesta se mostró una sola vez.',
     use_email_code: 'Esta vez entra con un código por correo.',
     already_there: 'Ya está ahí. Primero quítalo.',
+    unknown_program: 'Este programa no dice quién es, o quiere enviarte a un lugar que no nombró.',
     last_owner: 'Alguien tiene que seguir siendo la persona dueña.',
     wrong_moment: 'Eso ya no corresponde, porque algo cambió desde entonces.',
     post_not_ready: 'La red todavía no aceptaría esta publicación.',

@@ -9,6 +9,8 @@ use jiff::SignedDuration;
 pub enum Service {
     /// One that people sign in with, such as Google.
     SignInProvider,
+    /// A program that describes itself at its own address.
+    Program,
     Stripe,
     GoogleCalendar,
     GoogleBusiness,

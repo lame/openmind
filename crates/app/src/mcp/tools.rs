@@ -17,7 +17,7 @@ const ACTIONS: &str = include_str!("../../../../generated/mcp-tools.json");
 /// The commands that are tools of their own.
 const DIRECT: [&str; 3] = ["propose_changes", "apply_changes", "refuse_changes"];
 /// Our API wants at least sixteen characters, which is much to ask of an agent.
-const KEY_START: &str = "from-an-agent-";
+const KEY_START: &str = "sent-by-an-agent-";
 const KEY: &str = "idempotency_key";
 
 type Answered = Result<Value, Problem>;

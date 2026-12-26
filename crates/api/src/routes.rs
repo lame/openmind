@@ -3,14 +3,15 @@
 use crate::caller::cookie;
 use openmind_app::action::Ask;
 use openmind_app::actions::{Failed, Input, Kind, Outcome, Sent, find};
+use openmind_app::agents::oauth;
+use openmind_app::before::{Services, before};
 use openmind_app::marketing::{links, media};
 use openmind_app::mcp;
-use openmind_app::sign_in::before;
 use openmind_contract::problem::{Problem, ProblemCode};
+use openmind_core::access::Actor;
 use openmind_platform::ambient::IDS;
 use openmind_ports::ambient::IdSource;
 use openmind_ports::files::Files;
-use openmind_ports::outside_sign_in::OutsideSignIn;
 use openmind_ports::repos::Store;
 use worker::{FormEntry, Headers, Method, Request, Response, Result};
 
@@ -69,7 +70,7 @@ fn bytes_of(media_type: &str, bytes: Vec<u8>) -> Result<Response> {
 /// Runs the action a request names.
 pub async fn act(
     store: &dyn Store,
-    services: &dyn OutsideSignIn,
+    services: Services<'_>,
     ask: &Ask<'_>,
     mut request: Request,
 ) -> Result<Response> {
@@ -108,6 +109,55 @@ pub async fn act(
     respond((action.run)(store, &ask, sent))
 }
 
+/// The addresses at which a program learns how to sign in. `None` if it is another one.
+pub fn about_us(path: &str, origin: &str) -> Option<Result<Response>> {
+    let about = match path {
+        "/.well-known/oauth-protected-resource" | "/.well-known/oauth-protected-resource/mcp" => {
+            oauth::about_resource(origin)
+        }
+        "/.well-known/oauth-authorization-server" => oauth::about_server(origin),
+        _ => return None,
+    };
+    Some(json(200, about.to_string()))
+}
+
+/// The two addresses of OAuth that a program calls by itself.
+pub async fn oauth(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
+    if request.method() != Method::Post {
+        return problem(ProblemCode::NotFound);
+    }
+    let form = request.text().await?;
+    if form.len() > LONGEST_BODY {
+        return problem(ProblemCode::TooLarge);
+    }
+    let reply = match request.path().as_str() {
+        "/oauth/token" => oauth::give_token(store, ask, &form),
+        "/oauth/revoke" => oauth::take_back(store, ask, &form),
+        _ => return problem(ProblemCode::NotFound),
+    };
+    match reply {
+        Ok(reply) => json(reply.status, reply.body.to_string()),
+        Err(fault) => {
+            worker::console_error!("oauth: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
+}
+
+/// Tells a program without a good token where to get one (RFC 9728, 5.1).
+pub fn sign_in_first(origin: &str, brought_one: bool) -> Result<Response> {
+    let response = problem(ProblemCode::NeedsSignIn)?;
+    let about = format!("{origin}/.well-known/oauth-protected-resource/mcp");
+    let error = if brought_one {
+        "error=\"invalid_token\", "
+    } else {
+        ""
+    };
+    let challenge = format!("Bearer {error}resource_metadata=\"{about}\"");
+    response.headers().set("WWW-Authenticate", &challenge)?;
+    Ok(response)
+}
+
 /// Answers an agent. A page of another site may not speak to it with the reader's browser.
 pub async fn agent(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
     if request.method() != Method::Post {
@@ -117,6 +167,10 @@ pub async fn agent(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Re
     let own = request.url()?.origin().ascii_serialization();
     if headers.get("Origin")?.is_some_and(|origin| origin != own) {
         return problem(ProblemCode::NotAllowed);
+    }
+    // The sign-in of a person is for our own pages, never for a program.
+    if !matches!(ask.actor, Actor::Agent { .. }) {
+        return sign_in_first(&own, true);
     }
     let body = request.text().await?;
     if body.len() > LONGEST_BODY {

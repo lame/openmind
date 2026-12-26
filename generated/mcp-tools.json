@@ -12403,6 +12403,11 @@
                         "type": "string"
                       },
                       {
+                        "const": "unknown_program",
+                        "description": "A program does not say who it is, or would send the person to an address it did not name.",
+                        "type": "string"
+                      },
+                      {
                         "const": "last_owner",
                         "description": "The company would have no owner left.",
                         "type": "string"
@@ -12845,6 +12850,11 @@
                       {
                         "const": "already_there",
                         "description": "It has to be removed first.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unknown_program",
+                        "description": "A program does not say who it is, or would send the person to an address it did not name.",
                         "type": "string"
                       },
                       {

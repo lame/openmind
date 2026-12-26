@@ -39,16 +39,23 @@ Tools carry the protocol's hints (read only, destructive, repeatable), taken fro
 
 ## What an agent may do
 
-**Signing in.** Each instance is its own OAuth server: authorization code with PKCE, tokens bound to this instance's address, one hour, with refresh. A client introduces itself by a metadata document at its own address, or is registered by an admin. The person sees a consent page: which program, which studio, what it may do, until when. API keys exist for servers, made by an owner, with the same scopes and an end date.
+**Signing in.** Each instance is its own OAuth 2.1 server: authorization code with PKCE, tokens bound to this instance's address, one hour, with refresh. `/mcp` answers 401 to anyone without such a token, and says where to get one. The sign-in of a person does not work there.
 
-**Power = what the person may do ∩ what they granted ∩ the limits.** Checked in `Need`, in the one place where everything is checked. If the person loses a role, the agent loses it too.
+- **Who asks.** A program introduces itself by a metadata document at its own address, which must be a page of a public site. We read it only for someone who has signed in, in one short try. A program without one is written down by an admin and gets a client id. There is no registration by strangers.
+- **The consent page** is `/oauth/authorize` in our own app. It shows the program's name and site, where the person goes afterwards, each thing it may do, and for how long. The person can take things away. A person is never sent to an address the program did not name, and never without pressing a button. Clients are offered only what is of use to a client.
+- **Tokens.** An access token is stored as a hash. A refresh token is a number that we signed, so only the number is stored. The one before still works for a minute, in case an answer was lost. An older one, or a code that comes twice, ends the whole grant.
+- **API keys** exist for servers. An owner or admin makes one, with the same scopes and an end date. It acts for that person, and is shown once.
+- **Stopping.** Each person sees their programs in their account and stops one or all. Whoever runs the company does so for everyone.
+
+**Power = what the person may do ∩ what they granted ∩ the limits.** Checked in the one place where everything is checked. Calls are counted at the edge: 300 a minute for each token. If the person loses a role, the agent loses it too.
 
 ```rust
 pub enum ApiScope { ReadPublic, ReadStudio, ReadPeople, ReadSensitive, ReadMoney,
                     Draft, EditSite, EditOffer, EditSchedule, EditPeople, BookForPeople,
                     Publish, SendMessages, MoveMoney,
                     MySchedule, BookForMe }   // for a client's own assistant
-pub struct GrantLimits { pub people_reached_a_day: u32, pub money_moved_a_day: Cents, pub calls_a_minute: u16 }
+// Comes with the first command that an owner may let an agent run without asking.
+pub struct GrantLimits { pub people_reached_a_day: u32, pub money_moved_a_day: Cents }
 ```
 
 **By risk:**
