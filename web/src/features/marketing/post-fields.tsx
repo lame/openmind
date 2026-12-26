@@ -8,6 +8,7 @@ import { PickThumb, Thumbs } from '../../ui/media.tsx';
 import { Alert, Note } from '../../ui/page.tsx';
 import { Counts } from './counts.tsx';
 import { type Channel, useMedia } from './facts.ts';
+import { FindMedia } from './find-media.tsx';
 import { PlanField } from './plan-field.tsx';
 import { LookOfForm } from './post-look.tsx';
 import type { Body, Kind } from './said.ts';
@@ -74,26 +75,33 @@ function MediaPicker({
   const texts = useMessages().marketingPage;
   const media = useMedia();
   const wrong = useWrongIn('body.media');
+  // One that is picked and then not stays too, or the button would vanish under the finger.
+  const [touched, setTouched] = useState(picked);
   return (
     <div role="group" aria-label={texts.pictures}>
       <Note>{media?.length === 0 ? texts.noPictures : texts.pictures}</Note>
       {wrong !== undefined && <Alert>{wrong}</Alert>}
-      <Thumbs>
-        {media?.map((medium) => {
-          const id = medium.media_id;
-          const place = picked.indexOf(id) + 1;
-          return (
-            <PickThumb
-              key={id}
-              medium={medium}
-              place={place === 0 ? undefined : place}
-              onPress={() => {
-                onPick(place === 0 ? [...picked, id] : picked.filter((one) => one !== id));
-              }}
-            />
-          );
-        })}
-      </Thumbs>
+      <FindMedia media={media ?? []} isKept={({ media_id }) => touched.includes(media_id)}>
+        {(found) => (
+          <Thumbs>
+            {found.map((medium) => {
+              const id = medium.media_id;
+              const place = picked.indexOf(id) + 1;
+              return (
+                <PickThumb
+                  key={id}
+                  medium={medium}
+                  place={place === 0 ? undefined : place}
+                  onPress={() => {
+                    setTouched([...touched, id]);
+                    onPick(place === 0 ? [...picked, id] : picked.filter((one) => one !== id));
+                  }}
+                />
+              );
+            })}
+          </Thumbs>
+        )}
+      </FindMedia>
       {picked.map((id) => (
         <input key={id} type="hidden" name="body.media" value={id} />
       ))}

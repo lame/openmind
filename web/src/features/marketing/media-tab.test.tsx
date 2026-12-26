@@ -60,6 +60,61 @@ it('describes a picture, and removes one', async () => {
   });
 });
 
+const many = [
+  { ...mats, tags: ['props', 'morning'] },
+  { ...film, tags: ['class'] },
+  ...['3', '4', '5', '6', '7'].map((number) => ({
+    ...mats,
+    media_id: `med_${number}`,
+    title: `Door ${number}`,
+    alt_text: '',
+  })),
+];
+
+it('finds pictures by what is written about them', async () => {
+  open('/marketing/media', { ...hub([]), '/api/v1/marketing/media': { items: many } });
+  await type('Find a picture or video', 'MATS morning');
+  expect(await screen.findByText('1 fits.')).toBeTruthy();
+  expect(screen.queryByText('Door 3')).toBeNull();
+  await type('Find a picture or video', 'nothing like it');
+  expect(await screen.findByText('0 fit.')).toBeTruthy();
+  await type('Find a picture or video', '');
+  expect(await screen.findByText('Door 3')).toBeTruthy();
+});
+
+it('keeps what was picked for a post while others are looked for', async () => {
+  const sent = open('/marketing', { ...hub([]), '/api/v1/marketing/media': { items: many } });
+  await press('Write a post');
+  await press('Door 3');
+  await type('Find a picture or video', 'class');
+  expect(await screen.findByRole('button', { name: 'Stretching' })).toBeTruthy();
+  expect(screen.getByText('1 fits.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Door 3, 1' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Mats' })).toBeNull();
+  await press('Door 3, 1');
+  expect(screen.getByRole('button', { name: 'Door 3' })).toBeTruthy();
+  const goesOn = fireEvent.keyDown(screen.getByLabelText('Find a picture or video'), {
+    key: 'Enter',
+  });
+  expect(goesOn).toBe(false);
+  expect(sent).toEqual([]);
+});
+
+it('tags a picture', async () => {
+  const sent = open('/marketing/media', {
+    ...hub([]),
+    '/api/v1/marketing/media': { items: many },
+    [at('change')]: {},
+  });
+  await press('Describe it: Mats');
+  expect(await screen.findByText(/Used most so far: class, morning, props\./)).toBeTruthy();
+  await type('Tags', 'props, Evening light,');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ tags: ['props', 'Evening light'] });
+  });
+});
+
 it('says at once that a picture is too large', async () => {
   const sent = open('/marketing/media', hub([]));
   await press('Add a picture or video');
