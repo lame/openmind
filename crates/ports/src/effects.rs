@@ -3,8 +3,8 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{
-    Challenge, Connection, EffectRow, Experiment, Id, Merchant, Payment, Person, Refund,
-    SocialPost, StoredFile,
+    Challenge, Connection, EffectRow, Experiment, Id, Merchant, Payment, PaymentMethod, Person,
+    Refund, SocialPost, StoredFile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +46,13 @@ pub enum Effect {
         payment: Id<Payment>,
         asked: Option<u32>,
     },
+    /// Asks the provider which cards of a person it keeps.
+    ReadCards {
+        person: Id<Person>,
+        merchant: Id<Merchant>,
+    },
+    /// Asks the provider to forget a card.
+    RemoveCard(Id<PaymentMethod>),
     /// Asks the provider to pay money back, and then what became of it, in the same way.
     FollowRefund {
         refund: Id<Refund>,
@@ -61,6 +68,20 @@ pub enum Notice {
     SecondFactorRemoved,
     PasskeyAdded,
     PasskeyRemoved,
+    Card(CardNews),
+}
+
+/// What someone hears about the card their membership is charged to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CardNews {
+    /// It is tried again.
+    Declined,
+    DeclinedForGood,
+    /// The bank wants them to confirm it.
+    BankAsks,
+    /// Nobody paid in time, with or without a card.
+    StandsStill,
 }
 
 impl Effect {
@@ -76,6 +97,8 @@ impl Effect {
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",
+            Self::ReadCards { .. } => "ReadCards",
+            Self::RemoveCard(_) => "RemoveCard",
         }
     }
 }

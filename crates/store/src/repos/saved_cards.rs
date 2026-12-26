@@ -1,0 +1,124 @@
+//! The cards that people let a merchant keep.
+
+use openmind_core::id::{Id, Merchant, PaymentMethod, Person};
+use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
+use openmind_ports::payments::ProviderCustomer;
+use openmind_ports::repos::saved_cards::{Payer, SavedCardRepo, SavedCardRow};
+
+use super::SqlRepos;
+use crate::columns::{first, parsed};
+
+macro_rules! cards {
+    ($rest:literal) => {
+        concat!(
+            "SELECT payment_method_id, person_id, merchant_id, provider_ref, brand, last4, expires,
+               is_default, state = 'usable' AS is_usable
+             FROM payment_methods WHERE kind = 'card' AND ",
+            $rest
+        )
+    };
+}
+
+fn card(row: &dyn Row) -> Result<SavedCardRow, DbFault> {
+    Ok(SavedCardRow {
+        id: parsed(row, "payment_method_id")?,
+        payer: Payer {
+            person: parsed(row, "person_id")?,
+            merchant: parsed(row, "merchant_id")?,
+        },
+        known_as: parsed(row, "provider_ref")?,
+        brand: row.text("brand")?,
+        last4: row.text("last4")?,
+        expires: row.maybe_text("expires")?,
+        is_default: row.int("is_default")? != 0,
+        is_usable: row.int("is_usable")? != 0,
+    })
+}
+
+fn state(card: &SavedCardRow) -> SqlValue {
+    if card.is_usable { "usable" } else { "removed" }.into()
+}
+
+impl<S: Sql> SavedCardRepo for SqlRepos<'_, S> {
+    fn customer(&self, payer: &Payer) -> Result<Option<ProviderCustomer>, DbFault> {
+        let found = self.0.rows(
+            "SELECT provider_customer FROM payment_customers
+             WHERE person_id = ? AND merchant_id = ?",
+            &[payer.person.as_str().into(), payer.merchant.as_str().into()],
+            |row| parsed(row, "provider_customer"),
+        )?;
+        Ok(first(found))
+    }
+
+    fn keep_customer(&self, payer: &Payer, customer: &ProviderCustomer) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO payment_customers (person_id, merchant_id, provider_customer)
+             VALUES (?, ?, ?) ON CONFLICT (person_id, merchant_id) DO NOTHING",
+            &[
+                payer.person.as_str().into(),
+                payer.merchant.as_str().into(),
+                customer.as_str().into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn forget_all(&self, merchant: &Id<Merchant>) -> Result<(), DbFault> {
+        let whose = [merchant.as_str().into()];
+        self.0.run(
+            "DELETE FROM payment_customers WHERE merchant_id = ?",
+            &whose,
+        )?;
+        self.0.run(
+            "UPDATE payment_methods SET state = 'removed', is_default = 0 WHERE merchant_id = ?",
+            &whose,
+        )?;
+        Ok(())
+    }
+
+    fn add(&self, new: &SavedCardRow) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO payment_methods (payment_method_id, person_id, merchant_id, provider_ref,
+               kind, brand, last4, expires, is_default, state)
+             VALUES (?, ?, ?, ?, 'card', ?, ?, ?, ?, ?)",
+            &[
+                new.id.as_str().into(),
+                new.payer.person.as_str().into(),
+                new.payer.merchant.as_str().into(),
+                new.known_as.as_str().into(),
+                new.brand.as_str().into(),
+                new.last4.as_str().into(),
+                new.expires.as_deref().into(),
+                i64::from(new.is_default).into(),
+                state(new),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn change(&self, card: &SavedCardRow) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE payment_methods SET brand = ?, last4 = ?, expires = ?, is_default = ?, state = ?
+             WHERE payment_method_id = ?",
+            &[
+                card.brand.as_str().into(),
+                card.last4.as_str().into(),
+                card.expires.as_deref().into(),
+                i64::from(card.is_default).into(),
+                state(card),
+                card.id.as_str().into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn get(&self, id: &Id<PaymentMethod>) -> Result<Option<SavedCardRow>, DbFault> {
+        let sql = cards!("payment_method_id = ?");
+        Ok(first(self.0.rows(sql, &[id.as_str().into()], card)?))
+    }
+
+    fn of(&self, person: &Id<Person>) -> Result<Vec<SavedCardRow>, DbFault> {
+        let sql = cards!("person_id = ? ORDER BY rowid DESC");
+        self.0.rows(sql, &[person.as_str().into()], card)
+    }
+}

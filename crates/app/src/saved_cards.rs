@@ -1,0 +1,492 @@
+//! The cards that a client lets a studio keep. Stripe has their numbers, and we only know what they
+//! are called there.
+
+use std::rc::Rc;
+
+use jiff::{SignedDuration, Timestamp};
+use openmind_contract::me::Done;
+use openmind_contract::problem::ProblemCode;
+use openmind_contract::saved_cards::{
+    CheckMyCards, GetSaveCardForm, RemoveMyCard, SaveCardForm, SavedCard, SavedCards, UseMyCard,
+};
+use openmind_contract::sign_in::Token;
+use openmind_core::access::Need;
+use openmind_core::id::{Id, PaymentMethod, Studio};
+use openmind_core::sign_in::after;
+use openmind_ports::database::DbFault;
+use openmind_ports::effects::Effect;
+use openmind_ports::payments::{
+    MethodKind, MethodSeen, PaymentAccounts, Payments, ProviderCustomer,
+};
+use openmind_ports::repos::connections::AccountRow;
+use openmind_ports::repos::saved_cards::{Payer, SavedCardRow};
+use openmind_ports::repos::{Ending, Repos, Store};
+use openmind_ports::service::{FaultKind, ServiceFault, Written};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
+use crate::card_accounts::{account_of, open};
+use crate::checkout::follow::plan;
+use crate::effects::Outside;
+use crate::memberships::charge::with_new_card;
+
+/// When we look by ourselves which card was saved, if the page never told us.
+const LOOKS_AFTER: SignedDuration = SignedDuration::from_mins(15);
+
+/// Those they can pay with at a merchant, the newest first.
+fn usable(payer: &Payer, repos: &dyn Repos) -> Result<Vec<SavedCardRow>, DbFault> {
+    let mut cards = repos.saved_cards().of(&payer.person)?;
+    cards.retain(|card| card.is_usable && card.payer == *payer);
+    Ok(cards)
+}
+
+/// What memberships are charged to.
+pub fn in_use(payer: &Payer, repos: &dyn Repos) -> Result<Option<SavedCardRow>, DbFault> {
+    Ok(usable(payer, repos)?
+        .into_iter()
+        .find(|card| card.is_default))
+}
+
+pub fn shown(card: SavedCardRow) -> SavedCard {
+    SavedCard {
+        card_id: card.id,
+        merchant_id: card.payer.merchant,
+        brand: card.brand,
+        last4: card.last4,
+        expires: card.expires,
+        is_in_use: card.is_default,
+    }
+}
+
+/// The others are no longer in use. There can be only one, so they come first.
+fn put_in_use(chosen: &SavedCardRow, repos: &dyn Repos) -> Result<(), DbFault> {
+    for mut card in usable(&chosen.payer, repos)? {
+        if card.is_default && card.id != chosen.id {
+            card.is_default = false;
+            repos.saved_cards().change(&card)?;
+        }
+    }
+    repos.saved_cards().change(&SavedCardRow {
+        is_default: true,
+        ..chosen.clone()
+    })
+}
+
+fn stop_using(mut card: SavedCardRow, repos: &dyn Repos) -> Result<(), DbFault> {
+    card.is_usable = false;
+    card.is_default = false;
+    repos.saved_cards().change(&card)
+}
+
+/// The card that was saved last takes the place of one that is gone.
+fn fill_gap(payer: &Payer, repos: &dyn Repos) -> Result<(), DbFault> {
+    let cards = usable(payer, repos)?;
+    match cards.first() {
+        Some(newest) if !cards.iter().any(|card| card.is_default) => put_in_use(newest, repos),
+        Some(_) | None => Ok(()),
+    }
+}
+
+fn row_of(
+    payer: &Payer,
+    seen: &MethodSeen,
+    ask: &Ask<'_>,
+) -> Result<Option<SavedCardRow>, DbFault> {
+    let MethodKind::Card { year, month } = seen.kind else {
+        return Ok(None);
+    };
+    Ok(Some(SavedCardRow {
+        id: ask.new_id()?,
+        payer: payer.clone(),
+        known_as: seen.method.clone(),
+        brand: seen.brand.clone(),
+        last4: seen.last4.clone(),
+        expires: Some(format!("{year:04}-{month:02}")),
+        is_default: false,
+        is_usable: true,
+    }))
+}
+
+/// Keeps what Stripe says about the cards of someone. A card that is new to us is the one they want
+/// to pay with, so what failed before is charged to it now.
+fn learn(payer: &Payer, seen: &[MethodSeen], repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    // What was removed here stays removed, also when Stripe does not know yet.
+    let mut known = repos.saved_cards().of(&payer.person)?;
+    known.retain(|card| card.payer == *payer);
+    for card in known.iter().filter(|card| card.is_usable) {
+        if !seen.iter().any(|one| one.method == card.known_as) {
+            stop_using(card.clone(), repos)?;
+        }
+    }
+    let mut newest = None;
+    for one in seen.iter().rev() {
+        if known.iter().any(|card| card.known_as == one.method) {
+            continue;
+        }
+        if let Some(card) = row_of(payer, one, ask)? {
+            repos.saved_cards().add(&card)?;
+            newest = Some(card);
+        }
+    }
+    let Some(newest) = newest else {
+        return Ok(fill_gap(payer, repos)?);
+    };
+    put_in_use(&newest, repos)?;
+    with_new_card(payer, repos, ask)
+}
+
+/// Plans to ask Stripe which cards someone has.
+pub fn plan_to_read(
+    payer: &Payer,
+    at: Timestamp,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let effect = Effect::ReadCards {
+        person: payer.person.clone(),
+        merchant: payer.merchant.clone(),
+    };
+    let once: Id<openmind_core::id::EffectRow> = ask.new_id()?;
+    let lane = format!("cards:{}:{}", payer.merchant, payer.person);
+    plan(effect, (format!("cards:{once}"), lane), at, (repos, ask))
+}
+
+/// How the account knows someone. Whoever is new to it is made known first.
+pub async fn customer(
+    account: &dyn Payments,
+    store: &dyn Store,
+    payer: &Payer,
+) -> Result<Written<ProviderCustomer>, DbFault> {
+    let stored = || {
+        let mut stored = None;
+        store.look(&mut |repos| {
+            stored = repos.saved_cards().customer(payer)?;
+            Ok(())
+        })?;
+        Ok(stored)
+    };
+    if let Some(known) = stored()? {
+        return Ok(Written::Done(known));
+    }
+    let made = match account.customer(&payer.person).await {
+        Written::Done(made) => made,
+        other @ (Written::Maybe(_) | Written::Not(_)) => return Ok(other),
+    };
+    store.change(&mut |repos| {
+        repos.saved_cards().keep_customer(payer, &made)?;
+        Ok(Ending::Keep)
+    })?;
+    // Another request may have been first.
+    Ok(Written::Done(stored()?.unwrap_or(made)))
+}
+
+type Found = (Payer, AccountRow);
+
+fn at_studio(studio: &Id<Studio>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Found, Stop> {
+    let person = ask.person()?.clone();
+    let rules = repos.places().rules(studio)?;
+    let merchant = rules.ok_or(ProblemCode::NotFound)?.merchant;
+    let account = account_of(&merchant, repos)?;
+    let account = account.filter(|account| account.state.takes_cards());
+    let account = account.ok_or(ProblemCode::NoCards)?;
+    Ok((Payer { person, merchant }, account))
+}
+
+fn opened(
+    accounts: &dyn PaymentAccounts,
+    store: &dyn Store,
+    studio: &Id<Studio>,
+    ask: &Ask<'_>,
+) -> Result<(Payer, Rc<dyn Payments>), Stop> {
+    let mut found = Err(DbFault::Unavailable.into());
+    store.look(&mut |repos| {
+        found = at_studio(studio, repos, ask);
+        Ok(())
+    })?;
+    let (payer, account) = found?;
+    let account = open(&account, &ask.secrets.root, accounts)?;
+    Ok((payer, account.ok_or(ProblemCode::NoCards)?))
+}
+
+fn done<T>(written: Written<T>) -> Result<T, Stop> {
+    match written {
+        Written::Done(answer) => Ok(answer),
+        Written::Maybe(_) | Written::Not(_) => Err(ProblemCode::ServiceUnavailable.into()),
+    }
+}
+
+/// Opens a form at Stripe to save a card in.
+pub async fn form_for(
+    accounts: &dyn PaymentAccounts,
+    store: &dyn Store,
+    studio: &Id<Studio>,
+    ask: &Ask<'_>,
+) -> Result<Said, Stop> {
+    let (payer, account) = opened(accounts, store, studio, ask)?;
+    let customer = done(customer(&*account, store, &payer).await?)?;
+    let secret = done(account.save_method(&customer).await)?;
+    store.change(&mut |repos| {
+        plan_to_read(&payer, after(ask.now, LOOKS_AFTER), repos, ask)?;
+        Ok(Ending::Keep)
+    })?;
+    Ok(Said::SaveForm(secret))
+}
+
+/// Which cards of the caller Stripe keeps.
+pub async fn cards_at(
+    accounts: &dyn PaymentAccounts,
+    store: &dyn Store,
+    studio: &Id<Studio>,
+    ask: &Ask<'_>,
+) -> Result<Said, Stop> {
+    let (payer, account) = opened(accounts, store, studio, ask)?;
+    let seen = seen(&*account, store, &payer).await?;
+    Ok(Said::Cards(
+        seen.map_err(|_| ProblemCode::ServiceUnavailable)?,
+    ))
+}
+
+/// Someone who is not known there has no card.
+async fn seen(
+    account: &dyn Payments,
+    store: &dyn Store,
+    payer: &Payer,
+) -> Result<Result<Vec<MethodSeen>, ServiceFault>, DbFault> {
+    let mut known_as = None;
+    store.look(&mut |repos| {
+        known_as = repos.saved_cards().customer(payer)?;
+        Ok(())
+    })?;
+    match known_as {
+        Some(known_as) => Ok(account.methods(&known_as).await),
+        None => Ok(Ok(Vec::new())),
+    }
+}
+
+fn account_for(outside: Outside<'_>, payer: &Payer) -> Result<Option<Rc<dyn Payments>>, DbFault> {
+    let mut found = None;
+    outside.store.look(&mut |repos| {
+        found = account_of(&payer.merchant, repos)?;
+        Ok(())
+    })?;
+    match found {
+        Some(row) => open(&row, &outside.secrets.root, outside.accounts),
+        None => Ok(None),
+    }
+}
+
+/// Carries out [`Effect::ReadCards`]. `None`: there is no account any more.
+pub async fn read_cards(
+    outside: Outside<'_>,
+    payer: &Payer,
+) -> Result<Option<Written<()>>, DbFault> {
+    let Some(account) = account_for(outside, payer)? else {
+        return Ok(None);
+    };
+    let seen = match seen(&*account, outside.store, payer).await? {
+        Ok(seen) => seen,
+        Err(fault) => return Ok(Some(Written::Not(fault))),
+    };
+    let ask = crate::checkout::follow::own_ask(outside);
+    outside.store.change(&mut |repos| {
+        learn(payer, &seen, repos, &ask).map_err(crate::jobs::fault)?;
+        Ok(Ending::Keep)
+    })?;
+    Ok(Some(Written::Done(())))
+}
+
+/// Carries out [`Effect::RemoveCard`]. One that Stripe does not know is gone.
+pub async fn remove(
+    outside: Outside<'_>,
+    id: &Id<PaymentMethod>,
+) -> Result<Option<Written<()>>, DbFault> {
+    let mut card = None;
+    outside.store.look(&mut |repos| {
+        card = repos.saved_cards().get(id)?;
+        Ok(())
+    })?;
+    let Some(card) = card else {
+        return Ok(None);
+    };
+    let Some(account) = account_for(outside, &card.payer)? else {
+        return Ok(None);
+    };
+    Ok(Some(match account.remove_method(&card.known_as).await {
+        Written::Not(fault) if fault.kind == FaultKind::NotFound => Written::Done(()),
+        other @ (Written::Done(()) | Written::Maybe(_) | Written::Not(_)) => other,
+    }))
+}
+
+impl Query for GetSaveCardForm {
+    type Answer = SaveCardForm;
+    const FACTS: Facts = Facts {
+        name: "get_save_card_form",
+        path: "/api/v1/payment-methods/form",
+        title: "The form to save a card in",
+        description: "What a page needs to show the form of Stripe that saves a card of the caller, without paying now. The page must say that memberships are charged to it from now on, also a bill that failed before. Nothing of the answer is stored.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SaveCardForm, Stop> {
+        let (_, account) = at_studio(&self.studio_id, repos, ask)?;
+        let Some(Said::SaveForm(secret)) = ask.outside else {
+            return Err(ProblemCode::ServiceUnavailable.into());
+        };
+        Ok(SaveCardForm {
+            public_key: account.public.as_str().to_owned(),
+            client_secret: Token(secret.clone()),
+        })
+    }
+}
+
+fn all(repos: &dyn Repos, ask: &Ask<'_>) -> Result<SavedCards, Stop> {
+    let cards = repos.saved_cards().of(ask.person()?)?.into_iter();
+    let items = cards.filter(|card| card.is_usable).map(shown).collect();
+    Ok(SavedCards { items })
+}
+
+impl Command for CheckMyCards {
+    type Done = SavedCards;
+    const FACTS: Facts = Facts {
+        name: "check_my_cards",
+        path: "/api/v1/payment-methods/check",
+        title: "Ask which cards were saved",
+        description: "Asks Stripe which cards of the caller it keeps for the business of this studio. A new one is used for memberships from now on, and a bill that failed before is charged to it.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SavedCards, Stop> {
+        let (payer, _) = at_studio(&self.studio_id, repos, ask)?;
+        let Some(Said::Cards(seen)) = ask.outside else {
+            return Err(ProblemCode::ServiceUnavailable.into());
+        };
+        learn(&payer, seen, repos, ask)?;
+        all(repos, ask)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListMyCards {}
+
+impl Query for ListMyCards {
+    type Answer = SavedCards;
+    const FACTS: Facts = Facts {
+        name: "list_my_cards",
+        path: "/api/v1/payment-methods",
+        title: "My saved cards",
+        description: "The cards that the caller lets the studio keep, and which one memberships are charged to. Only the last four digits are known.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+
+    fn example() -> Self {
+        Self {}
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SavedCards, Stop> {
+        all(repos, ask)
+    }
+}
+
+/// A card of the caller. Another one is as if it were not there.
+fn mine(id: &Id<PaymentMethod>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SavedCardRow, Stop> {
+    let caller = ask.person()?;
+    let card = repos.saved_cards().get(id)?;
+    let card = card.filter(|card| card.is_usable && card.payer.person == *caller);
+    Ok(card.ok_or(ProblemCode::NotFound)?)
+}
+
+impl Command for UseMyCard {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "use_my_card",
+        path: "/api/v1/payment-methods/use",
+        title: "Pay memberships with this card",
+        description: "From now on the memberships that the caller pays for are charged to this card.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            card_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        put_in_use(&mine(&self.card_id, repos, ask)?, repos)?;
+        Ok(Done {})
+    }
+}
+
+impl Command for RemoveMyCard {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "remove_my_card",
+        path: "/api/v1/payment-methods/remove",
+        title: "Forget a card",
+        description: "Forgets a card of the caller, here and at Stripe. If memberships were charged to it, the card that was saved last takes its place. Without another one, their bills wait until they are paid in another way.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Money;
+
+    fn example() -> Self {
+        Self {
+            card_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let card = mine(&self.card_id, repos, ask)?;
+        stop_using(card.clone(), repos)?;
+        fill_gap(&card.payer, repos)?;
+        let once = format!("remove-card:{}", card.id);
+        let lane = format!("card:{}", card.id);
+        plan(
+            Effect::RemoveCard(card.id),
+            (once, lane),
+            ask.now,
+            (repos, ask),
+        )?;
+        Ok(Done {})
+    }
+}

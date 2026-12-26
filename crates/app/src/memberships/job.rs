@@ -10,17 +10,20 @@ use openmind_core::merchant::{KeepsBooks, LiveMerchant};
 use openmind_core::money::Cents;
 use openmind_core::pass::PassState;
 use openmind_ports::database::DbFault;
+use openmind_ports::effects::{CardNews, Notice};
 use openmind_ports::repos::memberships::{
     BillingHold, FreezeState, MembershipRow, PeriodRow, PeriodState,
 };
 use openmind_ports::repos::{DomainEvent, Ending, MembershipChange, Repos, Store};
 
+use super::charge::charge;
 use super::leave::{Debts, Held, end_now};
 use super::period::{bill, last_period, note, period, rhythm, save, set_passes};
 use super::{Work, earning, freeze};
 use crate::action::{Ask, Stop};
 use crate::jobs::fault;
 use crate::sales::seller;
+use crate::sign_in::tell;
 
 /// A break can end, a period begin and the membership end on one day.
 const MOST_STEPS: u32 = 5;
@@ -213,14 +216,18 @@ pub fn go_on(row: &mut MembershipRow, work: &Work<'_>) -> Result<(), Stop> {
     bring_to_today(row, work)
 }
 
-/// Notes which periods nobody paid in time. Then its passes stand still, or it ends if the member
+/// Charges what is to be tried again, and notes which periods nobody paid in time. Then its passes stand still, or it ends if the member
 /// was leaving.
 fn stop_waiting(row: &mut MembershipRow, work: &Work<'_>) -> Result<(), Stop> {
     let Work { repos, ask, .. } = *work;
     let mut is_late = false;
     for mut period in repos.memberships().periods(&row.id)? {
-        let waits = matches!(period.state, PeriodState::Due | PeriodState::Retrying);
-        if waits && period.next_try_at.is_some_and(|until| until <= ask.now) {
+        if period.next_try_at.is_none_or(|at| at > ask.now) {
+            continue;
+        }
+        if period.state == PeriodState::Retrying {
+            charge(row, period, repos, ask)?;
+        } else if period.state == PeriodState::Due {
             is_late = true;
             period.state = PeriodState::Uncollected;
             period.next_try_at = None;
@@ -236,6 +243,7 @@ fn stop_waiting(row: &mut MembershipRow, work: &Work<'_>) -> Result<(), Stop> {
             row.state = next;
             save(row, repos)?;
             set_passes(row, PassState::Active, PassState::Paused, repos)?;
+            tell(&row.payer, Notice::Card(CardNews::StandsStill), repos, ask)?;
             Ok(note(row, MembershipChange::PastDue, repos, ask)?)
         }
         // It ended, or is past due with one more of them.

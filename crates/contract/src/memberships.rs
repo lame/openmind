@@ -2,13 +2,17 @@
 
 use std::collections::BTreeMap;
 
+use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::id::{Id, Membership, Order, Person, Product, Studio};
 use openmind_core::membership::MembershipState;
 use openmind_core::money::Cents;
+use openmind_core::payment::PaymentFailure;
 use openmind_core::product::{BillingInterval, FreezePolicy};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::saved_cards::SavedCard;
 
 /// Stops a membership for some days. The paid days it takes are given back after it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -157,6 +161,8 @@ pub struct MembershipInfo {
     pub freeze: Option<FreezeInfo>,
     /// Billing waits until someone looks at it.
     pub is_on_hold: bool,
+    /// What it is charged to. Missing if there is none, and for who may not see the price.
+    pub card: Option<SavedCard>,
     pub owed: Vec<OwedPeriod>,
 }
 
@@ -176,4 +182,9 @@ pub struct OwedPeriod {
     pub from: Date,
     /// With tax.
     pub total: Cents,
+    /// When the saved card is charged again.
+    #[schemars(with = "Option<String>")]
+    pub next_try_at: Option<Timestamp>,
+    /// What became of the last try by card.
+    pub failure: Option<PaymentFailure>,
 }

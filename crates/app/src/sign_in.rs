@@ -182,6 +182,16 @@ fn ways_changed(
         notice,
     };
     repos.events().add(&event, ask.actor, ask.now)?;
+    Ok(tell(person, notice, repos, ask)?)
+}
+
+/// Tells a person something by email.
+pub fn tell(
+    person: &Id<Person>,
+    notice: Notice,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
     let id = ask.new_id()?;
     let effect = NewEffect {
         once_key: format!("notice:{id}"),
@@ -195,8 +205,7 @@ fn ways_changed(
         give_up_at: after(ask.now, NOTICE_HELPS),
         id,
     };
-    repos.effects().add(&effect, ask.now)?;
-    Ok(())
+    repos.effects().add(&effect, ask.now)
 }
 
 fn started_by(answer: &SignInAnswer) -> SessionChange {

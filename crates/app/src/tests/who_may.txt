@@ -427,6 +427,12 @@ agents: never
   get_card_form *
   check_checkout *
   leave_checkout *
+  list_my_cards
+  get_save_card_form
+  check_my_cards
+  use_my_card *
+  remove_my_card *
+  pay_my_bill *
   freeze_my_membership *
   unfreeze_my_membership *
   end_my_membership *

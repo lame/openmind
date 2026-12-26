@@ -4,7 +4,7 @@
 use openmind_contract::marketing::PostBody;
 use openmind_core::locale::Locale;
 use openmind_core::social::Network;
-use openmind_ports::effects::Notice;
+use openmind_ports::effects::{CardNews, Notice};
 use openmind_ports::repos::marketing::ChannelRow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,14 +52,90 @@ pub fn sign_in_code(locale: &Locale, company: &str, code: &str) -> Letter {
 
 /// Tells a person that how they sign in was changed, in case it was someone else.
 pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
+    match notice {
+        Notice::Card(news) => card_news(locale, company, news),
+        Notice::PasswordChanged => ways_changed(locale, company, Change::Password),
+        Notice::SecondFactorAdded => ways_changed(locale, company, Change::FactorAdded),
+        Notice::SecondFactorRemoved => ways_changed(locale, company, Change::FactorRemoved),
+        Notice::PasskeyAdded => ways_changed(locale, company, Change::PasskeyAdded),
+        Notice::PasskeyRemoved => ways_changed(locale, company, Change::PasskeyRemoved),
+    }
+}
+
+/// About the card that a membership is charged to.
+fn card_news(locale: &Locale, company: &str, news: CardNews) -> Letter {
+    let (subject, text) = match language(locale) {
+        Language::English => match news {
+            CardNews::Declined => (
+                "Your card was declined",
+                "We could not charge your card for your membership. We will try it again in the next \
+                 days, so there may be nothing to do. You can also sign in and pay with another card.",
+            ),
+            CardNews::DeclinedForGood => (
+                "Your card no longer works",
+                "We could not charge your card for your membership, and your bank says that it will \
+                 not work again. Please sign in and pay with another card.",
+            ),
+            CardNews::BankAsks => (
+                "Your bank wants you to confirm a payment",
+                "We could not charge your card for your membership, because your bank wants to hear \
+                 from you first. Please sign in and pay there.",
+            ),
+            CardNews::StandsStill => (
+                "Your membership is on hold",
+                "Your membership is not paid, so you cannot book with it for now. Sign in and pay, \
+                 or ask the studio. Then it goes on at once.",
+            ),
+        },
+        Language::Spanish => match news {
+            CardNews::Declined => (
+                "Tu tarjeta fue rechazada",
+                "No pudimos cobrar tu membresía a tu tarjeta. Lo intentaremos de nuevo en los \
+                 próximos días, así que quizá no tengas que hacer nada. También puedes entrar y \
+                 pagar con otra tarjeta.",
+            ),
+            CardNews::DeclinedForGood => (
+                "Tu tarjeta ya no funciona",
+                "No pudimos cobrar tu membresía a tu tarjeta, y tu banco dice que no volverá a \
+                 funcionar. Entra y paga con otra tarjeta, por favor.",
+            ),
+            CardNews::BankAsks => (
+                "Tu banco quiere que confirmes un pago",
+                "No pudimos cobrar tu membresía a tu tarjeta, porque tu banco quiere que lo confirmes \
+                 antes. Entra y paga allí, por favor.",
+            ),
+            CardNews::StandsStill => (
+                "Tu membresía está en pausa",
+                "Tu membresía no está pagada, así que por ahora no puedes reservar con ella. Entra y \
+                 paga, o pregunta en el estudio. Después sigue de inmediato.",
+            ),
+        },
+    };
+    Letter {
+        subject: format!("{company}: {subject}"),
+        text: format!("{text}\n\n{company}\n"),
+    }
+}
+
+/// How someone signs in changed in this way.
+#[derive(Clone, Copy)]
+enum Change {
+    Password,
+    FactorAdded,
+    FactorRemoved,
+    PasskeyAdded,
+    PasskeyRemoved,
+}
+
+fn ways_changed(locale: &Locale, company: &str, change: Change) -> Letter {
     match language(locale) {
         Language::English => {
-            let what = match notice {
-                Notice::PasswordChanged => "Your password was changed",
-                Notice::SecondFactorAdded => "An authenticator app was added",
-                Notice::SecondFactorRemoved => "Your authenticator app was removed",
-                Notice::PasskeyAdded => "A passkey was added",
-                Notice::PasskeyRemoved => "A passkey was removed",
+            let what = match change {
+                Change::Password => "Your password was changed",
+                Change::FactorAdded => "An authenticator app was added",
+                Change::FactorRemoved => "Your authenticator app was removed",
+                Change::PasskeyAdded => "A passkey was added",
+                Change::PasskeyRemoved => "A passkey was removed",
             };
             Letter {
                 subject: format!("{what} at {company}"),
@@ -70,12 +146,12 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
             }
         }
         Language::Spanish => {
-            let what = match notice {
-                Notice::PasswordChanged => "Se cambió tu contraseña",
-                Notice::SecondFactorAdded => "Se añadió una aplicación de autenticación",
-                Notice::SecondFactorRemoved => "Se quitó tu aplicación de autenticación",
-                Notice::PasskeyAdded => "Se añadió una llave de acceso",
-                Notice::PasskeyRemoved => "Se quitó una llave de acceso",
+            let what = match change {
+                Change::Password => "Se cambió tu contraseña",
+                Change::FactorAdded => "Se añadió una aplicación de autenticación",
+                Change::FactorRemoved => "Se quitó tu aplicación de autenticación",
+                Change::PasskeyAdded => "Se añadió una llave de acceso",
+                Change::PasskeyRemoved => "Se quitó una llave de acceso",
             };
             Letter {
                 subject: format!("{what} en {company}"),

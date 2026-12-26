@@ -1,5 +1,6 @@
 //! Payments that go through a provider. They stand in one table with those that do not, such as cash.
 
+use jiff::Timestamp;
 use openmind_core::id::{Id, Merchant, Order, Payment, Person};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::payments::ProviderPayment;
@@ -14,8 +15,8 @@ macro_rules! payments {
     ($rest:literal) => {
         concat!(
             "SELECT payment_id, order_id, merchant_id, amount_cents, platform_fee_base_cents, state,
-               provider_ref, attempt, failure, created_at, settled_at
-             FROM payments WHERE tender = 'card' AND ",
+               provider_ref, attempt, failure, created_at, settled_at, payment_method_id
+             FROM payments LEFT JOIN saved_card_payments USING (payment_id) WHERE tender = 'card' AND ",
             $rest
         )
     };
@@ -32,6 +33,7 @@ fn payment(row: &dyn Row) -> Result<CardPaymentRow, DbFault> {
         state: chosen(row, "state")?,
         provider: maybe_parsed(row, "provider_ref")?,
         attempt: number(row, "attempt")?,
+        card: maybe_parsed(row, "payment_method_id")?,
         failure: failure.map(|_| chosen(row, "failure")).transpose()?,
         created_at: time(row, "created_at")?,
         settled_at: maybe_time(row, "settled_at")?,
@@ -63,6 +65,12 @@ impl<S: Sql> CardPaymentRepo for SqlRepos<'_, S> {
                 maybe_at(row.settled_at),
             ],
         )?;
+        if let Some(card) = &row.card {
+            self.0.run(
+                "INSERT INTO saved_card_payments (payment_id, payment_method_id) VALUES (?, ?)",
+                &[row.id.as_str().into(), card.as_str().into()],
+            )?;
+        }
         Ok(())
     }
 
@@ -78,6 +86,16 @@ impl<S: Sql> CardPaymentRepo for SqlRepos<'_, S> {
             &[order.as_str().into()],
             payment,
         )?))
+    }
+
+    fn first_charged(&self, order: &Id<Order>) -> Result<Option<Timestamp>, DbFault> {
+        let found = self.0.rows(
+            "SELECT created_at FROM payments JOIN saved_card_payments USING (payment_id)
+             WHERE order_id = ? ORDER BY attempt LIMIT 1",
+            &[order.as_str().into()],
+            |row| time(row, "created_at"),
+        )?;
+        Ok(first(found))
     }
 
     fn by_provider(

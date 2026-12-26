@@ -26,6 +26,7 @@ use openmind_testkit::stripe::{FakeStripe, Mishap};
 mod buying;
 mod courses;
 mod giving_back;
+mod saved;
 mod unused;
 
 use super::office::{ANA, BO, Office, wrong};
@@ -72,6 +73,7 @@ pub struct Till {
     pub office: Office,
     pub clock: Rc<SetClock>,
     pub stripe: Rc<FakeStripe>,
+    pub mail: Mailbox,
     accounts: StripeAccounts,
 }
 
@@ -88,6 +90,7 @@ impl Till {
             office,
             clock,
             stripe,
+            mail: Mailbox::default(),
         }
     }
 
@@ -147,7 +150,7 @@ impl Till {
             clock: &*self.clock,
             secrets: &self.office.studio.secrets,
             ids: &self.office.studio.ids,
-            messages: &Mailbox::default(),
+            messages: &self.mail,
             files: &MemoryFiles::default(),
             accounts: &self.accounts,
             entropy: &self.office.studio.bytes,

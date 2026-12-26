@@ -272,6 +272,10 @@ impl Command for ConnectCardAccount {
         if !merchants.any(|one| one.id == self.merchant_id) {
             return Err(ProblemCode::NotFound.into());
         }
+        let last = repos.connections().last_card_account(&self.merchant_id)?;
+        if last.is_some_and(|last| !last.public.is_of_the_account_of(&keys.public)) {
+            repos.saved_cards().forget_all(&self.merchant_id)?;
+        }
         let row = with_keys(&self.merchant_id, keys, repos, ask)?;
         repos.connections().keep_card_account(&row, ask.now)?;
         if row.state == AccountState::Connecting {

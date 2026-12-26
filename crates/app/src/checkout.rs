@@ -14,7 +14,7 @@ use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::{SaleLine, StartSale};
 use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
-use openmind_core::id::{Id, Order};
+use openmind_core::id::{Id, Order, PaymentMethod};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::order::OrderEvent;
@@ -35,16 +35,18 @@ use follow::{follow_from_now, look_once};
 /// Orders that one person has begun to pay. More than that is not shopping.
 const MOST_BEGUN: u32 = 5;
 
-/// The caller's own order. Another one is as if it were not there.
+/// What the caller buys on the web, or a bill of theirs. Any other order is as if it were not there.
 fn mine(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
     let caller = ask.person()?;
     let order = repos.orders().get(id)?;
-    let order = order
-        .filter(|order| order.buyer.as_ref() == Some(caller) && order.through == SoldThrough::Web);
+    let order = order.filter(|order| {
+        order.buyer.as_ref() == Some(caller)
+            && matches!(order.through, SoldThrough::Web | SoldThrough::Billing)
+    });
     Ok(order.ok_or(ProblemCode::NotFound)?)
 }
 
-fn shown(id: &Id<Order>, repos: &dyn Repos) -> Result<Checkout, Stop> {
+pub fn shown(id: &Id<Order>, repos: &dyn Repos) -> Result<Checkout, Stop> {
     let order = repos.orders().get(id)?.ok_or(ProblemCode::NotFound)?;
     let payment = repos.card_payments().last_of(id)?;
     let money_back = match &payment {
@@ -69,6 +71,7 @@ fn shown(id: &Id<Order>, repos: &dyn Repos) -> Result<Checkout, Stop> {
 pub fn begin(
     order: &OrderRow,
     attempt: u32,
+    card: Option<Id<PaymentMethod>>,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<CardPaymentRow, Stop> {
@@ -83,6 +86,7 @@ pub fn begin(
         state: PaymentState::Starting,
         provider: None,
         attempt,
+        card,
         failure: None,
         created_at: ask.now,
         settled_at: None,
@@ -155,7 +159,7 @@ impl Command for StartCheckout {
             complete(&mut order, &lines, &books, repos, ask)?;
         } else {
             moves(&mut order, OrderEvent::PaymentStarted, repos)?;
-            begin(&order, 1, repos, ask)?;
+            begin(&order, 1, None, repos, ask)?;
         }
         shown(&order.id, repos)
     }
@@ -227,7 +231,9 @@ impl Query for GetCardForm {
             Some(_) | None => None,
         };
         // Once we have given it up, nobody should fill it in any more.
-        let is_open = payment.state != PaymentState::Cancelling && payment.state.is_open();
+        let is_open = payment.card.is_none()
+            && payment.state != PaymentState::Cancelling
+            && payment.state.is_open();
         let secret = seen.and_then(|seen| seen.client_secret.clone());
         Ok(CardForm {
             state: payment.state,
@@ -298,7 +304,9 @@ impl Command for LeaveCheckout {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
         let order = mine(&self.order_id, repos, ask)?;
-        if let Some(mut payment) = repos.card_payments().last_of(&order.id)? {
+        let payment = repos.card_payments().last_of(&order.id)?;
+        // Nobody can stop the charge of a saved card by closing a form.
+        if let Some(mut payment) = payment.filter(|payment| payment.card.is_none()) {
             // A bank that is at work cannot be stopped, and a lost answer is found out first. The
             // half hour is over later, and then the same happens.
             if let Ok(PaymentStep::To(state)) = payment.state.next(PaymentEvent::CancelAsked) {

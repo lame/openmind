@@ -5,6 +5,7 @@ use openmind_contract::agents::{AllowAgent, GetAccessAsked};
 use openmind_contract::card_accounts::ConnectCardAccount;
 use openmind_contract::checkout::{CheckCheckout, GetCardForm};
 use openmind_contract::outside::FinishOutsideSignIn;
+use openmind_contract::saved_cards::{CheckMyCards, GetSaveCardForm};
 use openmind_ports::outside_sign_in::OutsideSignIn;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::programs::Programs;
@@ -16,6 +17,7 @@ use crate::agents::describe;
 use crate::card_accounts::try_keys;
 use crate::checkout::glimpse;
 use crate::run::{failed, read};
+use crate::saved_cards::{cards_at, form_for};
 use crate::sign_in::identify;
 
 #[derive(Clone, Copy)]
@@ -76,6 +78,27 @@ async fn said_of_cards(
     } else if path == GetCardForm::FACTS.path {
         let form: GetCardForm = read(Input::Pairs(input))?;
         glimpse(accounts, store, &form.order_id, ask).await
+    } else {
+        said_of_saved_cards(accounts, store, ask, (path, input)).await
+    }
+}
+
+async fn said_of_saved_cards(
+    accounts: &dyn PaymentAccounts,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    (path, input): (&str, &str),
+) -> Result<Option<Said>, Stop> {
+    if path == GetSaveCardForm::FACTS.path {
+        let form: GetSaveCardForm = read(Input::Pairs(input))?;
+        form_for(accounts, store, &form.studio_id, ask)
+            .await
+            .map(Some)
+    } else if path == CheckMyCards::FACTS.path {
+        let check: CheckMyCards = read(Input::Json(input))?;
+        cards_at(accounts, store, &check.studio_id, ask)
+            .await
+            .map(Some)
     } else {
         Ok(None)
     }

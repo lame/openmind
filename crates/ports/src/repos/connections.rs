@@ -20,6 +20,8 @@ pub struct AccountRow {
 pub trait ConnectionRepo {
     /// Without those that were removed.
     fn card_accounts(&self) -> Result<Vec<AccountRow>, DbFault>;
+    /// The last account of a merchant, also if it was removed.
+    fn last_card_account(&self, merchant: &Id<Merchant>) -> Result<Option<AccountRow>, DbFault>;
     /// Also one that was removed.
     fn card_account(&self, id: &Id<Connection>) -> Result<Option<AccountRow>, DbFault>;
     /// Adds it, or keeps its new keys and state.

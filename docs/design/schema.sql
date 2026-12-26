@@ -937,6 +937,10 @@ CREATE TABLE payment_methods (
   state TEXT NOT NULL CHECK (state IN ('usable','expired','removed')),
   UNIQUE (merchant_id, provider_ref)
 ) STRICT;
+CREATE INDEX payment_methods_person ON payment_methods (person_id);
+-- The one that memberships are charged to.
+CREATE UNIQUE INDEX one_default_method ON payment_methods (person_id, merchant_id)
+  WHERE is_default = 1 AND state = 'usable';
 
 CREATE TABLE payments (
   payment_id TEXT PRIMARY KEY,
@@ -964,6 +968,13 @@ CREATE UNIQUE INDEX one_open_payment ON payments (order_id)
 -- An order is paid by card or bank at most once. Two cards for one order are two orders.
 CREATE UNIQUE INDEX one_provider_payment ON payments (order_id)
   WHERE tender IN ('card','bank') AND state IN ('starting','needs_client','processing','cancelling','uncertain','succeeded');
+
+-- A try to charge a saved card while the person was not there. Any other payment by card is made in
+-- a form.
+CREATE TABLE saved_card_payments (
+  payment_id TEXT PRIMARY KEY REFERENCES payments,
+  payment_method_id TEXT NOT NULL REFERENCES payment_methods
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE refunds (
   refund_id TEXT PRIMARY KEY,

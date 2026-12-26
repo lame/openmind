@@ -3240,6 +3240,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/memberships/pay": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Pay a bill of a membership
+         * @description Begins to pay what the caller owes for a period of a membership, by card. Go on with it as with a checkout. The page must say that the card is kept, and that the membership is charged to it from now on.
+         */
+        readonly post: operations["pay_my_bill"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/memberships/unfreeze": {
         readonly parameters: {
             readonly query?: never;
@@ -3754,6 +3774,106 @@ export interface paths {
          * @description Changes how many visits are left. What was paid for the pass is then spread over the new number. Nothing is paid back.
          */
         readonly post: operations["change_pass_visits"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/payment-methods": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My saved cards
+         * @description The cards that the caller lets the studio keep, and which one memberships are charged to. Only the last four digits are known.
+         */
+        readonly get: operations["list_my_cards"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/payment-methods/check": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask which cards were saved
+         * @description Asks Stripe which cards of the caller it keeps for the business of this studio. A new one is used for memberships from now on, and a bill that failed before is charged to it.
+         */
+        readonly post: operations["check_my_cards"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/payment-methods/form": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The form to save a card in
+         * @description What a page needs to show the form of Stripe that saves a card of the caller, without paying now. The page must say that memberships are charged to it from now on, also a bill that failed before. Nothing of the answer is stored.
+         */
+        readonly get: operations["get_save_card_form"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/payment-methods/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Forget a card
+         * @description Forgets a card of the caller, here and at Stripe. If memberships were charged to it, the card that was saved last takes its place. Without another one, their bills wait until they are paid in another way.
+         */
+        readonly post: operations["remove_my_card"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/payment-methods/use": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Pay memberships with this card
+         * @description From now on the memberships that the caller pays for are charged to this card.
+         */
+        readonly post: operations["use_my_card"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6286,6 +6406,10 @@ export interface components {
             readonly booking_id: string;
             readonly studio_id: string;
         };
+        /** @description Asks which cards of the caller Stripe keeps. A page sends it when the form says that it is done. */
+        readonly CheckMyCards: {
+            readonly studio_id: string;
+        };
         readonly Checkout: {
             readonly order: components["schemas"]["OrderInfo"];
             /** @description Nothing for an order that costs nothing, which is paid at once. */
@@ -7389,6 +7513,8 @@ export interface components {
             readonly most_seconds: number;
         };
         readonly MembershipInfo: {
+            /** @description What it is charged to. Missing if there is none, and for who may not see the price. */
+            readonly card?: components["schemas"]["SavedCard"] | null;
             /** @description The member agreed to stay until this day. */
             readonly committed_until?: string | null;
             /** @description The first day without it. */
@@ -7838,7 +7964,11 @@ export interface components {
         };
         /** @description A period that is not paid. */
         readonly OwedPeriod: {
+            /** @description What became of the last try by card. */
+            readonly failure?: components["schemas"]["PaymentFailure"] | null;
             readonly from: string;
+            /** @description When the saved card is charged again. */
+            readonly next_try_at?: string | null;
             readonly order_id: string;
             /** @description With tax. */
             readonly total: number;
@@ -7954,7 +8084,7 @@ export interface components {
         };
         readonly Payment: ("pass" | "order") | "open" | "not_needed";
         /** @description Why no money came. */
-        readonly PaymentFailure: "declined" | "not_taken" | "given_up" | "sent_back";
+        readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back";
         readonly PaymentInfo: {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
@@ -7964,6 +8094,10 @@ export interface components {
             readonly with: components["schemas"]["Tender"];
         };
         readonly PaymentState: ("starting" | "processing" | "cancelling" | "succeeded" | "failed" | "cancelled") | "needs_client" | "uncertain";
+        /** @description Begins to pay a bill of a membership in the card form. The card is kept for the next ones. */
+        readonly PayMyBill: {
+            readonly order_id: string;
+        };
         /** @description Takes the money, and gives what was bought. Together the payments must be the whole total. */
         readonly PaySale: {
             readonly order_id: string;
@@ -8551,6 +8685,10 @@ export interface components {
         readonly RemoveMedia: {
             readonly media_id: string;
         };
+        /** @description Forgets a card, here and at Stripe. */
+        readonly RemoveMyCard: {
+            readonly card_id: string;
+        };
         /** @description Forgets the address for good. */
         readonly RemoveMyPlace: {
             readonly client_place_id: string;
@@ -8818,6 +8956,28 @@ export interface components {
              * @default 1
              */
             readonly quantity: number;
+        };
+        readonly SaveCardForm: {
+            /** @description Opens the form. */
+            readonly client_secret: string;
+            /** @description Names the studio's account to Stripe. */
+            readonly public_key: string;
+        };
+        readonly SavedCard: {
+            /** @description Such as "visa". */
+            readonly brand: string;
+            readonly card_id: string;
+            /** @description Year and month, such as "2030-12". */
+            readonly expires?: string | null;
+            /** @description Memberships are charged to it. */
+            readonly is_in_use: boolean;
+            readonly last4: string;
+            /** @description Who keeps it. In a franchise, a studio of another owner cannot charge it. */
+            readonly merchant_id: string;
+        };
+        readonly SavedCards: {
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["SavedCard"][];
         };
         readonly Schedule: {
             readonly items: readonly components["schemas"]["PublicSession"][];
@@ -9468,6 +9628,10 @@ export interface components {
             /** @description May be empty. */
             readonly family_name: string;
             readonly given_name: string;
+        };
+        /** @description From now on memberships are charged to this card. */
+        readonly UseMyCard: {
+            readonly card_id: string;
         };
         /** @description Pays a booking that is still open with a pass of the client. */
         readonly UsePass: {
@@ -16286,6 +16450,47 @@ export interface operations {
             };
         };
     };
+    readonly pay_my_bill: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayMyBill"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Checkout"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly unfreeze_my_membership: {
         readonly parameters: {
             readonly query?: never;
@@ -17278,6 +17483,189 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["ChangeVisits"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_my_cards: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SavedCards"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly check_my_cards: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CheckMyCards"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SavedCards"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_save_card_form: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SaveCardForm"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_my_card: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "card_id": "pmt_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveMyCard"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly use_my_card: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "card_id": "pmt_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["UseMyCard"];
             };
         };
         readonly responses: {
