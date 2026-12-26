@@ -232,6 +232,12 @@ fn with_two_merchants_one_must_be_named() {
         merchant_id: Some(id(number)),
         ..month.clone()
     };
+    let first = office.statement(date(2026, 12, 1), date(2026, 12, 31));
+    let owners = first.merchants.iter().map(|one| one.name.as_str());
+    assert_eq!(
+        owners.collect::<Vec<_>>(),
+        [first.merchant_name.as_str(), "Bay"]
+    );
     assert!(office.act(ANA, &named(2)).is_ok());
     let unknown = office.act(ANA, &named(3));
     assert_eq!(code(unknown), Some(ProblemCode::NotFound));
