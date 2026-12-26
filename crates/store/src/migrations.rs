@@ -183,6 +183,10 @@ pub const ALL: &[Migration] = &[
         name: "time_cards",
         sql: include_str!("../migrations/0044_time_cards.sql"),
     },
+    Migration {
+        name: "variables",
+        sql: include_str!("../migrations/0055_variables.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "

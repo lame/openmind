@@ -17,7 +17,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Books and pay | journal_entries, journal_lines, book_closings, book_checks, cash_counts, cash_banked, expenses, pay_agreements, pay_statements, pay_lines |
 | Messages | consents, suppressions, message_wishes, templates, campaigns, campaign_people, messages, threads, thread_posts |
 | Video and live | videos, collections, collection_videos, video_progress, live_rooms, live_visits |
-| Connections | connections, calendar_links, webhook_receipts |
+| Connections | variables, test_deployments, test_key, connections, calendar_links, webhook_receipts |
 | Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, small_pictures, media_tags, social_feeds, social_feed_hidden, social_feed_items, short_links, recipes, recipe_runs |
 | Experiments | experiments, experiment_moving, experiment_versions, experiment_units, experiment_days |
 | Sites | sites, hosted_sites, site_rebuilds, site_sessions, site_challenges, site_orders, box_payments, card_declines, try_out, site_pages, site_releases, site_redirects, inquiries |

@@ -29,6 +29,7 @@ import { sales } from './texts/sales.ts';
 import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
 import { testsPage } from './texts/tests.ts';
+import { variables } from './texts/variables.ts';
 
 export type AppLanguage = 'en' | 'es';
 
@@ -56,6 +57,7 @@ const inOne = (language: AppLanguage) => ({
   emailsPage: emailsPage[language],
   feedsPage: feedsPage[language],
   testsPage: testsPage[language],
+  variablesPage: variables[language],
   settingsPage: settings[language],
   clientsPage: clients[language],
   shopPage: shop[language],

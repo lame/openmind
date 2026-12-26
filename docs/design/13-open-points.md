@@ -95,6 +95,7 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Whoever approves an email that an assistant proposes to send sees its name and time, and finds the words and the number of people under Marketing | The proposal shows them itself | Before assistants send for a studio |
 | If the address of one person becomes that of another while an email goes out, that address can get it twice | A key by address | When it happens |
 | A restore of an old backup brings back a yes that was taken back since, and an email that had gone out since | The addresses that said no are kept apart (`suppressions`) and read again after a restore | Before a restore over live data |
+| Worker Previews at Cloudflare for test deployments: that a Preview reaches the live Worker by a service binding, that its address has the form we read its name from, and that it takes the part `previews` of our settings as it is. Read in Cloudflare's documentation of 2026-12, and tried with two Workers in its local runtime | The values are given to each Preview with a command | Before the first test deployment |
 | Twilio: terms, prices, sender registration | Another provider behind the same port | M8 |
 
 ## Main risks

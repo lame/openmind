@@ -326,5 +326,7 @@ it("runs every action's example on the platform's database", async () => {
     'remove_program failed: NotFound',
     'compare_backup failed: NotFound',
     'try_backup failed: NotFound',
+    'forget_deployment failed: NotFound',
+    'read_test_variables failed: NotAllowed',
   ]);
 });

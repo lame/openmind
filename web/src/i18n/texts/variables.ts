@@ -1,0 +1,183 @@
+import { both } from '../both.ts';
+
+export const variables = both(
+  {
+    why: 'What this installation needs from other services, such as addresses and keys. Every value is kept encrypted.',
+    forWhom: 'For what',
+    places: { live: 'Live', test: 'All tests' },
+    placesWhy: {
+      live: 'This is what your clients see. A change counts at once.',
+      test: 'For every deployment you try things out in. None of them ever gets a value that is live.',
+      deployment:
+        'For this test deployment alone. Where nothing is set here, that of all tests counts.',
+    },
+    from: {
+      here: 'Set here',
+      tests: 'From all tests',
+      cloudflare: 'From Cloudflare',
+      nowhere: 'Not set',
+    },
+    about: {
+      EMAIL_FROM: 'The address that sign-in codes, bookings and receipts come from.',
+      MARKETING_FROM: 'The address that news and offers come from.',
+      RESEND_KEY: 'The key of your account at Resend, which sends news and offers.',
+    },
+    without: {
+      EMAIL_FROM: 'Without it, no email is sent. People can still sign in with a passkey.',
+      MARKETING_FROM: 'Without it, no news or offers are sent.',
+      RESEND_KEY: 'Without it, no news or offers are sent.',
+    },
+    hints: {
+      EMAIL_FROM: 'Such as studio@example.com. Cloudflare must be allowed to send from it.',
+      MARKETING_FROM: 'Such as Harbour Yoga <news@example.com>. Resend must know the domain.',
+      RESEND_KEY: 'It begins with re_. One that may only send is enough.',
+    },
+    value: 'Value',
+    set: 'Set',
+    change: 'Change',
+    secret: 'Secret',
+    isHidden: 'It is set, and never shown again.',
+    sealed: 'It cannot be shown again afterwards, only changed.',
+    when: {
+      live: 'It counts at once.',
+      test: 'Test deployments that are running have it within five minutes.',
+      deployment: 'If it is running, it has it within five minutes.',
+    },
+    broken: 'Set it again',
+    brokenWhy: 'It cannot be read, because ROOT_SECRET is another one now.',
+    changed: (person: string, at: string) => `Set by ${person}, ${at}`,
+    removeWhy: {
+      live: 'Then what was given at Cloudflare counts, if there is any.',
+      test: 'Then test deployments without a value of their own have none.',
+      deployment: 'Then the value for all tests counts here again.',
+    },
+    deployments: 'Test deployments',
+    deploymentsWhy: 'Each one is listed here once it has asked for its values.',
+    noDeployments: 'None has asked yet.',
+    seen: (at: string) => `Last asked ${at}`,
+    neverSeen: 'Has not asked yet',
+    ownValues: (count: number) =>
+      count === 0
+        ? 'no values of its own'
+        : count === 1
+          ? '1 value of its own'
+          : `${count} values of its own`,
+    another: 'Set values for another one',
+    deploymentName: 'Name',
+    deploymentNameHint: 'As at the start of its address, such as pr-12.',
+    goOn: 'Continue',
+    forget: 'Forget this deployment',
+    forgetWhy:
+      'It leaves the list, with the values that are its own. If it still runs, it comes back when it asks again.',
+    testKey: 'Key for test deployments',
+    testKeyWhy: 'With this key a test deployment gets the values for tests, and nothing else.',
+    noKey: 'There is none yet, so test deployments get no values from here.',
+    keyMade: (at: string) => `Made ${at}`,
+    makeKey: 'Make the key',
+    makeKeyWhy: 'You make it once, for all test deployments together.',
+    newKey: 'Make a new one',
+    newKeyWhy:
+      'The key before it stops working at once. Test deployments get no new values until you give them the new key.',
+    takeKeyBack: 'Take it back',
+    takeKeyBackWhy: 'From then on, no test deployment gets a value from here.',
+    copyNow: 'Copy this key now. It is not shown again.',
+    putIt: 'Then give it to Cloudflare. New test deployments start with it:',
+    elsewhere: 'Not on this page',
+    elsewhereWhy:
+      'ROOT_SECRET, which encrypts all of this, and SETUP_CODE stay at Cloudflare. The keys of Stripe are under Payments.',
+    thisIsTest: 'This is a test deployment',
+    thisIsTestWhy: 'It gets its values from the live one. Change them there.',
+  },
+  {
+    why: 'Lo que esta instalación necesita de otros servicios, como direcciones y claves. Cada valor se guarda cifrado.',
+    forWhom: 'Para qué',
+    places: { live: 'En vivo', test: 'Todas las pruebas' },
+    placesWhy: {
+      live: 'Esto es lo que ven tus clientes. Un cambio cuenta de inmediato.',
+      test: 'Para cada despliegue en el que pruebas cosas. Ninguno recibe jamás un valor que está en vivo.',
+      deployment:
+        'Solo para este despliegue de prueba. Donde no hay nada puesto aquí, cuenta el de todas las pruebas.',
+    },
+    from: {
+      here: 'Puesto aquí',
+      tests: 'De todas las pruebas',
+      cloudflare: 'De Cloudflare',
+      nowhere: 'Sin valor',
+    },
+    about: {
+      EMAIL_FROM:
+        'La dirección desde la que salen los códigos para entrar, las reservas y los recibos.',
+      MARKETING_FROM: 'La dirección desde la que salen las noticias y ofertas.',
+      RESEND_KEY: 'La clave de tu cuenta de Resend, que envía las noticias y ofertas.',
+    },
+    without: {
+      EMAIL_FROM:
+        'Sin ella no se envía ningún correo. Igual se puede entrar con una llave de acceso.',
+      MARKETING_FROM: 'Sin ella no se envían noticias ni ofertas.',
+      RESEND_KEY: 'Sin ella no se envían noticias ni ofertas.',
+    },
+    hints: {
+      EMAIL_FROM:
+        'Por ejemplo, studio@example.com. Cloudflare debe tener permiso para enviar desde ella.',
+      MARKETING_FROM:
+        'Por ejemplo, Harbour Yoga <news@example.com>. Resend debe conocer el dominio.',
+      RESEND_KEY: 'Empieza con re_. Basta con una que solo pueda enviar.',
+    },
+    value: 'Valor',
+    set: 'Poner',
+    change: 'Cambiar',
+    secret: 'Secreto',
+    isHidden: 'Está puesto y no se muestra nunca más.',
+    sealed: 'Después no se puede mostrar otra vez, solo cambiar.',
+    when: {
+      live: 'Cuenta de inmediato.',
+      test: 'Los despliegues de prueba que están activos lo tienen en cinco minutos o menos.',
+      deployment: 'Si está activo, lo tiene en cinco minutos o menos.',
+    },
+    broken: 'Ponlo otra vez',
+    brokenWhy: 'No se puede leer, porque ROOT_SECRET ahora es otro.',
+    changed: (person, at) => `Lo puso ${person}, ${at}`,
+    removeWhy: {
+      live: 'Entonces cuenta lo que se dio en Cloudflare, si hay algo.',
+      test: 'Entonces los despliegues de prueba sin un valor propio no tienen ninguno.',
+      deployment: 'Entonces aquí vuelve a contar el valor de todas las pruebas.',
+    },
+    deployments: 'Despliegues de prueba',
+    deploymentsWhy: 'Cada uno aparece aquí cuando ha pedido sus valores.',
+    noDeployments: 'Ninguno los ha pedido todavía.',
+    seen: (at) => `Los pidió por última vez: ${at}`,
+    neverSeen: 'Todavía no los ha pedido',
+    ownValues: (count) =>
+      count === 0
+        ? 'sin valores propios'
+        : count === 1
+          ? '1 valor propio'
+          : `${count} valores propios`,
+    another: 'Poner valores para otro',
+    deploymentName: 'Nombre',
+    deploymentNameHint: 'Como al principio de su dirección, por ejemplo pr-12.',
+    goOn: 'Continuar',
+    forget: 'Olvidar este despliegue',
+    forgetWhy:
+      'Sale de la lista, con los valores que son suyos. Si sigue activo, vuelve cuando los pida otra vez.',
+    testKey: 'Clave para despliegues de prueba',
+    testKeyWhy:
+      'Con esta clave un despliegue de prueba recibe los valores para pruebas, y nada más.',
+    noKey: 'Todavía no hay ninguna, así que los despliegues de prueba no reciben valores de aquí.',
+    keyMade: (at) => `Creada: ${at}`,
+    makeKey: 'Crear la clave',
+    makeKeyWhy: 'Se crea una vez, para todos los despliegues de prueba juntos.',
+    newKey: 'Crear una nueva',
+    newKeyWhy:
+      'La clave anterior deja de funcionar de inmediato. Los despliegues de prueba no reciben valores nuevos hasta que les des la nueva.',
+    takeKeyBack: 'Anularla',
+    takeKeyBackWhy: 'Desde entonces ningún despliegue de prueba recibe un valor de aquí.',
+    copyNow: 'Copia esta clave ahora. No se muestra otra vez.',
+    putIt: 'Después dásela a Cloudflare. Los nuevos despliegues de prueba empiezan con ella:',
+    elsewhere: 'Lo que no está en esta página',
+    elsewhereWhy:
+      'ROOT_SECRET, que cifra todo esto, y SETUP_CODE se quedan en Cloudflare. Las claves de Stripe están en Pagos.',
+    thisIsTest: 'Este es un despliegue de prueba',
+    thisIsTestWhy: 'Recibe sus valores del que está en vivo. Cámbialos allí.',
+  },
+);

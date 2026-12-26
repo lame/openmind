@@ -347,3 +347,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `compare_backup` | Reads | `Can(UpkeepAct, Company)` | only a person | OwnPages |
 | `make_backup` | Change | `Strong(Can(UpkeepAct, Company))` | only a person | OwnPages |
 | `try_backup` | Change | `Strong(Can(UpkeepAct, Company))` | only a person | OwnPages |
+| `list_variables` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `save_variable` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `remove_variable` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `forget_deployment` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `make_test_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `remove_test_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `read_test_variables` | Draft | `Public` | only a person | OwnPages |
