@@ -174,6 +174,17 @@ pub const NAMED: &[(&str, &str)] = &[
         "SELECT p.given_name || ' ' || p.family_name AS name
          FROM appointment_requests JOIN people AS p USING (person_id) WHERE request_id = ?",
     ),
+    (
+        "crn",
+        "SELECT json_extract(said.value, '$.name')
+           || coalesce(', ' || (SELECT min(local_on) || ' ' || local_time FROM sessions
+                WHERE course_run_id = course_runs.course_run_id), '')
+           || ', ' || studios.name AS name
+         FROM course_runs JOIN services USING (service_id) JOIN studios USING (studio_id),
+           json_each(services.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE course_run_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
     ("frm", "SELECT name FROM forms WHERE form_id = ?"),
     (
         "fan",
@@ -190,14 +201,6 @@ pub const NAMED: &[(&str, &str)] = &[
         "std",
         "SELECT p.given_name || ' ' || p.family_name AS name
          FROM standing_appointments JOIN people AS p USING (person_id) WHERE standing_id = ?",
-    ),
-    (
-        "crn",
-        "SELECT json_extract(said.value, '$.name') || ', ' || studios.name AS name
-         FROM course_runs JOIN services USING (service_id) JOIN studios USING (studio_id),
-           json_each(services.copy_json) AS said
-         LEFT JOIN company ON company.default_locale = said.key
-         WHERE course_run_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
     ),
     (
         "lev",

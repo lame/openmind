@@ -11,7 +11,7 @@ use openmind_contract::products::{
     ProductCopy, ProductCreated, ProductInfo, Products,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::id::{Id, Product, TaxRate as TaxRateKind};
+use openmind_core::id::{CourseRun, Id, Merchant, Product, TaxRate as TaxRateKind};
 use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
 use openmind_core::order::TaxRate;
@@ -302,6 +302,19 @@ fn read_copy(form: &mut Form, copy: &ProductCopy) -> ProductCopy {
     }
 }
 
+/// Whether the course is at a studio of this merchant. Nobody sells the courses of another owner.
+fn is_held_by(
+    run: &Id<CourseRun>,
+    merchant: &Id<Merchant>,
+    repos: &dyn Repos,
+) -> Result<bool, Stop> {
+    let Some(run) = repos.courses().run(run)? else {
+        return Ok(false);
+    };
+    let rules = repos.places().rules(&run.studio)?;
+    Ok(rules.is_some_and(|rules| rules.merchant == *merchant))
+}
+
 fn check_coverage(
     form: &mut Form,
     row: &ProductRow,
@@ -323,7 +336,9 @@ fn check_coverage(
     }
     if let ProductTerms::Course { run } = &row.terms {
         let kept = before.is_some_and(|before| before.terms == row.terms);
-        let known = kept || repos.products().is_there(Named::CourseRun(run))?;
+        let known = kept
+            || (repos.products().is_there(Named::CourseRun(run))?
+                && is_held_by(run, &row.merchant, repos)?);
         form.check("terms", known);
     }
     Ok(())

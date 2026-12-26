@@ -48,7 +48,7 @@ macro_rules! visits {
             ", s.service_id, s.studio_id, s.series_id, s.series_on, s.room_id, s.starts_at,
                s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity, s.state,
                s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
-               s.standing_id, s.standing_on,
+               s.standing_id, s.standing_on, s.course_run_id,
                a.before_minutes + coalesce(h.travel_minutes, 0) AS before_minutes,
                a.after_minutes + coalesce(h.travel_minutes, 0) AS after_minutes,
                s.client_place_id,

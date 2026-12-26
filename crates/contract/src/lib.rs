@@ -8,6 +8,7 @@ pub mod bookings;
 pub mod books;
 pub mod change_sets;
 pub mod company;
+pub mod courses;
 pub mod experiments;
 pub mod forms;
 pub mod homes;

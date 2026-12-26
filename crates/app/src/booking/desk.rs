@@ -114,7 +114,7 @@ fn take_again(
     }
 }
 
-pub(super) fn used_for(
+pub fn used_for(
     row: &BookingRow,
     place: &Place,
     wish: &Wish,
@@ -286,7 +286,7 @@ impl Command for ForgiveBooking {
     }
 }
 
-pub(super) fn is_paid(row: &BookingRow, repos: &dyn Repos) -> Result<bool, Stop> {
+pub fn is_paid(row: &BookingRow, repos: &dyn Repos) -> Result<bool, Stop> {
     let roster = repos.bookings().roster(&row.session)?;
     let line = roster.into_iter().find(|line| line.booking.id == row.id);
     Ok(line.is_none_or(|line| line.payment != PaidWith::Nothing))

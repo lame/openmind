@@ -120,6 +120,13 @@ impl Query for GetBookingOptions {
             (found.outlook, found.pass) = (Outlook::NotPossible, None);
             problem = Some(ProblemCode::NotLive);
         }
+        if let (None, Err(why)) = (state, place.check_single(&person, repos)) {
+            let Stop::Refused(why) = why else {
+                return Err(why);
+            };
+            (found.outlook, found.pass) = (Outlook::NotPossible, None);
+            problem = Some(why.code);
+        }
         let policy = &place.rules.booking;
         Ok(BookingOptions {
             outlook: found.outlook,

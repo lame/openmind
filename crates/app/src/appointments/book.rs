@@ -53,6 +53,7 @@ pub(super) fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> Ses
         service: option.service.clone(),
         studio: search.studio.id.clone(),
         in_series: None,
+        course: None,
         slot: taken.slot,
         staging: staging(option.held_at, taken.instructor, taken.room),
         private: Some(Private {
