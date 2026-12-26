@@ -3,8 +3,9 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::appointment::Around;
-use openmind_core::id::{AppointmentOption, Id, Person, Room, StandingTime, Studio};
+use openmind_core::id::{AppointmentOption, Booking, Id, Person, Room, StandingTime, Studio};
 use openmind_core::schedule::{Day, Rule};
+use serde::{Deserialize, Serialize};
 
 use super::Saved;
 use super::bookings::BookingRow;
@@ -32,6 +33,13 @@ pub struct StandingRow {
     pub version: u32,
 }
 
+/// How far the job that pays has come in one round.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PaidUpTo {
+    pub starts_at: Timestamp,
+    pub booking: Id<Booking>,
+}
+
 pub trait StandingRepo {
     fn standing(&self, id: &Id<StandingTime>) -> Result<Option<StandingRow>, DbFault>;
     /// Those that go on after this day, by weekday and time.
@@ -54,6 +62,12 @@ pub trait StandingRepo {
     fn standing_with(&self, resource: Resource<'_>, day: Date)
     -> Result<Vec<StandingRow>, DbFault>;
     fn set_standing_made(&self, id: &Id<StandingTime>, day: Date) -> Result<(), DbFault>;
+    /// Those whose usual room the option no longer has get this one.
+    fn keep_to_rooms(
+        &self,
+        option: &Id<AppointmentOption>,
+        room: Option<&Id<Room>>,
+    ) -> Result<(), DbFault>;
     /// Whether one with this option has days that are not made yet.
     fn has_standing(&self, option: &Id<AppointmentOption>) -> Result<bool, DbFault>;
     /// Its sessions that the rule gave a day from this one on.
@@ -62,10 +76,13 @@ pub trait StandingRepo {
         id: &Id<StandingTime>,
         from: Date,
     ) -> Result<Vec<SessionRow>, DbFault>;
-    /// Places in sessions of standing times that begin in this time and are not paid.
+    /// Places in sessions of standing times that begin in this time and are not paid, by their begin
+    /// and id. Those `after` one of them, and not more than `most`.
     fn standing_unpaid(
         &self,
         from: Timestamp,
         until: Timestamp,
+        after: Option<&PaidUpTo>,
+        most: u32,
     ) -> Result<Vec<BookingRow>, DbFault>;
 }

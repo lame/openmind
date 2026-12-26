@@ -154,6 +154,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
             | JobName::MoveWaitlists
             | JobName::SettleVisits
             | JobName::KeepStandingTimes
+            | JobName::PayStandingTimes
             | JobName::EndPasses => continue,
         };
         note(tools.store, ask, |repos| match &went {

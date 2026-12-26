@@ -1,17 +1,19 @@
 //! A client has the same time every week, and each session can go its own way.
 
-use openmind_contract::appointments::{ArchiveAppointmentOption, MoveAppointment};
-use openmind_contract::bookings::{MarkNoShow, Payment, Visit};
+use openmind_contract::appointments::{ArchiveAppointmentOption, MoveAppointment, OptionPlan};
+use openmind_contract::bookings::{BookForClient, MarkNoShow, Payment, Visit};
 use openmind_contract::people::ArchivePerson;
-use openmind_contract::schedule::{CreateSeries, Plan, Repeats, SessionCreated};
+use openmind_contract::schedule::{ChangeSession, CreateSeries, Plan, Repeats, SessionCreated};
 use openmind_contract::standing::{
     EndStandingTime, ListMyStandingTimes, ListStandingTimes, StandingTimeInfo, StandingTimeStarted,
     StandingTimes, StartStandingTime,
 };
+use openmind_core::access::OwnWork;
 use openmind_core::booking::BookingState;
 use openmind_core::booking::policy::{BookingPolicy, MissedRule};
-use openmind_core::id::{StandingTime, Studio as StudioKind};
+use openmind_core::id::{Room, StandingTime, Studio as StudioKind};
 use openmind_core::schedule::Day;
+use openmind_ports::repos::{Ending, Store};
 
 use super::booking::{EVE, FLO};
 use super::office::{ANA, BO, CY, wrong};
@@ -19,6 +21,7 @@ use super::private::{FRIDAY, Private};
 use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
+use crate::booking::later::pay_due;
 
 impl Private {
     fn fridays(&self, person: u8) -> StartStandingTime {
@@ -376,4 +379,216 @@ fn only_the_desk_or_who_gives_it_starts_one() {
         .collect();
     assert_eq!(fields, ["from", "time", "every_weeks", "until"]);
     assert!(private.desk.act(BO, &asked).is_ok());
+}
+
+fn class_series(private: &Private, from: &str, time: &str) -> CreateSeries {
+    let classes = &private.desk.classes;
+    CreateSeries {
+        studio_id: id(1),
+        service_id: classes.service.clone(),
+        from: from.to_owned(),
+        repeats: Repeats {
+            days: vec![Day::Friday],
+            every_weeks: 1,
+            until: None,
+        },
+        plan: classes.plan(time),
+    }
+}
+
+#[test]
+fn a_series_that_was_there_first_goes_on() {
+    let mut private = Private::open();
+    let series = class_series(&private, "2027-02-19", "10:30");
+    assert!(private.desk.act(ANA, &series).is_ok());
+    let started = private.start(EVE);
+    assert_eq!(started.not_free[0].to_string(), "2027-02-19");
+    for month in ["02", "03", "04", "05"] {
+        private.desk.at(&format!("2027-{month}-10T15:00:00Z"));
+        private.work();
+    }
+    let june = private.desk.classes.all("2027-06-01", "2027-06-30");
+    assert_eq!(june.len(), 4);
+    assert_eq!(private.days(EVE), Vec::<String>::new());
+}
+
+#[test]
+fn a_class_that_has_its_time_can_still_be_edited() {
+    let private = Private::open();
+    let classes = &private.desk.classes;
+    let class: SessionCreated = read(
+        private
+            .desk
+            .act(ANA, &classes.on("2027-03-05", classes.plan("10:30"))),
+    );
+    private.start(EVE);
+    let edit = |time, capacity| ChangeSession {
+        studio_id: id(1),
+        session_id: class.session_id.clone(),
+        day: "2027-03-05".to_owned(),
+        plan: Plan {
+            capacity,
+            ..classes.plan(time)
+        },
+        version: 1,
+    };
+    let later = private.desk.act(ANA, &edit("10:15", 8));
+    assert_eq!(code(later), Some(ProblemCode::RoomTaken));
+    assert!(private.desk.act(ANA, &edit("10:30", 8)).is_ok());
+}
+
+#[test]
+fn an_option_that_changes_its_rooms_takes_the_standing_time_along() {
+    let private = Private::open();
+    private.desk.classes.office.studio.script(
+        "INSERT INTO rooms SELECT 'roo_00000000090000000000000000', location_id, 'Small', capacity,
+           0, NULL, 1 FROM rooms LIMIT 1;",
+    );
+    private.start(EVE);
+    let small = OptionPlan {
+        room_ids: vec![id(9)],
+        ..private.plan.clone()
+    };
+    let changed = private.change(small);
+    assert!(changed.is_ok(), "{changed:?}");
+    let classes = &private.desk.classes;
+    let class = |room: Id<Room>| {
+        let plan = Plan {
+            room_id: Some(room),
+            instructor_id: None,
+            ..classes.plan("10:30")
+        };
+        private.desk.act(ANA, &classes.on("2027-04-02", plan))
+    };
+    assert!(class(classes.room.clone()).is_ok());
+    assert_eq!(code(class(id(9))), Some(ProblemCode::RoomTaken));
+}
+
+#[test]
+fn the_client_must_be_here_and_free_also_months_ahead() {
+    let private = Private::open();
+    let far = |person| StartStandingTime {
+        from: "2027-02-19".to_owned(),
+        ..private.fridays(person)
+    };
+    let nobody = private.desk.act(CY, &far(88));
+    assert_eq!(code(nobody), Some(ProblemCode::NotFound));
+    let archive = ArchivePerson { person_id: id(FLO) };
+    assert!(private.desk.act(ANA, &archive).is_ok());
+    let gone = private.desk.act(CY, &far(FLO));
+    assert_eq!(code(gone), Some(ProblemCode::NotFound));
+    let classes = &private.desk.classes;
+    let plan = Plan {
+        room_id: None,
+        instructor_id: None,
+        ..classes.plan("10:30")
+    };
+    let class: SessionCreated = read(private.desk.act(ANA, &classes.on("2027-02-19", plan)));
+    let place = BookForClient {
+        session_id: class.session_id,
+        person_id: id(EVE),
+        ..BookForClient::example()
+    };
+    assert!(private.desk.act(CY, &place).is_ok());
+    let elsewhere = private.desk.act(CY, &far(EVE));
+    assert_eq!(code(elsewhere), Some(ProblemCode::BookedElsewhere));
+    let started = private.start(EVE);
+    assert_eq!(started.not_free[0].to_string(), "2027-02-19");
+    let seconds = StartStandingTime {
+        time: "10:00:30".to_owned(),
+        ..private.fridays(EVE)
+    };
+    assert_eq!(wrong(private.desk.act(CY, &seconds))[0].0, "time");
+}
+
+#[test]
+fn a_day_on_which_the_client_is_elsewhere_leaves_nothing_behind() {
+    let private = Private::open();
+    let count = |sql| private.desk.classes.office.studio.count(sql);
+    let classes = &private.desk.classes;
+    let plan = Plan {
+        room_id: None,
+        instructor_id: None,
+        ..classes.plan("10:30")
+    };
+    let class: SessionCreated = read(private.desk.act(ANA, &classes.on("2027-01-15", plan)));
+    private.desk.give_pass(EVE, 1);
+    assert!(private.desk.book(EVE, &class.session_id).is_ok());
+    let started = private.start(EVE);
+    assert_eq!((started.sessions, started.not_free.len()), (3, 1));
+    let odd = "SELECT count(*) AS n FROM events WHERE subject_kind = 'session'
+               AND subject_id NOT IN (SELECT session_id FROM sessions)";
+    assert_eq!(count(odd), 0);
+}
+
+#[test]
+fn every_second_week_leaves_the_other_weeks_free() {
+    let private = Private::open();
+    let started: StandingTimeStarted = read(private.desk.act(
+        CY,
+        &StartStandingTime {
+            every_weeks: 2,
+            until: Some("2027-02-19".to_owned()),
+            ..private.fridays(EVE)
+        },
+    ));
+    assert_eq!(started.sessions, 2);
+    assert_eq!(private.days(EVE), ["2027-01-08 10:00", "2027-01-22 10:00"]);
+    assert_eq!(private.times(FLO, "2027-02-12").len(), 7);
+    assert_eq!(private.times(FLO, "2027-02-19").len(), 2);
+    assert_eq!(private.times(FLO, "2027-03-05").len(), 7);
+}
+
+#[test]
+fn a_visit_is_also_taken_if_only_the_last_job_was_there() {
+    let mut private = Private::open();
+    private.desk.give_pass(EVE, 5);
+    private.start(EVE);
+    private.desk.at("2027-01-09T17:00:00Z");
+    private.work();
+    assert_eq!(private.desk.left(EVE), Some(4));
+}
+
+#[test]
+fn those_without_a_pass_hold_up_nobody() {
+    let mut private = Private::open();
+    private.desk.give_pass(FLO, 5);
+    private.start(EVE);
+    let later = StartStandingTime {
+        time: "11:30".to_owned(),
+        ..private.fridays(FLO)
+    };
+    assert!(private.desk.act(CY, &later).is_ok());
+    private.desk.at("2027-01-08T14:00:00Z");
+    let studio = &private.desk.classes.office.studio;
+    let ask = Ask {
+        now: private.desk.classes.office.now,
+        ..studio.ask(&Actor::Job(OwnWork::TimedJobs))
+    };
+    // One in each go.
+    let mut goes = Vec::new();
+    for _ in 0..3 {
+        let done = studio.store.change(&mut |repos| {
+            goes.push(pay_due(repos, &ask, 1).ok());
+            Ok(Ending::Keep)
+        });
+        assert_eq!(done, Ok(()));
+    }
+    assert_eq!(goes, [Some(true), Some(true), Some(false)]);
+    assert_eq!(private.desk.left(FLO), Some(4));
+}
+
+#[test]
+fn an_instructor_sees_and_ends_only_their_own() {
+    let private = Private::open();
+    let started = private.start(EVE);
+    private.desk.classes.office.studio.script(
+        "UPDATE standing_appointments SET instructor_id = 'per_00000000010000000000000000';",
+    );
+    let refused = private.ends(BO, &started.standing_id, "2027-01-15");
+    assert_eq!(code(refused), Some(ProblemCode::NotFound));
+    let asked = format!("studio_id={}", id::<StudioKind>(1));
+    let office = &private.desk.classes.office;
+    let seen: StandingTimes = read(office.ask::<ListStandingTimes>(BO, pairs(&asked)));
+    assert_eq!(seen.items, []);
 }

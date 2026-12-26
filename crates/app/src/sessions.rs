@@ -122,7 +122,7 @@ impl Command for CreateSession {
             cancelled_reason: None,
             version: 1,
         };
-        check_free_for_class(&row, repos, ask.now)?;
+        check_free_for_class(&row, None, repos, ask.now)?;
         repos.schedule().add_session(&row)?;
         let session_id = row.id.clone();
         note(&DomainEvent::SessionPlanned { session: row.id }, repos, ask)?;
@@ -172,21 +172,21 @@ impl Command for ChangeSession {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let setting = setting(&self.studio_id, repos, ask)?;
-        let row = coming(&self.session_id, &self.studio_id, repos)?;
+        let was = coming(&self.session_id, &self.studio_id, repos)?;
         let said = Said {
             day: &self.day,
             plan: &self.plan,
-            service: &row.service,
+            service: &was.service,
         };
         let (slot, staging) = read(&said, &setting, repos, ask)?;
         let row = SessionRow {
-            changed: changed(&row, &slot, &staging),
+            changed: changed(&was, &slot, &staging),
             slot,
             staging,
             version: self.version,
-            ..row
+            ..was.clone()
         };
-        check_free_for_class(&row, repos, ask.now)?;
+        check_free_for_class(&row, Some(&was), repos, ask.now)?;
         kept(repos.schedule().change_session(&row)?)?;
         // There may be more places now.
         waitlist::after_change(&row, repos, ask)?;

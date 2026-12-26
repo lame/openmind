@@ -159,16 +159,23 @@ pub fn check_free(session: &SessionRow, repos: &dyn Repos, now: Timestamp) -> Re
     Ok(())
 }
 
-/// The same for a class. Nobody's standing time is given away months ahead.
+/// The same for a class that staff plan. Nobody's standing time is given away months ahead. What the
+/// class held before, if there `was` one, it keeps.
 pub fn check_free_for_class(
     session: &SessionRow,
+    was: Option<&SessionRow>,
     repos: &dyn Repos,
     now: Timestamp,
 ) -> Result<(), Stop> {
     check_free(session, repos, now)?;
+    let was = was.filter(|was| was.slot == session.slot);
+    let was = was.map(|was| &was.staging);
     let room = session.staging.room.as_ref();
-    let room = room.map(|room| (Resource::Room(room), ProblemCode::RoomTaken));
+    let room = room.filter(|room| was.and_then(|was| was.room.as_ref()) != Some(room));
     let person = session.staging.instructor.as_ref();
+    let person =
+        person.filter(|person| was.and_then(|was| was.instructor.as_ref()) != Some(person));
+    let room = room.map(|room| (Resource::Room(room), ProblemCode::RoomTaken));
     let person = person.map(|person| (Resource::Person(person), ProblemCode::InstructorTaken));
     for (resource, code) in [room, person].into_iter().flatten() {
         if standing_needs(resource, session, repos)? {

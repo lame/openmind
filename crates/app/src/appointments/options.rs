@@ -377,6 +377,7 @@ impl Command for ChangeAppointmentOption {
         let id = option(&self.appointment_option_id, repos)?.id;
         let row = read(id, &self.option, repos)?;
         repos.appointments().change_option(&row)?;
+        repos.standing().keep_to_rooms(&row.id, row.rooms.first())?;
         note(row.id, repos, ask)
     }
 }

@@ -2,7 +2,7 @@
 //! the client, and each can be moved or cancelled without touching the others.
 
 use jiff::ToSpan;
-use jiff::civil::Date;
+use jiff::civil::{Date, Time};
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::standing::{
@@ -16,6 +16,7 @@ use openmind_core::schedule::{Days, Rule, SessionState};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::BookingSource;
+use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::schedule::{InStanding, Private, SessionRow};
@@ -26,7 +27,7 @@ use super::book::{Taken, at_any_time, begin, session};
 use super::option;
 use super::times::Search;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
-use crate::booking::{Guest, later, sees_who_comes, works_the_desk};
+use crate::booking::{Guest, Place, sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
 use crate::form::Form;
 use crate::instructors::shown_instructors;
@@ -48,6 +49,26 @@ fn horizon(today: Date) -> Date {
 
 fn note(event: &DomainEvent, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     repos.events().add(event, ask.actor, ask.now)
+}
+
+/// Whether the client is here, and is nowhere else then.
+fn check_client(
+    row: &StandingRow,
+    session: &SessionRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let client = repos.directory().get(&row.person)?;
+    if client.is_none_or(|person| person.presence != Presence::Active) {
+        return Err(ProblemCode::NotFound.into());
+    }
+    let clash = repos
+        .bookings()
+        .clash(&row.person, &session.slot, &session.id, ask.now)?;
+    if clash.is_some() {
+        return Err(ProblemCode::BookedElsewhere.into());
+    }
+    Ok(())
 }
 
 /// The session of one day, in the usual room, or in another that is free.
@@ -73,6 +94,7 @@ fn on_day(
             room: None,
         };
         let session = session(&search, taken, ask.new_id()?);
+        check_client(row, &session, repos, ask)?;
         at_any_time(&search, session, repos, ask.now)
     };
     let usual = row.room.iter().filter(|room| option.rooms.contains(room));
@@ -98,6 +120,7 @@ fn make(
     ask: &Ask<'_>,
 ) -> Result<Option<()>, Stop> {
     let made = on_day(row, day, here, repos, ask).and_then(|session| {
+        Place::of(session.clone(), repos)?.check_ours()?;
         let id = session.id.clone();
         let standing = Some(InStanding {
             id: row.id.clone(),
@@ -118,7 +141,7 @@ fn make(
         let how = (AskedBy::Staff, PayWish::AtDesk);
         let booked = begin(session, &guest, how, repos, ask);
         if matches!(booked, Err(Stop::Refused(_) | Stop::RefusedAndNoted(_))) {
-            // Such as when the client has something else then.
+            // All that is known to be in the way was looked at before.
             repos.schedule().remove_session(&id)?;
         }
         booked
@@ -130,7 +153,7 @@ fn make(
     }
 }
 
-/// Keeps every standing time booked up to the horizon, and pays what can no longer be cancelled.
+/// Keeps every standing time booked up to the horizon.
 /// Whether there is more to do.
 pub fn keep(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, Stop> {
     let studios = repos.places().studios()?;
@@ -157,7 +180,6 @@ pub fn keep(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, Stop> {
             }
         }
     }
-    later::pay_due(repos, ask)?;
     Ok(!due.is_empty())
 }
 
@@ -168,7 +190,9 @@ fn rule(asked: &StartStandingTime, setting: &Setting) -> Result<Rule, Stop> {
     let last = setting.today.saturating_add(DAYS_TOLD.days());
     let fits = |day: &Date| *day >= setting.today && *day <= last;
     form.check("from", from.as_ref().map_or(true, fits));
-    let time = form.read("time", &asked.time);
+    let time: Result<Time, _> = form.read("time", &asked.time);
+    let is_minute = |time: &Time| time.second() == 0 && time.subsec_nanosecond() == 0;
+    form.check("time", time.as_ref().map_or(true, is_minute));
     let turn = (1..=LONGEST_TURN).contains(&asked.every_weeks);
     form.check("every_weeks", turn);
     let until = asked.until.as_deref();
@@ -241,6 +265,7 @@ impl Command for StartStandingTime {
         };
         let here = (&option, &setting.studio);
         let found = on_day(&row, first, here, repos, ask)?;
+        Place::of(found.clone(), repos)?.check_ours()?;
         if found.slot.starts_at <= ask.now {
             return Err(Refusal::wrong("time").into());
         }
@@ -266,10 +291,6 @@ impl Command for StartStandingTime {
             } else {
                 not_free.push(day);
             }
-        }
-        if not_free.first() == Some(&first) {
-            // The instructor and the room are free, so it is the client who is not.
-            return Err(ProblemCode::BookedElsewhere.into());
         }
         not_free.extend(later);
         let standing = row.id.clone();

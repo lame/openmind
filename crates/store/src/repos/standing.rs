@@ -3,14 +3,14 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::appointment::Around;
-use openmind_core::id::{AppointmentOption, Id, Person, StandingTime, Studio};
+use openmind_core::id::{AppointmentOption, Id, Person, Room, StandingTime, Studio};
 use openmind_core::schedule::{Day, Days, Rule};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::schedule::{Resource, SessionRow};
-use openmind_ports::repos::standing::{StandingRepo, StandingRow};
+use openmind_ports::repos::standing::{PaidUpTo, StandingRepo, StandingRow};
 
 use super::SqlRepos;
 use super::bookings::{booking, booking_columns};
@@ -198,6 +198,20 @@ impl<S: Sql> StandingRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn keep_to_rooms(
+        &self,
+        option: &Id<AppointmentOption>,
+        room: Option<&Id<Room>>,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE standing_appointments SET room_id = ?1
+             WHERE appointment_option_id = ?2 AND (room_id IS NULL OR room_id NOT IN
+               (SELECT room_id FROM appointment_rooms WHERE appointment_option_id = ?2))",
+            &[room.map(Id::as_str).into(), option.as_str().into()],
+        )?;
+        Ok(())
+    }
+
     fn has_standing(&self, option: &Id<AppointmentOption>) -> Result<bool, DbFault> {
         let found = self.0.rows(
             "SELECT 1 AS n FROM standing_appointments
@@ -229,6 +243,8 @@ impl<S: Sql> StandingRepo for SqlRepos<'_, S> {
         &self,
         from: Timestamp,
         until: Timestamp,
+        after: Option<&PaidUpTo>,
+        most: u32,
     ) -> Result<Vec<BookingRow>, DbFault> {
         self.0.rows(
             concat!(
@@ -236,14 +252,21 @@ impl<S: Sql> StandingRepo for SqlRepos<'_, S> {
                 booking_columns!(),
                 " FROM sessions AS s JOIN bookings AS b USING (session_id)
                   WHERE s.standing_id IS NOT NULL AND s.state IN ('open', 'finished')
-                    AND s.starts_at BETWEEN ? AND ? AND b.state IN ('booked', 'attended')
+                    AND s.starts_at BETWEEN ?1 AND ?2
+                    AND (s.starts_at, b.booking_id) > (?3, ?4) AND b.state IN ('booked', 'attended')
                     AND coalesce((SELECT sum(uses) FROM entitlement_uses AS u
                       WHERE u.booking_id = b.booking_id), 0) <= 0
                     AND NOT EXISTS (SELECT 1 FROM booking_orders AS o
                       WHERE o.booking_id = b.booking_id)
-                  ORDER BY s.starts_at, b.booking_id"
+                  ORDER BY s.starts_at, b.booking_id LIMIT ?5"
             ),
-            &[at(from), at(until)],
+            &[
+                at(from),
+                at(until),
+                after.map_or(at(from), |after| at(after.starts_at)),
+                after.map_or("", |after| after.booking.as_str()).into(),
+                i64::from(most).into(),
+            ],
             booking,
         )
     }
