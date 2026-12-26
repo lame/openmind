@@ -273,6 +273,25 @@
         },
         "type": "object"
       },
+      "CancelExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "version"
+        ],
+        "type": "object"
+      },
       "CancelPost": {
         "additionalProperties": false,
         "properties": {
@@ -352,6 +371,53 @@
           "name",
           "default_language",
           "brand",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/ExperimentGoal"
+          },
+          "goal_days": {
+            "format": "uint8",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionDraft"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "name",
+          "slot",
+          "goal",
+          "goal_days",
+          "versions",
           "version"
         ],
         "type": "object"
@@ -625,6 +691,23 @@
         ],
         "type": "object"
       },
+      "ChangeShortLink": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "target": {
+            "description": "The new page. What is already printed or posted leads there too.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "target"
+        ],
+        "type": "object"
+      },
       "ChangeStudio": {
         "additionalProperties": false,
         "description": "Replaces what is said about a studio. Its address on the web stays.",
@@ -741,6 +824,36 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "ChosenVersion": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/VersionContent"
+          },
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "is_counted": {
+            "description": "Whether to say when it was seen.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version_id": {
+            "pattern": "^exv_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "version_id",
+          "name",
+          "content",
+          "is_counted"
         ],
         "type": "object"
       },
@@ -939,6 +1052,45 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "CreateExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "goal": {
+            "$ref": "#/components/schemas/ExperimentGoal"
+          },
+          "goal_days": {
+            "description": "How long after seeing it the goal still counts.",
+            "format": "uint8",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "slot": {
+            "description": "The name of the tested part of the site, such as `home-heading`. Small letters and dashes.",
+            "type": "string"
+          },
+          "versions": {
+            "description": "Two to four.",
+            "items": {
+              "$ref": "#/components/schemas/VersionDraft"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "slot",
+          "goal",
+          "goal_days",
+          "versions"
         ],
         "type": "object"
       },
@@ -1165,6 +1317,37 @@
         ],
         "type": "object"
       },
+      "CreateShortLink": {
+        "additionalProperties": false,
+        "properties": {
+          "medium": {
+            "description": "What kind of place that is, such as `social`, `email` or `print`.",
+            "type": "string"
+          },
+          "plan_id": {
+            "default": null,
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "description": "Where it will stand, such as `instagram` or `door-poster`. Small letters and dashes.",
+            "type": "string"
+          },
+          "target": {
+            "description": "The page it leads to, beginning with `https://`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source",
+          "medium"
+        ],
+        "type": "object"
+      },
       "CreateStudio": {
         "additionalProperties": false,
         "description": "Adds a studio. Only staff see it until it is opened.",
@@ -1222,6 +1405,31 @@
         ],
         "type": "object"
       },
+      "DecideExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "winner_id": {
+            "description": "From now on everyone sees this one.",
+            "pattern": "^exv_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "winner_id",
+          "version"
+        ],
+        "type": "object"
+      },
       "Delivery": {
         "description": "Where people take part.",
         "oneOf": [
@@ -1268,6 +1476,215 @@
         },
         "required": [
           "session_id"
+        ],
+        "type": "object"
+      },
+      "ExperimentCreated": {
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id"
+        ],
+        "type": "object"
+      },
+      "ExperimentGoal": {
+        "description": "What a visitor should do. The page says when it happened.",
+        "oneOf": [
+          {
+            "enum": [
+              "schedule_seen"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "clicked",
+            "description": "The button or link of the tested part.",
+            "type": "string"
+          }
+        ]
+      },
+      "ExperimentInfo": {
+        "properties": {
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/ExperimentGoal"
+          },
+          "goal_days": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ExperimentState"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExperimentVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing before the first start."
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionInfo"
+            },
+            "type": "array"
+          },
+          "winner_id": {
+            "pattern": "^exv_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "experiment_id",
+          "name",
+          "slot",
+          "goal",
+          "goal_days",
+          "state",
+          "versions",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ExperimentState": {
+        "enum": [
+          "draft",
+          "running",
+          "paused",
+          "decided",
+          "cancelled"
+        ],
+        "type": "string"
+      },
+      "ExperimentVerdict": {
+        "description": "What the counts say so far.",
+        "oneOf": [
+          {
+            "properties": {
+              "more_days_needed": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "more_visitors_needed": {
+                "description": "Over all versions together.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "says": {
+                "const": "too_early",
+                "type": "string"
+              }
+            },
+            "required": [
+              "says",
+              "more_visitors_needed",
+              "more_days_needed"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "chances": {
+                "items": {
+                  "$ref": "#/components/schemas/VersionChance"
+                },
+                "type": "array"
+              },
+              "says": {
+                "const": "leaning",
+                "type": "string"
+              }
+            },
+            "required": [
+              "says",
+              "chances"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "chance": {
+                "$ref": "#/components/schemas/VersionChance"
+              },
+              "says": {
+                "const": "winner",
+                "type": "string"
+              }
+            },
+            "required": [
+              "says",
+              "chance"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "says": {
+                "const": "no_real_difference",
+                "type": "string"
+              }
+            },
+            "required": [
+              "says"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Experiments": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -2147,6 +2564,41 @@
         ],
         "type": "object"
       },
+      "NoteGoalReached": {
+        "additionalProperties": false,
+        "properties": {
+          "goal": {
+            "$ref": "#/components/schemas/ExperimentGoal"
+          },
+          "visitor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal",
+          "visitor"
+        ],
+        "type": "object"
+      },
+      "NoteVersionSeen": {
+        "additionalProperties": false,
+        "description": "A visitor had the tested part on their screen.",
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "visitor": {
+            "description": "A random id that the site made for this browser, of 16 to 64 letters, digits and dashes.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "visitor"
+        ],
+        "type": "object"
+      },
       "OpenStudio": {
         "additionalProperties": false,
         "description": "Shows a studio to everyone.",
@@ -2432,6 +2884,25 @@
           "email",
           "password",
           "client"
+        ],
+        "type": "object"
+      },
+      "PauseExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "version"
         ],
         "type": "object"
       },
@@ -3981,6 +4452,62 @@
         ],
         "type": "object"
       },
+      "ShortLinkInfo": {
+        "properties": {
+          "clicks": {
+            "description": "How often it was opened, by people and by programs that look ahead.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "link": {
+            "description": "What to copy.",
+            "type": "string"
+          },
+          "medium": {
+            "type": "string"
+          },
+          "plan_id": {
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "link",
+          "target",
+          "source",
+          "medium",
+          "clicks"
+        ],
+        "type": "object"
+      },
+      "ShortLinks": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShortLinkInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "SignInAnswer": {
         "description": "What a right first step leads to.",
         "oneOf": [
@@ -4081,6 +4608,25 @@
         },
         "required": [
           "email"
+        ],
+        "type": "object"
+      },
+      "StartExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "version"
         ],
         "type": "object"
       },
@@ -4363,6 +4909,150 @@
         "required": [
           "given_name",
           "family_name"
+        ],
+        "type": "object"
+      },
+      "VersionChance": {
+        "properties": {
+          "best_bps": {
+            "description": "That this version is the best of all, in hundredths of a percent.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version_id": {
+            "pattern": "^exv_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "best_bps"
+        ],
+        "type": "object"
+      },
+      "VersionChoice": {
+        "properties": {
+          "chosen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChosenVersion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing when there is nothing to choose for this part. The page then shows what it has."
+          }
+        },
+        "type": "object"
+      },
+      "VersionContent": {
+        "additionalProperties": false,
+        "description": "The words of one version. A page that brings its own words leaves them empty, and goes by the\nname of the version.",
+        "properties": {
+          "button": {
+            "default": "",
+            "type": "string"
+          },
+          "heading": {
+            "default": "",
+            "type": "string"
+          },
+          "link": {
+            "default": null,
+            "description": "Where the button leads, beginning with `https://`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "default": "",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "VersionDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/VersionContent",
+            "default": {
+              "button": "",
+              "heading": "",
+              "link": null,
+              "text": ""
+            }
+          },
+          "is_present": {
+            "description": "What is there today. Exactly one version is, and it is shown whenever something is wrong.",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "share_bps": {
+            "description": "The part of the visitors who see it, in hundredths of a percent. At least 1,000.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "is_present",
+          "share_bps"
+        ],
+        "type": "object"
+      },
+      "VersionInfo": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/VersionContent"
+          },
+          "goals": {
+            "description": "How many of them reached the goal in time.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "is_present": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "seen": {
+            "description": "Visitors who had it on their screen.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "share_bps": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version_id": {
+            "pattern": "^exv_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "name",
+          "is_present",
+          "share_bps",
+          "content",
+          "seen",
+          "goals"
         ],
         "type": "object"
       }
@@ -6440,6 +7130,426 @@
         "summary": "Set the weekly posting times"
       }
     },
+    "/api/v1/marketing/experiments": {
+      "get": {
+        "description": "The tests, the newest first, with who saw which version, how many reached the goal, and what the counts say so far.",
+        "operationId": "list_experiments",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Experiments"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A/B tests"
+      }
+    },
+    "/api/v1/marketing/experiments/cancel": {
+      "post": {
+        "description": "Ends the test without a winner. Everyone sees what was there before.",
+        "operationId": "cancel_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CancelExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Cancel an A/B test"
+      }
+    },
+    "/api/v1/marketing/experiments/change": {
+      "post": {
+        "description": "Replaces everything about a test that was never started. After the start its versions stay as they are, or its counts would mean nothing.",
+        "operationId": "change_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "goal": "clicked",
+                "goal_days": 14,
+                "name": "Heading of the home page",
+                "slot": "home-heading",
+                "version": 1,
+                "versions": [
+                  {
+                    "content": {
+                      "button": "",
+                      "heading": "Yoga by the harbour",
+                      "link": null,
+                      "text": ""
+                    },
+                    "is_present": true,
+                    "name": "As it is",
+                    "share_bps": 5000
+                  },
+                  {
+                    "content": {
+                      "button": "",
+                      "heading": "Your first class is on us",
+                      "link": null,
+                      "text": ""
+                    },
+                    "is_present": false,
+                    "name": "First class",
+                    "share_bps": 5000
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change an A/B test"
+      }
+    },
+    "/api/v1/marketing/experiments/create": {
+      "post": {
+        "description": "Makes a test of two to four versions of one part of the site. Nobody sees it before it is started. Prices cannot be tested.",
+        "operationId": "create_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "goal": "clicked",
+                "goal_days": 7,
+                "name": "Heading of the home page",
+                "slot": "home-heading",
+                "versions": [
+                  {
+                    "content": {
+                      "button": "",
+                      "heading": "Yoga by the harbour",
+                      "link": null,
+                      "text": ""
+                    },
+                    "is_present": true,
+                    "name": "As it is",
+                    "share_bps": 5000
+                  },
+                  {
+                    "content": {
+                      "button": "",
+                      "heading": "Your first class is on us",
+                      "link": null,
+                      "text": ""
+                    },
+                    "is_present": false,
+                    "name": "First class",
+                    "share_bps": 5000
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make an A/B test"
+      }
+    },
+    "/api/v1/marketing/experiments/decide": {
+      "post": {
+        "description": "Ends the test and shows everyone the version that was picked, until another test runs in that place.",
+        "operationId": "decide_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "version": 1,
+                "winner_id": "exv_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DecideExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End an A/B test with a winner"
+      }
+    },
+    "/api/v1/marketing/experiments/pause": {
+      "post": {
+        "description": "Shows everyone what was there before, and counts no new visitors.",
+        "operationId": "pause_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PauseExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Pause an A/B test"
+      }
+    },
+    "/api/v1/marketing/experiments/start": {
+      "post": {
+        "description": "Shows the versions to visitors, or goes on after a pause. One test at a time for each part of the site.",
+        "operationId": "start_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start an A/B test"
+      }
+    },
     "/api/v1/marketing/ideas": {
       "get": {
         "description": "The ideas for posts, the newest first, each with the number of posts made from it.",
@@ -6638,6 +7748,149 @@
           }
         },
         "summary": "Note an idea"
+      }
+    },
+    "/api/v1/marketing/links": {
+      "get": {
+        "description": "The short links with the pages they lead to and how often each was opened.",
+        "operationId": "list_short_links",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortLinks"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Short links"
+      }
+    },
+    "/api/v1/marketing/links/change": {
+      "post": {
+        "description": "Leads a short link to another page. What is already posted or printed leads there too.",
+        "operationId": "change_short_link",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "7k3mx9a",
+                "target": "https://www.example.com/workshops"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeShortLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Lead a short link elsewhere"
+      }
+    },
+    "/api/v1/marketing/links/create": {
+      "post": {
+        "description": "Makes a short link to a page, for a post, an email or a printed code. It counts how often it is opened and tells the page where the visitor came from.",
+        "operationId": "create_short_link",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "medium": "social",
+                "plan_id": null,
+                "source": "instagram",
+                "target": "https://www.example.com/classes"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateShortLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortLinkInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a short link"
       }
     },
     "/api/v1/marketing/networks": {
@@ -7550,6 +8803,171 @@
           }
         },
         "summary": "Studios and rooms"
+      }
+    },
+    "/api/v1/public/experiments/choose": {
+      "get": {
+        "description": "The version of a part of the site that this visitor sees, always the same one. Nothing is chosen where no test was made; the page then shows what it has.",
+        "operationId": "choose_version",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "slot",
+            "required": true,
+            "schema": {
+              "description": "The name of the part of the site.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "visitor",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "A random id that the site made for this browser, of 16 to 64 letters, digits and dashes.\nLeave it out for someone who did not agree to such an id. They see what was there before the\ntest, and are not counted.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionChoice"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Which version to show"
+      }
+    },
+    "/api/v1/public/experiments/goal": {
+      "post": {
+        "description": "Counts the goal once for each test with this goal that the visitor saw before and in time.",
+        "operationId": "note_goal_reached",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "goal": "clicked",
+                "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NoteGoalReached"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A visitor reached a goal"
+      }
+    },
+    "/api/v1/public/experiments/seen": {
+      "post": {
+        "description": "Counts a visitor once, when the tested part was on their screen.",
+        "operationId": "note_version_seen",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NoteVersionSeen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A tested part was seen"
       }
     },
     "/api/v1/roles": {

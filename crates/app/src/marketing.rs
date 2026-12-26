@@ -11,7 +11,10 @@ use crate::action::{Ask, Stop};
 
 pub mod calendar;
 pub mod channels;
+pub mod choosing;
+pub mod experiments;
 pub mod ideas;
+pub mod links;
 pub mod plans;
 pub mod posts;
 pub(crate) mod reminders;

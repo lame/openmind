@@ -2,8 +2,10 @@
 //! from these types, so a doc comment here is text that others read.
 
 pub mod company;
+pub mod experiments;
 pub mod instance;
 pub mod levels;
+pub mod links;
 pub mod marketing;
 pub mod me;
 pub mod outside;

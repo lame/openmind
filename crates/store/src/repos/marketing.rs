@@ -10,7 +10,7 @@ use openmind_ports::repos::marketing::{ChannelRow, IdeaRow, Kept, MarketingRepo,
 
 use super::SqlRepos;
 use crate::columns::{
-    as_json, at, chosen, maybe_json, maybe_parsed, maybe_time, number, parsed, saved, word,
+    as_json, at, chosen, first, maybe_json, maybe_parsed, maybe_time, number, parsed, saved, word,
 };
 
 const CLOCK: &str = "%H:%M";
@@ -154,6 +154,15 @@ impl<S: Sql> MarketingRepo for SqlRepos<'_, S> {
             &[],
             plan,
         )
+    }
+
+    fn plan_tag(&self, plan: &Id<MarketingPlan>) -> Result<Option<Slug>, DbFault> {
+        let found = self.0.rows(
+            "SELECT tag FROM marketing_plans WHERE plan_id = ?",
+            &[plan.as_str().into()],
+            |row| parsed(row, "tag"),
+        )?;
+        Ok(first(found))
     }
 
     fn plan_tags(&self) -> Result<Vec<Slug>, DbFault> {

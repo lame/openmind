@@ -780,6 +780,146 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/marketing/experiments": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * A/B tests
+         * @description The tests, the newest first, with who saw which version, how many reached the goal, and what the counts say so far.
+         */
+        readonly get: operations["list_experiments"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/experiments/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel an A/B test
+         * @description Ends the test without a winner. Everyone sees what was there before.
+         */
+        readonly post: operations["cancel_experiment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/experiments/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change an A/B test
+         * @description Replaces everything about a test that was never started. After the start its versions stay as they are, or its counts would mean nothing.
+         */
+        readonly post: operations["change_experiment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/experiments/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make an A/B test
+         * @description Makes a test of two to four versions of one part of the site. Nobody sees it before it is started. Prices cannot be tested.
+         */
+        readonly post: operations["create_experiment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/experiments/decide": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End an A/B test with a winner
+         * @description Ends the test and shows everyone the version that was picked, until another test runs in that place.
+         */
+        readonly post: operations["decide_experiment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/experiments/pause": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Pause an A/B test
+         * @description Shows everyone what was there before, and counts no new visitors.
+         */
+        readonly post: operations["pause_experiment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/experiments/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Start an A/B test
+         * @description Shows the versions to visitors, or goes on after a pause. One test at a time for each part of the site.
+         */
+        readonly post: operations["start_experiment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/marketing/ideas": {
         readonly parameters: {
             readonly query?: never;
@@ -854,6 +994,66 @@ export interface paths {
          * @description Notes an idea for a post.
          */
         readonly post: operations["create_idea"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/links": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Short links
+         * @description The short links with the pages they lead to and how often each was opened.
+         */
+        readonly get: operations["list_short_links"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/links/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Lead a short link elsewhere
+         * @description Leads a short link to another page. What is already posted or printed leads there too.
+         */
+        readonly post: operations["change_short_link"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/links/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a short link
+         * @description Makes a short link to a page, for a post, an email or a printed code. It counts how often it is opened and tells the page where the visitor came from.
+         */
+        readonly post: operations["create_short_link"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -1194,6 +1394,66 @@ export interface paths {
         readonly get: operations["list_places"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/public/experiments/choose": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Which version to show
+         * @description The version of a part of the site that this visitor sees, always the same one. Nothing is chosen where no test was made; the page then shows what it has.
+         */
+        readonly get: operations["choose_version"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/public/experiments/goal": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * A visitor reached a goal
+         * @description Counts the goal once for each test with this goal that the visitor saw before and in time.
+         */
+        readonly post: operations["note_goal_reached"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/public/experiments/seen": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * A tested part was seen
+         * @description Counts a visitor once, when the tested part was on their screen.
+         */
+        readonly post: operations["note_version_seen"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -1749,6 +2009,11 @@ export interface components {
             /** @description The main colour, such as `#336699`. */
             readonly color?: string | null;
         };
+        readonly CancelExperiment: {
+            readonly experiment_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         readonly CancelPost: {
             readonly post_id: string;
             /** Format: uint32 */
@@ -1774,6 +2039,17 @@ export interface components {
              * @description The version that was seen before the change. A stale one is refused.
              */
             readonly version: number;
+        };
+        readonly ChangeExperiment: {
+            readonly experiment_id: string;
+            readonly goal: components["schemas"]["ExperimentGoal"];
+            /** Format: uint8 */
+            readonly goal_days: number;
+            readonly name: string;
+            readonly slot: string;
+            /** Format: uint32 */
+            readonly version: number;
+            readonly versions: readonly components["schemas"]["VersionDraft"][];
         };
         readonly ChangeIdea: {
             readonly idea_id: string;
@@ -1850,6 +2126,11 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly ChangeShortLink: {
+            readonly code: string;
+            /** @description The new page. What is already printed or posted leads there too. */
+            readonly target: string;
+        };
         /** @description Replaces what is said about a studio. Its address on the web stays. */
         readonly ChangeStudio: {
             readonly language: string;
@@ -1883,6 +2164,14 @@ export interface components {
         };
         readonly Channels: {
             readonly items: readonly components["schemas"]["ChannelInfo"][];
+        };
+        readonly ChosenVersion: {
+            readonly content: components["schemas"]["VersionContent"];
+            readonly experiment_id: string;
+            /** @description Whether to say when it was seen. */
+            readonly is_counted: boolean;
+            readonly name: string;
+            readonly version_id: string;
         };
         /**
          * @description The program a person signed in with.
@@ -1944,6 +2233,19 @@ export interface components {
         /** @description Adds a level above all the others. */
         readonly CreateClientLevel: {
             readonly name: string;
+        };
+        readonly CreateExperiment: {
+            readonly goal: components["schemas"]["ExperimentGoal"];
+            /**
+             * Format: uint8
+             * @description How long after seeing it the goal still counts.
+             */
+            readonly goal_days: number;
+            readonly name: string;
+            /** @description The name of the tested part of the site, such as `home-heading`. Small letters and dashes. */
+            readonly slot: string;
+            /** @description Two to four. */
+            readonly versions: readonly components["schemas"]["VersionDraft"][];
         };
         readonly CreateIdea: {
             /** @default  */
@@ -2009,6 +2311,16 @@ export interface components {
              */
             readonly minutes: number;
         };
+        readonly CreateShortLink: {
+            /** @description What kind of place that is, such as `social`, `email` or `print`. */
+            readonly medium: string;
+            /** @default null */
+            readonly plan_id: string | null;
+            /** @description Where it will stand, such as `instagram` or `door-poster`. Small letters and dashes. */
+            readonly source: string;
+            /** @description The page it leads to, beginning with `https://`. */
+            readonly target: string;
+        };
         /** @description Adds a studio. Only staff see it until it is opened. */
         readonly CreateStudio: {
             readonly language: string;
@@ -2026,6 +2338,13 @@ export interface components {
              */
             readonly version: number;
         };
+        readonly DecideExperiment: {
+            readonly experiment_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+            /** @description From now on everyone sees this one. */
+            readonly winner_id: string;
+        };
         /** @description Where people take part. */
         readonly Delivery: ("in_person" | "online_one_to_one" | "online_group") | "hybrid";
         /** @description Nothing more to say. */
@@ -2036,6 +2355,59 @@ export interface components {
         /** @description Signs another browser or phone out. */
         readonly EndSession: {
             readonly session_id: string;
+        };
+        readonly ExperimentCreated: {
+            readonly experiment_id: string;
+        };
+        /** @description What a visitor should do. The page says when it happened. */
+        readonly ExperimentGoal: "schedule_seen" | "clicked";
+        readonly ExperimentInfo: {
+            readonly ended_at?: string | null;
+            readonly experiment_id: string;
+            readonly goal: components["schemas"]["ExperimentGoal"];
+            /** Format: uint8 */
+            readonly goal_days: number;
+            readonly name: string;
+            readonly slot: string;
+            readonly started_at?: string | null;
+            readonly state: components["schemas"]["ExperimentState"];
+            /** @description Missing before the first start. */
+            readonly verdict?: components["schemas"]["ExperimentVerdict"] | null;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+            readonly versions: readonly components["schemas"]["VersionInfo"][];
+            readonly winner_id?: string | null;
+        };
+        readonly Experiments: {
+            readonly items: readonly components["schemas"]["ExperimentInfo"][];
+        };
+        /** @enum {string} */
+        readonly ExperimentState: "draft" | "running" | "paused" | "decided" | "cancelled";
+        /** @description What the counts say so far. */
+        readonly ExperimentVerdict: {
+            /** Format: uint16 */
+            readonly more_days_needed: number;
+            /**
+             * Format: uint32
+             * @description Over all versions together.
+             */
+            readonly more_visitors_needed: number;
+            /** @constant */
+            readonly says: "too_early";
+        } | {
+            readonly chances: readonly components["schemas"]["VersionChance"][];
+            /** @constant */
+            readonly says: "leaning";
+        } | {
+            readonly chance: components["schemas"]["VersionChance"];
+            /** @constant */
+            readonly says: "winner";
+        } | {
+            /** @constant */
+            readonly says: "no_real_difference";
         };
         readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known" | "taken";
         readonly FieldProblem: {
@@ -2278,6 +2650,16 @@ export interface components {
         readonly Networks: {
             readonly items: readonly components["schemas"]["NetworkInfo"][];
         };
+        readonly NoteGoalReached: {
+            readonly goal: components["schemas"]["ExperimentGoal"];
+            readonly visitor: string;
+        };
+        /** @description A visitor had the tested part on their screen. */
+        readonly NoteVersionSeen: {
+            readonly experiment_id: string;
+            /** @description A random id that the site made for this browser, of 16 to 64 letters, digits and dashes. */
+            readonly visitor: string;
+        };
         /** @description Shows a studio to everyone. */
         readonly OpenStudio: {
             readonly studio_id: string;
@@ -2358,6 +2740,11 @@ export interface components {
             readonly client: components["schemas"]["Client"];
             readonly email: string;
             readonly password: string;
+        };
+        readonly PauseExperiment: {
+            readonly experiment_id: string;
+            /** Format: uint32 */
+            readonly version: number;
         };
         /**
          * @description What a role can hold. Each one comes with the first command that needs it.
@@ -2749,6 +3136,23 @@ export interface components {
             /** @description By its IANA name, such as `America/New_York`. */
             readonly time_zone: string;
         };
+        readonly ShortLinkInfo: {
+            /**
+             * Format: uint32
+             * @description How often it was opened, by people and by programs that look ahead.
+             */
+            readonly clicks: number;
+            readonly code: string;
+            /** @description What to copy. */
+            readonly link: string;
+            readonly medium: string;
+            readonly plan_id?: string | null;
+            readonly source: string;
+            readonly target: string;
+        };
+        readonly ShortLinks: {
+            readonly items: readonly components["schemas"]["ShortLinkInfo"][];
+        };
         readonly SignedIn: {
             /** @description Someone new, whose name is not known yet. */
             readonly needs_name: boolean;
@@ -2770,6 +3174,11 @@ export interface components {
             readonly email: string;
             /** @description For the email, such as `es`. Without it, the company's language is used. */
             readonly language?: string | null;
+        };
+        readonly StartExperiment: {
+            readonly experiment_id: string;
+            /** Format: uint32 */
+            readonly version: number;
         };
         readonly StartOutsideSignIn: {
             readonly provider: components["schemas"]["Provider"];
@@ -2836,6 +3245,72 @@ export interface components {
             /** @description May be empty. */
             readonly family_name: string;
             readonly given_name: string;
+        };
+        readonly VersionChance: {
+            /**
+             * Format: uint16
+             * @description That this version is the best of all, in hundredths of a percent.
+             */
+            readonly best_bps: number;
+            readonly version_id: string;
+        };
+        readonly VersionChoice: {
+            /** @description Missing when there is nothing to choose for this part. The page then shows what it has. */
+            readonly chosen?: components["schemas"]["ChosenVersion"] | null;
+        };
+        /**
+         * @description The words of one version. A page that brings its own words leaves them empty, and goes by the
+         *     name of the version.
+         */
+        readonly VersionContent: {
+            /** @default  */
+            readonly button: string;
+            /** @default  */
+            readonly heading: string;
+            /**
+             * @description Where the button leads, beginning with `https://`.
+             * @default null
+             */
+            readonly link: string | null;
+            /** @default  */
+            readonly text: string;
+        };
+        readonly VersionDraft: {
+            /**
+             * @default {
+             *       "button": "",
+             *       "heading": "",
+             *       "link": null,
+             *       "text": ""
+             *     }
+             */
+            readonly content: components["schemas"]["VersionContent"];
+            /** @description What is there today. Exactly one version is, and it is shown whenever something is wrong. */
+            readonly is_present: boolean;
+            readonly name: string;
+            /**
+             * Format: uint16
+             * @description The part of the visitors who see it, in hundredths of a percent. At least 1,000.
+             */
+            readonly share_bps: number;
+        };
+        readonly VersionInfo: {
+            readonly content: components["schemas"]["VersionContent"];
+            /**
+             * Format: uint32
+             * @description How many of them reached the goal in time.
+             */
+            readonly goals: number;
+            readonly is_present: boolean;
+            readonly name: string;
+            /**
+             * Format: uint32
+             * @description Visitors who had it on their screen.
+             */
+            readonly seen: number;
+            /** Format: uint16 */
+            readonly share_bps: number;
+            readonly version_id: string;
         };
     };
     responses: never;
@@ -4419,6 +4894,342 @@ export interface operations {
             };
         };
     };
+    readonly list_experiments: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Experiments"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly cancel_experiment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "experiment_id": "exp_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CancelExperiment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_experiment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "experiment_id": "exp_00000000010000000000000000",
+                 *       "goal": "clicked",
+                 *       "goal_days": 14,
+                 *       "name": "Heading of the home page",
+                 *       "slot": "home-heading",
+                 *       "version": 1,
+                 *       "versions": [
+                 *         {
+                 *           "content": {
+                 *             "button": "",
+                 *             "heading": "Yoga by the harbour",
+                 *             "link": null,
+                 *             "text": ""
+                 *           },
+                 *           "is_present": true,
+                 *           "name": "As it is",
+                 *           "share_bps": 5000
+                 *         },
+                 *         {
+                 *           "content": {
+                 *             "button": "",
+                 *             "heading": "Your first class is on us",
+                 *             "link": null,
+                 *             "text": ""
+                 *           },
+                 *           "is_present": false,
+                 *           "name": "First class",
+                 *           "share_bps": 5000
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeExperiment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_experiment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "goal": "clicked",
+                 *       "goal_days": 7,
+                 *       "name": "Heading of the home page",
+                 *       "slot": "home-heading",
+                 *       "versions": [
+                 *         {
+                 *           "content": {
+                 *             "button": "",
+                 *             "heading": "Yoga by the harbour",
+                 *             "link": null,
+                 *             "text": ""
+                 *           },
+                 *           "is_present": true,
+                 *           "name": "As it is",
+                 *           "share_bps": 5000
+                 *         },
+                 *         {
+                 *           "content": {
+                 *             "button": "",
+                 *             "heading": "Your first class is on us",
+                 *             "link": null,
+                 *             "text": ""
+                 *           },
+                 *           "is_present": false,
+                 *           "name": "First class",
+                 *           "share_bps": 5000
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateExperiment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ExperimentCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly decide_experiment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "experiment_id": "exp_00000000010000000000000000",
+                 *       "version": 1,
+                 *       "winner_id": "exv_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DecideExperiment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly pause_experiment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "experiment_id": "exp_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PauseExperiment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_experiment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "experiment_id": "exp_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StartExperiment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_ideas: {
         readonly parameters: {
             readonly query?: never;
@@ -4564,6 +5375,121 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["IdeaCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_short_links: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ShortLinks"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_short_link: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "code": "7k3mx9a",
+                 *       "target": "https://www.example.com/workshops"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeShortLink"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_short_link: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "medium": "social",
+                 *       "plan_id": null,
+                 *       "source": "instagram",
+                 *       "target": "https://www.example.com/classes"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateShortLink"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ShortLinkInfo"];
                 };
             };
             /** @description A problem */
@@ -5254,6 +6180,122 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Places"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly choose_version: {
+        readonly parameters: {
+            readonly query: {
+                readonly slot: string;
+                readonly visitor?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["VersionChoice"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_goal_reached: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "goal": "clicked",
+                 *       "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NoteGoalReached"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_version_seen: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "experiment_id": "exp_00000000010000000000000000",
+                 *       "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NoteVersionSeen"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

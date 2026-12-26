@@ -87,3 +87,16 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `move_post` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
 | `cancel_post` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `mark_posted` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `list_short_links` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_short_link` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `change_short_link` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
+| `list_experiments` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_experiment` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `change_experiment` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `start_experiment` | ReachesPeople | `CanSomewhere(MarketingApprove)` | Publish | OwnPages |
+| `pause_experiment` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `decide_experiment` | ReachesPeople | `CanSomewhere(MarketingApprove)` | Publish | OwnPages |
+| `cancel_experiment` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `choose_version` | Reads | `Public` | ReadPublic | StudioSites |
+| `note_version_seen` | Draft | `Public` | only a person | StudioSites |
+| `note_goal_reached` | Draft | `Public` | only a person | StudioSites |

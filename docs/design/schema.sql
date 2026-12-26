@@ -1418,16 +1418,14 @@ CREATE TABLE experiments (
   name TEXT NOT NULL,
   place TEXT NOT NULL CHECK (place IN ('page','block','site_slot','message','offer_copy')),
   place_ref TEXT NOT NULL,                  -- a page, a block, a slot name on an outside site, a campaign
-  audience_json TEXT NOT NULL,              -- ExperimentAudience
-  goal TEXT NOT NULL CHECK (goal IN ('schedule_seen','signed_up','booked','bought','message_opened','message_clicked')),
-  goal_days INTEGER NOT NULL CHECK (goal_days BETWEEN 0 AND 60),
-  sharing TEXT NOT NULL CHECK (sharing IN ('fixed','moves_to_better')),
-  rules_json TEXT NOT NULL,                 -- ExperimentRules: smallest sample, smallest share, when to stop
+  goal TEXT NOT NULL CHECK (goal IN ('clicked','schedule_seen','signed_up','booked','bought','message_opened','message_clicked')),
+  goal_days INTEGER NOT NULL CHECK (goal_days BETWEEN 1 AND 60),
   state TEXT NOT NULL CHECK (state IN ('draft','running','paused','decided','cancelled')),
   winner_id TEXT REFERENCES experiment_versions,
   started_at INTEGER,
   ended_at INTEGER,
-  version INTEGER NOT NULL
+  version INTEGER NOT NULL,
+  CHECK ((state = 'decided') = (winner_id IS NOT NULL))
 ) STRICT;
 CREATE UNIQUE INDEX one_experiment_per_place ON experiments (place, place_ref) WHERE state IN ('running','paused');
 
@@ -1446,19 +1444,17 @@ CREATE TABLE experiment_units (
   experiment_id TEXT NOT NULL REFERENCES experiments,
   unit_hash TEXT NOT NULL,
   experiment_version_id TEXT NOT NULL REFERENCES experiment_versions,
-  seen_at INTEGER,
+  seen_at INTEGER NOT NULL,
   goal_at INTEGER,
-  goal_cents INTEGER,
   PRIMARY KEY (experiment_id, unit_hash)
 ) STRICT, WITHOUT ROWID;
 
 -- Kept after the units are deleted.
 CREATE TABLE experiment_days (
   experiment_version_id TEXT NOT NULL REFERENCES experiment_versions,
-  on_day TEXT NOT NULL,
+  on_day TEXT NOT NULL,                     -- on the company's clock
   seen INTEGER NOT NULL,
   goals INTEGER NOT NULL,
-  goal_cents INTEGER NOT NULL,
   PRIMARY KEY (experiment_version_id, on_day)
 ) STRICT, WITHOUT ROWID;
 

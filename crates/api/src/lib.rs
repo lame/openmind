@@ -5,6 +5,7 @@ mod company_store;
 mod routes;
 mod settings;
 
+use openmind_app::marketing::links::FOLDER;
 use openmind_contract::problem::ProblemCode;
 use worker::{Context, Env, Method, Request, Response, Result, event};
 
@@ -14,7 +15,7 @@ const COMPANY: &str = "company";
 #[event(fetch)]
 async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
     let path = request.path();
-    if !path.starts_with("/api/") && path != "/mcp" {
+    if !is_ours(&path) {
         return routes::problem(ProblemCode::NotFound);
     }
     // Refused here by what it says of itself, so a large body never reaches the one object.
@@ -23,8 +24,9 @@ async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
     if length.is_some_and(|length| length > routes::LONGEST_BODY) {
         return routes::problem(ProblemCode::TooLarge);
     }
-    let signs_in = path.starts_with("/api/v1/auth/") || path == "/api/v1/set-up";
-    if signs_in && !within_limit(&request, &env).await? {
+    if let Some(limit) = limit_for(&path)
+        && !within_limit(&request, &env, limit).await?
+    {
         return routes::problem(ProblemCode::TooManyRequests);
     }
     if path == "/api/v1/auth/outside/return" && request.method() == Method::Post {
@@ -36,10 +38,27 @@ async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
         .await
 }
 
-/// Whoever guesses codes from one network is stopped here, before the one object has any work.
-async fn within_limit(request: &Request, env: &Env) -> Result<bool> {
+/// The rest is the web app, which the platform serves by itself.
+fn is_ours(path: &str) -> bool {
+    path.starts_with("/api/") || path == "/mcp" || path.starts_with(FOLDER)
+}
+
+/// The limit for what anyone may ask without signing in.
+fn limit_for(path: &str) -> Option<&'static str> {
+    if path.starts_with("/api/v1/auth/") || path == "/api/v1/set-up" {
+        Some("SIGN_IN_LIMIT")
+    } else if path.starts_with("/api/v1/public/") || path.starts_with(FOLDER) {
+        Some("PUBLIC_LIMIT")
+    } else {
+        None
+    }
+}
+
+/// Whoever guesses codes or floods the counts from one network is stopped here, before the one
+/// object has any work.
+async fn within_limit(request: &Request, env: &Env, limit: &str) -> Result<bool> {
     let network = request.headers().get("CF-Connecting-IP")?;
-    let limit = env.rate_limiter("SIGN_IN_LIMIT")?;
+    let limit = env.rate_limiter(limit)?;
     let outcome = limit.limit(network.unwrap_or_default()).await?;
     Ok(outcome.success)
 }

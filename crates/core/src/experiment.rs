@@ -20,6 +20,34 @@ pub enum ExperimentState {
     Cancelled,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExperimentStep {
+    /// Also goes on after a pause.
+    Start,
+    Pause,
+    Decide,
+    Cancel,
+}
+
+impl ExperimentState {
+    pub fn is_going_on(self) -> bool {
+        matches!(self, Self::Running | Self::Paused)
+    }
+
+    /// `None` when the step does not fit. What has ended stays ended.
+    pub fn after(self, step: ExperimentStep) -> Option<Self> {
+        match (self, step) {
+            (Self::Draft | Self::Paused, ExperimentStep::Start) => Some(Self::Running),
+            (Self::Running, ExperimentStep::Pause) => Some(Self::Paused),
+            (Self::Running | Self::Paused, ExperimentStep::Decide) => Some(Self::Decided),
+            (Self::Draft | Self::Running | Self::Paused, ExperimentStep::Cancel) => {
+                Some(Self::Cancelled)
+            }
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VersionFacts {
     pub id: Id<ExperimentVersion>,
@@ -270,6 +298,31 @@ mod tests {
     fn sees(number: u8) -> Assignment {
         Assignment::In {
             version: Id::example(number),
+        }
+    }
+
+    #[test]
+    fn what_has_ended_stays_ended() {
+        use ExperimentState::{Cancelled, Decided, Draft, Paused, Running};
+        use ExperimentStep::{Cancel, Decide, Pause, Start};
+        let fits = [
+            (Draft, vec![(Start, Running), (Cancel, Cancelled)]),
+            (
+                Running,
+                vec![(Pause, Paused), (Decide, Decided), (Cancel, Cancelled)],
+            ),
+            (
+                Paused,
+                vec![(Start, Running), (Decide, Decided), (Cancel, Cancelled)],
+            ),
+            (Decided, vec![]),
+            (Cancelled, vec![]),
+        ];
+        for (state, steps) in fits {
+            for step in [Start, Pause, Decide, Cancel] {
+                let wanted = steps.iter().find(|(fits, _)| *fits == step);
+                assert_eq!(state.after(step), wanted.map(|(_, to)| *to));
+            }
         }
     }
 

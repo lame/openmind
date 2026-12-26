@@ -2,10 +2,15 @@
 //! the agent tools all come from it.
 
 use openmind_contract::company::ChangeCompany;
+use openmind_contract::experiments::{
+    CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, NoteGoalReached,
+    NoteVersionSeen, PauseExperiment, StartExperiment,
+};
 use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
     RenameClientLevel,
 };
+use openmind_contract::links::{ChangeShortLink, CreateShortLink};
 use openmind_contract::marketing::{
     ApprovePost, ArchiveChannel, ArchiveIdea, ArchiveMarketingPlan, AskApproval, CancelPost,
     ChangeChannel, ChangeIdea, ChangeMarketingPlan, ChangePost, CreateChannel, CreateIdea,
@@ -36,7 +41,10 @@ use crate::company::GetInstance;
 use crate::levels::ListClientLevels;
 use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
 use crate::marketing::channels::{ListChannels, ListNetworks};
+use crate::marketing::choosing::ChooseVersion;
+use crate::marketing::experiments::ListExperiments;
 use crate::marketing::ideas::ListIdeas;
+use crate::marketing::links::ListShortLinks;
 use crate::marketing::plans::ListMarketingPlans;
 use crate::me::{GetMe, ListSessions};
 use crate::places::{ListPlaces, ListStudios};
@@ -140,6 +148,19 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.command::<MovePost>();
     visitor.command::<CancelPost>();
     visitor.command::<MarkPosted>();
+    visitor.query::<ListShortLinks>();
+    visitor.command::<CreateShortLink>();
+    visitor.command::<ChangeShortLink>();
+    visitor.query::<ListExperiments>();
+    visitor.command::<CreateExperiment>();
+    visitor.command::<ChangeExperiment>();
+    visitor.command::<StartExperiment>();
+    visitor.command::<PauseExperiment>();
+    visitor.command::<DecideExperiment>();
+    visitor.command::<CancelExperiment>();
+    visitor.query::<ChooseVersion>();
+    visitor.command::<NoteVersionSeen>();
+    visitor.command::<NoteGoalReached>();
 }
 
 /// The input of an action, still as text.

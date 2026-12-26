@@ -95,16 +95,23 @@ fn in_time(result: EffectResult, give_up_at: Timestamp) -> EffectResult {
 
 async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResult, DbFault> {
     let mut message = None;
+    // What it came to when there is nothing to send.
+    let mut without = EffectResult::Dropped;
     outside.store.change(&mut |repos| {
         message = match &claimed.effect {
             Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge)?,
             Effect::SendNotice { person, notice } => notice_to(repos, person, *notice)?,
             Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at)?,
+            Effect::ForgetVisitors(experiment) => {
+                repos.experiments().forget_units(experiment)?;
+                without = EffectResult::Done;
+                None
+            }
         };
         Ok(Ending::Keep)
     })?;
     let Some(message) = message else {
-        return Ok(EffectResult::Dropped);
+        return Ok(without);
     };
     let written = outside.messages.send(&message).await;
     Ok(result(written, outside.clock.now(), claimed.attempt))

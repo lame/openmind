@@ -4,9 +4,10 @@
 use jiff::Timestamp;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
+use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    AuthSession, Channel, ClientLevel, Company as CompanyKind, CustomRole, Id, Idea, MarketingPlan,
-    Merchant, Person, PersonLevel, RoleGrant, Service, SocialPost, Studio,
+    AuthSession, Channel, ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea,
+    MarketingPlan, Merchant, Person, PersonLevel, RoleGrant, Service, SocialPost, Studio,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -22,6 +23,7 @@ use openmind_core::outside::Provider;
 
 use crate::effects::{EffectRepo, Notice};
 
+pub mod experiments;
 pub mod factors;
 pub mod levels;
 pub mod marketing;
@@ -32,6 +34,7 @@ pub mod services;
 pub mod sign_in;
 pub mod team;
 
+use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
@@ -66,8 +69,10 @@ pub trait Repos {
     fn company(&self) -> &dyn CompanyRepo;
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
+    fn experiments(&self) -> &dyn ExperimentRepo;
     fn factors(&self) -> &dyn FactorRepo;
     fn levels(&self) -> &dyn LevelRepo;
+    fn links(&self) -> &dyn LinkRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn outside(&self) -> &dyn OutsideRepo;
     fn people(&self) -> &dyn PeopleRepo;
@@ -187,6 +192,13 @@ pub enum DomainEvent {
     MarketingPlanChanged {
         plan: Id<MarketingPlan>,
     },
+    ShortLinkChanged {
+        code: String,
+    },
+    ExperimentChanged {
+        experiment: Id<Experiment>,
+        state: ExperimentState,
+    },
     IdeaChanged {
         idea: Id<Idea>,
     },
@@ -226,6 +238,8 @@ impl DomainEvent {
             Self::ServiceChanged { service } => ("service", service.as_str()),
             Self::ChannelChanged { channel } => ("channel", channel.as_str()),
             Self::MarketingPlanChanged { plan } => ("marketing_plan", plan.as_str()),
+            Self::ShortLinkChanged { code } => ("short_link", code),
+            Self::ExperimentChanged { experiment, .. } => ("experiment", experiment.as_str()),
             Self::IdeaChanged { idea } => ("idea", idea.as_str()),
             Self::PostChanged { post, .. } => ("post", post.as_str()),
             Self::PersonJoined { person }

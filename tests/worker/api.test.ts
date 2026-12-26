@@ -39,6 +39,14 @@ it('says in one shape what is wrong, and never lets it be kept', async () => {
   }
 });
 
+it('leads an unknown short link to the start, and takes only an opening', async () => {
+  const opened = await server.fetch('/l/7k3mx9a', { redirect: 'manual' });
+  expect([opened.status, opened.headers.get('Location')]).toEqual([302, '/']);
+  expect(opened.headers.get('Cache-Control')).toBe('no-store');
+  const posted = await server.fetch('/l/7k3mx9a', { method: 'POST' });
+  expect(posted.status).toBe(405);
+});
+
 it('serves the web app, which may load nothing from elsewhere', async () => {
   for (const path of ['/', '/schedule']) {
     const response = await server.fetch(path);
@@ -102,5 +110,11 @@ it("runs every action's example on the platform's database", async () => {
     'move_post failed: NotFound',
     'cancel_post failed: NotFound',
     'mark_posted failed: NotFound',
+    'change_short_link failed: NotFound',
+    'change_experiment failed: NotFound',
+    'start_experiment failed: NotFound',
+    'pause_experiment failed: NotFound',
+    'decide_experiment failed: NotFound',
+    'cancel_experiment failed: NotFound',
   ]);
 });

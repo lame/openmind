@@ -8273,5 +8273,1006 @@
       "type": "object"
     },
     "title": "Say that a post is out"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The short links with the pages they lead to and how often each was opened.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListShortLinks",
+      "type": "object"
+    },
+    "name": "list_short_links",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "clicks": {
+                "description": "How often it was opened, by people and by programs that look ahead.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "code": {
+                "type": "string"
+              },
+              "link": {
+                "description": "What to copy.",
+                "type": "string"
+              },
+              "medium": {
+                "type": "string"
+              },
+              "plan_id": {
+                "pattern": "^mpl_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "link",
+              "target",
+              "source",
+              "medium",
+              "clicks"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "ShortLinks",
+      "type": "object"
+    },
+    "title": "Short links"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Makes a short link to a page, for a post, an email or a printed code. It counts how often it is opened and tells the page where the visitor came from.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "medium": {
+          "description": "What kind of place that is, such as `social`, `email` or `print`.",
+          "type": "string"
+        },
+        "plan_id": {
+          "default": null,
+          "pattern": "^mpl_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Where it will stand, such as `instagram` or `door-poster`. Small letters and dashes.",
+          "type": "string"
+        },
+        "target": {
+          "description": "The page it leads to, beginning with `https://`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "source",
+        "medium"
+      ],
+      "title": "CreateShortLink",
+      "type": "object"
+    },
+    "name": "create_short_link",
+    "outputSchema": {
+      "properties": {
+        "clicks": {
+          "description": "How often it was opened, by people and by programs that look ahead.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "code": {
+          "type": "string"
+        },
+        "link": {
+          "description": "What to copy.",
+          "type": "string"
+        },
+        "medium": {
+          "type": "string"
+        },
+        "plan_id": {
+          "pattern": "^mpl_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "link",
+        "target",
+        "source",
+        "medium",
+        "clicks"
+      ],
+      "title": "ShortLinkInfo",
+      "type": "object"
+    },
+    "title": "Make a short link"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Leads a short link to another page. What is already posted or printed leads there too.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "target": {
+          "description": "The new page. What is already printed or posted leads there too.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "target"
+      ],
+      "title": "ChangeShortLink",
+      "type": "object"
+    },
+    "name": "change_short_link",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Lead a short link elsewhere"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The tests, the newest first, with who saw which version, how many reached the goal, and what the counts say so far.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListExperiments",
+      "type": "object"
+    },
+    "name": "list_experiments",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "ended_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "experiment_id": {
+                "pattern": "^exp_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "goal": {
+                "description": "What a visitor should do. The page says when it happened.",
+                "oneOf": [
+                  {
+                    "enum": [
+                      "schedule_seen"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "clicked",
+                    "description": "The button or link of the tested part.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "goal_days": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string"
+              },
+              "started_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "enum": [
+                  "draft",
+                  "running",
+                  "paused",
+                  "decided",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              "verdict": {
+                "anyOf": [
+                  {
+                    "description": "What the counts say so far.",
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "more_days_needed": {
+                            "format": "uint16",
+                            "maximum": 65535,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "more_visitors_needed": {
+                            "description": "Over all versions together.",
+                            "format": "uint32",
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "says": {
+                            "const": "too_early",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "says",
+                          "more_visitors_needed",
+                          "more_days_needed"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "chances": {
+                            "items": {
+                              "properties": {
+                                "best_bps": {
+                                  "description": "That this version is the best of all, in hundredths of a percent.",
+                                  "format": "uint16",
+                                  "maximum": 65535,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "version_id": {
+                                  "pattern": "^exv_[0-9a-z]{26}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "version_id",
+                                "best_bps"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "says": {
+                            "const": "leaning",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "says",
+                          "chances"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "chance": {
+                            "properties": {
+                              "best_bps": {
+                                "description": "That this version is the best of all, in hundredths of a percent.",
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "version_id": {
+                                "pattern": "^exv_[0-9a-z]{26}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "version_id",
+                              "best_bps"
+                            ],
+                            "type": "object"
+                          },
+                          "says": {
+                            "const": "winner",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "says",
+                          "chance"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "says": {
+                            "const": "no_real_difference",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "says"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Missing before the first start."
+              },
+              "version": {
+                "description": "To send with the next change.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "versions": {
+                "items": {
+                  "properties": {
+                    "content": {
+                      "additionalProperties": false,
+                      "description": "The words of one version. A page that brings its own words leaves them empty, and goes by the\nname of the version.",
+                      "properties": {
+                        "button": {
+                          "default": "",
+                          "type": "string"
+                        },
+                        "heading": {
+                          "default": "",
+                          "type": "string"
+                        },
+                        "link": {
+                          "default": null,
+                          "description": "Where the button leads, beginning with `https://`.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "text": {
+                          "default": "",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "goals": {
+                      "description": "How many of them reached the goal in time.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "is_present": {
+                      "type": "boolean"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "seen": {
+                      "description": "Visitors who had it on their screen.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "share_bps": {
+                      "format": "uint16",
+                      "maximum": 65535,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "version_id": {
+                      "pattern": "^exv_[0-9a-z]{26}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "version_id",
+                    "name",
+                    "is_present",
+                    "share_bps",
+                    "content",
+                    "seen",
+                    "goals"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "winner_id": {
+                "pattern": "^exv_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "experiment_id",
+              "name",
+              "slot",
+              "goal",
+              "goal_days",
+              "state",
+              "versions",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Experiments",
+      "type": "object"
+    },
+    "title": "A/B tests"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Makes a test of two to four versions of one part of the site. Nobody sees it before it is started. Prices cannot be tested.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "description": "What a visitor should do. The page says when it happened.",
+          "oneOf": [
+            {
+              "enum": [
+                "schedule_seen"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "clicked",
+              "description": "The button or link of the tested part.",
+              "type": "string"
+            }
+          ]
+        },
+        "goal_days": {
+          "description": "How long after seeing it the goal still counts.",
+          "format": "uint8",
+          "maximum": 60,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "slot": {
+          "description": "The name of the tested part of the site, such as `home-heading`. Small letters and dashes.",
+          "type": "string"
+        },
+        "versions": {
+          "description": "Two to four.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "additionalProperties": false,
+                "default": {
+                  "button": "",
+                  "heading": "",
+                  "link": null,
+                  "text": ""
+                },
+                "description": "The words of one version. A page that brings its own words leaves them empty, and goes by the\nname of the version.",
+                "properties": {
+                  "button": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "heading": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "link": {
+                    "default": null,
+                    "description": "Where the button leads, beginning with `https://`.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "default": "",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "is_present": {
+                "description": "What is there today. Exactly one version is, and it is shown whenever something is wrong.",
+                "type": "boolean"
+              },
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "share_bps": {
+                "description": "The part of the visitors who see it, in hundredths of a percent. At least 1,000.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name",
+              "is_present",
+              "share_bps"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "slot",
+        "goal",
+        "goal_days",
+        "versions"
+      ],
+      "title": "CreateExperiment",
+      "type": "object"
+    },
+    "name": "create_experiment",
+    "outputSchema": {
+      "properties": {
+        "experiment_id": {
+          "pattern": "^exp_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "experiment_id"
+      ],
+      "title": "ExperimentCreated",
+      "type": "object"
+    },
+    "title": "Make an A/B test"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Replaces everything about a test that was never started. After the start its versions stay as they are, or its counts would mean nothing.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "experiment_id": {
+          "pattern": "^exp_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "goal": {
+          "description": "What a visitor should do. The page says when it happened.",
+          "oneOf": [
+            {
+              "enum": [
+                "schedule_seen"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "clicked",
+              "description": "The button or link of the tested part.",
+              "type": "string"
+            }
+          ]
+        },
+        "goal_days": {
+          "format": "uint8",
+          "maximum": 60,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "slot": {
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "versions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "additionalProperties": false,
+                "default": {
+                  "button": "",
+                  "heading": "",
+                  "link": null,
+                  "text": ""
+                },
+                "description": "The words of one version. A page that brings its own words leaves them empty, and goes by the\nname of the version.",
+                "properties": {
+                  "button": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "heading": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "link": {
+                    "default": null,
+                    "description": "Where the button leads, beginning with `https://`.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "default": "",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "is_present": {
+                "description": "What is there today. Exactly one version is, and it is shown whenever something is wrong.",
+                "type": "boolean"
+              },
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "share_bps": {
+                "description": "The part of the visitors who see it, in hundredths of a percent. At least 1,000.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name",
+              "is_present",
+              "share_bps"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "experiment_id",
+        "name",
+        "slot",
+        "goal",
+        "goal_days",
+        "versions",
+        "version"
+      ],
+      "title": "ChangeExperiment",
+      "type": "object"
+    },
+    "name": "change_experiment",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change an A/B test"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Shows the versions to visitors, or goes on after a pause. One test at a time for each part of the site.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "experiment_id": {
+          "pattern": "^exp_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "experiment_id",
+        "version"
+      ],
+      "title": "StartExperiment",
+      "type": "object"
+    },
+    "name": "start_experiment",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Start an A/B test"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Shows everyone what was there before, and counts no new visitors.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "experiment_id": {
+          "pattern": "^exp_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "experiment_id",
+        "version"
+      ],
+      "title": "PauseExperiment",
+      "type": "object"
+    },
+    "name": "pause_experiment",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Pause an A/B test"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Ends the test and shows everyone the version that was picked, until another test runs in that place.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "experiment_id": {
+          "pattern": "^exp_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "winner_id": {
+          "description": "From now on everyone sees this one.",
+          "pattern": "^exv_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "experiment_id",
+        "winner_id",
+        "version"
+      ],
+      "title": "DecideExperiment",
+      "type": "object"
+    },
+    "name": "decide_experiment",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "End an A/B test with a winner"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Ends the test without a winner. Everyone sees what was there before.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "experiment_id": {
+          "pattern": "^exp_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "experiment_id",
+        "version"
+      ],
+      "title": "CancelExperiment",
+      "type": "object"
+    },
+    "name": "cancel_experiment",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Cancel an A/B test"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The version of a part of the site that this visitor sees, always the same one. Nothing is chosen where no test was made; the page then shows what it has.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "slot": {
+          "description": "The name of the part of the site.",
+          "type": "string"
+        },
+        "visitor": {
+          "default": null,
+          "description": "A random id that the site made for this browser, of 16 to 64 letters, digits and dashes.\nLeave it out for someone who did not agree to such an id. They see what was there before the\ntest, and are not counted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "slot"
+      ],
+      "title": "ChooseVersion",
+      "type": "object"
+    },
+    "name": "choose_version",
+    "outputSchema": {
+      "properties": {
+        "chosen": {
+          "description": "Missing when there is nothing to choose for this part. The page then shows what it has.",
+          "properties": {
+            "content": {
+              "additionalProperties": false,
+              "description": "The words of one version. A page that brings its own words leaves them empty, and goes by the\nname of the version.",
+              "properties": {
+                "button": {
+                  "default": "",
+                  "type": "string"
+                },
+                "heading": {
+                  "default": "",
+                  "type": "string"
+                },
+                "link": {
+                  "default": null,
+                  "description": "Where the button leads, beginning with `https://`.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "text": {
+                  "default": "",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "experiment_id": {
+              "pattern": "^exp_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "is_counted": {
+              "description": "Whether to say when it was seen.",
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "version_id": {
+              "pattern": "^exv_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "experiment_id",
+            "version_id",
+            "name",
+            "content",
+            "is_counted"
+          ],
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "title": "VersionChoice",
+      "type": "object"
+    },
+    "title": "Which version to show"
   }
 ]

@@ -48,6 +48,7 @@ kinds! {
     Company = "com",
     ContactPoint = "cnt",
     RoleGrant = "rol",
+    Experiment = "exp",
     ExperimentVersion = "exv",
     Channel = "chn",
     MarketingPlan = "mpl",

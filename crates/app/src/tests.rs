@@ -19,7 +19,9 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod experiments;
 mod levels;
+mod links;
 mod marketing;
 mod office;
 mod outside;
@@ -369,6 +371,12 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("move_post", ProblemCode::NotFound),
     ("cancel_post", ProblemCode::NotFound),
     ("mark_posted", ProblemCode::NotFound),
+    ("change_short_link", ProblemCode::NotFound),
+    ("change_experiment", ProblemCode::NotFound),
+    ("start_experiment", ProblemCode::NotFound),
+    ("pause_experiment", ProblemCode::NotFound),
+    ("decide_experiment", ProblemCode::NotFound),
+    ("cancel_experiment", ProblemCode::NotFound),
     ("sign_out", ProblemCode::NotFound),
 ];
 

@@ -67,6 +67,8 @@ pub trait MarketingRepo {
 
     /// By their first day, without the archived ones.
     fn plans(&self) -> Result<Vec<PlanRow>, DbFault>;
+    /// Also of an archived one, because its links are still out there.
+    fn plan_tag(&self, plan: &Id<MarketingPlan>) -> Result<Option<Slug>, DbFault>;
     /// Those of the archived ones too, so the visits of two plans are never counted as one.
     fn plan_tags(&self) -> Result<Vec<Slug>, DbFault>;
     fn add_plan(&self, plan: &PlanRow) -> Result<(), DbFault>;
