@@ -5,5 +5,6 @@ export default defineConfig({
   plugins: [react()],
   build: { target: 'es2022', sourcemap: true },
   // `npx wrangler dev` in crates/api answers here.
-  server: { proxy: { '/api': 'http://localhost:8787' } },
+  // It keeps the address of this page, or the server would take a change for one from another site.
+  server: { proxy: { '/api': { target: 'http://localhost:8787', changeOrigin: false } } },
 });
