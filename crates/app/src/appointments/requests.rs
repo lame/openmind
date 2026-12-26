@@ -580,6 +580,7 @@ impl Command for AcceptOffer {
         let guest = Guest {
             person: &row.person,
             source: BookingSource::Client,
+            by: None,
         };
         let how = (AskedBy::Client, wish(self.pass_id.as_ref()));
         let booking = begin(session, &guest, how, repos, ask)?;

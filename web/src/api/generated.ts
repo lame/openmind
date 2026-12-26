@@ -1351,7 +1351,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Start to buy
-         * @description Works out what the caller pays for visits, packs, memberships and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.
+         * @description Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.
          */
         readonly post: operations["start_checkout"];
         readonly delete?: never;

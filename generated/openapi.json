@@ -18350,7 +18350,7 @@
     },
     "/api/v1/checkout/start": {
       "post": {
-        "description": "Works out what the caller pays for visits, packs, memberships and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.",
+        "description": "Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.",
         "operationId": "start_checkout",
         "parameters": [
           {

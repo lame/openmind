@@ -4,10 +4,9 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
 use jiff::Timestamp;
-use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::StartSale;
 use openmind_core::books::SoldAs;
-use openmind_core::id::{CourseRun, Id, Person, Price as PriceKind, Product};
+use openmind_core::id::{Id, Person, Price as PriceKind, Product};
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, LineAsk, TaxRate, sold_at_desk};
 use openmind_core::product::{Audience, Buyer, History, ProductTerms, price_now};
@@ -18,13 +17,11 @@ use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::orders::OrderLineRow;
 use openmind_ports::repos::products::{PriceRow, ProductRow, TaxRateRow};
-use openmind_ports::repos::schedule::SessionRow;
 
 use super::MOST_LINES;
 use crate::action::{Ask, Stop};
-use crate::courses::joining::{Joiner, check_join, run_of};
+use crate::courses::joining::{check_all, run_of};
 use crate::form::Form;
-use crate::plan::on_day;
 use crate::prices::versions;
 
 /// All that is needed to know what something costs.
@@ -251,49 +248,13 @@ pub fn is_here(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> 
     Ok(person.is_some_and(|one| one.presence == Presence::Active))
 }
 
-/// Nobody is in two courses at the same time.
-fn check_apart(sessions: &[SessionRow], others: &[SessionRow]) -> Result<(), Stop> {
-    let meets = |one: &SessionRow, other: &SessionRow| {
-        one.slot.starts_at < other.slot.ends_at && other.slot.starts_at < one.slot.ends_at
-    };
-    let both = |one: &&SessionRow| others.iter().any(|other| meets(one, other));
-    match sessions.iter().find(both) {
-        Some(one) => Err(on_day(ProblemCode::BookedElsewhere, one.slot.day).into()),
-        None => Ok(()),
-    }
-}
-
-/// A course, who joins it, and the sessions they get.
-type Joins<'a> = (&'a Id<CourseRun>, &'a Id<Person>, Vec<SessionRow>);
-
 /// Everyone who is to join a course can, as far as anyone knows before they pay.
 fn check_courses(picked: &[Picked], repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    let mut before: Vec<Joins<'_>> = Vec::new();
-    for one in picked {
-        let run = run_of(&one.product.terms);
-        let Some((run, person)) = run.zip(one.for_person.as_ref()) else {
-            continue;
-        };
-        let ahead = before
-            .iter()
-            .filter(|(run_before, _, _)| *run_before == run);
-        let ahead: Vec<_> = ahead.map(|(_, person, _)| *person).collect();
-        let joiner = Joiner {
-            run,
-            person,
-            asked_at: ask.now,
-            ahead: &ahead,
-        };
-        let sessions = check_join(&joiner, repos, ask)?;
-        for (other, _, theirs) in before.iter().filter(|(_, one, _)| *one == person) {
-            if *other == run {
-                return Err(ProblemCode::AlreadyJoined.into());
-            }
-            check_apart(&sessions, theirs)?;
-        }
-        before.push((run, person, sessions));
-    }
-    Ok(())
+    let wanted = picked.iter().filter_map(|one| {
+        let run = run_of(&one.product.terms).cloned();
+        run.zip(one.for_person.clone())
+    });
+    check_all(&wanted.collect::<Vec<_>>(), ask.now, repos, ask)
 }
 
 /// The lines, each with its price. Every line that cannot be sold is a wrong field.

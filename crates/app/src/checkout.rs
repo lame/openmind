@@ -116,7 +116,7 @@ impl Command for StartCheckout {
         name: "start_checkout",
         path: "/api/v1/checkout/start",
         title: "Start to buy",
-        description: "Works out what the caller pays for visits, packs, memberships and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.",
+        description: "Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.",
         from: CalledFrom::OwnPages,
         scope: None,
     };

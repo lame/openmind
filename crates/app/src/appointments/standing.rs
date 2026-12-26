@@ -145,6 +145,7 @@ fn make(
         let guest = Guest {
             person: &row.person,
             source: BookingSource::Staff,
+            by: None,
         };
         let how = (AskedBy::Staff, PayWish::AtDesk);
         let booked = begin(session, &guest, how, repos, ask);

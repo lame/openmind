@@ -161,7 +161,7 @@ A course or workshop is planned with all of its days, and people join it as a wh
 - In a franchise, each owner sells the courses of their own studios.
 - The pass lasts for 30 days after the last session, also when that one moves to a later day. Nothing makes it shorter. What is still on it then is income, as with any pass.
 
-Joining online comes with the checkout.
+Clients can join on the web and pay by card. Nobody holds a place while they pay. If the place is gone when the money comes, or two courses are at the same time by then, the money goes back.
 
 ### Passes: which one is used
 
