@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::id::{
-    AppointmentOption, ClientPlace, Id, Person, Room, Series, Service, Session, Studio,
+    AppointmentOption, ClientPlace, CourseRun, Id, Person, Room, Series, Service, Session, Studio,
 };
 use openmind_core::schedule::{Day, SessionState};
 use schemars::JsonSchema;
@@ -36,6 +36,8 @@ pub struct Schedule {
 pub struct PublicSession {
     pub session_id: Id<Session>,
     pub service_id: Id<Service>,
+    /// The course it is a part of. `list_courses` says whether it can be booked by itself.
+    pub course_run_id: Option<Id<CourseRun>>,
     pub when: When,
     /// Missing while nobody was chosen, or when they do not want to be public.
     pub instructor_id: Option<Id<Person>>,
@@ -87,6 +89,7 @@ pub struct OfficeSession {
     pub booked: u32,
     pub waiting: u32,
     pub series_id: Option<Id<Series>>,
+    pub course_run_id: Option<Id<CourseRun>>,
     /// Set for a private session. It is moved with `move_appointment_for_client`.
     pub appointment_option_id: Option<Id<AppointmentOption>>,
     /// Someone changed it apart from its series.

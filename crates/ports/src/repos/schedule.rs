@@ -8,8 +8,8 @@ use openmind_contract::instructors::InstructorCopy;
 use openmind_core::appointment::Around;
 use openmind_core::busy::Interval;
 use openmind_core::id::{
-    AppointmentOption, ClientPlace, Id, Person, Room, Series, Service, Session, StandingTime,
-    Studio,
+    AppointmentOption, ClientPlace, CourseRun, Id, Person, Room, Series, Service, Session,
+    StandingTime, Studio,
 };
 use openmind_core::schedule::{Changed, Rule, SessionState, Slot};
 use openmind_core::slug::Slug;
@@ -54,6 +54,8 @@ pub struct SessionRow {
     pub service: Id<Service>,
     pub studio: Id<Studio>,
     pub in_series: Option<InSeries>,
+    /// The course it is a part of.
+    pub course: Option<Id<CourseRun>>,
     pub slot: Slot,
     pub staging: Staging,
     /// `None` for what is planned for everyone.
@@ -143,6 +145,8 @@ pub trait ScheduleRepo {
     ) -> Result<Vec<SessionRow>, DbFault>;
     /// Those that the rule gave a day from this one on.
     fn sessions_of(&self, series: &Id<Series>, from: Date) -> Result<Vec<SessionRow>, DbFault>;
+    /// All of a course, by time.
+    fn sessions_of_course(&self, run: &Id<CourseRun>) -> Result<Vec<SessionRow>, DbFault>;
     /// Takes its room and its instructor.
     fn add_session(&self, session: &SessionRow) -> Result<(), DbFault>;
     /// Writes only if the version is still that of the row, and adds one to it. A cancelled one

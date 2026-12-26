@@ -12,6 +12,7 @@ pub mod books;
 pub mod change_sets;
 pub mod company;
 pub mod contacts;
+mod courses;
 pub mod effects;
 mod family;
 mod form;

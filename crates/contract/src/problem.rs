@@ -116,6 +116,10 @@ pub enum ProblemCode {
     NoUsablePass,
     /// The pass must be unfrozen first.
     PassFrozen,
+    /// People join this course as a whole, and not one session of it.
+    CourseOnly,
+    /// They are in this course.
+    AlreadyJoined,
     /// The person has something else at that time.
     BookedElsewhere,
     /// The studio does not take bookings with Openmind yet, or has paused them.
@@ -159,6 +163,8 @@ impl ProblemCode {
             | Self::NoUsablePass
             | Self::PassFrozen
             | Self::BookedElsewhere
+            | Self::CourseOnly
+            | Self::AlreadyJoined
             | Self::NotLive
             | Self::AlreadyThere => 409,
             Self::WrongFields

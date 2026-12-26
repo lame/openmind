@@ -146,6 +146,22 @@ A franchise can go live one merchant at a time.
 - Late cancel and no-show: policy says keep the use, charge a fee, or neither. A fee is an ordinary order, so it appears in the books and can be refunded.
 - When the studio cancels a class, every use is returned, and a pass that would run out within 7 days is extended by the policy's days.
 
+### Courses
+
+A course or workshop is planned with all of its days, and people join it as a whole.
+
+- **Joining is a sale.** A product of the kind `course` names the course. Paying for it gives a pass with one visit for each session that has yet to begin, and books all of them. The price is spread over those sessions, so whoever joins late pays what the sale said for the sessions that are left.
+- **All or nothing.** If one session is full, or the client has something else then, nobody joins and nothing is paid. The answer names the day. A session that the client had booked before is not paid twice: if it was still to be paid, the course pays for it.
+- **Until when.** Usually until the first session begins. The studio can choose a later moment. Whoever began to pay in time still joins. If that session moves, the last moment moves with it, but a course that has begun does not open again.
+- **Single sessions** are only for those who joined, unless the studio lets others book them. Then they take places from the course too. The desk can always make an exception. Whoever has a booking or an offer already keeps it.
+- **One more session,** for example instead of one that was cancelled, is possible also after the course ended. It is booked for everyone who joined and costs them nothing. It uses a visit that came back to their pass, or gives them one more. Whoever has something else then is named, so the desk can talk to them.
+- **Leaving** is done by the desk. It cancels the sessions that have yet to begin and frees the place, also those they booked by themselves. The visits go back to the pass, and a refund that ends the pass is a step of its own.
+- **A cancelled course** cancels its sessions that have yet to begin and takes everyone out. Nothing is paid back by itself: the list of people names each order.
+- In a franchise, each owner sells the courses of their own studios.
+- The pass lasts for 30 days after the last session, also when that one moves to a later day. Nothing makes it shorter. What is still on it then is income, as with any pass.
+
+Joining online comes with the checkout.
+
 ### Passes: which one is used
 
 Among passes that cover the service, the studio and the day, pick by: already paid for this session's course; then a membership's; then the one that runs out soonest; then the fewest uses left; then the oldest. The client can choose another one that is valid. The choice function is pure and has a property test: it never picks a pass that does not cover the session, and never leaves a negative number of uses.
@@ -223,7 +239,7 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - The price is the one for the person who gets the pass. For someone without a name it is the one everybody pays.
 - **Someone new has a price for new clients once.** If they buy three, the other two cost what everyone pays. If they paid for something else after the sale was started, it has to be started again. So it does when the client was archived meanwhile.
 - A discount can take the whole price away. For a pass that takes the right to give passes, because it is a gift. The desk can give a smaller discount by itself, and the sale says who sold it.
-- Courses, gift cards and rentals are sold in their own way, because they need more than money. How someone joins a membership is above.
+- Gift cards and rentals are sold in their own way, because they need more than money. How someone joins a course or a membership is told elsewhere on this page.
 - **A refund is for one line or for the tip, and goes with one payment.** It needs a reason and a strong sign-in. If the pass ends with it, no coming booking may have a place with it. It says what happened already, so it can be noted while the merchant is paused.
 - **Who sold it bears the refund.** Another owner in the franchise keeps what they are owed for visits at their studio. When all the money goes back, the seller's income from classes is lower by those visits, which were given for nothing.
 - A visit that is booked and not over yet counts as used. A refund takes its share from income, and the visit is income again when it is settled.

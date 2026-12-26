@@ -76,6 +76,7 @@ sign-in: usual
 agents: with ReadStudio
   list_staff
   get_office_schedule
+  list_course_runs
   list_series
   get_bookable_hours
 
@@ -137,12 +138,18 @@ agents: never
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual
 agents: proposes with BookForPeople
+  leave_course *
   book_for_client *
   cancel_for_client *
   forgive_booking *
   use_pass *
   book_appointment_for_client *
   start_standing_time *
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
+sign-in: usual
+agents: with ReadPeople
+  list_course_people *
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -241,6 +248,11 @@ agents: proposes with EditSchedule
   change_session *
   open_session *
   cancel_session *
+  create_course_run
+  change_course_run *
+  add_course_session *
+  open_course_run *
+  cancel_course_run *
   create_series
   change_series *
   end_series *
@@ -371,6 +383,7 @@ agents: with ReadPublic
   choose_version
   list_instructors
   get_schedule
+  list_courses
   get_booking_rules
   list_appointment_options
   list_free_times *

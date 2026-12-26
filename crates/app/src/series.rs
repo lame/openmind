@@ -109,6 +109,7 @@ pub fn on_day(
         id: ask.new_id()?,
         service: series.service.clone(),
         studio: series.studio.clone(),
+        course: None,
         in_series: Some(InSeries {
             series: series.id.clone(),
             day,

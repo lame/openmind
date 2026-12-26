@@ -9,7 +9,7 @@ use openmind_core::pass::Wish;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource};
 
-use super::{Guest, Place, book};
+use super::{Guest, Place, book, current};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::family::on_behalf_of;
 
@@ -56,6 +56,10 @@ impl Command for BookSession {
         let place = Place::for_clients(&self.session_id, repos)?;
         if place.live.is_none() {
             return Err(ProblemCode::NotLive.into());
+        }
+        // Whoever has a booking or an offer already goes on with it.
+        if current(&place, &person, repos, ask.now)?.is_none() {
+            place.check_single(&person, repos)?;
         }
         let wish = BookingAsk {
             by: AskedBy::Client,

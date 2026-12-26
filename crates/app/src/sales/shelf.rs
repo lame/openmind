@@ -4,9 +4,10 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
 use jiff::Timestamp;
+use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::StartSale;
 use openmind_core::books::SoldAs;
-use openmind_core::id::{Id, Person, Price as PriceKind, Product};
+use openmind_core::id::{CourseRun, Id, Person, Price as PriceKind, Product};
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, LineAsk, TaxRate, sold_at_desk};
 use openmind_core::product::{Audience, Buyer, History, ProductTerms, price_now};
@@ -17,9 +18,12 @@ use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::orders::OrderLineRow;
 use openmind_ports::repos::products::{PriceRow, ProductRow, TaxRateRow};
+use openmind_ports::repos::schedule::SessionRow;
 
-use crate::action::Stop;
+use crate::action::{Ask, Stop};
+use crate::courses::joining::{Joiner, check_join, run_of};
 use crate::form::Form;
+use crate::plan::on_day;
 use crate::prices::versions;
 
 const MOST_LINES: usize = 50;
@@ -123,7 +127,9 @@ impl Basket {
         match picked.gives {
             Fulfilment::Pass => {}
             Fulfilment::Membership => return self.put_membership(picked),
-            Fulfilment::SignUpFee | Fulfilment::Nothing => return self.picked.push(picked),
+            Fulfilment::Course | Fulfilment::SignUpFee | Fulfilment::Nothing => {
+                return self.picked.push(picked);
+            }
         }
         for _ in 0..picked.ask.quantity.get() {
             self.picked.push(Picked {
@@ -168,18 +174,21 @@ impl Basket {
         self.picked.extend(signing_up);
     }
 
-    /// Whether someone can have what a line gives. Nobody is a member of the same thing twice.
+    /// Whether someone can have what a line gives. Nobody is a member of the same thing twice,
+    /// or twice in a course.
     fn fits(&self, gives: Fulfilment, wish: &Wish<'_>, repos: &dyn Repos) -> Result<bool, DbFault> {
         let Some(person) = wish.person else {
             return Ok(gives == Fulfilment::Nothing);
         };
-        if gives == Fulfilment::Membership {
+        if matches!(gives, Fulfilment::Membership | Fulfilment::Course) {
             let same = self.picked.iter().filter(|one| {
                 one.gives == gives
                     && one.product.id == *wish.product
                     && one.for_person.as_ref() == Some(person)
             });
-            if same.count() > 1 || repos.memberships().has(person, wish.product)? {
+            let is_member =
+                gives == Fulfilment::Membership && repos.memberships().has(person, wish.product)?;
+            if same.count() > 1 || is_member {
                 return Ok(false);
             }
         }
@@ -243,8 +252,58 @@ pub fn is_here(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> 
     Ok(person.is_some_and(|one| one.presence == Presence::Active))
 }
 
+/// Nobody is in two courses at the same time.
+fn check_apart(sessions: &[SessionRow], others: &[SessionRow]) -> Result<(), Stop> {
+    let meets = |one: &SessionRow, other: &SessionRow| {
+        one.slot.starts_at < other.slot.ends_at && other.slot.starts_at < one.slot.ends_at
+    };
+    let both = |one: &&SessionRow| others.iter().any(|other| meets(one, other));
+    match sessions.iter().find(both) {
+        Some(one) => Err(on_day(ProblemCode::BookedElsewhere, one.slot.day).into()),
+        None => Ok(()),
+    }
+}
+
+/// A course, who joins it, and the sessions they get.
+type Joins<'a> = (&'a Id<CourseRun>, &'a Id<Person>, Vec<SessionRow>);
+
+/// Everyone who is to join a course can, as far as anyone knows before they pay.
+fn check_courses(picked: &[Picked], repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let mut before: Vec<Joins<'_>> = Vec::new();
+    for one in picked {
+        let run = run_of(&one.product.terms);
+        let Some((run, person)) = run.zip(one.for_person.as_ref()) else {
+            continue;
+        };
+        let ahead = before
+            .iter()
+            .filter(|(run_before, _, _)| *run_before == run);
+        let ahead: Vec<_> = ahead.map(|(_, person, _)| *person).collect();
+        let joiner = Joiner {
+            run,
+            person,
+            asked_at: ask.now,
+            ahead: &ahead,
+        };
+        let sessions = check_join(&joiner, repos, ask)?;
+        for (other, _, theirs) in before.iter().filter(|(_, one, _)| *one == person) {
+            if *other == run {
+                return Err(ProblemCode::AlreadyJoined.into());
+            }
+            check_apart(&sessions, theirs)?;
+        }
+        before.push((run, person, sessions));
+    }
+    Ok(())
+}
+
 /// The lines, each with its price. Every line that cannot be sold is a wrong field.
-pub fn pick_all(wanted: &StartSale, shelf: &Shelf, repos: &dyn Repos) -> Result<Vec<Picked>, Stop> {
+pub fn pick_all(
+    wanted: &StartSale,
+    shelf: &Shelf,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Vec<Picked>, Stop> {
     let mut form = Form::default();
     form.check("lines", (1..=MOST_LINES).contains(&wanted.lines.len()));
     let mut basket = Basket::default();
@@ -261,7 +320,8 @@ pub fn pick_all(wanted: &StartSale, shelf: &Shelf, repos: &dyn Repos) -> Result<
             form.check("lines.product_id", false);
             continue;
         };
-        let is_one = gives != Fulfilment::Membership || line.quantity == 1;
+        let is_single = matches!(gives, Fulfilment::Membership | Fulfilment::Course);
+        let is_one = !is_single || line.quantity == 1;
         form.check("lines.quantity", is_one);
         form.check("lines.for_person_id", basket.fits(gives, &wish, repos)?);
     }
@@ -270,5 +330,6 @@ pub fn pick_all(wanted: &StartSale, shelf: &Shelf, repos: &dyn Repos) -> Result<
         form.check("buyer_id", is_here(buyer, repos)?);
     }
     form.finish()?;
+    check_courses(&basket.picked, repos, ask)?;
     Ok(basket.picked)
 }

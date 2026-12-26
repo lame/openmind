@@ -79,6 +79,7 @@ impl Public {
         Some(PublicSession {
             session_id: row.id,
             service_id: row.service,
+            course_run_id: row.course,
             when: when(&row.slot),
             instructor_id: instructor.filter(|person| self.instructors.contains(person)),
             room: room.cloned(),
@@ -163,6 +164,7 @@ fn office(row: SessionRow, filled: Filled) -> OfficeSession {
             .as_ref()
             .and_then(|private| private.home.clone()),
         appointment_option_id: row.private.map(|private| private.option),
+        course_run_id: row.course,
         series_id: row.in_series.map(|place| place.series),
         changed: row.changed != Changed::default(),
         version: row.version,

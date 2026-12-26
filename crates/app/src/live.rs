@@ -99,7 +99,9 @@ fn sort(happened: &Happened, news: &mut News) {
         news.tell.insert(of_person(owner));
     }
     let topic = match happened.subject_kind.as_str() {
-        "session" | "series" | "booking" | "appointment_request" | "standing_time" => SCHEDULE,
+        "session" | "series" | "course" | "booking" | "appointment_request" | "standing_time" => {
+            SCHEDULE
+        }
         // Who leads a class sees what is still to pay.
         "pass" => {
             news.tell.insert(PEOPLE.to_owned());
@@ -107,8 +109,8 @@ fn sort(happened: &Happened, news: &mut News) {
         }
         "person" => {
             news.tell.insert(of_person(id));
-            // Who leads a class sees whose form is missing.
-            if happened.kind == "FormSigned" {
+            // Who leads a class sees whose form is missing, and who is in a course.
+            if happened.kind == "FormSigned" || happened.kind.starts_with("Course") {
                 news.tell.insert(SCHEDULE.to_owned());
             }
             PEOPLE

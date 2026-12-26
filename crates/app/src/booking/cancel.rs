@@ -19,7 +19,7 @@ use crate::family::on_behalf_of;
 use crate::passes;
 use crate::places::kept;
 
-fn cancel(
+pub fn cancel(
     row: BookingRow,
     place: &Place,
     by: CancelledBy,
