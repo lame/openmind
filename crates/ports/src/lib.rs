@@ -4,4 +4,5 @@
 pub mod ambient;
 pub mod database;
 pub mod http;
+pub mod repos;
 pub mod service;

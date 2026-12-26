@@ -12,9 +12,14 @@ crate-type = ["cdylib"]
 
 [dependencies]
 jiff.workspace = true
+openmind-app.workspace = true
+openmind-core.workspace = true
 openmind-platform.workspace = true
 openmind-ports.workspace = true
+openmind-store.workspace = true
 openmind-testkit.workspace = true
+schemars.workspace = true
+serde_json.workspace = true
 worker.workspace = true
 
 [lints]

@@ -19,7 +19,10 @@ pre-commit:
       glob: "**/*.{ts,tsx,js,json}"
       run: npx --no-install eslint --max-warnings 0 .
     - name: tests web
-      run: npx --no-install vitest run --project unit
+      run: npx --no-install vitest run --project unit --project web
+    - name: borders web
+      glob: "**/*.{ts,tsx,js,json}"
+      run: npx --no-install depcruise --config .dependency-cruiser.js web/src
     # One after the other, because cargo locks its target folder.
     - name: rust
       group:
@@ -39,8 +42,11 @@ pre-commit:
           - name: clippy for wasm
             glob: ["**/*.{rs,toml}", "Cargo.lock"]
             run: cargo clippy --locked -p openmind-api --target wasm32-unknown-unknown -- -D warnings
+          - name: generated files
+            run: node tools/gates/generate.ts --check
           - name: tests rust
             run: cargo test --locked -q
           - name: tests in the Workers runtime
-            glob: ["**/*.{rs,toml,sql}", "Cargo.lock", "tests/worker/**", "**/wrangler.jsonc"]
+            glob:
+              ["**/*.{rs,toml,sql}", "Cargo.lock", "tests/worker/**", "web/**", "**/wrangler.jsonc"]
             run: npx --no-install vitest run --project worker

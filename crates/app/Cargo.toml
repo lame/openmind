@@ -1,0 +1,25 @@
+[package]
+name = "openmind-app"
+description = "Commands and queries, and the one path that runs them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+jiff.workspace = true
+openmind-contract.workspace = true
+openmind-core.workspace = true
+openmind-ports.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+openmind-store.workspace = true
+openmind-testkit.workspace = true
+
+[lints]
+workspace = true

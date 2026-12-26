@@ -153,6 +153,13 @@ pub trait BookingRepo {
 }
 pub enum Saved { Yes, SomeoneElseChangedIt }
 
+/// One company's data. `store` implements it over any `Database`, so `app` names neither.
+pub type Work<'a, T> = &'a mut dyn FnMut(&dyn Repos) -> Result<T, DbFault>;
+pub trait Store {
+    fn change(&self, work: Work<'_, Ending>) -> Result<(), DbFault>; // Ending::Keep or Ending::Undo
+    fn look(&self, work: Work<'_, ()>) -> Result<(), DbFault>;
+}
+
 /// Every repository, for one transaction. `store` implements it over any `Sql`.
 pub trait Repos {
     fn bookings(&self) -> &dyn BookingRepo;
@@ -175,43 +182,41 @@ pub trait EventRepo { fn add(&self, event: &DomainEvent, by: &Actor, at: Timesta
 
 ## 4.3 Commands and queries
 
+Who may do what is a pure rule in `core::access`:
+
 ```rust
-pub struct Ask<'a> { pub actor: &'a Actor, pub now: Timestamp, pub ids: &'a dyn IdSource, pub company: &'a CompanyFacts }
-
 pub enum Actor {
-    Person { id: Id<Person>, roles: Roles, strength: Strength, on: ClientApp },
+    Visitor,
+    Person { id: Id<Person>, roles: Vec<RoleAt>, strength: Strength },
     /// Acts for a person, with less power than the person (section 15).
-    Agent { person: Id<Person>, roles: Roles, grant: Id<ApiGrant>, scopes: Scopes },
-    Job(JobName), Webhook(Service), Import(Id<ImportRun>),
-    Operator { access: Id<SupportAccess>, may: OperatorMay },
+    Agent { person: Id<Person>, roles: Vec<RoleAt>, grant: Id<ApiGrant>, scopes: Vec<ApiScope> },
+    // each with the first code that acts as one:
+    // Job(JobName), Webhook(Service), Import(Id<ImportRun>), Operator { access: Id<SupportAccess>, may: OperatorMay },
 }
-
-pub trait Command {
-    type Done: Serialize;
-    type Refusal: Into<Problem>;
-    const NAME: &'static str;
-    /// Title, description and risk. It makes the API page and the agent tools (section 15).
-    const ABOUT: CommandFacts;
-    /// Asked before `run`. There is no default, so a command without an answer does not compile.
-    fn needs(&self) -> Need;
-    fn run(self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self::Done, Stop<Self::Refusal>>;
-}
-pub enum Stop<R> { Refused(R), Db(DbFault) }
-
 pub enum Need {
     Public,
-    Self_(Id<Person>),                    // that person or a guardian who may act for them
+    Own(Id<Person>),                      // that person; with the client screens, also a guardian who may act for them
     Can(Permission, Scope),               // a role that has the permission in the scope
     AnyOf(Vec<Need>),
     Strong(Box<Need>),                    // and a recent passkey or code: refunds, payouts, roles, exports
 }
-pub enum Scope { Company, Studio(Id<Studio>), StudioOf(Subject) } // StudioOf is looked up in the transaction
+pub enum Scope { Company, Studio(Id<Studio>) } // the studio of a booking or a class is looked up in the transaction
+impl Actor { pub fn meets(&self, need: &Need) -> Result<(), Denied>; }
 ```
 
+An action is one type, what the caller sends, with its facts:
+
 ```rust
-pub struct CommandFacts { pub title: &'static str, pub description: &'static str, pub risk: Risk, pub from: CalledFrom }
-/// Which web pages may send it. `OwnPages` is the default choice in review.
-pub enum CalledFrom { OwnPages, StudioSites }
+pub struct Ask<'a> { pub actor: &'a Actor, pub now: Timestamp, pub ids: &'a dyn IdSource }
+
+pub struct Facts {
+    pub name: &'static str,             // also the agent tool's name, so it never changes
+    pub path: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+    pub from: CalledFrom,               // OwnPages (the default choice in review) or StudioSites
+    pub scope: Option<ApiScope>,        // what an agent must have been granted. None: never by an agent
+}
 pub enum Risk {
     Draft,          // changes something only staff can see
     Change,         // changes the studio's day, and can be changed back
@@ -219,11 +224,27 @@ pub enum Risk {
     Money,          // charges, refunds, prices, pay
     Access,         // roles, connections, exports, deletion
 }
+
+pub trait Command: Serialize + DeserializeOwned {
+    type Done: Serialize;
+    const FACTS: Facts;
+    const RISK: Risk;
+    fn example() -> Self;               // shown in the API description, and run by a test
+    /// Asked before `run`. There is no default, so a command without an answer does not compile.
+    fn needs(&self) -> Need;
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self::Done, Stop>;
+}
+// Query is the same, without a risk. Its transaction is always undone.
+pub enum Stop { Refused(Refusal), Db(DbFault) }
 ```
 
-`app::execute` is the one path for all commands: check the receipt, check `needs`, call `run`, save the receipt, commit. `app::preview` runs the same command and rolls the transaction back, then describes the changes. So every command has a dry run without extra work. `risk` is the least it can be: the real risk is the higher of that and what the preview would send or charge. Moving an empty class is a `Change`; moving one with 12 bookings also messages 12 people, so it is `ReachesPeople`.
+`app::actions::visit` names every action once. The routes, `generated/openapi.json`, `generated/mcp-tools.json`, `generated/permissions.md` and `web/src/api/generated.ts` all come from it. `npm run gen` writes them, and a hook refuses a commit in which one is out of date.
 
-An answer type that holds something shown only once (an API key, a set-up code for an authenticator, a gift card code) implements `Once`. The receipt then keeps the answer without it. Repeating the request says "made already, but shown only once", with a way to make a new one. Queries use the same `Need` and a read-only transaction. A test lists all commands and queries, and compares each one's `Need` with a checked-in table, so a permission change shows up in review.
+`app::execute` is the one path for all commands: check the receipt, check `needs`, call `run`, save the receipt, commit. `app::preview` runs the same command and rolls the transaction back. In M1 it also describes the changes. So every command has a dry run without extra work. `risk` is the least it can be: the real risk is the higher of that and what the preview would send or charge. Moving an empty class is a `Change`; moving one with 12 bookings also messages 12 people, so it is `ReachesPeople`.
+
+An answer type that holds something shown only once (an API key, a set-up code for an authenticator, a gift card code) implements `Once`. The receipt then keeps the answer without it. Repeating the request says "made already, but shown only once", with a way to make a new one. Queries use the same `Need` and a read-only transaction. `generated/permissions.md` lists what each one needs, so a permission change shows up in review.
+
+A visitor's request has no receipt, because strangers cannot be told apart and a guessed key would show another's answer. So a command open to visitors must itself be safe to repeat.
 
 ## 4.4 Effects
 

@@ -1,6 +1,7 @@
 //! A Worker that only tests use. It runs the database suite on the Durable Object, and shows how
 //! the platform behaves where the design depends on it.
 
+mod actions;
 mod outbound;
 mod platform;
 mod suite;

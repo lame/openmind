@@ -12,16 +12,16 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 2 | Rust types and lints | `cargo clippy --workspace --all-targets --locked -- -D warnings`, and once more for wasm | Rust changed |
 | 3 | TypeScript types | `tsc -b` | TypeScript changed |
 | 4 | TypeScript lints, complexity | `eslint --max-warnings 0` | TypeScript changed |
-| 5 | Rust complexity; borders between modules | `tools/complexity`; `check-layers` (Rust); `dependency-cruiser` (web), with the first web code | Rust changed; a `Cargo.toml` changed |
-| 6 | Generated files are current | `gen --check`: OpenAPI, TypeScript types, schema. Comes with the command registry | contract or migrations changed |
-| 7 | Unit and integration tests, native | `cargo test`, `vitest run --project unit` | always |
+| 5 | Rust complexity; borders between modules | `tools/complexity`; `check-layers` (Rust); `dependency-cruiser` (web) | Rust, a `Cargo.toml` or web code changed |
+| 6 | Generated files are current | `tools/gates/generate.ts --check`: OpenAPI, TypeScript types, agent tools, permissions | always |
+| 7 | Unit and integration tests, native | `cargo test`, `vitest run --project unit --project web` | always |
 | 8 | Integration tests, in the Workers runtime | `vitest run --project worker` | Rust, SQL or the Worker's settings changed |
 | 9 | No secrets, no private data, no large files | `secretlint`, `check-private` | always |
 | 10 | Exceptions to a rule are listed | `check-exceptions` | always |
 
 `cargo test` is used instead of `cargo nextest`, and `secretlint` instead of `gitleaks`, so `npm install` and rustup are all a new computer needs. If the time budget below is passed, `nextest` is the first thing to try.
 
-**Time budget:** 90 seconds for a usual commit on a laptop with a warm cache, 5 seconds for text only. CI reports the times. M0 measures it with real code, on a cold and a warm cache. If the budget is passed, the hook first runs only the tests of changed crates and those that depend on them (`cargo nextest -E 'rdeps(...)'`, `vitest --changed`), and CI runs all. Unit and integration tests both stay in the commit hook. Moving any gate out of it is Ryan's decision.
+**Time budget:** 90 seconds for a usual commit on a laptop with a warm cache, 5 seconds for text only. CI reports the times. Measured in M0: 17 seconds warm and 102 with an empty cache, on 4 cores (section 13). If the budget is passed, the hook first runs only the tests of changed crates and those that depend on them (`cargo nextest -E 'rdeps(...)'`, `vitest --changed`), and CI runs all. Unit and integration tests both stay in the commit hook. Moving any gate out of it is Ryan's decision.
 
 `tools/hooks` tests the hooks: it makes real commits in a copy of the repository and checks that each kind of bad commit is refused, for the right reason.
 

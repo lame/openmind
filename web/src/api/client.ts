@@ -1,0 +1,74 @@
+import type { components, paths } from './generated.ts';
+
+type Schemas = components['schemas'];
+export type Problem = Schemas['Problem'];
+export type Instance = Schemas['Instance'];
+
+/** The answer to every call. Nothing throws for a failure we expect. */
+export type Outcome<T> =
+  | { readonly type: 'ok'; readonly value: T }
+  | { readonly type: 'problem'; readonly problem: Problem }
+  | { readonly type: 'offline' };
+
+type PathsWith<Method extends 'get' | 'post'> = {
+  [Path in keyof paths]: paths[Path][Method] extends undefined ? never : Path;
+}[keyof paths];
+type AnswerOf<Operation> = Operation extends {
+  responses: { 200: { content: { 'application/json': infer Answer } } };
+}
+  ? Answer
+  : never;
+type InputOf<Operation> = Operation extends {
+  requestBody: { content: { 'application/json': infer Input } };
+}
+  ? Input
+  : never;
+
+export type ReadPath = PathsWith<'get'>;
+export type ReadAnswer<Path extends ReadPath> = AnswerOf<paths[Path]['get']>;
+export type ActPath = PathsWith<'post'>;
+export type ActInput<Path extends ActPath> = InputOf<paths[Path]['post']>;
+export type ActAnswer<Path extends ActPath> = AnswerOf<paths[Path]['post']>;
+
+export interface Api {
+  read<Path extends ReadPath>(path: Path): Promise<Outcome<ReadAnswer<Path>>>;
+  /** `key` is made once for each press of a button, and sent again with each new try. */
+  act<Path extends ActPath>(
+    path: Path,
+    input: ActInput<Path>,
+    key: string,
+  ): Promise<Outcome<ActAnswer<Path>>>;
+}
+
+/** Calls the instance this page came from. */
+export function connect(send: typeof fetch): Api {
+  async function call<T>(path: string, request: RequestInit): Promise<Outcome<T>> {
+    let response: Response;
+    let body: unknown;
+    try {
+      response = await send(path, request);
+      body = await response.json();
+    } catch {
+      // No connection, or something in between answered with a page of its own.
+      return { type: 'offline' };
+    }
+    if (response.ok) {
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the server's answers are made from the same list of types
+      return { type: 'ok', value: body as T };
+    }
+    return isProblem(body) ? { type: 'problem', problem: body } : { type: 'offline' };
+  }
+  return {
+    read: (path) => call(path, { headers: { Accept: 'application/json' } }),
+    act: (path, input, key) =>
+      call(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+        body: JSON.stringify(input),
+      }),
+  };
+}
+
+function isProblem(body: unknown): body is Problem {
+  return typeof body === 'object' && body !== null && 'code' in body && 'reference' in body;
+}

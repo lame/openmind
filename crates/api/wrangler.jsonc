@@ -6,12 +6,26 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
+  // The web app. A path it does not have is a screen of the app, so it gets index.html.
+  "assets": {
+    "directory": "../../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/mcp"]
+  },
   "durable_objects": {
     "bindings": [{ "name": "COMPANY_STORE", "class_name": "CompanyStore" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CompanyStore"] }],
   "build": {
-    "command": "cargo install -q worker-build@0.10.0 --locked && worker-build --release",
-    "watch_dir": ["src", "../core/src", "../ports/src", "../platform/src", "../store"]
+    "command": "npm run build:web --prefix ../.. && cargo install -q worker-build@0.10.0 --locked && worker-build --release",
+    "watch_dir": [
+      "src",
+      "../app/src",
+      "../contract/src",
+      "../core/src",
+      "../ports/src",
+      "../platform/src",
+      "../store"
+    ]
   }
 }

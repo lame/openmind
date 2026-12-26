@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     projects: [
       { test: { name: 'unit', include: ['tools/**/*.test.ts'], exclude: ['tools/hooks/**'] } },
+      { test: { name: 'web', include: ['web/src/**/*.test.{ts,tsx}'] } },
       // Inside Cloudflare's runtime, on this machine.
       {
         test: {

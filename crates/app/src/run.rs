@@ -1,0 +1,194 @@
+//! The one path of every action: read it, ask whether it is allowed, run it, keep the receipt.
+
+use std::fmt::Write;
+
+use openmind_contract::problem::{Problem, ProblemCode};
+use openmind_core::access::{Actor, Denied, Need};
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::{Ending, Receipt, ReceiptKey, Repos, Store};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use sha2::{Digest, Sha256};
+
+use crate::action::{Ask, Command, Facts, Query, Risk, Stop};
+use crate::actions::{Failed, Outcome, Sent};
+
+const SHORTEST_KEY: usize = 16;
+const LONGEST_KEY: usize = 128;
+
+/// Answers a question.
+pub fn answer<Q: Query>(store: &dyn Store, ask: &Ask<'_>, sent: Sent<'_>) -> Outcome {
+    let ask_it = || {
+        let query: Q = read(sent.input)?;
+        allow(ask.actor, &Q::FACTS, &query.needs())?;
+        let mut answer = Err(DbFault::Unavailable.into());
+        store.look(&mut |repos| {
+            answer = query.run(repos, ask);
+            Ok(())
+        })?;
+        json(&answer?)
+    };
+    ask_it().map_err(|stop| failed(stop, ask))
+}
+
+/// Runs a command once for each idempotency key, however often it is sent.
+pub fn execute<C: Command>(store: &dyn Store, ask: &Ask<'_>, sent: Sent<'_>) -> Outcome {
+    let run_it = || {
+        let command: C = read(sent.input)?;
+        let once = Once::of(&command, ask.actor, sent.idempotency_key)?;
+        change(store, Ending::Keep, |repos| {
+            if let Some(answer) = once.answer_from_before(repos)? {
+                return Ok(answer);
+            }
+            let answer = json(&permitted(&command, repos, ask)?)?;
+            once.keep(repos, &answer, ask)?;
+            Ok(answer)
+        })
+    };
+    run_it().map_err(|stop| failed(stop, ask))
+}
+
+/// What the command would answer. Nothing is kept, and the same rules and permissions apply.
+pub fn preview<C: Command>(store: &dyn Store, ask: &Ask<'_>, input: &str) -> Outcome {
+    let try_it = || {
+        let command: C = read(input)?;
+        change(store, Ending::Undo, |repos| {
+            json(&permitted(&command, repos, ask)?)
+        })
+    };
+    try_it().map_err(|stop| failed(stop, ask))
+}
+
+fn change(
+    store: &dyn Store,
+    ending: Ending,
+    work: impl Fn(&dyn Repos) -> Result<String, Stop>,
+) -> Result<String, Stop> {
+    let mut answer = Err(DbFault::Unavailable.into());
+    store.change(&mut |repos| {
+        answer = work(repos);
+        // A command that stops leaves nothing behind, whatever it wrote before.
+        Ok(if answer.is_ok() { ending } else { Ending::Undo })
+    })?;
+    answer
+}
+
+fn permitted<C: Command>(command: &C, repos: &dyn Repos, ask: &Ask<'_>) -> Result<C::Done, Stop> {
+    allow(ask.actor, &C::FACTS, &command.needs())?;
+    if matches!(ask.actor, Actor::Agent { .. }) && C::RISK >= Risk::ReachesPeople {
+        // Until an agent can propose it for a person to approve.
+        return Err(ProblemCode::NeedsPerson.into());
+    }
+    command.run(repos, ask)
+}
+
+/// An agent also needs the grant, on top of what its person may do.
+fn allow(actor: &Actor, facts: &Facts, need: &Need) -> Result<(), Stop> {
+    let granted = match (actor, facts.scope) {
+        (Actor::Agent { scopes, .. }, Some(scope)) if scopes.contains(&scope) => Ok(()),
+        (Actor::Agent { .. }, Some(_)) => Err(Denied::NotAllowed),
+        (Actor::Agent { .. }, None) => Err(Denied::PersonOnly),
+        (Actor::Visitor | Actor::Person { .. }, _) => Ok(()),
+    };
+    let code = match actor.meets(need).and(granted) {
+        Ok(()) => return Ok(()),
+        Err(Denied::SignIn) => ProblemCode::NeedsSignIn,
+        Err(Denied::StrongSignIn) => ProblemCode::NeedsStrongSignIn,
+        Err(Denied::NotAllowed) => ProblemCode::NotAllowed,
+        Err(Denied::PersonOnly) => ProblemCode::NeedsPerson,
+    };
+    Err(code.into())
+}
+
+/// One request, known by who sent it and the key they gave it.
+struct Once {
+    command: &'static str,
+    request_hash: String,
+    /// `None` for a visitor: strangers cannot be told apart, so nobody may read another's answer
+    /// by guessing a key. A command open to visitors must itself be safe to repeat.
+    key: Option<ReceiptKey>,
+}
+
+impl Once {
+    fn of<C: Command>(command: &C, actor: &Actor, key: Option<&str>) -> Result<Self, Stop> {
+        let key = key
+            .filter(|key| (SHORTEST_KEY..=LONGEST_KEY).contains(&key.len()) && key.is_ascii())
+            .ok_or(ProblemCode::NeedsIdempotencyKey)?;
+        let actor = match actor {
+            Actor::Visitor => None,
+            Actor::Person { id, .. } => Some(id.as_str()),
+            Actor::Agent { grant, .. } => Some(grant.as_str()),
+        };
+        Ok(Self {
+            command: C::FACTS.name,
+            // Of what was understood, not of the text, so spaces do not make it another request.
+            request_hash: hash(&json(command)?),
+            key: actor.map(|actor| ReceiptKey {
+                actor: actor.to_owned(),
+                idempotency_key: key.to_owned(),
+            }),
+        })
+    }
+
+    fn answer_from_before(&self, repos: &dyn Repos) -> Result<Option<String>, Stop> {
+        let Some(key) = &self.key else {
+            return Ok(None);
+        };
+        match repos.receipts().find(key)? {
+            None => Ok(None),
+            Some(receipt)
+                if receipt.command == self.command && receipt.request_hash == self.request_hash =>
+            {
+                Ok(Some(receipt.answer_json))
+            }
+            Some(_) => Err(ProblemCode::KeyUsedBefore.into()),
+        }
+    }
+
+    fn keep(&self, repos: &dyn Repos, answer: &str, ask: &Ask<'_>) -> Result<(), DbFault> {
+        let Some(key) = &self.key else {
+            return Ok(());
+        };
+        let receipt = Receipt {
+            command: self.command.to_owned(),
+            request_hash: self.request_hash.clone(),
+            answer_json: answer.to_owned(),
+        };
+        repos.receipts().keep(key, &receipt, ask.now)
+    }
+}
+
+/// The reason is left out of the problem, because it could repeat what was sent.
+fn read<T: DeserializeOwned>(input: &str) -> Result<T, Stop> {
+    serde_json::from_str(input).map_err(|_| ProblemCode::UnreadableRequest.into())
+}
+
+fn json(value: &impl Serialize) -> Result<String, Stop> {
+    serde_json::to_string(value).map_err(|_| DbFault::TooLarge.into())
+}
+
+fn hash(text: &str) -> String {
+    let mut hex = String::new();
+    for byte in Sha256::digest(text.as_bytes()) {
+        // Writing to a String cannot fail.
+        write!(hex, "{byte:02x}").ok();
+    }
+    hex
+}
+
+fn failed(stop: Stop, ask: &Ask<'_>) -> Failed {
+    let (refusal, cause) = match stop {
+        Stop::Refused(refusal) => (refusal, None),
+        Stop::Db(fault) => (ProblemCode::Unavailable.into(), Some(fault)),
+    };
+    Failed {
+        problem: Problem {
+            code: refusal.code,
+            status: refusal.code.status(),
+            params: refusal.params,
+            fields: refusal.fields,
+            reference: ask.ids.next("ref"),
+        },
+        cause,
+    }
+}

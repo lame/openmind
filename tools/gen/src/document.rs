@@ -1,0 +1,96 @@
+//! The API description, in `OpenAPI` 3.1.
+
+use openmind_app::action::{Command, Facts, Query};
+use openmind_app::actions::Visit;
+use openmind_contract::problem::Problem;
+use schemars::generate::SchemaSettings;
+use schemars::{JsonSchema, SchemaGenerator};
+use serde_json::{Map, Value, json};
+
+pub struct Document {
+    schemas: SchemaGenerator,
+    paths: Map<String, Value>,
+}
+
+fn content(schema: &impl serde::Serialize) -> Value {
+    json!({ "application/json": { "schema": schema } })
+}
+
+impl Document {
+    pub fn new() -> Self {
+        let settings = SchemaSettings::draft2020_12().with(|settings| {
+            settings.definitions_path = "/components/schemas".into();
+            settings.meta_schema = None;
+        });
+        Self {
+            schemas: settings.into_generator(),
+            paths: Map::new(),
+        }
+    }
+
+    /// What both kinds of action share.
+    fn describe<Answer: JsonSchema>(&mut self, facts: &Facts) -> Value {
+        json!({
+            "operationId": facts.name,
+            "summary": facts.title,
+            "description": facts.description,
+            "responses": {
+                "200": {
+                    "description": "Done",
+                    "content": content(&self.schemas.subschema_for::<Answer>()),
+                },
+                "default": {
+                    "description": "A problem",
+                    "content": content(&self.schemas.subschema_for::<Problem>()),
+                },
+            },
+        })
+    }
+
+    pub fn finish(mut self) -> Value {
+        json!({
+            "openapi": "3.1.0",
+            "info": { "title": "Openmind", "version": "1" },
+            "paths": self.paths,
+            "components": { "schemas": self.schemas.take_definitions(true) },
+        })
+    }
+}
+
+impl Visit for Document {
+    fn query<Q: Query<Answer: JsonSchema> + JsonSchema>(&mut self) {
+        let operation = self.describe::<Q::Answer>(&Q::FACTS);
+        self.paths
+            .insert(Q::FACTS.path.to_owned(), json!({ "get": operation }));
+    }
+
+    fn command<C: Command<Done: JsonSchema> + JsonSchema>(&mut self) {
+        let mut operation = self.describe::<C::Done>(&C::FACTS);
+        if let Some(fields) = operation.as_object_mut() {
+            let mut body = content(&self.schemas.subschema_for::<C>());
+            if let Some(json) = body
+                .pointer_mut("/application~1json")
+                .and_then(Value::as_object_mut)
+            {
+                json.insert("example".to_owned(), json!(C::example()));
+            }
+            fields.insert(
+                "requestBody".to_owned(),
+                json!({ "required": true, "content": body }),
+            );
+            fields.insert("parameters".to_owned(), json!([idempotency_key()]));
+        }
+        self.paths
+            .insert(C::FACTS.path.to_owned(), json!({ "post": operation }));
+    }
+}
+
+fn idempotency_key() -> Value {
+    json!({
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "Made once for each press of a button. The same key and request give the first answer again.",
+        "schema": { "type": "string", "minLength": 16, "maxLength": 128 },
+    })
+}

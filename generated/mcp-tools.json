@@ -1,0 +1,83 @@
+[
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The company's name, look and languages, and what this instance can do.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "GetInstance",
+      "type": "object"
+    },
+    "name": "get_instance",
+    "outputSchema": {
+      "properties": {
+        "api": {
+          "description": "The versions of the API this instance answers, both included.",
+          "properties": {
+            "newest": {
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "oldest": {
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "oldest",
+            "newest"
+          ],
+          "type": "object"
+        },
+        "brand": {
+          "description": "How the company looks. Everything may be missing: the app has its own look.",
+          "properties": {
+            "color": {
+              "description": "The main colour, such as `#336699`.",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "features": {
+          "description": "What this instance offers beyond the basics. An app hides what is not here, and ignores\na word it does not know.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "languages": {
+          "description": "The languages the company uses, its default one first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "The company's name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "brand",
+        "languages",
+        "api",
+        "features"
+      ],
+      "title": "Instance",
+      "type": "object"
+    },
+    "title": "About this instance"
+  }
+]

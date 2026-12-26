@@ -1,0 +1,276 @@
+//! Who may do what. The one rule that every command and query passes.
+
+use crate::id::{ApiGrant, Id, Person, Studio};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Owner,
+    Admin,
+    Manager,
+    FrontDesk,
+    Instructor,
+    Bookkeeper,
+    Marketer,
+}
+
+/// What a role can hold. Each one comes with the first command that needs it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Permission {
+    CompanyEdit,
+}
+
+impl Role {
+    /// The table of docs/design/06-api.md, "Roles".
+    pub fn holds(self, permission: Permission) -> bool {
+        match permission {
+            Permission::CompanyEdit => matches!(self, Self::Owner | Self::Admin),
+        }
+    }
+}
+
+/// Where something is: in one studio, or in the company as a whole.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Scope {
+    Company,
+    Studio(Id<Studio>),
+}
+
+impl Scope {
+    /// The whole company covers each studio, never the other way round.
+    fn covers(&self, other: &Self) -> bool {
+        *self == Self::Company || self == other
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoleAt {
+    pub role: Role,
+    pub at: Scope,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Strength {
+    Usual,
+    /// A passkey or a code, a short time ago.
+    Strong,
+}
+
+/// What a person can grant to an agent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ApiScope {
+    ReadPublic,
+    ReadStudio,
+    ReadPeople,
+    ReadSensitive,
+    ReadMoney,
+    Draft,
+    EditSite,
+    EditOffer,
+    EditSchedule,
+    EditPeople,
+    BookForPeople,
+    Publish,
+    SendMessages,
+    MoveMoney,
+    MySchedule,
+    BookForMe,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Actor {
+    /// Nobody has signed in.
+    Visitor,
+    Person {
+        id: Id<Person>,
+        roles: Vec<RoleAt>,
+        strength: Strength,
+    },
+    /// Acts for a person, with less power than the person.
+    Agent {
+        person: Id<Person>,
+        roles: Vec<RoleAt>,
+        grant: Id<ApiGrant>,
+        scopes: Vec<ApiScope>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Need {
+    Public,
+    /// That person alone.
+    Own(Id<Person>),
+    Can(Permission, Scope),
+    AnyOf(Vec<Self>),
+    /// The same, and a strong sign-in. An agent can never meet it.
+    Strong(Box<Self>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Denied {
+    SignIn,
+    StrongSignIn,
+    NotAllowed,
+    /// The person could do it, but not through an agent.
+    PersonOnly,
+}
+
+impl Actor {
+    pub fn meets(&self, need: &Need) -> Result<(), Denied> {
+        match need {
+            Need::Public => Ok(()),
+            Need::Own(person) => self.when(|id, _| id == person),
+            Need::Can(permission, scope) => self.when(|_, roles| {
+                roles
+                    .iter()
+                    .any(|held| held.role.holds(*permission) && held.at.covers(scope))
+            }),
+            Need::AnyOf(needs) => self.meets_one(needs),
+            Need::Strong(need) => self.meets(need).and_then(|()| self.is_strong()),
+        }
+    }
+
+    fn when(&self, fits: impl Fn(&Id<Person>, &[RoleAt]) -> bool) -> Result<(), Denied> {
+        match self {
+            Self::Visitor => Err(Denied::SignIn),
+            Self::Person { id, roles, .. }
+            | Self::Agent {
+                person: id, roles, ..
+            } => fits(id, roles).then_some(()).ok_or(Denied::NotAllowed),
+        }
+    }
+
+    /// The first refusal is the one to tell, so the most usual need stands first.
+    fn meets_one(&self, needs: &[Need]) -> Result<(), Denied> {
+        let mut first = None;
+        for need in needs {
+            match self.meets(need) {
+                Ok(()) => return Ok(()),
+                Err(denied) => {
+                    first.get_or_insert(denied);
+                }
+            }
+        }
+        Err(first.unwrap_or(Denied::NotAllowed))
+    }
+
+    fn is_strong(&self) -> Result<(), Denied> {
+        match self {
+            Self::Visitor => Err(Denied::SignIn),
+            Self::Agent { .. } => Err(Denied::PersonOnly),
+            Self::Person { strength, .. } => match strength {
+                Strength::Strong => Ok(()),
+                Strength::Usual => Err(Denied::StrongSignIn),
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::id::{Kind, id_text};
+
+    fn id<K: Kind>(number: u64) -> Id<K> {
+        id_text(K::PREFIX, number, [0; 10]).parse().unwrap()
+    }
+
+    fn person(number: u64, roles: &[(Role, Scope)], strength: Strength) -> Actor {
+        let roles = roles
+            .iter()
+            .map(|(role, at)| RoleAt {
+                role: *role,
+                at: at.clone(),
+            })
+            .collect();
+        Actor::Person {
+            id: id(number),
+            roles,
+            strength,
+        }
+    }
+
+    fn edit(scope: Scope) -> Need {
+        Need::Can(Permission::CompanyEdit, scope)
+    }
+
+    #[test]
+    fn a_role_counts_only_where_it_is_held() {
+        let (here, there) = (Scope::Studio(id(1)), Scope::Studio(id(2)));
+        let everywhere = person(1, &[(Role::Owner, Scope::Company)], Strength::Usual);
+        let only_here = person(1, &[(Role::Owner, here.clone())], Strength::Usual);
+        for scope in [Scope::Company, here.clone(), there.clone()] {
+            assert_eq!(everywhere.meets(&edit(scope)), Ok(()));
+        }
+        assert_eq!(only_here.meets(&edit(here)), Ok(()));
+        for scope in [Scope::Company, there] {
+            assert_eq!(only_here.meets(&edit(scope)), Err(Denied::NotAllowed));
+        }
+    }
+
+    #[test]
+    fn company_settings_are_for_owners_and_admins() {
+        for (role, may) in [
+            (Role::Owner, true),
+            (Role::Admin, true),
+            (Role::Manager, false),
+            (Role::FrontDesk, false),
+            (Role::Instructor, false),
+            (Role::Bookkeeper, false),
+            (Role::Marketer, false),
+        ] {
+            assert_eq!(role.holds(Permission::CompanyEdit), may, "{role:?}");
+        }
+    }
+
+    #[test]
+    fn a_strong_need_asks_first_whether_the_person_may_at_all() {
+        let need = Need::Strong(Box::new(edit(Scope::Company)));
+        let owner = [(Role::Owner, Scope::Company)];
+        assert_eq!(Actor::Visitor.meets(&need), Err(Denied::SignIn));
+        assert_eq!(
+            person(1, &[], Strength::Strong).meets(&need),
+            Err(Denied::NotAllowed)
+        );
+        assert_eq!(
+            person(1, &owner, Strength::Usual).meets(&need),
+            Err(Denied::StrongSignIn)
+        );
+        assert_eq!(person(1, &owner, Strength::Strong).meets(&need), Ok(()));
+    }
+
+    #[test]
+    fn an_agent_never_counts_as_a_strong_sign_in() {
+        let agent = Actor::Agent {
+            person: id(1),
+            roles: vec![RoleAt {
+                role: Role::Owner,
+                at: Scope::Company,
+            }],
+            grant: id(1),
+            scopes: vec![],
+        };
+        assert_eq!(agent.meets(&edit(Scope::Company)), Ok(()));
+        assert_eq!(
+            agent.meets(&Need::Strong(Box::new(edit(Scope::Company)))),
+            Err(Denied::PersonOnly)
+        );
+    }
+
+    #[test]
+    fn one_of_several_needs_is_enough() {
+        let need = Need::AnyOf(vec![Need::Own(id(1)), edit(Scope::Company)]);
+        assert_eq!(person(1, &[], Strength::Usual).meets(&need), Ok(()));
+        assert_eq!(
+            person(2, &[(Role::Admin, Scope::Company)], Strength::Usual).meets(&need),
+            Ok(())
+        );
+        assert_eq!(
+            person(2, &[], Strength::Usual).meets(&need),
+            Err(Denied::NotAllowed)
+        );
+        assert_eq!(
+            Actor::Visitor.meets(&Need::AnyOf(vec![])),
+            Err(Denied::NotAllowed)
+        );
+    }
+}

@@ -54,7 +54,7 @@ export interface PushDevice {
 
 /** The answer to every call. Nothing throws for an expected failure. */
 export type Outcome<T> =
-  | { type: 'ok'; value: T; version: VersionTag | null }
+  | { type: 'ok'; value: T } // with the first cached read, also its version tag
   | { type: 'problem'; problem: Problem }
   | { type: 'offline' };
 
@@ -66,6 +66,7 @@ export interface Api {
 
 - `ReadPath`, `ReadInput` and the rest are worked out from the generated OpenAPI types, so a wrong path or field does not compile.
 - Ids are branded types (`Brand<string, 'SessionId'>`), as on the server.
+- `offline` also covers an answer that is not ours, such as the sign-in page of a café's Wi-Fi.
 - `useAct` makes the idempotency key once for each time a person presses a button and keeps it across retries, so a double tap is one booking.
 - Answers are trusted for shape: they come from the same contract. An unknown union variant goes to a fallback that says "update the app", never to a crash.
 
