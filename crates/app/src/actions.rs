@@ -76,6 +76,9 @@ use openmind_contract::sign_in::{
     PasswordSignIn, RemoveAuthenticator, RemovePasskey, RenewRecoveryCodes, SetPassword, SetUp,
     StartAuthenticator, StartConfirm, StartEmailSignIn, StartPasskey, StartPasskeySignIn,
 };
+use openmind_contract::standing::{
+    EndStandingTime, ListMyStandingTimes, ListStandingTimes, StartStandingTime,
+};
 use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
 use openmind_contract::upkeep::{MakeBackup, TryBackup};
@@ -218,6 +221,10 @@ fn appointments(visitor: &mut impl Visit) {
     visitor.command::<WithdrawRequest>();
     visitor.query::<ListOpenRequests>();
     visitor.command::<AnswerRequest>();
+    visitor.query::<ListMyStandingTimes>();
+    visitor.query::<ListStandingTimes>();
+    visitor.command::<StartStandingTime>();
+    visitor.command::<EndStandingTime>();
 }
 
 fn change_sets(visitor: &mut impl Visit) {

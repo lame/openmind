@@ -540,6 +540,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/appointments/standing": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Standing times
+         * @description The private sessions that clients of a studio have every week, or every few weeks. Instructors see their own.
+         */
+        readonly get: operations["list_standing_times"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/standing/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End a standing time
+         * @description Ends a standing time after a last day. What is booked after it is cancelled at no cost to the client. Instructors can end their own.
+         */
+        readonly post: operations["end_standing_time"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/appointments/standing/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Give a client a standing time
+         * @description Books a client the same private session every week, or every few weeks, four weeks ahead at a time. The first day must be free. The answer names the days on which it cannot be. A visit is taken from a pass when a session can no longer be cancelled for free. Instructors can do it for their own sessions.
+         */
+        readonly post: operations["start_standing_time"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/appointments/times": {
         readonly parameters: {
             readonly query?: never;
@@ -2700,6 +2760,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/standing-times": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My standing times
+         * @description The private sessions that the person who asks, or someone they look after, has every week or every few weeks.
+         */
+        readonly get: operations["list_my_standing_times"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/update": {
         readonly parameters: {
             readonly query?: never;
@@ -3811,7 +3891,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Plan what repeats
-         * @description Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months.
+         * @description Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months, or if it would ever meet a client's standing time.
          */
         readonly post: operations["create_series"];
         readonly delete?: never;
@@ -5652,6 +5732,15 @@ export interface components {
         /** @description Signs another browser or phone out. */
         readonly EndSession: {
             readonly session_id: string;
+        };
+        /** @description Ends a standing time. What was booked after the last day is cancelled at no cost. */
+        readonly EndStandingTime: {
+            /** @description Today at the earliest. */
+            readonly last_day: string;
+            readonly standing_id: string;
+            readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
         };
         /**
          * @description Its last day, today or later. Products that name it are sold without tax afterwards, until they
@@ -7647,6 +7736,42 @@ export interface components {
             /** @description Clients see them. */
             readonly published: boolean;
         };
+        readonly StandingTimeInfo: {
+            readonly appointment_option_id: string;
+            /** Format: uint8 */
+            readonly every_weeks: number;
+            readonly family_name: string;
+            readonly from: string;
+            readonly given_name: string;
+            /** @description Who it is with. A client learns it if the company shows them. */
+            readonly instructor_id?: string | null;
+            readonly person_id: string;
+            readonly standing_id: string;
+            readonly studio_id: string;
+            readonly time: string;
+            /** @description The studio's clock, which `time` is of. */
+            readonly time_zone: string;
+            readonly until?: string | null;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+            readonly weekday: components["schemas"]["Day"];
+        };
+        readonly StandingTimes: {
+            readonly items: readonly components["schemas"]["StandingTimeInfo"][];
+        };
+        readonly StandingTimeStarted: {
+            /** @description Days of the next four months on which it cannot be, because something else is planned. */
+            readonly not_free: readonly string[];
+            /**
+             * Format: uint32
+             * @description How many are booked already. More follow four weeks ahead.
+             */
+            readonly sessions: number;
+            readonly standing_id: string;
+        };
         readonly StartAuthenticator: Record<string, never>;
         readonly StartClip: {
             /**
@@ -7691,6 +7816,30 @@ export interface components {
             readonly tip: number;
         };
         readonly StartsOn: "purchase" | "first_use";
+        /**
+         * @description Gives a client the same time every week, or every few weeks. Each session can be moved or
+         *     cancelled without touching the others.
+         */
+        readonly StartStandingTime: {
+            readonly appointment_option_id: string;
+            /**
+             * Format: uint8
+             * @description 1 is every week.
+             */
+            readonly every_weeks: number;
+            /** @description The first day, such as `2027-01-05`. It also says which day of the week it is. */
+            readonly from: string;
+            readonly instructor_id: string;
+            readonly person_id: string;
+            readonly studio_id: string;
+            /** @description On the studio's clock, such as `09:30`. */
+            readonly time: string;
+            /**
+             * @description The last day it can be. Nothing means until someone ends it.
+             * @default null
+             */
+            readonly until: string | null;
+        };
         readonly StatementLine: {
             /** @description Such as `revenue_classes` or `deferred_revenue`. */
             readonly account: string;
@@ -7971,6 +8120,11 @@ export interface components {
             /** @description The studio cancelled it. */
             readonly session_cancelled: boolean;
             readonly session_id: string;
+            /**
+             * @description Set when it is one of a standing time. Then its visit is taken from a pass only when it can
+             *     no longer be cancelled for free.
+             */
+            readonly standing_id?: string | null;
             readonly state: components["schemas"]["BookingState"];
             readonly studio_id: string;
             /** @description The studio's clock, which `when` is of. */
@@ -9145,6 +9299,129 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_standing_times: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StandingTimes"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_standing_time: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "last_day": "2027-02-23",
+                 *       "standing_id": "std_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndStandingTime"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_standing_time: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "every_weeks": 1,
+                 *       "from": "2027-01-05",
+                 *       "instructor_id": "per_00000000010000000000000000",
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "time": "10:00",
+                 *       "until": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StartStandingTime"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StandingTimeStarted"];
                 };
             };
             /** @description A problem */
@@ -13493,6 +13770,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Requests"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_my_standing_times: {
+        readonly parameters: {
+            readonly query?: {
+                readonly person_id?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StandingTimes"];
                 };
             };
             /** @description A problem */

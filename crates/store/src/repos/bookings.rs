@@ -38,6 +38,8 @@ macro_rules! booking_columns {
     };
 }
 
+pub(super) use booking_columns;
+
 macro_rules! visits {
     ($rest:literal) => {
         concat!(
@@ -46,6 +48,7 @@ macro_rules! visits {
             ", s.service_id, s.studio_id, s.series_id, s.series_on, s.room_id, s.starts_at,
                s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity, s.state,
                s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
+               s.standing_id, s.standing_on,
                a.before_minutes, a.after_minutes,
                (SELECT person_id FROM session_staff AS t
                 WHERE t.session_id = s.session_id AND t.duty = 'lead') AS instructor_id
@@ -67,7 +70,7 @@ macro_rules! filled_columns {
     };
 }
 
-fn booking(row: &dyn Row) -> Result<BookingRow, DbFault> {
+pub(super) fn booking(row: &dyn Row) -> Result<BookingRow, DbFault> {
     Ok(BookingRow {
         id: parsed(row, "booking_id")?,
         session: parsed(row, "session_id")?,

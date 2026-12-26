@@ -358,10 +358,14 @@ impl Command for ChangePerson {
     }
 }
 
-/// In something that is still to come.
+/// In something that is still to come, or every week.
 fn has_place(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
     let coming = repos.bookings().coming(person, ask.now, 100)?;
-    Ok(coming.iter().any(|visit| visit.booking.state.is_live()))
+    if coming.iter().any(|visit| visit.booking.state.is_live()) {
+        return Ok(true);
+    }
+    let today = repos.company().time_zone()?.day(ask.now);
+    Ok(!repos.standing().standing_of(person, today)?.is_empty())
 }
 
 impl Command for ArchivePerson {

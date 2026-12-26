@@ -51,6 +51,8 @@ impl<S: Sql> EventRepo for SqlRepos<'_, S> {
                  WHEN 'booking' THEN (SELECT person_id FROM bookings WHERE booking_id = subject_id)
                  WHEN 'membership' THEN (SELECT person_id FROM memberships
                    WHERE membership_id = subject_id)
+                 WHEN 'standing_time' THEN (SELECT person_id FROM standing_appointments
+                   WHERE standing_id = subject_id)
                  WHEN 'appointment_request' THEN (SELECT person_id FROM appointment_requests
                    WHERE request_id = subject_id)
                  WHEN 'pass' THEN (SELECT person_id FROM entitlements
