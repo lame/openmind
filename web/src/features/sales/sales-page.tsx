@@ -1,0 +1,116 @@
+import { useRead } from '../../api/hooks.ts';
+import { useMessages } from '../../i18n/context.ts';
+import { OrderList } from '../../parts/order-item.tsx';
+import { OpenStudio } from '../../parts/own-studios.tsx';
+import { Shown } from '../../parts/shown.tsx';
+import { Button, Note, Page, Row, Section } from '../../ui/page.tsx';
+import { SEES_SALES } from './rights.ts';
+
+/** As many as the server sends at once. */
+const PAGE = 50;
+
+export interface SalesPlace {
+  readonly studio?: string | undefined;
+  /** Only sales with a lower number than this. */
+  readonly below?: number | undefined;
+}
+
+/** What members owe, and what was sold, the newest first. */
+export function SalesPage({
+  place,
+  onGo,
+}: {
+  place: SalesPlace;
+  onGo: (place: SalesPlace) => void;
+}) {
+  const texts = useMessages().salesPage;
+  return (
+    <Page title={texts.title}>
+      <OpenStudio
+        chosen={place.studio}
+        may={SEES_SALES}
+        onPick={(studio) => {
+          onGo({ studio });
+        }}
+      >
+        {({ studio_id }) => (
+          <>
+            {place.below === undefined && <Owed studioId={studio_id} />}
+            <Sold
+              studioId={studio_id}
+              below={place.below}
+              onBelow={(below) => {
+                onGo({ studio: studio_id, below });
+              }}
+            />
+          </>
+        )}
+      </OpenStudio>
+    </Page>
+  );
+}
+
+function Owed({ studioId }: { studioId: string }) {
+  const texts = useMessages().salesPage;
+  return (
+    <Shown isQuiet reading={useRead('/api/v1/desk/owed', { studio_id: studioId })}>
+      {({ items }) =>
+        items.length > 0 && (
+          <Section title={texts.owed}>
+            <OrderList orders={items} />
+          </Section>
+        )
+      }
+    </Shown>
+  );
+}
+
+function Sold({
+  studioId,
+  below,
+  onBelow,
+}: {
+  studioId: string;
+  below: number | undefined;
+  onBelow: (below: number | undefined) => void;
+}) {
+  const texts = useMessages().salesPage;
+  const asked = { studio_id: studioId, ...(below !== undefined && { below }) };
+  const reading = useRead('/api/v1/desk/sales', asked);
+  return (
+    <Section title={texts.sold}>
+      <Shown reading={reading}>
+        {({ items }) => {
+          const last = items.at(-1);
+          return (
+            <>
+              {items.length === 0 ? <Note>{texts.nothingSold}</Note> : <OrderList orders={items} />}
+              <Row>
+                {below !== undefined && (
+                  <Button
+                    quiet
+                    onPress={() => {
+                      onBelow(undefined);
+                    }}
+                  >
+                    {texts.newest}
+                  </Button>
+                )}
+                {last !== undefined && items.length === PAGE && (
+                  <Button
+                    quiet
+                    onPress={() => {
+                      onBelow(last.number);
+                    }}
+                  >
+                    {texts.older}
+                  </Button>
+                )}
+              </Row>
+            </>
+          );
+        }}
+      </Shown>
+    </Section>
+  );
+}

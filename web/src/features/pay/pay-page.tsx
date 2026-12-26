@@ -2,18 +2,16 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
-import { inLanguage } from '../../domain/copy.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
-import { useOwnLanguage } from '../../parts/company.ts';
+import { OrderLines } from '../../parts/order-lines.tsx';
 import { Shown } from '../../parts/shown.tsx';
-import { Alert, Item, List, Note, Page } from '../../ui/page.tsx';
+import { Alert, Page } from '../../ui/page.tsx';
 import { useCleanAddress } from './clean-address.ts';
 import { StripeForm } from './stripe-form.tsx';
 
 type CardForm = Schemas['CardForm'];
-type Order = Schemas['OrderInfo'];
 
 const FIRST_WAIT = 2_000;
 const LONGEST_WAIT = 60_000;
@@ -79,41 +77,12 @@ export function PayPage({ orderId }: { orderId: string }) {
       <Shown reading={reading}>
         {(form) => (
           <>
-            <Bought order={form.order} />
+            <OrderLines order={form.order} />
             <Paying form={form} again={reading.again} />
           </>
         )}
       </Shown>
     </Page>
-  );
-}
-
-/** Each line as in the list of prices. Tax that comes on top has a line of its own. */
-function Bought({ order }: { order: Order }) {
-  const texts = useMessages().payPage;
-  const language = useLanguage();
-  const own = useOwnLanguage();
-  const money = (amount: number) => moneyText(amount, order.currency, language);
-  const { subtotal, discount, tip, tax, total } = order;
-  const isOnTop = total !== subtotal - discount + tip;
-  return (
-    <List>
-      {order.lines.map((line) => {
-        const name = inLanguage(line.name, language, own) ?? '';
-        const said = line.gives.type === 'sign_up_fee' ? texts.signingUp(name) : name;
-        return (
-          <Item key={line.order_line_id}>
-            {line.quantity > 1 ? `${said} × ${line.quantity}` : said}
-            {` · ${money(line.unit * line.quantity - line.discount)}`}
-          </Item>
-        );
-      })}
-      {tax > 0 && isOnTop && <Item>{`${texts.tax} · ${money(tax)}`}</Item>}
-      <Item>
-        <strong>{`${texts.total} · ${money(total)}`}</strong>
-        {tax > 0 && !isOnTop && <Note>{texts.taxWithin(money(tax))}</Note>}
-      </Item>
-    </List>
   );
 }
 

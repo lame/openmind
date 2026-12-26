@@ -18,6 +18,8 @@ import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
 import type { Asked } from '../features/consent/consent-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
+import type { SalesPlace } from '../features/sales/sales-page.tsx';
+import type { SellPlace } from '../features/sales/sell-page.tsx';
 import { SetUpPage } from '../features/set-up/set-up-page.tsx';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
 import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
@@ -210,6 +212,53 @@ const client = createRoute({
   component: function ClientRoute() {
     const { person } = client.useParams();
     return <Client key={person} personId={person} />;
+  },
+});
+
+const Sell = lazyRouteComponent(() => import('../features/sales/sell-page.tsx'), 'SellPage');
+const sell = createRoute({
+  getParentRoute: () => root,
+  path: '/sell',
+  validateSearch: (search: Record<string, unknown>): SellPlace => {
+    const [studio, person] = [text(search['studio']), text(search['person'])];
+    return { ...(studio !== '' && { studio }), ...(person !== '' && { person }) };
+  },
+  component: function SellRoute() {
+    const navigate = useNavigate();
+    return (
+      <Sell
+        place={sell.useSearch()}
+        onGo={(place) => void navigate({ to: '/sell', search: place })}
+        onPaid={(order) => void navigate({ to: '/sales/$order', params: { order } })}
+      />
+    );
+  },
+});
+const Sales = lazyRouteComponent(() => import('../features/sales/sales-page.tsx'), 'SalesPage');
+const sales = createRoute({
+  getParentRoute: () => root,
+  path: '/sales',
+  validateSearch: (search: Record<string, unknown>): SalesPlace => {
+    const [studio, below] = [text(search['studio']), Number(search['below'])];
+    return { ...(studio !== '' && { studio }), ...(below > 0 && { below }) };
+  },
+  component: function SalesRoute() {
+    const navigate = useNavigate();
+    return (
+      <Sales
+        place={sales.useSearch()}
+        onGo={(place) => void navigate({ to: '/sales', search: place })}
+      />
+    );
+  },
+});
+const Sale = lazyRouteComponent(() => import('../features/sales/sale-page.tsx'), 'SalePage');
+const sale = createRoute({
+  getParentRoute: () => root,
+  path: '/sales/$order',
+  component: function SaleRoute() {
+    const { order } = sale.useParams();
+    return <Sale key={order} orderId={order} />;
   },
 });
 
@@ -594,6 +643,9 @@ const routeTree = root.addChildren([
   calendar,
   clients,
   client,
+  sell,
+  sales,
+  sale,
   prices,
   saveCard,
   pay,

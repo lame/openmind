@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useRead } from '../api/hooks.ts';
+import { SEES_SALES } from '../features/sales/rights.ts';
 import { AskAgain } from '../features/sign-in/confirm.tsx';
 import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
@@ -35,6 +36,18 @@ function ToCourses() {
   return hasSome ? <Link to="/courses">{messages.coursesPage.title}</Link> : null;
 }
 
+/** Selling at the desk, and what was sold. */
+function ToSales() {
+  const texts = useMessages().salesPage;
+  const me = useMe();
+  return (
+    <>
+      {can(me, 'sales.create') && <Link to="/sell">{texts.sell}</Link>}
+      {SEES_SALES.some((one) => can(me, one)) && <Link to="/sales">{texts.title}</Link>}
+    </>
+  );
+}
+
 /** Where this person may go. */
 function Menu() {
   const messages = useMessages();
@@ -52,6 +65,7 @@ function Menu() {
           <ToCourses />
         </>
       )}
+      <ToSales />
       {can(me, 'people.view') && <Link to="/clients">{messages.clientsPage.title}</Link>}
       {can(me, 'marketing.edit') && <Link to="/marketing">{messages.marketingPage.title}</Link>}
       {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
