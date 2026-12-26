@@ -67,7 +67,7 @@ impl Desk {
             };
             let input = serde_json::to_string(&SetSignInProvider::example()).unwrap();
             let sent = Sent {
-                input: &input,
+                input: Input::Json(&input),
                 idempotency_key: Some(KEY),
             };
             execute::<SetSignInProvider>(&desk.studio.store, &ask, sent)
@@ -109,7 +109,7 @@ impl Desk {
                 ..*ask
             };
             let sent = Sent {
-                input: &input,
+                input: Input::Json(&input),
                 idempotency_key: Some(KEY),
             };
             execute::<FinishOutsideSignIn>(&self.studio.store, &ask, sent)
@@ -272,7 +272,7 @@ fn a_service_is_turned_on_with_a_secret_that_works_and_is_never_shown() {
          key: &str,
          run: fn(&dyn openmind_ports::repos::Store, &Ask<'_>, Sent<'_>) -> Outcome| {
             let sent = Sent {
-                input: &input,
+                input: Input::Json(&input),
                 idempotency_key: Some(key),
             };
             run(&desk.studio.store, &ask, sent)

@@ -1,8 +1,8 @@
 //! Runs every action's example on the platform's database, with the SQL of the product.
 
 use openmind_app::action::{Ask, Command, Query, Secrets};
-use openmind_app::actions::{self, Sent, Visit};
-use openmind_core::access::{Actor, Role, RoleAt, Scope, Strength};
+use openmind_app::actions::{self, Input, Sent, Visit};
+use openmind_core::access::{Actor, HeldRole, Role, RoleAt, Scope, Strength};
 use openmind_core::id::Id;
 use openmind_core::keys::RootKey;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
@@ -17,6 +17,8 @@ use worker::{DurableObject, Env, Request, Response, Result, State, durable_objec
 
 const COMPANY: &str =
     "INSERT INTO company VALUES (1, 'com_1', 'Harbour Yoga', 'en', '{}', '{}', 1, 0);
+     INSERT INTO merchants VALUES
+       ('mer_1', 'Harbour', 'USD', 'America/New_York', 'none', 'setup', NULL, 0);
      INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
      VALUES ('per_00000000010000000000000000', 'Ana', 'Diaz', 'active', 0, 0);";
 
@@ -52,7 +54,7 @@ impl DurableObject for Actions {
             return Response::error("could not start", 500);
         };
         let roles = vec![RoleAt {
-            role: Role::Owner,
+            role: HeldRole::Named(Role::Owner),
             at: Scope::Company,
         }];
         let actor = Actor::Person {
@@ -84,7 +86,7 @@ fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor, secrets: &Secrets) 
     let lines = actions::all().into_iter().zip(&examples.0);
     let lines = lines.map(|(action, input)| {
         let sent = Sent {
-            input,
+            input: Input::Json(input),
             idempotency_key: Some(&format!("the-key-of-{}", action.facts.name)),
         };
         match (action.run)(store, &ask, sent) {

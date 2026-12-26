@@ -24,14 +24,24 @@ type InputOf<Operation> = Operation extends {
   ? Input
   : never;
 
+type QueryOf<Operation> = Operation extends { parameters: { query: infer Input } }
+  ? [input: Input]
+  : Operation extends { parameters: { query?: infer Input } }
+    ? [input?: Input]
+    : never;
+
 export type ReadPath = PathsWith<'get'>;
+export type ReadInput<Path extends ReadPath> = QueryOf<paths[Path]['get']>;
 export type ReadAnswer<Path extends ReadPath> = AnswerOf<paths[Path]['get']>;
 export type ActPath = PathsWith<'post'>;
 export type ActInput<Path extends ActPath> = InputOf<paths[Path]['post']>;
 export type ActAnswer<Path extends ActPath> = AnswerOf<paths[Path]['post']>;
 
 export interface Api {
-  read<Path extends ReadPath>(path: Path): Promise<Outcome<ReadAnswer<Path>>>;
+  read<Path extends ReadPath>(
+    path: Path,
+    ...input: ReadInput<Path>
+  ): Promise<Outcome<ReadAnswer<Path>>>;
   /** `key` is made once for each press of a button, and sent again with each new try. */
   act<Path extends ActPath>(
     path: Path,
@@ -59,7 +69,8 @@ export function connect(send: typeof fetch): Api {
     return isProblem(body) ? { type: 'problem', problem: body } : { type: 'offline' };
   }
   return {
-    read: (path) => call(path, { headers: { Accept: 'application/json' } }),
+    read: (path, ...[input]) =>
+      call(withInput(path, input), { headers: { Accept: 'application/json' } }),
     act: (path, input, key) =>
       call(path, {
         method: 'POST',
@@ -67,6 +78,15 @@ export function connect(send: typeof fetch): Api {
         body: JSON.stringify(input),
       }),
   };
+}
+
+/** Leaves out what has no value, as an address cannot say `null`. */
+function withInput(path: string, input: object | undefined): string {
+  const pairs = Object.entries(input ?? {}).filter(
+    ([, value]) => value !== null && value !== undefined,
+  );
+  const query = new URLSearchParams(pairs.map(([name, value]) => [name, String(value)]));
+  return pairs.length === 0 ? path : `${path}?${query.toString()}`;
 }
 
 function isProblem(body: unknown): body is Problem {

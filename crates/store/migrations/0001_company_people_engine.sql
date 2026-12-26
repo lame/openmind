@@ -37,7 +37,8 @@ CREATE TABLE studios (
   locale TEXT NOT NULL,
   policy_json TEXT NOT NULL,                -- StudioPolicy (booking window, cancellation, waitlist)
   state TEXT NOT NULL CHECK (state IN ('setup','open','closed')),
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  version INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE people (

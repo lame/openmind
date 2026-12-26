@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::action::{Ask, Command, Facts, Query, Risk, SessionChange, Stop};
-use crate::actions::{Answer, Failed, Outcome, Sent};
+use crate::actions::{Answer, Failed, Input, Outcome, Sent};
 
 const SHORTEST_KEY: usize = 16;
 const LONGEST_KEY: usize = 128;
@@ -57,7 +57,7 @@ pub fn execute<C: Command>(store: &dyn Store, ask: &Ask<'_>, sent: Sent<'_>) -> 
 /// What the command would answer. Nothing is kept, and the same rules and permissions apply.
 pub fn preview<C: Command>(store: &dyn Store, ask: &Ask<'_>, input: &str) -> Outcome {
     let try_it = || {
-        let command: C = read(input)?;
+        let command: C = read(Input::Json(input))?;
         change(store, Ending::Undo, |repos| {
             Ok(Answer {
                 body: json(&permitted(&command, repos, ask)?)?,
@@ -181,8 +181,12 @@ impl Once {
 }
 
 /// The reason is left out of the problem, because it could repeat what was sent.
-pub(crate) fn read<T: DeserializeOwned>(input: &str) -> Result<T, Stop> {
-    serde_json::from_str(input).map_err(|_| ProblemCode::UnreadableRequest.into())
+pub(crate) fn read<T: DeserializeOwned>(input: Input<'_>) -> Result<T, Stop> {
+    let read = match input {
+        Input::Json(text) => serde_json::from_str(text).ok(),
+        Input::Pairs(text) => serde_urlencoded::from_str(text).ok(),
+    };
+    Ok(read.ok_or(ProblemCode::UnreadableRequest)?)
 }
 
 fn json(value: &impl Serialize) -> Result<String, Stop> {

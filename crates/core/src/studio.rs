@@ -14,3 +14,13 @@ pub enum StudioStyle {
     Private,
     Both,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StudioState {
+    /// Being filled in. Only staff can see it.
+    Setup,
+    Open,
+    /// Only its past is left.
+    Closed,
+}

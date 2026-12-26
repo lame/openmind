@@ -16,6 +16,7 @@ openmind-ports.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_urlencoded = "0.7"
 
 [dev-dependencies]
 async-trait.workspace = true

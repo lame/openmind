@@ -47,6 +47,20 @@ impl Document {
         })
     }
 
+    /// Each field of a query, as a part of its address.
+    fn inputs<Q: JsonSchema>(&mut self) -> Vec<Value> {
+        let schema: Value = Q::json_schema(&mut self.schemas).into();
+        let required = |name: &str| {
+            let names = schema.get("required").and_then(Value::as_array);
+            names.is_some_and(|names| names.iter().any(|one| one == name))
+        };
+        let fields = schema.get("properties").and_then(Value::as_object);
+        let inputs = fields.into_iter().flatten().map(|(name, field)| {
+            json!({ "name": name, "in": "query", "required": required(name), "schema": field })
+        });
+        inputs.collect()
+    }
+
     pub fn finish(mut self) -> Value {
         json!({
             "openapi": "3.1.0",
@@ -59,7 +73,11 @@ impl Document {
 
 impl Visit for Document {
     fn query<Q: Query<Answer: JsonSchema> + JsonSchema>(&mut self) {
-        let operation = self.describe::<Q::Answer>(&Q::FACTS);
+        let mut operation = self.describe::<Q::Answer>(&Q::FACTS);
+        let inputs = self.inputs::<Q>();
+        if let Some(fields) = operation.as_object_mut().filter(|_| !inputs.is_empty()) {
+            fields.insert("parameters".to_owned(), inputs.into());
+        }
         self.paths
             .insert(Q::FACTS.path.to_owned(), json!({ "get": operation }));
     }

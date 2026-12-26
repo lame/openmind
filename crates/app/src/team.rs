@@ -1,0 +1,417 @@
+//! Who works here, in which roles, and the roles that the company puts together itself.
+
+use openmind_contract::me::Done;
+use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_contract::team::{
+    ArchiveRole, ChangeRole, CreateRole, CustomRoleInfo, GiveRole, GivenRole, HeldRole as Shown,
+    NamedRole, RoleChoice, RoleCreated, RoleGiven, Roles, TakeRole, Team, TeamMember,
+};
+use openmind_core::access::{Actor, HeldRole, Need, Permission, Role, RoleAt, Scope};
+use openmind_core::id::{CustomRole, Id, Studio};
+use openmind_core::role::{CannotGive, may_give};
+use openmind_ports::repos::team::{CustomRoleRow, Grant, NewGrant};
+use openmind_ports::repos::{DomainEvent, Repos, Saved};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::form::Form;
+
+fn sees() -> Need {
+    Need::Can(Permission::RolesEdit, Scope::Company)
+}
+
+fn changes() -> Need {
+    Need::Strong(Box::new(sees()))
+}
+
+pub fn studio_of(role: &RoleAt) -> Option<Id<Studio>> {
+    match &role.at {
+        Scope::Company => None,
+        Scope::Studio(studio) => Some(studio.clone()),
+    }
+}
+
+/// As it goes over the wire.
+pub fn held(role: &RoleAt) -> Shown {
+    let (choice, custom_name) = match &role.role {
+        HeldRole::Named(role) => (RoleChoice::Named { role: *role }, None),
+        HeldRole::Custom { id, name, .. } => {
+            let custom_role_id = id.clone();
+            (RoleChoice::Custom { custom_role_id }, Some(name.clone()))
+        }
+    };
+    Shown {
+        role: choice,
+        custom_name,
+        studio_id: studio_of(role),
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListTeam {}
+
+impl Query for ListTeam {
+    type Answer = Team;
+    const FACTS: Facts = Facts {
+        name: "list_team",
+        path: "/api/v1/team",
+        title: "Who works here",
+        description: "Everyone who holds a role, with their roles.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+
+    fn example() -> Self {
+        Self {}
+    }
+
+    fn needs(&self) -> Need {
+        sees()
+    }
+
+    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Team, Stop> {
+        let mut items: Vec<TeamMember> = Vec::new();
+        for grant in repos.team().grants()? {
+            let role = GivenRole {
+                role_grant_id: grant.id,
+                held: held(&grant.held),
+            };
+            match items.last_mut() {
+                Some(last) if last.person_id == grant.person => last.roles.push(role),
+                Some(_) | None => items.push(TeamMember {
+                    person_id: grant.person,
+                    given_name: grant.name.given,
+                    family_name: grant.name.family,
+                    roles: vec![role],
+                }),
+            }
+        }
+        Ok(Team { items })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListRoles {}
+
+impl Query for ListRoles {
+    type Answer = Roles;
+    const FACTS: Facts = Facts {
+        name: "list_roles",
+        path: "/api/v1/roles",
+        title: "The roles there are",
+        description: "The roles that every company has, those that this one made, and what a role can hold.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+
+    fn example() -> Self {
+        Self {}
+    }
+
+    fn needs(&self) -> Need {
+        sees()
+    }
+
+    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Roles, Stop> {
+        let custom = repos.team().custom_roles()?.into_iter();
+        let custom = custom.map(|row| CustomRoleInfo {
+            custom_role_id: row.id,
+            name: row.name,
+            permissions: row.permissions,
+            version: row.version,
+        });
+        let all = || Permission::ALL.into_iter();
+        let named = Role::ALL.into_iter().map(|role| NamedRole {
+            role,
+            permissions: all().filter(|one| role.holds(*one)).collect(),
+        });
+        Ok(Roles {
+            named: named.collect(),
+            custom: custom.collect(),
+            can_pick: all().filter(|one| !one.is_for_administrators()).collect(),
+        })
+    }
+}
+
+/// The name and the permissions of a role, if they are fit for one. `own` is the role itself, whose
+/// name is not taken.
+fn checked(
+    (name, permissions): (&str, &[Permission]),
+    own: Option<&Id<CustomRole>>,
+    rows: &[CustomRoleRow],
+) -> Result<(String, Vec<Permission>), Refusal> {
+    let mut form = Form::default();
+    let others = rows.iter().filter(|row| Some(&row.id) != own);
+    let name = form.new_name("name", name, others.map(|row| row.name.as_str()));
+    let mut permissions = permissions.to_vec();
+    permissions.sort();
+    permissions.dedup();
+    let fits = permissions.iter().all(|one| !one.is_for_administrators());
+    form.check("permissions", fits && !permissions.is_empty());
+    form.finish()?;
+    Ok((name, permissions))
+}
+
+fn custom_role(id: &Id<CustomRole>, repos: &dyn Repos) -> Result<CustomRoleRow, Stop> {
+    let mut rows = repos.team().custom_roles()?.into_iter();
+    let row = rows.find(|row| row.id == *id);
+    Ok(row.ok_or(ProblemCode::NotFound)?)
+}
+
+impl Command for CreateRole {
+    type Done = RoleCreated;
+    const FACTS: Facts = Facts {
+        name: "create_role",
+        path: "/api/v1/roles/create",
+        title: "Make a role",
+        description: "Makes a role with a name and the permissions the company picks. It can never hold what is only for owners and admins.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Access;
+
+    fn example() -> Self {
+        Self {
+            name: "Weekend desk".to_owned(),
+            permissions: vec![Permission::PeopleView, Permission::PeopleEdit],
+        }
+    }
+
+    fn needs(&self) -> Need {
+        changes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<RoleCreated, Stop> {
+        let rows = repos.team().custom_roles()?;
+        let (name, permissions) = checked((&self.name, &self.permissions), None, &rows)?;
+        let role = CustomRoleRow {
+            id: ask.new_id()?,
+            name,
+            permissions,
+            version: 1,
+        };
+        repos.team().add_custom_role(&role, ask.now)?;
+        let custom_role_id = role.id;
+        let event = DomainEvent::CustomRoleSaved {
+            role: custom_role_id.clone(),
+        };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(RoleCreated { custom_role_id })
+    }
+}
+
+impl Command for ChangeRole {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "change_role",
+        path: "/api/v1/roles/change",
+        title: "Change a role",
+        description: "Replaces the name and the permissions of a role that the company made. It counts at once for everyone who holds it.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Access;
+
+    fn example() -> Self {
+        Self {
+            custom_role_id: Id::example(1),
+            name: "Weekend desk".to_owned(),
+            permissions: vec![Permission::PeopleView, Permission::PeopleEdit],
+            version: 1,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        changes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let id = custom_role(&self.custom_role_id, repos)?.id;
+        let rows = repos.team().custom_roles()?;
+        let (name, permissions) = checked((&self.name, &self.permissions), Some(&id), &rows)?;
+        let role = CustomRoleRow {
+            id,
+            name,
+            permissions,
+            version: self.version,
+        };
+        if repos.team().change_custom_role(&role)? == Saved::SomeoneElseChangedIt {
+            return Err(ProblemCode::ChangedMeanwhile.into());
+        }
+        let event = DomainEvent::CustomRoleSaved { role: role.id };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(Done {})
+    }
+}
+
+impl Command for ArchiveRole {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "archive_role",
+        path: "/api/v1/roles/archive",
+        title: "Remove a role",
+        description: "Removes a role that the company made, once nobody holds it.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Access;
+
+    fn example() -> Self {
+        Self {
+            custom_role_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        changes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let role = custom_role(&self.custom_role_id, repos)?.id;
+        let holds =
+            |grant: &Grant| matches!(&grant.held.role, HeldRole::Custom { id, .. } if *id == role);
+        if repos.team().grants()?.iter().any(holds) {
+            return Err(ProblemCode::InUse.into());
+        }
+        repos.team().archive_custom_role(&role, ask.now)?;
+        let event = DomainEvent::CustomRoleArchived { role };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(Done {})
+    }
+}
+
+/// The role that was chosen, with what it holds today.
+fn chosen(command: &GiveRole, repos: &dyn Repos) -> Result<RoleAt, Stop> {
+    let role = match &command.role {
+        RoleChoice::Named { role } => HeldRole::Named(*role),
+        RoleChoice::Custom { custom_role_id } => {
+            let row = custom_role(custom_role_id, repos)?;
+            HeldRole::Custom {
+                id: row.id,
+                name: row.name,
+                permissions: row.permissions,
+            }
+        }
+    };
+    let at = match &command.studio_id {
+        None => Scope::Company,
+        Some(studio) if repos.company().has_studio(studio)? => Scope::Studio(studio.clone()),
+        Some(_) => return Err(ProblemCode::NotFound.into()),
+    };
+    Ok(RoleAt { role, at })
+}
+
+/// Refuses unless who asks may give this role, which is also what taking it away needs.
+fn check_may_give(role: &RoleAt, ask: &Ask<'_>) -> Result<(), Refusal> {
+    let own: &[RoleAt] = match ask.actor {
+        Actor::Visitor => &[],
+        Actor::Person { roles, .. } | Actor::Agent { roles, .. } => roles,
+    };
+    may_give(own, role).map_err(|cannot| match cannot {
+        CannotGive::WholeCompany => Refusal::fields(&[("studio_id", FieldCode::WrongForm)]),
+        CannotGive::OnlyOwners | CannotGive::NotHeld => ProblemCode::NotAllowed.into(),
+    })
+}
+
+impl Command for GiveRole {
+    type Done = RoleGiven;
+    const FACTS: Facts = Facts {
+        name: "give_role",
+        path: "/api/v1/team/give-role",
+        title: "Give someone a role",
+        description: "Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Access;
+
+    fn example() -> Self {
+        Self {
+            person_id: Id::example(1),
+            role: RoleChoice::Named {
+                role: Role::FrontDesk,
+            },
+            studio_id: None,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        changes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<RoleGiven, Stop> {
+        let person = &self.person_id;
+        if !repos.people().is_active(person)? {
+            return Err(ProblemCode::NotFound.into());
+        }
+        let role = chosen(self, repos)?;
+        check_may_give(&role, ask)?;
+        if repos.people().roles(person)?.contains(&role) {
+            return Err(ProblemCode::AlreadyThere.into());
+        }
+        let grant = NewGrant {
+            id: ask.new_id()?,
+            person: person.clone(),
+            role,
+            by: Some(ask.person()?.clone()),
+        };
+        repos.team().give(&grant, ask.now)?;
+        let role_grant_id = grant.id;
+        let event = DomainEvent::RoleGiven {
+            person: grant.person,
+            grant: role_grant_id.clone(),
+        };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(RoleGiven { role_grant_id })
+    }
+}
+
+fn is_owner(grant: &Grant) -> bool {
+    grant.held.role == HeldRole::Named(Role::Owner)
+}
+
+impl Command for TakeRole {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "take_role",
+        path: "/api/v1/team/take-role",
+        title: "Take a role away",
+        description: "Takes a role away from someone. It counts at once. The last owner stays.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Access;
+
+    fn example() -> Self {
+        Self {
+            role_grant_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        changes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let grants = repos.team().grants()?;
+        let grant = grants
+            .iter()
+            .find(|grant| grant.id == self.role_grant_id)
+            .ok_or(ProblemCode::NotFound)?;
+        check_may_give(&grant.held, ask)?;
+        let other_owner = |other: &Grant| is_owner(other) && other.id != grant.id;
+        if is_owner(grant) && !grants.iter().any(other_owner) {
+            return Err(ProblemCode::LastOwner.into());
+        }
+        repos.team().take(&grant.id, ask.now)?;
+        let event = DomainEvent::RoleTaken {
+            person: grant.person.clone(),
+            grant: grant.id.clone(),
+        };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(Done {})
+    }
+}
