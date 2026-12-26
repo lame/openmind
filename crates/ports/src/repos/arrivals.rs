@@ -26,7 +26,8 @@ pub struct SourceRow {
 pub trait ArrivalRepo {
     /// Also of a plan that was put away, because its links are still out there.
     fn plan_of_tag(&self, tag: &str) -> Result<Option<Id<MarketingPlan>>, DbFault>;
-    fn last(&self, person: &Id<Person>) -> Result<Option<(Origin, Timestamp)>, DbFault>;
+    /// The newest first.
+    fn since(&self, person: &Id<Person>, since: Timestamp) -> Result<Vec<Origin>, DbFault>;
     /// It is someone new when their account was made after `new_since` and they never came before.
     fn add(
         &self,

@@ -20,10 +20,10 @@ export const known = <T>({ outcome }: Reading<T>): T | undefined =>
 export const useCalendar = (days: readonly string[]) =>
   useRead('/api/v1/marketing/calendar', { first_day: days[0] ?? '', last_day: days[6] ?? '' });
 
-/** The clock of the company, once it is known. The week of today says it. */
-export function useClock(): string | undefined {
+/** The week of today. It also says which clock the company has. */
+export function useThisWeek() {
   const { now, timeZone } = usePlatform();
-  return known(useCalendar(weekOf(dayIn(timeZone, now()))))?.time_zone;
+  return useCalendar(weekOf(dayIn(timeZone, now())));
 }
 
 export function useChannels(): readonly Channel[] | undefined {

@@ -10,7 +10,7 @@ import { WeekSteps } from '../../parts/week-of-studio.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Note } from '../../ui/page.tsx';
 import { type Card, Week } from '../../ui/week.tsx';
-import { known, type Post, useCalendar, useClock } from './facts.ts';
+import { known, type Post, useCalendar, useThisWeek } from './facts.ts';
 import { OpenedPost, PostList, useNames, useWords } from './post-list.tsx';
 import { WriteForm } from './write-form.tsx';
 
@@ -23,7 +23,8 @@ interface WeekFacts {
 /** The posts of a week, and those that wait for someone. */
 export function PostsTab({ day, onGo }: { day: string | undefined; onGo: WeekFacts['onGo'] }) {
   const { now, timeZone } = usePlatform();
-  const zone = useClock();
+  // It says the clock, also while another week is read.
+  const zone = known(useThisWeek())?.time_zone;
   const days = weekOf(day ?? dayIn(zone ?? timeZone, now()));
   const reading = useCalendar(days);
   // The buttons stay where they are while another week is read.

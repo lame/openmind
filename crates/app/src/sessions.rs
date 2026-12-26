@@ -120,7 +120,7 @@ impl Command for CreateSession {
             cancelled_reason: None,
             version: 1,
         };
-        check_free(&row, repos)?;
+        check_free(&row, repos, ask.now)?;
         repos.schedule().add_session(&row)?;
         let session_id = row.id.clone();
         note(&DomainEvent::SessionPlanned { session: row.id }, repos, ask)?;
@@ -184,7 +184,7 @@ impl Command for ChangeSession {
             version: self.version,
             ..row
         };
-        check_free(&row, repos)?;
+        check_free(&row, repos, ask.now)?;
         kept(repos.schedule().change_session(&row)?)?;
         // There may be more places now.
         waitlist::after_change(&row, repos, ask)?;

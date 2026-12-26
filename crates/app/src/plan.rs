@@ -1,5 +1,6 @@
 //! What a session and a series have in common: how something is held, and what it takes.
 
+use jiff::Timestamp;
 use jiff::civil::{Date, Time};
 use openmind_contract::problem::{Param, ProblemCode};
 use openmind_contract::schedule::{Plan, When};
@@ -128,7 +129,7 @@ pub fn room_for(
     Ok(is_here.then_some(room.capacity))
 }
 
-fn on_day(code: ProblemCode, day: Date) -> Refusal {
+pub fn on_day(code: ProblemCode, day: Date) -> Refusal {
     let mut refusal: Refusal = code.into();
     let day = Param::Text(day.to_string());
     refusal.params.insert("day".to_owned(), day);
@@ -140,7 +141,7 @@ pub fn slot_on(zone: &Zone, day: Date, time: Time, minutes: u32) -> Result<Slot,
 }
 
 /// Nothing else has its room or its instructor then.
-pub fn check_free(session: &SessionRow, repos: &dyn Repos) -> Result<(), Stop> {
+pub fn check_free(session: &SessionRow, repos: &dyn Repos, now: Timestamp) -> Result<(), Stop> {
     let staging = &session.staging;
     let room = staging.room.as_ref();
     let room = room.map(|room| (Resource::Room(room), ProblemCode::RoomTaken));
@@ -149,7 +150,7 @@ pub fn check_free(session: &SessionRow, repos: &dyn Repos) -> Result<(), Stop> {
     for (resource, code) in [room, person].into_iter().flatten() {
         let holder = repos
             .schedule()
-            .holder(resource, session.needed(), &session.id)?;
+            .holder(resource, session.needed(), &session.id, now)?;
         if holder.is_some() {
             return Err(on_day(code, session.slot.day).into());
         }

@@ -157,7 +157,7 @@ The hub works fully without AI. A company can connect its own assistant through 
 
 Each post, email and QR code uses a short link, `/l/<code>`, that adds campaign tags (`utm_source`, `utm_medium` and the tag of the plan) and counts how often it was opened. It can lead to another page later, so a printed code never goes stale. The count includes programs that look ahead for a preview.
 
-When a link leads to a page of the instance, the browser keeps the tags in that tab. After the person signed in, it tells the server once, with `POST /me/arrivals/note`. So nothing is ever stored about someone who did not sign in, and no id follows a visitor. `plan_arrivals` holds these for 400 days.
+When a link leads to a page of the instance, the browser keeps the tags in that tab. After the person signed in, it tells the server once, with `POST /me/arrivals/note`. So nothing is ever stored about someone who did not sign in, and no id follows a visitor. `plan_arrivals` holds these for 400 days; a job forgets older ones each day. The tags leave the address, so opening the page again is no new arrival. A source that none of the plan's links has counts as `other`, because anyone can write an address, and at most ten arrivals a day are kept for one person.
 
 - **New accounts:** the person's account was made in the hour before, and they had not come from a plan before.
 - **Bookings:** places a client booked themselves, for them or their child, in the 30 days after they came from the plan, if no other plan brought them in between. Cancelled ones and those made by staff do not count.

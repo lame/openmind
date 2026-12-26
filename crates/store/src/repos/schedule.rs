@@ -378,6 +378,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
         resource: Resource<'_>,
         needed: Interval,
         own: &Id<Session>,
+        now: Timestamp,
     ) -> Result<Option<String>, DbFault> {
         let (kind, id) = named(resource);
         // A calendar elsewhere only warns, so it is left out.
@@ -385,6 +386,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
             "SELECT holder_id FROM allocations
              WHERE resource_kind = ? AND resource_id = ? AND ends_at > ? AND starts_at < ?
                AND holder_id <> ? AND holder_kind <> 'outside_calendar'
+               AND (hold_expires_at IS NULL OR hold_expires_at > ?)
              ORDER BY starts_at LIMIT 1",
             &[
                 kind.into(),
@@ -392,6 +394,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
                 at(needed.start),
                 at(needed.end),
                 own.as_str().into(),
+                at(now),
             ],
             |row| row.text("holder_id"),
         )?;
@@ -417,6 +420,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
             UsedBy::Room(id) => (
                 "SELECT 1 AS n FROM allocations
                    WHERE resource_kind = 'room' AND resource_id = ?1 AND ends_at > ?2
+                     AND (hold_expires_at IS NULL OR hold_expires_at > ?2)
                  UNION ALL SELECT 1 FROM series WHERE room_id = ?1
                    AND (until_on IS NULL OR until_on > max(made_until_on, from_on)) LIMIT 1",
                 id.as_str(),
@@ -424,6 +428,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
             UsedBy::Person(id) => (
                 "SELECT 1 AS n FROM allocations
                    WHERE resource_kind = 'person' AND resource_id = ?1 AND ends_at > ?2
+                     AND (hold_expires_at IS NULL OR hold_expires_at > ?2)
                  UNION ALL SELECT 1 FROM series WHERE instructor_id = ?1
                    AND (until_on IS NULL OR until_on > max(made_until_on, from_on)) LIMIT 1",
                 id.as_str(),

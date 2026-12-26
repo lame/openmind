@@ -7,8 +7,9 @@ use openmind_contract::arrivals::{
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
-use openmind_core::id::Id;
+use openmind_core::id::{Id, MarketingPlan};
 use openmind_core::slug::Slug;
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::arrivals::{Origin, SourceRow};
 
@@ -21,6 +22,8 @@ const DAY: SignedDuration = SignedDuration::from_hours(24);
 const COUNTS_FOR: SignedDuration = SignedDuration::from_hours(30 * 24);
 /// Signing in for the first time takes minutes, so an older account was there before the visit.
 const NEW_FOR: SignedDuration = SignedDuration::from_hours(1);
+/// Of one person.
+const MOST_A_DAY: usize = 10;
 /// As long as visits to a site are kept.
 const KEPT_FOR: SignedDuration = SignedDuration::from_hours(400 * 24);
 
@@ -28,10 +31,26 @@ fn ago(now: Timestamp, time: SignedDuration) -> Timestamp {
     now.checked_sub(time).unwrap_or(Timestamp::MIN)
 }
 
-/// Written by hand in an address, so it may have capitals and spaces.
-fn tag(text: &str) -> Result<Slug, Stop> {
-    let otherwise: Slug = "other".parse().map_err(|_| ProblemCode::Unavailable)?;
-    Ok(Slug::of(text, &otherwise))
+pub(crate) fn forget_old(repos: &dyn Repos, now: Timestamp) -> Result<(), DbFault> {
+    repos.arrivals().forget_before(ago(now, KEPT_FOR))
+}
+
+/// Where one of the links of the plan stands, or `other`. The words come from a browser, so they are
+/// not shown to the studio when none of its links has them.
+fn origin(plan: Id<MarketingPlan>, said: &NoteArrival, repos: &dyn Repos) -> Result<Origin, Stop> {
+    let mut links = repos.links().list()?.into_iter();
+    let link = links.find(|link| {
+        link.plan.as_ref() == Some(&plan)
+            && link.source.as_str() == said.source
+            && link.medium.as_str() == said.medium
+    });
+    let other: Slug = "other".parse().map_err(|_| ProblemCode::Unavailable)?;
+    let (source, medium) = link.map_or((other.clone(), other), |link| (link.source, link.medium));
+    Ok(Origin {
+        plan,
+        source,
+        medium,
+    })
 }
 
 impl Command for NoteArrival {
@@ -65,17 +84,11 @@ impl Command for NoteArrival {
         let Some(plan) = plan.filter(|_| !is_staff(ask)) else {
             return Ok(Done {});
         };
-        let origin = Origin {
-            plan,
-            source: tag(&self.source)?,
-            medium: tag(&self.medium)?,
-        };
-        let last = repos.arrivals().last(person)?;
-        let is_same = last.is_some_and(|(last, at)| last == origin && at > ago(ask.now, DAY));
-        if !is_same {
+        let origin = origin(plan, self, repos)?;
+        let today = repos.arrivals().since(person, ago(ask.now, DAY))?;
+        if today.first() != Some(&origin) && today.len() < MOST_A_DAY {
             let new_since = ago(ask.now, NEW_FOR);
             repos.arrivals().add(person, &origin, ask.now, new_since)?;
-            repos.arrivals().forget_before(ago(ask.now, KEPT_FOR))?;
         }
         Ok(Done {})
     }

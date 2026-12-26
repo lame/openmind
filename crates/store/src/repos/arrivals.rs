@@ -6,7 +6,7 @@ use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::arrivals::{ArrivalRepo, Origin, SourceRow};
 
 use super::SqlRepos;
-use crate::columns::{at, first, number, parsed, time};
+use crate::columns::{at, first, number, parsed};
 
 const RESULT: &str = "
 WITH counted (source, medium, visits, sign_ups, bookings) AS (
@@ -29,13 +29,12 @@ SELECT source, medium, sum(visits) AS visits, sum(sign_ups) AS sign_ups, sum(boo
 FROM counted GROUP BY source, medium
 ORDER BY bookings DESC, sign_ups DESC, visits DESC, source, medium";
 
-fn came(row: &dyn Row) -> Result<(Origin, Timestamp), DbFault> {
-    let origin = Origin {
+fn origin(row: &dyn Row) -> Result<Origin, DbFault> {
+    Ok(Origin {
         plan: parsed(row, "plan_id")?,
         source: parsed(row, "source")?,
         medium: parsed(row, "medium")?,
-    };
-    Ok((origin, time(row, "arrived_at")?))
+    })
 }
 
 fn source(row: &dyn Row) -> Result<SourceRow, DbFault> {
@@ -58,14 +57,13 @@ impl<S: Sql> ArrivalRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
-    fn last(&self, person: &Id<Person>) -> Result<Option<(Origin, Timestamp)>, DbFault> {
-        let found = self.0.rows(
-            "SELECT plan_id, source, medium, arrived_at FROM plan_arrivals
-             WHERE person_id = ? ORDER BY arrived_at DESC LIMIT 1",
-            &[person.as_str().into()],
-            came,
-        )?;
-        Ok(first(found))
+    fn since(&self, person: &Id<Person>, since: Timestamp) -> Result<Vec<Origin>, DbFault> {
+        self.0.rows(
+            "SELECT plan_id, source, medium FROM plan_arrivals
+             WHERE person_id = ? AND arrived_at > ? ORDER BY arrived_at DESC",
+            &[person.as_str().into(), at(since)],
+            origin,
+        )
     }
 
     fn add(

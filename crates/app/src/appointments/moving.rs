@@ -212,7 +212,7 @@ impl Command for MoveAppointmentForClient {
         if new.slot.ends_at <= ask.now {
             return Err(ProblemCode::BookingClosed.into());
         }
-        let new = at_any_time(&search, new, repos)?;
+        let new = at_any_time(&search, new, repos, ask.now)?;
         move_to(new, &row, &place, repos, ask)
     }
 }

@@ -194,6 +194,12 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_bookable_hours` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `set_bookable_hours` | ReachesPeople | `AnyOf([Can(ScheduleEdit, Studio(stu_00000000010000000000000000)), Own(per_00000000010000000000000000)])` | EditSchedule | OwnPages |
 | `set_time_rules` | ReachesPeople | `AnyOf([Can(ScheduleEdit, Studio(stu_00000000010000000000000000)), Own(per_00000000010000000000000000)])` | EditSchedule | OwnPages |
+| `request_appointment` | Change | `SignedIn` | BookForMe | StudioSites |
+| `list_my_requests` | Reads | `SignedIn` | MySchedule | StudioSites |
+| `accept_offer` | Change | `SignedIn` | BookForMe | StudioSites |
+| `withdraw_request` | Change | `SignedIn` | BookForMe | StudioSites |
+| `list_open_requests` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
+| `answer_request` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
 | `propose_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `list_change_sets` | Reads | `SignedIn` | Draft | OwnPages |
 | `get_change_set` | Reads | `SignedIn` | Draft | OwnPages |

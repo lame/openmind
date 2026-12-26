@@ -1,12 +1,12 @@
 import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
-import { type Reading, useAllPosts, useRead } from '../../api/hooks.ts';
+import { useAllPosts, useRead } from '../../api/hooks.ts';
 import { dateText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Note, Section } from '../../ui/page.tsx';
 import { Table } from '../../ui/table.tsx';
-import { known, type Post, useClock } from './facts.ts';
+import { known, type Post, useThisWeek } from './facts.ts';
 import { PlanLinks, usePlaceName } from './plan-links.tsx';
 import { OpenedPost, PostList } from './post-list.tsx';
 import { useState } from 'react';
@@ -52,7 +52,7 @@ function PlanDetails({ plan }: { plan: Plan }) {
         </Shown>
       </Section>
       <PlanLinks planId={plan_id} />
-      <PlanPosts reading={useAllPosts({ plan_id })} />
+      <PlanPosts planId={plan_id} />
     </>
   );
 }
@@ -104,27 +104,34 @@ function Results({ all, bySource }: { all: Counts; bySource: readonly Schemas['S
   );
 }
 
-function PlanPosts({ reading }: { reading: Reading<readonly Post[]> }) {
+function PlanPosts({ planId }: { planId: string }) {
   const texts = useMessages().marketingPage;
-  const zone = useClock();
+  const reading = useAllPosts({ plan_id: planId });
   const [opened, setOpened] = useState<Post>();
-  if (zone === undefined) {
-    return null;
-  }
   return (
-    <>
-      <PostList title={texts.calendar} reading={reading} zone={zone} onOpen={setOpened} withState />
-      {opened !== undefined && (
-        <OpenedPost
-          key={opened.post_id}
-          seen={opened}
-          all={known(reading) ?? []}
-          zone={zone}
-          onClose={() => {
-            setOpened(undefined);
-          }}
-        />
+    <Shown reading={useThisWeek()}>
+      {({ time_zone: zone }) => (
+        <>
+          <PostList
+            title={texts.calendar}
+            reading={reading}
+            zone={zone}
+            onOpen={setOpened}
+            withState
+          />
+          {opened !== undefined && (
+            <OpenedPost
+              key={opened.post_id}
+              seen={opened}
+              all={known(reading) ?? []}
+              zone={zone}
+              onClose={() => {
+                setOpened(undefined);
+              }}
+            />
+          )}
+        </>
       )}
-    </>
+    </Shown>
   );
 }

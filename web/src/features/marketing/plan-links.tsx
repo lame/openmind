@@ -43,6 +43,9 @@ export function usePlaceName(): (source: string, medium: string) => string {
   const texts = useMessages().marketingPage;
   return (source, medium) => {
     const place = PLACES.find((one) => one === source && MEDIUMS[one] === medium);
+    if (source === ELSEWHERE) {
+      return texts.elsewhere;
+    }
     if (place !== undefined) {
       return texts.places[place];
     }
@@ -59,17 +62,25 @@ export function PlanLinks({ planId }: { planId: string }) {
     <Section title={texts.links}>
       <Note>{texts.linksMean}</Note>
       <Shown reading={useRead('/api/v1/marketing/links')}>
-        {({ items }) => (
-          <Rows
-            rows={items.filter(({ plan_id }) => plan_id === planId)}
-            idOf={({ code }) => code}
-            nameOf={({ source, medium }) => placeName(source, medium)}
-            empty={texts.noLinks}
-            forms={() => forms}
-          >
-            {(link) => <LinkFacts link={link} name={placeName(link.source, link.medium)} />}
-          </Rows>
-        )}
+        {({ items }) => {
+          const links = items.filter(({ plan_id }) => plan_id === planId);
+          const nameOf = ({ code, source, medium }: ShortLink) => {
+            const name = placeName(source, medium);
+            const isAlone = links.every((one) => one.code === code || one.source !== source);
+            return isAlone ? name : `${name} (${code})`;
+          };
+          return (
+            <Rows
+              rows={links}
+              idOf={({ code }) => code}
+              nameOf={nameOf}
+              empty={texts.noLinks}
+              forms={() => forms}
+            >
+              {(link) => <LinkFacts link={link} name={nameOf(link)} />}
+            </Rows>
+          );
+        }}
       </Shown>
       <OpenForm label={texts.addLink}>
         {(close, cancel) => (

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 pub struct NoteArrival {
     /// `utm_campaign`: the tag of a plan. Any other is left out.
     pub campaign: String,
-    /// `utm_source`, such as `instagram`.
+    /// `utm_source`, such as `instagram`. It counts as `other` when no link of the plan has it.
     pub source: String,
     /// `utm_medium`, such as `social`.
     pub medium: String,

@@ -17,6 +17,7 @@ use crate::action::{Ask, Stop};
 use crate::booking::Place;
 use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
+use crate::marketing::results;
 use crate::passes::worth;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
@@ -62,6 +63,10 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 again(settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?, ask)
             }
             JobName::EndPasses => end_passes(repos, ask)?,
+            JobName::ForgetArrivals => {
+                results::forget_old(repos, ask.now)?;
+                after(ask.now, DAY)
+            }
             // Not among those asked for: they wait for others, which no transaction may.
             JobName::BackUp | JobName::TryBackup => after(ask.now, HOUR),
         };
@@ -195,7 +200,7 @@ fn make(
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
     let planned = on_day(series, day, zone, ask).and_then(|session| {
-        check_free(&session, repos)?;
+        check_free(&session, repos, ask.now)?;
         Ok(session)
     });
     match planned {

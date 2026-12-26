@@ -22,25 +22,29 @@ pub enum JobName {
     SettleVisits,
     /// Ends the passes whose last day is over.
     EndPasses,
+    /// Forgets which plan brought someone, after 400 days.
+    ForgetArrivals,
 }
 
 impl JobName {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
         Self::SettleVisits,
         Self::EndPasses,
+        Self::ForgetArrivals,
         Self::BackUp,
         Self::TryBackup,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 5] = [
+    pub const INSIDE: [Self; 6] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
         Self::SettleVisits,
         Self::EndPasses,
+        Self::ForgetArrivals,
     ];
     pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }

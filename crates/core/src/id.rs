@@ -44,6 +44,7 @@ kinds! {
     Tag = "tag",
     CourseRun = "crn",
     AppointmentOption = "opt",
+    AppointmentRequest = "req",
     Pass = "pas",
     Product = "prd",
     Price = "prc",

@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { browser } from '../platform/browser.ts';
+import { createMemoryHistory } from '@tanstack/react-router';
 import { ana, keeper, LOST, open, refused } from '../testing/screen.tsx';
+
+import { takeArrival } from './arrival.ts';
 
 afterEach(cleanup);
 
@@ -48,4 +52,38 @@ it('keeps it when the connection was lost, and says nothing without a plan', asy
   const never = open('/account?utm_source=x', { '/api/v1/me': ana, [NOTE]: {} }, { kept });
   expect(await screen.findByRole('link', { name: 'Your account' })).toBeTruthy();
   expect(never).toEqual([]);
+});
+
+it('takes the tags out of the address, so opening it again is no new arrival', () => {
+  const kept = keeper();
+  const history = createMemoryHistory({
+    initialEntries: ['/?day=2027-01-05&utm_campaign=spring&utm_source=email&utm_term=x#top'],
+  });
+  takeArrival(history, kept);
+  expect(history.location.href).toBe('/?day=2027-01-05#top');
+  expect(kept.take('came_from')).toBe('utm_campaign=spring&utm_source=email&utm_medium=');
+  takeArrival(history, kept);
+  expect(kept.take('came_from')).toBeNull();
+});
+
+it('tells it again when the server was busy', async () => {
+  const kept = keeper();
+  const busy = refused('unavailable');
+  const sent = open(tagged, { '/api/v1/me': ana, [NOTE]: busy }, { kept });
+  await waitFor(() => {
+    expect(sent).toHaveLength(1);
+  });
+  await waitFor(() => {
+    expect(kept.take('came_from')).toContain('utm_campaign=january-launch');
+  });
+});
+
+it('opens in a browser that keeps nothing', async () => {
+  const no = () => {
+    throw new Error('storage is blocked');
+  };
+  vi.stubGlobal('sessionStorage', { setItem: no, getItem: no, removeItem: no });
+  open(tagged, { '/api/v1/me': ana, [NOTE]: {} }, { kept: browser.kept });
+  expect(await screen.findByRole('link', { name: 'Your account' })).toBeTruthy();
+  vi.unstubAllGlobals();
 });

@@ -29,6 +29,8 @@ const result: Schemas['PlanResult'] = {
   ],
 };
 
+const twins = [link, { ...link, code: 'aa2bb3c', target: 'https://studio.example/account' }];
+
 const show = (answers: Answers = {}, copy = () => Promise.resolve(true)) =>
   open(
     '/marketing/plans/pla_1',
@@ -143,4 +145,15 @@ it('shows the posts of the plan with their state, and opens one', async () => {
   expect(await screen.findByText(/Instagram · harbouryoga · Planned/)).toBeTruthy();
   await press('Come to the bay');
   expect(await screen.findByRole('button', { name: 'Move it' })).toBeTruthy();
+});
+
+it('tells two links at the same place apart', async () => {
+  show({ [LINKS]: { items: twins } });
+  expect(await screen.findByRole('button', { name: 'QR code: Instagram (aa2bb3c)' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'QR code: Instagram (7k3mx9a)' })).toBeTruthy();
+});
+
+it('says so when the posts can not be shown', async () => {
+  show({ '/api/v1/marketing/calendar': refused('unavailable') });
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
 });
