@@ -10,7 +10,9 @@ mod trial_restore;
 
 use openmind_app::checkout::news;
 use openmind_app::marketing::links::FOLDER;
+use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
 use openmind_contract::problem::ProblemCode;
+use openmind_core::consent::read_stop_token;
 use openmind_core::keys::token_hash;
 use worker::{Context, Env, Method, Request, Response, Result, event};
 
@@ -37,6 +39,9 @@ async fn answer(request: Request, env: Env) -> Result<Response> {
     if let Some(about) = routes::about_us(&path, &origin) {
         return about;
     }
+    if let Some(token) = path.strip_prefix(STOP_AT_ONCE) {
+        return stop_marketing(token, request, &env).await;
+    }
     if !is_ours(&path) {
         return routes::problem(ProblemCode::NotFound);
     }
@@ -51,6 +56,26 @@ async fn answer(request: Request, env: Env) -> Result<Response> {
     }
     if path == "/api/v1/auth/outside/return" && request.method() == Method::Post {
         return routes::come_back(request).await;
+    }
+    env.durable_object("COMPANY_STORE")?
+        .get_by_name(COMPANY)?
+        .fetch_with_request(request)
+        .await
+}
+
+/// The button of an email program to stop our emails. A person who opens the same link gets the page
+/// that asks first, because some programs open every link to look at it.
+///
+/// Many of these come from the few addresses of a large email service, so there is no limit. Only a
+/// link that we made ourselves gets through to the one object.
+async fn stop_marketing(token: &str, request: Request, env: &Env) -> Result<Response> {
+    if request.method() != Method::Post {
+        return routes::lead_to(&format!("{STOP_PAGE}{token}"));
+    }
+    let is_ours = settings::secrets(env)
+        .is_some_and(|secrets| read_stop_token(&secrets.root, token).is_some());
+    if !is_ours {
+        return routes::problem(ProblemCode::NotFound);
     }
     env.durable_object("COMPANY_STORE")?
         .get_by_name(COMPANY)?

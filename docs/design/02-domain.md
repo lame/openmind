@@ -339,6 +339,18 @@ Built so far (`core::telling`, `app::telling`), for bookings only:
 - No email holds the address of a client, what they answered in a form, what they wrote with a request, or the reason that staff noted for a cancelled session.
 - Not yet: links to one's own account (they come with the screens), and telling a client on which day a standing time could not be booked.
 
+### Emails to groups of clients
+
+Built so far (`core::consent`, `core::campaign`, `app::consents`, `app::marketing::campaigns` and `sending`):
+
+- **Consent** is one answer per person: yes, no, or not known, which means no. A client chooses it in the account. Staff can note a yes that a client gave them, with the evidence `staff`. If the client said no themselves, only they can say yes again. A program can do neither. `Agreed` is a type that only a yes can make, and a marketing email cannot be built without one, so no other route can send it.
+- **The way out** is a link at the end of each email, and a header with which an email program stops them with one request (RFC 8058). Neither needs a sign-in, and neither gets too old. It counts for everyone whose emails go to that address. A person who opens the header's link gets a page that asks first, because some programs open every link.
+- **The group** is the clients of one studio, or of all studios of the same legal entity, who fit all that was said: one of these tags, came within so many days, or has not come for so many days and has nothing booked. Waiting for a place that never came is no visit. Someone who never booked fits only where the entity is the whole company, or has their home studio. It is read when the email goes out, not when it was written. One address gets one email, to the person who was added first. If they take their yes back before their turn, nobody at that address gets it. The full `SegmentRule` comes later.
+- **A marketer writes, someone who may approve sends.** New words or another group end the approval. An email to the whole company needs the right for the whole company.
+- **It goes out in batches of ten**, one after the other in a lane of its own, so a code to sign in with waits for one batch at most, some seconds, and not for the whole list. Cancelling takes whoever still waits out of the line. An email that has no text in the language of the reader or of the company goes out in the first one it has. Right before each one the consent is read again. If an answer is lost, the same email is handed over again with the same key while the email service knows it (23 hours). After a day the rest is given up, and the screen says how many.
+- Each ends with the studio's name, its postal address, why the reader gets it, and the link. A studio without an address, or one that is not live, cannot send.
+- Not yet: pictures, a test to oneself, news of what bounced, quiet hours, a limit for each person, and text messages.
+
 ### Digital sales on phones
 
 `sale_route(digital, platform, storefront) -> SaleRoute`, where the route is `CardInApp`, `ExternalLink` or `NotOffered`. In-person classes use the card form. Anything digital is `NotOffered` in the iPhone app until the store rules in section 13 are confirmed on Apple's own page. The answer comes from the server as data, so a rule change needs no app release.

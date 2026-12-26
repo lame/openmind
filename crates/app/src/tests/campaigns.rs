@@ -1,0 +1,621 @@
+//! Emails to groups of clients: who agreed, who gets one, and how they stop.
+
+use futures_util::FutureExt as _;
+use jiff::SignedDuration;
+use openmind_contract::campaigns::{
+    Audience, AudienceCounts, AudienceOf, CampaignCreated, CampaignInfo, CampaignLetter, Campaigns,
+    CancelCampaign, ChangeCampaign, CountAudience, CreateCampaign, ScheduleCampaign,
+};
+use openmind_contract::consents::{
+    Consents, GetPersonConsents, SetMyConsents, SetPersonConsents, StopMarketing,
+};
+use openmind_contract::people::ArchivePerson;
+use openmind_core::campaign::CampaignState;
+use openmind_core::consent::{ConsentState, Evidence};
+use openmind_core::id::Campaign;
+use openmind_ports::messages::MarketingMessage;
+use openmind_ports::service::{FaultKind, Service, ServiceFault, Step, Written};
+use openmind_testkit::ambient::SetClock;
+use openmind_testkit::files::MemoryFiles;
+use openmind_testkit::messages::Mailbox;
+
+use super::cards::no_cards;
+use super::marketing::hub;
+use super::office::{ANA, BO, CY, Office, wrong};
+use super::second_factor::read;
+use super::*;
+use crate::consents::{GetMyConsents, stop_at_once};
+use crate::effects::{Outside, run_due};
+use crate::marketing::campaigns::ListCampaigns;
+
+const EVE: u8 = 5;
+const FLO: u8 = 6;
+const GUS: u8 = 7;
+const HAL: u8 = 8;
+
+/// The hub on 5 January 2027, for a studio that is live and has an address. Eve came in December,
+/// Flo last June, Gus will come next week and Hal never booked. Hal reads Spanish.
+fn scene() -> Office {
+    let office = hub();
+    office.studio.script(
+        r#"UPDATE merchants SET state = 'live', live_from_at = 0;
+         INSERT INTO locations VALUES ('loc_00000000010000000000000000', 'stu_00000000010000000000000000',
+           'Harbour', '{"lines":["1 Pier Road"],"city":"Newport","region":"RI","postal_code":"02840","country":"US"}', NULL, 1);
+         INSERT INTO people (person_id, given_name, family_name, locale, state, created_at, updated_at)
+         VALUES ('per_00000000050000000000000000', 'Eve', 'Ash', NULL, 'active', 0, 0),
+           ('per_00000000060000000000000000', 'Flo', 'Bay', NULL, 'active', 0, 0),
+           ('per_00000000070000000000000000', 'Gus', 'Cole', NULL, 'active', 0, 0),
+           ('per_00000000080000000000000000', 'Hal', 'Dunn', 'es', 'active', 0, 0);
+         INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
+         VALUES ('cnt_00000000050000000000000000', 'per_00000000050000000000000000', 'email', 'eve@example.com', 1),
+           ('cnt_00000000060000000000000000', 'per_00000000060000000000000000', 'email', 'flo@example.com', 1),
+           ('cnt_00000000070000000000000000', 'per_00000000070000000000000000', 'email', 'gus@example.com', 1),
+           ('cnt_00000000080000000000000000', 'per_00000000080000000000000000', 'email', 'hal@example.com', 1);
+         INSERT INTO tags VALUES ('tag_00000000010000000000000000', 'Regulars', '#336699', 'person', NULL, NULL);
+         INSERT INTO person_tags VALUES
+           ('per_00000000050000000000000000', 'tag_00000000010000000000000000', 'staff', NULL, 0);
+         INSERT INTO services VALUES ('svc_00000000010000000000000000', 'class', 'flow', '{}', 60, 10, 'in_person', NULL, NULL, 1);
+         INSERT INTO sessions (session_id, studio_id, service_id, starts_at, ends_at, local_on, local_time,
+           capacity, state, place, version)
+         SELECT 'ses_0000000001000000000000000' || n, 'stu_00000000010000000000000000',
+           'svc_00000000010000000000000000', unixepoch(day) * 1000, unixepoch(day) * 1000 + 3600000,
+           day, '00:00', 10, 'open', 'studio', 1
+         FROM (SELECT 0 AS n, '2026-06-10' AS day UNION SELECT 1, '2026-12-10' UNION SELECT 2, '2027-01-12');
+         INSERT INTO bookings (booking_id, session_id, person_id, attendance_mode, state, source, created_at, version)
+         VALUES ('bkg_00000000010000000000000000', 'ses_00000000010000000000000001', 'per_00000000050000000000000000', 'in_person', 'attended', 'client', 0, 1),
+           ('bkg_00000000020000000000000000', 'ses_00000000010000000000000000', 'per_00000000060000000000000000', 'in_person', 'attended', 'client', 0, 1),
+           ('bkg_00000000030000000000000000', 'ses_00000000010000000000000000', 'per_00000000070000000000000000', 'in_person', 'attended', 'client', 0, 1),
+           ('bkg_00000000040000000000000000', 'ses_00000000010000000000000002', 'per_00000000070000000000000000', 'in_person', 'booked', 'client', 0, 1);"#,
+    );
+    office
+}
+
+fn letter(subject: &str, text: &str) -> CampaignLetter {
+    CampaignLetter {
+        subject: subject.to_owned(),
+        text: text.to_owned(),
+    }
+}
+
+fn everyone() -> Audience {
+    Audience {
+        of: AudienceOf::Company,
+        ..Audience::default()
+    }
+}
+
+impl Office {
+    fn agrees(&self, person: u8, marketing_email: bool) {
+        assert!(self.act(person, &SetMyConsents { marketing_email }).is_ok());
+    }
+
+    fn all_agree(&self) {
+        for person in [EVE, FLO, GUS, HAL] {
+            self.agrees(person, true);
+        }
+    }
+
+    fn writes_to(&self, audience: Audience) -> Id<Campaign> {
+        let create = CreateCampaign {
+            audience,
+            ..CreateCampaign::example()
+        };
+        read::<CampaignCreated>(self.act(BO, &create)).campaign_id
+    }
+
+    fn campaigns(&self) -> Campaigns {
+        read(self.look::<ListCampaigns>(ANA))
+    }
+
+    fn campaign(&self) -> CampaignInfo {
+        self.campaigns().items.remove(0)
+    }
+
+    fn sends(&self, by: u8, send_at: Option<Timestamp>) -> Outcome {
+        let now = self.campaign();
+        let schedule = ScheduleCampaign {
+            campaign_id: now.campaign_id,
+            send_at,
+            version: now.version,
+        };
+        self.act(by, &schedule)
+    }
+
+    fn consents(&self, person: u8) -> Consents {
+        read(self.look::<GetMyConsents>(person))
+    }
+
+    fn would_send(&self, audience: Audience) -> u32 {
+        let id = self.writes_to(audience);
+        let input = format!("campaign_id={id}");
+        let sent = Sent {
+            input: Input::Pairs(&input),
+            idempotency_key: None,
+        };
+        read::<AudienceCounts>(self.ask::<CountAudience>(BO, sent)).emails
+    }
+
+    fn cancels(&self) -> Outcome {
+        let now = self.campaign();
+        let cancel = CancelCampaign {
+            campaign_id: now.campaign_id,
+            version: now.version,
+        };
+        self.act(BO, &cancel)
+    }
+
+    /// Runs what is due so many minutes from now.
+    fn post_in(&self, minutes: i64, mail: &Mailbox) {
+        assert!(self.runs_in(minutes, mail).is_ok());
+    }
+
+    fn runs_in(&self, minutes: i64, mail: &Mailbox) -> Result<Timestamp, DbFault> {
+        let now = self.now.checked_add(SignedDuration::from_mins(minutes));
+        let outside = Outside {
+            store: &self.studio.store,
+            clock: &SetClock::at(now.unwrap()),
+            secrets: &self.studio.secrets,
+            ids: &self.studio.ids,
+            messages: mail,
+            files: &MemoryFiles::default(),
+            accounts: &no_cards(),
+            entropy: &CountedBytes::default(),
+        };
+        run_due(outside).now_or_never().unwrap()
+    }
+}
+
+fn code(outcome: Outcome) -> ProblemCode {
+    outcome.unwrap_err().problem.code
+}
+
+fn reached(mail: &Mailbox) -> Vec<String> {
+    let sent = mail.marketing.borrow();
+    let to = sent.iter().map(|message| message.to.as_str().to_owned());
+    to.collect()
+}
+
+fn fault(kind: FaultKind) -> ServiceFault {
+    ServiceFault {
+        service: Service::Resend,
+        step: Step("resend.send"),
+        kind,
+        status: None,
+        code: None,
+        retry_after: None,
+    }
+}
+
+fn token(message: &MarketingMessage) -> String {
+    let (_, token) = message.stop_at.rsplit_once('/').unwrap();
+    token.to_owned()
+}
+
+#[test]
+fn only_people_who_agreed_get_it_in_their_language_with_a_way_out() {
+    let (office, mail) = sent_in_two_languages();
+    let sent = mail.marketing.borrow();
+    let subjects: Vec<_> = sent.iter().map(|one| one.subject.as_str()).collect();
+    assert_eq!(subjects, ["For Eve", "Para Hal"]);
+    let stop = token(&sent[0]);
+    let wanted = format!(
+        "Hi Eve!\n\n--\nX\n1 Pier Road\nNewport RI 02840\nUS\n\nYou get this email because you agreed to news and offers from Harbour Yoga.\nStop these emails: https://studio.example/stop/{stop}\n"
+    );
+    assert_eq!(sent[0].text, wanted);
+    assert!(sent[1].text.contains("Dejar de recibir"));
+    assert_eq!(sent[0].stop_at, format!("https://studio.example/u/{stop}"));
+    assert!(mail.sent.borrow().is_empty());
+    office.post_in(60, &mail);
+    assert_eq!(sent.len(), 2);
+}
+
+#[test]
+fn it_is_over_when_everyone_was_dealt_with() {
+    let (office, _) = sent_in_two_languages();
+    let done = office.campaign();
+    assert_eq!(done.state, CampaignState::Sent);
+    assert_eq!((done.people.sent, done.people.waiting), (2, 0));
+}
+
+fn sent_in_two_languages() -> (Office, Mailbox) {
+    let office = scene();
+    office.agrees(EVE, true);
+    office.agrees(HAL, true);
+    office.agrees(FLO, false);
+    let create = CreateCampaign {
+        audience: everyone(),
+        letters: [
+            ("en".to_owned(), letter("For {name}", "Hi {name}!")),
+            ("es".to_owned(), letter("Para {name}", "¡Hola {name}!")),
+        ]
+        .into(),
+        ..CreateCampaign::example()
+    };
+    assert!(office.act(BO, &create).is_ok());
+    assert!(office.sends(ANA, None).is_ok());
+    let mail = Mailbox::default();
+    office.post_in(0, &mail);
+    (office, mail)
+}
+
+#[test]
+fn the_group_is_who_fits_when_its_time_comes() {
+    let office = scene();
+    office.all_agree();
+    let count = |audience| office.would_send(audience);
+    let came = |visited_within_days| Audience {
+        visited_within_days,
+        ..everyone()
+    };
+    let away = |away_for_days| Audience {
+        away_for_days,
+        ..everyone()
+    };
+    assert_eq!(count(everyone()), 4);
+    // Hal has not booked at any of several studios.
+    assert_eq!(count(Audience::default()), 3);
+    assert_eq!(count(came(Some(30))), 1);
+    assert_eq!(count(came(Some(300))), 3);
+    // Gus was away as long as Flo, but comes next week.
+    assert_eq!(count(away(Some(90))), 1);
+    assert_eq!(count(away(Some(300))), 0);
+    let tagged = Audience {
+        tag_ids: vec![id(1)],
+        ..everyone()
+    };
+    assert_eq!(count(tagged), 1);
+
+    let gone = ArchivePerson { person_id: id(EVE) };
+    assert!(office.act(ANA, &gone).is_ok());
+    assert_eq!(count(everyone()), 3);
+}
+
+#[test]
+fn who_waited_for_a_place_that_never_came_was_away() {
+    let office = scene();
+    office.all_agree();
+    office.studio.script(
+        "INSERT INTO bookings (booking_id, session_id, person_id, attendance_mode, state, waitlist_order, source, created_at, version)
+         VALUES ('bkg_00000000050000000000000000', 'ses_00000000010000000000000001', 'per_00000000060000000000000000', 'in_person', 'waitlisted', 1, 'client', 0, 1)",
+    );
+    let away = || Audience {
+        away_for_days: Some(90),
+        ..everyone()
+    };
+    assert_eq!(office.would_send(away()), 1);
+    // Now it is a session next week, which may still have a place.
+    office.studio.script(
+        "UPDATE bookings SET session_id = 'ses_00000000010000000000000002' WHERE state = 'waitlisted'",
+    );
+    assert_eq!(office.would_send(away()), 0);
+}
+
+#[test]
+fn a_marketer_writes_and_only_a_manager_sends() {
+    let office = scene();
+    office.agrees(EVE, true);
+    office.writes_to(everyone());
+    assert_eq!(code(office.sends(BO, None)), ProblemCode::NotAllowed);
+    assert_eq!(
+        code(office.look::<ListCampaigns>(CY)),
+        ProblemCode::NotAllowed
+    );
+    let tomorrow = office.now.checked_add(SignedDuration::from_hours(24));
+    assert!(office.sends(ANA, tomorrow.ok()).is_ok());
+    let mail = Mailbox::default();
+    office.post_in(60, &mail);
+    assert_eq!(reached(&mail).len(), 0);
+
+    // New words were not approved by anyone.
+    let now = office.campaign();
+    assert_eq!(now.state, CampaignState::Scheduled);
+    let change = ChangeCampaign {
+        campaign_id: now.campaign_id.clone(),
+        version: now.version,
+        ..ChangeCampaign::example()
+    };
+    assert!(office.act(BO, &change).is_ok());
+    let stale = office.act(BO, &change);
+    assert_eq!(code(stale), ProblemCode::ChangedMeanwhile);
+    assert_eq!(office.campaign().state, CampaignState::Draft);
+    office.post_in(24 * 60, &mail);
+    assert_eq!(reached(&mail).len(), 0);
+}
+
+#[test]
+fn someone_who_works_for_one_studio_cannot_write_to_all() {
+    let office = scene();
+    assert!(office.give(ANA, CY, Role::Marketer, Some(1)).is_ok());
+    let write = |audience| {
+        let create = CreateCampaign {
+            audience,
+            ..CreateCampaign::example()
+        };
+        office.act(CY, &create)
+    };
+    assert!(write(Audience::default()).is_ok());
+    assert_eq!(code(write(everyone())), ProblemCode::NotAllowed);
+    let now = office.campaign();
+    let widen = ChangeCampaign {
+        campaign_id: now.campaign_id,
+        audience: everyone(),
+        version: now.version,
+        ..ChangeCampaign::example()
+    };
+    assert_eq!(code(office.act(CY, &widen)), ProblemCode::NotAllowed);
+}
+
+#[test]
+fn it_says_what_is_missing_before_it_can_go_out() {
+    let office = scene();
+    office.writes_to(everyone());
+    let past = office.now.checked_sub(SignedDuration::from_hours(1));
+    let wanted = [("send_at".to_owned(), FieldCode::WrongForm)];
+    assert_eq!(wrong(office.sends(ANA, past.ok())), wanted);
+    let no_place = "UPDATE locations SET archived_at = 1";
+    office.studio.script(no_place);
+    assert_eq!(code(office.sends(ANA, None)), ProblemCode::NoPostalAddress);
+    office
+        .studio
+        .script("UPDATE merchants SET state = 'paused'");
+    assert_eq!(code(office.sends(ANA, None)), ProblemCode::NotLive);
+
+    let nameless = CreateCampaign {
+        letters: [("es".to_owned(), letter("", "x"))].into(),
+        ..CreateCampaign::example()
+    };
+    let fields: Vec<_> = wrong(office.act(BO, &nameless))
+        .into_iter()
+        .map(|(field, _)| field)
+        .collect();
+    assert_eq!(fields, ["letters", "letters.subject"]);
+}
+
+#[test]
+fn whoever_changes_their_mind_in_time_does_not_get_it() {
+    let office = scene();
+    office.all_agree();
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    let mail = Mailbox::default();
+    // The service is down after the first.
+    let down = || Written::Not(fault(FaultKind::Down));
+    let first = [Written::Done(()), down()];
+    mail.outcomes.borrow_mut().extend(first);
+    office.post_in(0, &mail);
+    assert_eq!(reached(&mail), ["eve@example.com"]);
+    let now = office.campaign();
+    assert_eq!((now.people.sent, now.people.waiting), (1, 3));
+
+    office.agrees(GUS, false);
+    office.post_in(5, &mail);
+    let wanted = ["eve@example.com", "flo@example.com", "hal@example.com"];
+    assert_eq!(reached(&mail), wanted);
+    let now = office.campaign();
+    assert_eq!((now.people.sent, now.people.skipped), (3, 1));
+    assert_eq!(now.state, CampaignState::Sent);
+}
+
+#[test]
+fn a_lost_answer_is_asked_for_with_the_same_key_and_one_bad_address_stops_nobody() {
+    let office = scene();
+    office.all_agree();
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    let mail = Mailbox::default();
+    mail.outcomes.borrow_mut().extend([
+        Written::Not(fault(FaultKind::Refused)),
+        Written::Maybe(fault(FaultKind::Down)),
+    ]);
+    office.post_in(0, &mail);
+    office.post_in(5, &mail);
+    let sent = mail.marketing.borrow();
+    assert_eq!(sent[0], sent[1]);
+    assert_eq!(sent[0].to.as_str(), "flo@example.com");
+    assert_eq!(sent.len(), 4);
+    let people = office.campaign().people;
+    assert_eq!((people.sent, people.failed), (3, 1));
+}
+
+#[test]
+fn it_is_given_up_after_a_day() {
+    let office = scene();
+    office.all_agree();
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    let mail = Mailbox::default();
+    let refused = || Written::Not(fault(FaultKind::SignIn));
+    mail.outcomes
+        .borrow_mut()
+        .extend([(); 9].map(|()| refused()));
+    office.post_in(0, &mail);
+    assert_eq!(office.campaign().state, CampaignState::Sending);
+    office.post_in(24 * 60 - 1, &mail);
+    office.post_in(24 * 60, &mail);
+    let now = office.campaign();
+    assert_eq!((now.state, now.people.failed), (CampaignState::Sent, 4));
+    assert_eq!(reached(&mail).len(), 0);
+}
+
+#[test]
+fn cancelling_stops_the_rest() {
+    let office = scene();
+    office.all_agree();
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    let mail = Mailbox::default();
+    let first = [Written::Done(()), Written::Not(fault(FaultKind::Down))];
+    mail.outcomes.borrow_mut().extend(first);
+    office.post_in(0, &mail);
+    assert!(office.cancels().is_ok());
+    office.post_in(60, &mail);
+    assert_eq!(reached(&mail).len(), 1);
+    assert_eq!(code(office.cancels()), ProblemCode::WrongMoment);
+    // Nobody waits for it any more. Of one of them we never heard.
+    let people = office.campaign().people;
+    assert_eq!((people.sent, people.failed, people.waiting), (1, 1, 0));
+}
+
+#[test]
+fn it_goes_out_although_the_company_speaks_another_language_by_now() {
+    let office = scene();
+    office.agrees(EVE, true);
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    office
+        .studio
+        .script("UPDATE company SET default_locale = 'es'");
+    let mail = Mailbox::default();
+    office.post_in(0, &mail);
+    assert_eq!(reached(&mail), ["eve@example.com"]);
+}
+
+#[test]
+fn one_that_cannot_be_read_holds_up_nothing_else() {
+    let office = scene();
+    office.agrees(EVE, true);
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    office
+        .studio
+        .script("UPDATE campaigns SET letters_json = '{}' WHERE rowid = 1");
+    let mail = Mailbox::default();
+    assert!(office.runs_in(0, &mail).is_err());
+    assert_eq!(reached(&mail), ["eve@example.com"]);
+}
+
+#[test]
+fn a_long_list_goes_out_in_batches_and_one_address_gets_it_once() {
+    let office = scene();
+    office.studio.script(
+        "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+         WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 25)
+         SELECT printf('per_1%025d', value), 'P', 'Q', 'active', 0, 0 FROM n;
+         INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
+         WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 25)
+         SELECT printf('cnt_1%025d', value), printf('per_1%025d', value), 'email',
+           'p' || (value / 2) || '@example.com', 1 FROM n;
+         INSERT INTO consents
+         SELECT person_id, 'email', 'marketing', 'granted', 'import', 0 FROM people WHERE given_name = 'P';",
+    );
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    let mail = Mailbox::default();
+    office.post_in(0, &mail);
+    let mut to = reached(&mail);
+    assert_eq!(to.len(), 13);
+    to.sort();
+    to.dedup();
+    assert_eq!(to.len(), 13);
+    assert_eq!(office.campaign().state, CampaignState::Sent);
+}
+
+#[test]
+fn the_link_in_an_email_stops_them_for_everyone_who_reads_there() {
+    let office = scene();
+    office.all_agree();
+    // Flo reads Eve's emails too.
+    office.studio.script(
+        "UPDATE contact_points SET value = 'eve@example.com' WHERE value = 'flo@example.com'",
+    );
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    let mail = Mailbox::default();
+    office.post_in(0, &mail);
+    let stop = token(&mail.marketing.borrow()[0]);
+
+    let visitor = Actor::Visitor;
+    let ask = office.studio.ask(&visitor);
+    let store = &office.studio.store;
+    assert_eq!(stop_at_once(store, &ask, &format!("{stop}x")), Ok(false));
+    assert_eq!(office.consents(EVE).marketing_email, ConsentState::Granted);
+    assert_eq!(stop_at_once(store, &ask, &stop), Ok(true));
+    for person in [EVE, FLO] {
+        let now = office.consents(person);
+        assert_eq!(now.marketing_email, ConsentState::Refused);
+        assert_eq!(now.evidence, Some(Evidence::UnsubscribeLink));
+    }
+    assert_eq!(office.consents(GUS).marketing_email, ConsentState::Granted);
+}
+
+#[test]
+fn the_page_behind_the_link_works_without_signing_in() {
+    let office = scene();
+    office.all_agree();
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    let mail = Mailbox::default();
+    office.post_in(0, &mail);
+    let stop = token(&mail.marketing.borrow()[0]);
+    let made_up = StopMarketing::example();
+    assert_eq!(code(office.act(CY, &made_up)), ProblemCode::NotFound);
+    let page = StopMarketing { token: stop };
+    assert!(office.act(CY, &page).is_ok());
+}
+
+#[test]
+fn staff_write_down_a_yes_and_take_it_back() {
+    let office = scene();
+    let say = |by: u8, marketing_email| office.act(by, &eve_says(marketing_email));
+    assert_eq!(office.consents(EVE).marketing_email, ConsentState::Unknown);
+    assert_eq!(code(say(BO, true)), ProblemCode::NotAllowed);
+    assert!(say(ANA, true).is_ok());
+    assert_eq!(office.consents(EVE).evidence, Some(Evidence::Staff));
+    assert!(say(ANA, false).is_ok());
+    // The same answer again is no news.
+    assert!(say(ANA, false).is_ok());
+    let input = format!("person_id={}", id::<openmind_core::id::Person>(EVE));
+    let sent = Sent {
+        input: Input::Pairs(&input),
+        idempotency_key: None,
+    };
+    let seen: Consents = read(office.ask::<GetPersonConsents>(ANA, sent));
+    assert_eq!(seen, office.consents(EVE));
+    let kept = "SELECT count(*) AS n FROM events WHERE kind = 'ConsentChanged'";
+    assert_eq!(office.studio.count(kept), 2);
+}
+
+fn eve_says(marketing_email: bool) -> SetPersonConsents {
+    SetPersonConsents {
+        person_id: id(EVE),
+        marketing_email,
+    }
+}
+
+#[test]
+fn staff_never_write_over_the_persons_own_no() {
+    let office = scene();
+    assert!(office.act(ANA, &eve_says(true)).is_ok());
+    office.agrees(EVE, false);
+    let yes = office.act(ANA, &eve_says(true));
+    assert_eq!(code(yes), ProblemCode::TheirOwnNo);
+    // Their own no stays on record as theirs.
+    assert!(office.act(ANA, &eve_says(false)).is_ok());
+    assert_eq!(office.consents(EVE).evidence, Some(Evidence::Settings));
+}
+
+#[test]
+fn without_a_service_that_takes_marketing_it_can_only_be_written() {
+    let office = scene();
+    office.writes_to(everyone());
+    assert!(office.campaigns().can_send);
+    let actor = office.person(ANA);
+    let ask = Ask {
+        now: office.now,
+        sends_marketing: false,
+        ..office.studio.ask(&actor)
+    };
+    let schedule = ScheduleCampaign {
+        campaign_id: office.campaign().campaign_id,
+        send_at: None,
+        version: 1,
+    };
+    let sent = Sent {
+        input: Input::Json(&serde_json::to_string(&schedule).unwrap()),
+        idempotency_key: Some(KEY),
+    };
+    let refused = execute::<ScheduleCampaign>(&office.studio.store, &ask, sent);
+    assert_eq!(code(refused), ProblemCode::NoMarketingEmail);
+}

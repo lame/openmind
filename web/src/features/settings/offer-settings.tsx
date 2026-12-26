@@ -8,7 +8,7 @@ import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
-import { InLanguages, readCopies, untitled, useCopyLanguages } from './copy-fields.tsx';
+import { InLanguages, readCopies, untitled, useCopyLanguages } from '../../parts/copy-fields.tsx';
 
 const KINDS = ['class', 'course', 'workshop', 'appointment', 'rental'] as const;
 const DELIVERIES = ['in_person', 'hybrid', 'online_group', 'online_one_to_one'] as const;

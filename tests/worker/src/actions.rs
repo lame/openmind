@@ -82,6 +82,7 @@ fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor, secrets: &Secrets) 
         now: WorkerClock.now(),
         origin: "https://studio.example",
         ids: &IDS,
+        sends_marketing: true,
     };
     let lines = actions::all().into_iter().zip(&examples.0);
     let lines = lines.map(|(action, input)| {

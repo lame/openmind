@@ -60,7 +60,8 @@ echo "SETUP_CODE=$(openssl rand -hex 12)" >> crates/api/.dev.vars
 echo "EMAIL_FROM=studio@example.com" >> crates/api/.dev.vars
 ```
 
-Emails are not sent there: Wrangler writes each to a file and prints its path.
+Emails are not sent there: Wrangler writes each to a file and prints its path. News and offers need
+`RESEND_KEY` and `MARKETING_FROM` too. They would really go out, so leave them away unless you mean it.
 
 How a change gets from a draft to `main`: `docs/ci-and-releases.md`.
 

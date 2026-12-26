@@ -101,8 +101,8 @@ function MediaPicker({
   );
 }
 
-/** `asked`: as it was asked for. `open`: whoever approves it decides. */
-export type WhenChoice = 'asked' | 'next_free_time' | 'at' | 'open';
+/** `asked`: as it was asked for. `open`: whoever approves it decides. `now`: at once. */
+export type WhenChoice = 'now' | 'asked' | 'next_free_time' | 'at' | 'open';
 
 const LONG_AGO = '2000-01-01T00:00:00Z';
 

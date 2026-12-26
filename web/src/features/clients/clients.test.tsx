@@ -222,3 +222,31 @@ it('makes tags and puts levels in order', async () => {
     ]);
   });
 });
+
+it('writes down what a client said about news by email, but not over their own no', async () => {
+  const consents = '/api/v1/people/consents';
+  const said = (marketing_email: string, evidence: string | null) => ({
+    marketing_email,
+    evidence,
+    at: evidence === null ? null : '2027-01-04T15:00:00Z',
+  });
+  const sent = open(`/clients/${dee.person_id}`, {
+    ...answers,
+    [consents]: [
+      said('unknown', null),
+      said('granted', 'staff'),
+      said('refused', 'unsubscribe_link'),
+    ],
+    [`${consents}/set`]: {},
+  });
+  await press('They said yes');
+  expect(await screen.findByText(/^Written down by the team/)).toBeTruthy();
+  await press('They said no');
+  expect(await screen.findByText(/only they can say yes again/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'They said yes' })).toBeNull();
+  const { person_id } = dee;
+  expect(inputs(sent)).toEqual([
+    { person_id, marketing_email: true },
+    { person_id, marketing_email: false },
+  ]);
+});

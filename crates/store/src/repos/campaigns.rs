@@ -1,0 +1,288 @@
+//! Emails to groups of clients.
+
+use jiff::{SignedDuration, Timestamp};
+use openmind_contract::campaigns::{AudienceCounts, AudienceOf, CampaignCounts};
+use openmind_core::campaign::DeliveryState;
+use openmind_core::id::{Campaign, Id, Person, Studio};
+use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
+use openmind_ports::repos::Saved;
+use openmind_ports::repos::campaigns::{CampaignRepo, CampaignRow, WaitingPerson};
+
+use super::SqlRepos;
+use crate::columns::{
+    as_json, at, chosen, first, json, maybe_at, maybe_parsed, maybe_time, number, parsed, saved,
+    word,
+};
+
+/// Everyone who fits the group, with the address their emails go to and whether they agreed.
+/// ?1: the studio. ?2: 1 for all studios of its merchant. ?3: a list of tags. ?4 and ?5: the
+/// earliest visit that counts, for each of the two questions. ?6: now.
+///
+/// Who only waited for a place that never came was not there. Who came lately is read
+/// once for all people, not once for each of them, or it takes many seconds for a large company.
+///
+/// If those are all the studios there are, someone who has not booked yet fits too.
+macro_rules! audience {
+    ($then:literal) => {
+        concat!(
+            "WITH places AS (
+               SELECT studio_id FROM studios
+               WHERE studio_id = ?1 OR (?2 = 1 AND merchant_id = (
+                 SELECT merchant_id FROM studios WHERE studio_id = ?1))
+             ), visits AS (
+               SELECT b.person_id, b.state, s.starts_at
+               FROM bookings AS b JOIN sessions AS s USING (session_id)
+               WHERE s.studio_id IN places AND s.state <> 'cancelled'
+             ), fits AS (
+               SELECT p.person_id,
+                 (SELECT c.value FROM contact_points AS c
+                  WHERE c.person_id = p.person_id AND c.kind = 'email'
+                  ORDER BY c.is_primary DESC, c.sign_in DESC LIMIT 1) AS email,
+                 EXISTS (SELECT 1 FROM consents AS said
+                  WHERE said.person_id = p.person_id AND said.channel = 'email'
+                    AND said.purpose = 'marketing' AND said.state = 'granted') AS agreed
+               FROM people AS p
+               WHERE p.state = 'active'
+                 AND (NOT EXISTS (SELECT 1 FROM studios WHERE studio_id NOT IN places)
+                   OR p.home_studio_id IN places
+                   OR EXISTS (SELECT 1 FROM visits WHERE visits.person_id = p.person_id))
+                 AND (json_array_length(?3) = 0 OR p.person_id IN (
+                   SELECT person_id FROM person_tags
+                   WHERE tag_id IN (SELECT value FROM json_each(?3))))
+                 AND (?4 IS NULL OR p.person_id IN (
+                   SELECT person_id FROM visits
+                   WHERE state IN ('booked', 'attended') AND starts_at BETWEEN ?4 AND ?6))
+                 AND (?5 IS NULL OR (p.person_id NOT IN (
+                     SELECT person_id FROM visits
+                     WHERE starts_at >= ?5 AND (state IN ('booked', 'attended')
+                       OR (state IN ('held', 'waitlisted', 'offered') AND starts_at >= ?6)))
+                   AND EXISTS (
+                     SELECT 1 FROM visits WHERE visits.person_id = p.person_id
+                       AND state IN ('booked', 'attended') AND starts_at < ?5)))
+             ) ",
+            $then
+        )
+    };
+}
+
+/// So many days before now, as the audience asks it.
+fn ago(days: Option<u16>, now: Timestamp) -> SqlValue {
+    maybe_at(days.map(|days| {
+        let time = SignedDuration::from_hours(i64::from(days).saturating_mul(24));
+        now.checked_sub(time).unwrap_or(Timestamp::MIN)
+    }))
+}
+
+fn asked(campaign: &CampaignRow, now: Timestamp) -> Result<Vec<SqlValue>, DbFault> {
+    let audience = &campaign.audience;
+    Ok(vec![
+        campaign.studio.as_str().into(),
+        i64::from(audience.of == AudienceOf::Company).into(),
+        as_json(&audience.tag_ids)?,
+        ago(audience.visited_within_days, now),
+        ago(audience.away_for_days, now),
+        at(now),
+    ])
+}
+
+fn campaign(row: &dyn Row) -> Result<CampaignRow, DbFault> {
+    Ok(CampaignRow {
+        id: parsed(row, "campaign_id")?,
+        studio: parsed(row, "studio_id")?,
+        plan: maybe_parsed(row, "plan_id")?,
+        name: row.text("name")?,
+        audience: json(row, "audience_json")?,
+        letters: json(row, "letters_json")?,
+        state: chosen(row, "state")?,
+        send_at: maybe_time(row, "send_at")?,
+        origin: row.maybe_text("origin")?,
+        author: parsed(row, "author_id")?,
+        approved_by: maybe_parsed(row, "approved_by")?,
+        version: number(row, "version")?,
+    })
+}
+
+fn listed(row: &dyn Row) -> Result<(CampaignRow, CampaignCounts), DbFault> {
+    let counts = CampaignCounts {
+        waiting: number(row, "waiting")?,
+        sent: number(row, "sent")?,
+        skipped: number(row, "skipped")?,
+        failed: number(row, "failed")?,
+    };
+    Ok((campaign(row)?, counts))
+}
+
+impl<S: Sql> CampaignRepo for SqlRepos<'_, S> {
+    fn get(&self, id: &Id<Campaign>) -> Result<Option<CampaignRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT * FROM campaigns WHERE campaign_id = ?",
+            &[id.as_str().into()],
+            campaign,
+        )?;
+        Ok(first(found))
+    }
+
+    fn list(
+        &self,
+        studios: &[Id<Studio>],
+        at_most: u16,
+    ) -> Result<Vec<(CampaignRow, CampaignCounts)>, DbFault> {
+        self.0.rows(
+            "SELECT c.*,
+               count(*) FILTER (WHERE p.state IN ('queued', 'sending')) AS waiting,
+               count(*) FILTER (WHERE p.state = 'sent') AS sent,
+               count(*) FILTER (WHERE p.state = 'skipped') AS skipped,
+               count(*) FILTER (WHERE p.state = 'failed') AS failed
+             FROM (SELECT * FROM campaigns WHERE studio_id IN (SELECT value FROM json_each(?))
+               ORDER BY campaign_id DESC LIMIT ?) AS c
+             LEFT JOIN campaign_people AS p USING (campaign_id)
+             GROUP BY c.campaign_id ORDER BY c.campaign_id DESC",
+            &[as_json(studios)?, i64::from(at_most).into()],
+            listed,
+        )
+    }
+
+    fn add(&self, row: &CampaignRow, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO campaigns
+               (campaign_id, studio_id, plan_id, name, audience_json, letters_json, state,
+                author_id, created_at, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            &[
+                row.id.as_str().into(),
+                row.studio.as_str().into(),
+                row.plan.as_ref().map(Id::as_str).into(),
+                row.name.as_str().into(),
+                as_json(&row.audience)?,
+                as_json(&row.letters)?,
+                word(&row.state)?,
+                row.author.as_str().into(),
+                at(now),
+                i64::from(row.version).into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn change(&self, row: &CampaignRow) -> Result<Saved, DbFault> {
+        let changed = self.0.run(
+            "UPDATE campaigns SET plan_id = ?, name = ?, audience_json = ?, letters_json = ?,
+               state = ?, send_at = ?, origin = ?, approved_by = ?, version = version + 1
+             WHERE campaign_id = ? AND version = ?",
+            &[
+                row.plan.as_ref().map(Id::as_str).into(),
+                row.name.as_str().into(),
+                as_json(&row.audience)?,
+                as_json(&row.letters)?,
+                word(&row.state)?,
+                maybe_at(row.send_at),
+                row.origin.as_deref().into(),
+                row.approved_by.as_ref().map(Id::as_str).into(),
+                row.id.as_str().into(),
+                i64::from(row.version).into(),
+            ],
+        )?;
+        Ok(saved(changed))
+    }
+
+    fn count(&self, campaign: &CampaignRow, now: Timestamp) -> Result<AudienceCounts, DbFault> {
+        let counts = self.0.rows(
+            audience!(
+                "SELECT count(*) AS people, count(*) FILTER (WHERE agreed) AS agreed,
+                   count(DISTINCT email) FILTER (WHERE agreed) AS emails
+                 FROM fits"
+            ),
+            &asked(campaign, now)?,
+            |row| {
+                Ok(AudienceCounts {
+                    people: number(row, "people")?,
+                    agreed: number(row, "agreed")?,
+                    emails: number(row, "emails")?,
+                })
+            },
+        )?;
+        Ok(first(counts).unwrap_or_default())
+    }
+
+    fn line_up(&self, campaign: &CampaignRow, now: Timestamp) -> Result<(), DbFault> {
+        let mut values = asked(campaign, now)?;
+        values.push(campaign.id.as_str().into());
+        self.0.run(
+            audience!(
+                "INSERT INTO campaign_people (campaign_id, person_id, state)
+                 SELECT ?7, min(person_id), 'queued' FROM fits
+                 WHERE agreed AND email IS NOT NULL GROUP BY email"
+            ),
+            &values,
+        )?;
+        Ok(())
+    }
+
+    fn next_in_line(&self, campaign: &Id<Campaign>) -> Result<Option<WaitingPerson>, DbFault> {
+        let found = self.0.rows(
+            "SELECT person_id, first_sent_at FROM campaign_people
+             WHERE campaign_id = ? AND state IN ('queued', 'sending')
+             ORDER BY state DESC, person_id LIMIT 1",
+            &[campaign.as_str().into()],
+            |row| {
+                Ok(WaitingPerson {
+                    person: parsed(row, "person_id")?,
+                    first_sent_at: maybe_time(row, "first_sent_at")?,
+                })
+            },
+        )?;
+        Ok(first(found))
+    }
+
+    fn hand_over(
+        &self,
+        campaign: &Id<Campaign>,
+        person: &Id<Person>,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE campaign_people
+             SET state = 'sending', first_sent_at = coalesce(first_sent_at, ?)
+             WHERE campaign_id = ? AND person_id = ?",
+            &[at(now), campaign.as_str().into(), person.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn settle(
+        &self,
+        campaign: &Id<Campaign>,
+        person: &Id<Person>,
+        state: DeliveryState,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE campaign_people SET state = ?, settled_at = ?
+             WHERE campaign_id = ? AND person_id = ?",
+            &[
+                word(&state)?,
+                at(now),
+                campaign.as_str().into(),
+                person.as_str().into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn let_go(&self, campaign: &Id<Campaign>, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM campaign_people WHERE campaign_id = ? AND state = 'queued'",
+            &[campaign.as_str().into()],
+        )?;
+        self.give_up(campaign, now)
+    }
+
+    fn give_up(&self, campaign: &Id<Campaign>, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE campaign_people SET state = 'failed', settled_at = ?
+             WHERE campaign_id = ? AND state IN ('queued', 'sending')",
+            &[at(now), campaign.as_str().into()],
+        )?;
+        Ok(())
+    }
+}

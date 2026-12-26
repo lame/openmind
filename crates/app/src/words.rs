@@ -2,10 +2,13 @@
 //! compile.
 
 use openmind_contract::marketing::PostBody;
+use openmind_contract::places::Address;
 use openmind_core::locale::Locale;
 use openmind_core::social::Network;
 use openmind_ports::effects::{CardNews, Notice};
 use openmind_ports::repos::marketing::ChannelRow;
+
+use crate::marketing::sending::EndOfLetter;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Language {
@@ -294,4 +297,29 @@ pub fn time_to_post(locale: &Locale, channel: &ChannelRow, body: &PostBody) -> L
         subject,
         text: format!("{start}\n{link}\n----\n\n{words}\n\n----\n\n{end}\n"),
     }
+}
+
+/// An address on lines of its own, as on an envelope.
+fn envelope(address: &Address) -> String {
+    let place = [&address.city, &address.region, &address.postal_code];
+    let place = place.into_iter().map(String::as_str);
+    let place: Vec<_> = place.filter(|part| !part.is_empty()).collect();
+    let place = place.join(" ");
+    let mut lines: Vec<_> = address.lines.iter().map(String::as_str).collect();
+    lines.extend([place.as_str(), address.country.as_str()]);
+    lines.join("\n")
+}
+
+/// How every email with news or an offer ends: who sends it, from where, why, and how to stop them.
+pub fn end_of_marketing(locale: &Locale, end: &EndOfLetter, stop: &str) -> String {
+    let company = &end.company;
+    let why = match language(locale) {
+        Language::English => format!(
+            "You get this email because you agreed to news and offers from {company}.\nStop these emails: {stop}"
+        ),
+        Language::Spanish => format!(
+            "Recibes este correo porque aceptaste recibir novedades y ofertas de {company}.\nDejar de recibir estos correos: {stop}"
+        ),
+    };
+    format!("--\n{}\n{}\n\n{why}\n", end.studio, envelope(&end.address))
 }

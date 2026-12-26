@@ -147,6 +147,7 @@ export const marketing = both(
     asksAgain: 'If you change it, it needs approval again.',
     when: 'When',
     whens: {
+      now: 'At once',
       asked: 'At the time that was asked for',
       next_free_time: 'At the next free posting time',
       at: 'At a time I choose',
@@ -342,6 +343,7 @@ export const marketing = both(
     asksAgain: 'Si la cambias, necesita aprobación otra vez.',
     when: 'Cuándo',
     whens: {
+      now: 'Enseguida',
       asked: 'A la hora que se pidió',
       next_free_time: 'En la próxima hora libre para publicar',
       at: 'A la hora que yo elija',
