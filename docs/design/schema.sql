@@ -79,7 +79,7 @@ CREATE TABLE tax_rates (
   tax_rate_id TEXT PRIMARY KEY,
   merchant_id TEXT NOT NULL REFERENCES merchants,
   name TEXT NOT NULL,
-  rate_bps INTEGER NOT NULL CHECK (rate_bps BETWEEN 0 AND 10000),
+  rate_millionths INTEGER NOT NULL CHECK (rate_millionths BETWEEN 0 AND 1000000), -- 8.875% is 88750
   from_on TEXT NOT NULL,
   until_on TEXT
 ) STRICT;

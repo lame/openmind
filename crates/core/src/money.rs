@@ -107,7 +107,7 @@ impl Cents {
     /// screen.
     pub const MAX: Self = Self((1 << 53) - 1);
 
-    pub fn new(cents: i64) -> Result<Self, AmountError> {
+    pub const fn new(cents: i64) -> Result<Self, AmountError> {
         if cents.unsigned_abs() > Self::MAX.0.unsigned_abs() {
             return Err(AmountError::TooLarge);
         }
