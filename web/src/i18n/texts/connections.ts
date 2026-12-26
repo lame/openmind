@@ -58,6 +58,8 @@ export const connections = both<Texts>(
     gives: {
       google_calendar:
         'Your open classes in a Google calendar of their own, kept up to date by itself. Private sessions and names of clients never go there. It fills once your studio is live.',
+      google_drive:
+        'A folder in your Google Drive with the money report of each month that is over, as a table that Excel and Google Sheets open. Only sums go there, never a client. Everyone who can open the folder sees them.',
       mailchimp:
         'Clients who agreed to news, in the first audience of your account, with their name and language. Who unsubscribes there gets no more news from here either, and the other way round. It begins once your studio is live.',
     },
@@ -109,7 +111,7 @@ export const connections = both<Texts>(
     howFor: (provider) => `Register an app with ${provider}`,
     steps: {
       google: [
-        'Open console.cloud.google.com, make a project, and turn on the Google Calendar API in it.',
+        'Open console.cloud.google.com, make a project, and turn on the Google Calendar API and the Google Drive API in it.',
         'Set up the Google Auth Platform there. With Google Workspace choose "Internal". Otherwise choose "External" and publish the app, because Google ends the connections of an app in testing after 7 days.',
         'Make a client of the kind "Web application", and enter the address below as its redirect URI.',
         'Enter the client ID and the client secret here, under Variables and secrets.',
@@ -138,6 +140,8 @@ export const connections = both<Texts>(
     gives: {
       google_calendar:
         'Tus clases abiertas en un calendario de Google propio, que se mantiene al día solo. Las sesiones privadas y los nombres de clientes nunca van ahí. Se llena cuando tu estudio está en marcha.',
+      google_drive:
+        'Una carpeta en tu Google Drive con el informe de dinero de cada mes terminado, como tabla que abren Excel y Google Sheets. Solo van sumas, nunca un cliente. Quien puede abrir la carpeta las ve.',
       mailchimp:
         'Clientes que aceptaron recibir noticias, en la primera audiencia de tu cuenta, con su nombre e idioma. Quien se da de baja allí tampoco recibe más noticias desde aquí, y al revés. Empieza cuando tu estudio está en marcha.',
     },
@@ -189,7 +193,7 @@ export const connections = both<Texts>(
     howFor: (provider) => `Registrar una app con ${provider}`,
     steps: {
       google: [
-        'Abre console.cloud.google.com, crea un proyecto y activa en él la Google Calendar API.',
+        'Abre console.cloud.google.com, crea un proyecto y activa en él la Google Calendar API y la Google Drive API.',
         'Configura allí la Google Auth Platform. Con Google Workspace elige "Interno". Si no, elige "Externo" y publica la app, porque Google termina a los 7 días las conexiones de una app en prueba.',
         'Crea un cliente del tipo "Aplicación web" y pon la dirección de abajo como URI de redirección.',
         'Pon aquí el ID y el secreto del cliente, en Variables y secretos.',

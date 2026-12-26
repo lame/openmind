@@ -10,7 +10,7 @@ use jiff::SignedDuration;
 use openmind_core::linked::Registration;
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::after;
-use openmind_ports::http::{Answer, Method, Request, Url};
+use openmind_ports::http::{Answer, HeaderText, Method, Request, Url};
 use openmind_ports::linked::{AccessKey, AppCode, AppSignIn, Granted, OutsideAccount, Renewed};
 use openmind_ports::service::{FaultKind, Resend, SafeCode, Service, ServiceFault, Step, Written};
 use serde::Deserialize;
@@ -19,10 +19,12 @@ use serde::de::IgnoredAny;
 use crate::client::{Outside, Profile, ServiceClient, kind_of};
 
 mod calendar;
+mod drive;
 #[cfg(test)]
 mod tests;
 
 pub use calendar::GoogleCalendar;
+pub use drive::GoogleDrive;
 
 const TOKEN: &str = "https://oauth2.googleapis.com/token";
 const REVOKE: &str = "https://oauth2.googleapis.com/revoke";
@@ -83,6 +85,47 @@ fn kind(answer: &Answer) -> FaultKind {
         | FaultKind::NotFound
         | FaultKind::ChangedFormat) => other,
     }
+}
+
+#[derive(Deserialize)]
+struct ApiRefusal {
+    error: RefusalFacts,
+}
+
+#[derive(Deserialize)]
+struct RefusalFacts {
+    #[serde(default)]
+    errors: Vec<Reason>,
+}
+
+#[derive(Deserialize)]
+struct Reason {
+    reason: String,
+}
+
+fn reason(answer: &Answer) -> Option<SafeCode> {
+    let refusal: ApiRefusal = serde_json::from_slice(&answer.body).ok()?;
+    SafeCode::read(&refusal.error.errors.first()?.reason)
+}
+
+/// Google says 403 for three things: too many calls, a right that is missing, and an interface that
+/// is turned off for the registered app.
+fn api_kind(answer: &Answer) -> FaultKind {
+    let reason = reason(answer);
+    match (answer.status, reason.as_ref().map_or("", SafeCode::as_str)) {
+        (403, "rateLimitExceeded" | "userRateLimitExceeded" | "quotaExceeded") => {
+            FaultKind::RateLimited
+        }
+        (403, "insufficientPermissions") => FaultKind::SignIn,
+        (403, _) => FaultKind::Refused,
+        (410, _) => FaultKind::NotFound,
+        (status, _) => kind_of(status),
+    }
+}
+
+fn request(method: Method, url: Url, access: &Secret) -> Request {
+    let key = Secret::new(format!("Bearer {}", access.reveal()));
+    Request::new(method, url).header("authorization", HeaderText::Secret(key))
 }
 
 fn changed(service: Service, step: Step) -> ServiceFault {

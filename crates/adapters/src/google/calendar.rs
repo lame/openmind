@@ -3,14 +3,14 @@
 use async_trait::async_trait;
 use jiff::Timestamp;
 use openmind_core::secret::Secret;
-use openmind_ports::http::{Answer, HeaderText, Method, Request, Url};
+use openmind_ports::http::{Method, Url};
 use openmind_ports::linked::{Calendar, CalendarEvent, OurCalendar, Put};
-use openmind_ports::service::{FaultKind, Resend, SafeCode, Service, ServiceFault, Step, Written};
+use openmind_ports::service::{FaultKind, Resend, Service, ServiceFault, Step, Written};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
-use super::{changed, profile};
-use crate::client::{Outside, Profile, ServiceClient, kind_of};
+use super::{api_kind, changed, profile, reason, request};
+use crate::client::{Outside, Profile, ServiceClient};
 
 const CALENDARS: &str = "https://www.googleapis.com/calendar/v3/calendars";
 
@@ -53,47 +53,6 @@ struct Moment<'a> {
     time_zone: &'a str,
 }
 
-#[derive(Deserialize)]
-struct Refusal {
-    error: RefusalFacts,
-}
-
-#[derive(Deserialize)]
-struct RefusalFacts {
-    #[serde(default)]
-    errors: Vec<Reason>,
-}
-
-#[derive(Deserialize)]
-struct Reason {
-    reason: String,
-}
-
-fn reason(answer: &Answer) -> Option<SafeCode> {
-    let refusal: Refusal = serde_json::from_slice(&answer.body).ok()?;
-    SafeCode::read(&refusal.error.errors.first()?.reason)
-}
-
-/// Google says 403 for three things: too many calls, a right that is missing, and an interface that
-/// is turned off for the registered app.
-fn kind(answer: &Answer) -> FaultKind {
-    let reason = reason(answer);
-    match (answer.status, reason.as_ref().map_or("", SafeCode::as_str)) {
-        (403, "rateLimitExceeded" | "userRateLimitExceeded" | "quotaExceeded") => {
-            FaultKind::RateLimited
-        }
-        (403, "insufficientPermissions") => FaultKind::SignIn,
-        (403, _) => FaultKind::Refused,
-        (410, _) => FaultKind::NotFound,
-        (status, _) => kind_of(status),
-    }
-}
-
-fn request(method: Method, url: Url, access: &Secret) -> Request {
-    let key = Secret::new(format!("Bearer {}", access.reveal()));
-    Request::new(method, url).header("authorization", HeaderText::Secret(key))
-}
-
 fn events(calendar: OurCalendar<'_>) -> Url {
     Url::fixed(CALENDARS).step(calendar.id).step("events")
 }
@@ -101,7 +60,7 @@ fn events(calendar: OurCalendar<'_>) -> Url {
 impl GoogleCalendar {
     pub fn new(outside: Outside) -> Self {
         let profile = Profile {
-            read_kind: kind,
+            read_kind: api_kind,
             read_code: reason,
             ..profile(Service::GoogleCalendar)
         };

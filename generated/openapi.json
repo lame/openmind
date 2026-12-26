@@ -9243,7 +9243,8 @@
         "description": "A new one is a line here, and what it is in [`LinkedApp::facts`].",
         "enum": [
           "google_calendar",
-          "mailchimp"
+          "mailchimp",
+          "google_drive"
         ],
         "type": "string"
       },

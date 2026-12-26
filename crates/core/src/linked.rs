@@ -18,6 +18,7 @@ use crate::secret::Secret;
 pub enum LinkedApp {
     GoogleCalendar,
     Mailchimp,
+    GoogleDrive,
 }
 
 /// Where a person says yes. One visit is enough for all apps of one provider.
@@ -72,7 +73,7 @@ pub struct AppProviderFacts {
 }
 
 impl LinkedApp {
-    pub const ALL: [Self; 2] = [Self::GoogleCalendar, Self::Mailchimp];
+    pub const ALL: [Self; 3] = [Self::GoogleCalendar, Self::Mailchimp, Self::GoogleDrive];
 
     pub fn facts(self) -> AppFacts {
         match self {
@@ -83,6 +84,16 @@ impl LinkedApp {
                     number: 1,
                     // Opens only calendars that this app made.
                     rights: &["https://www.googleapis.com/auth/calendar.app.created"],
+                },
+                older: &[],
+            },
+            Self::GoogleDrive => AppFacts {
+                name: "Google Drive",
+                provider: AppProvider::Google,
+                newest: AppVersion {
+                    number: 1,
+                    // Opens only files and folders that this app made.
+                    rights: &["https://www.googleapis.com/auth/drive.file"],
                 },
                 older: &[],
             },

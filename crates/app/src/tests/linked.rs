@@ -42,8 +42,10 @@ const MINE: &str = "studio@example.com";
 const OTHER: &str = "someone@example.com";
 const CALENDAR: LinkedApp = LinkedApp::GoogleCalendar;
 const MAILCHIMP: LinkedApp = LinkedApp::Mailchimp;
+const DRIVE: LinkedApp = LinkedApp::GoogleDrive;
 
 mod google_calendar;
+mod google_drive;
 mod mailchimp;
 
 /// What the trial needs to know of a stand-in.
@@ -159,7 +161,7 @@ impl Rig {
 
     fn at(&self, app: LinkedApp) -> &dyn Provider {
         match app {
-            LinkedApp::GoogleCalendar => &*self.google,
+            LinkedApp::GoogleCalendar | LinkedApp::GoogleDrive => &*self.google,
             LinkedApp::Mailchimp => &*self.mailchimp,
         }
     }
@@ -171,6 +173,7 @@ impl Rig {
                 let day = format!("2027-01-{:02}", number.saturating_add(5));
                 self.classes.planned(&day, "18:00");
             }
+            LinkedApp::GoogleDrive => self.closes_a_month(number),
             LinkedApp::Mailchimp => {
                 let person = number.saturating_add(30);
                 self.comes(person, &format!("client{number}@example.com"));
@@ -425,6 +428,7 @@ fn a_version_never_changes() {
         [
             "Google Calendar 1: https://www.googleapis.com/auth/calendar.app.created",
             "Mailchimp 1: ",
+            "Google Drive 1: https://www.googleapis.com/auth/drive.file",
         ]
     );
 }

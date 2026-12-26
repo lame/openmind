@@ -29,7 +29,9 @@ use openmind_ports::repos::gift_cards::GiftCardRepo;
 use openmind_ports::repos::homes::HomeRepo;
 use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::levels::LevelRepo;
-use openmind_ports::repos::linked::{AudienceLinkRepo, CalendarLinkRepo, LinkedRepo};
+use openmind_ports::repos::linked::{
+    AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo,
+};
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
@@ -80,6 +82,7 @@ mod events;
 mod experiments;
 mod factors;
 mod feeds;
+mod folder;
 mod forms;
 mod gift_cards;
 mod homes;
@@ -223,6 +226,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn connections(&self) -> &dyn ConnectionRepo {
         self
     }
+    fn folder_files(&self) -> &dyn FolderFileRepo {
+        self
+    }
+
     fn audience_links(&self) -> &dyn AudienceLinkRepo {
         self
     }

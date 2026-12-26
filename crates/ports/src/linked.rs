@@ -194,6 +194,27 @@ pub trait Audience {
     async fn remove(&self, list: OurAudience<'_>, address: &str) -> Written<()>;
 }
 
+/// A folder of our own in someone's account.
+#[derive(Clone, Copy, Debug)]
+pub struct OurFolder<'a> {
+    pub access: &'a Secret,
+    pub id: &'a str,
+}
+
+#[async_trait(?Send)]
+pub trait Folder {
+    /// Makes a folder and answers its id. If the answer is lost, there may be one too many.
+    async fn make(&self, access: &Secret, name: &str) -> Written<String>;
+    /// `false` if it is gone or in the bin.
+    async fn is_there(&self, folder: OurFolder<'_>) -> Result<bool, ServiceFault>;
+    /// An id for a file to come, so that adding it twice gives one file.
+    async fn new_id(&self, access: &Secret) -> Result<String, ServiceFault>;
+    /// Adds a table without rows, as a file. It is fine if it is there already.
+    async fn add(&self, folder: OurFolder<'_>, file: &str, name: &str) -> Written<Put>;
+    /// Puts these rows in the file, in place of what it has.
+    async fn fill(&self, access: &Secret, file: &str, table: &str) -> Written<Put>;
+}
+
 /// The way to all of them. The rest of the program knows no other, so a new app adds a line here and
 /// changes nothing for those that are there.
 pub trait OutsideApps {
@@ -202,4 +223,5 @@ pub trait OutsideApps {
     fn keys(&self, provider: AppProvider) -> Option<&dyn AppKeys>;
     fn google_calendar(&self) -> &dyn Calendar;
     fn mailchimp(&self) -> &dyn Audience;
+    fn google_drive(&self) -> &dyn Folder;
 }

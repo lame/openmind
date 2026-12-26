@@ -1,10 +1,10 @@
 //! All apps that a studio can connect, in one place.
 
 use openmind_core::linked::AppProvider;
-use openmind_ports::linked::{AppKeys, AppSignIn, Audience, Calendar, OutsideApps};
+use openmind_ports::linked::{AppKeys, AppSignIn, Audience, Calendar, Folder, OutsideApps};
 
 use crate::client::Outside;
-use crate::google::{GoogleCalendar, GoogleSignIn};
+use crate::google::{GoogleCalendar, GoogleDrive, GoogleSignIn};
 use crate::mailchimp::Mailchimp;
 
 /// Each has a client of its own, so what one is told to do never touches another.
@@ -12,6 +12,7 @@ use crate::mailchimp::Mailchimp;
 pub struct AllApps {
     google: GoogleSignIn,
     google_calendar: GoogleCalendar,
+    google_drive: GoogleDrive,
     mailchimp: Mailchimp,
 }
 
@@ -20,6 +21,7 @@ impl AllApps {
         Self {
             google: GoogleSignIn::new(outside.clone()),
             google_calendar: GoogleCalendar::new(outside.clone()),
+            google_drive: GoogleDrive::new(outside.clone()),
             mailchimp: Mailchimp::new(outside.clone()),
         }
     }
@@ -42,6 +44,10 @@ impl OutsideApps for AllApps {
 
     fn google_calendar(&self) -> &dyn Calendar {
         &self.google_calendar
+    }
+
+    fn google_drive(&self) -> &dyn Folder {
+        &self.google_drive
     }
 
     fn mailchimp(&self) -> &dyn Audience {

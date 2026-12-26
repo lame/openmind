@@ -10,7 +10,7 @@ An app gets a place on the page only when connecting it does something at once. 
 |---|---|---|
 | Google Calendar | The classes everyone may see, in a calendar of their own, kept right by itself | 1 |
 | Mailchimp | The people who agreed to news, in one audience; who leaves there has left here too | 2 |
-| Google Drive | A folder with the month's money report and lists that the studio exports | 3 |
+| Google Drive | A folder with the money report of each month that is over | 3 |
 | QuickBooks Online | Each closed month as one journal entry, for the accountant | 4 |
 | Zoom | A meeting for each online class, for studios that stay with Zoom | 5, when live classes are built (M10) |
 | Stripe | Cards. It has a form of its own under Payments, and the page leads there | There already |
@@ -95,7 +95,7 @@ Every app looks the same from outside. What differs stays behind that front, in 
 What the parts do:
 
 - `core::linked`: the apps, their versions and providers, addresses and rights, and which rights are enough.
-- `ports::linked`: `AppSignIn` (change a code, renew, take back), one for each provider, and one port for each need: `Calendar`, later `Audience`, `Folder`, `Ledger`. `OutsideApps` is the one way to all of them.
+- `ports::linked`: `AppSignIn` (change a code, renew, take back), one for each provider, and one port for each need: `Calendar`, `Audience`, `Folder`, later `Ledger`. `OutsideApps` is the one way to all of them.
 - The job `CompareApps` asks each app every five minutes whether it is behind (`standing`), which only reads our own database. For one that is, the effect `CatchUpApp` takes a turn in the lane of its connection, so one connection never does two things at once.
 - **Keys** are renewed a little before they end, in that lane, and saved before they are used. A provider that gives a new refresh key each time is therefore never asked with an old one.
 
@@ -117,6 +117,19 @@ What the parts do:
 - **By key.** A pasted API key opens the same account as a visit, with the same id, so one can renew the other. Our requests go only to a data center that looks like one (`us19`), whatever a key or an answer says.
 - Mailchimp has no way to give a right back from outside. The page says where the person ends it.
 - Still to come: tags.
+
+### Google Drive
+
+- One folder, made by us, named after the company. The right we ask for (`drive.file`) opens only files that this app made, so nothing else in the account can be read.
+- In it: for each merchant and each of the last 12 months that are over, one table with what came in, what it cost, the result, and what the merchant has and owes at the end of the month. A month without any entry has none.
+- **Only sums.** Never a client, or what one of them paid. Lists of clients that a studio exports are left out on purpose: in a shared folder they are open to everyone who can open it, and nobody deletes them there when a client asks us to forget them.
+- **A plain CSV file, not a Google spreadsheet.** Google makes an id beforehand for a file, so adding it twice gives one **[check]**. Turned into a spreadsheet, the numbers would be read by the language of the account. Excel and Google Sheets both open it.
+- **When.** A month appears once it is over by the clock of the merchant. While the books of that month are open it is looked at once a day, and written again if a number changed; the table says that it can still change. Once the month is closed it is written a last time and then left alone.
+- A person can move, rename or share what is there. A single file they delete is not made again. If the folder is deleted or in the bin, the connection stops until a person connects again; then a new folder begins.
+- A table that Google does not take is left alone for six hours, and holds up no other.
+- Unlike the calendar it also works before the studio is live, because nobody but the studio sees it.
+- What was sent is in `folder_files`: the file's id and a hash of the table.
+- Still to come: what each instructor is owed, once pay statements exist (M7).
 
 ### Google Calendar
 

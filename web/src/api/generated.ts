@@ -9994,7 +9994,7 @@ export interface components {
          * @description A new one is a line here, and what it is in [`LinkedApp::facts`].
          * @enum {string}
          */
-        readonly LinkedApp: "google_calendar" | "mailchimp";
+        readonly LinkedApp: "google_calendar" | "mailchimp" | "google_drive";
         /** @description What happens to an address in the text. */
         readonly LinkRule: "clickable" | "only_in_profile";
         readonly LinkState: ("working" | "removed") | "needs_sign_in" | "paused";

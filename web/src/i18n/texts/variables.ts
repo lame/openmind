@@ -21,7 +21,8 @@ export const variables = both(
       EMAIL_FROM: 'The address that sign-in codes, bookings and receipts come from.',
       MARKETING_FROM: 'The address that news and offers come from.',
       RESEND_KEY: 'The key of your account at Resend, which sends news and offers.',
-      GOOGLE_APP_ID: 'The ID of the app you registered with Google, to connect Google Calendar.',
+      GOOGLE_APP_ID:
+        'The ID of the app you registered with Google, to connect Google Calendar and Google Drive.',
       GOOGLE_APP_SECRET: 'The secret that belongs to that ID.',
       MAILCHIMP_APP_ID: 'The ID of the app you registered with Mailchimp.',
       MAILCHIMP_APP_SECRET: 'The secret that belongs to that ID.',
@@ -125,7 +126,8 @@ export const variables = both(
         'La dirección desde la que salen los códigos para entrar, las reservas y los recibos.',
       MARKETING_FROM: 'La dirección desde la que salen las noticias y ofertas.',
       RESEND_KEY: 'La clave de tu cuenta de Resend, que envía las noticias y ofertas.',
-      GOOGLE_APP_ID: 'El ID de la app que registraste con Google, para conectar Google Calendar.',
+      GOOGLE_APP_ID:
+        'El ID de la app que registraste con Google, para conectar Google Calendar y Google Drive.',
       GOOGLE_APP_SECRET: 'El secreto que corresponde a ese ID.',
       MAILCHIMP_APP_ID: 'El ID de la app que registraste con Mailchimp.',
       MAILCHIMP_APP_SECRET: 'El secreto que corresponde a ese ID.',

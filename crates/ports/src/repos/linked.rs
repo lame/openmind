@@ -127,3 +127,26 @@ pub trait AudienceLinkRepo {
     /// Also how far we have read.
     fn forget_audience(&self, id: &Id<Connection>) -> Result<(), DbFault>;
 }
+
+/// What we know of a file in the folder of a connection.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FolderFile {
+    /// What it is, such as the report of one month.
+    pub key: String,
+    /// Its id there. `None` while there is nothing to say.
+    pub file: Option<String>,
+    /// Of what was sent. Empty until we know that it arrived.
+    pub content_hash: String,
+    /// It never changes again, or a person removed it there.
+    pub is_final: bool,
+    pub checked_at: Timestamp,
+    /// When this content was not taken.
+    pub refused_at: Option<Timestamp>,
+}
+
+/// What the folder of a connection holds. Only Google Drive uses it.
+pub trait FolderFileRepo {
+    fn in_folder(&self, id: &Id<Connection>) -> Result<Vec<FolderFile>, DbFault>;
+    fn put_in_folder(&self, id: &Id<Connection>, file: &FolderFile) -> Result<(), DbFault>;
+    fn forget_folder(&self, id: &Id<Connection>) -> Result<(), DbFault>;
+}

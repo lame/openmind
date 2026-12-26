@@ -154,6 +154,10 @@ Sign-in: Google wants a registered app. The managed service uses ours. A self-ho
 
 **The broker** holds the client secrets of our Google and Meta apps. It runs the sign-in and hands the tokens to the instance, sealed with the instance's public key for sealing (ML-KEM-1024, section 10). It refreshes on request and keeps no tokens. Whether each provider's terms allow this for self-hosted instances is a **[check]**. If not, self-hosters register their own app, with a guide.
 
+## Google Drive → `Folder`
+
+Makes one folder and writes tables in it, and can open nothing else there. The id of a file is asked for first and written down before the file is added, so a lost answer gives no second one. What is in it is in [section 23](23-connections.md).
+
 ## Instagram, Facebook and other networks → `SocialChannel`
 
 Planning, approval, the queue, the feed and the inbox are in [section 14](14-marketing-hub.md). This is what the Meta adapter does:
