@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dayIn, isDay, later, timeText, weekOf } from './days.ts';
+import { dateText, dayIn, isDay, later, timeText, weekOf } from './days.ts';
 
 it("knows the studio's day, not the one of UTC", () => {
   const late = new Date('2027-01-06T03:00:00Z');
@@ -26,4 +26,9 @@ it('reads days and times', () => {
   ]);
   expect(timeText('18:30', 'en')).toMatch(/6:30\sPM/);
   expect(timeText('18:30', 'es')).toBe('18:30');
+});
+
+it('writes a far day with its year, and leaves what is no day', () => {
+  expect(dateText('1990-06-30', 'en')).toBe('June 30, 1990');
+  expect(dateText('soon', 'en')).toBe('soon');
 });

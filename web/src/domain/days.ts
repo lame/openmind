@@ -1,17 +1,20 @@
 /** Days without a time, as the API writes them: `2027-01-05`. */
 
-/** Such as "Tuesday, January 5". What is no day stays as it is. */
-export function dayText(day: string, language: string): string {
+/** What is no day stays as it is. */
+function dayAs(day: string, language: string, look: Intl.DateTimeFormatOptions): string {
   const at = new Date(`${day}T00:00:00Z`);
   return Number.isNaN(at.getTime())
     ? day
-    : new Intl.DateTimeFormat(language, {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-        timeZone: 'UTC',
-      }).format(at);
+    : new Intl.DateTimeFormat(language, { ...look, timeZone: 'UTC' }).format(at);
 }
+
+/** Such as "Tuesday, January 5". */
+export const dayText = (day: string, language: string): string =>
+  dayAs(day, language, { weekday: 'long', month: 'long', day: 'numeric' });
+
+/** With its year, for a day that is far away, such as "June 30, 1990". */
+export const dateText = (day: string, language: string): string =>
+  dayAs(day, language, { dateStyle: 'long' });
 
 const DAY = 24 * 60 * 60 * 1000;
 const inUtc = (day: string): Date => new Date(`${day}T00:00:00Z`);

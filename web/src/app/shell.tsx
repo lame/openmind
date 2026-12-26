@@ -22,6 +22,7 @@ export function Shell() {
               {outcome.value.name}
             </Link>
             {can(me, 'schedule.view') && <Link to="/calendar">{messages.schedulePage.title}</Link>}
+            {can(me, 'people.view') && <Link to="/clients">{messages.clientsPage.title}</Link>}
             {settingsFor(me).length > 0 && (
               <Link to="/settings">{messages.settingsPage.title}</Link>
             )}

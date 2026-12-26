@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-router';
 import { isDay } from '../domain/days.ts';
 import { AccountPage } from '../features/account/account-page.tsx';
+import type { Filter } from '../features/clients/clients-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
 import { SetUpPage } from '../features/set-up/set-up-page.tsx';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
@@ -74,6 +75,42 @@ const calendar = createRoute({
   },
 });
 
+const readFilter = (asked: Record<string, unknown>): Filter => {
+  const [search, tag] = [text(asked['search']), text(asked['tag'])];
+  return { ...(search !== '' && { search }), ...(tag !== '' && { tag }) };
+};
+const Clients = lazyRouteComponent(
+  () => import('../features/clients/clients-page.tsx'),
+  'ClientsPage',
+);
+const clients = createRoute({
+  getParentRoute: () => root,
+  path: '/clients',
+  validateSearch: readFilter,
+  component: function ClientsRoute() {
+    const navigate = useNavigate();
+    return (
+      <Clients
+        filter={clients.useSearch()}
+        onFilter={(filter) => void navigate({ to: '/clients', search: filter })}
+        onOpen={(person) => void navigate({ to: '/clients/$person', params: { person } })}
+      />
+    );
+  },
+});
+const Client = lazyRouteComponent(
+  () => import('../features/clients/client-page.tsx'),
+  'ClientPage',
+);
+const client = createRoute({
+  getParentRoute: () => root,
+  path: '/clients/$person',
+  component: function ClientRoute() {
+    const { person } = client.useParams();
+    return <Client key={person} personId={person} />;
+  },
+});
+
 const Settings = lazyRouteComponent(
   () => import('../features/settings/settings-page.tsx'),
   'SettingsPage',
@@ -126,6 +163,14 @@ const settingsParts = [
     component: lazyRouteComponent(
       () => import('../features/settings/team-settings.tsx'),
       'TeamSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/clients',
+    component: lazyRouteComponent(
+      () => import('../features/settings/client-settings.tsx'),
+      'ClientSettings',
     ),
   }),
 ] as const;
@@ -181,6 +226,8 @@ const account = createRoute({
 const routeTree = root.addChildren([
   home,
   calendar,
+  clients,
+  client,
   settings.addChildren(settingsParts),
   setUp,
   signIn,

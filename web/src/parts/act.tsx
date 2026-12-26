@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import type { ActInput, ActPath } from '../api/client.ts';
+import type { ActAnswer, ActInput, ActPath } from '../api/client.ts';
 import { useAct } from '../api/hooks.ts';
 import type { Typed } from '../domain/typed.ts';
 import { useMessages } from '../i18n/context.ts';
@@ -18,7 +18,7 @@ export function ActForm<Path extends ActPath>({
   path: Path;
   read: (typed: Typed) => ActInput<Path>;
   submit?: string;
-  onDone?: () => void;
+  onDone?: (answer: ActAnswer<Path>) => void;
   more?: ReactNode;
   children: ReactNode;
 }) {
@@ -27,7 +27,7 @@ export function ActForm<Path extends ActPath>({
   const send = async (input: ActInput<Path>) => {
     const outcome = await acting.act(input);
     if (outcome.type === 'ok') {
-      onDone?.();
+      onDone?.(outcome.value);
     }
   };
   return (

@@ -2,12 +2,42 @@ import { useState } from 'react';
 import type { Schemas } from '../api/client.ts';
 import { useRead } from '../api/hooks.ts';
 import { fullName } from '../domain/names.ts';
+import { typed } from '../domain/typed.ts';
 import { useMessages } from '../i18n/context.ts';
-import { Input } from '../ui/field.tsx';
+import { FormBody, Input } from '../ui/field.tsx';
 import { Button, Item, List, Note, Row } from '../ui/page.tsx';
 import { Shown } from './shown.tsx';
 
 type Person = Schemas['PersonLine'];
+
+/** One line to search with. */
+export function SearchForm({
+  label,
+  value,
+  onSearch,
+}: {
+  label: string;
+  value?: string | undefined;
+  onSearch: (text: string) => void;
+}) {
+  const texts = useMessages().settingsPage;
+  return (
+    <form
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSearch(typed(new FormData(event.currentTarget)).text('search'));
+      }}
+    >
+      <FormBody>
+        <Input name="search" label={label} value={value} />
+      </FormBody>
+      <Row>
+        <Button quiet>{texts.search}</Button>
+      </Row>
+    </form>
+  );
+}
 
 /** Finds one person by name, email or phone. */
 export function PersonPicker({
@@ -17,23 +47,10 @@ export function PersonPicker({
   label: string;
   onPick: (person: Person) => void;
 }) {
-  const texts = useMessages().settingsPage;
   const [search, setSearch] = useState('');
   return (
     <>
-      <form
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const typed = new FormData(event.currentTarget).get('search');
-          setSearch(typeof typed === 'string' ? typed.trim() : '');
-        }}
-      >
-        <Input name="search" label={label} />
-        <Row>
-          <Button quiet>{texts.search}</Button>
-        </Row>
-      </form>
+      <SearchForm label={label} onSearch={setSearch} />
       {search !== '' && <Found search={search} onPick={onPick} />}
     </>
   );

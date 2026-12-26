@@ -5,6 +5,7 @@ const PARTS = [
   { to: '/settings/studios', name: 'studios', needs: 'offer.edit' },
   { to: '/settings/offer', name: 'offer', needs: 'offer.edit' },
   { to: '/settings/team', name: 'team', needs: 'roles.edit' },
+  { to: '/settings/clients', name: 'clients', needs: 'people.edit' },
 ] as const;
 
 /** The parts of the settings that this person may change. */

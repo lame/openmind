@@ -67,6 +67,11 @@ export function Tabs({ label, children }: { label: string; children: ReactNode }
   );
 }
 
+/** Parts under each other, with space between. */
+export function Stack({ children }: { children: ReactNode }) {
+  return <div className={style['stack']}>{children}</div>;
+}
+
 export function Row({ children }: { children: ReactNode }) {
   return <div className={style['row']}>{children}</div>;
 }
