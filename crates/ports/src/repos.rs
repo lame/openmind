@@ -11,9 +11,9 @@ use openmind_core::card_account::AccountState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, ChangeSet, Channel,
-    ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea, MarketingPlan,
-    MediaItem, Membership, Merchant, Order, Pass, Person, PersonLevel, Product, Refund, RoleGrant,
-    Series, Service, Session, SocialPost, StandingTime, Studio, Tag,
+    ClientForm, ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea,
+    MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person, PersonLevel, Product,
+    Refund, RoleGrant, Series, Service, Session, SocialPost, StandingTime, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -41,6 +41,8 @@ pub mod connections;
 pub mod directory;
 pub mod experiments;
 pub mod factors;
+pub mod forms;
+pub mod homes;
 pub mod jobs;
 pub mod levels;
 pub mod marketing;
@@ -72,6 +74,8 @@ use connections::ConnectionRepo;
 use directory::DirectoryRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
+use forms::FormRepo;
+use homes::HomeRepo;
 use jobs::JobRepo;
 use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
@@ -116,6 +120,8 @@ pub trait Repos {
     fn backups(&self) -> &dyn BackupRepo;
     fn change_sets(&self) -> &dyn ChangeSetRepo;
     fn appointments(&self) -> &dyn AppointmentRepo;
+    fn homes(&self) -> &dyn HomeRepo;
+    fn forms(&self) -> &dyn FormRepo;
     fn standing(&self) -> &dyn StandingRepo;
     fn requests(&self) -> &dyn RequestRepo;
     fn bookings(&self) -> &dyn BookingRepo;
@@ -255,6 +261,14 @@ pub enum DomainEvent {
     },
     StudioClosed {
         studio: Id<Studio>,
+    },
+    FormChanged {
+        form: Id<ClientForm>,
+    },
+    /// Signed, or signed on paper.
+    FormSigned {
+        person: Id<Person>,
+        form: Id<ClientForm>,
     },
     ServiceChanged {
         service: Id<Service>,
@@ -522,6 +536,7 @@ impl DomainEvent {
             series series: SeriesStarted | SeriesEnded | SessionNotMade;
             change_set set: ChangesProposed | ChangesApplied | ChangesRefused;
             service service: ServiceChanged;
+            form form: FormChanged;
             channel channel: ChannelChanged;
             marketing_plan plan: MarketingPlanChanged;
             short_link code: ShortLinkChanged;
@@ -531,7 +546,7 @@ impl DomainEvent {
             post post: PostChanged;
             person person: PersonJoined | PersonChanged | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ContactsChanged | GuardiansChanged
-                | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
+                | FormSigned                | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved)

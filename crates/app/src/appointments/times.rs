@@ -18,6 +18,7 @@ use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::appointments::OptionRow;
+use openmind_ports::repos::homes::HomeRow;
 use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::schedule::{Resource, SeriesRow, SessionRow, Staging};
 use openmind_ports::repos::standing::StandingRow;
@@ -25,6 +26,7 @@ use openmind_ports::repos::standing::StandingRow;
 use super::option;
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
 use crate::family::on_behalf_of;
+use crate::homes::home;
 use crate::instructors::shown_instructors;
 use crate::plan::{room_for, setting, when};
 use crate::schedule::days;
@@ -51,9 +53,17 @@ pub struct Search<'a> {
     pub client: Option<&'a Id<Person>>,
     /// One that is moved, so its own time is free.
     pub own: Option<&'a SessionRow>,
+    /// Where, if it is at the client's place.
+    pub home: Option<&'a HomeRow>,
 }
 
 impl Search<'_> {
+    /// All that is blocked around it, with the way.
+    pub fn around(&self) -> Around {
+        let travel = self.home.map_or(0, |home| home.travel_minutes);
+        self.option.around.with_travel(travel)
+    }
+
     fn own_id(&self) -> Option<&Id<Session>> {
         self.own.map(|own| &own.id)
     }
@@ -391,7 +401,7 @@ pub fn find(
     }
     let facts = FreeTimeFacts {
         minutes: search.option.minutes,
-        around: search.option.around,
+        around: search.around(),
         way: search.option.way,
         staff,
         rooms: if search.option.rooms.is_empty() {
@@ -471,6 +481,7 @@ impl Query for ListFreeTimes {
             to: "2027-01-10".to_owned(),
             instructor_id: None,
             person_id: None,
+            client_place_id: None,
         }
     }
 
@@ -490,12 +501,19 @@ impl Query for ListFreeTimes {
             Some(person) => Some(on_behalf_of(Some(person), repos, ask)?),
             None => ask.person().ok().cloned(),
         };
+        // Whoever has not said where yet sees the times without the way.
+        let home = match (&client, &self.client_place_id) {
+            (_, None) => None,
+            (Some(client), at) => home(&option, at.as_ref(), client, repos)?,
+            (None, Some(_)) => return Err(ProblemCode::NeedsSignIn.into()),
+        };
         let search = Search {
             option: &option,
             studio: &studio,
             with: self.instructor_id.as_ref(),
             client: client.as_ref(),
             own: None,
+            home: home.as_ref(),
         };
         let shown = shown_instructors(repos)?;
         let times = find(&search, DayRange { from, to }, repos, ask.now)?;

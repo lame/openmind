@@ -200,6 +200,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/appointments/address": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Where a private session is
+         * @description The address of a private session at the client's place, for its instructor and the desk, until a day after its end.
+         */
+        readonly get: operations["get_visit_address"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/appointments/book": {
         readonly parameters: {
             readonly query?: never;
@@ -1820,6 +1840,126 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/forms/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a form
+         * @description Asks nobody for this form any longer. What was signed stays.
+         */
+        readonly post: operations["archive_form"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/forms/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a form
+         * @description Replaces the name of a form and its draft. Clients go on seeing what was published last, until the draft is published too.
+         */
+        readonly post: operations["change_form"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/forms/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a form
+         * @description Adds a waiver or questions for clients, as a draft. Nobody sees it until it is published and asked for.
+         */
+        readonly post: operations["create_form"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/forms/office": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The forms for clients
+         * @description The waivers and questions that clients are asked for before a visit, with what is published and what is still a draft.
+         */
+        readonly get: operations["list_forms"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/forms/publish": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Publish a form
+         * @description Puts the draft of a form before clients from now on. If its meaning changed, everyone fills it in again before their next visit. It takes the text of the draft once more, and is refused if the draft says something else.
+         */
+        readonly post: operations["publish_form"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/forms/services/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say when a form is asked
+         * @description Asks clients for a form before every visit, before visits of some services, or not at all.
+         */
+        readonly post: operations["set_form_services"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/instructors": {
         readonly parameters: {
             readonly query?: never;
@@ -2740,6 +2880,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/forms": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My forms
+         * @description What the person who asks, or someone they look after, still has to fill in before what they have booked, and what they have signed.
+         */
+        readonly get: operations["list_my_forms"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/forms/one": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * A form I signed
+         * @description A form as the person who asks, or someone they look after, filled it in. A guardian sees sensitive answers only if they gave them.
+         */
+        readonly get: operations["get_my_form"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/forms/sign": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Fill in a form
+         * @description Keeps the answers of the person who asks, or of someone they look after, and their name under a waiver. Sensitive answers are only for the instructor and for staff who may see them.
+         */
+        readonly post: operations["sign_form"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/memberships": {
         readonly parameters: {
             readonly query?: never;
@@ -2874,6 +3074,66 @@ export interface paths {
         readonly get: operations["list_my_passes"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/places": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My places
+         * @description The addresses that the person who asks, or someone they look after, keeps for private sessions at their place.
+         */
+        readonly get: operations["list_my_places"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/places/add": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Keep a place of mine
+         * @description Keeps an address of the person who asks, or of someone they look after, for private sessions that are held at the client's place. Only they and the staff of a session there see it.
+         */
+        readonly post: operations["add_my_place"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/places/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a place of mine
+         * @description Deletes an address for good. It is refused while something is booked or asked for there.
+         */
+        readonly post: operations["remove_my_place"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -3400,6 +3660,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/people/forms": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The forms of a client
+         * @description Which forms a client has signed, and which are missing for what they have booked. Without the answers. Instructors see those of the people in their own sessions.
+         */
+        readonly get: operations["list_client_forms"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/forms/on-paper": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Note a form signed on paper
+         * @description Notes that the desk saw this form signed on paper, so the client is not asked for it again.
+         */
+        readonly post: operations["note_paper_form"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/forms/one": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * A form a client signed
+         * @description A form as a client filled it in. Sensitive answers are only for the instructor of what they booked, and for staff who may see them.
+         */
+        readonly get: operations["get_client_form"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/people/guardians/remove": {
         readonly parameters: {
             readonly query?: never;
@@ -3514,6 +3834,86 @@ export interface paths {
         readonly get: operations["list_client_passes"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/places": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The places of a client
+         * @description What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses. Instructors see those of their own clients.
+         */
+        readonly get: operations["list_client_places"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/places/add": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Keep a place of a client
+         * @description Keeps an address of a client for private sessions that are held there, and how long the way takes. Afterwards only the client and the staff of a session there see the address.
+         */
+        readonly post: operations["add_client_place"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/places/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a place of a client
+         * @description Deletes an address of a client for good. It is refused while something is booked or asked for there.
+         */
+        readonly post: operations["remove_client_place"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/places/travel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say how long the way to a client takes
+         * @description Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has. It is refused while a time there is offered. The answer names the days on which a standing time there cannot be, now that the way is longer. Instructors can do it for their own clients.
+         */
+        readonly post: operations["set_travel_time"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -4761,9 +5161,31 @@ export interface components {
             readonly site?: string | null;
         };
         readonly AccountState: ("working" | "paused" | "removed") | "connecting" | "needs_sign_in";
+        /** @description The same for a client, by the desk. */
+        readonly AddClientPlace: {
+            readonly address: string;
+            readonly label: string;
+            readonly person_id: string;
+            readonly studio_id: string;
+            /**
+             * Format: uint16
+             * @description How long the way there takes. It is also added for the way back.
+             * @default 0
+             */
+            readonly travel_minutes: number;
+        };
         readonly AddContact: {
             readonly address: components["schemas"]["ContactAddress"];
             readonly person_id: string;
+        };
+        /** @description Keeps a place of the caller, or of someone they look after. */
+        readonly AddMyPlace: {
+            /** @description With all that is needed to find the door. At most 500 characters. */
+            readonly address: string;
+            /** @description What they call it, such as "Home". Staff see it. */
+            readonly label: string;
+            /** @default null */
+            readonly person_id: string | null;
         };
         /** @description For a program that does not describe itself at an address of its own. */
         readonly AddProgram: {
@@ -4811,6 +5233,20 @@ export interface components {
             /** @description Some of those that were asked for. */
             readonly scopes: readonly components["schemas"]["ApiScope"][];
         };
+        readonly Answer: {
+            readonly text: string;
+            /** @constant */
+            readonly type: "text";
+        } | {
+            /** @constant */
+            readonly type: "yes_no";
+            readonly yes: boolean;
+        } | {
+            /** Format: uint8 */
+            readonly option: number;
+            /** @constant */
+            readonly type: "one_of";
+        };
         /** @description Answers a request. A new answer replaces the last one, until the client has taken it. */
         readonly AnswerRequest: {
             readonly answer: components["schemas"]["RequestAnswer"];
@@ -4821,6 +5257,13 @@ export interface components {
             readonly note: string;
             readonly request_id: string;
             readonly studio_id: string;
+        };
+        /**
+         * @description By the key of the question. It may tell something about someone's health, so it is never
+         *     printed, and stored only sealed.
+         */
+        readonly Answers: {
+            readonly [key: string]: components["schemas"]["Answer"];
         };
         readonly ApiKeyMade: {
             readonly api_grant_id: string;
@@ -4905,6 +5348,10 @@ export interface components {
         readonly ArchiveClientLevel: {
             readonly client_level_id: string;
         };
+        /** @description It is asked no longer. What was signed stays. */
+        readonly ArchiveForm: {
+            readonly form_id: string;
+        };
         readonly ArchiveIdea: {
             readonly idea_id: string;
         };
@@ -4948,6 +5395,15 @@ export interface components {
              * @default null
              */
             readonly when: components["schemas"]["PostWhen"] | null;
+        };
+        /** @description Before a visit of what a form is asked. */
+        readonly AskedFor: {
+            /** @constant */
+            readonly type: "everything";
+        } | {
+            readonly service_ids: readonly string[];
+            /** @constant */
+            readonly type: "services";
         };
         /**
          * @description How someone takes part.
@@ -5018,6 +5474,11 @@ export interface components {
         readonly BookAppointment: {
             readonly appointment_option_id: string;
             /**
+             * @description Where, if the option is held at the client's place. One of the client's own places.
+             * @default null
+             */
+            readonly client_place_id: string | null;
+            /**
              * @description Nothing means anyone who is free.
              * @default null
              */
@@ -5038,6 +5499,11 @@ export interface components {
         /** @description The same for a client, at any time that the instructor and a room are free. */
         readonly BookAppointmentForClient: {
             readonly appointment_option_id: string;
+            /**
+             * @description Where, if the option is held at the client's place. One of the client's own places.
+             * @default null
+             */
+            readonly client_place_id: string | null;
             readonly instructor_id: string;
             /**
              * @description Without it, the best one. Without any pass, they pay at the session.
@@ -5246,6 +5712,19 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
             readonly versions: readonly components["schemas"]["VersionDraft"][];
+        };
+        /** @description Replaces the name and the draft. What is published stays as it is until the draft is. */
+        readonly ChangeForm: {
+            readonly content: components["schemas"]["FormBody"];
+            readonly form_id: string;
+            readonly name: string;
+            /**
+             * Format: uint16
+             * @default null
+             */
+            readonly valid_days: number | null;
+            /** Format: uint32 */
+            readonly version: number;
         };
         readonly ChangeIdea: {
             readonly idea_id: string;
@@ -5529,6 +6008,11 @@ export interface components {
          * @enum {string}
          */
         readonly Client: "web" | "ios" | "android";
+        readonly ClientForms: {
+            readonly missing: readonly components["schemas"]["MissingForm"][];
+            /** @description The newest first. */
+            readonly signed: readonly components["schemas"]["SignedForm"][];
+        };
         readonly ClientLevelCreated: {
             readonly client_level_id: string;
         };
@@ -5542,6 +6026,16 @@ export interface components {
         readonly ClientLevels: {
             /** @description The lowest first. */
             readonly items: readonly components["schemas"]["ClientLevelInfo"][];
+        };
+        /** @description Without the address, which only the staff of a session there see. */
+        readonly ClientPlaceInfo: {
+            readonly client_place_id: string;
+            readonly label: string;
+            /** Format: uint16 */
+            readonly travel_minutes: number;
+        };
+        readonly ClientPlaces: {
+            readonly items: readonly components["schemas"]["ClientPlaceInfo"][];
         };
         /** @description Send the parts in any order, each to the address for parts. Then say that the clip is whole. */
         readonly ClipStarted: {
@@ -5691,6 +6185,19 @@ export interface components {
             readonly slot: string;
             /** @description Two to four. */
             readonly versions: readonly components["schemas"]["VersionDraft"][];
+        };
+        /** @description Makes a form, not yet published and asked of nobody. */
+        readonly CreateForm: {
+            readonly content: components["schemas"]["FormBody"];
+            readonly kind: components["schemas"]["FormKind"];
+            /** @description What staff call it. */
+            readonly name: string;
+            /**
+             * Format: uint16
+             * @description After so many days it has to be filled in again. Without it, never.
+             * @default null
+             */
+            readonly valid_days: number | null;
         };
         readonly CreateIdea: {
             /** @default  */
@@ -6000,6 +6507,20 @@ export interface components {
             readonly code: components["schemas"]["FieldCode"];
             readonly field: string;
         };
+        /** @description A form as it was signed. */
+        readonly FilledForm: {
+            /** @description `None` if nothing was asked, if it was on paper, or if they are kept no longer. */
+            readonly answers?: components["schemas"]["Answers"] | null;
+            /** @description Someone who looks after them signed. */
+            readonly by_guardian: boolean;
+            readonly content: components["schemas"]["FormBody"];
+            /** @description Questions that were answered, but whoever asks may not see how. */
+            readonly hidden: readonly string[];
+            readonly kind: components["schemas"]["FormKind"];
+            readonly on_paper: boolean;
+            readonly signed_at: string;
+            readonly signed_name?: string | null;
+        };
         readonly FinishEmailSignIn: {
             readonly challenge_id: string;
             readonly client: components["schemas"]["Client"];
@@ -6036,6 +6557,63 @@ export interface components {
         readonly ForgiveBooking: {
             readonly booking_id: string;
             readonly studio_id: string;
+        };
+        /** @description A form in all its languages, as it was put before people. */
+        readonly FormBody: {
+            /** @description By language. It must have the company's own. */
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["FormCopy"];
+            };
+            /** @default [] */
+            readonly questions: readonly components["schemas"]["Question"][];
+        };
+        readonly FormCopy: {
+            /**
+             * @description What is agreed to, or why it is asked.
+             * @default
+             */
+            readonly text: string;
+            readonly title: string;
+        };
+        readonly FormCreated: {
+            readonly form_id: string;
+        };
+        readonly FormEdition: {
+            readonly content: components["schemas"]["FormBody"];
+            /** Format: uint32 */
+            readonly edition: number;
+            /** Format: uint16 */
+            readonly valid_days?: number | null;
+        };
+        readonly FormInfo: {
+            readonly asked_for: components["schemas"]["AskedFor"];
+            /** @description Newer than what is published. */
+            readonly draft?: components["schemas"]["FormEdition"] | null;
+            readonly form_id: string;
+            readonly kind: components["schemas"]["FormKind"];
+            readonly name: string;
+            readonly published?: components["schemas"]["FormEdition"] | null;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        readonly FormKind: "waiver" | "intake";
+        readonly Forms: {
+            readonly items: readonly components["schemas"]["FormInfo"][];
+        };
+        readonly FormSigned: {
+            readonly form_answer_id: string;
+        };
+        readonly FormToSign: {
+            /** @description The start of the first visit it is asked for. */
+            readonly before: string;
+            readonly content: components["schemas"]["FormBody"];
+            /** Format: uint32 */
+            readonly edition: number;
+            readonly form_id: string;
+            readonly kind: components["schemas"]["FormKind"];
         };
         /** @description What can be bought today, as a website shows it. */
         readonly ForSale: {
@@ -6162,11 +6740,8 @@ export interface components {
             /** @description The other of the two. */
             readonly person_id: string;
         };
-        /**
-         * @description Where it is held.
-         * @enum {string}
-         */
-        readonly HeldAt: "studio" | "online";
+        /** @description Where it is held. */
+        readonly HeldAt: ("studio" | "online") | "client";
         /** @description A level that staff gave by hand. */
         readonly HeldClientLevel: {
             readonly client_level_id: string;
@@ -6450,6 +7025,17 @@ export interface components {
         };
         /** @description When someone does not come. */
         readonly MissedRule: "keep_use" | "give_back" | "do_not_mark";
+        readonly MissingForm: {
+            readonly before: string;
+            /** Format: uint32 */
+            readonly edition: number;
+            readonly form_id: string;
+            readonly kind: components["schemas"]["FormKind"];
+            /** @description By language. */
+            readonly title: {
+                readonly [key: string]: string;
+            };
+        };
         /**
          * @description Whether real money moves. Stripe has a separate world to try things in.
          * @enum {string}
@@ -6501,6 +7087,19 @@ export interface components {
             readonly version: number;
             readonly when: components["schemas"]["PostWhen"];
         };
+        readonly MyForms: {
+            /** @description The newest first. */
+            readonly signed: readonly components["schemas"]["SignedForm"][];
+            readonly to_sign: readonly components["schemas"]["FormToSign"][];
+        };
+        readonly MyPlace: {
+            readonly address: string;
+            readonly client_place_id: string;
+            readonly label: string;
+        };
+        readonly MyPlaces: {
+            readonly items: readonly components["schemas"]["MyPlace"][];
+        };
         readonly NamedRole: {
             readonly permissions: readonly components["schemas"]["Permission"][];
             readonly role: components["schemas"]["Role"];
@@ -6534,6 +7133,17 @@ export interface components {
         readonly NoteGoalReached: {
             readonly goal: components["schemas"]["ExperimentGoal"];
             readonly visitor: string;
+        };
+        /** @description The desk saw the form signed on paper. */
+        readonly NotePaperForm: {
+            /**
+             * Format: uint32
+             * @description The one on the paper.
+             */
+            readonly edition: number;
+            readonly form_id: string;
+            readonly person_id: string;
+            readonly studio_id: string;
         };
         /** @description A visitor had the tested part on their screen. */
         readonly NoteVersionSeen: {
@@ -6596,6 +7206,8 @@ export interface components {
             readonly cancelled_reason?: string | null;
             /** @description Someone changed it apart from its series. */
             readonly changed: boolean;
+            /** @description Set when it is at the client's place. */
+            readonly client_place_id?: string | null;
             readonly plan: components["schemas"]["Plan"];
             readonly series_id?: string | null;
             readonly service_id: string;
@@ -6947,7 +7559,7 @@ export interface components {
          */
         readonly PeopleShown: "nobody" | "agreed" | "not_asked_yet";
         /** @description What a role can hold. Each one comes with the first command that needs it. */
-        readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.refund" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "upkeep.act" | "bookings.edit" | "passes.adjust" | "sales.create";
+        readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.refund" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "upkeep.act" | "people.sensitive" | "bookings.edit" | "passes.adjust" | "sales.create";
         readonly PersonCreated: {
             readonly person_id: string;
         };
@@ -6996,6 +7608,9 @@ export interface components {
              * @description To send with the next change.
              */
             readonly version: number;
+        };
+        readonly PlaceAdded: {
+            readonly client_place_id: string;
         };
         /** @description Every studio with its rooms, for staff. */
         readonly Places: {
@@ -7381,6 +7996,53 @@ export interface components {
             readonly when: components["schemas"]["When"];
         };
         /**
+         * @description Puts the draft before people. It says once more what the draft says, so whoever agrees to it sees
+         *     the text that people will sign.
+         */
+        readonly PublishForm: {
+            /** @description If the draft says something else, nothing is published. */
+            readonly content: components["schemas"]["FormBody"];
+            readonly form_id: string;
+            readonly sign_again: components["schemas"]["SignAgain"];
+            /**
+             * Format: uint16
+             * @default null
+             */
+            readonly valid_days: number | null;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly Question: {
+            /** @description By language, the same ones as the form. */
+            readonly ask: {
+                readonly [key: string]: string;
+            };
+            /** @description What the answer is kept under: small letters, digits and `_`. */
+            readonly key: string;
+            readonly kind: components["schemas"]["QuestionKind"];
+            /** @default false */
+            readonly required: boolean;
+            /**
+             * @description Only for those who may see what is sensitive, and the instructor. Not for the front desk.
+             * @default false
+             */
+            readonly sensitive: boolean;
+        };
+        readonly QuestionKind: {
+            /** @constant */
+            readonly type: "text";
+        } | {
+            /** @constant */
+            readonly type: "yes_no";
+        } | {
+            /** @description Each by language. */
+            readonly options: readonly {
+                readonly [key: string]: string;
+            }[];
+            /** @constant */
+            readonly type: "one_of";
+        };
+        /**
          * @description For the day the phone is lost. They are shown once, and each works once. Empty if the person has
          *     some already, from another second factor.
          */
@@ -7426,6 +8088,11 @@ export interface components {
             readonly change_set_id: string;
         };
         readonly RemoveAuthenticator: Record<string, never>;
+        /** @description Deletes the address for good, such as one that was written down wrong. */
+        readonly RemoveClientPlace: {
+            readonly client_place_id: string;
+            readonly studio_id: string;
+        };
         readonly RemoveContact: {
             readonly contact_point_id: string;
             readonly person_id: string;
@@ -7436,6 +8103,10 @@ export interface components {
         };
         readonly RemoveMedia: {
             readonly media_id: string;
+        };
+        /** @description Forgets the address for good. */
+        readonly RemoveMyPlace: {
+            readonly client_place_id: string;
         };
         readonly RemovePasskey: {
             readonly credential_id: string;
@@ -7481,6 +8152,11 @@ export interface components {
         readonly RequestAppointment: {
             readonly appointment_option_id: string;
             /**
+             * @description Where, if the option is held at the client's place. One of the client's own places.
+             * @default null
+             */
+            readonly client_place_id: string | null;
+            /**
              * @description Nothing means anyone.
              * @default null
              */
@@ -7505,6 +8181,8 @@ export interface components {
         readonly RequestInfo: {
             readonly appointment_option_id: string;
             readonly asked_at: string;
+            /** @description Set when it is at the client's place. */
+            readonly client_place_id?: string | null;
             /** @description Until when the one whose turn it is can answer. */
             readonly expires_at: string;
             /** @description Whom the client asked for. Nothing means anyone. */
@@ -7601,6 +8279,8 @@ export interface components {
             readonly family_name: string;
             /** @description They have been to nothing here before. */
             readonly first_visit: boolean;
+            /** @description They have yet to fill in a form, such as the waiver. Said of nobody once the session is over. */
+            readonly form_missing: boolean;
             readonly given_name: string;
             readonly payment: components["schemas"]["Payment"];
             readonly person_id: string;
@@ -7812,6 +8492,13 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        /** @description Says before which visits a form is asked. */
+        readonly SetFormServices: {
+            readonly asked_for: components["schemas"]["AskedFor"];
+            readonly form_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         /** @description Lets one person look after another, such as a parent and a child, or changes what they may do. */
         readonly SetGuardian: {
             readonly can_book: boolean;
@@ -7891,6 +8578,13 @@ export interface components {
             readonly rules: components["schemas"]["TimeRules"];
             readonly studio_id: string;
         };
+        /** @description How long the way to a client takes, from now on. What is booked keeps the time it has. */
+        readonly SetTravelTime: {
+            readonly client_place_id: string;
+            readonly studio_id: string;
+            /** Format: uint16 */
+            readonly travel_minutes: number;
+        };
         /** @description Everything a new instance needs to know. All of it can be changed later. */
         readonly SetUp: {
             /** @description The code the installer showed. */
@@ -7924,12 +8618,47 @@ export interface components {
         readonly ShortLinks: {
             readonly items: readonly components["schemas"]["ShortLinkInfo"][];
         };
+        /** @description Whether those who filled in an earlier edition do it again. */
+        readonly SignAgain: "everyone" | "nobody";
+        readonly SignedForm: {
+            /** @description If not, it is over, or there is a newer edition that everyone signs again. */
+            readonly counts: boolean;
+            readonly expires_at?: string | null;
+            readonly form_answer_id: string;
+            readonly form_id: string;
+            readonly kind: components["schemas"]["FormKind"];
+            /** @description On paper, which staff saw. */
+            readonly on_paper: boolean;
+            readonly signed_at: string;
+            /** @description By language. */
+            readonly title: {
+                readonly [key: string]: string;
+            };
+        };
         readonly SignedIn: {
             /** @description Someone new, whose name is not known yet. */
             readonly needs_name: boolean;
             readonly person_id: string;
             /** @description For phones, to send as `Authorization: Bearer`. A browser gets a cookie in its place. */
             readonly token?: string | null;
+        };
+        /** @description Fills in a form for the caller, or for someone they look after. */
+        readonly SignForm: {
+            /** @default {} */
+            readonly answers: components["schemas"]["Answers"];
+            /**
+             * Format: uint32
+             * @description The one they read.
+             */
+            readonly edition: number;
+            readonly form_id: string;
+            /** @default null */
+            readonly person_id: string | null;
+            /**
+             * @description The full name of whoever signs. A waiver needs it.
+             * @default
+             */
+            readonly signed_name: string;
         };
         /** @description What a right first step leads to. */
         readonly SignInAnswer: (components["schemas"]["SignedIn"] & {
@@ -7962,6 +8691,8 @@ export interface components {
         };
         readonly StandingTimeInfo: {
             readonly appointment_option_id: string;
+            /** @description Set when it is at the client's place. */
+            readonly client_place_id?: string | null;
             /** Format: uint8 */
             readonly every_weeks: number;
             readonly family_name: string;
@@ -8051,6 +8782,11 @@ export interface components {
          */
         readonly StartStandingTime: {
             readonly appointment_option_id: string;
+            /**
+             * @description Where, if the option is held at the client's place. One of the client's own places.
+             * @default null
+             */
+            readonly client_place_id: string | null;
             /**
              * Format: uint8
              * @description 1 is every week.
@@ -8215,6 +8951,10 @@ export interface components {
         } | {
             readonly needed: components["schemas"]["TextLimit"];
         };
+        readonly TravelTimeSet: {
+            /** @description Days of the next four months on which a standing time there cannot be. */
+            readonly not_free: readonly string[];
+        };
         /** @description A restore in an empty database of its own. The company's own data stays as it is. */
         readonly TrialState: "different" | "asked" | "equal";
         /** @description Restores a backup in an empty database of its own, to see that it works. */
@@ -8341,6 +9081,8 @@ export interface components {
             readonly attendance: components["schemas"]["Attendance"];
             readonly booking_id: string;
             readonly cancel_until: string;
+            /** @description Set when it is at the client's place. */
+            readonly client_place_id?: string | null;
             /** @description Who it is with, if the company shows them. */
             readonly instructor_id?: string | null;
             readonly kept_until?: string | null;
@@ -8359,6 +9101,10 @@ export interface components {
             /** @description The studio's clock, which `when` is of. */
             readonly time_zone: string;
             readonly when: components["schemas"]["When"];
+        };
+        readonly VisitAddress: {
+            readonly address: string;
+            readonly label: string;
         };
         readonly WaitlistRule: "off" | "book_them" | "ask_them";
         /** @description Lets go of a period that nobody paid. */
@@ -8783,6 +9529,38 @@ export interface operations {
             };
         };
     };
+    readonly get_visit_address: {
+        readonly parameters: {
+            readonly query: {
+                readonly session_id: string;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["VisitAddress"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly book_appointment: {
         readonly parameters: {
             readonly query?: never;
@@ -8798,6 +9576,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "client_place_id": null,
                  *       "instructor_id": null,
                  *       "pass_id": null,
                  *       "person_id": null,
@@ -8844,6 +9623,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "client_place_id": null,
                  *       "instructor_id": "per_00000000010000000000000000",
                  *       "pass_id": null,
                  *       "pays_at_desk": false,
@@ -9417,6 +10197,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "client_place_id": null,
                  *       "instructor_id": null,
                  *       "message": "",
                  *       "person_id": null,
@@ -9631,6 +10412,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "appointment_option_id": "opt_00000000010000000000000000",
+                 *       "client_place_id": null,
                  *       "every_weeks": 1,
                  *       "from": "2027-01-05",
                  *       "instructor_id": "per_00000000010000000000000000",
@@ -9668,6 +10450,7 @@ export interface operations {
         readonly parameters: {
             readonly query: {
                 readonly appointment_option_id: string;
+                readonly client_place_id?: string | null;
                 readonly from: string;
                 readonly instructor_id?: string | null;
                 readonly person_id?: string | null;
@@ -12079,6 +12862,315 @@ export interface operations {
             };
         };
     };
+    readonly archive_form: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "form_id": "frm_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveForm"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_form: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "content": {
+                 *         "copy": {
+                 *           "en": {
+                 *             "text": "It helps your instructor to know.",
+                 *             "title": "Before your first visit"
+                 *           }
+                 *         },
+                 *         "questions": [
+                 *           {
+                 *             "ask": {
+                 *               "en": "Is there anything we should be careful with?"
+                 *             },
+                 *             "key": "injuries",
+                 *             "kind": {
+                 *               "type": "text"
+                 *             },
+                 *             "required": false,
+                 *             "sensitive": true
+                 *           }
+                 *         ]
+                 *       },
+                 *       "form_id": "frm_00000000010000000000000000",
+                 *       "name": "Health questions",
+                 *       "valid_days": 365,
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeForm"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_form: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "content": {
+                 *         "copy": {
+                 *           "en": {
+                 *             "text": "It helps your instructor to know.",
+                 *             "title": "Before your first visit"
+                 *           }
+                 *         },
+                 *         "questions": [
+                 *           {
+                 *             "ask": {
+                 *               "en": "Is there anything we should be careful with?"
+                 *             },
+                 *             "key": "injuries",
+                 *             "kind": {
+                 *               "type": "text"
+                 *             },
+                 *             "required": false,
+                 *             "sensitive": true
+                 *           }
+                 *         ]
+                 *       },
+                 *       "kind": "intake",
+                 *       "name": "Health questions",
+                 *       "valid_days": 365
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateForm"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FormCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_forms: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Forms"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly publish_form: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "content": {
+                 *         "copy": {
+                 *           "en": {
+                 *             "text": "It helps your instructor to know.",
+                 *             "title": "Before your first visit"
+                 *           }
+                 *         },
+                 *         "questions": [
+                 *           {
+                 *             "ask": {
+                 *               "en": "Is there anything we should be careful with?"
+                 *             },
+                 *             "key": "injuries",
+                 *             "kind": {
+                 *               "type": "text"
+                 *             },
+                 *             "required": false,
+                 *             "sensitive": true
+                 *           }
+                 *         ]
+                 *       },
+                 *       "form_id": "frm_00000000010000000000000000",
+                 *       "sign_again": "everyone",
+                 *       "valid_days": 365,
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PublishForm"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_form_services: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "asked_for": {
+                 *         "type": "everything"
+                 *       },
+                 *       "form_id": "frm_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetFormServices"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_instructors: {
         readonly parameters: {
             readonly query?: never;
@@ -13996,6 +15088,113 @@ export interface operations {
             };
         };
     };
+    readonly list_my_forms: {
+        readonly parameters: {
+            readonly query?: {
+                readonly person_id?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MyForms"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_my_form: {
+        readonly parameters: {
+            readonly query: {
+                readonly form_answer_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FilledForm"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly sign_form: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "answers": {},
+                 *       "edition": 1,
+                 *       "form_id": "frm_00000000010000000000000000",
+                 *       "person_id": null,
+                 *       "signed_name": "Alex Example"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SignForm"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FormSigned"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_my_memberships: {
         readonly parameters: {
             readonly query?: {
@@ -14242,6 +15441,121 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Passes"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_my_places: {
+        readonly parameters: {
+            readonly query?: {
+                readonly person_id?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MyPlaces"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly add_my_place: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "address": "1 Example Street, second bell",
+                 *       "label": "Home",
+                 *       "person_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AddMyPlace"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PlaceAdded"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_my_place: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_place_id": "plc_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveMyPlace"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */
@@ -15312,6 +16626,114 @@ export interface operations {
             };
         };
     };
+    readonly list_client_forms: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ClientForms"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_paper_form: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "edition": 1,
+                 *       "form_id": "frm_00000000010000000000000000",
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NotePaperForm"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FormSigned"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_client_form: {
+        readonly parameters: {
+            readonly query: {
+                readonly form_answer_id: string;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FilledForm"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly remove_guardian: {
         readonly parameters: {
             readonly query?: never;
@@ -15509,6 +16931,168 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Passes"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_client_places: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ClientPlaces"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly add_client_place: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "address": "1 Example Street, second bell",
+                 *       "label": "Home",
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "travel_minutes": 20
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AddClientPlace"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PlaceAdded"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_client_place: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_place_id": "plc_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveClientPlace"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_travel_time: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_place_id": "plc_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "travel_minutes": 20
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetTravelTime"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TravelTimeSet"];
                 };
             };
             /** @description A problem */

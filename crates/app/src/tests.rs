@@ -29,6 +29,8 @@ mod change_sets;
 mod clips;
 mod desk;
 mod experiments;
+mod forms;
+mod homes;
 mod levels;
 mod links;
 mod live;
@@ -403,6 +405,10 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("end_tax_rate", ProblemCode::NotFound),
     ("change_service", ProblemCode::NotFound),
     ("archive_service", ProblemCode::NotFound),
+    ("change_form", ProblemCode::NotFound),
+    ("publish_form", ProblemCode::NotFound),
+    ("set_form_services", ProblemCode::NotFound),
+    ("archive_form", ProblemCode::NotFound),
     // Its month is not over yet in 1970.
     ("close_month", ProblemCode::WrongFields),
     // Nobody asked Stripe about the keys.
@@ -510,6 +516,17 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("list_standing_times", ProblemCode::NotFound),
     ("start_standing_time", ProblemCode::NotFound),
     ("end_standing_time", ProblemCode::NotFound),
+    ("remove_my_place", ProblemCode::NotFound),
+    ("list_client_places", ProblemCode::NotFound),
+    ("add_client_place", ProblemCode::NotFound),
+    ("remove_client_place", ProblemCode::NotFound),
+    ("set_travel_time", ProblemCode::NotFound),
+    ("get_visit_address", ProblemCode::NotFound),
+    ("get_my_form", ProblemCode::NotFound),
+    ("sign_form", ProblemCode::NotFound),
+    ("list_client_forms", ProblemCode::NotFound),
+    ("get_client_form", ProblemCode::NotFound),
+    ("note_paper_form", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),

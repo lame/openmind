@@ -21,9 +21,12 @@ use crate::columns::{at, first, maybe_parsed, number, parsed, saved};
 macro_rules! standing_times {
     ($rest:literal) => {
         concat!(
-            "SELECT t.*, o.minutes, o.before_minutes, o.after_minutes
+            "SELECT t.*, o.minutes,
+               o.before_minutes + coalesce(h.travel_minutes, 0) AS before_minutes,
+               o.after_minutes + coalesce(h.travel_minutes, 0) AS after_minutes
              FROM standing_appointments AS t JOIN appointment_options AS o
-               USING (appointment_option_id) ",
+               USING (appointment_option_id)
+             LEFT JOIN client_places AS h ON h.client_place_id = t.client_place_id ",
             $rest
         )
     };
@@ -32,9 +35,13 @@ macro_rules! standing_times {
 macro_rules! with_names {
     ($rest:literal) => {
         concat!(
-            "SELECT t.*, o.minutes, o.before_minutes, o.after_minutes, p.given_name, p.family_name
+            "SELECT t.*, o.minutes,
+               o.before_minutes + coalesce(h.travel_minutes, 0) AS before_minutes,
+               o.after_minutes + coalesce(h.travel_minutes, 0) AS after_minutes, p.given_name, p.family_name
              FROM standing_appointments AS t JOIN appointment_options AS o
-               USING (appointment_option_id) JOIN people AS p USING (person_id) ",
+               USING (appointment_option_id)
+             LEFT JOIN client_places AS h ON h.client_place_id = t.client_place_id
+             JOIN people AS p ON p.person_id = t.person_id ",
             $rest
         )
     };
@@ -51,6 +58,7 @@ fn standing(row: &dyn Row) -> Result<StandingRow, DbFault> {
         instructor: parsed(row, "instructor_id")?,
         studio: parsed(row, "studio_id")?,
         room: maybe_parsed(row, "room_id")?,
+        home: maybe_parsed(row, "client_place_id")?,
         weekday,
         rule: Rule {
             days: Days::of(&[weekday]).map_err(|_| DbFault::Corrupt { column: "weekday" })?,
@@ -125,8 +133,8 @@ impl<S: Sql> StandingRepo for SqlRepos<'_, S> {
         self.0.run(
             "INSERT INTO standing_appointments (standing_id, appointment_option_id, person_id,
                instructor_id, studio_id, room_id, weekday, every_weeks, local_time, from_on,
-               until_on, made_until_on, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               until_on, made_until_on, version, client_place_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             &[
                 new.id.as_str().into(),
                 new.option.as_str().into(),
@@ -141,6 +149,7 @@ impl<S: Sql> StandingRepo for SqlRepos<'_, S> {
                 new.rule.until_on.map_or(SqlValue::Null, text),
                 text(new.made_until),
                 i64::from(new.version).into(),
+                new.home.as_ref().map(Id::as_str).into(),
             ],
         )?;
         Ok(())

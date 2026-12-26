@@ -18,8 +18,8 @@ const OWN_PATH: &str = "/api/v1/change-sets";
 /// The letters of an id after its kind.
 const ID_BODY: usize = 26;
 
-/// People, how to reach them, and their levels.
-const ABOUT_PEOPLE: [&str; 3] = ["per_", "cnt_", "ple_"];
+/// People, how to reach them, their levels, and what is named by whose it is.
+const ABOUT_PEOPLE: [&str; 7] = ["per_", "cnt_", "ple_", "req_", "std_", "plc_", "fan_"];
 
 /// What the changes did, up to the first that was refused.
 #[derive(Debug, Default)]
@@ -37,7 +37,7 @@ pub struct Tried {
 }
 
 impl Tried {
-    fn name(&mut self, key: String, id: &str, name: String) {
+    pub fn name(&mut self, key: String, id: &str, name: String) {
         if ABOUT_PEOPLE.iter().any(|kind| id.starts_with(kind)) {
             self.about_people.insert(key.clone());
         }

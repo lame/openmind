@@ -9,7 +9,8 @@ use openmind_core::booking::policy::{
 };
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{
-    AppointmentOption, Booking, Id, Merchant, Pass, Person, Service, Session, StandingTime, Studio,
+    AppointmentOption, Booking, ClientPlace, Id, Merchant, Pass, Person, Service, Session,
+    StandingTime, Studio,
 };
 use openmind_core::pass::{PassProblem, PassState};
 use schemars::JsonSchema;
@@ -177,6 +178,8 @@ pub struct Visit {
     pub session_cancelled: bool,
     #[schemars(with = "String")]
     pub cancel_until: Timestamp,
+    /// Set when it is at the client's place.
+    pub client_place_id: Option<Id<ClientPlace>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -277,6 +280,8 @@ pub struct RosterLine {
     pub payment: Payment,
     /// They have been to nothing here before.
     pub first_visit: bool,
+    /// They have yet to fill in a form, such as the waiver. Said of nobody once the session is over.
+    pub form_missing: bool,
 }
 
 /// Someone came.

@@ -3,7 +3,9 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::appointment::Around;
-use openmind_core::id::{AppointmentOption, Booking, Id, Person, Room, StandingTime, Studio};
+use openmind_core::id::{
+    AppointmentOption, Booking, ClientPlace, Id, Person, Room, StandingTime, Studio,
+};
 use openmind_core::schedule::{Day, Rule};
 use serde::{Deserialize, Serialize};
 
@@ -22,10 +24,12 @@ pub struct StandingRow {
     pub studio: Id<Studio>,
     /// The room it is usually in.
     pub room: Option<Id<Room>>,
+    /// Where, if it is at the client's place.
+    pub home: Option<Id<ClientPlace>>,
     pub weekday: Day,
     /// On that one day of the week.
     pub rule: Rule,
-    /// Of the option, as it is now.
+    /// Of the option, as it is now. `around` has the way in it.
     pub minutes: u32,
     pub around: Around,
     /// Its sessions are made up to this day.

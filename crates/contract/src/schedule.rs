@@ -2,7 +2,9 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::id::{AppointmentOption, Id, Person, Room, Series, Service, Session, Studio};
+use openmind_core::id::{
+    AppointmentOption, ClientPlace, Id, Person, Room, Series, Service, Session, Studio,
+};
 use openmind_core::schedule::{Day, SessionState};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -91,6 +93,8 @@ pub struct OfficeSession {
     pub changed: bool,
     /// To send with the next change.
     pub version: u32,
+    /// Set when it is at the client's place.
+    pub client_place_id: Option<Id<ClientPlace>>,
 }
 
 /// How something is held. A session has it, and so does a series.

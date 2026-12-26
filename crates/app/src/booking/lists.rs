@@ -41,8 +41,19 @@ fn payment(row: &BookingRow, paid: PaidWith) -> Payment {
     }
 }
 
-fn line(row: RosterRow) -> RosterLine {
+fn line(row: RosterRow, unsigned: &BTreeSet<Id<Person>>) -> RosterLine {
+    let has_place = match row.booking.state {
+        BookingState::Held
+        | BookingState::Booked
+        | BookingState::Attended
+        | BookingState::Offered => true,
+        BookingState::Waitlisted
+        | BookingState::Cancelled
+        | BookingState::LateCancelled
+        | BookingState::NoShow => false,
+    };
     RosterLine {
+        form_missing: has_place && unsigned.contains(&row.booking.person),
         payment: payment(&row.booking, row.payment),
         booking_id: row.booking.id,
         person_id: row.booking.person,
@@ -83,8 +94,10 @@ impl Query for GetRoster {
         rows.retain(|row| !is_over(&row.booking, ask.now));
         // The order of the names stays, but for those who wait.
         rows.sort_by_key(|row| row.booking.waitlist_order);
+        let unsigned = repos.forms().unsigned(&place.session.id, ask.now)?;
+        let items = rows.into_iter().map(|row| line(row, &unsigned));
         Ok(Roster {
-            items: rows.into_iter().map(line).collect(),
+            items: items.collect(),
             check_in_open: can_check_in(&place.facts(), ask.now),
         })
     }
@@ -111,6 +124,7 @@ fn visit(row: VisitRow, known: &Known) -> Option<Visit> {
     let instructor = row.session.staging.instructor;
     let (studio, rules) = known.studios.get(&row.session.studio)?;
     let private = row.session.private.as_ref();
+    let home = private.and_then(|private| private.home.clone());
     let standing = private.and_then(|private| private.standing.clone());
     Some(Visit {
         payment: payment(&row.booking, row.payment),
@@ -118,6 +132,7 @@ fn visit(row: VisitRow, known: &Known) -> Option<Visit> {
         session_id: row.session.id,
         service_id: row.session.service,
         studio_id: row.session.studio,
+        client_place_id: home,
         standing_id: standing.map(|standing| standing.id),
         appointment_option_id: row.session.private.map(|private| private.option),
         instructor_id: instructor.filter(|person| known.shown.contains(person)),

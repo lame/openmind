@@ -1,6 +1,8 @@
 //! The same private session every week. Its sessions are made four weeks ahead, each is booked for
 //! the client, and each can be moved or cancelled without touching the others.
 
+use std::collections::BTreeSet;
+
 use jiff::ToSpan;
 use jiff::civil::{Date, Time};
 use openmind_contract::me::Done;
@@ -17,6 +19,7 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::BookingSource;
 use openmind_ports::repos::directory::Presence;
+use openmind_ports::repos::homes::HomeRow;
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::schedule::{InStanding, Private, SessionRow};
@@ -30,6 +33,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop}
 use crate::booking::{Guest, Place, sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
 use crate::form::Form;
+use crate::homes::home;
 use crate::instructors::shown_instructors;
 use crate::places::kept;
 use crate::plan::{Setting, clock, setting, slot_on};
@@ -82,6 +86,7 @@ fn on_day(
     ask: &Ask<'_>,
 ) -> Result<SessionRow, Stop> {
     let slot = slot_on(&studio.time_zone, day, row.rule.time, option.minutes)?;
+    let home = home(option, row.home.as_ref(), &row.person, repos)?;
     let planned = |option: &OptionRow| {
         let search = Search {
             option,
@@ -89,6 +94,7 @@ fn on_day(
             with: Some(&row.instructor),
             client: Some(&row.person),
             own: None,
+            home: home.as_ref(),
         };
         let taken = Taken {
             slot,
@@ -235,6 +241,7 @@ impl Command for StartStandingTime {
             time: "10:00".to_owned(),
             every_weeks: 1,
             until: None,
+            client_place_id: None,
         }
     }
 
@@ -251,6 +258,9 @@ impl Command for StartStandingTime {
         let rule = rule(self, &setting)?;
         let until = horizon(setting.today);
         let first = rule.from_on;
+        let at = self.client_place_id.as_ref();
+        let home = home(&option, at, &self.person_id, repos)?;
+        let travel = home.map_or(0, |home| home.travel_minutes);
         let row = StandingRow {
             id: ask.new_id()?,
             option: option.id.clone(),
@@ -258,10 +268,11 @@ impl Command for StartStandingTime {
             instructor: self.instructor_id.clone(),
             studio: self.studio_id.clone(),
             room: None,
+            home: self.client_place_id.clone(),
             weekday: first.weekday().into(),
             rule,
             minutes: option.minutes,
-            around: option.around,
+            around: option.around.with_travel(travel),
             made_until: until,
             version: 1,
         };
@@ -318,6 +329,34 @@ fn could_be(
         Err(Stop::Db(fault)) => Err(fault.into()),
         Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => Ok(false),
     }
+}
+
+/// Days on which a standing time at this place cannot be, looked at again after its way changed.
+pub fn not_free_at(home: &HomeRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<Date>, Stop> {
+    let today = repos.company().time_zone()?.day(ask.now);
+    let told = today.saturating_add(DAYS_TOLD.days());
+    let studios = repos.places().studios()?;
+    let mut not_free = BTreeSet::new();
+    for (row, _) in repos.standing().standing_of(&home.person, today)? {
+        let option = repos.appointments().option(&row.option)?;
+        let studio = studios.iter().find(|studio| studio.id == row.studio);
+        let is_there = row.home.as_ref() == Some(&home.id);
+        let Some(here) = option.as_ref().zip(studio).filter(|_| is_there) else {
+            continue;
+        };
+        // For a moment as if all were made, so that it is not in its own way.
+        repos.standing().set_standing_made(&row.id, told)?;
+        let after = row.made_until.saturating_add(1.day());
+        for day in row.rule.days_between(after, told) {
+            if !could_be(&row, day, here, repos, ask)? {
+                not_free.insert(day);
+            }
+        }
+        repos
+            .standing()
+            .set_standing_made(&row.id, row.made_until)?;
+    }
+    Ok(not_free.into_iter().collect())
 }
 
 /// One of this studio that still goes on, and that the caller may change.
@@ -401,6 +440,7 @@ fn info((row, name): (StandingRow, PersonName), studio: &StudioRow) -> StandingT
         person_id: row.person,
         given_name: name.given,
         family_name: name.family,
+        client_place_id: row.home,
         weekday: row.weekday,
         time: clock(row.rule.time),
         time_zone: studio.time_zone.name().to_owned(),
@@ -501,6 +541,7 @@ pub fn keep_to_rooms(option: &OptionRow, repos: &dyn Repos) -> Result<(), DbFaul
             with: None,
             client: None,
             own: None,
+            home: None,
         };
         let rooms = rooms_here(&search, repos)?;
         let room = room_for_standing(&row, (&rooms, &studio.time_zone), repos)?;
