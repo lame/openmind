@@ -355,6 +355,14 @@ const settingsParts = [
   }),
   createRoute({
     getParentRoute: () => settings,
+    path: '/products',
+    component: lazyRouteComponent(
+      () => import('../features/settings/product-settings.tsx'),
+      'ProductSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
     path: '/payments',
     component: lazyRouteComponent(
       () => import('../features/settings/payment-settings.tsx'),

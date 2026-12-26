@@ -13,6 +13,10 @@ const digitsOf = (currency: string): number =>
   new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
     .maximumFractionDigits ?? 0;
 
+/** The same as someone types it, such as "150.00". */
+export const amountText = (amount: number, currency: string): string =>
+  (amount / 10 ** digitsOf(currency)).toFixed(digitsOf(currency));
+
 /** What someone typed, such as "150" or "150.50" or "150,5", in the smallest unit. `null` for what is
  * no amount, or has more digits than the currency. */
 export function amountOf(text: string, currency: string): number | null {
