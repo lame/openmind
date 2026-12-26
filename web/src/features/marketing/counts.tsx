@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { lengthOf, tagsIn } from '../../domain/letters.ts';
-import { type Typed, typed } from '../../domain/typed.ts';
+import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import { NETWORKS } from '../../i18n/texts/marketing.ts';
 import { Count } from '../../ui/field.tsx';
 import type { Channel } from './facts.ts';
+import { pickedOf, useSaid } from './said.ts';
 
 type Network = Schemas['NetworkInfo'];
 type Limit = Schemas['TextLimit'];
@@ -64,21 +64,10 @@ export function countsFor({ rules }: Network, said: Typed): readonly (Counted | 
 /** Counts along while someone types in the form around it. */
 export function Counts({ channels, isNew }: { channels: readonly Channel[]; isNew: boolean }) {
   const texts = useMessages().marketingPage;
-  const place = useRef<HTMLDivElement>(null);
-  const [said, setSaid] = useState<Typed>();
+  const { place, said } = useSaid();
   const { outcome } = useRead('/api/v1/marketing/networks');
-  useEffect(() => {
-    const form = place.current?.closest('form');
-    const read = () => {
-      setSaid(form ? typed(new FormData(form)) : undefined);
-    };
-    read();
-    form?.addEventListener('input', read);
-    return () => form?.removeEventListener('input', read);
-  }, []);
   const networks = outcome?.type === 'ok' ? outcome.value.items : [];
-  const ids = said?.all('channel_ids') ?? [];
-  const picked = isNew ? channels.filter(({ channel_id }) => ids.includes(channel_id)) : channels;
+  const picked = pickedOf(channels, said, isNew);
   const counted =
     said === undefined
       ? []

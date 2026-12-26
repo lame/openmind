@@ -1,0 +1,81 @@
+.open {
+  margin: var(--gap) 0;
+}
+
+.open > summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--gap);
+}
+
+.post {
+  box-sizing: border-box;
+  width: min(100%, 13.5rem);
+  margin: var(--gap) 0 0;
+}
+
+.post > button {
+  margin-top: 0.5rem;
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.name,
+.words {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.words {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  color: var(--quiet);
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  background: #fff;
+  object-fit: contain;
+}
+
+.bars {
+  background: #111;
+}
+
+.cut {
+  object-fit: cover;
+}
+
+/* The words lie over the picture, on a shade so that they can be read on any of them. */
+.screen .over {
+  position: absolute;
+  inset: auto 0 0;
+  overflow: hidden;
+  max-height: 60%;
+  box-sizing: border-box;
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+}
+
+.screen .more {
+  color: #ddd;
+}

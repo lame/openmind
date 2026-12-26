@@ -9,22 +9,10 @@ import { Alert, Note } from '../../ui/page.tsx';
 import { Counts } from './counts.tsx';
 import { type Channel, useMedia } from './facts.ts';
 import { PlanField } from './plan-field.tsx';
+import { LookOfForm } from './post-look.tsx';
+import type { Body, Kind } from './said.ts';
 
-type Body = Schemas['PostBody'];
-export type Kind = Schemas['PostKind'];
 type When = Schemas['PostWhen'];
-
-export const KINDS: readonly Kind[] = ['image', 'carousel', 'reel', 'story', 'video', 'text'];
-
-export const readKind = (typed: Typed): Kind =>
-  KINDS.find((one) => one === typed.text('kind')) ?? 'image';
-
-export const readBody = (typed: Typed): Body => ({
-  title: typed.text('body.title'),
-  text: typed.text('body.text'),
-  first_comment: typed.text('body.first_comment'),
-  media: typed.all('body.media'),
-});
 
 /** What a post says and shows. */
 export function PostFields({
@@ -45,6 +33,7 @@ export function PostFields({
   isNew?: boolean;
 }) {
   const texts = useMessages().marketingPage;
+  const [picked, setPicked] = useState<readonly string[]>(body.media ?? []);
   return (
     <>
       <SelectField
@@ -55,7 +44,7 @@ export function PostFields({
       />
       <LongTextField name="body.text" label={texts.text} value={body.text ?? ''} />
       <Counts channels={channels} isNew={isNew} />
-      <MediaPicker chosen={body.media ?? []} />
+      <MediaPicker picked={picked} onPick={setPicked} />
       <TextField
         name="body.title"
         label={texts.postTitle}
@@ -69,15 +58,22 @@ export function PostFields({
         value={body.first_comment ?? ''}
       />
       <PlanField chosen={plan} isNew={isNew} />
+      <LookOfForm channels={channels} isNew={isNew} media={picked} />
     </>
   );
 }
 
-function MediaPicker({ chosen }: { chosen: readonly string[] }) {
+function MediaPicker({
+  picked,
+  onPick,
+}: {
+  /** Their ids, in the order they were picked. */
+  picked: readonly string[];
+  onPick: (picked: readonly string[]) => void;
+}) {
   const texts = useMessages().marketingPage;
   const media = useMedia();
   const wrong = useWrongIn('body.media');
-  const [picked, setPicked] = useState(chosen);
   return (
     <div role="group" aria-label={texts.pictures}>
       <Note>{media?.length === 0 ? texts.noPictures : texts.pictures}</Note>
@@ -92,7 +88,7 @@ function MediaPicker({ chosen }: { chosen: readonly string[] }) {
               medium={medium}
               place={place === 0 ? undefined : place}
               onPress={() => {
-                setPicked(place === 0 ? [...picked, id] : picked.filter((one) => one !== id));
+                onPick(place === 0 ? [...picked, id] : picked.filter((one) => one !== id));
               }}
             />
           );
