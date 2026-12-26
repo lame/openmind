@@ -612,3 +612,29 @@ fn more_passes_than_fit_in_one_round_all_end() {
     let open = "SELECT count(*) AS n FROM entitlements WHERE state = 'active'";
     assert_eq!((desk.counts(open), desk.income()), (0, (0, 45_000)));
 }
+
+#[test]
+fn a_late_cancel_is_income_of_the_day_it_was_cancelled() {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 4);
+    let plan = desk.classes.plan("08:00");
+    let class = desk.act(ANA, &desk.classes.on("2027-01-07", plan));
+    let class: openmind_contract::schedule::SessionCreated = read(class);
+    let booked: BookingMade = read(desk.book(EVE, &class.session_id));
+    desk.at("2027-01-07T03:00:00Z");
+    desk.cancel(EVE, &booked.booking_id);
+    let day = "SELECT count(*) AS n FROM journal_entries WHERE on_day = '2027-01-06'";
+    assert_eq!((desk.counts(day), desk.income()), (1, (2_500, 0)));
+}
+
+#[test]
+fn a_visit_that_took_place_does_not_keep_the_pass() {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 4);
+    desk.booking(EVE, "2027-01-05");
+    desk.at("2027-01-06T12:00:00Z");
+    assert!(desk.act(ANA, &EndPass { pass_id: id(EVE) }).is_ok());
+    // The visit itself is still income a day after it.
+    desk.works_at("2027-01-07T01:00:00Z");
+    assert_eq!(desk.income(), (2_500, 7_500));
+}
