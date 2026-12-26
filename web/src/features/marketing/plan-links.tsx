@@ -11,7 +11,7 @@ import { usePlatform } from '../../platform/platform.ts';
 import { Alert, Button, Note, Row, Section } from '../../ui/page.tsx';
 import { codeOf, QrCode } from '../../ui/qr-code.tsx';
 import { CodeField } from './codes.tsx';
-import { CopyButton } from './copy-button.tsx';
+import { CopyButton } from '../../parts/copy-button.tsx';
 import { type RowForm, Rows } from './rows.tsx';
 
 type ShortLink = Schemas['ShortLinkInfo'];

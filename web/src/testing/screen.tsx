@@ -115,6 +115,7 @@ export function open(
     '/api/v1/people/consents': { marketing_email: 'unknown', evidence: null, at: null },
     '/api/v1/me/passes': { items: [] },
     '/api/v1/me/credit': { items: [] },
+    '/api/v1/me/referrals': { code: null, link: null, items: [] },
     '/api/v1/me/orders': { items: [] },
     '/api/v1/people/credit': { items: [] },
     '/api/v1/payment-methods': { items: [] },

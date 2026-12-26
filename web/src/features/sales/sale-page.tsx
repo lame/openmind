@@ -55,7 +55,37 @@ function About({ order, seesClients }: { order: Order; seesClients: boolean }) {
           {texts.toClient(name)}
         </Link>
       )}
+      {order.brought_by != null && (
+        <Brought by={order.brought_by} order={order} seesClients={seesClients} />
+      )}
     </>
+  );
+}
+
+/** Who gets credit for this sale, for when it has to be looked into. */
+function Brought({
+  by: { person_id, name, reward, state },
+  order,
+  seesClients,
+}: {
+  by: NonNullable<Order['brought_by']>;
+  order: Order;
+  seesClients: boolean;
+}) {
+  const texts = useMessages().referralsPage;
+  const money = moneyText(reward, order.currency, useLanguage());
+  const brought = texts.broughtBy(name);
+  return (
+    <p>
+      {seesClients ? (
+        <Link to="/clients/$person" params={{ person: person_id }}>
+          {brought}
+        </Link>
+      ) : (
+        brought
+      )}{' '}
+      · {texts.states[state](money)}
+    </p>
   );
 }
 

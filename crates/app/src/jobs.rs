@@ -25,7 +25,7 @@ use crate::checkout::in_box;
 use crate::flags::plans;
 use crate::forms::signing::ANSWERS_KEPT;
 use crate::gift_cards;
-use crate::marketing::{moving, results};
+use crate::marketing::{moving, referrals, results};
 use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
 use crate::plan::check_free;
@@ -43,6 +43,7 @@ const BILLED_AT_ONCE: u32 = 20;
 const EARNED_AT_ONCE: u32 = 200;
 const PASSES_AT_ONCE: u32 = 200;
 const ANSWERS_AT_ONCE: u32 = 200;
+const REWARDED_AT_ONCE: u32 = 50;
 const REMINDED_AT_ONCE: u32 = 200;
 /// Between two parts of a longer job.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
@@ -94,6 +95,10 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     in_box::forget_old(repos, ask)?;
                     after(ask.now, DAY)
                 }
+                JobName::RewardFriends => again(
+                    referrals::reward(REWARDED_AT_ONCE, repos, ask).map_err(fault)?,
+                    ask,
+                ),
                 JobName::MoveShares => {
                     moving::move_all(repos, ask)?;
                     after(ask.now, DAY)
