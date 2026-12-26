@@ -13,6 +13,7 @@ import {
   refused,
   type,
 } from '../../testing/screen.tsx';
+import { KEPT } from './sign-in.tsx';
 
 afterEach(cleanup);
 
@@ -117,15 +118,26 @@ it('goes to another service and comes back', async () => {
     expect(leave).toHaveBeenCalledWith('https://accounts.example/go');
   });
   cleanup();
-  const sent = open('/sign-in/return?state=cha_4&code=123', answers, { kept });
+  const sent = open('/sign-in/return#state=cha_4&code=123', answers, { kept });
   await atHome();
   expect(sent.map(({ input }) => input)).toEqual([
     { challenge_id: 'cha_4', browser_secret: 'hidden', code: '123', client: 'web' },
   ]);
 });
 
+it('asks for the name of someone who comes back from outside for the first time', async () => {
+  const kept = keeper();
+  kept.put(KEPT, 'hidden');
+  open(
+    '/sign-in/return#state=cha_4&code=123',
+    { '/api/v1/auth/outside/finish': { ...signedIn, needs_name: true } },
+    { kept },
+  );
+  expect(await screen.findByLabelText('First name')).toBeTruthy();
+});
+
 it('does not finish a sign-in that this browser did not begin', async () => {
-  const sent = open('/sign-in/return?state=cha_4&code=123', {});
+  const sent = open('/sign-in/return#state=cha_4&code=123', {});
   expect(await alertText()).toBe('That did not work. Please start again.');
   expect(sent).toEqual([]);
 });

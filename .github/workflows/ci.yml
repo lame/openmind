@@ -1,25 +1,97 @@
+# The checks before a merge. See docs/ci-and-releases.md.
+#
+# A draft pull request runs nothing. Marking it ready for review starts the full run. A skipped
+# job counts as passed, which is safe only because GitHub refuses to merge a draft.
+#
+# `main` has no run of its own: a pull request must be up to date with it, so what merges is what
+# was tested. The job names are the checks that `main` requires (.github/main-ruleset.json).
+# tools/gates/ci-workflow.test.ts pins all of this.
 name: CI
 on:
   pull_request:
-  push:
-    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+# Anyone may open a pull request here, so no job may write or use a secret.
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 env:
+  NODE_VERSION: "22.24.0"
   WORKER_BUILD: "0.10.0" # the same version as in crates/api/wrangler.jsonc
 jobs:
-  gate:
-    runs-on: ubuntu-latest
+  lint:
+    name: lint
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: lint-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: npm ci
+      # Every commit hook on every file, except the tests: those are the jobs below.
+      - run: npm run gate
+        env:
+          LEFTHOOK_EXCLUDE: tests
+
+  js-tests:
+    name: js-tests
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  rust-tests:
+    name: rust-tests
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-tests-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: cargo test --locked -q
+
+  worker-tests:
+    name: worker-tests
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ~/.cargo/registry
@@ -28,19 +100,25 @@ jobs:
             ~/.cargo/.crates.toml
             ~/.cargo/.crates2.json
             target
-          key: gate-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: worker-tests-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: npm ci
       - run: cargo install -q worker-build@$WORKER_BUILD --locked
-      - run: npm run gate
-  hooks:
-    runs-on: ubuntu-latest
+      - run: npm run test:worker
+
+  hook-tests:
+    name: hook-tests
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ~/.cargo/registry
@@ -49,19 +127,25 @@ jobs:
             ~/.cargo/.crates.toml
             ~/.cargo/.crates2.json
             target
-          key: hooks-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: hook-tests-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: npm ci
       - run: cargo install -q worker-build@$WORKER_BUILD --locked
       - run: npm run test:hooks
-  api:
-    runs-on: ubuntu-latest
+
+  worker-bundle:
+    name: worker-bundle
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ~/.cargo/registry
@@ -70,8 +154,10 @@ jobs:
             ~/.cargo/.crates.toml
             ~/.cargo/.crates2.json
             target
-          key: api-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: worker-bundle-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: npm ci
+      - run: cargo install -q worker-build@$WORKER_BUILD --locked
+      # Builds what a release would deploy and checks its settings. Uploads nothing.
       - run: npx wrangler deploy --dry-run
         working-directory: crates/api
       - run: node tools/gates/check-size.ts

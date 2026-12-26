@@ -243,7 +243,8 @@ function PasswordStep({
   );
 }
 
-function NameStep({ onDone }: { onDone: () => void }) {
+/** For someone who comes for the first time. */
+export function NameStep({ onDone }: { onDone: () => void }) {
   const texts = useMessages().signInPage;
   const naming = useAct('/api/v1/me/update');
   const save = async (given_name: string, family_name: string) => {

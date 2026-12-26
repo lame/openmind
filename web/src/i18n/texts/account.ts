@@ -7,6 +7,8 @@ export const account = both(
     name: 'Your name',
     password: 'Password',
     passwordHint: 'At least 10 letters. A short sentence works well.',
+    passwordEnds:
+      'Every other device is signed out then, and every program that acts for you is stopped.',
     setPassword: 'Set a password',
     changePassword: 'Change the password',
     newPassword: 'New password',
@@ -42,6 +44,8 @@ export const account = both(
     name: 'Tu nombre',
     password: 'Contraseña',
     passwordHint: 'Al menos 10 letras. Una frase corta sirve bien.',
+    passwordEnds:
+      'Se cierra la sesión en los demás dispositivos, y se detienen los programas que actúan por ti.',
     setPassword: 'Crear una contraseña',
     changePassword: 'Cambiar la contraseña',
     newPassword: 'Contraseña nueva',

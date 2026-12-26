@@ -78,6 +78,41 @@ it('says in words what each change does, and makes them all', async () => {
   });
 });
 
+it('says everything a change holds, also what has no name', async () => {
+  const gone = `stu_${'0'.repeat(26)}`;
+  const changes = [
+    change('add_contact', { person_id: 'per_1', contact_point_id: 'con_1' }),
+    change('plan_post', {
+      post_id: gone,
+      at: { type: 'next_free_time' },
+      until: '2027-01-08T14:30:00Z',
+      room_id: null,
+      tags: [],
+      variants: [{ name: 'First' }, { name: 'Second', made: { made_by: 1, field: 'x' } }],
+    }),
+  ];
+  const moved = {
+    ...change('change_series', {}),
+    happens: { SessionChanged: 3, SessionNotMade: 2 },
+  };
+  changes.push(moved);
+  const names = { per_1: 'Bo', con_1: 'bo@example.com' };
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes, names } });
+  await screen.findByRole('button', { name: 'Make these changes' });
+  const facts = screen.getAllByRole('definition').map((fact) => fact.textContent);
+  expect(facts.slice(0, 2)).toEqual(['Bo', 'bo@example.com']);
+  const [post, at, until, ...others] = facts.slice(2);
+  expect([post, at]).toEqual([
+    'Something that is not there any more',
+    'The next free time of the channel',
+  ]);
+  expect(until).toMatch(/^January 8, 2027.*\d:30/);
+  expect(others.slice(0, 4)).toEqual(['None', 'None', 'First', 'Second']);
+  expect(others).toHaveLength(5);
+  expect(screen.getByText('Changes 3 planned times')).toBeTruthy();
+  expect(screen.getByText(/^Leaves out 2 days/)).toBeTruthy();
+});
+
 it('shows it again when something changed meanwhile', async () => {
   open('/proposals/chg_1', {
     ...answers,

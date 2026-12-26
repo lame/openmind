@@ -95,3 +95,19 @@ it('comes back to the question after a sign-in with another service', async () =
   });
   expect(kept.take('go-on')).toBe(address);
 });
+
+it('lets someone new say their name before they choose', async () => {
+  visit({
+    '/api/v1/me': [refused('needs_sign_in'), ana],
+    '/api/v1/auth/password/sign-in': { type: 'signed_in', person_id: 'per_1', needs_name: true },
+    '/api/v1/me/update': {},
+  });
+  await press('Use a password');
+  await type('Email', 'ana@example.com');
+  await type('Password', 'two words');
+  await press('Continue');
+  await type('First name', 'Ana');
+  expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+  await press('Continue');
+  expect(await screen.findByRole('button', { name: 'Allow' })).toBeTruthy();
+});

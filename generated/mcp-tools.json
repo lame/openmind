@@ -15450,7 +15450,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "What was proposed, by the caller or, for who runs the company, by anyone. The newest hundred.",
+    "description": "What was proposed: by the program itself, by the person who asks or, for who runs the company, by anyone. The newest hundred.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "Those of the caller, or of everyone for who runs the company. The newest first.",

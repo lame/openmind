@@ -15,6 +15,8 @@ use crate::run::failed;
 
 /// Changes to these cannot be part of a set themselves.
 const OWN_PATH: &str = "/api/v1/change-sets";
+/// The letters of an id after its kind.
+const ID_BODY: usize = 26;
 
 /// What the changes did, up to the first that was refused.
 #[derive(Debug, Default)]
@@ -22,19 +24,22 @@ pub struct Tried {
     pub previews: Vec<ChangePreview>,
     pub answers: Vec<Value>,
     pub names: BTreeMap<String, String>,
+    /// Something they speak of has no name, so nobody could see what they are about.
+    pub has_nameless: bool,
     pub needs_person: bool,
     /// Why they ended early, and at which change, from 1.
     pub refused: Option<(usize, Refusal)>,
 }
 
 impl Tried {
-    /// Names what a person saw. New ids are not part of it, so it stays the same until the meaning
-    /// changes. `None` if the changes cannot be made.
+    /// Stands for what a person saw, with the names. New ids are not part of it, so it stays the
+    /// same until the meaning changes. `None` if there is nothing to agree to.
     pub fn hash(&self, ask: &Ask<'_>) -> Result<Option<String>, DbFault> {
-        if self.refused.is_some() {
+        if self.refused.is_some() || self.has_nameless {
             return Ok(None);
         }
-        let text = serde_json::to_string(&self.previews).map_err(|_| DbFault::TooLarge)?;
+        let text =
+            serde_json::to_string(&(&self.previews, &self.names)).map_err(|_| DbFault::TooLarge)?;
         Ok(Some(ask.secrets.root.mark_text(Purpose::Preview, &text)))
     }
 }
@@ -56,6 +61,10 @@ pub fn make(
     ask: &Ask<'_>,
 ) -> Result<Tried, DbFault> {
     let mut tried = Tried::default();
+    // Before the first change, so a thing has the name that people know, not one it is given here.
+    for change in changes {
+        name_known(&change.input, &mut tried, repos)?;
+    }
     for change in changes {
         match one(change, &mut tried, repos, ask) {
             Ok(preview) => tried.previews.push(preview),
@@ -72,7 +81,7 @@ pub fn make(
     }
     let left = changes.iter().skip(tried.previews.len()).map(untried);
     tried.previews.extend(left.collect::<Vec<_>>());
-    name_all(&mut tried, repos)?;
+    name_made(&mut tried, repos)?;
     Ok(tried)
 }
 
@@ -82,7 +91,9 @@ pub fn kept(previews: &[ChangePreview], repos: &dyn Repos) -> Result<Tried, DbFa
         previews: previews.to_vec(),
         ..Tried::default()
     };
-    name_all(&mut tried, repos)?;
+    for preview in previews {
+        name_known(&preview.input, &mut tried, repos)?;
+    }
     Ok(tried)
 }
 
@@ -150,41 +161,58 @@ fn filled(input: &Value, answers: &[Value]) -> Result<Value, Refusal> {
     }
 }
 
-/// Asks what everything is called that the changes speak of, also what they made themselves.
-fn name_all(tried: &mut Tried, repos: &dyn Repos) -> Result<(), DbFault> {
-    let mut ids = BTreeMap::new();
-    for preview in &tried.previews {
-        for value in preview.input.values() {
-            find_ids(value, &tried.answers, &mut ids);
-        }
-    }
-    for (key, id) in ids {
-        if let Some(name) = repos.change_sets().name_of(&id)? {
-            tried.names.insert(key, name);
+/// Asks what the things are called that are there already.
+fn name_known(
+    input: &Map<String, Value>,
+    tried: &mut Tried,
+    repos: &dyn Repos,
+) -> Result<(), DbFault> {
+    let mut texts = Vec::new();
+    input
+        .values()
+        .for_each(|value| find_texts(value, &mut texts));
+    for id in texts.into_iter().filter(|text| is_id(text)) {
+        match repos.change_sets().name_of(id)? {
+            Some(name) => {
+                tried.names.insert(id.to_owned(), name);
+            }
+            None => tried.has_nameless = true,
         }
     }
     Ok(())
 }
 
-/// Each id, by the text that stands for it.
-fn find_ids(value: &Value, answers: &[Value], ids: &mut BTreeMap<String, String>) {
-    match value {
-        Value::String(text) => {
-            ids.insert(text.clone(), text.clone());
-        }
-        Value::Object(object) => match made_by(object) {
-            Some((number, field)) => {
-                let answer = number.checked_sub(1).and_then(|at| answers.get(at));
-                let id = answer.and_then(|answer| answer.get(field));
-                if let Some(id) = id.and_then(Value::as_str) {
-                    ids.insert(format!("{number}.{field}"), id.to_owned());
-                }
+/// And those that the changes make, by the number of the change and the field.
+fn name_made(tried: &mut Tried, repos: &dyn Repos) -> Result<(), DbFault> {
+    for (number, answer) in (1_usize..).zip(&tried.answers) {
+        for (field, id) in answer.as_object().into_iter().flatten() {
+            if let Some(id) = id.as_str().filter(|id| is_id(id))
+                && let Some(name) = repos.change_sets().name_of(id)?
+            {
+                tried.names.insert(format!("{number}.{field}"), name);
             }
-            None => object
-                .values()
-                .for_each(|value| find_ids(value, answers, ids)),
-        },
-        Value::Array(items) => items.iter().for_each(|item| find_ids(item, answers, ids)),
+        }
+    }
+    Ok(())
+}
+
+/// Three letters, a line and the rest, as every id of ours.
+fn is_id(text: &str) -> bool {
+    text.split_once('_').is_some_and(|(kind, rest)| {
+        kind.len() == 3
+            && kind.bytes().all(|letter| letter.is_ascii_lowercase())
+            && rest.len() == ID_BODY
+            && rest
+                .bytes()
+                .all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit())
+    })
+}
+
+fn find_texts<'a>(value: &'a Value, texts: &mut Vec<&'a str>) {
+    match value {
+        Value::String(text) => texts.push(text),
+        Value::Object(object) => object.values().for_each(|value| find_texts(value, texts)),
+        Value::Array(items) => items.iter().for_each(|item| find_texts(item, texts)),
         Value::Null | Value::Bool(_) | Value::Number(_) => {}
     }
 }

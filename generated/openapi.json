@@ -9904,7 +9904,7 @@
     },
     "/api/v1/auth/password/set": {
       "post": {
-        "description": "Sets or replaces the password of the person who asks, who must have signed in within the last 10 minutes. Every other browser and phone is signed out.",
+        "description": "Sets or replaces the password of the person who asks, who must have signed in within the last 10 minutes. Every other browser and phone is signed out, and every program that acts for this person is stopped.",
         "operationId": "set_password",
         "parameters": [
           {
@@ -10502,7 +10502,7 @@
     },
     "/api/v1/change-sets": {
       "get": {
-        "description": "What was proposed, by the caller or, for who runs the company, by anyone. The newest hundred.",
+        "description": "What was proposed: by the program itself, by the person who asks or, for who runs the company, by anyone. The newest hundred.",
         "operationId": "list_change_sets",
         "responses": {
           "200": {

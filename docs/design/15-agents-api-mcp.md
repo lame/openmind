@@ -76,11 +76,11 @@ The risk is the real one, worked out from the preview (section 4.3). Three thing
 An agent often wants to change many things that belong together: a new workshop, with its price, four sessions, a page and three posts.
 
 1. `propose_changes` takes up to 50 commands. In place of an id that an earlier one makes, a later one says `{ "made_by": 1, "field": "service_id" }`.
-2. The store runs them inside the transaction, notes what happens, and undoes only that (`Sql::aside`). The preview has each change with its input, the names of the things it speaks of, the events it causes by kind, and how many planned sessions it adds or takes away. The app makes sentences of that. What a change would send or charge joins it with the first command that does.
+2. The store runs them inside the transaction, notes what happens, and undoes only that (`Sql::aside`). The preview has each change with its input, what it speaks of in words (the address of a contact, the text of a post, the day and time of a class), the events it causes by kind, and how many planned sessions it adds or takes away. The app makes sentences of that, except of the events, which are for programs. If one of the things has no name, nobody can agree to the change. What a change would send or charge joins it with the first command that does.
 3. A person looks at it. Each look tries the changes again, so it shows today's truth, with the reason if one of them can no longer be made. The preview has a `preview_hash`, made from what is shown. New ids are left out, so it changes only when the meaning does.
 4. To apply, the person sends that hash. The changes run again in one transaction, each under the person's own permission and sign-in. If the preview is no longer the same, it stops with `changed_meanwhile`, and the person looks again. All or nothing. Its effects are saved in the same transaction.
 
-An agent may apply a set itself when none of its changes reaches clients or needs a new sign-in. A set waits for 14 days. Its owner sees it, and so does whoever runs the company.
+An agent may apply a set itself when none of its changes reaches clients or needs a new sign-in. A set waits for 14 days. Its owner sees it, and so does whoever runs the company. An agent sees only what it proposed itself, and names and addresses of people in it only with `ReadPeople`.
 
 People use the same thing in the office: "review changes" before a new season's schedule goes live.
 

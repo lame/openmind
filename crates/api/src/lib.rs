@@ -85,10 +85,11 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
 }
 
 /// Reading a list of the account page gives nothing to guess, and the page does it often. Reading
-/// what a program asks makes us call its site.
+/// what a program asks, or allowing it, makes us call its site.
 fn guesses(path: &str, method: &Method) -> bool {
     let is_try = *method == Method::Post;
     path == "/api/v1/agents/asked"
+        || path == "/api/v1/agents/allow"
         || is_try
             && (path.starts_with("/api/v1/auth/")
                 || path.starts_with("/oauth/")

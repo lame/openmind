@@ -471,7 +471,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Set my password
-         * @description Sets or replaces the password of the person who asks, who must have signed in within the last 10 minutes. Every other browser and phone is signed out.
+         * @description Sets or replaces the password of the person who asks, who must have signed in within the last 10 minutes. Every other browser and phone is signed out, and every program that acts for this person is stopped.
          */
         readonly post: operations["set_password"];
         readonly delete?: never;
@@ -689,7 +689,7 @@ export interface paths {
         };
         /**
          * Proposed changes
-         * @description What was proposed, by the caller or, for who runs the company, by anyone. The newest hundred.
+         * @description What was proposed: by the program itself, by the person who asks or, for who runs the company, by anyone. The newest hundred.
          */
         readonly get: operations["list_change_sets"];
         readonly put?: never;

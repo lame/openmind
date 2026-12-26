@@ -16,17 +16,30 @@ export type Asked = Schemas['GetAccessAsked'];
 type Info = Schemas['AccessInfo'];
 
 /** Asks a person whether a program may act for them. A visitor signs in first. */
-export function ConsentPage({ asked, signIn }: { asked: Asked; signIn: ReactNode }) {
+export function ConsentPage({
+  asked,
+  signIn,
+}: {
+  asked: Asked;
+  signIn: (onDone: () => void) => ReactNode;
+}) {
   const messages = useMessages();
   const me = useMe();
-  if (me === undefined) {
+  // Someone new still says their name after the server knows them, so the form says when it is done.
+  const [isComing, setIsComing] = useState(false);
+  if (me === null && !isComing) {
+    setIsComing(true);
+  }
+  if (me === undefined && !isComing) {
     return <p role="status">{messages.loading}</p>;
   }
-  if (me === null) {
+  if (me == null || isComing) {
     return (
       <Page title={messages.signInPage.title}>
         <p>{messages.programsPage.signIn}</p>
-        {signIn}
+        {signIn(() => {
+          setIsComing(false);
+        })}
       </Page>
     );
   }

@@ -129,6 +129,15 @@ impl<S: Sql> AgentRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn end_grants(&self, of: Option<&Id<Person>>, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE api_grants SET revoked_at = ?1
+             WHERE revoked_at IS NULL AND (?2 IS NULL OR person_id = ?2)",
+            &[at(now), of.map(Id::as_str).into()],
+        )?;
+        Ok(())
+    }
+
     fn set_refresh(&self, id: &Id<ApiGrant>, number: u32, now: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE api_grants SET refresh_number = ?, refreshed_at = ? WHERE api_grant_id = ?",

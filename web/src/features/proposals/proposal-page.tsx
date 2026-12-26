@@ -44,12 +44,15 @@ export function ProposalPage({ id }: { id: string }) {
 
 function OneChange({ number, change, reader }: { number: number; change: Change; reader: Reader }) {
   const texts = reader.messages.proposalsPage;
-  const { sessions, problem } = change;
+  const { sessions, problem, happens } = change;
+  const { SessionChanged: changed = 0, SessionNotMade: leftOut = 0 } = happens;
   return (
     <Section title={`${String(number)}. ${actionText(change.action, reader)}`}>
       <Facts facts={factsOf(change, reader)} />
       {sessions > 0 && <p>{texts.addsSessions(sessions)}</p>}
       {sessions < 0 && <p>{texts.takesSessions(-sessions)}</p>}
+      {changed > 0 && <p>{texts.changesSessions(changed)}</p>}
+      {leftOut > 0 && <p>{texts.leavesOut(leftOut)}</p>}
       {problem != null && <Alert>{explain({ type: 'problem', problem }, reader.language)}</Alert>}
     </Section>
   );

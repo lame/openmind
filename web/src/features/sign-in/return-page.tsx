@@ -6,24 +6,27 @@ import { Failed } from '../../parts/form.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Alert, Button, Page } from '../../ui/page.tsx';
 import { SecondStep } from './second-step.tsx';
-import { KEPT } from './sign-in.tsx';
+import { KEPT, NameStep } from './sign-in.tsx';
 
 /** Where another service sends people back to. */
 export function ReturnPage({
   state,
   code,
+  onRead,
   onDone,
   onStartOver,
 }: {
   state: string;
   code: string;
+  /** Takes them out of the address. */
+  onRead: () => void;
   onDone: () => void;
   onStartOver: () => void;
 }) {
   const texts = useMessages().signInPage;
   const { kept } = usePlatform();
   const finishing = useAct('/api/v1/auth/outside/finish');
-  const [step, setStep] = useState<Schemas['SecondStep'] | 'lost' | null>(null);
+  const [step, setStep] = useState<Schemas['SecondStep'] | 'lost' | 'name' | null>(null);
   const isStarted = useRef(false);
 
   const finish = async () => {
@@ -39,6 +42,8 @@ export function ReturnPage({
     }
     if (outcome.value.type === 'second_step') {
       setStep(outcome.value);
+    } else if (outcome.value.needs_name) {
+      setStep('name');
     } else {
       onDone();
     }
@@ -47,6 +52,7 @@ export function ReturnPage({
     // The code works once, so an effect that runs twice must not send it twice.
     if (!isStarted.current) {
       isStarted.current = true;
+      onRead();
       void finish();
     }
   });
@@ -63,11 +69,9 @@ export function ReturnPage({
   }
   return (
     <Page title={texts.title}>
-      {step === null ? (
-        <p role="status">{texts.returning}</p>
-      ) : (
-        <SecondStep step={step} onDone={onDone} more={again} />
-      )}
+      {step === null && <p role="status">{texts.returning}</p>}
+      {step === 'name' && <NameStep onDone={onDone} />}
+      {step !== null && step !== 'name' && <SecondStep step={step} onDone={onDone} more={again} />}
     </Page>
   );
 }
