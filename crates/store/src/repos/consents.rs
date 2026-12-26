@@ -1,6 +1,8 @@
 //! Who agreed to get marketing email.
 
+use jiff::Timestamp;
 use openmind_core::consent::Consent;
+use openmind_core::contact::Email;
 use openmind_core::id::{Id, Person};
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::consents::ConsentRepo;
@@ -56,5 +58,59 @@ impl<S: Sql> ConsentRepo for SqlRepos<'_, S> {
             &[person.as_str().into()],
             |row| parsed(row, "person_id"),
         )
+    }
+
+    fn at_address(&self, address: &Email) -> Result<Vec<Id<Person>>, DbFault> {
+        self.0.rows(
+            "SELECT DISTINCT person_id FROM contact_points AS theirs
+             WHERE kind = 'email' AND value = ?1 AND value = (
+                 SELECT value FROM contact_points AS chosen
+                 WHERE chosen.person_id = theirs.person_id AND chosen.kind = 'email'
+                 ORDER BY is_primary DESC, sign_in DESC LIMIT 1)
+             ORDER BY person_id",
+            &[address.as_str().into()],
+            |row| parsed(row, "person_id"),
+        )
+    }
+
+    fn came_back(&self, address: &Email, since: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT OR IGNORE INTO returned_mail (address, since)
+             SELECT ?1, ?2 WHERE EXISTS (
+               SELECT 1 FROM contact_points WHERE kind = 'email' AND value = ?1)
+             AND NOT EXISTS (
+               SELECT 1 FROM contact_points
+               WHERE kind = 'email' AND value = ?1 AND verified_at > ?2)",
+            &[address.as_str().into(), at(since)],
+        )?;
+        Ok(())
+    }
+
+    fn arrived(&self, address: &Email) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM returned_mail WHERE address = ?",
+            &[address.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn comes_back(&self, person: &Id<Person>) -> Result<Option<Timestamp>, DbFault> {
+        let found = self.0.rows(
+            "SELECT since FROM returned_mail WHERE address = (
+               SELECT value FROM contact_points WHERE person_id = ? AND kind = 'email'
+               ORDER BY is_primary DESC, sign_in DESC LIMIT 1)",
+            &[person.as_str().into()],
+            |row| time(row, "since"),
+        )?;
+        Ok(first(found))
+    }
+
+    fn forget_returned(&self) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM returned_mail WHERE address NOT IN (
+               SELECT value FROM contact_points WHERE kind = 'email')",
+            &[],
+        )?;
+        Ok(())
     }
 }

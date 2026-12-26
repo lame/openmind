@@ -1309,6 +1309,14 @@ CREATE TABLE message_wishes (
   PRIMARY KEY (person_id, what)
 ) STRICT, WITHOUT ROWID;
 
+-- Addresses that an email service could not reach for good. News and offers are not sent there until
+-- a code to sign in with arrived. An address that nobody has any more is forgotten.
+CREATE TABLE returned_mail (
+  address TEXT PRIMARY KEY,                 -- as in contact_points
+  since INTEGER NOT NULL
+) STRICT;
+
+-- Of those who said no or are not here any more, so that no restore brings them back.
 CREATE TABLE suppressions (
   address_hash TEXT PRIMARY KEY,
   reason TEXT NOT NULL CHECK (reason IN ('bounce','complaint','unsubscribed','erased')),

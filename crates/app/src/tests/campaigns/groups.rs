@@ -460,15 +460,6 @@ fn town(people: &[Someone]) -> Office {
 }
 
 impl Office {
-    fn group_counts(&self, campaign: &Id<Campaign>) -> AudienceCounts {
-        let input = format!("campaign_id={campaign}");
-        let sent = Sent {
-            input: Input::Pairs(&input),
-            idempotency_key: None,
-        };
-        read(self.ask::<CountAudience>(BO, sent))
-    }
-
     /// Whom the email goes to, if it went out now, and how many the screen says.
     fn fit(&self, audience: Audience) -> (Vec<Id<Person>>, u32) {
         let campaign = self.writes_to(audience);

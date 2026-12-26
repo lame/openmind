@@ -129,7 +129,7 @@ pub struct CampaignCounts {
     pub waiting: u32,
     /// The email service has taken it. Whether it arrived is not known.
     pub sent: u32,
-    /// They took their yes back before their turn came, or have no address any more.
+    /// They took their yes back before their turn came, or no email reaches them any more.
     pub skipped: u32,
     pub failed: u32,
 }

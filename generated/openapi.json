@@ -2328,7 +2328,7 @@
             "type": "integer"
           },
           "skipped": {
-            "description": "They took their yes back before their turn came, or have no address any more.",
+            "description": "They took their yes back before their turn came, or no email reaches them any more.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -5004,6 +5004,13 @@
       "Consents": {
         "properties": {
           "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comes_back_since": {
+            "description": "Since when emails to their address come back. Until one arrives, no news go out to it.",
             "type": [
               "string",
               "null"
@@ -23091,6 +23098,11 @@
           {
             "const": "RESEND_KEY",
             "description": "Opens the account at Resend that sends news and offers.",
+            "type": "string"
+          },
+          {
+            "const": "RESEND_NEWS_KEY",
+            "description": "Shows that news of emails that came back are from Resend.",
             "type": "string"
           }
         ]

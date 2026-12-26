@@ -25,7 +25,7 @@ export const emailsPage = both(
     },
     sentTo: (count: number) => `Sent to ${count}`,
     waiting: (count: number) => `${count} still to go`,
-    skipped: (count: number) => `${count} no longer wanted it`,
+    skipped: (count: number) => `${count} left out`,
     failed: (count: number) => `${count} did not work`,
     look: 'Look at it',
     send: 'Approve and send',
@@ -54,6 +54,10 @@ export const emailsPage = both(
       import: 'From the earlier system',
       provider_complaint: 'Marked an email as spam',
     },
+    comesBack:
+      'News and offers do not arrive at this address, so none go out to it. Ask the studio to put in another one, or sign in with a code sent to this one once it works again.',
+    comesBackOf:
+      'News and offers do not arrive at their address, so none go out to it. Ask for another one and make it the main address. If this one works again, they sign in with a code sent there, and you take it off the suppression list at Resend.',
     saidYes: 'They said yes',
     saidNo: 'They said no',
     onlyThey: 'They said no themselves, so only they can say yes again, in their account.',
@@ -87,7 +91,7 @@ export const emailsPage = both(
     },
     sentTo: (count) => `Enviado a ${count}`,
     waiting: (count) => `Faltan ${count}`,
-    skipped: (count) => `${count} ya no lo querían`,
+    skipped: (count) => `${count} sin enviar`,
     failed: (count) => `${count} no funcionaron`,
     look: 'Verlo',
     send: 'Aprobar y enviar',
@@ -116,6 +120,10 @@ export const emailsPage = both(
       import: 'Del sistema anterior',
       provider_complaint: 'Marcó un correo como spam',
     },
+    comesBack:
+      'Las novedades y ofertas no llegan a esta dirección, así que no se le envían. Pide al estudio que ponga otra, o entra con un código enviado a esta cuando vuelva a funcionar.',
+    comesBackOf:
+      'Las novedades y ofertas no llegan a su dirección, así que no se le envían. Pídele otra y ponla como principal. Si esta vuelve a funcionar, esa persona entra con un código enviado allí, y tú la quitas de la lista de supresión de Resend.',
     saidYes: 'Dijo que sí',
     saidNo: 'Dijo que no',
     onlyThey: 'Esta persona dijo que no, así que solo ella puede volver a aceptar, en su cuenta.',

@@ -15,7 +15,8 @@ use crate::columns::{
     word,
 };
 
-/// Everyone who fits the group, with the address their emails go to and whether they agreed.
+/// Everyone who fits the group, with the address their emails go to, if they arrive there, and
+/// whether they agreed.
 /// ?1: the studio. ?2: 1 for all studios of its merchant. ?3: a list of tags. ?4 and ?5: the
 /// earliest visit that counts, for each of the two questions. ?6: now. ?7: a list of tags that rule
 /// someone out. ?8: a list of services. ?9 and ?10: the fewest and the most visits. ?11: the
@@ -102,7 +103,8 @@ macro_rules! audience {
                WHERE dependent_id IN members OR dependent_id IN (SELECT person_id FROM usable)
              ), fits AS (
                SELECT p.person_id,
-                 (SELECT c.value FROM contact_points AS c
+                 (SELECT iif(c.value IN (SELECT address FROM returned_mail), NULL, c.value)
+                  FROM contact_points AS c
                   WHERE c.person_id = p.person_id AND c.kind = 'email'
                   ORDER BY c.is_primary DESC, c.sign_in DESC LIMIT 1) AS email,
                  EXISTS (SELECT 1 FROM consents AS said

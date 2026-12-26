@@ -141,7 +141,7 @@ The studio picks Resend or Amazon SES for news and offers. SES costs least for e
 
 A company needs at least one. Marketing stays switched off until a sender that allows it is connected. If an answer is lost, a sender with idempotency keys is asked again with the same key. Without one, service mail is sent once more (two reminders are better than none) and marketing mail is not. Each marketing email has a one-click unsubscribe header and link, the postal address, and goes out only to people with a `granted` consent.
 
-Delivery news: Cloudflare Email reports through a queue subscription for each sending domain. In self-hosting, the installer can add a tiny consumer Worker that passes them to `/hooks/<connection id>`. In the managed service the relay does it. Without it, mail still works, but bounces are not seen, and the health page says so. The consumer is one more Worker in the release, off by default.
+Delivery news: Resend signs what became of an email and sends it to `/hooks/resend` (section 2, *What comes back*). Cloudflare Email reports through a queue subscription for each sending domain. In self-hosting, the installer can add a tiny consumer Worker that passes them to `/hooks/<connection id>`. In the managed service the relay does it. Without it, mail still works, but bounces are not seen, and the health page says so. The consumer is one more Worker in the release, off by default.
 
 ## Push → `MessageSender` (`PushRelay`)
 

@@ -218,6 +218,9 @@ impl Work<'_> {
         if waiting.first_sent_at.is_some_and(is_too_late) {
             return Ok(Err(DeliveryState::Failed));
         }
+        if self.repos.consents().comes_back(&waiting.person)?.is_some() {
+            return Ok(Err(DeliveryState::Skipped));
+        }
         let consent = self.repos.consents().marketing_email(&waiting.person)?;
         let agreed = Agreed::read(waiting.person.clone(), consent.as_ref());
         Ok(agreed.ok_or(DeliveryState::Skipped))

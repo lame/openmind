@@ -74,7 +74,7 @@ it('says how far an email has come', async () => {
   ]);
   const facts = await screen.findByText(/^Going out/);
   expect(facts.textContent).toBe(
-    `Going out · ${bay.studio.name} · Thursday, January 7, 10:00 AM · Sent to 20 · 5 still to go · 1 no longer wanted it · 2 did not work`,
+    `Going out · ${bay.studio.name} · Thursday, January 7, 10:00 AM · Sent to 20 · 5 still to go · 1 left out · 2 did not work`,
   );
   expect(screen.queryByRole('button', { name: 'Change: Spring' })).toBeNull();
 });

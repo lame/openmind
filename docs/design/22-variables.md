@@ -32,6 +32,7 @@ The list is closed: `Variable` in `core::variable`. A value that nothing reads w
 | `EMAIL_FROM` | no | Codes, bookings and receipts come from it |
 | `MARKETING_FROM` | no | News and offers come from it |
 | `RESEND_KEY` | yes | Opens the account that sends news and offers |
+| `RESEND_NEWS_KEY` | yes | Shows that news of what became of an email is from Resend |
 
 **Not here, on purpose:**
 

@@ -12,7 +12,7 @@ use openmind_core::money::{Cents, Money};
 use openmind_core::payment::{RefundState, Shown};
 use openmind_core::secret::Secret;
 
-use crate::service::{SafeCode, ServiceFault, Written};
+use crate::service::{NotGenuine, SafeCode, ServiceFault, Written};
 
 macro_rules! provider_ids {
     ($($(#[$about:meta])* $name:ident),+ $(,)?) => {
@@ -250,10 +250,6 @@ pub enum PaymentNotice {
     /// Nothing that we follow.
     Other,
 }
-
-/// The signature is wrong, too old, or not there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NotGenuine;
 
 /// What opens one merchant's account.
 #[derive(Clone, Debug, PartialEq, Eq)]

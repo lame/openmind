@@ -93,6 +93,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::ForgetArrivals => {
                     results::forget_old(repos, ask.now)?;
                     in_box::forget_old(repos, ask)?;
+                    repos.consents().forget_returned()?;
                     after(ask.now, DAY)
                 }
                 JobName::RewardFriends => again(

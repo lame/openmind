@@ -8584,7 +8584,7 @@ export interface components {
             readonly sent: number;
             /**
              * Format: uint32
-             * @description They took their yes back before their turn came, or have no address any more.
+             * @description They took their yes back before their turn came, or no email reaches them any more.
              */
             readonly skipped: number;
             /** Format: uint32 */
@@ -9422,6 +9422,8 @@ export interface components {
         };
         readonly Consents: {
             readonly at?: string | null;
+            /** @description Since when emails to their address come back. Until one arrives, no news go out to it. */
+            readonly comes_back_since?: string | null;
             /** @description Missing when nobody ever said anything. */
             readonly evidence?: components["schemas"]["Evidence"] | null;
             readonly marketing_email: components["schemas"]["ConsentState"];
@@ -14632,7 +14634,7 @@ export interface components {
          * @description Closed, because a value that nothing reads would only look as if it did something. A new one is
          *     a line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.
          */
-        readonly Variable: "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY";
+        readonly Variable: "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "RESEND_NEWS_KEY";
         readonly VariableInfo: {
             /** @description What this deployment was given at Cloudflare. It counts where no value is set. */
             readonly given?: components["schemas"]["GivenVariable"] | null;

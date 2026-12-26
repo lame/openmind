@@ -21,16 +21,21 @@ export const variables = both(
       EMAIL_FROM: 'The address that sign-in codes, bookings and receipts come from.',
       MARKETING_FROM: 'The address that news and offers come from.',
       RESEND_KEY: 'The key of your account at Resend, which sends news and offers.',
+      RESEND_NEWS_KEY: 'Shows that news about your emails really comes from Resend.',
     },
     without: {
       EMAIL_FROM: 'Without it, no email is sent. People can still sign in with a passkey.',
       MARKETING_FROM: 'Without it, no news or offers are sent.',
       RESEND_KEY: 'Without it, no news or offers are sent.',
+      RESEND_NEWS_KEY:
+        'Without it, nobody here hears that an address does not work or that someone marked an email as spam.',
     },
     hints: {
       EMAIL_FROM: 'Such as studio@example.com. Cloudflare must be allowed to send from it.',
       MARKETING_FROM: 'Such as Harbour Yoga <news@example.com>. Resend must know the domain.',
       RESEND_KEY: 'It begins with re_. One that may only send is enough.',
+      RESEND_NEWS_KEY:
+        'It begins with whsec_. Resend shows it when you add a webhook there. Its address is that of this app with /hooks/resend at the end, and it is for the events bounced, complained and suppressed.',
     },
     value: 'Value',
     set: 'Set',
@@ -112,12 +117,15 @@ export const variables = both(
         'La dirección desde la que salen los códigos para entrar, las reservas y los recibos.',
       MARKETING_FROM: 'La dirección desde la que salen las noticias y ofertas.',
       RESEND_KEY: 'La clave de tu cuenta de Resend, que envía las noticias y ofertas.',
+      RESEND_NEWS_KEY: 'Demuestra que los avisos sobre tus correos vienen de verdad de Resend.',
     },
     without: {
       EMAIL_FROM:
         'Sin ella no se envía ningún correo. Igual se puede entrar con una llave de acceso.',
       MARKETING_FROM: 'Sin ella no se envían noticias ni ofertas.',
       RESEND_KEY: 'Sin ella no se envían noticias ni ofertas.',
+      RESEND_NEWS_KEY:
+        'Sin ella nadie se entera aquí de que una dirección no funciona o de que alguien marcó un correo como spam.',
     },
     hints: {
       EMAIL_FROM:
@@ -125,6 +133,8 @@ export const variables = both(
       MARKETING_FROM:
         'Por ejemplo, Harbour Yoga <news@example.com>. Resend debe conocer el dominio.',
       RESEND_KEY: 'Empieza con re_. Basta con una que solo pueda enviar.',
+      RESEND_NEWS_KEY:
+        'Empieza con whsec_. Resend la muestra cuando agregas allí un webhook. Su dirección es la de esta app con /hooks/resend al final, y es para los eventos bounced, complained y suppressed.',
     },
     value: 'Valor',
     set: 'Poner',
