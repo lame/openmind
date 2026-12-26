@@ -20,7 +20,7 @@ use crate::booking::later::pay_due;
 use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
 use crate::forms::signing::ANSWERS_KEPT;
-use crate::marketing::results;
+use crate::marketing::{moving, results};
 use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
 use crate::plan::check_free;
@@ -86,6 +86,10 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::EndPasses => end_passes(repos, ask)?,
                 JobName::ForgetArrivals => {
                     results::forget_old(repos, ask.now)?;
+                    after(ask.now, DAY)
+                }
+                JobName::MoveShares => {
+                    moving::move_all(repos, ask)?;
                     after(ask.now, DAY)
                 }
                 JobName::ForgetAnswers => forget_answers(repos, ask)?,

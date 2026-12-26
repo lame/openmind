@@ -60,6 +60,7 @@ const device: Platform = {
   copy: () => Promise.resolve(true),
   cardForm: () => Promise.resolve(null),
   shrink: () => Promise.resolve(null),
+  saveCode: () => Promise.resolve(false),
   timeZone: 'America/New_York',
   now: () => new Date('2027-01-05T14:00:00Z'),
 };

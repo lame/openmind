@@ -5,10 +5,12 @@ use std::cell::Cell;
 use openmind_contract::me::Me;
 use openmind_contract::problem::Problem;
 use openmind_contract::team::{GiveRole, RoleChoice};
+use openmind_core::access::OwnWork;
 use openmind_ports::repos::Store;
 
 use super::second_factor::read;
 use super::*;
+use crate::jobs::run_due;
 use crate::me::GetMe;
 
 /// A studio with Ana, its owner, and with Bo and Cy, who hold no role yet.
@@ -71,6 +73,16 @@ impl Office {
             ..self.studio.ask(&actor)
         };
         execute::<C>(&self.studio.store, &ask, sent)
+    }
+
+    /// Our own timed work, as it is due now.
+    pub fn run_jobs(&self) {
+        let actor = Actor::Job(OwnWork::TimedJobs);
+        let ask = Ask {
+            now: self.now,
+            ..self.studio.ask(&actor)
+        };
+        run_due(&self.studio.store, &ask).unwrap();
     }
 
     pub fn look<Q: Query>(&self, person: u8) -> Outcome {

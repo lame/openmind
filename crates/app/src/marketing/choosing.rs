@@ -108,7 +108,7 @@ impl Query for ChooseVersion {
         name: "choose_version",
         path: "/api/v1/public/experiments/choose",
         title: "Which version to show",
-        description: "The version of a part of the site that this visitor sees, always the same one. Nothing is chosen where no test was made; the page then shows what it has.",
+        description: "The version of a part of the site that this visitor sees. Once it was seen, always the same one. Nothing is chosen where no test was made; the page then shows what it has.",
         from: CalledFrom::StudioSites,
         scope: Some(ApiScope::ReadPublic),
     };
@@ -165,7 +165,7 @@ impl Command for NoteVersionSeen {
         name: "note_version_seen",
         path: "/api/v1/public/experiments/seen",
         title: "A tested part was seen",
-        description: "Counts a visitor once, when the tested part was on their screen.",
+        description: "Counts a visitor once, when the tested part was on their screen. Say which version was shown.",
         from: CalledFrom::StudioSites,
         scope: None,
     };
@@ -174,6 +174,7 @@ impl Command for NoteVersionSeen {
     fn example() -> Self {
         Self {
             experiment_id: Id::example(1),
+            version_id: Some(Id::example(1)),
             visitor: EXAMPLE_VISITOR.to_owned(),
         }
     }
@@ -195,7 +196,11 @@ impl Command for NoteVersionSeen {
         if repos.experiments().unit(unit)?.is_some() {
             return Ok(Done {});
         }
-        if let Some(version) = counted_under(&row, &self.visitor, repos, ask)? {
+        // Who is in the test stays the same when its shares move, so only the version can differ.
+        if let Some(drawn) = counted_under(&row, &self.visitor, repos, ask)? {
+            let mut ids = row.versions.iter().map(|version| &version.id);
+            let shown = ids.find(|id| Some(*id) == self.version_id.as_ref());
+            let version = shown.cloned().unwrap_or(drawn);
             let now = now(repos, ask)?;
             repos.experiments().note_seen(unit, &version, now)?;
         }

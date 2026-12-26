@@ -11,6 +11,7 @@ import { Opens } from '../../ui/look.tsx';
 import { Words } from '../../ui/media.tsx';
 import { Alert, Note, Section } from '../../ui/page.tsx';
 import { Table } from '../../ui/table.tsx';
+import { HowLong } from './how-long.tsx';
 import { type RowForm, Rows } from './rows.tsx';
 import { readTest, TestFields } from './test-fields.tsx';
 
@@ -52,11 +53,11 @@ export function TestsTab() {
   );
 }
 
-type Step = 'start' | 'goOn' | 'change' | 'pause' | 'decide' | 'stop';
+type Step = 'howLong' | 'start' | 'goOn' | 'change' | 'pause' | 'decide' | 'stop';
 
 /** The server has the same list, and the last word. */
 const STEPS: Readonly<Record<Test['state'], readonly Step[]>> = {
-  draft: ['start', 'change', 'stop'],
+  draft: ['start', 'howLong', 'change', 'stop'],
   running: ['decide', 'pause', 'stop'],
   paused: ['goOn', 'decide', 'stop'],
   decided: [],
@@ -83,6 +84,7 @@ const idOf = ({ experiment_id, version }: Test) => ({ experiment_id, version });
 
 type Show = RowForm<Test>['show'];
 const FORMS: Readonly<Record<Step, Show>> = {
+  howLong: (test, close) => <HowLong test={test} close={close} />,
   start: (test, close, cancel) => <StartIt test={test} close={close} cancel={cancel} />,
   goOn: (test, close, cancel) => <StartIt test={test} close={close} cancel={cancel} />,
   change: (test, close, cancel) => <ChangeIt test={test} close={close} cancel={cancel} />,
@@ -245,6 +247,9 @@ function withoutFront(
   return verdict?.says === 'no_real_difference' ? texts.noDifference : undefined;
 }
 
+/** Where the shares move, or will. */
+const MOVING: readonly Test['state'][] = ['draft', 'running'];
+
 function Facts({ test }: { test: Test }) {
   const texts = useMessages().testsPage;
   const language = useLanguage();
@@ -256,6 +261,7 @@ function Facts({ test }: { test: Test }) {
       <strong>{test.name}</strong>
       <Note>{[texts.states[test.state], test.slot, texts.goals[test.goal]].join(' · ')}</Note>
       {said !== undefined && <p>{said}</p>}
+      {test.moves && MOVING.includes(test.state) && <Note>{texts.moving}</Note>}
       <WordsOf test={test} />
       <Table
         heads={[texts.version, texts.shareShort, texts.seen, texts.reached, texts.rate]}

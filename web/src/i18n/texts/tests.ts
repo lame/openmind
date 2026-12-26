@@ -14,6 +14,26 @@ export const testsPage = both(
     goals: { clicked: 'Click the button', schedule_seen: 'Look at the schedule' },
     goalDays: 'Days in which it counts',
     goalDaysHint: 'After they saw it. From 1 to 60.',
+    moves: 'Show the better version to more visitors, day by day',
+    movesMean:
+      'Every version keeps at least 10 percent. More visitors get what works, but the answer can take longer and is a little less exact.',
+    moving: 'Once the counts say something, the shares move to the better version once a day.',
+    howLong: 'How long will it take?',
+    visitorsAWeek: 'Visitors to that part in a week',
+    visitorsAWeekHint: 'Your site statistics know it. A guess helps too.',
+    rateNow: 'How many of 100 visitors do it today',
+    reckon: 'Work it out',
+    takes: (weeks: number) =>
+      `About ${weeks} weeks. Then a change of a fifth is found in four of five tests. A bigger change shows sooner.`,
+    aboutWeeks: (weeks: number) => `About ${weeks} weeks`,
+    overTwoYears: 'More than two years',
+    takesTooLong: (time: string) =>
+      `${time}, to find a change of a fifth. More than three months is not worth it. Test a part that more people see, or something that they do more often.`,
+    movesTake: 'Because its shares move, this test can take longer.',
+    neverShows: 'With a 0, no test can ever find a difference.',
+    fromEarlier:
+      'An earlier test of this part filled in what is here. Change it if you know better.',
+    cannotTell: 'Fill in both numbers, and we tell you how long it will take.',
     nameHint: 'If the page has its own words, use the name it knows.',
     inOne: (field: string, wrong: string) => `In one of the versions, ${field}: ${wrong}`,
     words: 'See the words',
@@ -87,6 +107,26 @@ export const testsPage = both(
     goals: { clicked: 'Tocar el botón', schedule_seen: 'Ver el horario' },
     goalDays: 'Días en los que cuenta',
     goalDaysHint: 'Después de verlo. De 1 a 60.',
+    moves: 'Mostrar la mejor versión a más visitantes, día a día',
+    movesMean:
+      'Cada versión conserva al menos el 10 por ciento. Más visitantes ven lo que funciona, pero la respuesta puede tardar más y es un poco menos exacta.',
+    moving: 'En cuanto los números digan algo, las partes pasan a la mejor versión una vez al día.',
+    howLong: '¿Cuánto va a tardar?',
+    visitorsAWeek: 'Visitantes de esa parte en una semana',
+    visitorsAWeekHint: 'Lo sabe la estadística de tu sitio. También sirve un cálculo aproximado.',
+    rateNow: 'Cuántos de cada 100 visitantes lo hacen hoy',
+    reckon: 'Calcularlo',
+    takes: (weeks) =>
+      `Unas ${weeks} semanas. Así se encuentra un cambio de una quinta parte en cuatro de cada cinco pruebas. Un cambio más grande se nota antes.`,
+    aboutWeeks: (weeks) => `Unas ${weeks} semanas`,
+    overTwoYears: 'Más de dos años',
+    takesTooLong: (time) =>
+      `${time}, para encontrar un cambio de una quinta parte. Más de tres meses no vale la pena. Prueba una parte que vea más gente, o algo que hagan más a menudo.`,
+    movesTake: 'Como sus partes cambian, esta prueba puede tardar más.',
+    neverShows: 'Con un 0, ninguna prueba puede encontrar una diferencia.',
+    fromEarlier:
+      'Una prueba anterior de esta parte llenó lo que ves aquí. Cámbialo si sabes algo mejor.',
+    cannotTell: 'Llena los dos números y te decimos cuánto va a tardar.',
     nameHint: 'Si la página tiene sus propias palabras, usa el nombre que ella conoce.',
     inOne: (field, wrong) => `En una de las versiones, ${field}: ${wrong}`,
     words: 'Ver las palabras',
