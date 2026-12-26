@@ -2820,6 +2820,166 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/imports/cut-over": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change over
+         * @description From now on the studio runs here: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.
+         */
+        readonly post: operations["cut_over"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/files/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say what a file is about
+         * @description Says what the rows of a file are, which column holds what, and how days and amounts are written. Without that, the file is taken away.
+         */
+        readonly post: operations["set_import_file"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/files/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a file to an import
+         * @description Begins to take in a CSV file. Says in how many parts to send it, one after the other.
+         */
+        readonly post: operations["start_import_file"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/names": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say what the old names stand for
+         * @description Says which service, person, room, pass or membership of yours each name of the old system means, whether to make a new one, or to leave its rows out. Then the rows are looked at again.
+         */
+        readonly post: operations["decide_import_names"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/one": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * How far an import is
+         * @description The files that were brought, what the names of the old system stand for, what will become of the rows, and what both systems say.
+         */
+        readonly get: operations["get_import"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/rows": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The rows to look at
+         * @description Rows of an import that cannot come over, or not all of it, and why.
+         */
+        readonly get: operations["list_import_rows"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/run": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Go on with an import
+         * @description Reads the new files, brings over what was read, takes all of it back, or lets the first bills go out after the move. It is done in the background.
+         */
+        readonly post: operations["run_import"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Bring a studio over
+         * @description Begins to bring clients, passes, memberships and bookings over from another system. Nothing of the studio changes until it is applied, and until the move all of it can be undone.
+         */
+        readonly post: operations["start_import"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/instructors": {
         readonly parameters: {
             readonly query?: never;
@@ -5592,6 +5752,26 @@ export interface paths {
          * @description The passes of one person, with the visits that are left.
          */
         readonly get: operations["list_client_passes"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/past-visits": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The visits from before the move
+         * @description What one person did in the system that the studio used before, the newest first.
+         */
+        readonly get: operations["list_past_visits"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -9162,6 +9342,16 @@ export interface components {
              */
             readonly version: number;
         };
+        readonly Compared: {
+            readonly measure: components["schemas"]["Measure"];
+            /** Format: int64 */
+            readonly ours: number;
+            /**
+             * Format: int64
+             * @description By the files of the old system, without what is over.
+             */
+            readonly theirs: number;
+        };
         readonly ConfirmAuthenticator: {
             /** @description The six digits the app shows now, as proof that it works. */
             readonly code: string;
@@ -9200,6 +9390,18 @@ export interface components {
             readonly phone: string;
             /** @constant */
             readonly type: "phone";
+        };
+        /** @description How many of a part have a verdict. */
+        readonly Count: {
+            readonly part: components["schemas"]["ImportPart"];
+            /** Format: uint32 */
+            readonly rows: number;
+            /**
+             * Format: uint32
+             * @description How many of them have something that a person should look at.
+             */
+            readonly troubled: number;
+            readonly verdict: components["schemas"]["Verdict"];
         };
         /**
          * @description Says what is in the drawer of a studio. The books follow it, and a difference is a cost, or takes
@@ -9698,8 +9900,38 @@ export interface components {
              */
             readonly version: number;
         };
+        /** @description The studio changes over: from now on it runs here. It cannot be undone. */
+        readonly CutOver: {
+            /**
+             * @description Since when the old system charges nobody. Needed when there are memberships.
+             * @default null
+             */
+            readonly autopay_off_on: string | null;
+            readonly import_id: string;
+            /**
+             * @description Why what differs or did not come over may stay so. Needed when there is any.
+             * @default null
+             */
+            readonly note: string | null;
+        };
         /** @enum {string} */
         readonly Day: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+        /**
+         * @description What comes first in a day of three numbers.
+         * @enum {string}
+         */
+        readonly DayOrder: "month_first" | "day_first";
+        readonly DecidedName: {
+            readonly decision: components["schemas"]["NameDecision"];
+            readonly kind: components["schemas"]["NameKind"];
+            /**
+             * @description Which one of ours, if it is one.
+             * @default null
+             */
+            readonly our_id: string | null;
+            /** @description As the import wrote it. */
+            readonly plain: string;
+        };
         readonly DecideExperiment: {
             readonly experiment_id: string;
             /** Format: uint32 */
@@ -9707,6 +9939,13 @@ export interface components {
             /** @description From now on everyone sees this one. */
             readonly winner_id: string;
         };
+        /** @description Says what names of the old system stand for here. */
+        readonly DecideImportNames: {
+            readonly import_id: string;
+            readonly names: readonly components["schemas"]["DecidedName"][];
+        };
+        /** @enum {string} */
+        readonly DecimalSign: "point" | "comma";
         /** @description Where people take part. */
         readonly Delivery: ("in_person" | "online_one_to_one" | "online_group") | "hybrid";
         readonly DeploymentInfo: {
@@ -10001,6 +10240,8 @@ export interface components {
             readonly link?: string | null;
             readonly network: components["schemas"]["Network"];
         };
+        /** @description What a column can hold. */
+        readonly Field: ("given_name" | "family_name" | "email" | "phone" | "born_on" | "tags" | "last_visit_on" | "pass_id" | "visits_left" | "visits_total" | "bought_on" | "starts_on" | "expires_on" | "membership_id" | "next_bill_on" | "committed_until" | "ends_on" | "membership_state" | "frozen_until" | "amount" | "gift_code" | "session_id" | "service" | "staff" | "day" | "time" | "end_time" | "minutes" | "capacity" | "room" | "booking_id" | "booking_state" | "sale_id" | "description" | "paid_with" | "total") | "person_id" | "full_name" | "marketing" | "product" | "price" | "value_left" | "billed_every" | "waitlist_place" | "card_customer";
         readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known" | "taken" | "shared_address";
         readonly FieldProblem: {
             readonly code: components["schemas"]["FieldCode"];
@@ -10634,6 +10875,119 @@ export interface components {
             readonly items: readonly components["schemas"]["IdeaInfo"][];
         };
         /**
+         * @description What the import does now, in the background.
+         * @enum {string}
+         */
+        readonly ImportBusy: "reading" | "checking" | "applying" | "switching" | "undoing";
+        /** @description One of ours that a name of the old system can stand for. */
+        readonly ImportChoice: {
+            readonly kind: components["schemas"]["NameKind"];
+            readonly name: string;
+            readonly our_id: string;
+        };
+        readonly ImportField: {
+            readonly field: components["schemas"]["Field"];
+            readonly wanted: components["schemas"]["Wanted"];
+        };
+        readonly ImportFileInfo: {
+            /** @description Whether all of it is here. */
+            readonly complete: boolean;
+            readonly file_id: string;
+            /** @description The columns that would fit, for each thing that it could be about. Some that are needed may lack. */
+            readonly fits: {
+                readonly [key: string]: {
+                    readonly [key: string]: number;
+                };
+            };
+            /** @description The names of its columns. */
+            readonly headers: readonly string[];
+            /** @description As a person confirmed it. */
+            readonly layout?: components["schemas"]["Layout"] | null;
+            /** @description What it seems to be about. */
+            readonly likely?: components["schemas"]["Layout"] | null;
+            readonly name: string;
+            /** @description Whether it was read. */
+            readonly read: boolean;
+            /** Format: uint32 */
+            readonly rows_read: number;
+            /** @description Its first rows. */
+            readonly sample: readonly (readonly string[])[];
+        };
+        readonly ImportFileStarted: {
+            readonly file_id: string;
+            /**
+             * Format: uint32
+             * @description How long each part is, but for the last one.
+             */
+            readonly part_bytes: number;
+            /** Format: uint32 */
+            readonly parts: number;
+        };
+        readonly ImportInfo: {
+            /** @description Whether the first bills of the memberships wait for a person. */
+            readonly bills_wait: boolean;
+            /** @description `None`: it waits for a person. */
+            readonly busy?: components["schemas"]["ImportBusy"] | null;
+            /** @description What they can stand for here. */
+            readonly choices: readonly components["schemas"]["ImportChoice"][];
+            /** @description What the old system says and what is here. Empty while it is busy. */
+            readonly compared: readonly components["schemas"]["Compared"][];
+            /** @description Empty while it is busy. */
+            readonly counts: readonly components["schemas"]["Count"][];
+            /** @description What the amounts are in, such as `USD`. */
+            readonly currency: string;
+            /** @description Why the work stands still. It is tried again by itself. */
+            readonly fault?: string | null;
+            readonly files: readonly components["schemas"]["ImportFileInfo"][];
+            readonly import_id: string;
+            /** @description Those of the rows that were read. */
+            readonly names: readonly components["schemas"]["ImportName"][];
+            readonly source: components["schemas"]["ImportSource"];
+            readonly state: components["schemas"]["ImportState"];
+            readonly studio_id: string;
+            readonly visits_taken_when_booked: boolean;
+        };
+        readonly ImportName: {
+            readonly decision: components["schemas"]["NameDecision"];
+            readonly kind: components["schemas"]["NameKind"];
+            readonly name: string;
+            /** @description Which one of ours it is, or seems to be while it is open. */
+            readonly our_id?: string | null;
+            readonly plain: string;
+        };
+        /** @description What a file can be about. In this order they are brought over, because each needs those before. */
+        readonly ImportPart: ("people" | "credit" | "gift_cards" | "passes" | "memberships" | "sessions" | "bookings" | "past_visits" | "past_sales" | "saved_cards") | "appointments";
+        readonly ImportRowInfo: {
+            /** @description What the other system calls it. */
+            readonly outside_id: string;
+            /** @description What it says, by field. */
+            readonly said: {
+                readonly [key: string]: string;
+            };
+            readonly troubles: readonly components["schemas"]["Trouble"][];
+            readonly verdict: components["schemas"]["Verdict"];
+        };
+        readonly ImportRows: {
+            readonly items: readonly components["schemas"]["ImportRowInfo"][];
+            readonly next?: string | null;
+        };
+        /** @description The system that a studio leaves. */
+        readonly ImportSource: ("mindbody" | "arketa") | "csv" | "openmind";
+        readonly ImportStarted: {
+            readonly import_id: string;
+        };
+        readonly ImportState: "undone" | "open" | "applied" | "moved";
+        readonly ImportTemplate: {
+            readonly fields: readonly components["schemas"]["ImportField"][];
+            readonly part: components["schemas"]["ImportPart"];
+        };
+        readonly ImportView: {
+            readonly import?: components["schemas"]["ImportInfo"] | null;
+            /** @description What a file about each thing can say. The names are those of our own templates. */
+            readonly templates: readonly components["schemas"]["ImportTemplate"][];
+        };
+        readonly ImportWork: "read" | "apply" | "undo" | "start_billing";
+        /**
          * @description What sales brought in and what stayed, without tax and tips. What went back as credit stayed. What
          *     was paid from a gift card or with credit came in before, so it does not count again.
          */
@@ -10745,6 +11099,15 @@ export interface components {
         };
         /** @description After a late cancel. */
         readonly LateRule: "give_back" | "keep_use";
+        /** @description What a file is about, as a person confirmed it. */
+        readonly Layout: {
+            /** @description Which column holds what, from 0. */
+            readonly columns: {
+                readonly [key: string]: number;
+            };
+            readonly part: components["schemas"]["ImportPart"];
+            readonly writing: components["schemas"]["Writing"];
+        };
         /** @description Gives up the order, so that its form takes no money any more. */
         readonly LeaveCheckout: {
             readonly order_id: string;
@@ -10895,6 +11258,8 @@ export interface components {
             /** @description Whether they may take serious steps now, such as a refund, without signing in again. */
             readonly strong: boolean;
         };
+        /** @description Something that must be the same on both sides before the switch. */
+        readonly Measure: ("people" | "gift_cards" | "pass_visits" | "memberships" | "bookings") | "credit" | "next_bills";
         readonly MediaInfo: {
             /** @description Where staff who are signed in can load it from. A clip also in pieces. */
             readonly address: string;
@@ -11125,10 +11490,14 @@ export interface components {
             /** @description The page of prices with the code filled in. */
             readonly link?: string | null;
         };
+        /** @description What a person decided about an outside name. */
+        readonly NameDecision: "open" | "ours" | "create" | "leave_out";
         readonly NamedRole: {
             readonly permissions: readonly components["schemas"]["Permission"][];
             readonly role: components["schemas"]["Role"];
         };
+        /** @description What an outside name stands for here. */
+        readonly NameKind: ("service" | "staff" | "room" | "membership") | "pass" | "appointment";
         readonly Needed: {
             readonly flag: string;
             readonly variation: string;
@@ -11659,6 +12028,18 @@ export interface components {
             readonly client: components["schemas"]["Client"];
             readonly email: string;
             readonly password: string;
+        };
+        /** @description How a visit of before the move ended. */
+        readonly PastOutcome: ("attended" | "no_show" | "late_cancelled" | "cancelled") | "unknown";
+        readonly PastVisit: {
+            readonly day: string;
+            readonly instructor?: string | null;
+            readonly outcome: components["schemas"]["PastOutcome"];
+            /** @description What the old system called the class. */
+            readonly service: string;
+        };
+        readonly PastVisits: {
+            readonly items: readonly components["schemas"]["PastVisit"][];
         };
         readonly PauseExperiment: {
             readonly experiment_id: string;
@@ -12777,6 +13158,17 @@ export interface components {
             readonly waitlist_most: number;
             readonly without_pass: components["schemas"]["WithoutPass"];
         };
+        /** @description The next piece of work of an import. It is done in the background. */
+        readonly RunImport: {
+            readonly import_id: string;
+            /**
+             * @description Whether the old system takes a visit off a pass when a class is booked, and not when it is
+             *     over. Leave it out to keep what was said before.
+             * @default null
+             */
+            readonly visits_taken_when_booked: boolean | null;
+            readonly work: components["schemas"]["ImportWork"];
+        };
         readonly RunState: ("open" | "cancelled" | "finished") | "draft";
         /** @description Off the whole sale, before tax that is added. */
         readonly SaleDiscount: {
@@ -13161,6 +13553,12 @@ export interface components {
             readonly limits: components["schemas"]["HourLimits"];
             readonly person_id: string;
             readonly studio_id: string;
+        };
+        /** @description Says what a file is about and which column holds what, or takes the file away. */
+        readonly SetImportFile: {
+            readonly file_id: string;
+            /** @description Without it, the file is taken away. */
+            readonly layout?: components["schemas"]["Layout"] | null;
         };
         /** @description Writes what clients see about someone who teaches. */
         readonly SetInstructor: {
@@ -13650,6 +14048,19 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        /** @description Begins to bring a studio over. A merchant can do it once, before it is live. */
+        readonly StartImport: {
+            readonly source: components["schemas"]["ImportSource"];
+            /** @description Where the classes of the old system are held. Its merchant gets the money. */
+            readonly studio_id: string;
+        };
+        /** @description Begins to take in a CSV file. Its bytes follow in parts, one after the other. */
+        readonly StartImportFile: {
+            /** Format: uint32 */
+            readonly bytes: number;
+            readonly import_id: string;
+            readonly name: string;
+        };
         readonly StartOutsideSignIn: {
             readonly provider: components["schemas"]["Provider"];
         };
@@ -14064,6 +14475,12 @@ export interface components {
         };
         /** @description A restore in an empty database of its own. The company's own data stays as it is. */
         readonly TrialState: "different" | "asked" | "equal";
+        readonly Trouble: {
+            readonly field: components["schemas"]["Field"];
+            readonly kind: components["schemas"]["TroubleKind"];
+        };
+        /** @description Why a row, or a part of it, cannot come over. */
+        readonly TroubleKind: ("missing" | "unreadable") | "unknown" | "conflict" | "repeated" | "changed_here" | "not_supported" | "assumed" | "owed";
         /** @description Restores a backup in an empty database of its own, to see that it works. */
         readonly TryBackup: {
             readonly backup_id: string;
@@ -14202,6 +14619,8 @@ export interface components {
             readonly name: string;
             readonly value: unknown;
         };
+        /** @description What will become of a row. */
+        readonly Verdict: ("create" | "same" | "problem") | "unchecked" | "link" | "update" | "gone" | "left_out" | "over";
         readonly VersionChance: {
             /**
              * Format: uint16
@@ -14314,6 +14733,8 @@ export interface components {
         readonly WaivePeriod: {
             readonly order_id: string;
         };
+        /** @description Whether a file about something is of any use without a column. */
+        readonly Wanted: ("needed" | "optional") | "one_of";
         /** @description How a client gets a time. */
         readonly Way: "at_once" | "ask_first" | "staff_only";
         readonly WeekInfo: {
@@ -14346,6 +14767,13 @@ export interface components {
         };
         /** @description When a client has no pass for what they want to book. */
         readonly WithoutPass: "refuse" | "at_desk" | "pay_online";
+        /** @description How a file writes what can be read in two ways. */
+        readonly Writing: {
+            /** @description For phone numbers without one, such as `1`. `None`: such numbers are left out. */
+            readonly country_code?: string | null;
+            readonly days: components["schemas"]["DayOrder"];
+            readonly decimals: components["schemas"]["DecimalSign"];
+        };
     };
     responses: never;
     parameters: never;
@@ -20158,6 +20586,332 @@ export interface operations {
             };
         };
     };
+    readonly cut_over: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "autopay_off_on": null,
+                 *       "import_id": "imp_00000000010000000000000000",
+                 *       "note": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CutOver"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_import_file: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "file_id": "fil_00000000010000000000000000",
+                 *       "layout": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetImportFile"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_import_file: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "bytes": 4000000,
+                 *       "import_id": "imp_00000000010000000000000000",
+                 *       "name": "clients.csv"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StartImportFile"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ImportFileStarted"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly decide_import_names: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "import_id": "imp_00000000010000000000000000",
+                 *       "names": [
+                 *         {
+                 *           "decision": "create",
+                 *           "kind": "pass",
+                 *           "our_id": null,
+                 *           "plain": "10 class pass"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DecideImportNames"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_import: {
+        readonly parameters: {
+            readonly query?: {
+                readonly merchant_id?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ImportView"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_import_rows: {
+        readonly parameters: {
+            readonly query: {
+                readonly after?: string | null;
+                readonly import_id: string;
+                readonly part: components["schemas"]["ImportPart"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ImportRows"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly run_import: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "import_id": "imp_00000000010000000000000000",
+                 *       "visits_taken_when_booked": null,
+                 *       "work": "read"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RunImport"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_import: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "source": "csv",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StartImport"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ImportStarted"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_instructors: {
         readonly parameters: {
             readonly query?: never;
@@ -25590,6 +26344,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Passes"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_past_visits: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PastVisits"];
                 };
             };
             /** @description A problem */

@@ -1,7 +1,7 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { inLanguage } from '../../domain/copy.ts';
-import { clockText, momentText } from '../../domain/days.ts';
+import { clockText, dateText, momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
 import { useOffer, useOwnLanguage } from '../../parts/company.ts';
@@ -31,6 +31,32 @@ export function BookingsOf({ person }: { person: string }) {
         }}
       </Shown>
     </Section>
+  );
+}
+
+/** What they did in the system before this one. Most studios have none. */
+export function PastVisitsOf({ person }: { person: string }) {
+  const texts = useMessages().importPage;
+  const language = useLanguage();
+  const { outcome } = useRead('/api/v1/people/past-visits', { person_id: person });
+  const items = outcome?.type === 'ok' ? outcome.value.items : [];
+  return (
+    items.length > 0 && (
+      <Section title={texts.pastVisits}>
+        <List>
+          {items.map(({ day, service, instructor, outcome: how }, place) => (
+            <Item key={place}>
+              {service}
+              <Note>
+                {[dateText(day, language), instructor, texts.outcomes[how]]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Note>
+            </Item>
+          ))}
+        </List>
+      </Section>
+    )
   );
 }
 

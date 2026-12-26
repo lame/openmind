@@ -16,6 +16,7 @@ use openmind_app::before::Services;
 use openmind_app::checkout::{box_page, news};
 use openmind_app::effects::{self, Outside};
 use openmind_app::flags::triggers::PULLED_AT;
+use openmind_app::imports::job as imports;
 use openmind_app::jobs;
 use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
@@ -30,6 +31,8 @@ use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
+use openmind_ports::files::Files;
+use openmind_ports::repos::Store;
 use openmind_ports::repos::jobs::JobName;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
@@ -154,17 +157,24 @@ impl DurableObject for CompanyStore {
         };
         // Backups take long. A code to sign in with must not wait for them, nor a free place.
         let is_over = Cell::new(false);
-        let backups = async {
-            let went = backups::run_due(tools, &ask).await;
+        let longer = async {
+            let kept: (&dyn Store, &dyn Files) = (store, &*self.files);
+            let went = join(backups::run_due(tools, &ask), imports::run_due(kept, &ask)).await;
             is_over.set(true);
             went
         };
-        let (backups, (jobs, effects)) = join(backups, self.work(store, &with, &is_over)).await;
+        let ((backups, imports), (jobs, effects)) =
+            join(longer, self.work(store, &with, &is_over)).await;
         self.tell(store);
         // Someone may have asked for something meanwhile.
         let jobs = jobs.and_then(|_| jobs::next(store, &JobName::ALL, WorkerClock.now()));
         let mut soonest = Ok(Timestamp::MAX);
-        for (part, went) in [("jobs", jobs), ("effects", effects), ("backups", backups)] {
+        for (part, went) in [
+            ("jobs", jobs),
+            ("effects", effects),
+            ("backups", backups),
+            ("imports", imports),
+        ] {
             if let Err(fault) = &went {
                 worker::console_error!("{part}: {fault}");
             }

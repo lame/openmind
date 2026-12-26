@@ -114,7 +114,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
                 // Not among those asked for: they wait for others, which no transaction may.
-                JobName::BackUp | JobName::TryBackup => after(ask.now, HOUR),
+                JobName::BackUp | JobName::TryBackup | JobName::BringOver => after(ask.now, HOUR),
             };
             repos.jobs().went_well(job.name, ask.now, next)?;
             Ok(Ending::Keep)

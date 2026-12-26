@@ -46,6 +46,7 @@ mod flags;
 mod forms;
 mod gift_cards;
 mod homes;
+mod imports;
 mod levels;
 mod links;
 mod live;
@@ -634,6 +635,14 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),
     ("remove_program", ProblemCode::NotFound),
+    // Nobody began one.
+    ("list_import_rows", ProblemCode::NotFound),
+    ("start_import", ProblemCode::NotFound),
+    ("start_import_file", ProblemCode::NotFound),
+    ("set_import_file", ProblemCode::NotFound),
+    ("decide_import_names", ProblemCode::NotFound),
+    ("run_import", ProblemCode::NotFound),
+    ("cut_over", ProblemCode::NotFound),
     ("change_flag", ProblemCode::NotFound),
     ("set_flag_state", ProblemCode::NotFound),
     ("set_flag", ProblemCode::NotFound),
