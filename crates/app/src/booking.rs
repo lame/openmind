@@ -248,13 +248,26 @@ fn pay(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
-    let PayWith::Pass(used) = how else {
-        return Ok(());
-    };
     if let Some((late, _)) = late_use(place, &row.person, repos)? {
         passes::give_back(&late, repos, ask)?;
     }
-    passes::take(used, &row.id, repos, ask)
+    match how {
+        PayWith::Pass(used) => passes::take(used, &row.id, repos, ask),
+        PayWith::AtDesk => Ok(()),
+    }
+}
+
+fn keep_wish(row: &BookingRow, wish: &PayWish, repos: &dyn Repos) -> Result<(), DbFault> {
+    match row.state {
+        BookingState::Waitlisted => repos.bookings().set_wish(&row.id, wish),
+        BookingState::Held
+        | BookingState::Offered
+        | BookingState::Booked
+        | BookingState::Cancelled
+        | BookingState::LateCancelled
+        | BookingState::Attended
+        | BookingState::NoShow => Ok(()),
+    }
 }
 
 /// Whoever waited pays as they said when they joined the line, unless they now name a pass.
@@ -305,7 +318,7 @@ struct Guest<'a> {
 fn book(
     place: &Place,
     guest: &Guest<'_>,
-    wish: &BookingAsk,
+    asked: &BookingAsk,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<BookingRow, Stop> {
@@ -314,24 +327,35 @@ fn book(
     let current = current(place, guest.person, repos, ask.now)?;
     let facts = facts(place, guest.person, current.as_ref(), repos, ask.now)?;
     let wish = &BookingAsk {
-        pay: wish_of(current.as_ref(), &wish.pay, repos)?,
-        ..wish.clone()
+        pay: wish_of(current.as_ref(), &asked.pay, repos)?,
+        ..asked.clone()
     };
-    let plan = decide_booking(&facts, wish, ask.now).map_err(|why| refused(&why))?;
+    let plan = match decide_booking(&facts, wish, ask.now) {
+        // The desk books without a pass too, also when the one that was named is of no use now.
+        Err(BookingRefusal::NoUsablePass(_)) if asked.pay == PayWish::PassOrDesk => {
+            decide_booking(&facts, asked, ask.now)
+        }
+        decided => decided,
+    };
+    let plan = plan.map_err(|why| refused(&why))?;
     let (start, how) = match plan {
-        BookingPlan::Already(_) => return Ok(current.ok_or(ProblemCode::NotFound)?),
-        BookingPlan::JoinWaitlist => (Start::Waits, PayWith::AtDesk),
-        BookingPlan::Confirm { pay } => (Start::HasPlace, pay),
-        BookingPlan::HoldForPayment { until } => (Start::Pays { until }, PayWith::AtDesk),
+        BookingPlan::Already(_) => {
+            let row = current.ok_or(ProblemCode::NotFound)?;
+            keep_wish(&row, &wish.pay, repos)?;
+            return Ok(row);
+        }
+        BookingPlan::JoinWaitlist => (Start::Waits, None),
+        BookingPlan::Confirm { pay } => (Start::HasPlace, Some(pay)),
+        BookingPlan::HoldForPayment { until } => (Start::Pays { until }, None),
     };
     let row = match current {
         Some(row) => go_on(row, wish.mode, start, repos, ask)?,
         None => begin(place, guest, (wish.mode, start), repos, ask)?,
     };
-    if row.state == BookingState::Waitlisted {
-        repos.bookings().set_wish(&row.id, &wish.pay)?;
+    keep_wish(&row, &wish.pay, repos)?;
+    if let Some(how) = how {
+        pay(&how, &row, place, repos, ask)?;
     }
-    pay(&how, &row, place, repos, ask)?;
     Ok(row)
 }
 

@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
+use openmind_core::id::{Id, Session};
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
@@ -93,18 +94,35 @@ pub fn next(store: &dyn Store, now: Timestamp) -> Result<Timestamp, DbFault> {
     Ok(next.unwrap_or(now))
 }
 
+/// The next sessions with a line, from where the last run stopped. After the last one it starts over.
+fn some_lines(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<Id<Session>>, DbFault> {
+    let job = JobName::MoveWaitlists;
+    let stopped_at = repos.jobs().cursor(job)?.and_then(|id| id.parse().ok());
+    let lines = repos
+        .bookings()
+        .with_line(stopped_at.as_ref(), ask.now, LINES_AT_ONCE)?;
+    let is_full = lines.len() >= usize::try_from(LINES_AT_ONCE).unwrap_or(usize::MAX);
+    let last = lines.last().filter(|_| is_full);
+    repos
+        .jobs()
+        .set_cursor(job, last.map_or("", Id::as_str), ask.now)?;
+    Ok(lines)
+}
+
 /// Ends the holds and offers that ran out, and gives their places to those who wait.
 fn move_waitlists(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     let over = repos.bookings().run_out(None, ask.now, HOLDS_AT_ONCE)?;
     let mut sessions: BTreeSet<_> = over.into_iter().map(|row| row.session).collect();
     // Also where nothing ran out: the rules may have changed.
-    sessions.extend(repos.bookings().with_line(ask.now, LINES_AT_ONCE)?);
+    let lines = some_lines(repos, ask)?;
+    let more = lines.len() >= usize::try_from(LINES_AT_ONCE).unwrap_or(usize::MAX);
+    sessions.extend(lines);
     for session in &sessions {
         let place = Place::read(session, repos).map_err(fault)?;
         fill(&place, repos, ask).map_err(fault)?;
     }
     let next = repos.bookings().next_run_out()?;
-    let later = after(ask.now, HOUR);
+    let later = again(more, ask);
     Ok(next.map_or(later, |next| {
         next.clamp(after(ask.now, SignedDuration::from_secs(1)), later)
     }))

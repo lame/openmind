@@ -138,9 +138,21 @@ pub trait BookingRepo {
     ) -> Result<Option<BookingRow>, DbFault>;
     /// How someone who waits wants to pay. `None`: they said nothing about it.
     fn wish(&self, booking: &Id<Booking>) -> Result<Option<PayWish>, DbFault>;
+    /// Also instead of what they said before.
     fn set_wish(&self, booking: &Id<Booking>, wish: &PayWish) -> Result<(), DbFault>;
-    /// Sessions still to come that someone waits for. The soonest first.
-    fn with_line(&self, now: Timestamp, most: u32) -> Result<Vec<Id<Session>>, DbFault>;
+    /// Sessions still to come that someone waits for or has an offer in, by their id.
+    fn with_line(
+        &self,
+        after: Option<&Id<Session>>,
+        now: Timestamp,
+        most: u32,
+    ) -> Result<Vec<Id<Session>>, DbFault>;
+    /// Offers of a session that are open for longer than this.
+    fn offered_after(
+        &self,
+        session: &Id<Session>,
+        last: Timestamp,
+    ) -> Result<Vec<BookingRow>, DbFault>;
     /// The lowest and the highest number in line, if anyone waits.
     fn line_ends(&self, session: &Id<Session>) -> Result<Option<(i64, i64)>, DbFault>;
     /// Holds and offers that are over, in one session or in all.

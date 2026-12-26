@@ -134,9 +134,9 @@ A franchise can go live one merchant at a time.
 
 - Seats taken = booked + attended + holds and offers that have not run out. An expired hold counts as free at once, before the clean-up job runs.
 - A hold lasts 10 minutes. It is made only when the person must pay.
-- When a seat opens, the first in line is booked or offered it, by studio policy. After the cancellation deadline they are always asked first, because they could not give it back for free. An offer lasts `offer_minutes`, but never past the moment booking closes or the last `quiet_minutes` begin. Then nobody is moved, and whoever comes first can book.
+- When a seat opens, the first in line is booked or offered it, by studio policy. After the cancellation deadline they are always asked first, because they could not give it back for free. An offer lasts `offer_minutes`, but never past the moment booking closes or the last `quiet_minutes` begin. Then nobody is moved, and whoever comes first can book. When the class or the rules move, open offers are shortened to match.
 - Whoever joins the line says how they pay (a pass, or at the desk when staff add them), and that still counts when their turn comes.
-- A waitlisted person's pass is checked again at that moment. If it no longer works, they are skipped and told why.
+- A waitlisted person's pass, and whether they are free, is checked again when a place opens for them, never while it is still full. If it no longer works, they are skipped and told why.
 - Who cancels late and then books the same class again pays once: the first visit is given back.
 - When the studio cancels a class, whoever had cancelled late gets the visit back too.
 - A use is earned once (`earned_uses`), when the outcome is final or at a late cancel. Giving it back later undoes that. Sessions from before the studio went live are never earned here.

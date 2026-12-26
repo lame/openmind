@@ -146,6 +146,13 @@ pub struct Places {
     pub online: u32,
 }
 
+impl BookingFacts {
+    /// Whether nobody more can take part in this way.
+    pub fn is_full(&self, mode: Attendance) -> bool {
+        self.session.places.minus(self.taken).of(mode) == 0
+    }
+}
+
 impl Places {
     pub fn of(self, mode: Attendance) -> u32 {
         match mode {
@@ -334,8 +341,7 @@ fn check_open(facts: &BookingFacts, by: AskedBy, now: Timestamp) -> Result<(), B
 }
 
 fn has_place(facts: &BookingFacts, ask: &BookingAsk) -> bool {
-    let left = facts.session.places.minus(facts.taken).of(ask.mode);
-    left > 0 || (ask.by, ask.if_full) == (AskedBy::Staff, IfFull::AddPlace)
+    !facts.is_full(ask.mode) || (ask.by, ask.if_full) == (AskedBy::Staff, IfFull::AddPlace)
 }
 
 fn can_wait(facts: &BookingFacts, now: Timestamp) -> CanWait {
@@ -470,10 +476,15 @@ pub enum FreePlace {
     Leave,
 }
 
-pub fn free_place(policy: &BookingPolicy, starts_at: Timestamp, now: Timestamp) -> FreePlace {
-    // Nobody can take a place after booking closes, and in the last minutes nobody has to look.
+/// When every offer is over. Nobody can take a place after booking closes, and in the last minutes
+/// nobody has to look.
+pub fn last_offer(policy: &BookingPolicy, starts_at: Timestamp) -> Timestamp {
     let quiet_from = earlier(starts_at, minutes(policy.quiet_minutes));
-    let last = quiet_from.min(policy.closes_at(starts_at));
+    quiet_from.min(policy.closes_at(starts_at))
+}
+
+pub fn free_place(policy: &BookingPolicy, starts_at: Timestamp, now: Timestamp) -> FreePlace {
+    let last = last_offer(policy, starts_at);
     if policy.waitlist == WaitlistRule::Off || now >= last {
         return FreePlace::Leave;
     }

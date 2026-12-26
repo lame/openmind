@@ -130,7 +130,11 @@ pub fn session_cancelled(
 ) -> Result<(), Stop> {
     let rows = repos.bookings().live_in(&session.id)?;
     let late = repos.bookings().late(&session.id, None)?;
+    if rows.is_empty() && late.is_empty() {
+        return Ok(());
+    }
     let place = Place::of(session.clone(), repos)?;
+    place.check_ours()?;
     let mut ended: Vec<_> = late.into_iter().map(|row| row.id).collect();
     for row in rows {
         ended.push(step(row, BookingEvent::SessionCancelled, None, repos, ask)?.id);

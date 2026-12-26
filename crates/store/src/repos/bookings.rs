@@ -337,20 +337,50 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
             PayWish::AtDesk => ("desk", None),
         };
         self.0.run(
-            "INSERT INTO booking_wishes (booking_id, pays, entitlement_id) VALUES (?, ?, ?)",
+            "INSERT INTO booking_wishes (booking_id, pays, entitlement_id) VALUES (?, ?, ?)
+             ON CONFLICT DO UPDATE SET pays = excluded.pays, entitlement_id = excluded.entitlement_id",
             &[booking.as_str().into(), how.into(), pass.into()],
         )?;
         Ok(())
     }
 
-    fn with_line(&self, now: Timestamp, most: u32) -> Result<Vec<Id<Session>>, DbFault> {
+    fn with_line(
+        &self,
+        after: Option<&Id<Session>>,
+        now: Timestamp,
+        most: u32,
+    ) -> Result<Vec<Id<Session>>, DbFault> {
         self.0.rows(
             "SELECT session_id FROM sessions
-             WHERE session_id IN (SELECT session_id FROM bookings WHERE state = 'waitlisted')
-               AND state = 'open' AND starts_at > ?
-             ORDER BY starts_at, session_id LIMIT ?",
-            &[at(now), i64::from(most).into()],
+             WHERE session_id IN (
+                 SELECT session_id FROM bookings WHERE state = 'waitlisted'
+                 UNION SELECT session_id FROM bookings
+                 WHERE hold_expires_at IS NOT NULL AND state = 'offered')
+               AND state = 'open' AND starts_at > ? AND session_id > ?
+             ORDER BY session_id LIMIT ?",
+            &[
+                at(now),
+                after.map_or("", Id::as_str).into(),
+                i64::from(most).into(),
+            ],
             |row| parsed(row, "session_id"),
+        )
+    }
+
+    fn offered_after(
+        &self,
+        session: &Id<Session>,
+        last: Timestamp,
+    ) -> Result<Vec<BookingRow>, DbFault> {
+        self.0.rows(
+            concat!(
+                "SELECT ",
+                booking_columns!(),
+                " FROM bookings AS b WHERE b.session_id = ? AND b.state = 'offered'
+                    AND b.hold_expires_at > ?"
+            ),
+            &[session.as_str().into(), at(last)],
+            booking,
         )
     }
 

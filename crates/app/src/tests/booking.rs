@@ -477,7 +477,9 @@ fn who_cancels_late_and_books_again_pays_once() {
     desk.at("2027-01-08T12:00:00Z");
     desk.cancel(EVE, &made.booking_id);
     assert_eq!(desk.left(EVE), Some(0));
-    assert_eq!(desk.options(EVE, &class).outlook, Outlook::UsesPass);
+    let options = desk.options(EVE, &class);
+    assert_eq!(options.outlook, Outlook::UsesPass);
+    assert_eq!(options.passes[0].problem, None);
     assert!(desk.book(EVE, &class).is_ok());
     assert_eq!(desk.left(EVE), Some(0));
     let studio = &desk.classes.office.studio;
@@ -533,6 +535,8 @@ fn the_pass_that_was_named_in_line_is_the_one_that_pays() {
     );
     let class = desk.class("2027-01-08", 1);
     let made: BookingMade = read(desk.book(EVE, &class));
+    // Naming it later, while in line, counts too.
+    desk.wait(FLO, &class);
     let named = BookSession {
         pass_id: Some(id(FLO)),
         wait: true,
@@ -560,4 +564,43 @@ fn who_has_booked_something_is_not_archived() {
     assert_eq!(code(desk.act(ANA, &archive)), Some(ProblemCode::InUse));
     desk.cancel(EVE, &made.booking_id);
     assert!(desk.act(ANA, &archive).is_ok());
+}
+
+#[test]
+fn nobody_loses_their_turn_while_it_is_still_full() {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 5);
+    desk.give_pass(FLO, 1);
+    let class = desk.class("2027-01-08", 1);
+    let made: BookingMade = read(desk.book(EVE, &class));
+    desk.wait(FLO, &class);
+    // The only visit of Flo is on something else for a while.
+    let other = desk.class("2027-01-07", 5);
+    let backup: BookingMade = read(desk.book(FLO, &other));
+    desk.at("2027-01-05T16:00:00Z");
+    desk.classes.work();
+    desk.cancel(FLO, &backup.booking_id);
+    desk.cancel(EVE, &made.booking_id);
+    assert_eq!(desk.state(FLO), Some(BookingState::Booked));
+}
+
+#[test]
+fn an_offer_ends_with_booking_also_when_the_class_moves() {
+    let desk = Desk::open();
+    desk.give_pass(EVE, 5);
+    desk.give_pass(FLO, 5);
+    let long = BookingPolicy {
+        offer_minutes: 48 * 60,
+        ..asks_them()
+    };
+    assert!(desk.rules(long).is_ok());
+    let class = desk.class("2027-01-08", 1);
+    let made: BookingMade = read(desk.book(EVE, &class));
+    desk.wait(FLO, &class);
+    desk.cancel(EVE, &made.booking_id);
+    let mut plan = desk.classes.plan("18:00");
+    plan.capacity = 1;
+    assert!(desk.act(ANA, &change(class, "2027-01-06", plan, 1)).is_ok());
+    let until = desk.bookings(FLO).coming[0].kept_until.unwrap();
+    assert_eq!(until.to_string(), "2027-01-06T21:00:00Z");
 }

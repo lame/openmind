@@ -253,6 +253,8 @@ fn nothing_is_booked_or_settled_while_another_system_runs_the_studio() {
     assert_eq!(code(refused), Some(ProblemCode::NotLive));
     let refused = desk.act(CY, &cancels(&eve, true));
     assert_eq!(code(refused), Some(ProblemCode::NotLive));
+    let refused = desk.act(super::office::ANA, &super::schedule::cancel(class.clone()));
+    assert_eq!(code(refused), Some(ProblemCode::NotLive));
     desk.at("2027-01-07T01:00:00Z");
     desk.classes.work();
     assert_eq!(desk.finals(), 0);
@@ -359,4 +361,28 @@ fn a_check_in_comes_too_late_once_all_is_settled() {
     let (desk, _, [_, flo]) = settled();
     let late = desk.check_in(CY, &flo);
     assert_eq!(code(late), Some(ProblemCode::NotOpen));
+}
+
+#[test]
+fn who_cancels_late_and_then_pays_at_the_desk_does_not_pay_twice() {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 1);
+    let class = desk.class("2027-01-08", 1);
+    let eve = desk.books(EVE, &class).booking_id;
+    desk.at("2027-01-08T12:00:00Z");
+    assert!(desk.act(CY, &cancels(&eve, false)).is_ok());
+    assert_eq!(desk.left(EVE), Some(0));
+    let at_desk = BookForClient {
+        pays_at_desk: true,
+        ..for_client(&class, EVE)
+    };
+    let again: BookingMade = read(desk.act(CY, &at_desk));
+    assert_eq!(desk.left(EVE), Some(1));
+    let pays = UsePass {
+        studio_id: id(1),
+        booking_id: again.booking_id,
+        pass_id: None,
+    };
+    assert!(desk.act(CY, &pays).is_ok());
+    assert_eq!(desk.left(EVE), Some(0));
 }
