@@ -21,5 +21,7 @@ createRoot(place).render(
     ticket={ticket}
     language={pickLanguage(navigator.languages)}
     stripe={boxStripe}
+    // eslint-disable-next-line no-restricted-syntax -- the one place of the box where the time comes in
+    now={() => new Date()}
   />,
 );

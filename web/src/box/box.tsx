@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Schemas } from '../api/client.ts';
+import { isPassing, type Schemas } from '../api/client.ts';
 import { useAct, useRead } from '../api/hooks.ts';
 import { moneyText } from '../domain/money.ts';
 import type { Typed as FormTyped } from '../domain/typed.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
-import { useAgainWhile } from '../parts/again-while.ts';
+import { useAgainAt, useAgainWhile } from '../parts/again-while.ts';
 import { Form, TextField } from '../parts/form.tsx';
 import { OrderLines } from '../parts/order-lines.tsx';
 import type { BoxForm, BoxStripe } from '../platform/box-form.ts';
@@ -19,6 +19,7 @@ export interface Around {
   readonly page: PageAround;
   readonly look: Drawn | undefined;
   readonly stripe: (publicKey: string) => Promise<BoxStripe | null>;
+  readonly time: () => Date;
   /** The address of this box as a page of its own. */
   readonly outside: string;
 }
@@ -29,10 +30,10 @@ export function PayBox(around: Around) {
   if (outcome === undefined) {
     return null;
   }
-  if (outcome.type === 'offline') {
-    return <Unreached again={again} />;
+  if (outcome.type !== 'ok' && isPassing(outcome)) {
+    return <Unreached offline={outcome.type === 'offline'} again={again} />;
   }
-  if (outcome.type === 'problem') {
+  if (outcome.type !== 'ok') {
     return <Gone page={around.page} />;
   }
   const { origin } = around.page;
@@ -50,11 +51,11 @@ function Gone({ page: { tell } }: { page: PageAround }) {
   return <Alert>{texts.boxGone}</Alert>;
 }
 
-function Unreached({ again }: { again: () => void }) {
+function Unreached({ offline, again }: { offline: boolean; again: () => void }) {
   const messages = useMessages();
   return (
     <>
-      <Alert>{messages.offline}</Alert>
+      <Alert>{offline ? messages.offline : messages.problems.service_unavailable}</Alert>
       <Button onPress={again}>{messages.tryAgain}</Button>
     </>
   );
@@ -110,6 +111,24 @@ function useTelling({ tell }: PageAround, shown: Shown): () => void {
   };
 }
 
+/** The page must not be closed while a card is asked, also after the button was pressed. */
+function useBusy({ tell }: PageAround, shown: Shown) {
+  // Once it was asked, what was shown before is old, and the next answer tells how it stands.
+  const [asking, setAsking] = useState<'asking' | Shown | null>(null);
+  const isBusy = asking === 'asking' || asking === shown || shown.now.type === 'working';
+  const told = useRef(false);
+  useEffect(() => {
+    if (told.current !== isBusy) {
+      told.current = isBusy;
+      tell({ v: 1, type: 'busy', busy: isBusy });
+    }
+  }, [tell, isBusy]);
+  const onBusy = (step: 'asking' | 'asked' | 'free') => {
+    setAsking(step === 'free' ? null : step === 'asked' ? shown : step);
+  };
+  return { isBusy, onBusy };
+}
+
 function useStripe(open: Around['stripe'], publicKey: string | null | undefined) {
   const [stripe, setStripe] = useState<BoxStripe | null | undefined>();
   useEffect(() => {
@@ -131,6 +150,7 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
   const texts = useMessages().payPage;
   const { page, outside } = around;
   const stripe = useStripe(around.stripe, shown.public_key);
+  const { isBusy, onBusy } = useBusy(page, shown);
   const tellAgain = useTelling(page, shown);
   const [sent, setSent] = useState(0);
   const onSend = () => {
@@ -139,7 +159,8 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
   };
   const { now, order, buyer } = shown;
   const isUnderWay = now.type === 'working' || now.type === 'bank_check';
-  useAgainWhile(isUnderWay, again, `${now.type} ${String(sent)}`);
+  useAgainWhile(isUnderWay || isBusy, again, `${now.type} ${String(sent)}`);
+  useAgainAt(shown.ends_at, around.time, again);
   return (
     <>
       <h1>{shown.studio}</h1>
@@ -154,6 +175,8 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
           page={page}
           outside={outside}
           onSend={onSend}
+          onBusy={onBusy}
+          onRefused={again}
         />
       )}
       {now.type === 'bank_check' && stripe === null && <Outside page={page} address={outside} />}
@@ -165,6 +188,7 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
           page={page}
           outside={outside}
           onSend={onSend}
+          onBusy={onBusy}
         />
       )}
     </>
@@ -259,7 +283,18 @@ function useForm(shown: Shown, { stripe, look }: Card) {
   return { around, form: stripe === null ? null : form };
 }
 
-function Typing({ shown, onSend, ...card }: Card & { shown: Shown; onSend: () => void }) {
+interface Steps {
+  readonly onSend: () => void;
+  readonly onBusy: ReturnType<typeof useBusy>['onBusy'];
+}
+
+function Typing({
+  shown,
+  onSend,
+  onBusy,
+  onRefused,
+  ...card
+}: Card & Steps & { shown: Shown; onRefused: () => void }) {
   const messages = useMessages();
   const texts = messages.payPage;
   const language = useLanguage();
@@ -271,17 +306,22 @@ function Typing({ shown, onSend, ...card }: Card & { shown: Shown; onSend: () =>
   const money = (amount: number) => moneyText(amount, order.currency, language);
   const pay = async (typed: FormTyped, form: BoxForm) => {
     setState({ busy: true });
-    page.tell({ v: 1, type: 'busy', busy: true });
+    onBusy('asking');
     const read = await form.read().catch(() => ({ wrong: '' }));
     if ('token' in read) {
       const email = keeps_card ? typed.text('email') : null;
       onSend();
-      await acting.act({ confirmation_token: read.token, email });
+      const outcome = await acting.act({ confirmation_token: read.token, email });
+      if (outcome.type !== 'ok') {
+        // The time may be over, or the order was left.
+        onRefused();
+      }
+      onBusy(outcome.type === 'ok' ? 'asked' : 'free');
       setState({ busy: false });
     } else {
       setState({ busy: false, wrong: read.wrong === '' ? texts.noForm : read.wrong });
+      onBusy('free');
     }
-    page.tell({ v: 1, type: 'busy', busy: false });
   };
   const { failure } = acting;
   return (
@@ -349,22 +389,19 @@ function BankCheck({
   page,
   outside,
   onSend,
-}: Pick<Around, 'page' | 'outside'> & {
-  secret: string;
-  stripe: BoxStripe;
-  onSend: () => void;
-}) {
+  onBusy,
+}: Pick<Around, 'page' | 'outside'> & Steps & { secret: string; stripe: BoxStripe }) {
   const texts = useMessages().payPage;
   const { act } = useAct('/api/v1/checkout/box/go-on');
   const [state, setState] = useState<'open' | 'closed' | 'failed'>('open');
   const check = async () => {
     setState('open');
-    page.tell({ v: 1, type: 'busy', busy: true });
+    onBusy('asking');
     const wasShown = await stripe.bankCheck(secret).catch(() => false);
-    await act({});
+    const outcome = await act({});
     onSend();
     setState(wasShown ? 'closed' : 'failed');
-    page.tell({ v: 1, type: 'busy', busy: false });
+    onBusy(outcome.type === 'ok' ? 'asked' : 'free');
   };
   const latest = useRef(check);
   useEffect(() => {

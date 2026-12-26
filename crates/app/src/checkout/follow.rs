@@ -257,7 +257,7 @@ async fn way(facts: &Facts, store: &dyn Store) -> Result<Written<PayHow>, DbFaul
     Ok(Written::Done(how))
 }
 
-async fn start(facts: &Facts, store: &dyn Store, now: Timestamp) -> Result<Heard, DbFault> {
+async fn start(facts: &Facts, store: &dyn Store) -> Result<Heard, DbFault> {
     let Facts { row, order, .. } = facts;
     let refused = |fault: ServiceFault| {
         let is_over = row.state == PaymentState::Starting && is_final(&fault);
@@ -282,11 +282,6 @@ async fn start(facts: &Facts, store: &dyn Store, now: Timestamp) -> Result<Heard
     };
     Ok(match facts.account.start(&ask).await {
         Written::Not(fault) => refused(fault),
-        // If it is there after all, only our own key could take money with it.
-        Written::Maybe(fault) if has_waited(row, now) => Heard {
-            event: Some(PaymentEvent::Shows(Shown::Unknown)),
-            ..Heard::nothing(fault)
-        },
         written @ (Written::Done(_) | Written::Maybe(_)) => Heard::written(written),
     })
 }
@@ -336,7 +331,7 @@ async fn look(
         }
         From::Here(..) if is_wanted && seen.waits_for == Some(WaitsFor::Us) => {
             // The bank is done with the person, also if they closed the page since.
-            let again = facts.account.confirm_again(&facts.row.id, known_as);
+            let again = facts.account.confirm_again(&facts.row.id, known_as, now);
             Heard::written(again.await)
         }
         From::Here(..) | From::Form | From::FormToKeep(_) | From::Saved(..) | From::Gone => {
@@ -392,7 +387,22 @@ async fn ask_provider(facts: &Facts, store: &dyn Store, now: Timestamp) -> Resul
         (Move::Start | Move::Look | Move::Cancel, _) if matches!(facts.from, From::Gone) => {
             Heard::event(PaymentEvent::Shows(Shown::Unknown))
         }
-        (Move::Start | Move::Look | Move::Cancel, _) => return start(facts, store, now).await,
+        // Without its number no card was asked for money. If it is at Stripe after all, only our own
+        // key could take money with it.
+        (Move::Start | Move::Look | Move::Cancel, None)
+            if row.here.is_some() && (!is_wanted || has_waited(row, now)) =>
+        {
+            let why = if is_wanted {
+                PaymentFailure::NotTaken
+            } else {
+                PaymentFailure::GivenUp
+            };
+            Heard {
+                why: Some(why),
+                ..Heard::event(PaymentEvent::Shows(Shown::Unknown))
+            }
+        }
+        (Move::Start | Move::Look | Move::Cancel, _) => return start(facts, store).await,
     })
 }
 

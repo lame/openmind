@@ -218,7 +218,9 @@ pub fn forget_old(repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
 fn stands(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BoxNow, DbFault> {
     let payment = repos.card_payments().last_of(&order.id)?;
     let is_open = payment.as_ref().is_some_and(|row| row.state.is_open());
-    if !is_open && order.paid_at.is_none() && repos.payment_box().was_left(&order.id)? {
+    let goes_back = |row: &CardPaymentRow| row.failure == Some(PaymentFailure::SentBack);
+    let has_money = order.paid_at.is_some() || payment.as_ref().is_some_and(goes_back);
+    if !is_open && !has_money && repos.payment_box().was_left(&order.id)? {
         return Ok(BoxNow::Over);
     }
     let seen = match ask.outside {

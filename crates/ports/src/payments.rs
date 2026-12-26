@@ -293,6 +293,7 @@ pub trait Payments {
         &self,
         ours: &Id<Payment>,
         payment: &ProviderPayment,
+        now: Timestamp,
     ) -> Written<PaymentSeen>;
     async fn look(&self, payment: &ProviderPayment) -> Result<PaymentSeen, ServiceFault>;
     /// Looks for a payment whose number we never got. `None` is sure only a while after it was

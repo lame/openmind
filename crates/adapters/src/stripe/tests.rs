@@ -437,6 +437,7 @@ fn a_key_is_tried_for_every_right_we_need() {
         "payment_methods",
         "setup_intents",
         "balance_transactions",
+        "confirmation_tokens",
     ] {
         let Scene { fake, stripe, .. } = scene(&[]);
         assert_eq!(block_on(stripe.try_out()), Ok(()));
@@ -513,7 +514,13 @@ fn after_the_bank_has_checked_someone_we_confirm_once_more() {
     assert!(waits.client_secret.is_some());
     scene.fake.bank_checks(waits.payment.as_str(), true);
     assert_eq!(scene.fake.paid(), 0);
-    let again = || block_on(scene.stripe.confirm_again(&ask.payment, &waits.payment));
+    let again = || {
+        let now = scene.clock.now();
+        let again = scene
+            .stripe
+            .confirm_again(&ask.payment, &waits.payment, now);
+        block_on(again)
+    };
     assert_eq!(done(again()).shown, Shown::Succeeded);
     assert_eq!(done(again()).shown, Shown::Succeeded);
     assert_eq!(scene.fake.paid(), 1);

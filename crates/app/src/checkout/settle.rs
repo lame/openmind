@@ -46,6 +46,11 @@ pub fn hear(
     {
         row.failure = Some(why_declined(decline.reason));
     }
+    if is_declined_while_leaving(&row, seen) {
+        row.failure = seen.decline.as_ref().map(|no| why_declined(no.reason));
+        repos.card_payments().change(&row)?;
+        in_box::note_decline(&row, repos, ask)?;
+    }
     if is_untried(&row, seen) {
         return Ok(());
     }
@@ -70,6 +75,15 @@ fn is_declined_here(row: &CardPaymentRow, seen: &PaymentSeen) -> bool {
         && row.state.is_open()
         && row.state != PaymentState::Cancelling
         && seen.waits_for == Some(WaitsFor::Card)
+        && seen.decline.is_some()
+}
+
+/// Whoever leaves while a card is asked still used up a try.
+fn is_declined_while_leaving(row: &CardPaymentRow, seen: &PaymentSeen) -> bool {
+    row.here.is_some()
+        && row.state == PaymentState::Cancelling
+        && row.failure.is_none()
+        && seen.decline.is_some()
 }
 
 fn decline(

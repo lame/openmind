@@ -856,6 +856,7 @@ impl FakeStripe {
             ["refunds"] => self.list_refunds(query),
             ["refunds", id] => self.look_refund(id),
             ["customers", id, "payment_methods"] => Ok(self.cards_of(id)),
+            ["confirmation_tokens", "ctoken_none"] => Err(missing()),
             ["confirmation_tokens", token] => Ok(typed(token)),
             ["payment_methods", id] => self.with_card(id, |card| Ok(card.shown())),
             ["balance_transactions"] => self.list_lines(query),

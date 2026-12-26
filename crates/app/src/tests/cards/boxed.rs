@@ -4,7 +4,11 @@ use openmind_contract::checkout::{CheckCheckout, Checkout, LeaveCheckout, StartC
 use openmind_contract::payment_box::{BoxAnswer, BoxNow, BoxShown, GoOnInBox, PayInBox};
 use openmind_contract::products::CreateProduct;
 use openmind_core::id::Order;
+use openmind_core::money::Money;
 use openmind_core::order::OrderState;
+use openmind_core::payment::Shown;
+use openmind_ports::payments::{Decline, DeclineReason, PaymentSeen, WaitsFor};
+use openmind_ports::repos::{Ending, Store as _};
 use openmind_testkit::stripe::{GOOD_CARD, Mishap};
 
 use super::super::office::on_website;
@@ -13,6 +17,7 @@ use super::buying::{Shop, membership, minutes};
 use super::*;
 use crate::action::AtBox;
 use crate::checkout::in_box::ShowBox;
+use crate::checkout::settle::hear;
 
 /// Bo on the studio's website, with an order for the pack.
 pub struct Frame {
@@ -421,5 +426,87 @@ fn a_lost_answer_never_loses_the_money_or_takes_it_twice() {
                 assert_eq!(frame.tries("ctoken_good"), BoxNow::Paid);
             }
         }
+    }
+}
+
+#[test]
+fn who_waits_for_their_money_is_never_told_that_none_was_taken() {
+    let frame = Frame::open();
+    frame.presses("ctoken_good");
+    // Nothing can be given to them any more.
+    frame.shop.till.office.studio.script(
+        "UPDATE people SET state = 'archived' WHERE person_id = 'per_00000000020000000000000000'",
+    );
+    frame.shop.till.works();
+    assert_eq!(frame.now(), BoxNow::SentBack);
+    assert_eq!(frame.shop.till.stripe.paid(), 1);
+    frame.leaves();
+    assert_eq!(frame.now(), BoxNow::SentBack);
+}
+
+#[test]
+fn nobody_waits_longer_than_a_few_minutes_for_stripe() {
+    let frame = Frame::with(&membership());
+    let answer: BoxAnswer = read(frame.sends(&PayInBox {
+        confirmation_token: "ctoken_good".to_owned(),
+        email: Some("bo@example.com".to_owned()),
+    }));
+    assert_eq!(answer.now, BoxNow::Working);
+    frame.shop.till.stripe.meets(&lost_from(0));
+    frame.shop.till.works();
+    assert_eq!(frame.now(), BoxNow::Working);
+    frame.shop.waits(minutes(5));
+    assert_eq!(frame.now(), REFUSED);
+}
+
+#[test]
+fn a_fault_of_stripe_after_the_banks_check_passes() {
+    let frame = Frame::open();
+    frame.tries("ctoken_careful");
+    let stripe = &frame.shop.till.stripe;
+    stripe.bank_checks("pi_000", true);
+    // One request looks, and the next one takes the money.
+    stripe.meets(&[Mishap::None, Mishap::Fail]);
+    frame.shop.waits(minutes(10));
+    assert_eq!(frame.now(), BoxNow::Paid);
+    assert_eq!(frame.shop.till.stripe.paid(), 1);
+}
+
+#[test]
+fn a_card_that_is_refused_after_someone_left_still_counts() {
+    // The payment is there, and then nothing more arrives.
+    let frame = Frame::open();
+    frame.presses("ctoken_empty");
+    frame.shop.till.stripe.meets(&lost_from(1));
+    frame.shop.till.works();
+    frame.leaves();
+    let studio = &frame.shop.till.office.studio;
+    let declines = || studio.count("SELECT count(*) AS n FROM card_declines");
+    assert_eq!(declines(), 0);
+    let actor = Actor::Visitor;
+    let ask = frame.ask(&actor);
+    for _ in 0..2 {
+        let heard = studio.store.change(&mut |repos| {
+            let row = repos.card_payments().last_of(&frame.order)?.unwrap();
+            let seen = PaymentSeen {
+                payment: row.provider.clone().unwrap(),
+                ours: Some(row.id.clone()),
+                money: Money {
+                    amount: row.amount,
+                    currency: "USD".parse().unwrap(),
+                },
+                shown: Shown::NeedsClient,
+                waits_for: Some(WaitsFor::Card),
+                decline: Some(Decline {
+                    code: None,
+                    reason: DeclineReason::MayPass,
+                }),
+                client_secret: None,
+            };
+            assert!(hear(row, &seen, repos, &ask).is_ok());
+            Ok(Ending::Keep)
+        });
+        assert_eq!(heard, Ok(()));
+        assert_eq!(declines(), 1);
     }
 }

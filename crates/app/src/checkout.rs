@@ -313,7 +313,10 @@ fn gives_up(state: PaymentState) -> bool {
 
 /// Gives up an order that waits for a card.
 pub fn leave(order: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    repos.payment_box().note_left(order, ask.now)?;
+    let waits = |order: OrderRow| order.state == OrderState::AwaitingPayment;
+    if repos.orders().get(order)?.is_some_and(waits) {
+        repos.payment_box().note_left(order, ask.now)?;
+    }
     let payment = repos.card_payments().last_of(order)?;
     if payment
         .as_ref()

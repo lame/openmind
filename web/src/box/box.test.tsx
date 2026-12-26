@@ -121,6 +121,7 @@ function open(answers: Record<string, unknown[]>, opened = stripe().stripe) {
       ticket="tkt"
       language="en"
       stripe={opened}
+      now={() => new Date('2027-01-05T14:30:00Z')}
     />,
   );
   return sent;
@@ -309,4 +310,36 @@ it('takes the look and the language of the page', async () => {
   says({ v: 1, type: 'language', language: 'es-US' });
   expect(await screen.findByText('Para Bea, b•••@example.com')).toBeTruthy();
   expect(document.documentElement.lang).toBe('es');
+});
+
+it('can be tried again when the server was busy for a moment', async () => {
+  open({ [SHOW]: [refused('too_many_requests'), shown] });
+  says(hello);
+  await press('Try again');
+  expect(await screen.findByRole('button', { name: 'Pay $96.30' })).toBeTruthy();
+});
+
+it('says that the time is over when a card came too late', async () => {
+  open({ [SHOW]: [shown, at({ type: 'over' })], [PAY]: [refused('needs_sign_in')] });
+  says(hello);
+  await press('Pay $96.30');
+  await waitFor(() => {
+    expect(told()).toContainEqual({ v: 1, type: 'over' });
+  });
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('looks again by itself when the time is over', async () => {
+  open({ [SHOW]: [{ ...shown, ends_at: '2027-01-05T14:29:59.1Z' }, at({ type: 'over' })] });
+  says(hello);
+  expect(await alertText()).toContain('time to pay is over');
+});
+
+it('is busy for as long as a card is asked', async () => {
+  open({ [SHOW]: [shown, at({ type: 'working' })], [PAY]: [{ type: 'working' }] });
+  says(hello);
+  await press('Pay $96.30');
+  await screen.findByRole('status');
+  const busy = told().filter(({ type }) => type === 'busy');
+  expect(busy).toEqual([{ v: 1, type: 'busy', busy: true }]);
 });

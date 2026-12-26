@@ -144,7 +144,7 @@ export const settings = both(
     newKeys: 'Enter new keys',
     secretKey: 'Restricted key',
     secretKeyHint:
-      'It begins with rk_. In Stripe, make a restricted key that may write payment intents, refunds, customers, payment methods, setup intents and webhook endpoints, and read balance transactions.',
+      'It begins with rk_. In Stripe, make a restricted key that may write payment intents, refunds, customers, payment methods, setup intents and webhook endpoints, and read balance transactions and confirmation tokens.',
     publicKey: 'Publishable key',
     publicKeyHint: 'It begins with pk_.',
     disconnect: 'Disconnect',
@@ -296,7 +296,7 @@ export const settings = both(
     newKeys: 'Escribir claves nuevas',
     secretKey: 'Clave restringida',
     secretKeyHint:
-      'Empieza con rk_. En Stripe, crea una clave restringida que pueda escribir pagos (payment intents), reembolsos, clientes, métodos de pago, setup intents y webhooks, y leer los movimientos del saldo.',
+      'Empieza con rk_. En Stripe, crea una clave restringida que pueda escribir pagos (payment intents), reembolsos, clientes, métodos de pago, setup intents y webhooks, y leer los movimientos del saldo y los tokens de confirmación (confirmation tokens).',
     publicKey: 'Clave publicable',
     publicKeyHint: 'Empieza con pk_.',
     disconnect: 'Desconectar',

@@ -301,9 +301,12 @@ impl Payments for Stripe {
         &self,
         ours: &Id<Payment>,
         payment: &ProviderPayment,
+        now: Timestamp,
     ) -> Written<PaymentSeen> {
-        self.confirm(payment, format!("{ours}-confirm-again"), &[])
-            .await
+        // Stripe repeats a fault of its own for the same key. A payment can only succeed once, so a
+        // new key takes nothing twice.
+        let key = format!("{ours}-confirm-again-{}", now.as_second());
+        self.confirm(payment, key, &[]).await
     }
 
     async fn look(&self, payment: &ProviderPayment) -> Result<PaymentSeen, ServiceFault> {

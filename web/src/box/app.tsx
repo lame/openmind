@@ -18,6 +18,7 @@ export interface Surroundings {
   readonly ticket: string;
   readonly language: AppLanguage;
   readonly stripe: (publicKey: string) => Promise<BoxStripe | null>;
+  readonly now: () => Date;
 }
 
 const OURS = '/api/v1/checkout/box/';
@@ -35,7 +36,7 @@ const withTicket =
   };
 
 /** The payment box, once the page around it said hello. */
-export function BoxApp({ window, hear, send, ticket, language, stripe }: Surroundings) {
+export function BoxApp({ window, hear, send, ticket, language, stripe, now }: Surroundings) {
   const [api] = useState(() => connect(withTicket(send, ticket)));
   const [queries] = useState(
     () =>
@@ -77,6 +78,7 @@ export function BoxApp({ window, hear, send, ticket, language, stripe }: Surroun
               page={page}
               look={look}
               stripe={stripe}
+              time={now}
               outside={`${window.location.origin}/pay/box#${ticket}`}
             />
           </main>
