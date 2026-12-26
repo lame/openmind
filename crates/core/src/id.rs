@@ -55,6 +55,7 @@ kinds! {
     Company = "com",
     ContactPoint = "cnt",
     RoleGrant = "rol",
+    ExperimentVersion = "exv",
     CustomRole = "cro",
     ClientLevel = "lev",
     PersonLevel = "ple",
