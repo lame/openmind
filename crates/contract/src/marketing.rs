@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::id::{Channel, Id, Idea, MarketingPlan, Person, SocialPost, Studio};
+use openmind_core::id::{Channel, Id, Idea, MarketingPlan, MediaItem, Person, SocialPost, Studio};
 use openmind_core::posting::PostState;
 use openmind_core::social::{Network, NetworkRules, PostKind, PostProblem};
 use schemars::JsonSchema;
@@ -249,6 +249,10 @@ pub struct PostBody {
     /// The studio's own first comment, where the network allows it.
     #[serde(default)]
     pub first_comment: String,
+    /// In the order they are shown.
+    #[serde(default)]
+    #[schemars(length(max = 20))]
+    pub media: Vec<Id<MediaItem>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

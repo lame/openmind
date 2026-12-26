@@ -606,6 +606,45 @@
         ],
         "type": "object"
       },
+      "ChangeMedia": {
+        "additionalProperties": false,
+        "properties": {
+          "alt_text": {
+            "default": "",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "credit": {
+            "default": "",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "media_id": {
+            "pattern": "^med_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "people": {
+            "$ref": "#/components/schemas/PeopleShown"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "title",
+          "people",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangePerson": {
         "additionalProperties": false,
         "properties": {
@@ -2928,6 +2967,60 @@
         ],
         "type": "object"
       },
+      "MediaInfo": {
+        "properties": {
+          "address": {
+            "description": "Where staff who are signed in can load it from.",
+            "type": "string"
+          },
+          "alt_text": {
+            "description": "What a screen reader says in place of the picture. Empty until someone writes it.",
+            "type": "string"
+          },
+          "credit": {
+            "description": "Who took it. May be empty.",
+            "type": "string"
+          },
+          "height": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "media_id": {
+            "pattern": "^med_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "people": {
+            "$ref": "#/components/schemas/PeopleShown"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "width": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id",
+          "title",
+          "alt_text",
+          "people",
+          "credit",
+          "width",
+          "height",
+          "address",
+          "version"
+        ],
+        "type": "object"
+      },
       "MediaKinds": {
         "enum": [
           "pictures",
@@ -2935,6 +3028,21 @@
           "either"
         ],
         "type": "string"
+      },
+      "MediaList": {
+        "properties": {
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/MediaInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "MediaRule": {
         "properties": {
@@ -3569,6 +3677,15 @@
         ],
         "type": "object"
       },
+      "PeopleShown": {
+        "description": "Whether those who can be recognised said yes to being shown.",
+        "enum": [
+          "nobody",
+          "agreed",
+          "not_asked_yet"
+        ],
+        "type": "string"
+      },
       "Permission": {
         "description": "What a role can hold. Each one comes with the first command that needs it.",
         "enum": [
@@ -3855,6 +3972,16 @@
             "default": "",
             "description": "The studio's own first comment, where the network allows it.",
             "type": "string"
+          },
+          "media": {
+            "default": [],
+            "description": "In the order they are shown.",
+            "items": {
+              "pattern": "^med_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
           },
           "text": {
             "default": "",
@@ -4316,6 +4443,25 @@
               "place"
             ],
             "type": "object"
+          },
+          {
+            "description": "Someone in it has not agreed to be shown.",
+            "properties": {
+              "place": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "people_not_asked",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "place"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -4724,6 +4870,19 @@
         "required": [
           "guardian_id",
           "dependent_id"
+        ],
+        "type": "object"
+      },
+      "RemoveMedia": {
+        "additionalProperties": false,
+        "properties": {
+          "media_id": {
+            "pattern": "^med_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id"
         ],
         "type": "object"
       },
@@ -9396,6 +9555,150 @@
         "summary": "Make a short link"
       }
     },
+    "/api/v1/marketing/media": {
+      "get": {
+        "description": "The pictures for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
+        "operationId": "list_media",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaList"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Pictures"
+      }
+    },
+    "/api/v1/marketing/media/change": {
+      "post": {
+        "description": "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown.",
+        "operationId": "change_media",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "alt_text": "An empty room with twelve mats in the morning sun",
+                "credit": "",
+                "media_id": "med_00000000010000000000000000",
+                "people": "nobody",
+                "title": "Morning light",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeMedia"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Describe a picture"
+      }
+    },
+    "/api/v1/marketing/media/remove": {
+      "post": {
+        "description": "Deletes a picture for good. Not one that a post still needs.",
+        "operationId": "remove_media",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "media_id": "med_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveMedia"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a picture"
+      }
+    },
     "/api/v1/marketing/networks": {
       "get": {
         "description": "For each social network: the kinds of posts, how long a text may be, how many pictures or seconds of video, and how many posts in a day.",
@@ -9916,6 +10219,7 @@
               "example": {
                 "body": {
                   "first_comment": "",
+                  "media": [],
                   "text": "Three new morning classes start in January. See you on the mat!",
                   "title": ""
                 },
@@ -9979,6 +10283,7 @@
               "example": {
                 "body": {
                   "first_comment": "",
+                  "media": [],
                   "text": "Three new morning classes start in January. See you on the mat!",
                   "title": ""
                 },

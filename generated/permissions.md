@@ -104,6 +104,9 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `move_post` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
 | `cancel_post` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `mark_posted` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `list_media` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `change_media` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `remove_media` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `list_short_links` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `create_short_link` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `change_short_link` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |

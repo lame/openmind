@@ -13,9 +13,11 @@ use openmind_core::posting::{
 };
 use openmind_core::sign_in::after;
 use openmind_core::social::{Network, PostDraft, PostKind, PostProblem, check_post};
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::marketing::{ChannelRow, PostRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
+use super::media::{self, check_media};
 use super::{channel, check_plan, ideas, kept, makes, reminders, zone};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::form::Form;
@@ -26,24 +28,34 @@ const LONGEST_TEXT: usize = 70_000;
 const LONGEST_TITLE: usize = 300;
 const LONGEST_NOTE: usize = 1_000;
 const MOST_CHANNELS: usize = 20;
+const MOST_MEDIA: usize = 20;
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 /// Two years. Later is a slip of the finger.
 const FURTHEST: SignedDuration = SignedDuration::from_hours(24 * 731);
 
-fn problems(network: Network, kind: PostKind, body: &PostBody) -> Vec<PostProblem> {
+/// A picture cannot be removed while a post needs it, so each one is there.
+fn problems(
+    network: Network,
+    kind: PostKind,
+    body: &PostBody,
+    repos: &dyn Repos,
+) -> Result<Vec<PostProblem>, DbFault> {
+    let rows: Result<Vec<_>, _> = body.media.iter().map(|id| repos.media().get(id)).collect();
+    let rows = rows?;
+    let shown: Vec<_> = rows.iter().flatten().map(media::facts).collect();
     let draft = PostDraft {
         kind,
         title: &body.title,
         text: &body.text,
         first_comment: &body.first_comment,
-        media: &[],
+        media: &shown,
     };
-    check_post(&draft, network.rules())
+    Ok(check_post(&draft, network.rules()))
 }
 
-pub(super) fn info(row: PostRow, network: Network) -> PostInfo {
-    PostInfo {
-        problems: problems(network, row.kind, &row.body),
+pub(super) fn info(row: PostRow, network: Network, repos: &dyn Repos) -> Result<PostInfo, DbFault> {
+    Ok(PostInfo {
+        problems: problems(network, row.kind, &row.body, repos)?,
         post_id: row.id,
         channel_id: row.channel,
         idea_id: row.idea,
@@ -58,17 +70,20 @@ pub(super) fn info(row: PostRow, network: Network) -> PostInfo {
         published_at: row.published_at,
         link: row.link,
         version: row.version,
-    }
+    })
 }
 
-fn read_body(body: &PostBody) -> Result<PostBody, Refusal> {
+fn read_body(body: &PostBody, repos: &dyn Repos) -> Result<PostBody, Stop> {
     let mut form = Form::default();
     let body = PostBody {
         title: form.maybe_text("body.title", &body.title, LONGEST_TITLE),
         text: form.lines("body.text", &body.text, LONGEST_TEXT),
         first_comment: form.lines("body.first_comment", &body.first_comment, LONGEST_TEXT),
+        media: body.media.clone(),
     };
+    form.check("body.media", body.media.len() <= MOST_MEDIA);
     form.finish()?;
+    check_media(&body.media, repos)?;
     Ok(body)
 }
 
@@ -103,12 +118,13 @@ impl Opened {
         Ok(())
     }
 
-    fn must_be_ready(&self) -> Result<(), ProblemCode> {
-        let found = problems(self.channel.network, self.row.kind, &self.row.body);
+    fn must_be_ready(&self, repos: &dyn Repos) -> Result<(), Stop> {
+        let network = self.channel.network;
+        let found = problems(network, self.row.kind, &self.row.body, repos)?;
         found
             .is_empty()
             .then_some(())
-            .ok_or(ProblemCode::PostNotReady)
+            .ok_or_else(|| ProblemCode::PostNotReady.into())
     }
 
     /// The time that was wished for, if the channel can still take a post then.
@@ -149,7 +165,7 @@ impl Opened {
         self.row.version = self.row.version.saturating_add(1);
         note(&self.row, repos, ask)?;
         reminders::plan(&self.row, repos, ask)?;
-        Ok(info(self.row, self.channel.network))
+        Ok(info(self.row, self.channel.network, repos)?)
     }
 }
 
@@ -195,7 +211,7 @@ impl Command for CreatePosts {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PostsCreated, Stop> {
-        let body = read_body(&self.body)?;
+        let body = read_body(&self.body, repos)?;
         let mut form = Form::default();
         let fits = (1..=MOST_CHANNELS).contains(&self.channel_ids.len());
         form.check("channel_ids", fits);
@@ -225,7 +241,7 @@ impl Command for CreatePosts {
             };
             repos.posts().add(&row, ask.now)?;
             note(&row, repos, ask)?;
-            items.push(info(row, channel.network));
+            items.push(info(row, channel.network, repos)?);
         }
         Ok(PostsCreated { items })
     }
@@ -265,7 +281,7 @@ impl Command for ChangePost {
             repos,
             ask,
         )?;
-        let body = read_body(&self.body)?;
+        let body = read_body(&self.body, repos)?;
         if self.plan_id != post.row.plan {
             check_plan(self.plan_id.as_ref(), repos)?;
             post.row.plan.clone_from(&self.plan_id);
@@ -314,7 +330,7 @@ impl Command for AskApproval {
             ask,
         )?;
         post.step(PostStep::AskApproval)?;
-        post.must_be_ready()?;
+        post.must_be_ready(repos)?;
         post.row.approver_note = None;
         post.row.publish_at = None;
         if let Some(when) = self.when {
@@ -357,7 +373,7 @@ impl Command for ApprovePost {
             ask,
         )?;
         post.step(PostStep::Approve)?;
-        post.must_be_ready()?;
+        post.must_be_ready(repos)?;
         let asked_for = post.row.publish_at.map(|at| PostWhen::At { at });
         let when = self.when.or(asked_for);
         let when = when.ok_or_else(|| Refusal::fields(&[("when", FieldCode::Missing)]))?;

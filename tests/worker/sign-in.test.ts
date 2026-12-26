@@ -59,10 +59,52 @@ it('sets a studio up, and signs its owner in with a cookie that only its own pag
   }
   expect((await post('/me/update', rename, { ...own, Origin: origin })).status).toBe(200);
 
+  await keepsPictures(own);
+
   const out = await post('/auth/sign-out', {}, { ...own, Origin: origin });
   expect(out.headers.get('Set-Cookie')).toContain('Max-Age=0');
   expect((await server.fetch('/api/v1/me', { headers: own })).status).toBe(401);
 });
+
+const pictures = '/api/v1/marketing/media/file';
+
+function chunk(name: string, body: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(body.length);
+  return Buffer.concat([length, Buffer.from(name), body, Buffer.alloc(4)]);
+}
+
+/** A PNG of two by two that is longer than any other request may be. */
+function longPicture(): Buffer {
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', Buffer.from([0, 0, 0, 2, 0, 0, 0, 2, 8, 0, 0, 0, 0])),
+    chunk('IDAT', Buffer.alloc(300 * 1024, 7)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+async function keepsPictures(own: { Cookie: string }): Promise<void> {
+  const send = (body: Buffer, from: Record<string, string>) =>
+    server.fetch(`${pictures}?title=Morning%20light`, {
+      method: 'POST',
+      headers: { ...own, ...from },
+      body: new Uint8Array(body),
+    });
+  const picture = longPicture();
+  expect((await send(picture, {})).status).toBe(403);
+  expect((await send(Buffer.alloc(11 * 1024 * 1024), { Origin: origin })).status).toBe(413);
+  const sent = await send(picture, { Origin: origin });
+  expect(sent.status).toBe(200);
+  const address = await textOf(sent, 'address');
+
+  const shown = await server.fetch(address, { headers: own });
+  expect(shown.headers.get('Content-Type')).toBe('image/png');
+  expect(shown.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  expect(shown.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox");
+  expect(Buffer.from(await shown.arrayBuffer()).equals(picture)).toBe(true);
+  expect((await server.fetch(address)).status).toBe(401);
+}
 
 async function textOf(response: { json(): Promise<unknown> }, field: string): Promise<string> {
   const body = await response.json();

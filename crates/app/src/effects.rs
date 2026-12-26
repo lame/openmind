@@ -9,6 +9,7 @@ use openmind_core::sign_in::{Used, after, code};
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Notice};
+use openmind_ports::files::Files;
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
@@ -33,6 +34,7 @@ pub struct Outside<'a> {
     pub clock: &'a dyn Clock,
     pub root: &'a RootKey,
     pub messages: &'a dyn MessageSender,
+    pub files: &'a dyn Files,
 }
 
 impl std::fmt::Debug for Outside<'_> {
@@ -94,6 +96,10 @@ fn in_time(result: EffectResult, give_up_at: Timestamp) -> EffectResult {
 }
 
 async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResult, DbFault> {
+    if let Effect::DeleteFile(file) = &claimed.effect {
+        let deleted = outside.files.delete(file).await;
+        return Ok(result(deleted, outside.clock.now(), claimed.attempt));
+    }
     let mut message = None;
     // What it came to when there is nothing to send.
     let mut without = EffectResult::Dropped;
@@ -102,6 +108,7 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
             Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge)?,
             Effect::SendNotice { person, notice } => notice_to(repos, person, *notice)?,
             Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at)?,
+            Effect::DeleteFile(_) => None,
             Effect::ForgetVisitors(experiment) => {
                 repos.experiments().forget_units(experiment)?;
                 without = EffectResult::Done;

@@ -2669,6 +2669,16 @@
                     "description": "The studio's own first comment, where the network allows it.",
                     "type": "string"
                   },
+                  "media": {
+                    "default": [],
+                    "description": "In the order they are shown.",
+                    "items": {
+                      "pattern": "^med_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
                   "text": {
                     "default": "",
                     "type": "string"
@@ -3056,6 +3066,25 @@
                         },
                         "type": {
                           "const": "alt_text_missing",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "place"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Someone in it has not agreed to be shown.",
+                      "properties": {
+                        "place": {
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "people_not_asked",
                           "type": "string"
                         }
                       },
@@ -4403,6 +4432,16 @@
                     "description": "The studio's own first comment, where the network allows it.",
                     "type": "string"
                   },
+                  "media": {
+                    "default": [],
+                    "description": "In the order they are shown.",
+                    "items": {
+                      "pattern": "^med_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
                   "text": {
                     "default": "",
                     "type": "string"
@@ -4790,6 +4829,25 @@
                         },
                         "type": {
                           "const": "alt_text_missing",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "place"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Someone in it has not agreed to be shown.",
+                      "properties": {
+                        "place": {
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "people_not_asked",
                           "type": "string"
                         }
                       },
@@ -4904,6 +4962,16 @@
               "description": "The studio's own first comment, where the network allows it.",
               "type": "string"
             },
+            "media": {
+              "default": [],
+              "description": "In the order they are shown.",
+              "items": {
+                "pattern": "^med_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
             "text": {
               "default": "",
               "type": "string"
@@ -5014,6 +5082,16 @@
                     "default": "",
                     "description": "The studio's own first comment, where the network allows it.",
                     "type": "string"
+                  },
+                  "media": {
+                    "default": [],
+                    "description": "In the order they are shown.",
+                    "items": {
+                      "pattern": "^med_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
                   },
                   "text": {
                     "default": "",
@@ -5410,6 +5488,25 @@
                         "place"
                       ],
                       "type": "object"
+                    },
+                    {
+                      "description": "Someone in it has not agreed to be shown.",
+                      "properties": {
+                        "place": {
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "people_not_asked",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "place"
+                      ],
+                      "type": "object"
                     }
                   ]
                 },
@@ -5507,6 +5604,16 @@
               "default": "",
               "description": "The studio's own first comment, where the network allows it.",
               "type": "string"
+            },
+            "media": {
+              "default": [],
+              "description": "In the order they are shown.",
+              "items": {
+                "pattern": "^med_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
             },
             "text": {
               "default": "",
@@ -5607,6 +5714,16 @@
               "default": "",
               "description": "The studio's own first comment, where the network allows it.",
               "type": "string"
+            },
+            "media": {
+              "default": [],
+              "description": "In the order they are shown.",
+              "items": {
+                "pattern": "^med_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
             },
             "text": {
               "default": "",
@@ -5995,6 +6112,25 @@
                   },
                   "type": {
                     "const": "alt_text_missing",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "place"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Someone in it has not agreed to be shown.",
+                "properties": {
+                  "place": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "const": "people_not_asked",
                     "type": "string"
                   }
                 },
@@ -6172,6 +6308,16 @@
               "description": "The studio's own first comment, where the network allows it.",
               "type": "string"
             },
+            "media": {
+              "default": [],
+              "description": "In the order they are shown.",
+              "items": {
+                "pattern": "^med_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
             "text": {
               "default": "",
               "type": "string"
@@ -6559,6 +6705,25 @@
                   },
                   "type": {
                     "const": "alt_text_missing",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "place"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Someone in it has not agreed to be shown.",
+                "properties": {
+                  "place": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "const": "people_not_asked",
                     "type": "string"
                   }
                 },
@@ -6737,6 +6902,16 @@
               "description": "The studio's own first comment, where the network allows it.",
               "type": "string"
             },
+            "media": {
+              "default": [],
+              "description": "In the order they are shown.",
+              "items": {
+                "pattern": "^med_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
             "text": {
               "default": "",
               "type": "string"
@@ -7124,6 +7299,25 @@
                   },
                   "type": {
                     "const": "alt_text_missing",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "place"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Someone in it has not agreed to be shown.",
+                "properties": {
+                  "place": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "const": "people_not_asked",
                     "type": "string"
                   }
                 },
@@ -7266,6 +7460,16 @@
               "description": "The studio's own first comment, where the network allows it.",
               "type": "string"
             },
+            "media": {
+              "default": [],
+              "description": "In the order they are shown.",
+              "items": {
+                "pattern": "^med_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
             "text": {
               "default": "",
               "type": "string"
@@ -7653,6 +7857,25 @@
                   },
                   "type": {
                     "const": "alt_text_missing",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "place"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Someone in it has not agreed to be shown.",
+                "properties": {
+                  "place": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "const": "people_not_asked",
                     "type": "string"
                   }
                 },
@@ -7823,6 +8046,16 @@
               "description": "The studio's own first comment, where the network allows it.",
               "type": "string"
             },
+            "media": {
+              "default": [],
+              "description": "In the order they are shown.",
+              "items": {
+                "pattern": "^med_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
             "text": {
               "default": "",
               "type": "string"
@@ -8210,6 +8443,25 @@
                   },
                   "type": {
                     "const": "alt_text_missing",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "place"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Someone in it has not agreed to be shown.",
+                "properties": {
+                  "place": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "const": "people_not_asked",
                     "type": "string"
                   }
                 },
@@ -8345,6 +8597,16 @@
               "description": "The studio's own first comment, where the network allows it.",
               "type": "string"
             },
+            "media": {
+              "default": [],
+              "description": "In the order they are shown.",
+              "items": {
+                "pattern": "^med_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
             "text": {
               "default": "",
               "type": "string"
@@ -8732,6 +8994,25 @@
                   },
                   "type": {
                     "const": "alt_text_missing",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "place"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Someone in it has not agreed to be shown.",
+                "properties": {
+                  "place": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "const": "people_not_asked",
                     "type": "string"
                   }
                 },
@@ -8876,6 +9157,16 @@
               "description": "The studio's own first comment, where the network allows it.",
               "type": "string"
             },
+            "media": {
+              "default": [],
+              "description": "In the order they are shown.",
+              "items": {
+                "pattern": "^med_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
             "text": {
               "default": "",
               "type": "string"
@@ -9271,6 +9562,25 @@
                   "place"
                 ],
                 "type": "object"
+              },
+              {
+                "description": "Someone in it has not agreed to be shown.",
+                "properties": {
+                  "place": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "const": "people_not_asked",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "place"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -9339,6 +9649,185 @@
       "type": "object"
     },
     "title": "Say that a post is out"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The pictures for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListMedia",
+      "type": "object"
+    },
+    "name": "list_media",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "description": "The newest first.",
+          "items": {
+            "properties": {
+              "address": {
+                "description": "Where staff who are signed in can load it from.",
+                "type": "string"
+              },
+              "alt_text": {
+                "description": "What a screen reader says in place of the picture. Empty until someone writes it.",
+                "type": "string"
+              },
+              "credit": {
+                "description": "Who took it. May be empty.",
+                "type": "string"
+              },
+              "height": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "media_id": {
+                "pattern": "^med_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "people": {
+                "description": "Whether those who can be recognised said yes to being shown.",
+                "enum": [
+                  "nobody",
+                  "agreed",
+                  "not_asked_yet"
+                ],
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "version": {
+                "description": "To send with the next change.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "width": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "media_id",
+              "title",
+              "alt_text",
+              "people",
+              "credit",
+              "width",
+              "height",
+              "address",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "MediaList",
+      "type": "object"
+    },
+    "title": "Pictures"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "alt_text": {
+          "default": "",
+          "maxLength": 1000,
+          "type": "string"
+        },
+        "credit": {
+          "default": "",
+          "maxLength": 80,
+          "type": "string"
+        },
+        "media_id": {
+          "pattern": "^med_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "people": {
+          "description": "Whether those who can be recognised said yes to being shown.",
+          "enum": [
+            "nobody",
+            "agreed",
+            "not_asked_yet"
+          ],
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "media_id",
+        "title",
+        "people",
+        "version"
+      ],
+      "title": "ChangeMedia",
+      "type": "object"
+    },
+    "name": "change_media",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Describe a picture"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Deletes a picture for good. Not one that a post still needs.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "media_id": {
+          "pattern": "^med_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "media_id"
+      ],
+      "title": "RemoveMedia",
+      "type": "object"
+    },
+    "name": "remove_media",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Remove a picture"
   },
   {
     "annotations": {

@@ -14,6 +14,7 @@ pub mod money;
 pub mod outside;
 pub mod passkey;
 pub mod password;
+pub mod picture;
 pub mod posting;
 pub mod role;
 pub mod schedule;

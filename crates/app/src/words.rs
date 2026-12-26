@@ -107,17 +107,19 @@ pub fn time_to_post(locale: &Locale, channel: &ChannelRow, body: &PostBody) -> L
     let (network, name) = (network(channel.network), &channel.name);
     let link = channel.link.as_deref().map(|link| format!("\n{link}\n"));
     let link = link.unwrap_or_default();
-    let (subject, start, first_comment, end) = match language(locale) {
+    let (subject, start, first_comment, pictures, end) = match language(locale) {
         Language::English => (
             format!("Time to post on {network}: {name}"),
             "This post is approved and its time has come. Copy the words and post them.",
             "The first comment:",
+            "It has pictures. You find them with the post in the marketing calendar.",
             "When it is out, mark it as posted in the marketing calendar.",
         ),
         Language::Spanish => (
             format!("Es hora de publicar en {network}: {name}"),
             "Esta publicación está aprobada y llegó su hora. Copia el texto y publícalo.",
             "El primer comentario:",
+            "Lleva imágenes. Las encuentras con la publicación en el calendario de marketing.",
             "Cuando esté publicada, márcala como publicada en el calendario de marketing.",
         ),
     };
@@ -128,6 +130,9 @@ pub fn time_to_post(locale: &Locale, channel: &ChannelRow, body: &PostBody) -> L
         .join("\n\n");
     if !body.first_comment.is_empty() {
         words = format!("{words}\n\n{first_comment}\n\n{}", body.first_comment);
+    }
+    if !body.media.is_empty() {
+        words = format!("{words}\n\n----\n\n{pictures}");
     }
     Letter {
         subject,

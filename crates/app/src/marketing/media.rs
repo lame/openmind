@@ -1,0 +1,327 @@
+//! Pictures for posts: taken in, described, shown to staff and removed.
+
+use jiff::SignedDuration;
+use openmind_contract::me::Done;
+use openmind_contract::media::{ChangeMedia, MediaInfo, MediaList, RemoveMedia};
+use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_core::access::{ApiScope, Need};
+use openmind_core::id::{Id, MediaItem};
+use openmind_core::picture::Picture;
+use openmind_core::sign_in::after;
+use openmind_core::social::{PeopleShown, PostMedia};
+use openmind_ports::database::DbFault;
+use openmind_ports::effects::{Effect, NewEffect};
+use openmind_ports::files::Files;
+use openmind_ports::repos::marketing::Kept;
+use openmind_ports::repos::media::{FileRow, MediaRow};
+use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
+use openmind_ports::service::Written;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use super::{kept, makes};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, SessionChange, Stop};
+use crate::actions::{Answer, Outcome};
+use crate::form::{Form, LONGEST_NAME};
+use crate::run::{allow, failed};
+
+/// Where the bytes of a picture come in and go out. They are no JSON, so they are no actions.
+pub const ADDRESS: &str = "/api/v1/marketing/media/file";
+/// More than a phone makes of a photo, and little enough to hold in memory.
+pub const LARGEST_PICTURE: usize = 10 * 1024 * 1024;
+const LONGEST_ALT_TEXT: usize = 1_000;
+const KEEP_TRYING: SignedDuration = SignedDuration::from_hours(24 * 30);
+
+const UPLOAD: Facts = Facts {
+    name: "upload_picture",
+    path: ADDRESS,
+    title: "Add a picture",
+    description: "Takes in a JPEG, PNG or WebP picture.",
+    from: CalledFrom::OwnPages,
+    scope: Some(ApiScope::Draft),
+};
+const SHOW: Facts = Facts {
+    name: "show_picture",
+    path: ADDRESS,
+    title: "Show a picture",
+    description: "The bytes of a picture.",
+    from: CalledFrom::OwnPages,
+    scope: Some(ApiScope::ReadStudio),
+};
+
+fn note(media: &Id<MediaItem>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let event = DomainEvent::MediaChanged {
+        media: media.clone(),
+    };
+    Ok(repos.events().add(&event, ask.actor, ask.now)?)
+}
+
+fn info(row: MediaRow) -> MediaInfo {
+    MediaInfo {
+        address: format!("{ADDRESS}?media_id={}", row.id),
+        media_id: row.id,
+        title: row.title,
+        alt_text: row.alt_text,
+        people: row.people,
+        credit: row.credit,
+        width: row.width,
+        height: row.height,
+        version: row.version,
+    }
+}
+
+/// One that was not removed.
+fn media(id: &Id<MediaItem>, repos: &dyn Repos) -> Result<MediaRow, Stop> {
+    let row = repos.media().get(id)?;
+    let row = row.filter(|row| row.kept == Kept::Yes);
+    Ok(row.ok_or(ProblemCode::NotFound)?)
+}
+
+/// What the networks' rules ask of a picture.
+pub(super) fn facts(row: &MediaRow) -> PostMedia<'_> {
+    PostMedia {
+        video_seconds: None,
+        alt_text: &row.alt_text,
+        people: row.people,
+    }
+}
+
+/// Refuses media that are not there or were removed.
+pub(super) fn check_media(ids: &[Id<MediaItem>], repos: &dyn Repos) -> Result<(), Stop> {
+    ids.iter().try_for_each(|id| media(id, repos).map(|_| ()))
+}
+
+/// Takes in a picture. The same one again gives the one that is there, so to send it twice does no
+/// harm. Its bytes are kept before the database knows of it: a picture that is there can be shown.
+pub async fn upload(
+    (store, files): (&dyn Store, &dyn Files),
+    ask: &Ask<'_>,
+    title: &str,
+    bytes: &[u8],
+) -> Outcome {
+    let taken = take_in((store, files), ask, title, bytes).await;
+    taken
+        .and_then(|info| {
+            Ok(Answer {
+                body: serde_json::to_string(&info).map_err(|_| DbFault::TooLarge)?,
+                session: SessionChange::None,
+            })
+        })
+        .map_err(|stop| failed(stop, ask))
+}
+
+async fn take_in(
+    (store, files): (&dyn Store, &dyn Files),
+    ask: &Ask<'_>,
+    title: &str,
+    bytes: &[u8],
+) -> Result<MediaInfo, Stop> {
+    allow(ask.actor, &UPLOAD, &makes())?;
+    let mut form = Form::default();
+    let title = form.text("title", title, LONGEST_NAME);
+    let picture = Picture::read(bytes);
+    form.check("picture", picture.is_ok());
+    form.finish()?;
+    let wrong = |_| Refusal::fields(&[("picture", FieldCode::WrongForm)]);
+    let picture = picture.map_err(wrong)?;
+    let row = MediaRow {
+        id: ask.new_id()?,
+        file: FileRow {
+            id: ask.new_id()?,
+            kind: picture.kind,
+            bytes: u32::try_from(picture.bytes.len()).map_err(|_| ProblemCode::TooLarge)?,
+            mark: picture.mark(),
+        },
+        title,
+        alt_text: String::new(),
+        people: PeopleShown::NotAskedYet,
+        credit: String::new(),
+        width: picture.width,
+        height: picture.height,
+        kept: Kept::Yes,
+        version: 1,
+    };
+    let mut same = None;
+    store.look(&mut |repos| {
+        same = same_as(&row, repos)?;
+        Ok(())
+    })?;
+    if let Some(same) = same {
+        return Ok(info(same));
+    }
+    match files.put(&row.file.id, picture.bytes).await {
+        Written::Done(()) => {}
+        Written::Maybe(_) | Written::Not(_) => return Err(ProblemCode::ServiceUnavailable.into()),
+    }
+    let mut kept = Err(DbFault::Unavailable.into());
+    store.change(&mut |repos| {
+        kept = keep(&row, repos, ask);
+        Ok(if kept.is_ok() {
+            Ending::Keep
+        } else {
+            Ending::Undo
+        })
+    })?;
+    if !matches!(&kept, Ok(kept) if kept.id == row.id) {
+        // Nothing knows of it. If this fails too, it only takes room.
+        let _tried = files.delete(&row.file.id).await;
+    }
+    kept.map(info)
+}
+
+fn same_as(row: &MediaRow, repos: &dyn Repos) -> Result<Option<MediaRow>, DbFault> {
+    let mut rows = repos.media().list()?.into_iter();
+    Ok(rows.find(|other| other.file.mark == row.file.mark))
+}
+
+fn keep(row: &MediaRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<MediaRow, Stop> {
+    // It may have come a second time while its bytes were on their way.
+    if let Some(same) = same_as(row, repos)? {
+        return Ok(same);
+    }
+    repos.media().add(row, ask.now)?;
+    note(&row.id, repos, ask)?;
+    Ok(row.clone())
+}
+
+/// The bytes of a picture, and what they are.
+pub async fn show(
+    (store, files): (&dyn Store, &dyn Files),
+    ask: &Ask<'_>,
+    media_id: &str,
+) -> Result<(&'static str, Vec<u8>), crate::actions::Failed> {
+    let shown = async {
+        allow(ask.actor, &SHOW, &makes())?;
+        let id = media_id.parse().map_err(|_| ProblemCode::NotFound)?;
+        let mut found = Err(DbFault::Unavailable.into());
+        store.look(&mut |repos| {
+            found = media(&id, repos);
+            Ok(())
+        })?;
+        let file = found?.file;
+        let bytes = files.get(&file.id).await;
+        let bytes = bytes.map_err(|_| ProblemCode::ServiceUnavailable)?;
+        Ok((file.kind.media_type(), bytes.ok_or(ProblemCode::NotFound)?))
+    };
+    shown.await.map_err(|stop: Stop| failed(stop, ask))
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListMedia {}
+
+impl Query for ListMedia {
+    type Answer = MediaList;
+    const FACTS: Facts = Facts {
+        name: "list_media",
+        path: "/api/v1/marketing/media",
+        title: "Pictures",
+        description: "The pictures for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadStudio),
+    };
+
+    fn example() -> Self {
+        Self {}
+    }
+
+    fn needs(&self) -> Need {
+        makes()
+    }
+
+    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<MediaList, Stop> {
+        let rows = repos.media().list()?.into_iter();
+        Ok(MediaList {
+            items: rows.map(info).collect(),
+        })
+    }
+}
+
+impl Command for ChangeMedia {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "change_media",
+        path: "/api/v1/marketing/media/change",
+        title: "Describe a picture",
+        description: "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::Draft),
+    };
+    const RISK: Risk = Risk::Draft;
+
+    fn example() -> Self {
+        Self {
+            media_id: Id::example(1),
+            title: "Morning light".to_owned(),
+            alt_text: "An empty room with twelve mats in the morning sun".to_owned(),
+            people: PeopleShown::Nobody,
+            credit: String::new(),
+            version: 1,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        makes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let row = media(&self.media_id, repos)?;
+        let mut form = Form::default();
+        let row = MediaRow {
+            title: form.text("title", &self.title, LONGEST_NAME),
+            alt_text: form.maybe_text("alt_text", &self.alt_text, LONGEST_ALT_TEXT),
+            credit: form.maybe_text("credit", &self.credit, LONGEST_NAME),
+            people: self.people,
+            version: self.version,
+            ..row
+        };
+        form.finish()?;
+        kept(repos.media().change(&row)?)?;
+        note(&row.id, repos, ask)?;
+        Ok(Done {})
+    }
+}
+
+impl Command for RemoveMedia {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "remove_media",
+        path: "/api/v1/marketing/media/remove",
+        title: "Remove a picture",
+        description: "Deletes a picture for good. Not one that a post still needs.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::Draft),
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            media_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        makes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let row = media(&self.media_id, repos)?;
+        if repos.media().is_in_use(&row.id)? {
+            return Err(ProblemCode::InUse.into());
+        }
+        repos.media().remove(&row.id, ask.now)?;
+        let file = row.file.id;
+        let effect = NewEffect {
+            id: ask.new_id()?,
+            once_key: format!("delete_file:{file}"),
+            lane: format!("file:{file}"),
+            effect: Effect::DeleteFile(file),
+            merchant: None,
+            run_after: ask.now,
+            give_up_at: after(ask.now, KEEP_TRYING),
+        };
+        repos.effects().add(&effect, ask.now)?;
+        note(&row.id, repos, ask)?;
+        Ok(Done {})
+    }
+}

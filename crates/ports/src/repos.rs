@@ -8,8 +8,8 @@ use openmind_core::access::Actor;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     AuthSession, Channel, ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea,
-    MarketingPlan, Merchant, Person, PersonLevel, RoleGrant, Series, Service, Session, SocialPost,
-    Studio, Tag,
+    MarketingPlan, MediaItem, Merchant, Person, PersonLevel, RoleGrant, Series, Service, Session,
+    SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -31,6 +31,7 @@ pub mod factors;
 pub mod jobs;
 pub mod levels;
 pub mod marketing;
+pub mod media;
 pub mod outside;
 pub mod people;
 pub mod places;
@@ -46,6 +47,7 @@ use factors::FactorRepo;
 use jobs::JobRepo;
 use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
+use media::MediaRepo;
 use outside::OutsideRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
@@ -86,6 +88,7 @@ pub trait Repos {
     fn levels(&self) -> &dyn LevelRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
+    fn media(&self) -> &dyn MediaRepo;
     fn outside(&self) -> &dyn OutsideRepo;
     fn people(&self) -> &dyn PeopleRepo;
     fn places(&self) -> &dyn PlaceRepo;
@@ -259,6 +262,9 @@ pub enum DomainEvent {
         experiment: Id<Experiment>,
         state: ExperimentState,
     },
+    MediaChanged {
+        media: Id<MediaItem>,
+    },
     IdeaChanged {
         idea: Id<Idea>,
     },
@@ -308,6 +314,7 @@ impl DomainEvent {
             Self::MarketingPlanChanged { plan } => ("marketing_plan", plan.as_str()),
             Self::ShortLinkChanged { code } => ("short_link", code),
             Self::ExperimentChanged { experiment, .. } => ("experiment", experiment.as_str()),
+            Self::MediaChanged { media } => ("media", media.as_str()),
             Self::IdeaChanged { idea } => ("idea", idea.as_str()),
             Self::PostChanged { post, .. } => ("post", post.as_str()),
             Self::PersonJoined { person }

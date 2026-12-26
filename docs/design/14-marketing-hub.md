@@ -59,10 +59,20 @@ draft ──ask──► waiting_approval ──approve──► scheduled ─�
 
 - Someone who may only write asks for approval, for a time of their own or for the next free one. That time is kept from then on.
 - An approval is of the words. Moving a post keeps it; new words end it.
-- Whoever works for one studio sees and changes only the channels of that studio. Ideas and plans are shared by everyone in marketing.
+- Whoever works for one studio sees and changes only the channels of that studio. Ideas, plans and pictures are shared by everyone in marketing.
+- A post keeps the ids of its pictures, so a better description helps every post that has the picture. A picture cannot be removed while a post that is not out yet needs it.
 - An assistant can write drafts and ask for approval. It can never approve or move a post by itself.
 
 **Publishing** follows section 5: one effect for each post, sent once, and settled by looking if the answer was lost. A post about a class that has since been cancelled, moved or filled is held, and the owner is asked.
+
+## Pictures
+
+- `Picture::read` in `core::picture` takes in a JPEG, PNG or WebP of up to 10 MB. The kind comes from the bytes, never from the name. It keeps only what draws the picture, so where and when a photo was taken, the camera and any comment are gone before we store it. How it is turned stays.
+- The bytes go to the bucket first, then the database hears of it, so a picture in the list can always be shown. The same picture sent twice is one picture.
+- A new picture starts as "not asked yet": no post with it can be planned until someone says that nobody is shown, or that everyone shown agreed.
+- Only staff of marketing can load it, from our own address, with headers that let a browser show it and never run it. Removing it deletes the bytes by an effect, which is tried again until it worked.
+- An instance without a bucket works as before, and answers `service_unavailable` when someone adds a picture.
+- Clips come next, in parts, because they are larger than one request may be. Tags come with the screen for pictures.
 
 ## The Instagram feed
 

@@ -18,6 +18,7 @@ use openmind_contract::marketing::{
     CreateMarketingPlan, CreatePosts, MarkPosted, MovePost, SendPostBack, SetPostingTimes,
 };
 use openmind_contract::me::{EndSession, SignOut, UpdateMe};
+use openmind_contract::media::{ChangeMedia, RemoveMedia};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
@@ -56,6 +57,7 @@ use crate::marketing::choosing::ChooseVersion;
 use crate::marketing::experiments::ListExperiments;
 use crate::marketing::ideas::ListIdeas;
 use crate::marketing::links::ListShortLinks;
+use crate::marketing::media::ListMedia;
 use crate::marketing::plans::ListMarketingPlans;
 use crate::me::{GetMe, ListSessions};
 use crate::places::{ListPlaces, ListStudios};
@@ -174,6 +176,9 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.command::<MovePost>();
     visitor.command::<CancelPost>();
     visitor.command::<MarkPosted>();
+    visitor.query::<ListMedia>();
+    visitor.command::<ChangeMedia>();
+    visitor.command::<RemoveMedia>();
     visitor.query::<ListShortLinks>();
     visitor.command::<CreateShortLink>();
     visitor.command::<ChangeShortLink>();

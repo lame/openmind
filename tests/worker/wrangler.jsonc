@@ -12,5 +12,6 @@
       { "name": "PLATFORM", "class_name": "Platform" }
     ]
   },
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "openmind-files" }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Actions", "Suite", "Platform"] }]
 }
