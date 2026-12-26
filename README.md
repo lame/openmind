@@ -35,6 +35,7 @@ npm install
 cargo install worker-build@0.10.0 --locked   # compiles Rust for Cloudflare
 npm run gate                   # everything a commit must pass
 npm run format                 # fix the format
+npm run gen                    # after a change to an action: API description, web types, agent tools
 npm run test:worker            # only the tests inside Cloudflare's runtime
 npm run test:hooks             # does the hook refuse bad commits? takes minutes
 cd crates/api && npx wrangler@4 dev

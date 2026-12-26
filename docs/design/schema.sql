@@ -23,6 +23,7 @@ CREATE TABLE company (
   default_locale TEXT NOT NULL,
   brand_json TEXT NOT NULL,                 -- Brand
   policy_json TEXT NOT NULL,                -- CompanyPolicy (retention, quiet hours, message caps)
+  version INTEGER NOT NULL,
   created_at INTEGER NOT NULL
 ) STRICT;
 
@@ -1752,7 +1753,7 @@ CREATE TABLE events (
   studio_id TEXT,
   subject_kind TEXT NOT NULL,
   subject_id TEXT NOT NULL,
-  actor_kind TEXT NOT NULL CHECK (actor_kind IN ('person','agent','job','webhook','import','operator')),
+  actor_kind TEXT NOT NULL CHECK (actor_kind IN ('visitor','person','agent','job','webhook','import','operator')),
   actor_id TEXT,
   event_json TEXT NOT NULL,                 -- DomainEvent: ids and codes only, no contact details
   at INTEGER NOT NULL

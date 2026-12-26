@@ -13,7 +13,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 3 | TypeScript types | `tsc -b` | TypeScript changed |
 | 4 | TypeScript lints, complexity | `eslint --max-warnings 0` | TypeScript changed |
 | 5 | Rust complexity; borders between modules | `tools/complexity`; `check-layers` (Rust); `dependency-cruiser` (web), with the first web code | Rust changed; a `Cargo.toml` changed |
-| 6 | Generated files are current | `gen --check`: OpenAPI, TypeScript types, schema. Comes with the command registry | contract or migrations changed |
+| 6 | Generated files are current | `tools/gates/generate.ts --check`: OpenAPI, TypeScript types, agent tools, permissions | always |
 | 7 | Unit and integration tests, native | `cargo test`, `vitest run --project unit` | always |
 | 8 | Integration tests, in the Workers runtime | `vitest run --project worker` | Rust, SQL or the Worker's settings changed |
 | 9 | No secrets, no private data, no large files | `secretlint`, `check-private` | always |

@@ -10,6 +10,7 @@
     "prepare": "lefthook install",
     "gate": "lefthook run pre-commit --all-files --force",
     "format": "biome format --write . && cargo fmt --all",
+    "gen": "node tools/gates/generate.ts",
     "types": "tsc -b",
     "lint": "eslint --max-warnings 0 .",
     "test": "vitest run --project unit",
@@ -22,10 +23,16 @@
     "@types/node": "22.20.8",
     "eslint": "10.17.0",
     "lefthook": "2.3.3",
+    "openapi-typescript": "7.13.0",
     "secretlint": "15.2.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
     "vitest": "5.1.2",
     "wrangler": "4.177.0"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }

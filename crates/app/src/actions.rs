@@ -1,0 +1,90 @@
+//! The one list of everything Openmind can do. The routes, the API description, the web types and
+//! the agent tools all come from it.
+
+use openmind_contract::company::ChangeCompany;
+use openmind_contract::problem::Problem;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::Store;
+use schemars::JsonSchema;
+
+use crate::action::{Ask, Command, Facts, Query};
+use crate::company::GetInstance;
+use crate::run;
+
+/// Sees each action with its types.
+pub trait Visit {
+    fn query<Q: Query<Answer: JsonSchema> + JsonSchema>(&mut self);
+    fn command<C: Command<Done: JsonSchema> + JsonSchema>(&mut self);
+}
+
+/// A new action is added here, and nowhere else.
+pub fn visit(visitor: &mut impl Visit) {
+    visitor.query::<GetInstance>();
+    visitor.command::<ChangeCompany>();
+}
+
+/// What came with a request, still as text.
+#[derive(Clone, Copy, Debug)]
+pub struct Sent<'a> {
+    /// JSON.
+    pub input: &'a str,
+    pub idempotency_key: Option<&'a str>,
+}
+
+/// An answer as JSON, or the problem and what to write in the log.
+pub type Outcome = Result<String, Failed>;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failed {
+    pub problem: Problem,
+    /// What broke, when it was not the caller's doing. For the log only.
+    pub cause: Option<DbFault>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Query,
+    Command,
+}
+
+/// An action whose types are hidden, so all of them fit in one table.
+#[derive(Clone, Copy, Debug)]
+pub struct Action {
+    pub facts: Facts,
+    pub kind: Kind,
+    pub run: fn(&dyn Store, &Ask<'_>, Sent<'_>) -> Outcome,
+}
+
+/// The action at an address, if there is one.
+pub fn find(kind: Kind, path: &str) -> Option<Action> {
+    all()
+        .into_iter()
+        .find(|action| action.kind == kind && action.facts.path == path)
+}
+
+struct Table(Vec<Action>);
+
+impl Visit for Table {
+    fn query<Q: Query<Answer: JsonSchema> + JsonSchema>(&mut self) {
+        self.0.push(Action {
+            facts: Q::FACTS,
+            kind: Kind::Query,
+            run: run::answer::<Q>,
+        });
+    }
+
+    fn command<C: Command<Done: JsonSchema> + JsonSchema>(&mut self) {
+        self.0.push(Action {
+            facts: C::FACTS,
+            kind: Kind::Command,
+            run: run::execute::<C>,
+        });
+    }
+}
+
+/// Every action, ready to run.
+pub fn all() -> Vec<Action> {
+    let mut table = Table(Vec::new());
+    visit(&mut table);
+    table.0
+}

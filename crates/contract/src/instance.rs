@@ -1,0 +1,37 @@
+//! What an app asks an instance first: who it is, and what it can do.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Instance {
+    /// The company's name.
+    pub name: String,
+    pub brand: Brand,
+    /// The languages the company uses, its default one first.
+    pub languages: Vec<String>,
+    pub api: ApiVersions,
+    /// What this instance offers beyond the basics. An app hides what is not here, and ignores
+    /// a word it does not know.
+    pub features: Vec<String>,
+}
+
+/// How the company looks. Everything may be missing: the app has its own look.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Brand {
+    /// The main colour, such as `#336699`.
+    #[schemars(regex(pattern = "^#[0-9a-fA-F]{6}$"))]
+    pub color: Option<String>,
+}
+
+/// The versions of the API this instance answers, both included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ApiVersions {
+    pub oldest: u16,
+    pub newest: u16,
+}
+
+pub const API: ApiVersions = ApiVersions {
+    oldest: 1,
+    newest: 1,
+};

@@ -76,6 +76,11 @@ const refused: readonly [string, Record<string, string>, RegExp][] = [
     },
     /expected 2 to be 3/,
   ],
+  [
+    'a generated file that is out of date',
+    { 'generated/permissions.md': 'Everyone may do everything.\n' },
+    /generated\/permissions\.md is out of date/,
+  ],
   ['code that is not formatted', { 'tools/bad.ts': 'export const a   = 1\n' }, /format/],
   [
     'an exception that is not listed',

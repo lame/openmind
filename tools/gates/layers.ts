@@ -21,8 +21,12 @@ const MAY_USE: Readonly<Record<string, readonly string[]>> = {
   api: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites', 'platform'],
   cloud: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites', 'platform'],
   complexity: [],
-  'worker-tests': ['platform', 'ports', 'testkit'],
+  gen: ['core', 'contract', 'app'],
+  'worker-tests': ['core', 'ports', 'store', 'app', 'platform', 'testkit'],
 };
+
+/** Every crate's tests may use the fakes. The tests of commands also run on the real SQL. */
+const TESTS_USE: Readonly<Record<string, readonly string[]>> = { app: ['store'] };
 
 /** Outside crates that tie code to one place, and who may name them. */
 const ONLY_IN: Readonly<Record<string, readonly string[]>> = {
@@ -40,8 +44,8 @@ function wrongUse(crate: string, dependency: Package['dependencies'][number]): s
     return only === undefined || only.includes(crate) ? [] : [`${crate} may not use ${name}`];
   }
   const used = short(name);
-  // Tests may use the fakes, and nothing else that the code itself may not.
-  const allowed = (kind === 'dev' && used === 'testkit') || MAY_USE[crate]?.includes(used) === true;
+  const inTests = kind === 'dev' && (used === 'testkit' || TESTS_USE[crate]?.includes(used));
+  const allowed = inTests === true || MAY_USE[crate]?.includes(used) === true;
   return allowed ? [] : [`${crate} may not use ${used}`];
 }
 

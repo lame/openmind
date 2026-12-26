@@ -2,10 +2,47 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { serve } from './server.ts';
 
 const server = serve('crates/api/wrangler.jsonc');
-beforeAll(() => server.listen());
-afterAll(() => server.close());
+const actions = serve('tests/worker/wrangler.jsonc');
+beforeAll(() => Promise.all([server.listen(), actions.listen()]));
+afterAll(() => Promise.all([server.close(), actions.close()]));
+
+const change = (body: string, headers: Record<string, string> = {}) =>
+  server.fetch('/api/v1/company/change', { method: 'POST', body, headers });
+const company = {
+  name: 'Harbour Yoga',
+  default_language: 'en',
+  brand: { color: null },
+  version: 1,
+};
+const reference: unknown = expect.stringMatching(/^ref_[0-9a-z]{26}$/);
+const problem = (code: string, status: number) => ({ code, status, reference });
 
 it('is healthy once the database has the shape this release expects', async () => {
   const response = await server.fetch('/api/health');
   expect([response.status, await response.text()]).toEqual([200, 'ok']);
+});
+
+it('says in one shape what is wrong, and never lets it be kept', async () => {
+  const key = { 'Idempotency-Key': 'a-key-of-one-press' };
+  const wrong = [
+    [await server.fetch('/api/instance'), problem('not_set_up', 503)],
+    [await server.fetch('/api/nothing'), problem('not_found', 404)],
+    [await server.fetch('/elsewhere'), problem('not_found', 404)],
+    [await change('{', key), problem('unreadable_request', 400)],
+    [await change(JSON.stringify(company)), problem('needs_idempotency_key', 400)],
+    [await change(JSON.stringify(company), key), problem('needs_sign_in', 401)],
+    [await change('x'.repeat(300_000), key), problem('too_large', 413)],
+  ] as const;
+  for (const [response, expected] of wrong) {
+    expect(await response.json()).toEqual(expected);
+    expect(response.status).toBe(expected.status);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  }
+});
+
+it("runs every action's example on the platform's database", async () => {
+  const response = await actions.fetch('/ACTIONS/examples/run');
+  const lines = (await response.text()).split('\n');
+  expect(lines.length).toBeGreaterThan(1);
+  expect(lines.filter((line) => !/^\w+ \{/.test(line))).toEqual([]);
 });

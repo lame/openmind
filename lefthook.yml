@@ -39,6 +39,8 @@ pre-commit:
           - name: clippy for wasm
             glob: ["**/*.{rs,toml}", "Cargo.lock"]
             run: cargo clippy --locked -p openmind-api --target wasm32-unknown-unknown -- -D warnings
+          - name: generated files
+            run: node tools/gates/generate.ts --check
           - name: tests rust
             run: cargo test --locked -q
           - name: tests in the Workers runtime

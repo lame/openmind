@@ -1,0 +1,327 @@
+{
+  "components": {
+    "schemas": {
+      "ApiVersions": {
+        "description": "The versions of the API this instance answers, both included.",
+        "properties": {
+          "newest": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "oldest": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "oldest",
+          "newest"
+        ],
+        "type": "object"
+      },
+      "Brand": {
+        "description": "How the company looks. Everything may be missing: the app has its own look.",
+        "properties": {
+          "color": {
+            "description": "The main colour, such as `#336699`.",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ChangeCompany": {
+        "additionalProperties": false,
+        "description": "The company's name, language and look, all replaced at once.",
+        "properties": {
+          "brand": {
+            "$ref": "#/components/schemas/Brand"
+          },
+          "default_language": {
+            "description": "Used when nobody has chosen a language, such as `en` or `es-US`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Shown to clients on every page and message.",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "description": "The version that was seen before the change. A stale one is refused.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "default_language",
+          "brand",
+          "version"
+        ],
+        "type": "object"
+      },
+      "CompanyChanged": {
+        "properties": {
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
+      "FieldCode": {
+        "enum": [
+          "missing",
+          "too_long",
+          "wrong_form"
+        ],
+        "type": "string"
+      },
+      "FieldProblem": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/FieldCode"
+          },
+          "field": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "code"
+        ],
+        "type": "object"
+      },
+      "Instance": {
+        "properties": {
+          "api": {
+            "$ref": "#/components/schemas/ApiVersions"
+          },
+          "brand": {
+            "$ref": "#/components/schemas/Brand"
+          },
+          "features": {
+            "description": "What this instance offers beyond the basics. An app hides what is not here, and ignores\na word it does not know.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "languages": {
+            "description": "The languages the company uses, its default one first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "The company's name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "brand",
+          "languages",
+          "api",
+          "features"
+        ],
+        "type": "object"
+      },
+      "Param": {
+        "anyOf": [
+          {
+            "format": "int64",
+            "type": "integer"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "Problem": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ProblemCode"
+          },
+          "fields": {
+            "description": "For a form: which fields are wrong, and why.",
+            "items": {
+              "$ref": "#/components/schemas/FieldProblem"
+            },
+            "type": "array"
+          },
+          "params": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Param"
+            },
+            "description": "Facts for the sentence, such as numbers, days and ids.",
+            "type": "object"
+          },
+          "reference": {
+            "description": "Names this failure in the logs.",
+            "type": "string"
+          },
+          "status": {
+            "description": "The HTTP status of this answer.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "reference"
+        ],
+        "type": "object"
+      },
+      "ProblemCode": {
+        "description": "New codes may be added. An app that does not know one shows a general sentence.",
+        "oneOf": [
+          {
+            "enum": [
+              "unreadable_request",
+              "too_large",
+              "wrong_fields",
+              "needs_idempotency_key",
+              "needs_sign_in",
+              "needs_strong_sign_in",
+              "not_allowed",
+              "not_found",
+              "changed_meanwhile",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "key_used_before",
+            "description": "The key was used before, for another request.",
+            "type": "string"
+          },
+          {
+            "const": "needs_person",
+            "description": "An agent asked for something only a person may do.",
+            "type": "string"
+          },
+          {
+            "const": "not_set_up",
+            "description": "The company has not finished its set-up.",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Openmind",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/instance": {
+      "get": {
+        "description": "The company's name, look and languages, and what this instance can do.",
+        "operationId": "get_instance",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instance"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "About this instance"
+      }
+    },
+    "/api/v1/company/change": {
+      "post": {
+        "description": "Replaces the company's name, default language and look.",
+        "operationId": "change_company",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "brand": {
+                  "color": "#336699"
+                },
+                "default_language": "en",
+                "name": "Harbour Yoga",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCompany"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyChanged"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change the company"
+      }
+    }
+  }
+}

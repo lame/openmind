@@ -12,6 +12,14 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CompanyStore"] }],
   "build": {
     "command": "cargo install -q worker-build@0.10.0 --locked && worker-build --release",
-    "watch_dir": ["src", "../core/src", "../ports/src", "../platform/src", "../store"]
+    "watch_dir": [
+      "src",
+      "../app/src",
+      "../contract/src",
+      "../core/src",
+      "../ports/src",
+      "../platform/src",
+      "../store"
+    ]
   }
 }

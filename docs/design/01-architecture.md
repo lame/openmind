@@ -75,7 +75,7 @@ Allowed dependencies, checked by a script in the commit hooks that reads `cargo 
 core ← contract ← ports ← store, adapters, import, app ← api, cloud
 core ← sites ← api
 ports ← platform ← api, cloud
-testkit may be used only as a dev-dependency
+testkit may be used only as a dev-dependency; the tests of app also run on store
 ```
 
 `app` never names `store` or an adapter. `store` never names an adapter. Only `platform`, `api` and `cloud` name the `worker` crate, so every rule, query and connection is tested as ordinary Rust.

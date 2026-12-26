@@ -7,9 +7,10 @@
   "preview_urls": false,
   "durable_objects": {
     "bindings": [
+      { "name": "ACTIONS", "class_name": "Actions" },
       { "name": "SUITE", "class_name": "Suite" },
       { "name": "PLATFORM", "class_name": "Platform" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Suite", "Platform"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Actions", "Suite", "Platform"] }]
 }
