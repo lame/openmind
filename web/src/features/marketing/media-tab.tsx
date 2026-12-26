@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import type { Failure, Schemas } from '../../api/client.ts';
 import { useRead, useSendFile } from '../../api/hooks.ts';
+import { parted } from '../../domain/find.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
 import { Failed, LongTextField, SelectField, TextField } from '../../parts/form.tsx';
@@ -9,7 +10,8 @@ import { usePlatform } from '../../platform/platform.ts';
 import { FileInput, FormBody } from '../../ui/field.tsx';
 import { Thumb } from '../../ui/media.tsx';
 import { Alert, Button, Dialog, Note, Row, Section } from '../../ui/page.tsx';
-import type { Media } from './facts.ts';
+import { type Media, useMedia } from './facts.ts';
+import { FindMedia, mostUsed } from './find-media.tsx';
 import { type RowForm, Rows } from './rows.tsx';
 
 const KINDS = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime';
@@ -42,15 +44,19 @@ export function MediaTab() {
       )}
       <Shown reading={useRead('/api/v1/marketing/media')}>
         {({ items }) => (
-          <Rows
-            rows={items}
-            idOf={({ media_id }) => media_id}
-            nameOf={({ title }) => title}
-            empty={texts.noMedia}
-            forms={() => forms}
-          >
-            {(medium) => <MediumFacts medium={medium} />}
-          </Rows>
+          <FindMedia media={items}>
+            {(found) => (
+              <Rows
+                rows={found}
+                idOf={({ media_id }) => media_id}
+                nameOf={({ title }) => title}
+                empty={items.length === 0 ? texts.noMedia : ''}
+                forms={() => forms}
+              >
+                {(medium) => <MediumFacts medium={medium} />}
+              </Rows>
+            )}
+          </FindMedia>
         )}
       </Shown>
     </Section>
@@ -158,11 +164,12 @@ function useForms(): readonly RowForm<Media>[] {
 
 function MediumFacts({ medium }: { medium: Media }) {
   const texts = useMessages().marketingPage;
-  const { title, alt_text, people, credit, seconds } = medium;
+  const { title, alt_text, people, credit, seconds, tags } = medium;
   const facts = [
     `${texts.people}: ${texts.peoples[people]}`,
     ...(alt_text === '' ? [texts.notDescribed] : []),
     ...(seconds == null ? [] : [texts.seconds(seconds)]),
+    ...(tags.length === 0 ? [] : [`${texts.tags}: ${tags.join(', ')}`]),
     ...(credit === '' ? [] : [`${texts.credit}: ${credit}`]),
   ];
   return (
@@ -184,7 +191,8 @@ function Describe({
   cancel: ReactNode;
 }) {
   const texts = useMessages().marketingPage;
-  const { media_id, title, alt_text, people, credit, version } = medium;
+  const { media_id, title, alt_text, people, credit, tags, version } = medium;
+  const known = mostUsed(useMedia() ?? []);
   return (
     <ActForm
       path="/api/v1/marketing/media/change"
@@ -195,6 +203,7 @@ function Describe({
         alt_text: typed.text('alt_text'),
         people: PEOPLE.find((one) => one === typed.text('people')) ?? 'not_asked_yet',
         credit: typed.text('credit'),
+        tags: parted(typed.text('tags')),
       })}
       onDone={close}
       more={cancel}
@@ -202,6 +211,14 @@ function Describe({
       <Thumb medium={medium} large />
       <TextField name="title" label={texts.name} value={title} />
       <LongTextField name="alt_text" label={texts.altText} value={alt_text} />
+      <TextField
+        name="tags"
+        label={texts.tags}
+        hint={[texts.tagsHint, ...(known.length === 0 ? [] : [texts.inUse(known.join(', '))])].join(
+          ' ',
+        )}
+        value={tags.join(', ')}
+      />
       <SelectField
         name="people"
         label={texts.people}

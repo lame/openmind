@@ -1584,10 +1584,11 @@ CREATE TABLE clip_upload_parts (
   since INTEGER NOT NULL,
   PRIMARY KEY (file_id, number)
 ) STRICT;
+-- Words to find a picture or clip by, in small letters.
 CREATE TABLE media_tags (
   media_item_id TEXT NOT NULL REFERENCES media_items,
-  tag_id TEXT NOT NULL REFERENCES tags,
-  PRIMARY KEY (media_item_id, tag_id)
+  name TEXT NOT NULL,
+  PRIMARY KEY (media_item_id, name)
 ) STRICT, WITHOUT ROWID;
 
 -- The feed a studio shows on its site.

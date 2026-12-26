@@ -21,6 +21,7 @@ export const mats: Schemas['MediaInfo'] = {
   alt_text: 'Twelve mats',
   people: 'nobody',
   credit: '',
+  tags: [],
   media_type: 'image/jpeg',
   seconds: null,
   width: 40,

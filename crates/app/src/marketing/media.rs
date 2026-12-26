@@ -9,7 +9,7 @@ use openmind_contract::media::{ChangeMedia, MediaInfo, MediaList, RemoveMedia};
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, Need};
 use openmind_core::id::{Id, MediaItem};
-use openmind_core::media::{MediaKind, mark};
+use openmind_core::media::{MediaKind, mark, tags};
 use openmind_core::picture::Picture;
 use openmind_core::sign_in::after;
 use openmind_core::social::{PeopleShown, PostMedia};
@@ -72,6 +72,7 @@ pub(super) fn info(row: MediaRow) -> MediaInfo {
         alt_text: row.alt_text,
         people: row.people,
         credit: row.credit,
+        tags: row.tags,
         media_type: row.file.kind.media_type().to_owned(),
         seconds: row.file.clip.map(|clip| clip.seconds),
         width: row.width,
@@ -149,6 +150,7 @@ async fn take_in(
         alt_text: String::new(),
         people: PeopleShown::NotAskedYet,
         credit: String::new(),
+        tags: Vec::new(),
         width: picture.width,
         height: picture.height,
         has_small: false,
@@ -262,7 +264,7 @@ impl Query for ListMedia {
         name: "list_media",
         path: "/api/v1/marketing/media",
         title: "Pictures and clips",
-        description: "The pictures and clips for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
+        description: "The pictures and clips for posts, the newest first, with their descriptions, tags and whether the people in them agreed to be shown.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadStudio),
     };
@@ -289,7 +291,7 @@ impl Command for ChangeMedia {
         name: "change_media",
         path: "/api/v1/marketing/media/change",
         title: "Describe a picture or clip",
-        description: "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
+        description: "Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };
@@ -302,6 +304,7 @@ impl Command for ChangeMedia {
             alt_text: "An empty room with twelve mats in the morning sun".to_owned(),
             people: PeopleShown::Nobody,
             credit: String::new(),
+            tags: vec!["morning light".to_owned()],
             version: 1,
         }
     }
@@ -319,7 +322,10 @@ impl Command for ChangeMedia {
             return Err(ProblemCode::NeedsPerson.into());
         }
         let mut form = Form::default();
+        let tags = tags(&self.tags);
+        form.check("tags", tags.is_some());
         let row = MediaRow {
+            tags: tags.unwrap_or_default(),
             title: form.text("title", &self.title, LONGEST_NAME),
             alt_text: form.maybe_text("alt_text", &self.alt_text, LONGEST_ALT_TEXT),
             credit: form.maybe_text("credit", &self.credit, LONGEST_NAME),
