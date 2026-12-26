@@ -197,7 +197,8 @@ pub const NAMED: &[(&str, &str)] = &[
              || coalesce(json_extract(body_json, '$.first_comment'), ''), char(10))
            || coalesce(' [' || (SELECT group_concat(media_items.title, ', ')
                 FROM json_each(body_json, '$.media') AS shown
-                JOIN media_items ON media_item_id = shown.value) || ']', '') AS name
+                JOIN media_items ON media_item_id = shown.value) || ']', '')
+           || coalesce(strftime(' (%Y-%m-%d %H:%M UTC)', publish_at / 1000, 'unixepoch'), '') AS name
          FROM social_posts JOIN channels USING (channel_id) WHERE social_post_id = ?",
     ),
     (

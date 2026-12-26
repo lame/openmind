@@ -6,6 +6,7 @@ use openmind_contract::change_sets::{
     ApplyChanges, ChangeSetInfo, ChangeSetState, ChangeSets, ChangesApplied, GetChangeSet,
     ListChangeSets, ProposeChanges, ProposedChange, RefuseChanges,
 };
+use openmind_contract::levels::CreateClientLevel;
 use openmind_contract::problem::Param;
 use openmind_contract::tags::CreateTag;
 use openmind_core::id::{ApiGrant, ChangeSet};
@@ -451,6 +452,47 @@ fn a_set_says_that_it_needs_a_person_also_when_only_trying_it_shows_that() {
         let (done, _) = assistant.call("run_action", &run);
         assert_eq!(done["answer"]["needs_person"], needs_person, "{done}");
     }
+}
+
+/// What was sent may leave out what a change clears, or say something that is ignored.
+#[test]
+fn a_person_sees_what_was_understood_and_not_what_was_sent() {
+    let classes = Classes::open();
+    let bo = "per_00000000020000000000000000";
+    let changes = json!([
+        { "action": "change_person",
+          "input": { "person_id": bo, "details": { "given_name": "Bo" }, "version": 1 } },
+        { "action": "add_contact",
+          "input": { "person_id": bo, "address": { "type": "email", "email": "new@example.com",
+            "made_by": 1, "field": "person_id" } } },
+    ]);
+    let changes = serde_json::from_value(changes).unwrap();
+    let set: ChangeSetInfo = read(classes.office.act(ANA, &proposal(changes)));
+    let details = json!({ "given_name": "Bo", "family_name": "", "pronouns": "", "born_on": null,
+        "language": null });
+    assert_eq!(set.changes[0].input["details"], details);
+    let address = json!({ "type": "email", "email": "new@example.com" });
+    assert_eq!(set.changes[1].input["address"], address);
+}
+
+#[test]
+fn an_agent_does_not_learn_who_someone_is_from_what_it_makes() {
+    let classes = Classes::open();
+    let mut assistant = classes.assistant();
+    assistant.scopes.push(ApiScope::EditPeople);
+    let changes = json!([
+        { "action": "create_client_level", "input": CreateClientLevel::example() },
+        { "action": "give_client_level", "input": {
+            "person_id": id::<openmind_core::id::Person>(CY),
+            "client_level_id": { "made_by": 1, "field": "client_level_id" } } },
+    ]);
+    let input = json!({ "title": "A", "changes": changes });
+    let run = json!({ "name": "propose_changes", "input": input, "idempotency_key": KEY });
+    let (done, _) = assistant.call("run_action", &run);
+    let names = &done["answer"]["names"];
+    assert!(names["1.client_level_id"].is_string(), "{done}");
+    assert!(names["2.person_level_id"].is_null(), "{done}");
+    assert!(!done.to_string().contains("Fox"), "{done}");
 }
 
 #[test]

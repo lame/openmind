@@ -30,6 +30,7 @@ export const proposals = both(
     nothing: 'None',
     nameless: 'Something that is not there any more',
     nextFreeTime: 'The next free time of the channel',
+    askedTime: 'The time that was asked for',
     actions: {
       create_client_level: 'Make a client level',
       rename_client_level: 'Rename a client level',
@@ -238,6 +239,7 @@ export const proposals = both(
     nothing: 'Nada',
     nameless: 'Algo que ya no está',
     nextFreeTime: 'La próxima hora libre del canal',
+    askedTime: 'La hora que se pidió',
     actions: {
       create_client_level: 'Crear un nivel de clientes',
       rename_client_level: 'Cambiar el nombre de un nivel',
