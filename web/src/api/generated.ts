@@ -3360,6 +3360,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/reminders": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * When I am reminded
+         * @description How many hours before a visit the person who asks, or someone they look after, wants to be reminded by email.
+         */
+        readonly get: operations["get_my_reminders"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/reminders/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Choose when I am reminded
+         * @description Sets how many hours before a visit the person who asks, or someone they look after, is reminded by email. Without a number, the studio decides.
+         */
+        readonly post: operations["set_my_reminders"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/requests": {
         readonly parameters: {
             readonly query?: never;
@@ -8569,6 +8609,13 @@ export interface components {
         readonly RefuseChanges: {
             readonly change_set_id: string;
         };
+        readonly Reminders: {
+            /**
+             * Format: uint16
+             * @description 0 is never. Missing for someone who left it to the studio.
+             */
+            readonly hours_before?: number | null;
+        };
         readonly RemoveAuthenticator: Record<string, never>;
         /** @description Deletes the address for good, such as one that was written down wrong. */
         readonly RemoveClientPlace: {
@@ -8820,6 +8867,13 @@ export interface components {
              * @description In these last minutes nobody is moved up from the waitlist.
              */
             readonly quiet_minutes: number;
+            /**
+             * Format: uint16
+             * @description How many hours before the start clients are reminded by email, unless they chose for
+             *     themselves. 0 is never.
+             * @default 24
+             */
+            readonly remind_hours: number;
             readonly waitlist: components["schemas"]["WaitlistRule"];
             /**
              * Format: uint16
@@ -9020,6 +9074,19 @@ export interface components {
              */
             readonly position: number;
             readonly published: boolean;
+        };
+        readonly SetMyReminders: {
+            /**
+             * Format: uint16
+             * @description 0 is never. If it is left out, the studio decides. A week at the most.
+             * @default null
+             */
+            readonly hours_before: number | null;
+            /**
+             * @description Someone they look after. If it is left out, it is about the caller.
+             * @default null
+             */
+            readonly person_id: string | null;
         };
         /** @description Another last day. A pass that has not started yet then starts today. */
         readonly SetPassEnd: {
@@ -16539,6 +16606,79 @@ export interface operations {
             };
         };
     };
+    readonly get_my_reminders: {
+        readonly parameters: {
+            readonly query?: {
+                readonly person_id?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Reminders"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_my_reminders: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "hours_before": 2,
+                 *       "person_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetMyReminders"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_my_requests: {
         readonly parameters: {
             readonly query?: {
@@ -19919,6 +20059,7 @@ export interface operations {
                  *         "offer_minutes": 60,
                  *         "opens_days": 60,
                  *         "quiet_minutes": 120,
+                 *         "remind_hours": 24,
                  *         "waitlist": "book_them",
                  *         "waitlist_most": 20,
                  *         "without_pass": "refuse"

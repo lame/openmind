@@ -34,10 +34,12 @@ pub enum JobName {
     EarnMemberships,
     /// Deletes what clients answered in forms, long after their last visit.
     ForgetAnswers,
+    /// Plans the emails that remind clients of their visits.
+    PlanReminders,
 }
 
 impl JobName {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -49,11 +51,12 @@ impl JobName {
         Self::BillMemberships,
         Self::EarnMemberships,
         Self::ForgetAnswers,
+        Self::PlanReminders,
         Self::BackUp,
         Self::TryBackup,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 11] = [
+    pub const INSIDE: [Self; 12] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -65,6 +68,7 @@ impl JobName {
         Self::BillMemberships,
         Self::EarnMemberships,
         Self::ForgetAnswers,
+        Self::PlanReminders,
     ];
     pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }

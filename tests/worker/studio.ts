@@ -1,4 +1,6 @@
 import { createHmac } from 'node:crypto';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { SETUP_CODE } from './server.ts';
 
 /** Reads a field of an answer that must have it. */
@@ -86,4 +88,39 @@ export async function openStudio(server: Reachable): Promise<Owner> {
   const app = await post('/api/v1/auth/authenticator/start', {});
   await post('/api/v1/auth/authenticator/confirm', { code: codeNow(textAt(app, 'secret')) });
   return { origin, cookie: () => cookie, get, post };
+}
+
+/** The local runtime writes the text of each email, and what is attached, to files. All of them since `since`. */
+export function mailSince(since: number, ending: string): string {
+  const folder = '.wrangler/tmp/email';
+  const files = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((path) => path.endsWith(ending))
+    .map((path) => join(folder, path))
+    .map((path) => ({ path, at: statSync(path).mtimeMs }))
+    .filter(({ at }) => at >= since)
+    .toSorted((a, b) => b.at - a.at);
+  return files.map(({ path }) => readFileSync(path, 'utf8')).join('\n');
+}
+
+/** A class in three days for this many people, and the studio it is in. */
+export async function classFor(
+  owner: Owner,
+  capacity: number,
+): Promise<{ studio_id: string; session_id: string }> {
+  const studio_id = textAt(await owner.get('/api/v1/places'), 'items', 0, 'studio', 'studio_id');
+  const service = await owner.post('/api/v1/services/create', {
+    kind: 'class',
+    copy: { en: { name: 'Morning flow', summary: '', description: '' } },
+    minutes: 60,
+    default_capacity: capacity,
+    delivery: 'in_person',
+  });
+  const plan = { time: '09:30', minutes: 60, capacity, online_capacity: 0 };
+  const made = await owner.post('/api/v1/sessions/create', {
+    studio_id,
+    service_id: textAt(service, 'service_id'),
+    day: new Date(performance.timeOrigin + 3 * 86_400_000).toISOString().slice(0, 10),
+    plan: { ...plan, room_id: null, instructor_id: null },
+  });
+  return { studio_id, session_id: textAt(made, 'session_id') };
 }

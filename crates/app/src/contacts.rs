@@ -8,12 +8,14 @@ use openmind_contract::people::{
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{ContactPoint, Id, Person};
+use openmind_ports::effects::Notice;
 use openmind_ports::repos::directory::{ContactRow, GuardianRow, Reach};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::form::Form;
 use crate::people::{check_reach, known};
+use crate::sign_in::tell_at;
 
 fn reach(address: &ContactAddress) -> Result<Reach, Refusal> {
     let mut form = Form::default();
@@ -34,6 +36,22 @@ fn contact(
     let mut rows = repos.directory().contacts(person)?.into_iter();
     let row = rows.find(|row| row.id == *id);
     Ok(row.ok_or(ProblemCode::NotFound)?)
+}
+
+/// Tells the main address, as it is before the change, so that nobody takes over in silence.
+fn tell_main(
+    person: &Id<Person>,
+    own: &[ContactRow],
+    notice: Notice,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    for row in own.iter().filter(|row| row.is_main) {
+        if let Reach::Email(address) = &row.reach {
+            tell_at(address, (person, notice), repos, ask)?;
+        }
+    }
+    Ok(())
 }
 
 fn note(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -77,6 +95,9 @@ impl Command for AddContact {
             return Err(ProblemCode::AlreadyThere.into());
         }
         let contact_point_id = ask.new_id()?;
+        if matches!(reach, Reach::Email(_)) {
+            tell_main(&person, &own, Notice::EmailAdded, repos, ask)?;
+        }
         repos
             .directory()
             .add_contact(&person, &contact_point_id, &reach)?;
@@ -111,6 +132,9 @@ impl Command for RemoveContact {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let person = &self.person_id;
         let row = contact(person, &self.contact_point_id, repos, ask)?;
+        if let Reach::Email(address) = &row.reach {
+            tell_at(address, (person, Notice::EmailRemoved), repos, ask)?;
+        }
         repos.directory().remove_contact(person, &row)?;
         note(person, repos, ask)
     }
@@ -142,6 +166,10 @@ impl Command for MakeMainContact {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let person = &self.person_id;
         let row = contact(person, &self.contact_point_id, repos, ask)?;
+        if matches!(row.reach, Reach::Email(_)) && !row.is_main {
+            let own = repos.directory().contacts(person)?;
+            tell_main(person, &own, Notice::MainEmailChanged, repos, ask)?;
+        }
         repos.directory().make_main(person, &row)?;
         note(person, repos, ask)
     }
