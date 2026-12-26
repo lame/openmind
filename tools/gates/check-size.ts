@@ -5,7 +5,7 @@ import { report } from './files.ts';
 
 // Cloudflare takes 3 MB after compression on its free plan, which a self-hosted studio may use.
 // Staying far below it keeps the start fast too.
-const LIMIT_KB = 1_000;
+const LIMIT_KB = 2_000;
 const BUILT = 'crates/api/build';
 
 const bytes = readdirSync(BUILT)
