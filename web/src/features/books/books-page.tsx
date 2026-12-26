@@ -12,6 +12,7 @@ import { Select } from '../../ui/field.tsx';
 import { Button, Note, Page, Row, Section } from '../../ui/page.tsx';
 import { Table } from '../../ui/table.tsx';
 import { AtStripe } from './at-stripe.tsx';
+import { SecondCount } from './second-count.tsx';
 
 type Statement = Schemas['MoneyStatement'];
 type Line = Statement['earned'][number];
@@ -64,6 +65,7 @@ export function BooksPage({
                 }}
               />
             )}
+            <SecondCount statement={statement} />
             <Month statement={statement} />
             <Closing statement={statement} month={month} />
             <AtStripe merchant={statement.merchant_id} />

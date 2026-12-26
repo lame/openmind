@@ -110,6 +110,15 @@ impl Shop {
             .count()
     }
 
+    /// Letters about anything but what was paid.
+    pub(super) fn troubles(&self) -> usize {
+        let sent = self.till.mail.sent.borrow();
+        let troubles = sent
+            .iter()
+            .filter(|one| !one.subject.contains("Your receipt"));
+        troubles.count()
+    }
+
     pub(super) fn tries(&self) -> i64 {
         let tries = "SELECT count(*) AS n FROM saved_card_payments";
         self.till.office.studio.count(tries)
@@ -129,9 +138,6 @@ fn a_membership_is_charged_each_month_to_the_card_it_began_with() {
         ("visa", "4242")
     );
     assert_eq!(shop.member().card.as_ref(), cards.first());
-    // Any script of a website could read it there.
-    let on_site: Memberships = read(shop.till.office.ask_on_site::<ListMyMemberships>(BO));
-    assert_eq!((on_site.items.len(), &on_site.items[0].card), (1, &None));
     shop.on("2027-02-04");
     assert_eq!(shop.till.stripe.paid(), 1);
     for (day, paid) in [("2027-02-05", 2), ("2027-03-05", 3)] {
@@ -140,8 +146,18 @@ fn a_membership_is_charged_each_month_to_the_card_it_began_with() {
         assert_eq!((shop.till.stripe.paid(), owed), (paid, (0, 0)));
     }
     assert_eq!(shop.taken(), 32_000);
-    let letters = shop.till.mail.sent.borrow().len();
-    assert_eq!((shop.till.stripe.customers(), letters), (1, 0));
+    let receipts = shop.till.mail.sent.borrow().len();
+    assert_eq!((shop.till.stripe.customers(), shop.troubles()), (1, 0));
+    assert_eq!(receipts, 3);
+}
+
+#[test]
+fn a_website_does_not_see_the_card_of_a_membership() {
+    let shop = club();
+    assert!(shop.member().card.is_some());
+    // Any script there could read it.
+    let on_site: Memberships = read(shop.till.office.ask_on_site::<ListMyMemberships>(BO));
+    assert_eq!((on_site.items.len(), &on_site.items[0].card), (1, &None));
 }
 
 #[test]
@@ -404,7 +420,7 @@ fn an_account_that_does_not_work_is_not_the_fault_of_the_member() {
     }
     assert_eq!((shop.tries(), shop.member().owed.len()), (0, 1));
     assert_eq!(shop.member().state, MembershipState::Active);
-    assert_eq!(shop.till.mail.sent.borrow().len(), 0);
+    assert_eq!(shop.troubles(), 0);
     shop.till.stripe.opens();
     shop.till.connects(ANA, KEYS).unwrap();
     // Now the week begins in which the card is tried.

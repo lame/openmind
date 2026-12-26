@@ -205,6 +205,7 @@ fn a_card_that_two_payments_paid_goes_back_in_two_parts() {
     assert!(desk.office.act(ANA, &back(&order, 0, 2_000)).is_ok());
     assert_eq!(desk.state(&order), GiftCardState::Void);
     assert_eq!(desk.holds("gift_card_liability"), -3_000);
+    desk.office.books_agree();
     let rest = RefundOrder {
         payment_id: order.payments[1].payment_id.clone(),
         ..back(&order, 0, 3_000)

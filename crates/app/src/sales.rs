@@ -41,6 +41,7 @@ use crate::memberships::period::{self, Joined};
 use crate::passes::right_of;
 use crate::passes::worth::earliest_today;
 use crate::run::require;
+use crate::telling::receipts;
 use lists::info;
 use shelf::{Picked, pick_all, price_later};
 pub use shelf::{Shelf, is_here};
@@ -420,6 +421,7 @@ pub fn complete(
         source: source(SourceKind::Order, order.id.as_str()),
     };
     write(repos, ask, &what, sums(sale(&sold))?)?;
+    receipts::plan(order, None, repos, ask)?;
     let paid = DomainEvent::OrderPaid {
         order: order.id.clone(),
     };

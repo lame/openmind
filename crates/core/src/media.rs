@@ -1,5 +1,6 @@
 //! What a post can show: a picture or a clip.
 
+use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 
 use base64::Engine as _;
@@ -40,6 +41,26 @@ impl MediaKind {
     }
 }
 
+const LONGEST_TAG: usize = 40;
+const MOST_TAGS: usize = 20;
+
+/// Words to find a picture or clip by: in small letters, each once, in the order of the alphabet.
+/// `None` when there are too many, or one is too long or no word. Commas part them on the screen, so
+/// none is within one.
+pub fn tags(typed: &[String]) -> Option<Vec<String>> {
+    let tags: BTreeSet<String> = typed
+        .iter()
+        .map(|tag| tag.split_whitespace().collect::<Vec<_>>().join(" "))
+        .map(|tag| tag.to_lowercase())
+        .collect();
+    let fits = |tag: &String| {
+        !tag.is_empty()
+            && tag.chars().count() <= LONGEST_TAG
+            && !tag.contains(|one: char| one == ',' || one.is_control())
+    };
+    (tags.len() <= MOST_TAGS && tags.iter().all(fits)).then(|| tags.into_iter().collect())
+}
+
 /// Two files with the same mark are the same.
 pub fn mark(bytes: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(bytes))
@@ -62,6 +83,21 @@ pub fn asked_bytes(header: &str, size: u64) -> Option<RangeInclusive<u64>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tags_are_small_letters_and_each_is_there_once() {
+        let read =
+            |typed: &[&str]| tags(&typed.iter().map(|&tag| tag.to_owned()).collect::<Vec<_>>());
+        let found = read(&["Props", " morning   light ", "props", "Ñandú"]);
+        assert_eq!(found.unwrap(), ["morning light", "props", "ñandú"]);
+        assert_eq!(read(&[]), Some(Vec::new()));
+        for wrong in ["", " ", "a,b", "a\u{7}b", &"x".repeat(41)] {
+            assert_eq!(read(&[wrong]), None, "{wrong:?}");
+        }
+        let many: Vec<_> = (0..21).map(|number| number.to_string()).collect();
+        assert_eq!(tags(&many), None);
+        assert!(tags(&many[1..]).is_some());
+    }
 
     #[test]
     fn every_kind_is_found_again_by_its_name() {

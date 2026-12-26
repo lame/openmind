@@ -546,32 +546,50 @@ pub fn entry_day(happened_on: Date, closed_through: Option<Date>, today: Date) -
     }
 }
 
-/// An account next to what it should be by another count, such as the value left on all passes.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What of the books is counted a second time each night.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckedPart {
+    /// Both sides of each entry are equal.
+    Entries,
+    /// What clients owe, by the bills that are open.
+    Receivable,
+    /// What clients still have to get, by their passes and memberships.
+    DeferredRevenue,
+    /// By the gift cards that nobody used.
+    GiftCardLiability,
+    /// By what each client has to spend.
+    ClientCredit,
+}
+
+/// A part of the books next to what it should be by another count. Debits are above zero, so what
+/// is owed to clients is below.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Check {
-    pub account: Account,
+    pub part: CheckedPart,
     pub books: Cents,
-    /// As a debit, so what is owed to clients is below zero.
     pub counted: Cents,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Mismatch {
-    pub account: Account,
-    /// How much more the books say.
+    pub part: CheckedPart,
+    /// How much more the books say. A debt counts as below zero.
     pub over: Cents,
 }
 
 /// The checks that failed. A person looks at them. Nothing is ever put right by itself.
 pub fn mismatches(checks: &[Check]) -> Result<Vec<Mismatch>, AmountError> {
     let mut found = Vec::new();
-    for check in checks {
-        let over = check.books.minus(check.counted)?;
+    for Check {
+        part,
+        books,
+        counted,
+    } in checks
+    {
+        let over = books.minus(*counted)?;
         if !over.is_zero() {
-            found.push(Mismatch {
-                account: check.account.clone(),
-                over,
-            });
+            found.push(Mismatch { part: *part, over });
         }
     }
     Ok(found)

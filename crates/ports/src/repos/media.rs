@@ -100,6 +100,7 @@ pub struct MediaRow {
     pub alt_text: String,
     pub people: PeopleShown,
     pub credit: String,
+    pub tags: Vec<String>,
     pub has_small: bool,
     pub width: u32,
     pub height: u32,

@@ -1788,6 +1788,26 @@
         ],
         "type": "object"
       },
+      "BooksCheck": {
+        "description": "Each night the books are counted a second time, from orders, passes, gift cards and credit.",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "off": {
+            "description": "Where the two counts differ. Empty: all is well. It is a mistake in Openmind, and is never\nput right by itself.",
+            "items": {
+              "$ref": "#/components/schemas/Mismatch"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "off"
+        ],
+        "type": "object"
+      },
       "Brand": {
         "description": "How the company looks. Everything may be missing: the app has its own look.",
         "properties": {
@@ -2838,6 +2858,15 @@
           "people": {
             "$ref": "#/components/schemas/PeopleShown"
           },
+          "tags": {
+            "default": [],
+            "description": "Words to find it by, without commas and up to 40 letters each. They become small letters.\nSend those it has as well: leaving them out takes them away.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "title": {
             "maxLength": 80,
             "minLength": 1,
@@ -3662,6 +3691,36 @@
           "studio_id"
         ],
         "type": "object"
+      },
+      "CheckedPart": {
+        "description": "What of the books is counted a second time each night.",
+        "oneOf": [
+          {
+            "const": "entries",
+            "description": "Both sides of each entry are equal.",
+            "type": "string"
+          },
+          {
+            "const": "receivable",
+            "description": "What clients owe, by the bills that are open.",
+            "type": "string"
+          },
+          {
+            "const": "deferred_revenue",
+            "description": "What clients still have to get, by their passes and memberships.",
+            "type": "string"
+          },
+          {
+            "const": "gift_card_liability",
+            "description": "By the gift cards that nobody used.",
+            "type": "string"
+          },
+          {
+            "const": "client_credit",
+            "description": "By what each client has to spend.",
+            "type": "string"
+          }
+        ]
       },
       "Checkout": {
         "properties": {
@@ -8628,6 +8687,13 @@
               "null"
             ]
           },
+          "tags": {
+            "description": "Words to find it by, in small letters.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "title": {
             "type": "string"
           },
@@ -8649,6 +8715,7 @@
           "alt_text",
           "people",
           "credit",
+          "tags",
           "media_type",
           "width",
           "height",
@@ -8936,6 +9003,24 @@
           }
         ]
       },
+      "Mismatch": {
+        "properties": {
+          "over": {
+            "description": "How much more the books say. A debt counts as below zero.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "part": {
+            "$ref": "#/components/schemas/CheckedPart"
+          }
+        },
+        "required": [
+          "part",
+          "over"
+        ],
+        "type": "object"
+      },
       "MissedRule": {
         "description": "When someone does not come.",
         "oneOf": [
@@ -9000,6 +9085,17 @@
       },
       "MoneyStatement": {
         "properties": {
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BooksCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the last check found. Nothing before the first one."
+          },
           "closed_through": {
             "description": "The last day of the last closed month.",
             "type": [
@@ -26278,7 +26374,7 @@
     },
     "/api/v1/marketing/media": {
       "get": {
-        "description": "The pictures and clips for posts, the newest first, with their descriptions and whether the people in them agreed to be shown.",
+        "description": "The pictures and clips for posts, the newest first, with their descriptions, tags and whether the people in them agreed to be shown.",
         "operationId": "list_media",
         "responses": {
           "200": {
@@ -26307,7 +26403,7 @@
     },
     "/api/v1/marketing/media/change": {
       "post": {
-        "description": "Replaces the title, the description for screen readers, the credit, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
+        "description": "Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
         "operationId": "change_media",
         "parameters": [
           {
@@ -26330,6 +26426,9 @@
                 "credit": "",
                 "media_id": "med_00000000010000000000000000",
                 "people": "nobody",
+                "tags": [
+                  "morning light"
+                ],
                 "title": "Morning light",
                 "version": 1
               },

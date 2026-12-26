@@ -1,6 +1,7 @@
 //! Sales and refunds at the desk, and what the books say about them.
 
 mod members;
+mod receipts;
 mod rules;
 
 use std::collections::BTreeSet;

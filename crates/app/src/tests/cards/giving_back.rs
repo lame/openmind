@@ -6,6 +6,7 @@ use openmind_core::order::{AfterRefund, BackTo, OrderState};
 use openmind_core::payment::RefundState;
 
 use super::super::sales::back;
+use super::super::telling::give_bo_an_address;
 use super::buying::{Shop, membership, minutes};
 use super::*;
 use crate::checkout::news::News;
@@ -328,6 +329,7 @@ fn news_that_come_while_the_key_is_refused_are_not_lost() {
 #[test]
 fn an_account_whose_key_is_gone_for_good_can_be_let_go() {
     let shop = Shop::open(&[]);
+    give_bo_an_address(&shop.till.office);
     let paid = shop.buys(None);
     shop.till.stripe.takes_time();
     shop.refunds(&back(&paid, 0, 1_000));
@@ -361,5 +363,23 @@ fn an_account_whose_key_is_gone_for_good_can_be_let_go() {
     let other = ("rk_live_53Another", "pk_live_53Another");
     assert!(shop.till.connects(ANA, other).is_ok());
     shop.waits(minutes(60));
-    assert_eq!(shop.order(&paid), settled);
+    // They hear only of the money that is on its way.
+    let told = ["$10.00", "$20.00"].map(|about| shop.letters(about));
+    assert_eq!((shop.order(&paid), told), (settled, [1, 0]));
+}
+
+#[test]
+fn the_client_hears_of_a_refund_once_stripe_has_sent_it() {
+    for (outcome, told) in [("succeeded", 1), ("failed", 0)] {
+        let shop = Shop::open(&[]);
+        give_bo_an_address(&shop.till.office);
+        let order = shop.buys(None);
+        shop.till.stripe.takes_time();
+        shop.refunds(&back(&order, 0, 4_000));
+        shop.waits(minutes(5));
+        assert_eq!(shop.letters("$40.00"), 0);
+        shop.till.stripe.settles(outcome);
+        shop.waits(minutes(20));
+        assert_eq!(shop.letters("$40.00"), told, "{outcome}");
+    }
 }
