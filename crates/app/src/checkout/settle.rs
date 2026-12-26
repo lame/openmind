@@ -14,6 +14,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use super::follow::send_back;
 use crate::action::{Ask, Stop};
 use crate::books::{Happened, sums, write};
+use crate::courses::joining::check_order;
 use crate::sales::{check_people, complete, moves, source};
 
 /// Whether an answer of the provider is about this payment.
@@ -36,6 +37,23 @@ pub fn hear(
         repos.card_payments().change(&row)?;
     }
     happens(row, PaymentEvent::Shows(seen.shown), repos, ask)
+}
+
+/// It was paid, and giving what it was for was refused, for a reason that no check before saw. The
+/// money must not stay without anything given for it.
+pub fn cannot_give(
+    row: CardPaymentRow,
+    seen: &PaymentSeen,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let next = row.state.next(PaymentEvent::Shows(seen.shown));
+    let is_paid = next == Ok(PaymentStep::To(PaymentState::Succeeded));
+    if !is_paid || !is_of(seen, &row) {
+        return Ok(());
+    }
+    let provider = Some(seen.payment.clone());
+    send_back(CardPaymentRow { provider, ..row }, repos, ask)
 }
 
 /// Something about the payment became known.
@@ -110,7 +128,9 @@ fn order_of(row: &CardPaymentRow, repos: &dyn Repos) -> Result<OrderRow, Stop> {
 fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let mut order = order_of(&row, repos)?;
     let lines = repos.orders().lines(&order.id)?;
-    let fits = match check_people(&order, &lines, repos) {
+    let can_give =
+        check_people(&order, &lines, repos).and_then(|()| check_order(&order, &lines, repos, ask));
+    let fits = match can_give {
         Ok(()) => order.state == OrderState::AwaitingPayment,
         Err(Stop::Db(fault)) => return Err(fault.into()),
         Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => false,

@@ -23,6 +23,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::books::{Happened, call_off, keeper, sums, write};
 use crate::card_accounts::account_of;
 use crate::checkout::give_back::follow;
+use crate::courses::joining::end_with_pass;
 use crate::form::Form;
 use crate::memberships;
 use crate::passes::worth::bring_up_to_date;
@@ -67,6 +68,7 @@ fn shrink(
     repos.passes().lower_value(pass, parts.unearned)?;
     if after == AfterRefund::Ends {
         repos.passes().set_state(pass, PassState::Void)?;
+        end_with_pass(pass, repos, ask)?;
     }
     Ok(bring_up_to_date(pass, repos, ask)?)
 }

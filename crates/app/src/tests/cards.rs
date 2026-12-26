@@ -24,6 +24,7 @@ use openmind_testkit::messages::Mailbox;
 use openmind_testkit::stripe::{FakeStripe, Mishap};
 
 mod buying;
+mod courses;
 mod giving_back;
 mod unused;
 

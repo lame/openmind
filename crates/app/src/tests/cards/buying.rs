@@ -36,16 +36,25 @@ pub fn minutes(count: i64) -> SignedDuration {
 
 impl Shop {
     pub fn open(mishaps: &[Mishap]) -> Self {
+        let office = shop();
+        let pack = office.sells(&on_sale(10_000));
+        let shop = Self::of(office, pack);
+        shop.till.stripe.meets(mishaps);
+        shop
+    }
+
+    /// One that sells this, with an account that works.
+    pub fn of(office: Office, pack: Id<Product>) -> Self {
         let mut till = Till::open(&[]);
-        till.office = shop();
+        let ahead = office.now.duration_since(till.clock.now());
+        till.clock.pass(ahead);
+        till.office = office;
         till.connects(ANA, KEYS).unwrap();
         till.works();
-        till.stripe.meets(mishaps);
-        let pack = till.office.sells(&on_sale(10_000));
         Self { till, pack }
     }
 
-    fn wants(&self) -> StartCheckout {
+    pub fn wants(&self) -> StartCheckout {
         StartCheckout {
             studio_id: id(1),
             lines: vec![SaleLine {
@@ -111,7 +120,7 @@ impl Shop {
         paid.order
     }
 
-    fn passes(&self) -> usize {
+    pub fn passes(&self) -> usize {
         let mine = self.till.office.ask::<ListMyPasses>(BO, pairs(""));
         read::<Passes>(mine).items.len()
     }
@@ -127,7 +136,7 @@ pub fn stands(checkout: &Checkout) -> (OrderState, PaymentState, Option<PaymentF
     (checkout.order.state, payment.state, payment.failure)
 }
 
-const PAID: (OrderState, PaymentState, Option<PaymentFailure>) =
+pub const PAID: (OrderState, PaymentState, Option<PaymentFailure>) =
     (OrderState::Paid, PaymentState::Succeeded, None);
 
 pub fn over(failure: PaymentFailure) -> (OrderState, PaymentState, Option<PaymentFailure>) {

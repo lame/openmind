@@ -432,19 +432,22 @@ pub enum Fulfilment {
     Membership,
     /// Signing up for a membership, which is paid once.
     SignUpFee,
+    /// A place in all that is left of a course.
+    Course,
     /// It is handed over, or it is a fee. Nothing is left to give.
     Nothing,
 }
 
 /// How a product is sold at the desk. `None`: it is sold in another way, because more is needed
-/// than money, such as a place in a course.
+/// than money, such as a room that is free.
 pub fn sold_at_desk(kind: ProductKind) -> Option<(SoldAs, Fulfilment)> {
     match kind {
         ProductKind::DropIn | ProductKind::Pack => Some((SoldAs::Classes, Fulfilment::Pass)),
         ProductKind::Retail => Some((SoldAs::Retail, Fulfilment::Nothing)),
         ProductKind::Fee => Some((SoldAs::Fee, Fulfilment::Nothing)),
         ProductKind::Membership => Some((SoldAs::Memberships, Fulfilment::Membership)),
-        ProductKind::Course | ProductKind::GiftCard | ProductKind::Rental => None,
+        ProductKind::Course => Some((SoldAs::Courses, Fulfilment::Course)),
+        ProductKind::GiftCard | ProductKind::Rental => None,
     }
 }
 

@@ -43,6 +43,7 @@ kinds! {
     Session = "ses",
     Tag = "tag",
     CourseRun = "crn",
+    CourseEnrolment = "enr",
     AppointmentOption = "opt",
     AppointmentRequest = "req",
     StandingTime = "std",

@@ -22,6 +22,7 @@ use openmind_core::studio::StudioState;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource};
+use openmind_ports::repos::courses::RunRow;
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::passes::HeldUse;
@@ -56,6 +57,8 @@ pub struct Place {
     pub live_from: Option<Timestamp>,
     /// What was booked, for a private session.
     pub option: Option<OptionRow>,
+    /// The course it is a part of.
+    pub course: Option<RunRow>,
 }
 
 /// A private session follows the hours of its instructor, not the days on which classes open, and
@@ -90,6 +93,10 @@ impl Place {
             Some(private) => repos.appointments().option(&private.option)?,
             None => None,
         };
+        let course = match &session.course {
+            Some(run) => repos.courses().run(run)?,
+            None => None,
+        };
         if let Some(option) = &option {
             rules.booking = policy_of(option, rules.booking);
         }
@@ -103,6 +110,7 @@ impl Place {
             studio,
             rules,
             option,
+            course,
             state: merchant.state,
             live_from: merchant.live_from,
             live: LiveMerchant::check(merchant.id, merchant.zone, merchant.state),
@@ -151,6 +159,17 @@ impl Place {
         }
     }
 
+    /// Clients come to a course as a whole, unless the studio lets them book a single session.
+    /// Whoever joined it can take back a place that they gave up.
+    pub fn check_single(&self, person: &Id<Person>, repos: &dyn Repos) -> Result<(), Stop> {
+        match &self.course {
+            Some(run) if !run.drop_in && !repos.courses().is_enrolled(&run.id, person)? => {
+                Err(ProblemCode::CourseOnly.into())
+            }
+            Some(_) | None => Ok(()),
+        }
+    }
+
     pub fn facts(&self) -> SessionFacts {
         let row = &self.session;
         SessionFacts {
@@ -166,7 +185,7 @@ impl Place {
                 tags: std::collections::BTreeSet::new(),
                 option: self.option.as_ref().map(|option| option.id.clone()),
                 studio: row.studio.clone(),
-                course: None,
+                course: row.course.clone(),
                 local_on: row.slot.day,
             },
             uses: self
@@ -187,7 +206,7 @@ impl Place {
 }
 
 /// A hold or an offer whose time is over is as good as gone.
-fn is_over(row: &BookingRow, now: Timestamp) -> bool {
+pub fn is_over(row: &BookingRow, now: Timestamp) -> bool {
     row.runs_out_at.is_some_and(|until| until <= now)
 }
 
@@ -464,7 +483,7 @@ fn go_on(
 }
 
 /// Moves a booking on, and keeps it. `until` is when a hold or an offer is over.
-fn step(
+pub fn step(
     row: BookingRow,
     event: BookingEvent,
     until: Option<Timestamp>,
@@ -501,12 +520,13 @@ fn moved(row: &BookingRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFau
 }
 
 /// What came of ending a booking.
-struct Over {
+#[derive(Debug)]
+pub struct Over {
     row: BookingRow,
     returned: bool,
 }
 
-fn end(row: BookingRow, ended: Ended, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Over, Stop> {
+pub fn end(row: BookingRow, ended: Ended, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Over, Stop> {
     let row = step(row, ended.event, None, repos, ask)?;
     let returned = match ended.uses {
         Uses::Keep => None,

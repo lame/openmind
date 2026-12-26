@@ -11,7 +11,7 @@ use openmind_core::card_account::AccountState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, ChangeSet, Channel,
-    ClientForm, ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea,
+    ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Experiment, Id, Idea,
     MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person, PersonLevel, Product,
     Refund, RoleGrant, Series, Service, Session, SocialPost, StandingTime, Studio, Tag,
 };
@@ -39,6 +39,7 @@ pub mod card_payments;
 pub mod card_refunds;
 pub mod change_sets;
 pub mod connections;
+pub mod courses;
 pub mod directory;
 pub mod experiments;
 pub mod factors;
@@ -73,6 +74,7 @@ use card_payments::CardPaymentRepo;
 use card_refunds::CardRefundRepo;
 use change_sets::ChangeSetRepo;
 use connections::ConnectionRepo;
+use courses::CourseRepo;
 use directory::DirectoryRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
@@ -122,6 +124,7 @@ pub trait Repos {
     fn backups(&self) -> &dyn BackupRepo;
     fn change_sets(&self) -> &dyn ChangeSetRepo;
     fn appointments(&self) -> &dyn AppointmentRepo;
+    fn courses(&self) -> &dyn CourseRepo;
     fn homes(&self) -> &dyn HomeRepo;
     fn forms(&self) -> &dyn FormRepo;
     fn standing(&self) -> &dyn StandingRepo;
@@ -264,6 +267,17 @@ pub enum DomainEvent {
     },
     StudioClosed {
         studio: Id<Studio>,
+    },
+    CourseChanged {
+        course: Id<CourseRun>,
+    },
+    CourseJoined {
+        person: Id<Person>,
+        course: Id<CourseRun>,
+    },
+    CourseLeft {
+        person: Id<Person>,
+        course: Id<CourseRun>,
     },
     FormChanged {
         form: Id<ClientForm>,
@@ -539,6 +553,7 @@ impl DomainEvent {
             series series: SeriesStarted | SeriesEnded | SessionNotMade;
             change_set set: ChangesProposed | ChangesApplied | ChangesRefused;
             service service: ServiceChanged;
+            course course: CourseChanged;
             form form: FormChanged;
             channel channel: ChannelChanged;
             marketing_plan plan: MarketingPlanChanged;
@@ -549,7 +564,7 @@ impl DomainEvent {
             post post: PostChanged;
             person person: PersonJoined | PersonChanged | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ContactsChanged | GuardiansChanged
-                | FormSigned                | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
+                | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved)

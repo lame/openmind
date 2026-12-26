@@ -325,8 +325,8 @@ fn a_course_is_for_sale_while_people_can_join_it() {
     let office = shop();
     office.studio.script(
         "INSERT INTO course_runs VALUES
-           ('crn_00000000010000000000000000', 'svc_00000000010000000000000000', 'stu_00000000010000000000000000', NULL, 9,
-            4000000000000, 0, 'draft');",
+           ('crn_00000000010000000000000000', 'svc_00000000010000000000000000', 'stu_00000000010000000000000000', 9,
+            4000000000000, 0, 'draft', 1);",
     );
     let course = CreateProduct {
         terms: ProductTerms::Course { run: id(1) },

@@ -12,6 +12,7 @@ use openmind_ports::repos::card_payments::CardPaymentRepo;
 use openmind_ports::repos::card_refunds::CardRefundRepo;
 use openmind_ports::repos::change_sets::ChangeSetRepo;
 use openmind_ports::repos::connections::ConnectionRepo;
+use openmind_ports::repos::courses::CourseRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
@@ -48,6 +49,7 @@ mod card_refunds;
 pub mod change_sets;
 mod company;
 mod connections;
+mod courses;
 mod directory;
 mod effects;
 mod events;
@@ -123,6 +125,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
 
+    fn courses(&self) -> &dyn CourseRepo {
+        self
+    }
     fn homes(&self) -> &dyn HomeRepo {
         self
     }

@@ -12,6 +12,7 @@ pub mod busy;
 pub mod card_account;
 pub mod clip;
 pub mod contact;
+pub mod course;
 pub mod experiment;
 pub mod form;
 pub mod id;

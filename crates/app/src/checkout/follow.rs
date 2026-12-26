@@ -21,7 +21,7 @@ use openmind_ports::repos::{DomainEvent, Ending, Repos};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
 use super::give_back::give_all_back;
-use super::settle::{ends, happens, hear, note_sent_back};
+use super::settle::{cannot_give, ends, happens, hear, note_sent_back};
 use crate::action::{Ask, Stop};
 use crate::card_accounts::{account_of, open};
 use crate::effects::Outside;
@@ -279,11 +279,11 @@ pub fn own_ask(outside: Outside<'_>) -> Ask<'_> {
     }
 }
 
-/// What is refused leaves nothing behind, and is no fault.
+/// What is refused leaves nothing behind, and is no fault. Whether it was kept.
 pub fn keep_or_undo(
     outside: Outside<'_>,
     mut act: impl FnMut(&dyn Repos) -> Result<(), Stop>,
-) -> Result<(), DbFault> {
+) -> Result<bool, DbFault> {
     let mut kept = Ok(());
     outside.store.change(&mut |repos| {
         kept = act(repos);
@@ -295,7 +295,8 @@ pub fn keep_or_undo(
     })?;
     match kept {
         Err(Stop::Db(fault)) => Err(fault),
-        Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) | Ok(()) => Ok(()),
+        Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => Ok(false),
+        Ok(()) => Ok(true),
     }
 }
 
@@ -307,7 +308,13 @@ fn change(
     asked: Option<u32>,
 ) -> Result<(), DbFault> {
     let ask = own_ask(outside);
-    keep_or_undo(outside, |repos| keep(id, heard, repos, &ask))?;
+    let is_kept = keep_or_undo(outside, |repos| keep(id, heard, repos, &ask))?;
+    if let (false, Some(seen)) = (is_kept, &heard.seen) {
+        keep_or_undo(outside, |repos| match repos.card_payments().get(id)? {
+            Some(row) => cannot_give(row, seen, repos, &ask),
+            None => Ok(()),
+        })?;
+    }
     let Some(asked) = asked else {
         return Ok(());
     };

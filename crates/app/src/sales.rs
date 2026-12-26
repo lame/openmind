@@ -30,13 +30,15 @@ use openmind_ports::repos::{DomainEvent, Repos, Saved};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::books::{Happened, sums, write};
+use crate::courses::joining::join;
 use crate::form::Form;
 use crate::memberships::period::{self, Joined};
 use crate::passes::right_of;
 use crate::passes::worth::earliest_today;
 use crate::run::require;
 use lists::info;
-use shelf::{Picked, Shelf, is_here, pick_all, price_later};
+pub use shelf::is_here;
+use shelf::{Picked, Shelf, pick_all, price_later};
 
 /// How long the prices hold while someone looks for their purse.
 const HOLDS: SignedDuration = SignedDuration::from_mins(30);
@@ -88,8 +90,10 @@ fn check_gift(
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     let is_gift = picked.iter().zip(priced).any(|(picked, priced)| {
-        matches!(picked.gives, Fulfilment::Pass | Fulfilment::Membership)
-            && picked.ask.unit > Cents::ZERO
+        matches!(
+            picked.gives,
+            Fulfilment::Pass | Fulfilment::Membership | Fulfilment::Course
+        ) && picked.ask.unit > Cents::ZERO
             && priced.total == Cents::ZERO
     });
     if !is_gift {
@@ -130,7 +134,7 @@ pub fn work_out(
     repos.orders().drop_old(ask.now)?;
     let (merchant, currency, mode) = (seller.id.clone(), seller.currency, seller.tax_mode);
     let goods = Shelf::open(seller, repos, ask.now)?;
-    let picked = pick_all(wanted, &goods, repos)?;
+    let picked = pick_all(wanted, &goods, repos, ask)?;
     let is_shown = |one: &Picked| one.product.on_sale;
     if through == SoldThrough::Web && !picked.iter().all(is_shown) {
         return Err(Refusal::wrong("lines.product_id").into());
@@ -180,7 +184,7 @@ impl Command for StartSale {
         name: "start_sale",
         path: "/api/v1/desk/sale/start",
         title: "Start a sale",
-        description: "Works out what someone pays for visits, packs, memberships, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
+        description: "Works out what someone pays for visits, packs, memberships, courses, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -242,7 +246,10 @@ fn goods(lines: &[SoldLine], repos: &dyn Repos) -> Result<Vec<(SoldAs, Cents)>, 
         let (sold, _) = sold.ok_or(DbFault::Corrupt { column: "kind" })?;
         let sold = match line.gives {
             Fulfilment::SignUpFee => SoldAs::Fee,
-            Fulfilment::Pass | Fulfilment::Membership | Fulfilment::Nothing => sold,
+            Fulfilment::Pass
+            | Fulfilment::Membership
+            | Fulfilment::Course
+            | Fulfilment::Nothing => sold,
         };
         let amount = line.total.minus(line.tax);
         goods.push((sold, amount.map_err(|_| DbFault::TooLarge)?));
@@ -357,6 +364,7 @@ pub fn complete(
             Fulfilment::Membership => {
                 give_membership((line, *value), order, books, repos, ask)?;
             }
+            Fulfilment::Course => join((line, *value), order, repos, ask)?,
             Fulfilment::SignUpFee | Fulfilment::Nothing => {}
         }
     }
