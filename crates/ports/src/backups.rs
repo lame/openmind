@@ -31,6 +31,7 @@ pub trait Archive {
 /// An empty database of its own, which sends nothing and is wiped afterwards.
 #[async_trait(?Send)]
 pub trait TrialRestore {
-    /// Restores a backup there, and answers what its tables hold then.
-    async fn run(&self, manifest: &Manifest) -> Result<Vec<TableSum>, ServiceFault>;
+    /// Restores a backup there, and answers what its tables hold then. `None` if it cannot be
+    /// restored, which another try would not change.
+    async fn run(&self, manifest: &Manifest) -> Result<Option<Vec<TableSum>>, ServiceFault>;
 }

@@ -157,6 +157,19 @@ fn first_step_done(
     }
 }
 
+/// Ends all sign-ins of the person but this one, also where they still listen for changes.
+fn end_others(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    let ended = repos
+        .sign_in()
+        .end_other_sessions(person, ask.session, ask.now)?;
+    for session in ended {
+        let person = person.clone();
+        let event = DomainEvent::SessionEnded { person, session };
+        repos.events().add(&event, ask.actor, ask.now)?;
+    }
+    Ok(())
+}
+
 /// Writes down that the ways to sign in changed, and tells the person by email.
 fn ways_changed(
     repos: &dyn Repos,

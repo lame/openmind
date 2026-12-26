@@ -5,6 +5,7 @@ use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 
+use futures_util::future::join;
 use jiff::Timestamp;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
@@ -27,7 +28,7 @@ use openmind_ports::database::DbFault;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
 use worker::{
-    DurableObject, Env, Method, Request, Response, Result, State, WebSocket,
+    Delay, DurableObject, Env, Method, Request, Response, Result, State, WebSocket,
     WebSocketIncomingMessage, WebSocketPair, durable_object, wasm_bindgen,
 };
 
@@ -38,6 +39,8 @@ use crate::{routes, settings};
 
 /// After a failure that has no better time.
 const TRY_AGAIN: Duration = Duration::from_secs(60);
+/// Between two looks for something to send, while longer work runs.
+const BETWEEN: Duration = Duration::from_secs(1);
 /// A code of our own for a closed WebSocket: what this page may hear of has changed.
 const COME_AGAIN: u16 = 4000;
 
@@ -113,17 +116,24 @@ impl DurableObject for CompanyStore {
         // Jobs first, because what they wish for can then go out at once.
         let ask = ask(&Caller::JOB, WorkerClock.now(), "", secrets);
         let jobs = jobs::run_due(store, &ask);
-        let effects = effects::run_due(self.outside(store, secrets)).await;
         self.tell(store);
-        // Last, because these take long.
         let tools = Tools {
             store,
             copier: store,
             archive: &self.archive,
             trial: &self.trial,
         };
-        let backups = backups::run_due(tools, &ask).await;
+        // Backups take long, and a code to sign in with must not wait for them.
+        let is_over = Cell::new(false);
+        let backups = async {
+            let went = backups::run_due(tools, &ask).await;
+            is_over.set(true);
+            went
+        };
+        let (backups, effects) = join(backups, self.send(store, secrets, &is_over)).await;
         self.tell(store);
+        // Someone may have asked for something meanwhile.
+        let jobs = jobs.and_then(|_| jobs::next_due(store, WorkerClock.now()));
         let mut soonest = Ok(Timestamp::MAX);
         for (part, went) in [("jobs", jobs), ("effects", effects), ("backups", backups)] {
             if let Err(fault) = &went {
@@ -155,6 +165,24 @@ impl DurableObject for CompanyStore {
 }
 
 impl CompanyStore {
+    /// Sends what waits, and again until the longer work is over.
+    async fn send(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        secrets: &Secrets,
+        is_over: &Cell<bool>,
+    ) -> std::result::Result<Timestamp, DbFault> {
+        loop {
+            let is_last = is_over.get();
+            let next = effects::run_due(self.outside(store, secrets)).await;
+            self.tell(store);
+            if is_last || next.is_err() {
+                return next;
+            }
+            Delay::from(BETWEEN).await;
+        }
+    }
+
     /// Tells whoever listens that something changed. A listener that is gone hears nothing, and
     /// reads again when it comes back.
     fn tell(&self, store: &SqlStore<DurableDatabase>) {

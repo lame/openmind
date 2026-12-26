@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -19,13 +20,15 @@ const chosen = (color: string | null, before: string | null | undefined): string
 export function CompanySettings() {
   const texts = useMessages().settingsPage;
   const me = useMe();
+  const [saved, setSaved] = useState(0);
   return (
     <>
       <Section title={texts.company}>
         <Shown reading={useRead('/api/v1/company')}>
           {(company) => (
             <ActForm
-              key={company.version}
+              // Anew after each save, but not when a colleague saves while someone types here.
+              key={saved}
               path="/api/v1/company/change"
               version={company.version}
               read={(typed, opened) => ({
@@ -34,6 +37,9 @@ export function CompanySettings() {
                 brand: { color: chosen(typed.maybe('brand.color'), company.brand.color) },
                 version: opened,
               })}
+              onDone={() => {
+                setSaved(saved + 1);
+              }}
             >
               <TextField name="name" label={texts.name} value={company.name} />
               <SelectField

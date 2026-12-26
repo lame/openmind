@@ -191,6 +191,11 @@ impl<'a> Packer<'a> {
         Ok(self.0.write_all(b"\n")?)
     }
 
+    /// How much stands in memory by now.
+    pub fn sealed_bytes(&self) -> usize {
+        self.0.get_ref().sealed.iter().map(Vec::len).sum()
+    }
+
     /// The sealed parts, in order.
     pub fn finish(self) -> Result<Vec<Vec<u8>>, BrokenBackup> {
         let mut parts = self.0.finish()?;

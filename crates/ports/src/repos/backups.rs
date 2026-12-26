@@ -27,7 +27,7 @@ pub trait BackupRepo {
     fn set_trial(
         &self,
         id: &Id<Backup>,
-        trial: TrialState,
+        trial: Option<TrialState>,
         tried_at: Option<Timestamp>,
     ) -> Result<(), DbFault>;
     /// The newest first.

@@ -221,13 +221,14 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
         person: &Id<Person>,
         keep: Option<&Id<AuthSession>>,
         now: Timestamp,
-    ) -> Result<(), DbFault> {
-        self.0.run(
+    ) -> Result<Vec<Id<AuthSession>>, DbFault> {
+        self.0.rows(
             "UPDATE auth_sessions SET revoked_at = ?
-             WHERE person_id = ? AND revoked_at IS NULL AND auth_session_id IS NOT ?",
+             WHERE person_id = ? AND revoked_at IS NULL AND auth_session_id IS NOT ?
+             RETURNING auth_session_id",
             &[at(now), person.as_str().into(), keep.map(Id::as_str).into()],
-        )?;
-        Ok(())
+            |row| parsed(row, "auth_session_id"),
+        )
     }
 
     fn end_session(

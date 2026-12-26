@@ -37,6 +37,9 @@ pub trait JobRepo {
     fn hurry(&self, job: JobName, now: Timestamp) -> Result<(), DbFault>;
     /// When the next one is due. `None` before any ran.
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault>;
+    /// Long work begins. If it is cut short, this stands as its fault, and it is tried again then.
+    fn begin(&self, job: JobName, next: Timestamp) -> Result<(), DbFault>;
+    /// Whether the last try failed. One that runs now has not, unless the one before it did.
     fn is_failing(&self, job: JobName) -> Result<bool, DbFault>;
     fn went_well(&self, job: JobName, now: Timestamp, next: Timestamp) -> Result<(), DbFault>;
     fn failed(&self, job: JobName, fault: &str, next: Timestamp) -> Result<(), DbFault>;

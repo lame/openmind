@@ -56,8 +56,12 @@ impl DurableObject for TrialDatabase {
         let sums = self.run(&manifest).await;
         self.wipe().await?;
         match sums {
-            Ok(sums) => Response::from_json(&sums),
-            Err(why) => {
+            Ok(sums) => Response::from_json(&Some(sums)),
+            Err(Trouble::Broken(why)) => {
+                worker::console_error!("{} cannot be restored: {why}", manifest.backup_id);
+                Response::from_json(&None::<Vec<TableSum>>)
+            }
+            Err(Trouble::Unreachable(why)) => {
                 worker::console_error!("trial restore of {}: {why}", manifest.backup_id);
                 Response::error("the restore failed", 500)
             }
@@ -70,32 +74,44 @@ impl DurableObject for TrialDatabase {
     }
 }
 
+/// Why a restore did not end.
+enum Trouble {
+    /// Nothing was tried yet, so nothing is known about the backup.
+    Unreachable(String),
+    Broken(String),
+}
+
+fn broken(why: impl fmt::Display) -> Trouble {
+    Trouble::Broken(why.to_string())
+}
+
 impl TrialDatabase {
     async fn wipe(&self) -> Result<()> {
         self.state.storage().delete_alarm().await?;
         self.state.storage().delete_all().await
     }
 
-    async fn run(&self, manifest: &Manifest) -> std::result::Result<Vec<TableSum>, String> {
-        let secrets = settings::secrets(&self.env).ok_or("no root key")?;
+    async fn run(&self, manifest: &Manifest) -> std::result::Result<Vec<TableSum>, Trouble> {
+        let secrets = settings::secrets(&self.env)
+            .ok_or_else(|| Trouble::Unreachable("no root key".to_owned()))?;
         let seal = Seal {
             root: &secrets.root,
             backup: &manifest.backup_id,
         };
         let archive: BucketArchive = settings::archive(&self.env);
         let parts = fetch(&archive, seal, manifest.parts).await;
-        let parts = parts.map_err(|fault| fault.to_string())?;
+        let parts = parts.map_err(|fault| Trouble::Unreachable(fault.to_string()))?;
         let database = DurableDatabase::of(&self.state);
         let filling = Filling::begin(&database, manifest.schema_version, WorkerClock.now());
-        let filling = filling.map_err(|fault| fault.to_string())?;
+        let filling = filling.map_err(broken)?;
         let storage = self.state.storage();
         let filled = storage.transaction(move |_| async move {
             let filled = fill(&database, filling, &parts).await;
             filled.map_err(|fault| worker::Error::RustError(fault.to_string()))
         });
-        filled.await.map_err(|error| error.to_string())?;
+        filled.await.map_err(broken)?;
         let sums = sum(&DurableDatabase::of(&self.state)).await;
-        sums.map_err(|fault| fault.to_string())
+        sums.map_err(broken)
     }
 }
 
@@ -163,7 +179,7 @@ impl TrialRoom {
         Self(env.durable_object("TRIAL_RESTORE").ok())
     }
 
-    async fn ask(&self, manifest: &Manifest) -> Result<Vec<TableSum>> {
+    async fn ask(&self, manifest: &Manifest) -> Result<Option<Vec<TableSum>>> {
         let missing = || worker::Error::BindingError("TRIAL_RESTORE".to_owned());
         let room = self.0.as_ref().ok_or_else(missing)?;
         let body = serde_json::to_string(manifest)?;
@@ -181,7 +197,10 @@ impl TrialRoom {
 
 #[async_trait(?Send)]
 impl TrialRestore for TrialRoom {
-    async fn run(&self, manifest: &Manifest) -> std::result::Result<Vec<TableSum>, ServiceFault> {
+    async fn run(
+        &self,
+        manifest: &Manifest,
+    ) -> std::result::Result<Option<Vec<TableSum>>, ServiceFault> {
         self.ask(manifest).await.map_err(|error| {
             worker::console_error!("trial restore: {error}");
             ServiceFault {

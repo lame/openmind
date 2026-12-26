@@ -63,12 +63,16 @@ impl<S: Sql> BackupRepo for SqlRepos<'_, S> {
     fn set_trial(
         &self,
         id: &Id<Backup>,
-        trial: TrialState,
+        trial: Option<TrialState>,
         tried_at: Option<Timestamp>,
     ) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE backups SET trial = ?, tried_at = ? WHERE backup_id = ?",
-            &[word(&trial)?, maybe_at(tried_at), id.as_str().into()],
+            &[
+                trial.map(|trial| word(&trial)).transpose()?.into(),
+                maybe_at(tried_at),
+                id.as_str().into(),
+            ],
         )?;
         Ok(())
     }

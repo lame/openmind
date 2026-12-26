@@ -1,5 +1,6 @@
 //! Who hears that something changed.
 
+use openmind_contract::sign_in::SetPassword;
 use openmind_contract::tags::CreateTag;
 use openmind_core::id::{AuthSession, Person};
 
@@ -73,4 +74,19 @@ fn a_device_that_is_signed_out_hears_no_more() {
     let news = since(&office, 0);
     assert_eq!(news.close, ["session:aus_1".to_owned()].into());
     assert_eq!(news.tell, [].into());
+}
+
+#[test]
+fn a_new_password_ends_what_other_devices_hear() {
+    let office = Office::open();
+    office.studio.script(
+        "INSERT INTO auth_sessions (auth_session_id, person_id, token_hash, client, strength,
+           created_at, last_seen_at, expires_at)
+         VALUES ('aus_00000000010000000000000000', 'per_00000000010000000000000000', 'x', 'web',
+           'password', 0, 0, 9000000000000)",
+    );
+    let before = newest(&office.studio.store).unwrap();
+    assert!(office.act(ANA, &SetPassword::example()).is_ok());
+    let gone = format!("session:{}", id::<AuthSession>(1));
+    assert_eq!(since(&office, before).close, [gone].into());
 }

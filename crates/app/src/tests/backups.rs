@@ -8,6 +8,8 @@ use openmind_contract::upkeep::{
 use openmind_core::access::OwnWork;
 use openmind_core::backup::{Manifest, Seal, TableSum, Tally, Unpacker};
 use openmind_ports::backups::{Copier, TrialRestore};
+use openmind_ports::repos::jobs::JobName;
+use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
 use openmind_store::backup::restore;
 use openmind_testkit::archive::Shelf;
@@ -26,7 +28,7 @@ struct Room<'a> {
 
 #[async_trait(?Send)]
 impl TrialRestore for Room<'_> {
-    async fn run(&self, manifest: &Manifest) -> Result<Vec<TableSum>, ServiceFault> {
+    async fn run(&self, manifest: &Manifest) -> Result<Option<Vec<TableSum>>, ServiceFault> {
         let root = secrets().root;
         let seal = Seal {
             root: &root,
@@ -35,15 +37,17 @@ impl TrialRestore for Room<'_> {
         let parts = fetch(self.shelf, seal, manifest.parts).await?;
         let database = Sqlite::new().unwrap();
         let when = (manifest.schema_version, Timestamp::UNIX_EPOCH);
+        let broken = |_| DbFault::Corrupt { column: "backup" };
         let restored = restore(&database, when, |each| {
             let mut unpacker = Unpacker::default();
             for part in &parts {
-                unpacker.add(part, each).unwrap();
+                unpacker.add(part, each).map_err(broken)?;
             }
-            unpacker.finish(each).unwrap();
-            Ok(())
+            unpacker.finish(each).map_err(broken)
         });
-        restored.unwrap();
+        if restored.is_err() {
+            return Ok(None);
+        }
         if self.forgets {
             let lost = database.transact(|tx| tx.script("DELETE FROM role_grants"));
             lost.unwrap();
@@ -54,7 +58,7 @@ impl TrialRestore for Room<'_> {
             Ok(())
         });
         copied.unwrap();
-        Ok(tally.finish())
+        Ok(Some(tally.finish()))
     }
 }
 
@@ -141,8 +145,8 @@ fn before_there_is_a_company_there_is_nothing_to_keep() {
 
 #[test]
 fn a_try_that_fails_anywhere_is_made_again_and_leaves_nothing_behind() {
-    // The probe, the part, the reading back, the manifest.
-    for fails_after in 0..4 {
+    // The probe, the part, the reading back, the manifest, and reading that back.
+    for fails_after in 0..5 {
         let mut night = Night::falls();
         night.shelf.fails_after.set(Some(fails_after));
         night.work();
@@ -173,6 +177,70 @@ fn a_trial_says_when_something_is_missing() {
     night.forgets = true;
     night.work();
     assert_eq!(night.only().trial, Some(TrialState::Different));
+}
+
+#[test]
+fn a_backup_that_does_not_restore_is_reported_and_holds_up_no_other() {
+    for what in ["0000", "manifest"] {
+        let mut night = Night::falls();
+        night.work();
+        let first = night.only().backup_id;
+        let name = format!("backups/{first}/{what}");
+        *night
+            .shelf
+            .kept
+            .borrow_mut()
+            .get_mut(&name)
+            .unwrap()
+            .last_mut()
+            .unwrap() ^= 1;
+        let again = TryBackup { backup_id: first };
+        night.office.act(ANA, &again).unwrap();
+        night.work();
+        assert_eq!(night.only().trial, Some(TrialState::Different), "{what}");
+
+        night.go_to("2027-01-13T08:00:00Z");
+        night.work();
+        assert_eq!(night.list().items[0].trial, Some(TrialState::Equal));
+    }
+}
+
+#[test]
+fn a_trial_that_nobody_could_make_is_reported_and_made_with_the_newest() {
+    let mut night = Night::falls();
+    night.work();
+    let again = TryBackup {
+        backup_id: night.only().backup_id,
+    };
+    night.office.act(ANA, &again).unwrap();
+    night.shelf.fails_after.set(Some(0));
+    night.work();
+    assert!(night.list().is_failing);
+    assert_eq!(night.only().trial, None);
+    night.go_to("2027-01-05T14:01:00Z");
+    night.work();
+    assert!(!night.list().is_failing);
+    assert_eq!(night.only().trial, Some(TrialState::Equal));
+}
+
+/// The platform stops what takes too much memory without a word.
+#[test]
+fn a_backup_that_is_cut_short_waits_longer_and_is_reported() {
+    let night = Night::falls();
+    let store = &night.office.studio.store;
+    let begin = |next: &str| {
+        let next = next.parse().unwrap();
+        let begun = store.change(&mut |repos| {
+            repos.jobs().begin(JobName::BackUp, next)?;
+            Ok(Ending::Keep)
+        });
+        begun.unwrap();
+    };
+    begin("2027-01-05T14:01:00Z");
+    assert!(!night.list().is_failing, "it runs");
+    assert_eq!(night.work(), "2027-01-05T14:01:00Z".parse().unwrap());
+    begin("2027-01-05T14:03:00Z");
+    assert!(night.list().is_failing, "the one before did not end");
 }
 
 #[test]

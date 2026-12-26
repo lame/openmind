@@ -43,7 +43,8 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
         self.0.run(
             "INSERT INTO jobs (job, next_at, last_ok_at) VALUES (?1, ?2, ?3)
              ON CONFLICT DO UPDATE
-             SET next_at = ?2, last_ok_at = ?3, last_fault_json = NULL, faults_in_a_row = 0",
+             SET next_at = ?2, last_ok_at = ?3, last_fault_json = NULL, faults_in_a_row = 0,
+               running_until = NULL",
             &[word(&job)?, at(next), at(now)],
         )?;
         Ok(())
@@ -54,8 +55,20 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
             "INSERT INTO jobs (job, next_at, last_fault_json, faults_in_a_row)
              VALUES (?1, ?2, json_quote(?3), 1)
              ON CONFLICT DO UPDATE SET next_at = ?2, last_fault_json = json_quote(?3),
-               faults_in_a_row = faults_in_a_row + 1",
+               faults_in_a_row = faults_in_a_row + (running_until IS NULL), running_until = NULL",
             &[word(&job)?, at(next), fault.into()],
+        )?;
+        Ok(())
+    }
+
+    fn begin(&self, job: JobName, next: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO jobs (job, next_at, running_until, last_fault_json, faults_in_a_row)
+             VALUES (?1, ?2, ?2, '\"it was cut short\"', 1)
+             ON CONFLICT DO UPDATE SET next_at = excluded.next_at,
+               running_until = excluded.running_until, last_fault_json = excluded.last_fault_json,
+               faults_in_a_row = faults_in_a_row + 1",
+            &[word(&job)?, at(next)],
         )?;
         Ok(())
     }
@@ -76,7 +89,8 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
     }
 
     fn is_failing(&self, job: JobName) -> Result<bool, DbFault> {
-        let failing = "SELECT job FROM jobs WHERE job = ? AND faults_in_a_row > 0";
+        let failing = "SELECT job FROM jobs WHERE job = ?
+             AND (faults_in_a_row > 1 OR (faults_in_a_row = 1 AND running_until IS NULL))";
         let found = self
             .0
             .rows(failing, &[word(&job)?], |row| row.text("job"))?;

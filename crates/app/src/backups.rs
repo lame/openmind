@@ -31,6 +31,9 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::jobs::wait;
 
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
+/// The parts stand in memory, of which the platform gives 128 MB. More than this fails where a
+/// person can see it.
+const MOST_SEALED: usize = 64 << 20;
 const WEEK: SignedDuration = SignedDuration::from_hours(7 * 24);
 
 /// What the job works with.
@@ -130,6 +133,13 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
         repos.jobs().due(&JobName::BACKUPS, ask.now)
     })?;
     for job in due {
+        // A copy too large for the platform is stopped without a word. So its fault is written down
+        // before, and it waits longer after each.
+        let pause = after(ask.now, wait(job.faults_in_a_row));
+        tools.store.change(&mut |repos| {
+            repos.jobs().begin(job.name, pause)?;
+            Ok(Ending::Keep)
+        })?;
         let went = match job.name {
             JobName::BackUp => back_up(tools, ask).await,
             JobName::TryBackup => try_one(tools, ask).await,
@@ -137,10 +147,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
         };
         note(tools.store, ask, |repos| match &went {
             Ok(next) => repos.jobs().went_well(job.name, ask.now, *next),
-            Err(stuck) => {
-                let next = after(ask.now, wait(job.faults_in_a_row));
-                repos.jobs().failed(job.name, &stuck.to_string(), next)
-            }
+            Err(stuck) => repos.jobs().failed(job.name, &stuck.to_string(), pause),
         })?;
     }
     let latest = after(ask.now, HOUR);
@@ -226,6 +233,9 @@ async fn keep_copy(tools: Tools<'_>, ask: &Ask<'_>, id: &Id<Backup>) -> Result<(
     let text = serde_json::to_vec(&manifest).map_err(|_| Stuck::Broken)?;
     let sealed = seal.close(MANIFEST, &text, ask.random())?;
     tools.archive.put(&(place(id) + MANIFEST), sealed).await?;
+    if !has_manifest(tools.archive, seal, &manifest).await? {
+        return Err(Stuck::Broken);
+    }
     let size = u64::try_from(sizes).map_err(|_| Stuck::Broken)?;
     tools.store.change(&mut |repos| {
         repos.backups().checked(&manifest, size)?;
@@ -248,9 +258,25 @@ fn pack(tools: Tools<'_>, ask: &Ask<'_>, seal: Seal<'_>) -> Result<Packed, Stuck
             (Line::Row(_), Some((_, rows))) => *rows = rows.saturating_add(1),
             (Line::Row(_), None) => {}
         }
-        packer.add(line).map_err(|_| DbFault::TooLarge)
+        packer.add(line).map_err(|_| DbFault::TooLarge)?;
+        if packer.sealed_bytes() > MOST_SEALED {
+            return Err(DbFault::TooLarge);
+        }
+        Ok(())
     })?;
     Ok((packer.finish()?, counts))
+}
+
+/// Whether the archive has it too. Without it, nobody could open the backup elsewhere.
+async fn has_manifest(
+    archive: &dyn Archive,
+    seal: Seal<'_>,
+    manifest: &Manifest,
+) -> Result<bool, ServiceFault> {
+    let sealed = archive.get(&(place(seal.backup) + MANIFEST)).await?;
+    let text = sealed.and_then(|sealed| seal.open(MANIFEST, &sealed).ok());
+    let kept = text.and_then(|text| serde_json::from_slice::<Manifest>(&text).ok());
+    Ok(kept.as_ref() == Some(manifest))
 }
 
 /// Opens part after part as they are in the archive, and sums what is in them.
@@ -315,19 +341,41 @@ fn to_try(rows: Vec<BackupRow>) -> Option<Manifest> {
     chosen.manifest
 }
 
+/// Whether all of it comes back. A fault only means that nobody could tell.
+async fn restores(
+    tools: Tools<'_>,
+    ask: &Ask<'_>,
+    manifest: &Manifest,
+) -> Result<bool, ServiceFault> {
+    let seal = Seal {
+        root: &ask.secrets.root,
+        backup: &manifest.backup_id,
+    };
+    if !has_manifest(tools.archive, seal, manifest).await? {
+        return Ok(false);
+    }
+    let restored = tools.trial.run(manifest).await?;
+    Ok(restored.as_ref() == Some(&manifest.tables))
+}
+
 async fn try_one(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
     let Some(manifest) = to_try(all(tools)?) else {
         return Ok(after(ask.now, HOUR));
     };
-    let restored = tools.trial.run(&manifest).await?;
-    let trial = if restored == manifest.tables {
-        TrialState::Equal
-    } else {
-        TrialState::Different
-    };
     let id = &manifest.backup_id;
+    let trial = match restores(tools, ask, &manifest).await {
+        Ok(true) => TrialState::Equal,
+        Ok(false) => TrialState::Different,
+        Err(fault) => {
+            // The next try takes the newest, so this one does not hold up all others.
+            note(tools.store, ask, |repos| {
+                repos.backups().set_trial(id, None, None)
+            })?;
+            return Err(fault.into());
+        }
+    };
     note(tools.store, ask, |repos| {
-        repos.backups().set_trial(id, trial, Some(ask.now))
+        repos.backups().set_trial(id, Some(trial), Some(ask.now))
     })?;
     Ok(after(ask.now, WEEK))
 }
@@ -380,7 +428,8 @@ impl Query for ListBackups {
         });
         Ok(Backups {
             items: items.collect(),
-            is_failing: repos.jobs().is_failing(JobName::BackUp)?,
+            is_failing: repos.jobs().is_failing(JobName::BackUp)?
+                || repos.jobs().is_failing(JobName::TryBackup)?,
         })
     }
 }
@@ -481,7 +530,9 @@ impl Command for TryBackup {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let id = good_one(&self.backup_id, repos)?.backup_id;
-        repos.backups().set_trial(&id, TrialState::Asked, None)?;
+        repos
+            .backups()
+            .set_trial(&id, Some(TrialState::Asked), None)?;
         repos.jobs().hurry(JobName::TryBackup, ask.now)?;
         let event = DomainEvent::BackupsChanged;
         repos.events().add(&event, ask.actor, ask.now)?;

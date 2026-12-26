@@ -60,6 +60,8 @@ struct Door {
     office: Office,
     action: Action,
     tries: u32,
+    /// Someone was answered only that the thing in the example is not there.
+    looks_first: bool,
 }
 
 impl Door {
@@ -73,6 +75,7 @@ impl Door {
         };
         let studio = &self.office.studio;
         let refusal = code((self.action.run)(&studio.store, &studio.ask(actor), sent))?;
+        self.looks_first |= refusal == ProblemCode::NotFound;
         // Any other answer comes from behind the door.
         let at_the_door = matches!(
             refusal,
@@ -164,20 +167,27 @@ fn words(roles: impl Iterator<Item = Role>) -> String {
 
 #[test]
 fn every_action_opens_to_those_it_is_for_and_to_nobody_else() {
-    let mut groups: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for action in actions::all() {
         let name = action.facts.name;
         let mut door = Door {
             office: Office::open(),
             action,
             tries: 0,
+            looks_first: false,
         };
         door.agent_goes_no_further_than_its_person();
         let (people, sign_in, agents) = (door.people(), door.sign_in(), door.agents());
         let group = format!("people: {people}\nsign-in: {sign_in}\nagents: {agents}");
+        let name = if door.looks_first {
+            format!("{name} *")
+        } else {
+            name.to_owned()
+        };
         groups.entry(group).or_default().push(name);
     }
-    let mut found = String::new();
+    let mut found = "* It is not there in this test. Some of these look at whose it is only then, so the list may\n  show more here than they allow. Tests of their own cover that.\n\n"
+        .to_owned();
     for (group, names) in groups {
         writeln!(found, "{group}\n  {}\n", names.join("\n  ")).unwrap();
     }
