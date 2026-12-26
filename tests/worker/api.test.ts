@@ -185,6 +185,7 @@ it("runs every action's example on the platform's database", async () => {
     'remove_my_place failed: NotFound',
     'list_client_places failed: NotFound',
     'add_client_place failed: NotFound',
+    'remove_client_place failed: NotFound',
     'set_travel_time failed: NotFound',
     'get_visit_address failed: NotFound',
     'get_change_set failed: NotFound',

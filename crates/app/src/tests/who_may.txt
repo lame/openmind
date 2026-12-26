@@ -66,7 +66,7 @@ agents: with ReadPeople
   get_roster *
   list_open_requests
   list_standing_times
-  list_client_places
+  list_client_places *
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
@@ -123,6 +123,7 @@ sign-in: usual
 agents: never
   start_sale
   add_client_place
+  remove_client_place *
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual

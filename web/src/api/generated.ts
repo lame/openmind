@@ -3209,7 +3209,7 @@ export interface paths {
         };
         /**
          * The places of a client
-         * @description What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses.
+         * @description What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses. Instructors see those of their own clients.
          */
         readonly get: operations["list_client_places"];
         readonly put?: never;
@@ -3240,6 +3240,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/people/places/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a place of a client
+         * @description Deletes an address of a client for good. It is refused while something is booked or asked for there.
+         */
+        readonly post: operations["remove_client_place"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/people/places/travel": {
         readonly parameters: {
             readonly query?: never;
@@ -3251,7 +3271,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Say how long the way to a client takes
-         * @description Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has.
+         * @description Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has. It is refused while a time there is offered. The answer names the days on which a standing time there cannot be, now that the way is longer. Instructors can do it for their own clients.
          */
         readonly post: operations["set_travel_time"];
         readonly delete?: never;
@@ -7059,6 +7079,11 @@ export interface components {
             readonly change_set_id: string;
         };
         readonly RemoveAuthenticator: Record<string, never>;
+        /** @description Deletes the address for good, such as one that was written down wrong. */
+        readonly RemoveClientPlace: {
+            readonly client_place_id: string;
+            readonly studio_id: string;
+        };
         readonly RemoveContact: {
             readonly contact_point_id: string;
             readonly person_id: string;
@@ -7863,6 +7888,10 @@ export interface components {
             readonly optional: components["schemas"]["TextLimit"];
         } | {
             readonly needed: components["schemas"]["TextLimit"];
+        };
+        readonly TravelTimeSet: {
+            /** @description Days of the next four months on which a standing time there cannot be. */
+            readonly not_free: readonly string[];
         };
         /** @description A restore in an empty database of its own. The company's own data stays as it is. */
         readonly TrialState: "different" | "asked" | "equal";
@@ -14612,6 +14641,48 @@ export interface operations {
             };
         };
     };
+    readonly remove_client_place: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_place_id": "plc_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveClientPlace"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly set_travel_time: {
         readonly parameters: {
             readonly query?: never;
@@ -14641,7 +14712,7 @@ export interface operations {
                     readonly [name: string]: unknown;
                 };
                 content: {
-                    readonly "application/json": components["schemas"]["Done"];
+                    readonly "application/json": components["schemas"]["TravelTimeSet"];
                 };
             };
             /** @description A problem */

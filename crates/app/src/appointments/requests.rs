@@ -13,8 +13,8 @@ use openmind_contract::requests::{
     Requests, WithdrawRequest,
 };
 use openmind_core::access::{ApiScope, Need};
-use openmind_core::appointment::Way;
 use openmind_core::appointment::request::{RequestState, offer_ends, request_ends};
+use openmind_core::appointment::{HeldAt, Way};
 use openmind_core::booking::AskedBy;
 use openmind_core::id::{AppointmentRequest, Id, Person};
 use openmind_core::schedule::Slot;
@@ -204,7 +204,8 @@ impl Command for RequestAppointment {
                 RequestState::New
                     if row.instructor == self.instructor_id
                         && row.times == self.times
-                        && row.message == message =>
+                        && row.message == message
+                        && row.home == self.client_place_id =>
                 {
                     return Ok(asked(row));
                 }
@@ -399,6 +400,10 @@ fn offer(
     }
     let studio = setting(&row.studio, repos, ask)?.studio;
     let option = option(&row.option, repos)?;
+    if (option.held_at == HeldAt::Client) != row.home.is_some() {
+        // The option changed its place since. The client has to ask again.
+        return Err(ProblemCode::NotOpen.into());
+    }
     let planned = planned(
         &row,
         (&option, &studio),

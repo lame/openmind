@@ -1,6 +1,8 @@
 //! The same private session every week. Its sessions are made four weeks ahead, each is booked for
 //! the client, and each can be moved or cancelled without touching the others.
 
+use std::collections::BTreeSet;
+
 use jiff::ToSpan;
 use jiff::civil::{Date, Time};
 use openmind_contract::me::Done;
@@ -17,6 +19,7 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::BookingSource;
 use openmind_ports::repos::directory::Presence;
+use openmind_ports::repos::homes::HomeRow;
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::schedule::{InStanding, Private, SessionRow};
@@ -326,6 +329,34 @@ fn could_be(
         Err(Stop::Db(fault)) => Err(fault.into()),
         Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => Ok(false),
     }
+}
+
+/// Days on which a standing time at this place cannot be, looked at again after its way changed.
+pub fn not_free_at(home: &HomeRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<Date>, Stop> {
+    let today = repos.company().time_zone()?.day(ask.now);
+    let told = today.saturating_add(DAYS_TOLD.days());
+    let studios = repos.places().studios()?;
+    let mut not_free = BTreeSet::new();
+    for (row, _) in repos.standing().standing_of(&home.person, today)? {
+        let option = repos.appointments().option(&row.option)?;
+        let studio = studios.iter().find(|studio| studio.id == row.studio);
+        let is_there = row.home.as_ref() == Some(&home.id);
+        let Some(here) = option.as_ref().zip(studio).filter(|_| is_there) else {
+            continue;
+        };
+        // For a moment as if all were made, so that it is not in its own way.
+        repos.standing().set_standing_made(&row.id, told)?;
+        let after = row.made_until.saturating_add(1.day());
+        for day in row.rule.days_between(after, told) {
+            if !could_be(&row, day, here, repos, ask)? {
+                not_free.insert(day);
+            }
+        }
+        repos
+            .standing()
+            .set_standing_made(&row.id, row.made_until)?;
+    }
+    Ok(not_free.into_iter().collect())
 }
 
 /// One of this studio that still goes on, and that the caller may change.

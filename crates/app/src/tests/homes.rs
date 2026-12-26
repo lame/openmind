@@ -7,16 +7,18 @@ use openmind_contract::appointments::{
 use openmind_contract::bookings::{BookingMade, CheckIn};
 use openmind_contract::homes::{
     AddClientPlace, AddMyPlace, Address, ClientPlaces, GetVisitAddress, ListClientPlaces,
-    ListMyPlaces, MyPlaces, PlaceAdded, RemoveMyPlace, SetTravelTime, VisitAddress,
+    ListMyPlaces, MyPlaces, PlaceAdded, RemoveClientPlace, RemoveMyPlace, SetTravelTime,
+    TravelTimeSet, VisitAddress,
 };
 use openmind_contract::people::SetGuardian;
 use openmind_contract::requests::{
-    AcceptOffer, AnswerRequest, AppointmentRequested, RequestAnswer, RequestAppointment,
+    AcceptOffer, AnswerRequest, AppointmentRequested, ListMyRequests, RequestAnswer,
+    RequestAppointment, Requests,
 };
 use openmind_contract::standing::{StandingTimeStarted, StartStandingTime};
 use openmind_core::appointment::HeldAt;
 use openmind_core::booking::BookingState;
-use openmind_core::id::{Booking, ClientPlace, Session, Studio as StudioKind};
+use openmind_core::id::{Booking, ClientPlace, Person, Session, Studio as StudioKind};
 use openmind_core::schedule::SessionState;
 use openmind_core::secret::Secret;
 
@@ -166,7 +168,7 @@ fn the_address_is_sealed_and_only_who_goes_there_reads_it() {
     let asked = format!(
         "studio_id={}&person_id={}",
         id::<StudioKind>(1),
-        id::<openmind_core::id::Person>(EVE)
+        id::<Person>(EVE)
     );
     let office = &private.desk.classes.office;
     let listed: ClientPlaces = read(office.ask::<ListClientPlaces>(BO, pairs(&asked)));
@@ -445,4 +447,135 @@ fn a_business_with_only_private_sessions_runs_a_week() {
         .filter(|one| one.state == SessionState::Finished);
     assert_eq!(held.count(), 3);
     assert_eq!(private.desk.classes.public("").items, []);
+}
+
+impl Private {
+    fn asks_at(&self, home: Option<&Id<ClientPlace>>) -> Outcome {
+        let ask = RequestAppointment {
+            appointment_option_id: self.option.clone(),
+            times: vec![NINE.parse().unwrap()],
+            client_place_id: home.cloned(),
+            ..RequestAppointment::example()
+        };
+        self.desk.act(EVE, &ask)
+    }
+
+    fn offers(&self, asked: &AppointmentRequested) -> Outcome {
+        let answer = AnswerRequest {
+            studio_id: id(1),
+            request_id: asked.request_id.clone(),
+            answer: RequestAnswer::Offer {
+                starts_at: NINE.parse().unwrap(),
+                instructor_id: id(BO),
+            },
+            note: String::new(),
+        };
+        self.desk.act(CY, &answer)
+    }
+
+    fn way(&self, who: u8, home: &Id<ClientPlace>, travel_minutes: u16) -> Outcome {
+        let way = SetTravelTime {
+            studio_id: id(1),
+            client_place_id: home.clone(),
+            travel_minutes,
+        };
+        self.desk.act(who, &way)
+    }
+
+    fn requested_home(&self) -> Option<Id<ClientPlace>> {
+        let mine: Requests = read(self.desk.classes.office.look::<ListMyRequests>(EVE));
+        mine.items[0].client_place_id.clone()
+    }
+}
+
+#[test]
+fn asking_or_booking_again_for_another_place_is_not_the_same_thing() {
+    let private = at_home();
+    let (home, work) = (private.home_of(EVE), private.home_of(EVE));
+    assert!(private.asks_at(Some(&home)).is_ok());
+    assert!(private.asks_at(Some(&work)).is_ok());
+    assert_eq!(private.requested_home(), Some(work.clone()));
+    assert!(private.visits(EVE, NINE, &home).is_ok());
+    assert!(private.visits(EVE, NINE, &home).is_ok());
+    let other = private.visits(EVE, NINE, &work);
+    assert_eq!(code(other), Some(ProblemCode::TimeTaken));
+}
+
+#[test]
+fn a_request_from_before_the_option_moved_is_asked_again() {
+    let private = Private::open();
+    let asked: AppointmentRequested = read(private.asks_at(None));
+    let home = OptionPlan {
+        held_at: HeldAt::Client,
+        room_ids: Vec::new(),
+        ..private.plan.clone()
+    };
+    assert!(private.change(home).is_ok());
+    let offer = private.offers(&asked);
+    assert_eq!(code(offer), Some(ProblemCode::NotOpen));
+    let home = private.home_of(EVE);
+    let asked: AppointmentRequested = read(private.asks_at(Some(&home)));
+    assert!(private.offers(&asked).is_ok());
+    // The way stays as it was offered.
+    let longer = private.way(CY, &home, 60);
+    assert_eq!(code(longer), Some(ProblemCode::InUse));
+}
+
+#[test]
+fn an_instructor_handles_the_places_of_their_own_clients() {
+    let private = at_home();
+    let home = private.home_of(EVE);
+    let list = |who| {
+        let (studio, eve) = (id::<StudioKind>(1), id::<Person>(EVE));
+        let asked = format!("studio_id={studio}&person_id={eve}");
+        let office = &private.desk.classes.office;
+        office.ask::<ListClientPlaces>(who, pairs(&asked))
+    };
+    assert_eq!(code(list(BO)), Some(ProblemCode::NotFound));
+    let stranger = private.way(BO, &home, 5);
+    assert_eq!(code(stranger), Some(ProblemCode::NotFound));
+    assert!(list(CY).is_ok());
+    assert!(private.visits(EVE, NINE, &home).is_ok());
+    assert!(list(BO).is_ok());
+    assert!(private.way(BO, &home, 5).is_ok());
+}
+
+#[test]
+fn a_longer_way_tells_on_which_days_it_no_longer_fits() {
+    let private = at_home();
+    let home = private.home_of(EVE);
+    let start = StartStandingTime {
+        appointment_option_id: private.option.clone(),
+        instructor_id: id(BO),
+        person_id: id(EVE),
+        from: FRIDAY.to_owned(),
+        time: "09:00".to_owned(),
+        client_place_id: Some(home.clone()),
+        ..StartStandingTime::example()
+    };
+    assert!(private.desk.act(CY, &start).is_ok());
+    private.desk.classes.planned("2027-02-12", "10:45");
+    let same: TravelTimeSet = read(private.way(CY, &home, 30));
+    assert_eq!(same.not_free, vec![]);
+    let longer: TravelTimeSet = read(private.way(CY, &home, 60));
+    let days: Vec<_> = longer.not_free.iter().map(ToString::to_string).collect();
+    assert_eq!(days, ["2027-02-12"]);
+}
+
+#[test]
+fn a_new_place_has_the_longest_way_that_is_known() {
+    let private = at_home();
+    let home = private.home_of(EVE);
+    let remove = RemoveClientPlace {
+        studio_id: id(1),
+        client_place_id: home,
+    };
+    let instructor = private.desk.act(BO, &remove);
+    assert_eq!(code(instructor), Some(ProblemCode::NotAllowed));
+    assert!(private.desk.act(CY, &remove).is_ok());
+    let add = AddMyPlace::example();
+    let added: PlaceAdded = read(private.desk.act(EVE, &add));
+    assert!(private.visits(EVE, NINE, &added.client_place_id).is_ok());
+    let flo = private.home_of(FLO);
+    assert_eq!(private.times_at(FLO, &flo), ["11:30", "12:00"]);
 }

@@ -1,5 +1,6 @@
 //! Places of a client, where a private session can be held when the instructor travels.
 
+use jiff::civil::Date;
 use openmind_core::id::{ClientPlace, Id, Person, Session, Studio};
 use openmind_core::secret::Secret;
 use schemars::JsonSchema;
@@ -102,6 +103,21 @@ pub struct SetTravelTime {
     pub client_place_id: Id<ClientPlace>,
     #[schemars(range(max = 240))]
     pub travel_minutes: u16,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TravelTimeSet {
+    /// Days of the next four months on which a standing time there cannot be.
+    #[schemars(with = "Vec<String>")]
+    pub not_free: Vec<Date>,
+}
+
+/// Deletes the address for good, such as one that was written down wrong.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RemoveClientPlace {
+    pub studio_id: Id<Studio>,
+    pub client_place_id: Id<ClientPlace>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

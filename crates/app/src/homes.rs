@@ -4,14 +4,14 @@
 use jiff::SignedDuration;
 use openmind_contract::homes::{
     AddClientPlace, AddMyPlace, Address, ClientPlaceInfo, ClientPlaces, GetVisitAddress,
-    ListClientPlaces, ListMyPlaces, MyPlace, MyPlaces, PlaceAdded, RemoveMyPlace, SetTravelTime,
-    VisitAddress,
+    ListClientPlaces, ListMyPlaces, MyPlace, MyPlaces, PlaceAdded, RemoveClientPlace,
+    RemoveMyPlace, SetTravelTime, TravelTimeSet, VisitAddress,
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::appointment::HeldAt;
-use openmind_core::id::{ClientPlace, Id, Person};
+use openmind_core::id::{ClientPlace, Id, Person, Studio};
 use openmind_core::keys::Purpose;
 use openmind_core::schedule::SessionState;
 use openmind_core::secret::Secret;
@@ -22,10 +22,12 @@ use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::homes::HomeRow;
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::appointments::standing::not_free_at;
 use crate::booking::{Place, leads_it, sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
 use crate::form::Form;
 use crate::plan::setting;
+use crate::run::require;
 
 const LONGEST_LABEL: usize = 60;
 const LONGEST_ADDRESS: usize = 500;
@@ -133,15 +135,40 @@ impl Command for AddMyPlace {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PlaceAdded, Stop> {
+        let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
         let said = Said {
-            person: on_behalf_of(self.person_id.as_ref(), repos, ask)?,
             label: &self.label,
             address: &self.address,
-            // Staff say how long the way is. Until then the option's own minutes count.
-            travel_minutes: 0,
+            // Staff say how long the way is. Until then it is as long as the longest they know.
+            travel_minutes: repos.homes().longest_way(&person)?,
+            person,
         };
         add(said, repos, ask)
     }
+}
+
+fn remove(home: &HomeRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    if repos.homes().is_visited(&home.id, ask.now)? {
+        return Err(ProblemCode::InUse.into());
+    }
+    repos.homes().remove_home(&home.id, ask.now)?;
+    Ok(Done {})
+}
+
+/// Instructors look after their own clients, the desk after all.
+fn check_client(
+    client: &Id<Person>,
+    studio: &Id<Studio>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    if require(ask.actor, &works_the_desk(studio)).is_ok() {
+        return Ok(());
+    }
+    if repos.homes().is_client_of(client, ask.person()?)? {
+        return Ok(());
+    }
+    Err(ProblemCode::NotFound.into())
 }
 
 impl Command for RemoveMyPlace {
@@ -170,11 +197,37 @@ impl Command for RemoveMyPlace {
         let home = repos.homes().home(&self.client_place_id)?;
         let home = home.ok_or(ProblemCode::NotFound)?;
         on_behalf_of(Some(&home.person), repos, ask)?;
-        if repos.homes().is_visited(&home.id, ask.now)? {
-            return Err(ProblemCode::InUse.into());
+        remove(&home, repos, ask)
+    }
+}
+
+impl Command for RemoveClientPlace {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "remove_client_place",
+        path: "/api/v1/people/places/remove",
+        title: "Remove a place of a client",
+        description: "Deletes an address of a client for good. It is refused while something is booked or asked for there.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            client_place_id: Id::example(1),
         }
-        repos.homes().remove_home(&home.id, ask.now)?;
-        Ok(Done {})
+    }
+
+    fn needs(&self) -> Need {
+        works_the_desk(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        setting(&self.studio_id, repos, ask)?;
+        let home = repos.homes().home(&self.client_place_id)?;
+        remove(&home.ok_or(ProblemCode::NotFound)?, repos, ask)
     }
 }
 
@@ -250,12 +303,12 @@ impl Command for AddClientPlace {
 }
 
 impl Command for SetTravelTime {
-    type Done = Done;
+    type Done = TravelTimeSet;
     const FACTS: Facts = Facts {
         name: "set_travel_time",
         path: "/api/v1/people/places/travel",
         title: "Say how long the way to a client takes",
-        description: "Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has.",
+        description: "Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has. It is refused while a time there is offered. The answer names the days on which a standing time there cannot be, now that the way is longer. Instructors can do it for their own clients.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::BookForPeople),
     };
@@ -273,15 +326,22 @@ impl Command for SetTravelTime {
         sees_who_comes(&self.studio_id)
     }
 
-    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TravelTimeSet, Stop> {
         setting(&self.studio_id, repos, ask)?;
         let home = repos.homes().home(&self.client_place_id)?;
         let home = home.ok_or(ProblemCode::NotFound)?;
+        check_client(&home.person, &self.studio_id, repos, ask)?;
+        // What is offered is kept as it was, so the client's yes always counts.
+        if repos.homes().is_offered(&home.id, ask.now)? {
+            return Err(ProblemCode::InUse.into());
+        }
         if self.travel_minutes > LONGEST_TRAVEL {
             return Err(Refusal::wrong("travel_minutes").into());
         }
         repos.homes().set_travel(&home.id, self.travel_minutes)?;
-        Ok(Done {})
+        Ok(TravelTimeSet {
+            not_free: not_free_at(&home, repos, ask)?,
+        })
     }
 }
 
@@ -291,7 +351,7 @@ impl Query for ListClientPlaces {
         name: "list_client_places",
         path: "/api/v1/people/places",
         title: "The places of a client",
-        description: "What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses.",
+        description: "What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses. Instructors see those of their own clients.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadPeople),
     };
@@ -309,6 +369,7 @@ impl Query for ListClientPlaces {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ClientPlaces, Stop> {
         setting(&self.studio_id, repos, ask)?;
+        check_client(&self.person_id, &self.studio_id, repos, ask)?;
         let homes = repos.homes().homes_of(&self.person_id)?.into_iter();
         let items = homes.map(|home| ClientPlaceInfo {
             client_place_id: home.id,

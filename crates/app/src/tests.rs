@@ -481,6 +481,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("remove_my_place", ProblemCode::NotFound),
     ("list_client_places", ProblemCode::NotFound),
     ("add_client_place", ProblemCode::NotFound),
+    ("remove_client_place", ProblemCode::NotFound),
     ("set_travel_time", ProblemCode::NotFound),
     ("get_visit_address", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),

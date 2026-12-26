@@ -9112,6 +9112,25 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "RemoveClientPlace": {
+        "additionalProperties": false,
+        "description": "Deletes the address for good, such as one that was written down wrong.",
+        "properties": {
+          "client_place_id": {
+            "pattern": "^plc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "client_place_id"
+        ],
+        "type": "object"
+      },
       "RemoveContact": {
         "additionalProperties": false,
         "properties": {
@@ -11829,6 +11848,21 @@
             "type": "object"
           }
         ]
+      },
+      "TravelTimeSet": {
+        "properties": {
+          "not_free": {
+            "description": "Days of the next four months on which a standing time there cannot be.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "not_free"
+        ],
+        "type": "object"
       },
       "TrialState": {
         "description": "A restore in an empty database of its own. The company's own data stays as it is.",
@@ -21089,7 +21123,7 @@
     },
     "/api/v1/people/places": {
       "get": {
-        "description": "What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses.",
+        "description": "What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses. Instructors see those of their own clients.",
         "operationId": "list_client_places",
         "parameters": [
           {
@@ -21195,9 +21229,65 @@
         "summary": "Keep a place of a client"
       }
     },
+    "/api/v1/people/places/remove": {
+      "post": {
+        "description": "Deletes an address of a client for good. It is refused while something is booked or asked for there.",
+        "operationId": "remove_client_place",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "client_place_id": "plc_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveClientPlace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a place of a client"
+      }
+    },
     "/api/v1/people/places/travel": {
       "post": {
-        "description": "Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has.",
+        "description": "Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has. It is refused while a time there is offered. The answer names the days on which a standing time there cannot be, now that the way is longer. Instructors can do it for their own clients.",
         "operationId": "set_travel_time",
         "parameters": [
           {
@@ -21232,7 +21322,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Done"
+                  "$ref": "#/components/schemas/TravelTimeSet"
                 }
               }
             },

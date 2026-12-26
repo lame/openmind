@@ -60,6 +60,39 @@ impl<S: Sql> HomeRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn longest_way(&self, person: &Id<Person>) -> Result<u16, DbFault> {
+        let rows = self.0.rows(
+            "SELECT coalesce(max(travel_minutes), 0) AS n FROM client_places WHERE person_id = ?",
+            &[person.as_str().into()],
+            |row| number(row, "n"),
+        )?;
+        Ok(first(rows).unwrap_or(0))
+    }
+
+    fn is_client_of(&self, client: &Id<Person>, instructor: &Id<Person>) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM bookings AS b JOIN session_staff AS t USING (session_id)
+               WHERE b.person_id = ?1 AND t.person_id = ?2 AND t.duty = 'lead'
+             UNION ALL SELECT 1 FROM standing_appointments
+               WHERE person_id = ?1 AND instructor_id = ?2
+             UNION ALL SELECT 1 FROM appointment_requests
+               WHERE person_id = ?1 AND ?2 IN (instructor_id, offered_instructor_id) LIMIT 1",
+            &[client.as_str().into(), instructor.as_str().into()],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
+    fn is_offered(&self, id: &Id<ClientPlace>, now: Timestamp) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM appointment_requests WHERE client_place_id = ? AND expires_at > ?
+               AND state = 'offered' LIMIT 1",
+            &[id.as_str().into(), at(now)],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
     fn is_visited(&self, id: &Id<ClientPlace>, now: Timestamp) -> Result<bool, DbFault> {
         let found = self.0.rows(
             "SELECT 1 AS n FROM sessions WHERE client_place_id = ?1 AND ends_at > ?2

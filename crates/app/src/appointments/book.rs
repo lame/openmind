@@ -109,6 +109,12 @@ fn booked_before(
             && visit.session.slot.starts_at == starts_at
             && visit.session.studio == search.studio.id
             && visit.booking.state.is_live()
+            && visit
+                .session
+                .private
+                .as_ref()
+                .and_then(|one| one.home.as_ref())
+                == search.home.map(|home| &home.id)
             && (search.with.is_none() || search.with == visit.session.staging.instructor.as_ref())
     });
     Ok(same.map(|visit| visit.booking))

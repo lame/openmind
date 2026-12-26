@@ -22297,7 +22297,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses.",
+    "description": "What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses. Instructors see those of their own clients.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -22363,7 +22363,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has.",
+    "description": "Sets the minutes that the calendar of the instructor is blocked before and after a private session at a client's place. What is booked keeps the time it has. It is refused while a time there is offered. The answer names the days on which a standing time there cannot be, now that the way is longer. Instructors can do it for their own clients.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "How long the way to a client takes, from now on. What is booked keeps the time it has.",
@@ -22393,8 +22393,19 @@
     },
     "name": "set_travel_time",
     "outputSchema": {
-      "description": "Nothing more to say.",
-      "title": "Done",
+      "properties": {
+        "not_free": {
+          "description": "Days of the next four months on which a standing time there cannot be.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "not_free"
+      ],
+      "title": "TravelTimeSet",
       "type": "object"
     },
     "title": "Say how long the way to a client takes"
