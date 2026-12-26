@@ -113,6 +113,19 @@ it('says everything a change holds, also what has no name', async () => {
   expect(screen.getByText(/^Leaves out 2 days/)).toBeTruthy();
 });
 
+it('is not led astray by what looks like something made before', async () => {
+  const address = { type: 'email', email: 'x@example.com', made_by: 1, field: 'service_id' };
+  const changes = [
+    change('add_contact', { address, tags: ['constructor'] }),
+    change('approve_post', { post_id: 'pst_1', when: null }),
+  ];
+  const names = { ...info.names, pst_1: 'Hello' };
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes, names } });
+  expect(await screen.findByText('x@example.com')).toBeTruthy();
+  expect(screen.getByText('constructor')).toBeTruthy();
+  expect(screen.getByText('The time that was asked for')).toBeTruthy();
+});
+
 it('shows it again when something changed meanwhile', async () => {
   open('/proposals/chg_1', {
     ...answers,

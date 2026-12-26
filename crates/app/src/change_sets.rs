@@ -78,19 +78,18 @@ fn line(row: &ChangeSetRow, ask: &Ask<'_>) -> ChangeSetLine {
     }
 }
 
-/// People have names, addresses and levels, which an agent reads only if it may read about people.
-fn is_about_people(key: &str) -> bool {
-    ["per_", "cnt_", "ple_"]
-        .iter()
-        .any(|kind| key.starts_with(kind))
-}
-
 fn info(row: &ChangeSetRow, mut tried: Tried, ask: &Ask<'_>) -> Result<ChangeSetInfo, Stop> {
     let preview_hash = tried.hash(ask)?;
     if let Actor::Agent { scopes, .. } = ask.actor
         && !scopes.contains(&ApiScope::ReadPeople)
     {
-        tried.names.retain(|key, _| !is_about_people(key));
+        // It reads about people only if it may.
+        let Tried {
+            names,
+            about_people,
+            ..
+        } = &mut tried;
+        names.retain(|key, _| !about_people.contains(key));
     }
     Ok(ChangeSetInfo {
         about: line(row, ask),

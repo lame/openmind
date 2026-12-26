@@ -19,29 +19,28 @@ type Info = Schemas['AccessInfo'];
 export function ConsentPage({
   asked,
   signIn,
+  name,
 }: {
   asked: Asked;
-  signIn: (onDone: () => void) => ReactNode;
+  signIn: ReactNode;
+  /** For someone new. */
+  name: ReactNode;
 }) {
   const messages = useMessages();
   const me = useMe();
-  // Someone new still says their name after the server knows them, so the form says when it is done.
-  const [isComing, setIsComing] = useState(false);
-  if (me === null && !isComing) {
-    setIsComing(true);
-  }
-  if (me === undefined && !isComing) {
+  if (me === undefined) {
     return <p role="status">{messages.loading}</p>;
   }
-  if (me == null || isComing) {
+  if (me === null) {
     return (
       <Page title={messages.signInPage.title}>
         <p>{messages.programsPage.signIn}</p>
-        {signIn(() => {
-          setIsComing(false);
-        })}
+        {signIn}
       </Page>
     );
+  }
+  if (me.given_name === '') {
+    return <Page title={messages.signInPage.title}>{name}</Page>;
   }
   return <Asking asked={asked} me={me} />;
 }

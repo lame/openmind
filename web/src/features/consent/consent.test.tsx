@@ -97,8 +97,9 @@ it('comes back to the question after a sign-in with another service', async () =
 });
 
 it('lets someone new say their name before they choose', async () => {
+  const nameless = { ...ana, given_name: '', family_name: '' };
   visit({
-    '/api/v1/me': [refused('needs_sign_in'), ana],
+    '/api/v1/me': [refused('needs_sign_in'), nameless, ana],
     '/api/v1/auth/password/sign-in': { type: 'signed_in', person_id: 'per_1', needs_name: true },
     '/api/v1/me/update': {},
   });
