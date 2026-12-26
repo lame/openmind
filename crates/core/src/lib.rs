@@ -23,6 +23,7 @@ pub mod feed;
 pub mod form;
 pub mod gift_card;
 pub mod id;
+pub mod import;
 pub mod keys;
 pub mod level;
 pub mod locale;
