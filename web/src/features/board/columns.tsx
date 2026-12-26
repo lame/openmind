@@ -20,7 +20,7 @@ export function Columns(facts: InStudio) {
   const { board, place, openTask } = facts;
   const texts = useMessages().boardPage;
   const factsOf = useTaskFacts(board);
-  const { move, tasks, failure } = useMoves(board);
+  const { move, tasks, failure, isBusy } = useMoves(board);
   const shown = picked(tasks, place).filter(
     ({ state }) => state !== 'backlog' && state !== 'cancelled',
   );
@@ -45,6 +45,7 @@ export function Columns(facts: InStudio) {
         })}
         onOpen={openTask}
         onDrop={move}
+        isBusy={isBusy}
       />
       <Note>
         {texts.howToMove} {texts.recent}
@@ -79,6 +80,7 @@ function useMoves(board: BoardInfo) {
   const column = COLUMNS.find((one) => one === going?.place.column);
   return {
     failure: acting.failure,
+    isBusy: going !== null,
     move: (id: string, place: Place) => void move(id, place),
     tasks:
       going === null || column === undefined

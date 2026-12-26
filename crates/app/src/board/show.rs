@@ -88,6 +88,7 @@ fn line(row: LogRow, repos: &dyn Repos) -> Result<TaskLogLine, DbFault> {
     Ok(TaskLogLine {
         at: row.at,
         person: person.unwrap_or_default(),
+        by_program: row.by_program,
         what: row.what,
         was: said(row.what, row.was, repos)?,
         is_now: said(row.what, row.is_now, repos)?,
@@ -151,15 +152,19 @@ impl Query for ListClosedTasks {
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<ClosedTasks, Stop> {
         zone(&self.studio_id, repos)?;
-        if let Some(after) = &self.after {
-            let row = repos.board().task(after)?;
-            let is_here = row.is_some_and(|row| row.studio == self.studio_id);
-            is_here.then_some(()).ok_or(ProblemCode::NotFound)?;
-        }
+        let after = self.after.as_ref();
+        let last = after.map(|after| repos.board().task(after)).transpose()?;
+        let last = match last {
+            None => None,
+            Some(Some(row)) if row.studio == self.studio_id => Some(row.info),
+            Some(_) => return Err(ProblemCode::NotFound.into()),
+        };
+        // If it was opened again meanwhile, its place is gone, and the list begins anew.
+        let after = after.filter(|_| last.is_some_and(|task| task.closed_at.is_some()));
         let one_more = PAGE.saturating_add(1);
         let found = repos
             .board()
-            .closed_tasks(&self.studio_id, self.after.as_ref(), one_more)?;
+            .closed_tasks(&self.studio_id, after, one_more)?;
         let has_more = found.len() > usize::from(PAGE);
         let items: Vec<_> = found.into_iter().take(usize::from(PAGE)).collect();
         let last = items.last().filter(|_| has_more);

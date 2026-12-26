@@ -59,6 +59,8 @@ pub struct TaskPerson {
 pub struct ProjectInfo {
     pub project_id: Id<Project>,
     pub plan: ProjectPlan,
+    /// The name of who leads it, also of someone who has left.
+    pub leader: Option<String>,
     /// Its tasks, without those that were given up.
     pub tasks: u32,
     pub tasks_done: u32,
@@ -88,6 +90,8 @@ pub struct ProjectPlan {
 pub struct TaskInfo {
     pub task_id: Id<Task>,
     pub plan: TaskPlan,
+    /// The name of who does it, also of someone who has left.
+    pub person: Option<String>,
     pub state: TaskState,
     /// What it is planned to take: its own minutes, or what its kind usually takes.
     pub planned_minutes: Option<u16>,
@@ -153,6 +157,8 @@ pub struct TaskLogLine {
     pub at: Timestamp,
     /// Who did it.
     pub person: String,
+    /// A program did it for them.
+    pub by_program: bool,
     pub what: TaskLogKind,
     /// What it was before. Of a lane, a kind, a project or a person, this is the name.
     pub was: Option<String>,

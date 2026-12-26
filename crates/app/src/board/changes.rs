@@ -2,9 +2,10 @@
 
 use openmind_contract::board::{TaskLogKind, TaskPlan};
 use openmind_contract::problem::ProblemCode;
+use openmind_core::access::Actor;
 use openmind_core::id::{Id, Task};
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::board::LogRow;
+use openmind_ports::repos::board::{Changer, LogRow};
 use serde::Serialize;
 
 use crate::action::{Ask, Stop};
@@ -56,17 +57,25 @@ pub fn between(before: &TaskPlan, after: &TaskPlan) -> Result<Vec<Changed>, Prob
     Ok(changed)
 }
 
+pub fn changer(ask: &Ask<'_>) -> Result<Changer, Stop> {
+    Ok(Changer {
+        person: ask.person()?.clone(),
+        by_program: matches!(ask.actor, Actor::Agent { .. }),
+    })
+}
+
 pub fn keep(
     task: &Id<Task>,
     changes: Vec<Changed>,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let by = ask.person()?;
+    let by = changer(ask)?;
     for (what, was, is_now) in changes {
         let line = LogRow {
             at: ask.now,
-            by: by.clone(),
+            by: by.person.clone(),
+            by_program: by.by_program,
             what,
             was,
             is_now,

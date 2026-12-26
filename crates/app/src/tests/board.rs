@@ -13,6 +13,8 @@ use super::second_factor::read;
 use super::*;
 
 const HERE: u8 = 1;
+/// Another studio of the same company.
+const THERE: u8 = 33;
 
 fn called(title: &str) -> TaskPlan {
     TaskPlan {
@@ -273,6 +275,9 @@ fn a_task_stays_with_someone_who_left_until_it_is_given_away() {
         ..given.clone()
     };
     assert!(office.changes(BO, &task, renamed).is_ok());
+    // Everyone can still see whose it was.
+    let shown = office.board(BO).tasks.remove(0);
+    assert_eq!(shown.person.as_deref(), Some("Cy Fox"));
     let again = office.adds(BO, TaskState::Todo, given);
     assert_eq!(wrong(again)[0].0, "person_id");
 }
@@ -295,21 +300,47 @@ fn the_board_of_a_studio_is_for_those_who_work_there() {
     assert_eq!(code(new), Some(ProblemCode::NotAllowed));
 }
 
-#[test]
-fn a_lane_that_goes_lets_its_open_tasks_go() {
+/// With two lanes and a kind that takes 90 minutes.
+fn with_lists() -> Office {
     let office = Office::with_staff();
     let kinds = vec![KindPlan {
         task_kind_id: None,
         name: "Newsletter".to_owned(),
         minutes: 90,
     }];
+    let set_up = office.sets_up(ANA, lanes(&["Marketing", "Desk"]), kinds);
+    assert!(set_up.is_ok());
+    office
+}
+
+#[test]
+fn who_runs_one_studio_does_not_choose_the_lanes_of_all() {
+    let office = Office::with_staff();
     let by_manager = office.sets_up(CY, lanes(&["Marketing"]), Vec::new());
     assert_eq!(code(by_manager), Some(ProblemCode::NotAllowed));
-    assert!(
-        office
-            .sets_up(ANA, lanes(&["Marketing", "Desk"]), kinds)
-            .is_ok()
+}
+
+/// Whoever has the task open sees that it changed, and its log says who did it.
+fn the_change_is_in_the_log(TaskDetail { task, log, .. }: &TaskDetail) {
+    assert!(task.version > 1);
+    let said: Vec<_> = log
+        .iter()
+        .skip(1)
+        .map(|line| (line.what, line.person.as_str(), line.is_now.as_deref()))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            (TaskLogKind::Lane, "Ana Diaz", None),
+            (TaskLogKind::Kind, "Ana Diaz", None),
+            (TaskLogKind::Minutes, "Ana Diaz", Some("90")),
+        ]
     );
+}
+
+#[test]
+fn a_lane_that_goes_lets_its_open_tasks_go() {
+    let office = with_lists();
     let board = office.board(BO);
     let plan = TaskPlan {
         task_lane_id: Some(board.lanes[0].task_lane_id.clone()),
@@ -334,9 +365,14 @@ fn a_lane_that_goes_lets_its_open_tasks_go() {
     let TaskInfo { plan: now, .. } = office.task(&open).task;
     assert_eq!((now.task_lane_id, now.task_kind_id), (None, None));
     assert_eq!(now.minutes, Some(90));
+    the_change_is_in_the_log(&office.task(&open));
     // What is over stays as it was.
     let after = office.task(&done).task;
     assert_eq!((after.plan, after.planned_minutes), (plan, Some(90)));
+    assert_eq!(after.version, 1);
+    // Until it is opened again: then it is in no lane, like the others.
+    assert!(office.moves(BO, &done, TaskState::Todo, None).is_ok());
+    assert_eq!(office.task(&done).task.plan.task_lane_id, None);
 }
 
 #[test]
@@ -431,4 +467,154 @@ fn finished_tasks_leave_the_board_and_can_be_looked_up() {
         .map(|one| one.plan.title.as_str())
         .collect();
     assert_eq!((titles, rest.next), (vec!["Task 1", "Task 0"], None));
+}
+
+/// A second studio, where only Ana works too, with a task and a project.
+fn two_studios() -> (Office, Id<Task>, Id<Project>) {
+    let office = Office::with_staff();
+    let new = CreateTask {
+        studio_id: id(THERE),
+        state: TaskState::Done,
+        plan: called("Not yours"),
+    };
+    let task = read::<TaskCreated>(office.act(ANA, &new)).task_id;
+    let new = CreateProject {
+        studio_id: id(THERE),
+        ..CreateProject::example()
+    };
+    let project = read::<ProjectCreated>(office.act(ANA, &new)).project_id;
+    (office, task, project)
+}
+
+#[test]
+fn nothing_of_another_studio_is_seen_or_used() {
+    let (office, task, project) = two_studios();
+    let board = office.board(BO);
+    assert_eq!((board.tasks.len(), board.projects.len()), (0, 0));
+    let here = format!("studio_id={}", id::<StudioKind>(HERE));
+    let closed: ClosedTasks = read(office.asked::<ListClosedTasks>(BO, &here));
+    assert_eq!(closed.items.len(), 0);
+    let after = office.asked::<ListClosedTasks>(BO, &format!("{here}&after={task}"));
+    assert_eq!(code(after), Some(ProblemCode::NotFound));
+    let plan = TaskPlan {
+        project_id: Some(project.clone()),
+        ..called("In their project")
+    };
+    let joined = office.adds(BO, TaskState::Todo, plan);
+    assert_eq!(wrong(joined)[0].0, "project_id");
+    let change = ChangeProject {
+        project_id: project,
+        ..ChangeProject::example()
+    };
+    let changed = code(office.act(BO, &change));
+    assert_eq!(changed, Some(ProblemCode::NotAllowed));
+    // A place in the column of another studio is none here.
+    let own = office.has(TaskState::Todo, "Ours");
+    let theirs = CreateTask {
+        studio_id: id(THERE),
+        state: TaskState::Todo,
+        plan: called("Theirs"),
+    };
+    let theirs = read::<TaskCreated>(office.act(ANA, &theirs)).task_id;
+    let moved = office.moves(BO, &own, TaskState::Todo, Some(&theirs));
+    assert_eq!(code(moved), Some(ProblemCode::ChangedMeanwhile));
+}
+
+#[test]
+fn nobody_undoes_a_change_of_a_task_or_project_that_they_did_not_see() {
+    let office = Office::with_staff();
+    let task_id = office.has(TaskState::Todo, "Order mats");
+    assert!(
+        office
+            .changes(BO, &task_id, called("Order ten mats"))
+            .is_ok()
+    );
+    let change = ChangeTask {
+        task_id: task_id.clone(),
+        plan: called("Order one mat"),
+        version: 1,
+    };
+    let late = Some(ProblemCode::ChangedMeanwhile);
+    assert_eq!(code(office.act(CY, &change)), late);
+    let to = MoveTask {
+        task_id: task_id.clone(),
+        state: TaskState::Done,
+        task_lane_id: None,
+        before: None,
+        version: 1,
+    };
+    assert_eq!(code(office.act(CY, &to)), late);
+    let elsewhere = MoveTask {
+        task_lane_id: Some(id(9)),
+        version: 2,
+        ..to
+    };
+    assert_eq!(wrong(office.act(CY, &elsewhere))[0].0, "task_lane_id");
+    let now = office.task(&task_id).task;
+    assert_eq!((now.state, now.version), (TaskState::Todo, 2));
+
+    let change = ChangeProject {
+        project_id: office.starts("Second room"),
+        ..ChangeProject::example()
+    };
+    assert!(office.act(BO, &change).is_ok());
+    assert_eq!(code(office.act(CY, &change)), late);
+}
+
+#[test]
+fn a_finished_task_counts_from_when_it_was_finished() {
+    let mut office = Office::with_staff();
+    let task = office.has(TaskState::Done, "Order mats");
+    let closed = office.task(&task).task.closed_at;
+    office.now = office
+        .now
+        .checked_add(jiff::SignedDuration::from_hours(24))
+        .unwrap();
+    assert!(office.moves(BO, &task, TaskState::Done, None).is_ok());
+    assert_eq!(office.task(&task).task.closed_at, closed);
+}
+
+#[test]
+fn a_page_begins_anew_when_the_task_it_came_after_was_opened_again() {
+    let office = Office::with_staff();
+    let last = office.has(TaskState::Done, "Order mats");
+    office.has(TaskState::Done, "Clean the floor");
+    assert!(office.moves(BO, &last, TaskState::Todo, None).is_ok());
+    let address = format!("studio_id={}&after={last}", id::<StudioKind>(HERE));
+    let page: ClosedTasks = read(office.asked::<ListClosedTasks>(BO, &address));
+    assert_eq!(page.items[0].plan.title, "Clean the floor");
+}
+
+#[test]
+fn the_log_says_when_a_program_did_it() {
+    let office = Office::with_staff();
+    let task = office.has(TaskState::Todo, "Order mats");
+    let Actor::Person {
+        id: person, roles, ..
+    } = office.person(CY)
+    else {
+        panic!("no person");
+    };
+    let agent = Actor::Agent {
+        person,
+        roles,
+        grant: id(1),
+        scopes: vec![ApiScope::Draft],
+    };
+    let comment = CommentOnTask {
+        task_id: task.clone(),
+        text: "Ordered.".to_owned(),
+    };
+    let sent = Sent {
+        input: Input::Json(&serde_json::to_string(&comment).unwrap()),
+        idempotency_key: Some("press-number-agent-1"),
+    };
+    let ask = office.studio.ask(&agent);
+    assert!(execute::<CommentOnTask>(&office.studio.store, &ask, sent).is_ok());
+    let log = office.task(&task).log;
+    let by: Vec<_> = log
+        .iter()
+        .map(|line| (line.person.as_str(), line.by_program))
+        .collect();
+    assert_eq!(by, [("Bo Eng", false), ("Cy Fox", true)]);
 }

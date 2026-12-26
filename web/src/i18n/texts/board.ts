@@ -51,7 +51,7 @@ const parts: Parts = {
 };
 const partes: Parts = {
   comment: 'Comentario',
-  made: 'Añadida',
+  made: 'Agregada',
   state: 'Dónde está',
   title: 'Título',
   notes: 'Notas cambiadas',
@@ -107,6 +107,7 @@ export const board = both(
     comment: 'Say something about it',
     send: 'Send',
     history: 'What happened',
+    withProgram: (name: string) => `${name}, through a program`,
     notes: 'Notes',
     hoursHint: (usual: string | null) =>
       usual === null ? 'Such as 1.5' : `Such as 1.5. Empty means ${usual} h, as usual.`,
@@ -152,7 +153,7 @@ export const board = both(
     priorities: prioridades,
     projectStates: estadosDeProyecto,
     parts: partes,
-    addTask: 'Añadir una tarea',
+    addTask: 'Agregar una tarea',
     addProject: 'Empezar un proyecto',
     who: 'Tareas de',
     everyone: 'Todos',
@@ -179,6 +180,7 @@ export const board = both(
     comment: 'Di algo sobre ella',
     send: 'Enviar',
     history: 'Qué ha pasado',
+    withProgram: (name: string) => `${name}, a través de un programa`,
     notes: 'Notas',
     hoursHint: (usual: string | null) =>
       usual === null ? 'Por ejemplo, 1,5' : `Por ejemplo, 1,5. Vacío: ${usual} h, lo habitual.`,
@@ -203,8 +205,8 @@ export const board = both(
     row: (number: number) => `Fila ${number}`,
     kind: (number: number) => `Tipo ${number}`,
     kindHours: (number: number) => `Horas habituales del tipo ${number}`,
-    addRow: 'Añadir una fila',
-    addKind: 'Añadir un tipo',
+    addRow: 'Agregar una fila',
+    addKind: 'Agregar un tipo',
     takeAway: (name: string) => `Quitar: ${name}`,
     earlier: (name: string) => `Antes: ${name}`,
     takeAwayShort: 'Quitar',

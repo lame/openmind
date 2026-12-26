@@ -79,7 +79,7 @@ export function NewTask({
 
 export function ChangeTask({
   board,
-  task: { task_id, version, plan },
+  task: { task_id, version, plan, person },
   mayApprove,
   onDone,
   cancel,
@@ -97,6 +97,7 @@ export function ChangeTask({
       <PlanFields
         board={board}
         plan={plan}
+        person={person}
         mayLeaveOutLook={mayApprove || plan.review === 'not_needed'}
       />
     </ActForm>
@@ -111,8 +112,11 @@ interface Fields {
 function PlanFields({
   board,
   plan,
+  person = null,
   mayLeaveOutLook,
 }: Fields & {
+  /** The name of who does it now. */
+  person?: string | null | undefined;
   /** Only who may look over the work of others can say that nobody has to. */
   mayLeaveOutLook: boolean;
 }) {
@@ -123,7 +127,14 @@ function PlanFields({
     <>
       <TextField name="title" label={parts.title} value={plan.title} />
       <LongTextField name="notes" label={texts.notes} value={plan.notes} />
-      <Pick name="person_id" part="person" none={texts.nobody} plan={plan} all={peopleOf(board)} />
+      <Pick
+        name="person_id"
+        part="person"
+        none={texts.nobody}
+        plan={plan}
+        all={peopleOf(board)}
+        gone={person}
+      />
       <TextField name="due_on" type="date" label={parts.due_on} value={plan.due_on ?? ''} />
       <TextField
         name="starts_on"
@@ -164,6 +175,7 @@ function Pick({
   none,
   plan,
   all,
+  gone,
   onPick,
 }: {
   name: 'person_id' | 'task_lane_id' | 'task_kind_id' | 'project_id';
@@ -172,6 +184,8 @@ function Pick({
   none: string;
   plan: TaskPlan;
   all: readonly Choice[];
+  /** The name of one that is no longer in the list, where it is known. */
+  gone?: string | null | undefined;
   onPick?: (id: string) => void;
 }) {
   const texts = useMessages().boardPage;
@@ -181,7 +195,7 @@ function Pick({
       name={name}
       label={texts.parts[part]}
       value={chosen ?? ''}
-      choices={choicesOf(all, chosen, { none, gone: texts.gone })}
+      choices={choicesOf(all, chosen, { none, gone: gone ?? texts.gone })}
       {...(onPick !== undefined && { onPick })}
     />
   );

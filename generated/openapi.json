@@ -12711,6 +12711,13 @@
       },
       "ProjectInfo": {
         "properties": {
+          "leader": {
+            "description": "The name of who leads it, also of someone who has left.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "plan": {
             "$ref": "#/components/schemas/ProjectPlan"
           },
@@ -16409,6 +16416,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "person": {
+            "description": "The name of who does it, also of someone who has left.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "plan": {
             "$ref": "#/components/schemas/TaskPlan"
           },
@@ -16477,6 +16491,10 @@
           "at": {
             "type": "string"
           },
+          "by_program": {
+            "description": "A program did it for them.",
+            "type": "boolean"
+          },
           "is_now": {
             "description": "What it became, or the words of a comment.",
             "type": [
@@ -16502,6 +16520,7 @@
         "required": [
           "at",
           "person",
+          "by_program",
           "what"
         ],
         "type": "object"

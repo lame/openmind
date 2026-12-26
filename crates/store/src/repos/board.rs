@@ -3,11 +3,13 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::board::{KindInfo, LaneInfo, ProjectInfo, ProjectPlan, TaskInfo, TaskPlan};
-use openmind_core::board::{TaskState, planned_minutes};
+use openmind_core::board::planned_minutes;
 use openmind_core::id::{Id, Kind, Project, Studio, Task};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
-use openmind_ports::repos::board::{BoardLists, BoardRepo, LogRow, ProjectRow, TaskMove, TaskRow};
+use openmind_ports::repos::board::{
+    BoardLists, BoardRepo, Changer, LogRow, ProjectRow, TaskMove, TaskRow,
+};
 
 use super::SqlRepos;
 use crate::columns::{
@@ -18,9 +20,11 @@ macro_rules! tasks {
     ($rest:literal) => {
         concat!(
             "SELECT t.*, k.minutes AS usual,
+               trim(who.given_name || ' ' || who.family_name) AS person,
                (SELECT count(*) FROM task_log AS l
                 WHERE l.task_id = t.task_id AND l.what = 'comment') AS comments
-             FROM tasks AS t LEFT JOIN task_kinds AS k USING (task_kind_id) ",
+             FROM tasks AS t LEFT JOIN task_kinds AS k USING (task_kind_id)
+               LEFT JOIN people AS who ON who.person_id = t.assigned_to ",
             $rest
         )
     };
@@ -29,12 +33,12 @@ macro_rules! tasks {
 macro_rules! projects {
     ($rest:literal) => {
         concat!(
-            "SELECT p.*,
+            "SELECT p.*, trim(who.given_name || ' ' || who.family_name) AS leader,
                (SELECT count(*) FROM tasks AS t
                 WHERE t.project_id = p.project_id AND t.state <> 'cancelled') AS tasks,
                (SELECT count(*) FROM tasks AS t
                 WHERE t.project_id = p.project_id AND t.state = 'done') AS tasks_done
-             FROM projects AS p ",
+             FROM projects AS p LEFT JOIN people AS who ON who.person_id = p.led_by ",
             $rest
         )
     };
@@ -64,6 +68,7 @@ fn task(row: &dyn Row) -> Result<TaskInfo, DbFault> {
             due_on: maybe_parsed(row, "due_on")?,
             minutes: own,
         },
+        person: row.maybe_text("person")?,
         state: chosen(row, "state")?,
         planned_minutes: planned_minutes(own, minutes(row, "usual")?),
         comments: number(row, "comments")?,
@@ -82,6 +87,7 @@ fn project(row: &dyn Row) -> Result<ProjectRow, DbFault> {
             due_on: maybe_parsed(row, "due_on")?,
             state: chosen(row, "state")?,
         },
+        leader: row.maybe_text("leader")?,
         tasks: number(row, "tasks")?,
         tasks_done: number(row, "tasks_done")?,
         version: number(row, "version")?,
@@ -122,11 +128,32 @@ fn planned(plan: &TaskPlan) -> Result<[SqlValue; 11], DbFault> {
 }
 
 impl<S: Sql> SqlRepos<'_, S> {
-    fn put_unlisted_away(&self, now: Timestamp) -> Result<(), DbFault> {
+    fn put_unlisted_away(&self, by: &Changer, now: Timestamp) -> Result<(), DbFault> {
+        let who = [
+            by.person.as_str().into(),
+            i64::from(by.by_program).into(),
+            at(now),
+        ];
         for sql in [
-            "UPDATE tasks SET task_lane_id = NULL WHERE state NOT IN ('done','cancelled')
+            "INSERT INTO task_log (person_id, by_program, at, task_id, what, was)
+             SELECT ?1, ?2, ?3, task_id, 'lane', task_lane_id FROM tasks
+             WHERE state NOT IN ('done','cancelled')
                AND task_lane_id IN (SELECT task_lane_id FROM task_lanes WHERE position < 0)",
-            "UPDATE tasks SET task_kind_id = NULL, minutes = coalesce(minutes,
+            "INSERT INTO task_log (person_id, by_program, at, task_id, what, was)
+             SELECT ?1, ?2, ?3, task_id, 'kind', task_kind_id FROM tasks
+             WHERE state NOT IN ('done','cancelled')
+               AND task_kind_id IN (SELECT task_kind_id FROM task_kinds WHERE position < 0)",
+            "INSERT INTO task_log (person_id, by_program, at, task_id, what, is_now)
+             SELECT ?1, ?2, ?3, t.task_id, 'minutes', CAST(k.minutes AS TEXT)
+             FROM tasks AS t JOIN task_kinds AS k USING (task_kind_id)
+             WHERE t.state NOT IN ('done','cancelled') AND t.minutes IS NULL AND k.position < 0",
+        ] {
+            self.0.run(sql, &who)?;
+        }
+        for sql in [
+            "UPDATE tasks SET task_lane_id = NULL, version = version + 1 WHERE state NOT IN ('done','cancelled')
+               AND task_lane_id IN (SELECT task_lane_id FROM task_lanes WHERE position < 0)",
+            "UPDATE tasks SET task_kind_id = NULL, version = version + 1, minutes = coalesce(minutes,
                  (SELECT k.minutes FROM task_kinds AS k WHERE k.task_kind_id = tasks.task_kind_id))
              WHERE state NOT IN ('done','cancelled')
                AND task_kind_id IN (SELECT task_kind_id FROM task_kinds WHERE position < 0)",
@@ -191,7 +218,12 @@ impl<S: Sql> BoardRepo for SqlRepos<'_, S> {
         })
     }
 
-    fn set_lists(&self, lists: &BoardLists, now: Timestamp) -> Result<Saved, DbFault> {
+    fn set_lists(
+        &self,
+        lists: &BoardLists,
+        by: &Changer,
+        now: Timestamp,
+    ) -> Result<Saved, DbFault> {
         if self.count_board_change(lists.version)? == Saved::SomeoneElseChangedIt {
             return Ok(Saved::SomeoneElseChangedIt);
         }
@@ -226,16 +258,21 @@ impl<S: Sql> BoardRepo for SqlRepos<'_, S> {
                 ],
             )?;
         }
-        self.put_unlisted_away(now)?;
+        self.put_unlisted_away(by, now)?;
         Ok(Saved::Yes)
     }
 
     fn tasks(&self, studio: &Id<Studio>, since: Timestamp) -> Result<Vec<TaskInfo>, DbFault> {
-        let sql = tasks!(
-            "WHERE t.studio_id = ? AND (t.closed_at IS NULL OR t.closed_at >= ?)
-             ORDER BY t.closed_at DESC, t.place, t.task_id"
+        // Two questions, because one with OR would walk through everything that was ever finished.
+        let open =
+            tasks!("WHERE t.studio_id = ? AND t.closed_at IS NULL ORDER BY t.place, t.task_id");
+        let closed = tasks!(
+            "WHERE t.studio_id = ? AND t.closed_at >= ? ORDER BY t.closed_at DESC, t.task_id DESC"
         );
-        self.0.rows(sql, &[studio.as_str().into(), at(since)], task)
+        let mut found = self.0.rows(open, &[studio.as_str().into()], task)?;
+        let given = [studio.as_str().into(), at(since)];
+        found.extend(self.0.rows(closed, &given, task)?);
+        Ok(found)
     }
 
     fn closed_tasks(
@@ -314,34 +351,45 @@ impl<S: Sql> BoardRepo for SqlRepos<'_, S> {
         Ok(saved(changed))
     }
 
-    fn column(&self, studio: &Id<Studio>, state: TaskState) -> Result<Vec<Id<Task>>, DbFault> {
-        self.0.rows(
-            "SELECT task_id FROM tasks WHERE studio_id = ? AND state = ? ORDER BY place, task_id",
-            &[studio.as_str().into(), word(&state)?],
-            |row| parsed(row, "task_id"),
-        )
-    }
-
-    fn set_order(&self, tasks: &[Id<Task>]) -> Result<(), DbFault> {
-        for (number, task) in tasks.iter().enumerate() {
-            let number = place(number);
+    fn put(&self, task: &Id<Task>, before: Option<&Id<Task>>) -> Result<bool, DbFault> {
+        let Some(before) = before else {
             self.0.run(
-                "UPDATE tasks SET place = ?1 WHERE task_id = ?2 AND place <> ?1",
-                &[number, task.as_str().into()],
+                "UPDATE tasks SET place = (SELECT max(o.place) + 1 FROM tasks AS o
+                   WHERE o.studio_id = tasks.studio_id AND o.state = tasks.state)
+                 WHERE task_id = ?",
+                &[task.as_str().into()],
             )?;
+            return Ok(true);
+        };
+        let both = [task.as_str().into(), before.as_str().into()];
+        let put = self.0.run(
+            "UPDATE tasks SET place = o.place FROM tasks AS o
+             WHERE tasks.task_id = ?1 AND o.task_id = ?2 AND ?1 <> ?2
+               AND o.studio_id = tasks.studio_id AND o.state = tasks.state",
+            &both,
+        )?;
+        if put == 0 {
+            return Ok(false);
         }
-        Ok(())
+        self.0.run(
+            "UPDATE tasks SET place = tasks.place + 1 FROM tasks AS o
+             WHERE o.task_id = ?1 AND tasks.task_id <> ?1 AND tasks.studio_id = o.studio_id
+               AND tasks.state = o.state AND tasks.place >= o.place",
+            &[task.as_str().into()],
+        )?;
+        Ok(true)
     }
 
     fn log(&self, task: &Id<Task>) -> Result<Vec<LogRow>, DbFault> {
         self.0.rows(
-            "SELECT person_id, at, what, was, is_now FROM task_log WHERE task_id = ?
+            "SELECT person_id, by_program, at, what, was, is_now FROM task_log WHERE task_id = ?
              ORDER BY task_log_id",
             &[task.as_str().into()],
             |row| {
                 Ok(LogRow {
                     at: time(row, "at")?,
                     by: parsed(row, "person_id")?,
+                    by_program: row.int("by_program")? != 0,
                     what: chosen(row, "what")?,
                     was: row.maybe_text("was")?,
                     is_now: row.maybe_text("is_now")?,
@@ -352,11 +400,12 @@ impl<S: Sql> BoardRepo for SqlRepos<'_, S> {
 
     fn add_log(&self, task: &Id<Task>, line: &LogRow) -> Result<(), DbFault> {
         self.0.run(
-            "INSERT INTO task_log (task_id, person_id, at, what, was, is_now)
-             VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO task_log (task_id, person_id, by_program, at, what, was, is_now)
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
             &[
                 task.as_str().into(),
                 line.by.as_str().into(),
+                i64::from(line.by_program).into(),
                 at(line.at),
                 word(&line.what)?,
                 line.was.as_deref().into(),

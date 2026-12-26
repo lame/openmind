@@ -59,34 +59,33 @@ function Inside({
     </Button>
   );
   const forms = { ...around, task, onDone: back, cancel };
-  if (doing === 'change') {
-    return <ChangeTask {...forms} />;
-  }
-  if (doing === 'move') {
-    return <MoveTask {...forms} />;
-  }
   return (
     <>
-      <Facts board={around.board} task={task} />
-      <Row>
-        <Next task={task} mayApprove={around.mayApprove} />
-        {(['move', 'change'] as const).map((one) => (
-          <Button
-            key={one}
-            quiet
-            onPress={() => {
-              setDoing(one);
-            }}
-          >
-            {messages.boardPage[one]}
+      {doing === 'change' && <ChangeTask {...forms} />}
+      {doing === 'move' && <MoveTask {...forms} />}
+      {/* Only hidden, so that a comment that someone began to write is still there after it. */}
+      <div hidden={doing !== 'look'}>
+        <Facts board={around.board} task={task} />
+        <Row>
+          <Next task={task} mayApprove={around.mayApprove} />
+          {(['move', 'change'] as const).map((one) => (
+            <Button
+              key={one}
+              quiet
+              onPress={() => {
+                setDoing(one);
+              }}
+            >
+              {messages.boardPage[one]}
+            </Button>
+          ))}
+          <Button quiet onPress={onClose}>
+            {messages.close}
           </Button>
-        ))}
-        <Button quiet onPress={onClose}>
-          {messages.close}
-        </Button>
-      </Row>
-      <Log lines={log} zone={around.zone} />
-      <Comment key={log.length} taskId={task.task_id} />
+        </Row>
+        <Log lines={log} zone={around.zone} />
+        <Comment taskId={task.task_id} />
+      </div>
     </>
   );
 }
@@ -132,6 +131,17 @@ const STATES = [
   'cancelled',
 ] as const satisfies readonly Schemas['TaskState'][];
 
+/** What else is in a column, and what the task comes before there now. Whoever changes only the row
+ * leaves the card where it stands. */
+function columnOf({ tasks }: BoardInfo, { task_id, state }: Task, to: Schemas['TaskState']) {
+  const column = tasks.filter((one) => one.state === to);
+  const at = column.findIndex((one) => one.task_id === task_id);
+  return {
+    others: column.filter((one) => one.task_id !== task_id),
+    after: to === state ? (column[at + 1]?.task_id ?? '') : '',
+  };
+}
+
 /** The same as dragging it, for a keyboard and a phone. */
 function MoveTask({
   board,
@@ -144,7 +154,7 @@ function MoveTask({
   const { task_id, version, plan } = task;
   const [to, setTo] = useState<Schemas['TaskState']>(task.state);
   const isKept = plan.review === 'needed' && !mayApprove && task.state !== 'done';
-  const others = board.tasks.filter((one) => one.state === to && one.task_id !== task_id);
+  const { others, after } = columnOf(board, task, to);
   return (
     <ActForm
       path="/api/v1/tasks/move"
@@ -188,6 +198,7 @@ function MoveTask({
           key={to}
           name="before"
           label={texts.place}
+          value={after}
           choices={[
             ['', texts.last],
             ...others.map((one) => [one.task_id, one.plan.title] as const),
@@ -238,7 +249,8 @@ function Log({ lines, zone }: { lines: readonly Schemas['TaskLogLine'][]; zone: 
           // Lines are only ever added after the others.
           <Item key={`${line.at} ${String(at)}`}>
             <Note>
-              {line.person} · {momentText(line.at, language, zone)}
+              {line.by_program ? texts.withProgram(line.person) : line.person} ·{' '}
+              {momentText(line.at, language, zone)}
             </Note>
             {line.what === 'comment' ? <Prose>{line.is_now ?? ''}</Prose> : <p>{say(line)}</p>}
           </Item>
@@ -250,8 +262,14 @@ function Log({ lines, zone }: { lines: readonly Schemas['TaskLogLine'][]; zone: 
 
 function Comment({ taskId }: { taskId: string }) {
   const texts = useMessages().boardPage;
+  const [sent, setSent] = useState(0);
   return (
     <ActForm
+      // Empty again once it was sent, and not before.
+      key={sent}
+      onDone={() => {
+        setSent(sent + 1);
+      }}
       path="/api/v1/tasks/comment"
       submit={texts.send}
       needs={() => ['text']}

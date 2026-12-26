@@ -57,13 +57,14 @@ CREATE TABLE tasks (
 ) STRICT;
 CREATE INDEX tasks_column ON tasks (studio_id, state, place);
 CREATE INDEX tasks_closed ON tasks (studio_id, closed_at);
-CREATE INDEX tasks_project ON tasks (project_id);
+CREATE INDEX tasks_project ON tasks (project_id, state);
 
 -- What was said about a task, and what was changed: from what, to what. Never changed itself.
 CREATE TABLE task_log (
   task_log_id INTEGER PRIMARY KEY,
   task_id TEXT NOT NULL REFERENCES tasks,
   person_id TEXT NOT NULL REFERENCES people,
+  by_program INTEGER NOT NULL CHECK (by_program IN (0,1)), -- an agent did it for the person
   at INTEGER NOT NULL,
   what TEXT NOT NULL CHECK (what IN ('comment','made','state','title','notes','lane','kind','project','person','priority','review','starts_on','due_on','minutes')),
   was TEXT,

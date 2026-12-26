@@ -65,14 +65,13 @@ export function Projects({ studioId, board, go }: InStudio) {
 function useProjectFacts(board: BoardInfo): (project: Project) => string {
   const texts = useMessages().boardPage;
   const language = useLanguage();
-  return ({ plan, tasks, tasks_done }) => {
-    const leader = board.people.find(({ person_id }) => person_id === plan.led_by);
+  return ({ plan, leader, tasks, tasks_done }) => {
     const isLate = plan.state === 'open' && plan.due_on !== null && plan.due_on < board.today;
     const due = plan.due_on === null ? '' : dateText(plan.due_on, language);
     return [
       texts.projectStates[plan.state],
       texts.progress(tasks_done, tasks),
-      leader?.name ?? '',
+      leader ?? '',
       plan.starts_on === null ? '' : texts.from(dateText(plan.starts_on, language)),
       due === '' ? '' : isLate ? texts.late(due) : texts.due(due),
     ]
@@ -102,7 +101,7 @@ function OneProject({
       onDone={close}
       more={cancel}
     >
-      <Fields board={board} plan={plan} />
+      <Fields board={board} plan={plan} leader={project.leader} />
     </ActForm>
   );
   return (
@@ -129,7 +128,15 @@ function OneProject({
   );
 }
 
-function Fields({ board, plan }: { board: BoardInfo; plan: Plan }) {
+function Fields({
+  board,
+  plan,
+  leader,
+}: {
+  board: BoardInfo;
+  plan: Plan;
+  leader?: string | null | undefined;
+}) {
   const texts = useMessages().boardPage;
   return (
     <>
@@ -138,7 +145,10 @@ function Fields({ board, plan }: { board: BoardInfo; plan: Plan }) {
         name="led_by"
         label={texts.ledBy}
         value={plan.led_by ?? ''}
-        choices={choicesOf(peopleOf(board), plan.led_by, { none: texts.nobody, gone: texts.gone })}
+        choices={choicesOf(peopleOf(board), plan.led_by, {
+          none: texts.nobody,
+          gone: leader ?? texts.gone,
+        })}
       />
       <TextField
         name="starts_on"

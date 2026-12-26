@@ -8,9 +8,9 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::board::{
-    Priority, Review, TaskState, check_move, check_review, placed, planned_minutes,
+    Priority, Review, TaskState, check_move, check_review, planned_minutes,
 };
-use openmind_core::id::{Id, Studio, Task};
+use openmind_core::id::{Id, Studio, Task, TaskLane};
 use openmind_ports::repos::board::{BoardLists, TaskMove, TaskRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
@@ -134,6 +134,8 @@ impl Command for CreateTask {
                 task_id: ask.new_id()?,
                 planned_minutes: planned_minutes(plan.minutes, None),
                 plan,
+                // Read from the person when it is shown.
+                person: None,
                 state: self.state,
                 comments: 0,
                 closed_at: closed_at(self.state, ask),
@@ -188,17 +190,13 @@ impl Command for ChangeTask {
     }
 }
 
-/// Puts a task right before another one of the column it is in now, or at its end.
-fn put(
-    row: &TaskRow,
-    state: TaskState,
-    before: Option<&Id<Task>>,
-    repos: &dyn Repos,
-) -> Result<(), Stop> {
-    let column = repos.board().column(&row.studio, state)?;
-    // The other one was moved away meanwhile.
-    let column = placed(&column, &row.info.task_id, before).ok_or(ProblemCode::ChangedMeanwhile)?;
-    Ok(repos.board().set_order(&column)?)
+/// The lane a task has after a move. One that was put away while the task was closed is not taken along
+/// when it is opened again.
+fn lane_after(asked: &MoveTask, lists: &BoardLists) -> Option<Id<TaskLane>> {
+    let is_in_use = |lane: &Id<TaskLane>| lists.lanes.iter().any(|one| one.task_lane_id == *lane);
+    let lane = asked.task_lane_id.as_ref();
+    lane.filter(|lane| !asked.state.is_open() || is_in_use(lane))
+        .cloned()
 }
 
 impl Command for MoveTask {
@@ -230,14 +228,18 @@ impl Command for MoveTask {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = task(&self.task_id, repos, ask)?;
         let (before, was) = (&row.info.plan, row.info.state);
-        let plan = TaskPlan {
+        let lists = repos.board().lists()?;
+        let asked = TaskPlan {
             task_lane_id: self.task_lane_id.clone(),
             ..before.clone()
         };
         let mut form = Form::default();
-        let fits = fits_lane(&plan, Some(before), &repos.board().lists()?);
-        form.check("task_lane_id", fits);
+        form.check("task_lane_id", fits_lane(&asked, Some(before), &lists));
         form.finish()?;
+        let plan = TaskPlan {
+            task_lane_id: lane_after(self, &lists),
+            ..asked
+        };
         if was != self.state {
             check_move(self.state, before.review, reviewer(&row.studio, ask))
                 .map_err(|_| ProblemCode::NeedsReview)?;
@@ -251,13 +253,17 @@ impl Command for MoveTask {
         let to = TaskMove {
             task: &self.task_id,
             state: self.state,
-            lane: self.task_lane_id.as_ref(),
+            lane: plan.task_lane_id.as_ref(),
             closed_at: closed,
             version: self.version,
         };
         kept(repos.board().move_task(&to)?)?;
         if self.state.is_open() {
-            put(&row, self.state, self.before.as_ref(), repos)?;
+            let is_there = repos.board().put(&self.task_id, self.before.as_ref())?;
+            // The other one was moved away meanwhile.
+            is_there
+                .then_some(())
+                .ok_or(ProblemCode::ChangedMeanwhile)?;
         }
         let mut changed = changes::between(before, &plan)?;
         if was != self.state {

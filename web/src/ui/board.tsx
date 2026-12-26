@@ -30,6 +30,8 @@ interface Facts {
   readonly onOpen: (id: string) => void;
   /** Someone dragged a card there. The page needs another way too, for who cannot drag. */
   readonly onDrop: (id: string, place: Place) => void;
+  /** A card is on its way, and no other can be dragged until it is there. */
+  readonly isBusy: boolean;
 }
 
 /** Columns with cards. With more than one row, each row has its name above it. */
@@ -59,6 +61,7 @@ function Column({
   cards,
   onOpen,
   onDrop,
+  isBusy,
 }: Facts & { row: string; column: string; head: string }) {
   const [isOver, setIsOver] = useState(false);
   const own = cards.filter((card) => card.column === column && card.row === row);
@@ -97,7 +100,7 @@ function Column({
             <li key={card.id}>
               <button
                 type="button"
-                draggable
+                draggable={!isBusy}
                 className={style[card.isClosed ? 'closed' : 'card']}
                 onClick={() => {
                   onOpen(card.id);

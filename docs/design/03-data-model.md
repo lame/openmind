@@ -86,7 +86,7 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 `EraseSubject` runs as a job with steps, each safe to repeat:
 
 1. Refuse if there is an open membership, unpaid order or future booking. The screen shows what to settle.
-2. Remove contact points, search words, notes, forms, answers, messages, threads, devices, passwords, passkeys, authenticators, recovery codes, outside identities, levels, sessions, grants, video progress, arrivals from plans, files about them, consents, places, appointment requests, inquiries, and import rows with the raw import files. Clear their name from gift card recipients, and cut the link to them in web visits and referrals.
+2. Remove contact points, search words, notes, forms, answers, messages, threads, devices, passwords, passkeys, authenticators, recovery codes, outside identities, levels, sessions, grants, video progress, arrivals from plans, files about them, consents, places, appointment requests, inquiries, and import rows with the raw import files. Titles, notes and comments of tasks can name anyone: the screen lists those with the person's name in them, also old titles in the log, and staff clear them by hand. Clear their name from gift card recipients, and cut the link to them in web visits and referrals.
 3. Overwrite the name with "Erased client", clear birth date and pronouns, and set the state to `erased`. Orders and journal entries stay, pointing to a person with no details, because the law asks a business to keep its books.
 4. Queue effects to remove them at each connected service that holds a copy.
 5. Store a keyed hash in `erasures` and `suppressions`. After any restore, the job runs again for every hash, so an old backup cannot bring the person back.

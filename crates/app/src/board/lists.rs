@@ -8,6 +8,7 @@ use openmind_core::id::{Id, Kind};
 use openmind_ports::repos::board::BoardLists;
 use openmind_ports::repos::{DomainEvent, Repos};
 
+use super::changes::changer;
 use super::tasks::MOST_MINUTES;
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::form::Form;
@@ -117,7 +118,7 @@ impl Command for SetUpBoard {
             version: self.version,
         };
         form.finish()?;
-        kept(repos.board().set_lists(&lists, ask.now)?)?;
+        kept(repos.board().set_lists(&lists, &changer(ask)?, ask.now)?)?;
         let event = DomainEvent::BoardChanged;
         repos.events().add(&event, ask.actor, ask.now)?;
         Ok(Done {})

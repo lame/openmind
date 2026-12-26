@@ -97,6 +97,8 @@ impl Command for CreateProject {
         let project = ProjectInfo {
             project_id: ask.new_id()?,
             plan: read_plan(&self.plan, None, &self.studio_id, repos)?,
+            // Read from the person when it is shown.
+            leader: None,
             tasks: 0,
             tasks_done: 0,
             version: 1,

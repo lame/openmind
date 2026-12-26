@@ -77,7 +77,7 @@ export function useTaskFacts(
     const urgent = said([late, isStill && priority === 'high' && texts.highNow]);
     return {
       lines: said([
-        person_id === null ? texts.nobody : (nameOf(peopleOf(board), person_id) ?? texts.gone),
+        person_id === null ? texts.nobody : (task.person ?? texts.gone),
         nameOf(projectsOf(board, project_id), project_id),
         due,
         small(task, isStill),

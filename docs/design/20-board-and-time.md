@@ -18,9 +18,9 @@ There is one board for each studio, with four columns and a backlog.
 - **Rows** split the board by area of work, and **kinds** say what a task of that sort usually takes. Both are data, the same in all studios, and may be empty. One that is put away leaves nothing broken: open tasks lose the row, and keep the minutes the kind gave them.
 - **Planned hours** are the task's own, or else those of its kind.
 - **A project** holds several tasks, has a leader, a first and a last day, and shows how many of its tasks are done.
-- **The log** of a task keeps each change with who made it, and the comments. It is one table. It stores ids, and names are read when it is shown.
+- **The log** of a task keeps each change with who made it, and the comments. It is one table. It stores ids, and names are read when it is shown. It says when a program did it for the person. Putting a row or a kind away is in the log of each open task it changes.
 - Finished tasks stay on the board for 14 days. All of them are in a list, 50 at a time.
-- **Only people who work in the studio** can get a task there. Who leaves keeps the finished ones, by name.
+- **Only people who work in the studio** can get a task there. Someone who leaves keeps theirs, by name, until a person gives the open ones to someone else.
 
 Everyone on the team may work with tasks (`tasks.edit`). Owner, admin and manager may approve them and set up the board (`tasks.approve`), the last one only for the whole company. Clients see nothing of it. An agent with the scope to draft can do the same as the person it works for, and each of its changes is in the log.
 

@@ -98,17 +98,6 @@ pub fn shown_since(today: Date) -> Date {
 
 const FINISHED_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(14 * 24);
 
-/// `items` with `moved` right before `before`, or at the end. `None` when `before` is not there.
-pub fn placed<T: PartialEq + Clone>(items: &[T], moved: &T, before: Option<&T>) -> Option<Vec<T>> {
-    let mut items: Vec<T> = items.iter().filter(|one| *one != moved).cloned().collect();
-    let at = match before {
-        None => items.len(),
-        Some(before) => items.iter().position(|one| one == before)?,
-    };
-    items.insert(at, moved.clone());
-    Some(items)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,20 +138,6 @@ mod tests {
         assert_eq!(planned_minutes(Some(30), Some(45)), Some(30));
         assert_eq!(planned_minutes(None, Some(45)), Some(45));
         assert_eq!(planned_minutes(None, None), None);
-    }
-
-    #[test]
-    fn a_task_goes_before_another_or_to_the_end() {
-        let row = ["a", "b", "c"];
-        assert_eq!(placed(&row, &"c", Some(&"a")), Some(vec!["c", "a", "b"]));
-        assert_eq!(placed(&row, &"a", Some(&"c")), Some(vec!["b", "a", "c"]));
-        assert_eq!(placed(&row, &"a", None), Some(vec!["b", "c", "a"]));
-        assert_eq!(
-            placed(&row, &"new", Some(&"b")),
-            Some(vec!["a", "new", "b", "c"])
-        );
-        assert_eq!(placed(&row, &"a", Some(&"gone")), None);
-        assert_eq!(placed(&row, &"a", Some(&"a")), None);
     }
 
     #[test]

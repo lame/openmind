@@ -23,6 +23,7 @@ export const plan: Task['plan'] = {
 export const photos: Task = {
   task_id: 'tsk_1',
   plan,
+  person: 'Ana Diaz',
   state: 'todo',
   planned_minutes: null,
   comments: 0,
@@ -34,6 +35,7 @@ export const mats: Task = {
   ...photos,
   task_id: 'tsk_2',
   plan: { ...plan, title: 'Clean the mats', person_id: null },
+  person: null,
   version: 7,
 };
 
@@ -46,6 +48,7 @@ export const spring: Schemas['ProjectInfo'] = {
     due_on: '2027-03-01',
     state: 'open',
   },
+  leader: 'Ana Diaz',
   tasks: 4,
   tasks_done: 1,
   version: 2,

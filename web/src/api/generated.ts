@@ -9972,6 +9972,8 @@ export interface components {
             readonly project_id: string;
         };
         readonly ProjectInfo: {
+            /** @description The name of who leads it, also of someone who has left. */
+            readonly leader?: string | null;
             readonly plan: components["schemas"]["ProjectPlan"];
             readonly project_id: string;
             /**
@@ -11122,6 +11124,8 @@ export interface components {
             readonly closed_at?: string | null;
             /** Format: uint32 */
             readonly comments: number;
+            /** @description The name of who does it, also of someone who has left. */
+            readonly person?: string | null;
             readonly plan: components["schemas"]["TaskPlan"];
             /**
              * Format: uint16
@@ -11139,6 +11143,8 @@ export interface components {
         readonly TaskLogKind: ("comment" | "made" | "state" | "title" | "lane" | "kind" | "project" | "person" | "priority" | "review" | "starts_on" | "due_on" | "minutes") | "notes";
         readonly TaskLogLine: {
             readonly at: string;
+            /** @description A program did it for them. */
+            readonly by_program: boolean;
             /** @description What it became, or the words of a comment. */
             readonly is_now?: string | null;
             /** @description Who did it. */

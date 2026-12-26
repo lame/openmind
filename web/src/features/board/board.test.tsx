@@ -102,6 +102,7 @@ it('moves a card by dragging it, and shows it there at once', async () => {
   ]);
   expect(await cardsIn('In progress')).toHaveLength(1);
   // One move waits for the other, because the second needs the version that the first makes.
+  expect((await card(/Photos/)).getAttribute('draggable')).toBe('false');
   drag(await card(/Photos/), column ?? document.body);
   expect(sent).toHaveLength(1);
 });
@@ -172,6 +173,7 @@ it('tells what happened to a task, and takes a comment', async () => {
   const line = (what: string, was: string | null, is_now: string | null) => ({
     at,
     person: 'Bo Lin',
+    by_program: what === 'comment',
     what,
     was,
     is_now,
@@ -201,6 +203,7 @@ it('tells what happened to a task, and takes a comment', async () => {
     'Who does it: Ana Diaz → Bo Lin',
     'Half of it is ready.',
   ]);
+  expect(dialog.getByText(/^Bo Lin, through a program/)).toBeTruthy();
   await type('Say something about it', 'Thank you!');
   await press('Send');
   await waitFor(() => {
@@ -230,7 +233,8 @@ it('changes and moves a task without a mouse', async () => {
   });
   await press('Move');
   await type('Row', 'tln_2');
-  await type('Before', 'tsk_2');
+  // It stays where it was in its column unless someone says so.
+  expect(screen.getByLabelText('Before')).toHaveProperty('value', 'tsk_2');
   fireEvent.click(screen.getAllByRole('button', { name: 'Move' }).at(-1) ?? document.body);
   await waitFor(() => {
     expect(sent[1]?.input).toEqual({
@@ -377,4 +381,47 @@ it('hides the rows and kinds from who may not change them', async () => {
   expect(await screen.findByRole('link', { name: 'Board' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Rows and kinds' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Add a row' })).toBeNull();
+});
+
+it('keeps a comment that is not sent yet, whatever else happens to the task', async () => {
+  const line = {
+    at: '2027-01-05T14:00:00Z',
+    person: 'Ana Diaz',
+    by_program: false,
+    what: 'made',
+    was: null,
+    is_now: 'todo',
+  };
+  open('/board?task=tsk_1', {
+    ...working(),
+    '/api/v1/tasks/one': [
+      { studio_id: 'stu_1', task: photos, log: [line] },
+      {
+        studio_id: 'stu_1',
+        task: { ...photos, state: 'in_progress' },
+        log: [line, { ...line, what: 'state' }],
+      },
+    ],
+    '/api/v1/tasks/move': {},
+    '/api/v1/tasks/comment': {},
+  });
+  await type('Say something about it', 'I will need');
+  await press('Start it');
+  await screen.findByRole('button', { name: 'Done' });
+  await press('Change');
+  await press('Cancel');
+  const field = screen.getByLabelText('Say something about it');
+  expect(field).toHaveProperty('value', 'I will need');
+  await press('Send');
+  await waitFor(() => {
+    expect(screen.getByLabelText('Say something about it')).toHaveProperty('value', '');
+  });
+});
+
+it('names someone who has left', async () => {
+  const given = { ...photos, plan: { ...plan, person_id: 'per_9' }, person: 'Di Gil' };
+  open('/board?task=tsk_1', { ...working({ tasks: [given] }), ...one(given) });
+  expect((await cardsIn('To do'))[0]).toContain('Di Gil');
+  await press('Change');
+  expect(screen.getByRole('option', { name: 'Di Gil' })).toHaveProperty('selected', true);
 });

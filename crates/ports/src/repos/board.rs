@@ -40,11 +40,20 @@ pub struct TaskMove<'a> {
     pub version: u32,
 }
 
+/// Who changes something, by themselves or through a program.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Changer {
+    pub person: Id<Person>,
+    pub by_program: bool,
+}
+
 /// One line of what happened to a task. `was` and `is_now` hold ids, never names.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LogRow {
     pub at: Timestamp,
     pub by: Id<Person>,
+    /// A program did it for them.
+    pub by_program: bool,
     pub what: TaskLogKind,
     pub was: Option<String>,
     pub is_now: Option<String>,
@@ -54,8 +63,9 @@ pub struct LogRow {
 /// it.
 pub trait BoardRepo {
     fn lists(&self) -> Result<BoardLists, DbFault>;
-    /// Writes them as they are given. What is no longer among them is put away.
-    fn set_lists(&self, lists: &BoardLists, at: Timestamp) -> Result<Saved, DbFault>;
+    /// Writes them as they are given. What is no longer among them is put away, and `by` is in the log
+    /// of each open task that this changes.
+    fn set_lists(&self, lists: &BoardLists, by: &Changer, at: Timestamp) -> Result<Saved, DbFault>;
 
     /// Those that are open, and those that were closed since then.
     fn tasks(&self, studio: &Id<Studio>, since: Timestamp) -> Result<Vec<TaskInfo>, DbFault>;
@@ -72,10 +82,9 @@ pub trait BoardRepo {
     fn change_task(&self, task: &Id<Task>, plan: &TaskPlan, version: u32)
     -> Result<Saved, DbFault>;
     fn move_task(&self, to: &TaskMove<'_>) -> Result<Saved, DbFault>;
-    /// The tasks of a column, in their order.
-    fn column(&self, studio: &Id<Studio>, state: TaskState) -> Result<Vec<Id<Task>>, DbFault>;
-    /// Puts them in this order. It counts as no change of the tasks.
-    fn set_order(&self, tasks: &[Id<Task>]) -> Result<(), DbFault>;
+    /// Puts a task right before another one of its column, or at the end. It counts as no change of the
+    /// others. Answers whether the other one is in that column.
+    fn put(&self, task: &Id<Task>, before: Option<&Id<Task>>) -> Result<bool, DbFault>;
     fn log(&self, task: &Id<Task>) -> Result<Vec<LogRow>, DbFault>;
     fn add_log(&self, task: &Id<Task>, line: &LogRow) -> Result<(), DbFault>;
 

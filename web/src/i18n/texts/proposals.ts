@@ -527,7 +527,7 @@ export const proposals = both(
       end_price: 'Terminar un precio',
       create_discount: 'Crear un código de descuento',
       change_discount: 'Cambiar un código de descuento',
-      create_task: 'Añadir una tarea',
+      create_task: 'Agregar una tarea',
       change_task: 'Cambiar una tarea',
       move_task: 'Mover una tarea',
       comment_on_task: 'Decir algo sobre una tarea',
