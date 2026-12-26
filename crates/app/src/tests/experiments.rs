@@ -5,9 +5,13 @@ use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, ChosenVersion, CreateExperiment, DecideExperiment,
     ExperimentCreated, ExperimentGoal, ExperimentInfo, ExperimentVerdict, Experiments,
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment, VersionChoice,
+    VersionContent,
 };
 use openmind_core::experiment::ExperimentState;
-use openmind_core::id::Experiment;
+use openmind_core::id::{Experiment, ExperimentVersion};
+use openmind_core::split::Bps;
+use openmind_ports::repos::experiments::VersionRow;
+use openmind_ports::repos::{Ending, Store as _};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
@@ -250,6 +254,40 @@ fn a_test_that_was_started_keeps_its_versions() {
     assert!(site.start().is_ok());
     let late = site.office.act(BO, &change(site.info().version));
     assert_eq!(code(late), Some(ProblemCode::WrongMoment));
+}
+
+/// Ids made at one moment are in no order, so these run backwards.
+#[test]
+fn versions_stay_in_the_order_they_were_written_in() {
+    let site = Site::new();
+    let names = ["As it is", "Tea", "Sea", "Bay"];
+    let id = |number| Id::<ExperimentVersion>::example(number);
+    let ids = [id(4), id(3), id(2), id(1)];
+    let kept = site.office.studio.store.change(&mut |repos| {
+        let versions: Vec<_> = names
+            .into_iter()
+            .zip(ids.clone())
+            .map(|(name, id)| VersionRow {
+                id,
+                name: name.to_owned(),
+                is_present: name == "As it is",
+                share: Bps::new(2_500).unwrap(),
+                content: VersionContent::default(),
+                seen: 0,
+                goals: 0,
+            })
+            .collect();
+        repos.experiments().set_versions(&site.test, &versions)?;
+        Ok(Ending::Keep)
+    });
+    assert!(kept.is_ok());
+    let found: Vec<_> = site
+        .info()
+        .versions
+        .into_iter()
+        .map(|one| one.name)
+        .collect();
+    assert_eq!(found, names);
 }
 
 #[test]

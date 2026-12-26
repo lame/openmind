@@ -79,14 +79,15 @@ impl<S: Sql> SqlRepos<'_, S> {
         )
     }
 
-    /// The same test with its versions and their counts.
+    /// The same test with its versions and their counts, in the order they were written down in.
+    /// Their ids say nothing about it, as those of one moment are in no order.
     fn whole(&self, row: ExperimentRow) -> Result<ExperimentRow, DbFault> {
         let versions = self.0.rows(
             "SELECT experiment_version_id, name, is_present, content_json, share_bps,
                coalesce(sum(seen), 0) AS seen, coalesce(sum(goals), 0) AS goals
              FROM experiment_versions LEFT JOIN experiment_days USING (experiment_version_id)
              WHERE experiment_id = ? GROUP BY experiment_version_id
-             ORDER BY is_present DESC, experiment_version_id",
+             ORDER BY is_present DESC, experiment_versions.rowid",
             &[row.id.as_str().into()],
             version,
         )?;
