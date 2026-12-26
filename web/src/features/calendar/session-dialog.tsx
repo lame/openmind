@@ -6,8 +6,9 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm } from '../../parts/act.tsx';
 import { type Service, useOffer } from '../../parts/company.ts';
 import { TextField } from '../../parts/form.tsx';
+import type { Studio } from '../../parts/own-studios.tsx';
 import { Button, Dialog, Note, Row } from '../../ui/page.tsx';
-import { PlanFields, RepeatFields, readPlan, readRepeats, type Studio } from './plan-fields.tsx';
+import { PlanFields, RepeatFields, readPlan, readRepeats } from './plan-fields.tsx';
 
 type Session = Schemas['OfficeSession'];
 type Series = Schemas['SeriesInfo'];

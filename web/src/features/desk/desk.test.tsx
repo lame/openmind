@@ -1,0 +1,338 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import type { Schemas } from '../../api/client.ts';
+import { manager, office, tuesday } from '../../testing/harbour-week.ts';
+import { ana, open, press, refused, type } from '../../testing/screen.tsx';
+
+afterEach(cleanup);
+
+const ROSTER = '/api/v1/desk/roster';
+const desk: Schemas['Me'] = {
+  ...manager,
+  permissions: [
+    { permission: 'schedule.view' },
+    { permission: 'people.view' },
+    { permission: 'bookings.edit' },
+  ],
+};
+const eve: Schemas['RosterLine'] = {
+  booking_id: 'bok_1',
+  person_id: 'per_5',
+  given_name: 'Eve',
+  family_name: 'Hill',
+  attendance: 'in_person',
+  state: 'booked',
+  payment: 'open',
+  first_visit: true,
+  form_missing: true,
+};
+const line = (person: string, state: Schemas['RosterLine']['state']): Schemas['RosterLine'] => ({
+  ...eve,
+  booking_id: `bok_${person}`,
+  given_name: person,
+  state,
+  payment: 'pass',
+  first_visit: false,
+  form_missing: false,
+});
+const hour: Schemas['OfficeOption'] = {
+  appointment_option_id: 'apo_1',
+  option: {
+    service_id: 'svc_1',
+    product_id: 'prd_1',
+    copy: { en: { name: 'One hour', summary: '' } },
+    minutes: 60,
+    people_max: 1,
+    held_at: 'studio',
+    before_minutes: 0,
+    after_minutes: 0,
+    way: 'at_once',
+    paid: 'after',
+    uses: 1,
+    position: 0,
+    room_ids: [],
+    staff: [{ person_id: 'per_2', own_product_id: null }],
+  },
+};
+const answers = {
+  ...office,
+  '/api/v1/me': desk,
+  '/api/v1/schedule/office': {
+    items: [{ ...tuesday, booked: 2, waiting: 1 }],
+    time_zone: 'America/New_York',
+  },
+  '/api/v1/appointments/options/office': { items: [hour] },
+  '/api/v1/appointments/requests': { items: [] },
+  '/api/v1/appointments/standing': { items: [] },
+  '/api/v1/people': {
+    items: [
+      { person_id: 'per_5', given_name: 'Eve', family_name: 'Hill', email: 'eve@example.com' },
+    ],
+    next: null,
+  },
+  [ROSTER]: { items: [eve], check_in_open: true },
+};
+const AT = '/today?session=ses_1';
+const find = async (name: string) => {
+  await type('Name, email or phone', name);
+  await press('Search');
+  await press('Choose');
+};
+const pick = async (label: string, value: string) => {
+  fireEvent.change(await screen.findByLabelText(label), { target: { value } });
+};
+
+it('shows the day in order, and who comes', async () => {
+  open('/today', answers);
+  expect(await screen.findByRole('heading', { name: 'Tuesday, January 5' })).toBeTruthy();
+  expect(await screen.findByText('Bo Lee · Blue room · 2 of 10 booked · 1 waiting')).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: /Who comes: 9:30/ }));
+  expect(
+    await screen.findByText('Booked · First visit · A form is missing · Still to pay'),
+  ).toBeTruthy();
+  await press('Back to the day');
+  await press('Day after');
+  expect(await screen.findByRole('heading', { name: 'Wednesday, January 6' })).toBeTruthy();
+});
+
+it('checks people in, and takes it back', async () => {
+  const there = { items: [{ ...eve, state: 'attended' }], check_in_open: true };
+  const sent = open(AT, {
+    ...answers,
+    [ROSTER]: [answers[ROSTER], there],
+    '/api/v1/desk/check-in': {},
+    '/api/v1/desk/undo-check-in': {},
+  });
+  await press('Check in: Eve Hill');
+  await press('Not here after all: Eve Hill');
+  const input = { studio_id: 'stu_1', booking_id: 'bok_1' };
+  expect(sent).toMatchObject([
+    { path: '/api/v1/desk/check-in', input },
+    { path: '/api/v1/desk/undo-check-in', input },
+  ]);
+});
+
+it('does what is rarer behind one button', async () => {
+  const done = { state: 'cancelled', visit_returned: true };
+  const sent = open(AT, {
+    ...answers,
+    [ROSTER]: { items: [eve, line('Flo', 'late_cancelled')], check_in_open: true },
+    '/api/v1/desk/use-pass': {},
+    '/api/v1/desk/no-show': done,
+    '/api/v1/desk/forgive': done,
+    '/api/v1/desk/cancel': done,
+  });
+  await press('More: Eve Hill');
+  await press('Pay it with a pass');
+  await press('More: Eve Hill');
+  await press('Did not come');
+  await press('More: Flo Hill');
+  await press('Let it pass and give the visit back');
+  await press('More: Eve Hill');
+  fireEvent.click(await screen.findByLabelText(/Give the visit back/));
+  await press('Cancel the booking');
+  expect(sent.map(({ path }) => path.split('/').at(-1))).toEqual([
+    'use-pass',
+    'no-show',
+    'forgive',
+    'cancel',
+  ]);
+  expect(sent[2]?.input).toMatchObject({ booking_id: 'bok_Flo' });
+  expect(sent[3]?.input).toMatchObject({ booking_id: 'bok_1', forgive: true });
+});
+
+it('books someone into a full class', async () => {
+  const sent = open(AT, {
+    ...answers,
+    '/api/v1/desk/book': [
+      refused('session_full'),
+      { booking_id: 'bok_2', state: 'booked', kept_until: null },
+    ],
+  });
+  await press('Book someone');
+  await find('Eve');
+  fireEvent.click(await screen.findByLabelText(/They pay here/));
+  const buttons = await screen.findAllByRole('button', { name: 'Book someone' });
+  const [, submit] = buttons;
+  if (submit !== undefined) {
+    fireEvent.click(submit);
+  }
+  expect(await screen.findByText('Every place is taken.')).toBeTruthy();
+  await pick('If it is full', 'add_place');
+  if (submit !== undefined) {
+    fireEvent.click(submit);
+  }
+  await screen.findByText(/First visit/);
+  expect(sent).toMatchObject([
+    { input: { person_id: 'per_5', pays_at_desk: true, when_full: 'refuse' } },
+    { input: { when_full: 'add_place' } },
+  ]);
+});
+
+it('shows an instructor only their own sessions, and nothing of the desk', async () => {
+  const bo: Schemas['Me'] = {
+    ...ana,
+    person_id: 'per_2',
+    permissions: [{ permission: 'schedule.view' }],
+  };
+  open(AT, { ...answers, '/api/v1/me': bo });
+  expect(await screen.findByRole('button', { name: 'Check in: Eve Hill' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /More/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Book someone' })).toBeNull();
+  cleanup();
+  open('/today', { ...answers, '/api/v1/me': { ...bo, person_id: 'per_3' } });
+  expect(await screen.findByText('You give nothing on this day.')).toBeTruthy();
+});
+
+it('shows where a home visit is only when asked, and moves it', async () => {
+  const visit = { ...tuesday, appointment_option_id: 'apo_1', client_place_id: 'cpl_1' };
+  const sent = open(AT, {
+    ...answers,
+    '/api/v1/schedule/office': { items: [visit], time_zone: 'America/New_York' },
+    '/api/v1/appointments/address': { label: 'Home', address: '1 Example Street' },
+    '/api/v1/appointments/move-for-client': {},
+  });
+  expect(await screen.findByRole('heading', { name: 'Slow Flow, One hour' })).toBeTruthy();
+  expect(screen.queryByText('1 Example Street')).toBeNull();
+  await press('Show the address');
+  expect(await screen.findByText('1 Example Street')).toBeTruthy();
+  await press('Close');
+  await press('More: Eve Hill');
+  await type('Time', '14:00');
+  await press('Move it');
+  expect(sent).toMatchObject([
+    {
+      input: { booking_id: 'bok_1', starts_at: '2027-01-05T19:00:00.000Z', instructor_id: 'per_2' },
+    },
+  ]);
+});
+
+const request: Schemas['RequestInfo'] = {
+  request_id: 'apr_1',
+  studio_id: 'stu_1',
+  appointment_option_id: 'apo_1',
+  instructor_id: null,
+  times: ['2027-01-06T14:00:00Z'],
+  message: 'Mornings are best',
+  state: 'new',
+  offer: null,
+  note: '',
+  asked_at: '2027-01-04T14:00:00Z',
+  expires_at: '2027-01-07T14:00:00Z',
+  version: 1,
+  client_place_id: null,
+};
+const asked = (one: Partial<Schemas['RequestInfo']> = {}): Schemas['OpenRequests'] => ({
+  items: [
+    { person_id: 'per_5', given_name: 'Eve', family_name: 'Hill', request: { ...request, ...one } },
+  ],
+});
+const ANSWER = '/api/v1/appointments/requests/answer';
+
+it('answers a request with the time that was wished, with another, or with a no', async () => {
+  const sent = open('/private', {
+    ...answers,
+    '/api/v1/appointments/requests': asked(),
+    [ANSWER]: {},
+  });
+  expect(await screen.findByText('“Mornings are best”')).toBeTruthy();
+  await press('Offer a time: Eve Hill');
+  expect(screen.queryByLabelText('Day')).toBeNull();
+  await type('A line for them', 'See you then');
+  await press('Send');
+  await press('Offer a time: Eve Hill');
+  await pick('Time', '');
+  await type('Day', '2027-01-08');
+  await type('At what time', '16:00');
+  await press('Send');
+  await press('Say no: Eve Hill');
+  await press('Say no');
+  expect(sent.map(({ input }) => input)).toMatchObject([
+    {
+      answer: { type: 'offer', starts_at: '2027-01-06T14:00:00Z', instructor_id: 'per_2' },
+      note: 'See you then',
+    },
+    { answer: { type: 'offer', starts_at: '2027-01-08T21:00:00.000Z' } },
+    { answer: { type: 'decline' } },
+  ]);
+});
+
+it('books a private session for someone at their home', async () => {
+  const atHome = { ...hour, option: { ...hour.option, held_at: 'client' } };
+  const sent = open('/private', {
+    ...answers,
+    '/api/v1/appointments/options/office': { items: [atHome] },
+    '/api/v1/people/places': {
+      items: [{ client_place_id: 'cpl_1', label: 'Home', travel_minutes: 20 }],
+    },
+    '/api/v1/appointments/book-for-client': { booking_id: 'b', state: 'booked', kept_until: null },
+  });
+  await press('Book a private session');
+  await find('Eve');
+  await screen.findByLabelText('Where');
+  const [, submit] = await screen.findAllByRole('button', { name: 'Book a private session' });
+  if (submit !== undefined) {
+    fireEvent.click(submit);
+  }
+  await screen.findByText('Nobody waits for an answer.');
+  expect(sent).toMatchObject([
+    {
+      input: {
+        person_id: 'per_5',
+        appointment_option_id: 'apo_1',
+        instructor_id: 'per_2',
+        client_place_id: 'cpl_1',
+        starts_at: '2027-01-06T14:00:00.000Z',
+      },
+    },
+  ]);
+});
+
+it('starts a standing time, says which days were not free, and ends one', async () => {
+  const standing: Schemas['StandingTimeInfo'] = {
+    standing_id: 'std_1',
+    studio_id: 'stu_1',
+    appointment_option_id: 'apo_1',
+    person_id: 'per_5',
+    given_name: 'Eve',
+    family_name: 'Hill',
+    instructor_id: 'per_2',
+    client_place_id: null,
+    weekday: 'friday',
+    time: '09:00',
+    time_zone: 'America/New_York',
+    every_weeks: 2,
+    from: '2027-01-01',
+    until: null,
+    version: 4,
+  };
+  const sent = open('/private', {
+    ...answers,
+    '/api/v1/appointments/standing': { items: [standing] },
+    '/api/v1/appointments/standing/start': {
+      standing_id: 'std_2',
+      sessions: 7,
+      not_free: ['2027-01-13'],
+    },
+    '/api/v1/appointments/standing/end': {},
+  });
+  expect(
+    await screen.findByText(/Every Friday, every 2 weeks, 9:00\sAM.*with Bo Lee/),
+  ).toBeTruthy();
+  await press('Start a standing time');
+  await find('Eve');
+  await press('Start');
+  expect(
+    await screen.findByText(/7 sessions are booked.*not free: Wednesday, January 13/),
+  ).toBeTruthy();
+  await press('Close');
+  await press('End it: Eve Hill');
+  await press('End it');
+  expect(sent).toMatchObject([
+    {
+      input: { person_id: 'per_5', from: '2027-01-06', time: '09:00', every_weeks: 1, until: null },
+    },
+    { input: { standing_id: 'std_1', last_day: '2027-01-05', version: 4 } },
+  ]);
+});

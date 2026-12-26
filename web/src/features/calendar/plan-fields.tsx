@@ -4,9 +4,9 @@ import { fullName } from '../../domain/names.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import type { Service } from '../../parts/company.ts';
+import type { Studio } from '../../parts/own-studios.tsx';
 import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
 
-export type Studio = Schemas['StudioInfo'] & { readonly rooms: readonly Schemas['RoomInfo'][] };
 export type Plan = Schemas['Plan'];
 export type Repeats = Schemas['Repeats'];
 

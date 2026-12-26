@@ -18,18 +18,32 @@ function ToDecide() {
   return open === 0 ? null : <Link to="/proposals">{messages.proposalsPage.link(open)}</Link>;
 }
 
+/** Not shown where nobody gives private sessions. */
+function ToPrivate() {
+  const messages = useMessages();
+  const { outcome } = useRead('/api/v1/appointments/options/office');
+  const hasSome = outcome?.type === 'ok' && outcome.value.items.length > 0;
+  return hasSome ? <Link to="/private">{messages.deskPage.private}</Link> : null;
+}
+
 /** Where this person may go. */
 function Menu() {
   const messages = useMessages();
   const me = useMe();
   return (
     <>
-      {me != null && <Link to="/bookings">{messages.bookingPage.title}</Link>}
+      {can(me, 'schedule.view') && (
+        <>
+          <Link to="/today">{messages.deskPage.title}</Link>
+          <ToPrivate />
+        </>
+      )}
       {can(me, 'schedule.view') && <Link to="/calendar">{messages.schedulePage.title}</Link>}
       {can(me, 'people.view') && <Link to="/clients">{messages.clientsPage.title}</Link>}
       {can(me, 'marketing.edit') && <Link to="/marketing">{messages.marketingPage.title}</Link>}
       {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
       {me != null && <ToDecide />}
+      {me != null && <Link to="/bookings">{messages.bookingPage.title}</Link>}
       {me === null && <Link to="/sign-in">{messages.signIn}</Link>}
       {me != null && <Link to="/account">{messages.account}</Link>}
     </>

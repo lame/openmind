@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { isDay } from '../domain/days.ts';
 import { AccountPage } from '../features/account/account-page.tsx';
 import type { Wish } from '../features/booking/private-page.tsx';
+import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
 import type { Asked } from '../features/consent/consent-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
@@ -103,6 +104,42 @@ const book = createRoute({
 });
 
 // What only staff open is loaded only then.
+const Today = lazyRouteComponent(() => import('../features/desk/today-page.tsx'), 'TodayPage');
+const today = createRoute({
+  getParentRoute: () => root,
+  path: '/today',
+  validateSearch: (search: Record<string, unknown>): DeskPlace => {
+    const session = text(search['session']);
+    return { ...readPlace(search), ...(session !== '' && { session }) };
+  },
+  component: function TodayRoute() {
+    const navigate = useNavigate();
+    return (
+      <Today
+        place={today.useSearch()}
+        onGo={(place) => void navigate({ to: '/today', search: place })}
+      />
+    );
+  },
+});
+const PrivateDesk = lazyRouteComponent(
+  () => import('../features/desk/private-desk-page.tsx'),
+  'PrivateDeskPage',
+);
+const privateDesk = createRoute({
+  getParentRoute: () => root,
+  path: '/private',
+  validateSearch: readPlace,
+  component: function PrivateDeskRoute() {
+    const navigate = useNavigate();
+    return (
+      <PrivateDesk
+        studio={privateDesk.useSearch().studio}
+        onStudio={(studio) => void navigate({ to: '/private', search: { studio } })}
+      />
+    );
+  },
+});
 const Calendar = lazyRouteComponent(
   () => import('../features/calendar/calendar-page.tsx'),
   'CalendarPage',
@@ -421,6 +458,8 @@ const routeTree = root.addChildren([
   home,
   bookings,
   book,
+  today,
+  privateDesk,
   calendar,
   clients,
   client,

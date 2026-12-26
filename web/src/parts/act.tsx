@@ -88,11 +88,14 @@ export function OpenForm({
   label,
   said,
   title = label,
+  isShow = false,
   children,
 }: {
   label: string;
   said?: string;
   title?: string;
+  /** It shows something, so there is nothing to cancel, only to close. */
+  isShow?: boolean;
   /** Gets how to close it, and a button that does. */
   children: (close: () => void, cancel: ReactNode) => ReactNode;
 }) {
@@ -103,7 +106,7 @@ export function OpenForm({
   };
   const cancel = (
     <Button quiet onPress={close}>
-      {messages.cancel}
+      {isShow ? messages.close : messages.cancel}
     </Button>
   );
   return (
