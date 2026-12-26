@@ -233,6 +233,13 @@ fn offer(
     })
 }
 
+/// What everyone pays for it now.
+pub fn price_for_everyone(all: &[PriceRow], product: &Id<Product>, ask: &Ask<'_>) -> Option<Cents> {
+    let own = all.iter().filter(|row| row.product == *product);
+    let own: Vec<_> = own.map(|row| row.price.clone()).collect();
+    pays(&own, History::Known, ask)
+}
+
 /// The price for someone without any tag. Prices for a tag are for the people who have it to see.
 fn pays(prices: &[Price], history: History, ask: &Ask<'_>) -> Option<Cents> {
     let buyer = Buyer {

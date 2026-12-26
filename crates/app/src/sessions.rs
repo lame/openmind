@@ -110,6 +110,7 @@ impl Command for CreateSession {
             in_series: None,
             slot,
             staging,
+            private: None,
             state: if self.draft {
                 SessionState::Draft
             } else {

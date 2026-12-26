@@ -146,6 +146,11 @@ The synchronous closure is the point: the compiler makes "no network call inside
 Repositories are traits in `ports`, so `app` never sees SQL. One shows the pattern:
 
 ```rust
+pub trait AppointmentRepo { // the main part
+    fn options(&self) -> Result<Vec<OptionRow>, DbFault>;
+    fn hours(&self, person: &Id<Person>, studio: &Id<Studio>) -> Result<OpenTimes, DbFault>;
+    fn taken(&self, resource: Resource<'_>, within: Interval, own: Option<&Id<Session>>) -> Result<Vec<Interval>, DbFault>;
+}
 pub trait BookingRepo { // the main part
     fn live(&self, session: &Id<Session>, person: &Id<Person>) -> Result<Option<BookingRow>, DbFault>;
     fn filled(&self, session: &Id<Session>, but: &Id<Person>, now: Timestamp) -> Result<Filled, DbFault>;
@@ -165,6 +170,7 @@ pub trait Store {
 
 /// Every repository, for one transaction. `store` implements it over any `Sql`.
 pub trait Repos {
+    fn appointments(&self) -> &dyn AppointmentRepo;
     fn bookings(&self) -> &dyn BookingRepo;
     fn ledger(&self) -> &dyn LedgerRepo;
     fn effects(&self) -> &dyn EffectRepo;

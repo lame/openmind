@@ -112,6 +112,7 @@ pub fn on_day(
         }),
         slot: slot_on(zone, day, series.rule.time, series.minutes)?,
         staging: series.staging.clone(),
+        private: None,
         state: SessionState::Open,
         changed: Changed::default(),
         cancelled_reason: None,

@@ -7,14 +7,16 @@ use openmind_core::booking::{
     BookingEvent, BookingState, CancelledBy, CannotCancel, decide_cancel,
 };
 use openmind_core::id::{Booking, Id};
-use openmind_ports::repos::Repos;
+use openmind_core::schedule::SessionState;
 use openmind_ports::repos::bookings::BookingRow;
-use openmind_ports::repos::schedule::SessionRow;
+use openmind_ports::repos::schedule::{SessionRow, Staging};
+use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::{Over, Place, end, is_over, step, waitlist, works_the_desk};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::family::on_behalf_of;
 use crate::passes;
+use crate::places::kept;
 
 fn cancel(
     row: BookingRow,
@@ -34,13 +36,39 @@ fn cancel(
         passes::earned(&row.id, place, repos, ask)?;
     }
     waitlist::fill(place, repos, ask)?;
+    if place.option.is_some() {
+        gone(place, repos, ask)?;
+    }
     Ok(BookingCancelled {
         state: row.state,
         visit_returned: returned,
     })
 }
 
-pub(super) fn found(id: &Id<Booking>, repos: &dyn Repos) -> Result<BookingRow, Stop> {
+/// Nobody comes to this private session any more, so its time is free again. It has no places left,
+/// which tells it from one that the studio cancelled.
+fn gone(place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let session = &place.session;
+    if !repos.bookings().live_in(&session.id)?.is_empty() {
+        return Ok(());
+    }
+    let staging = Staging {
+        capacity: 0,
+        online_capacity: 0,
+        ..session.staging.clone()
+    };
+    let row = SessionRow {
+        state: SessionState::Cancelled,
+        staging,
+        ..session.clone()
+    };
+    kept(repos.schedule().change_session(&row)?)?;
+    let session = row.id;
+    let event = DomainEvent::SessionCancelled { session };
+    Ok(repos.events().add(&event, ask.actor, ask.now)?)
+}
+
+pub fn found(id: &Id<Booking>, repos: &dyn Repos) -> Result<BookingRow, Stop> {
     let row = repos.bookings().get(id)?;
     row.ok_or_else(|| ProblemCode::NotFound.into())
 }

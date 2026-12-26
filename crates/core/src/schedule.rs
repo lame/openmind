@@ -110,6 +110,19 @@ pub struct Slot {
     pub ends_at: Timestamp,
 }
 
+impl Slot {
+    /// The slot that begins at this moment.
+    pub fn at(zone: &Zone, starts_at: Timestamp, minutes: u32) -> Self {
+        let long = SignedDuration::from_mins(i64::from(minutes));
+        Self {
+            day: zone.day(starts_at),
+            time: zone.time(starts_at),
+            starts_at,
+            ends_at: starts_at.checked_add(long).unwrap_or(Timestamp::MAX),
+        }
+    }
+}
+
 /// The slot of a day. A time that the clock skips or shows twice on that day is refused.
 pub fn slot(zone: &Zone, day: Date, time: Time, minutes: u32) -> Result<Slot, ClockChange> {
     let local = LocalSlot {

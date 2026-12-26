@@ -4,6 +4,11 @@
 use openmind_contract::agents::{
     AddProgram, AllowAgent, CreateApiKey, EndGrant, GetAccessAsked, RemoveProgram, StopAgents,
 };
+use openmind_contract::appointments::{
+    ArchiveAppointmentOption, BookAppointment, BookAppointmentForClient, ChangeAppointmentOption,
+    CreateAppointmentOption, GetBookableHours, ListFreeTimes, MoveAppointment,
+    MoveAppointmentForClient, SetBookableHours, SetTimeRules,
+};
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
     GetBookingOptions, GetBookingRules, GetRoster, GoLive, ListClientBookings, ListClientPasses,
@@ -65,6 +70,7 @@ use serde::Serialize;
 
 use crate::action::{Ask, Command, Facts, Query, SessionChange, Stop};
 use crate::agents::{ListGrants, ListPrograms};
+use crate::appointments::options::{ListAppointmentOptions, ListOfficeOptions};
 use crate::books::GetMoneyStatement;
 use crate::company::{GetCompany, GetInstance};
 use crate::instructors::ListInstructors;
@@ -102,6 +108,7 @@ pub fn visit(visitor: &mut impl Visit) {
     visit_marketing(visitor);
     schedule(visitor);
     bookings(visitor);
+    appointments(visitor);
     change_sets(visitor);
     agents(visitor);
 }
@@ -137,6 +144,22 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.query::<GetBookingRules>();
     visitor.command::<SetBookingRules>();
     visitor.command::<GoLive>();
+}
+
+fn appointments(visitor: &mut impl Visit) {
+    visitor.query::<ListAppointmentOptions>();
+    visitor.query::<ListFreeTimes>();
+    visitor.command::<BookAppointment>();
+    visitor.command::<MoveAppointment>();
+    visitor.command::<BookAppointmentForClient>();
+    visitor.command::<MoveAppointmentForClient>();
+    visitor.query::<ListOfficeOptions>();
+    visitor.command::<CreateAppointmentOption>();
+    visitor.command::<ChangeAppointmentOption>();
+    visitor.command::<ArchiveAppointmentOption>();
+    visitor.query::<GetBookableHours>();
+    visitor.command::<SetBookableHours>();
+    visitor.command::<SetTimeRules>();
 }
 
 fn change_sets(visitor: &mut impl Visit) {

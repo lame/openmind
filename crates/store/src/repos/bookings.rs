@@ -45,10 +45,12 @@ macro_rules! visits {
             booking_columns!(),
             ", s.service_id, s.studio_id, s.series_id, s.series_on, s.room_id, s.starts_at,
                s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity, s.state,
-               s.changed_fields, s.cancelled_reason, s.version,
+               s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
+               a.before_minutes, a.after_minutes,
                (SELECT person_id FROM session_staff AS t
                 WHERE t.session_id = s.session_id AND t.duty = 'lead') AS instructor_id
-             FROM bookings AS b JOIN sessions AS s USING (session_id) ",
+             FROM bookings AS b JOIN sessions AS s USING (session_id)
+             LEFT JOIN appointment_options AS a USING (appointment_option_id) ",
             $rest
         )
     };
@@ -487,7 +489,8 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
         self.0.rows(
             visits!(
                 "WHERE b.person_id = ? AND s.ends_at > ?
-                   AND (b.state NOT IN ('cancelled', 'late_cancelled') OR s.state = 'cancelled')
+                   AND (b.state NOT IN ('cancelled', 'late_cancelled')
+                     OR (s.state = 'cancelled' AND s.capacity + s.online_capacity > 0))
                  ORDER BY s.starts_at, b.booking_id LIMIT ?"
             ),
             &[person.as_str().into(), at(after), i64::from(most).into()],

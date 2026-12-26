@@ -2,6 +2,7 @@
 //! from these types, so a doc comment here is text that others read.
 
 pub mod agents;
+pub mod appointments;
 pub mod bookings;
 pub mod books;
 pub mod change_sets;

@@ -40,6 +40,11 @@ impl Zone {
         self.0.to_datetime(at).date()
     }
 
+    /// What this clock shows at an instant.
+    pub fn time(&self, at: Timestamp) -> Time {
+        self.0.to_datetime(at).time()
+    }
+
     /// The first instant of a day. Where the clock skips midnight, that is a little later.
     pub fn start_of(&self, day: Date) -> Option<Timestamp> {
         let midnight = self
