@@ -77,6 +77,7 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - While someone writes, the letters, hashtags and mentions are counted for each network that was picked. `web/src/domain/letters.ts` counts as `core::social` does, and the server checks again.
 - **How it will look** opens under a post, while it is written and when it is read: for each place it goes to, the text up to "more", and the pictures in the shape that network gives them. It says when a picture is cut at the edges, when the post has more pictures than that kind takes, and when an address cannot be tapped. What each network shows is data beside its limits (`Look` in `core::social`), so agents read it too. Nothing is refused because of it.
 - **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows and whether the people in it agreed.
+- **A/B tests** makes a test of two to four versions, starts, pauses and ends it, and says in one sentence what the counts mean so far. Starting it, going on after a pause and picking the winner are there only for whoever may approve. How long a test will take with a studio's own numbers is still to come.
 - **Channels** holds the pages and profiles, and their usual posting times.
 
 Removing a channel cancels its drafts and what did not go out. Its posting times count as a change of the channel, so two people can't overwrite each other's.
