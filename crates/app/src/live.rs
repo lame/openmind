@@ -81,7 +81,7 @@ fn sort(happened: &Happened, news: &mut News) {
     let id = happened.subject_id.as_str();
     match (happened.kind.as_str(), &happened.session) {
         // Nothing on a screen changes when someone comes in.
-        ("SignedIn", _) => return,
+        ("SignedIn" | "SignedInOnSite", _) => return,
         ("SessionEnded", Some(session)) => {
             news.close.insert(of_session(session));
             return;

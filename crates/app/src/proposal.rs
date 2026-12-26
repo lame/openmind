@@ -277,6 +277,6 @@ pub fn at_their_best(actor: &Actor) -> Actor {
             roles: roles.clone(),
             strength: Strength::Strong,
         },
-        Actor::Visitor | Actor::Job(_) => actor.clone(),
+        Actor::Visitor | Actor::OnSite { .. } | Actor::Job(_) => actor.clone(),
     }
 }

@@ -2,6 +2,7 @@
 
 use crate::levels::LevelNow;
 use crate::sign_in::SecondWay;
+use crate::site_sessions::SiteSessionInfo;
 use crate::team::HeldRole;
 use jiff::Timestamp;
 use openmind_core::access::Permission;
@@ -48,6 +49,8 @@ pub struct UpdateMe {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Sessions {
     pub items: Vec<SessionInfo>,
+    /// Apart from those: the studio's websites.
+    pub sites: Vec<SiteSessionInfo>,
 }
 
 /// One place where the person is signed in.

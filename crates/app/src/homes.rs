@@ -37,12 +37,13 @@ const MOST_PLACES: usize = 10;
 const STAYS_VISIBLE: SignedDuration = SignedDuration::from_hours(24);
 
 /// Where this option is held for this person: at one of their places if it is held at home, and at
-/// none if it is not.
+/// none if it is not. Which place is said
+/// on our own pages only, never on a website.
 pub fn home(
     option: &OptionRow,
     asked: Option<&Id<ClientPlace>>,
     person: &Id<Person>,
-    repos: &dyn Repos,
+    (repos, ask): (&dyn Repos, &Ask<'_>),
 ) -> Result<Option<HomeRow>, Stop> {
     let wrong = || Stop::from(Refusal::wrong("client_place_id"));
     if option.held_at != HeldAt::Client {
@@ -51,6 +52,9 @@ pub fn home(
         } else {
             Err(wrong())
         };
+    }
+    if ask.is_from_elsewhere() {
+        return Err(ask.on_our_pages("/book"));
     }
     let home = asked.map(|id| repos.homes().home(id)).transpose()?;
     let home = home.flatten().filter(|home| home.person == *person);
@@ -117,7 +121,7 @@ impl Command for AddMyPlace {
         path: "/api/v1/me/places/add",
         title: "Keep a place of mine",
         description: "Keeps an address of the person who asks, or of someone they look after, for private sessions that are held at the client's place. Only they and the staff of a session there see it.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;
@@ -178,7 +182,7 @@ impl Command for RemoveMyPlace {
         path: "/api/v1/me/places/remove",
         title: "Remove a place of mine",
         description: "Deletes an address for good. It is refused while something is booked or asked for there.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;
@@ -238,7 +242,7 @@ impl Query for ListMyPlaces {
         path: "/api/v1/me/places",
         title: "My places",
         description: "The addresses that the person who asks, or someone they look after, keeps for private sessions at their place.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
 

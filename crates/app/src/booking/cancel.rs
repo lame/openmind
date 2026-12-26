@@ -34,6 +34,10 @@ pub fn cancel(
         CannotCancel::NotBooked => ProblemCode::NotOpen,
     })?;
     if ended.uses == Uses::Keep {
+        if by == CancelledBy::Client && ask.is_from_elsewhere() {
+            // A script on the website could do it, and nobody could undo it.
+            return Err(ask.on_our_pages("/bookings"));
+        }
         later::pay_now(&row, place, repos, ask)?;
     }
     let waited = row.state != BookingState::Booked;

@@ -31,7 +31,7 @@ impl Command for PasswordSignIn {
         path: "/api/v1/auth/password/sign-in",
         title: "Sign in with a password",
         description: "Signs a person in. The answer does not tell whether the address or the password was wrong. Someone with a second factor has to show it next.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;

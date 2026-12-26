@@ -117,7 +117,7 @@ export function open(
     '/api/v1/me/orders': { items: [] },
     '/api/v1/people/credit': { items: [] },
     '/api/v1/payment-methods': { items: [] },
-    '/api/v1/auth/sessions': { items: [] },
+    '/api/v1/auth/sessions': { items: [], sites: [] },
     '/api/v1/agents/grants': { items: [], scopes: [], address: 'https://studio.example/mcp' },
     ...answers,
   };

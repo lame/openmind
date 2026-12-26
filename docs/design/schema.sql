@@ -1719,17 +1719,27 @@ CREATE TABLE experiment_days (
 CREATE TABLE sites (
   site_id TEXT PRIMARY KEY,
   studio_id TEXT REFERENCES studios,        -- NULL: the whole company
-  kind TEXT NOT NULL CHECK (kind IN ('hosted','outside')),
   name TEXT NOT NULL,
-  origins_json TEXT NOT NULL,               -- list of SiteOrigin: a whole origin, and whether it keeps a sign-in by cookie or for the tab
-  theme_json TEXT NOT NULL,                 -- Theme tokens
-  live_release_id TEXT REFERENCES site_releases,
-  rebuild_hook_sealed TEXT,                 -- outside sites: the address that starts their build
+  origins_json TEXT NOT NULL,               -- list of whole origins, each in one site only
   returns_json TEXT NOT NULL,               -- list of whole addresses the hosted page may send someone back to
   allows_json TEXT NOT NULL,                -- SiteAllows: sign_in, payment
   created_at INTEGER NOT NULL,
+  removed_at INTEGER,                       -- the row stays, because orders name it
   version INTEGER NOT NULL
 ) STRICT;
+
+-- What only a site hosted by us has.
+CREATE TABLE hosted_sites (
+  site_id TEXT PRIMARY KEY REFERENCES sites,
+  theme_json TEXT NOT NULL,                 -- Theme tokens
+  live_release_id TEXT REFERENCES site_releases
+) STRICT, WITHOUT ROWID;
+
+-- What starts the build of an outside site.
+CREATE TABLE site_rebuilds (
+  site_id TEXT PRIMARY KEY REFERENCES sites,
+  hook_sealed TEXT NOT NULL                 -- an address
+) STRICT, WITHOUT ROWID;
 
 -- A visitor who signed in on an outside site. Apart from auth_sessions, so that it can never be
 -- taken for a full sign-in: it opens only client actions marked StudioSites.
@@ -1738,8 +1748,7 @@ CREATE TABLE site_sessions (
   site_id TEXT NOT NULL REFERENCES sites,
   person_id TEXT NOT NULL REFERENCES people,
   origin TEXT NOT NULL,
-  renewal_hash TEXT UNIQUE,                 -- NULL for a site that keeps it in the tab. Tokens are signed, not stored
-  renewal_before_hash TEXT,                 -- the one before works for a minute more, for a second tab
+  renewal_number INTEGER,                   -- of the newest cookie, which we signed. The one before works for a minute more, for a second tab. NULL: kept in the tab only
   renewed_at INTEGER,
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
@@ -1754,6 +1763,8 @@ CREATE TABLE site_challenges (
   origin TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('email_code','grant','saved_card')),
   subject_hash TEXT NOT NULL,               -- of the address; for a grant, of its code
+  address_sealed TEXT,                      -- a code to sign in: where it goes
+  language TEXT,
   person_id TEXT REFERENCES people,         -- a grant: who signed in on the hosted page. A saved card: the buyer
   order_id TEXT REFERENCES orders,          -- a saved card: the one order the code is for. Its newest row counts
   opened_hash TEXT,                         -- a saved card: of the secret that the right code gave. Such a row stays until its order ends
@@ -1764,7 +1775,8 @@ CREATE TABLE site_challenges (
   used_at INTEGER,
   CHECK ((kind = 'grant') = (verifier_challenge IS NOT NULL)),
   CHECK ((kind = 'saved_card') = (order_id IS NOT NULL)),
-  CHECK ((kind = 'email_code') = (person_id IS NULL))
+  CHECK ((kind = 'email_code') = (person_id IS NULL)),
+  CHECK ((kind = 'email_code') = (address_sealed IS NOT NULL))
 ) STRICT;
 CREATE INDEX site_challenges_expiry ON site_challenges (expires_at);
 CREATE INDEX site_challenges_order ON site_challenges (order_id) WHERE order_id IS NOT NULL;

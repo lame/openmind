@@ -112,6 +112,10 @@ impl Form {
         name
     }
 
+    pub fn refuse(&mut self, field: &'static str, code: FieldCode) {
+        self.0.push((field, code));
+    }
+
     pub fn check(&mut self, field: &'static str, fits: bool) {
         if !fits {
             self.0.push((field, FieldCode::WrongForm));

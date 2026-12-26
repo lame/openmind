@@ -50,6 +50,7 @@ pub mod series;
 pub mod services;
 pub mod sessions;
 pub mod sign_in;
+pub mod sites;
 pub mod tags;
 pub mod team;
 pub mod telling;

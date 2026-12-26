@@ -152,6 +152,15 @@ fn a_membership_is_charged_each_month_to_the_card_it_began_with() {
 }
 
 #[test]
+fn a_website_does_not_see_the_card_of_a_membership() {
+    let shop = club();
+    assert!(shop.member().card.is_some());
+    // Any script there could read it.
+    let on_site: Memberships = read(shop.till.office.ask_on_site::<ListMyMemberships>(BO));
+    assert_eq!((on_site.items.len(), &on_site.items[0].card), (1, &None));
+}
+
+#[test]
 fn the_page_knows_whether_the_card_is_kept() {
     let office = shop();
     let month = office.sells(&membership());

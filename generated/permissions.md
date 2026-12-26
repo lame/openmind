@@ -6,15 +6,15 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | --- | --- | --- | --- | --- |
 | `get_instance` | Reads | `Public` | ReadPublic | StudioSites |
 | `set_up` | Access | `Public` | only a person | OwnPages |
-| `start_email_sign_in` | ReachesPeople | `Public` | only a person | StudioSites |
-| `finish_email_sign_in` | Change | `Public` | only a person | StudioSites |
-| `sign_in_with_password` | Change | `Public` | only a person | StudioSites |
+| `start_email_sign_in` | ReachesPeople | `Public` | only a person | OwnPages |
+| `finish_email_sign_in` | Change | `Public` | only a person | OwnPages |
+| `sign_in_with_password` | Change | `Public` | only a person | OwnPages |
 | `start_passkey_sign_in` | Change | `Public` | only a person | OwnPages |
 | `finish_passkey_sign_in` | Change | `Public` | only a person | OwnPages |
 | `start_outside_sign_in` | Change | `Public` | only a person | OwnPages |
 | `finish_outside_sign_in` | Change | `Public` | only a person | OwnPages |
 | `start_confirm` | Change | `SignedIn` | only a person | OwnPages |
-| `finish_second_step` | Change | `Public` | only a person | StudioSites |
+| `finish_second_step` | Change | `Public` | only a person | OwnPages |
 | `set_password` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
 | `start_authenticator` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
 | `confirm_authenticator` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
@@ -24,11 +24,11 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `remove_passkey` | Access | `Strong(SignedIn)` | only a person | OwnPages |
 | `renew_recovery_codes` | Access | `Strong(SignedIn)` | only a person | OwnPages |
 | `remove_authenticator` | Access | `Strong(SignedIn)` | only a person | OwnPages |
-| `get_me` | Reads | `SignedIn` | only a person | StudioSites |
+| `get_me` | Reads | `SignedIn` | only a person | OwnPages |
 | `update_me` | Change | `SignedIn` | only a person | StudioSites |
 | `list_sessions` | Reads | `SignedIn` | only a person | OwnPages |
 | `end_session` | Access | `SignedIn` | only a person | OwnPages |
-| `sign_out` | Change | `SignedIn` | only a person | StudioSites |
+| `sign_out` | Change | `SignedIn` | only a person | OwnPages |
 | `get_company` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
 | `change_company` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `list_sign_in_providers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
@@ -36,6 +36,19 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `disconnect_card_account` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `list_sites` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
+| `start_site_sign_in` | ReachesPeople | `Public` | only a person | StudioSites |
+| `finish_site_sign_in` | Change | `Public` | only a person | StudioSites |
+| `renew_site_session` | Change | `Public` | only a person | StudioSites |
+| `get_site_visitor` | Reads | `SignedIn` | only a person | StudioSites |
+| `end_site_session` | Change | `Public` | only a person | StudioSites |
+| `get_site_here` | Reads | `Public` | only a person | StudioSites |
+| `get_site_sign_in_asked` | Reads | `Public` | only a person | OwnPages |
+| `allow_site_sign_in` | Access | `SignedIn` | only a person | OwnPages |
+| `end_my_site_session` | Access | `SignedIn` | only a person | OwnPages |
+| `create_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `change_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `remove_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `list_team` | Reads | `Can(RolesEdit, Company)` | only a person | OwnPages |
 | `list_roles` | Reads | `Can(RolesEdit, Company)` | only a person | OwnPages |
 | `create_role` | Access | `Strong(Can(RolesEdit, Company))` | only a person | OwnPages |
@@ -133,8 +146,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `move_post` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
 | `cancel_post` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `mark_posted` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
-| `get_my_consents` | Reads | `SignedIn` | only a person | StudioSites |
-| `set_my_consents` | Change | `SignedIn` | only a person | StudioSites |
+| `get_my_consents` | Reads | `SignedIn` | only a person | OwnPages |
+| `set_my_consents` | Change | `SignedIn` | only a person | OwnPages |
 | `stop_marketing` | Change | `Public` | only a person | OwnPages |
 | `get_person_consents` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `set_person_consents` | Change | `CanSomewhere(PeopleEdit)` | only a person | OwnPages |
@@ -248,16 +261,16 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_my_memberships` | Reads | `SignedIn` | only a person | StudioSites |
 | `start_sale` | Draft | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `pay_sale` | Money | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
-| `start_checkout` | Money | `SignedIn` | only a person | OwnPages |
+| `start_checkout` | Money | `SignedIn` | only a person | StudioSites |
 | `get_card_form` | Reads | `SignedIn` | only a person | OwnPages |
-| `check_checkout` | Change | `SignedIn` | only a person | OwnPages |
-| `leave_checkout` | Change | `SignedIn` | only a person | OwnPages |
+| `check_checkout` | Change | `SignedIn` | only a person | StudioSites |
+| `leave_checkout` | Change | `SignedIn` | only a person | StudioSites |
 | `list_my_cards` | Reads | `SignedIn` | only a person | OwnPages |
 | `get_save_card_form` | Reads | `SignedIn` | only a person | OwnPages |
 | `check_my_cards` | Money | `SignedIn` | only a person | OwnPages |
 | `use_my_card` | Money | `SignedIn` | only a person | OwnPages |
 | `remove_my_card` | Money | `SignedIn` | only a person | OwnPages |
-| `pay_my_bill` | Money | `SignedIn` | only a person | OwnPages |
+| `pay_my_bill` | Money | `SignedIn` | only a person | StudioSites |
 | `drop_sale` | Draft | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `refund_order` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
 | `change_credit` | Money | `Strong(Can(MoneyRefund, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
@@ -267,13 +280,13 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_unused_money` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
 | `note_money_returned` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
 | `freeze_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
-| `freeze_my_membership` | Money | `SignedIn` | only a person | StudioSites |
+| `freeze_my_membership` | Money | `SignedIn` | only a person | OwnPages |
 | `unfreeze_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
-| `unfreeze_my_membership` | Money | `SignedIn` | only a person | StudioSites |
+| `unfreeze_my_membership` | Money | `SignedIn` | only a person | OwnPages |
 | `end_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
-| `end_my_membership` | Money | `SignedIn` | only a person | StudioSites |
+| `end_my_membership` | Money | `SignedIn` | only a person | OwnPages |
 | `keep_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
-| `keep_my_membership` | Money | `SignedIn` | only a person | StudioSites |
+| `keep_my_membership` | Money | `SignedIn` | only a person | OwnPages |
 | `resume_billing` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
 | `waive_period` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
 | `get_booking_rules` | Reads | `Public` | ReadPublic | StudioSites |
@@ -302,17 +315,17 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_standing_times` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
 | `start_standing_time` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Own(per_00000000010000000000000000)])` | BookForPeople | OwnPages |
 | `end_standing_time` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
-| `list_my_places` | Reads | `SignedIn` | only a person | StudioSites |
-| `add_my_place` | Change | `SignedIn` | only a person | StudioSites |
-| `remove_my_place` | Change | `SignedIn` | only a person | StudioSites |
+| `list_my_places` | Reads | `SignedIn` | only a person | OwnPages |
+| `add_my_place` | Change | `SignedIn` | only a person | OwnPages |
+| `remove_my_place` | Change | `SignedIn` | only a person | OwnPages |
 | `list_client_places` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
 | `add_client_place` | Change | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `remove_client_place` | Change | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `set_travel_time` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
 | `get_visit_address` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
-| `list_my_forms` | Reads | `SignedIn` | only a person | StudioSites |
-| `get_my_form` | Reads | `SignedIn` | only a person | StudioSites |
-| `sign_form` | Change | `SignedIn` | only a person | StudioSites |
+| `list_my_forms` | Reads | `SignedIn` | only a person | OwnPages |
+| `get_my_form` | Reads | `SignedIn` | only a person | OwnPages |
+| `sign_form` | Change | `SignedIn` | only a person | OwnPages |
 | `list_client_forms` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
 | `get_client_form` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
 | `note_paper_form` | Change | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |

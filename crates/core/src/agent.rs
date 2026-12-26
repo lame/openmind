@@ -52,7 +52,7 @@ fn parts<'a>(address: &'a str, scheme: &str) -> Option<(&'a str, &'a str)> {
 }
 
 /// A name such as `assistant.example`, not a number, nor one that only a network inside knows.
-fn is_public_name(host: &str) -> bool {
+pub(crate) fn is_public_name(host: &str) -> bool {
     let is_label = |label: &str| {
         let letters = |b: u8| b.is_ascii_alphanumeric() || b == b'-';
         !label.is_empty() && label.bytes().all(letters)

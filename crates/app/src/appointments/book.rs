@@ -159,7 +159,12 @@ impl Command for BookAppointment {
             return Err(ProblemCode::NotFound.into());
         }
         check_shown(self.instructor_id.as_ref(), repos)?;
-        let home = home(&option, self.client_place_id.as_ref(), &person, repos)?;
+        let home = home(
+            &option,
+            self.client_place_id.as_ref(),
+            &person,
+            (repos, ask),
+        )?;
         let search = Search {
             option: &option,
             studio: &studio,
@@ -271,7 +276,7 @@ impl Command for BookAppointmentForClient {
         let studio = setting(&self.studio_id, repos, ask)?.studio;
         let option = option(&self.appointment_option_id, repos)?;
         let at = self.client_place_id.as_ref();
-        let home = home(&option, at, &self.person_id, repos)?;
+        let home = home(&option, at, &self.person_id, (repos, ask))?;
         let search = Search {
             option: &option,
             studio: &studio,

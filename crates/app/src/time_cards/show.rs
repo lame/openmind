@@ -127,6 +127,7 @@ fn check_reads_others(person: &Id<Person>, ask: &Ask<'_>) -> Result<(), Stop> {
             scopes,
             ..
         } => own == person || scopes.contains(&ApiScope::ReadMoney),
+        Actor::OnSite { person: own, .. } => own == person,
         Actor::Visitor | Actor::Job(_) | Actor::Person { .. } => true,
     };
     Ok(may.then_some(()).ok_or(ProblemCode::NotAllowed)?)
