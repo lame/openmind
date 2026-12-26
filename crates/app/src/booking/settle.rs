@@ -38,10 +38,13 @@ pub fn settle(repos: &dyn Repos, ask: &Ask<'_>, most: u32) -> Result<bool, Stop>
         .ended(reached(repos)?.as_ref(), until, most)?;
     for one in &ended {
         let place = Place::read(&one.session, repos)?;
-        // The books of a studio that is not live are elsewhere, so nothing is made up for it later.
-        if place.live.is_some() {
+        // What ended before the studio went live is settled elsewhere, so nothing is made up for it.
+        if place.is_in_our_books() {
             for row in repos.bookings().live_in(&one.session)? {
                 visit(row, &place, repos, ask)?;
+            }
+            for row in repos.bookings().late(&one.session, None)? {
+                passes::earned(&row.id, &place, repos, ask)?;
             }
         }
     }

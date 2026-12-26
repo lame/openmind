@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::booking::{Attendance, Places};
+use openmind_core::booking::{Attendance, PayWish, Places};
 use openmind_core::id::{Booking, Id, Person, Session, Studio};
+use openmind_core::pass::Wish;
 use openmind_core::schedule::Slot;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
@@ -139,6 +140,24 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
             booking,
         )?;
         Ok(first(found))
+    }
+
+    fn late(
+        &self,
+        session: &Id<Session>,
+        person: Option<&Id<Person>>,
+    ) -> Result<Vec<BookingRow>, DbFault> {
+        self.0.rows(
+            concat!(
+                "SELECT ",
+                booking_columns!(),
+                " FROM bookings AS b WHERE b.session_id = ?1 AND b.state = 'late_cancelled'
+                    AND (?2 IS NULL OR b.person_id = ?2)
+                  ORDER BY b.created_at, b.booking_id"
+            ),
+            &[session.as_str().into(), person.map(Id::as_str).into()],
+            booking,
+        )
     }
 
     fn live_in(&self, session: &Id<Session>) -> Result<Vec<BookingRow>, DbFault> {
@@ -291,6 +310,78 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
             booking,
         )?;
         Ok(first(found))
+    }
+
+    fn wish(&self, booking: &Id<Booking>) -> Result<Option<PayWish>, DbFault> {
+        let found = self.0.rows(
+            "SELECT pays, entitlement_id FROM booking_wishes WHERE booking_id = ?",
+            &[booking.as_str().into()],
+            |row| {
+                let pass = maybe_parsed(row, "entitlement_id")?;
+                match (row.text("pays")?.as_str(), pass) {
+                    ("pass", Some(pass)) => Ok(PayWish::Pass(Wish::This(pass))),
+                    ("desk", None) => Ok(PayWish::AtDesk),
+                    ("pass_or_desk", None) => Ok(PayWish::PassOrDesk),
+                    _ => Err(DbFault::Corrupt { column: "pays" }),
+                }
+            },
+        )?;
+        Ok(first(found))
+    }
+
+    fn set_wish(&self, booking: &Id<Booking>, wish: &PayWish) -> Result<(), DbFault> {
+        let (how, pass) = match wish {
+            PayWish::Pass(Wish::Best) => return Ok(()),
+            PayWish::Pass(Wish::This(pass)) => ("pass", Some(pass.as_str())),
+            PayWish::PassOrDesk => ("pass_or_desk", None),
+            PayWish::AtDesk => ("desk", None),
+        };
+        self.0.run(
+            "INSERT INTO booking_wishes (booking_id, pays, entitlement_id) VALUES (?, ?, ?)
+             ON CONFLICT DO UPDATE SET pays = excluded.pays, entitlement_id = excluded.entitlement_id",
+            &[booking.as_str().into(), how.into(), pass.into()],
+        )?;
+        Ok(())
+    }
+
+    fn with_line(
+        &self,
+        after: Option<&Id<Session>>,
+        now: Timestamp,
+        most: u32,
+    ) -> Result<Vec<Id<Session>>, DbFault> {
+        self.0.rows(
+            "SELECT session_id FROM sessions
+             WHERE session_id IN (
+                 SELECT session_id FROM bookings WHERE state = 'waitlisted'
+                 UNION SELECT session_id FROM bookings
+                 WHERE hold_expires_at IS NOT NULL AND state = 'offered')
+               AND state = 'open' AND starts_at > ? AND session_id > ?
+             ORDER BY session_id LIMIT ?",
+            &[
+                at(now),
+                after.map_or("", Id::as_str).into(),
+                i64::from(most).into(),
+            ],
+            |row| parsed(row, "session_id"),
+        )
+    }
+
+    fn offered_after(
+        &self,
+        session: &Id<Session>,
+        last: Timestamp,
+    ) -> Result<Vec<BookingRow>, DbFault> {
+        self.0.rows(
+            concat!(
+                "SELECT ",
+                booking_columns!(),
+                " FROM bookings AS b WHERE b.session_id = ? AND b.state = 'offered'
+                    AND b.hold_expires_at > ?"
+            ),
+            &[session.as_str().into(), at(last)],
+            booking,
+        )
     }
 
     fn line_ends(&self, session: &Id<Session>) -> Result<Option<(i64, i64)>, DbFault> {

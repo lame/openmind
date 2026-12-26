@@ -161,6 +161,9 @@ fn a_visit_that_is_let_pass_is_no_income() {
         studio_id: id(1),
         booking_id,
     };
+    // Even while the studio stands still.
+    let studio = &desk.classes.office.studio;
+    studio.script("UPDATE merchants SET state = 'paused';");
     assert!(desk.act(ANA, &forgive).is_ok());
     assert_eq!(desk.income(), (0, 0));
     assert_eq!(desk.left(EVE), Some(4));
@@ -298,8 +301,13 @@ fn the_pass_of_a_membership_and_of_an_old_system_are_left_alone() {
     let desk = Desk::open();
     desk.give_pass(EVE, 4);
     let studio = &desk.classes.office.studio;
-    studio.script("UPDATE merchants SET state = 'shadow', live_from_at = NULL;");
-    assert_eq!(code(desk.more(EVE, 1)), Some(ProblemCode::NotLive));
+    for state in [
+        "UPDATE merchants SET state = 'paused';",
+        "UPDATE merchants SET state = 'shadow', live_from_at = NULL;",
+    ] {
+        studio.script(state);
+        assert_eq!(code(desk.more(EVE, 1)), Some(ProblemCode::NotLive));
+    }
     studio.script(
         "UPDATE merchants SET state = 'live', live_from_at = 1;
          UPDATE entitlements SET source = 'membership';",

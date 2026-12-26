@@ -8,10 +8,12 @@ use openmind_contract::problem::{Param, ProblemCode};
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::booking::{
     Attendance, BookingAsk, BookingEvent, BookingFacts, BookingPlan, BookingRefusal, BookingState,
-    CanWait, Ended, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
+    CanWait, Ended, PayWish, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
 };
-use openmind_core::id::{Id, Person, Session, Studio};
+use openmind_core::id::{Booking, Id, Person, Session, Studio};
 use openmind_core::merchant::{LiveMerchant, MerchantState};
+use openmind_core::money::Cents;
+use openmind_core::pass::{PassFacts, UsesLeft, Wish};
 use openmind_core::product::SessionToCover;
 use openmind_core::schedule::SessionState;
 use openmind_core::studio::StudioState;
@@ -19,6 +21,7 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource};
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::jobs::JobName;
+use openmind_ports::repos::passes::HeldUse;
 use openmind_ports::repos::places::{StudioRow, StudioRules};
 use openmind_ports::repos::schedule::SessionRow;
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -46,6 +49,7 @@ pub struct Place {
     pub state: MerchantState,
     /// Only a live studio moves people by itself, or lets clients book.
     pub live: Option<LiveMerchant>,
+    pub live_from: Option<Timestamp>,
 }
 
 impl Place {
@@ -71,6 +75,7 @@ impl Place {
             studio,
             rules,
             state: merchant.state,
+            live_from: merchant.live_from,
             live: LiveMerchant::check(merchant.id, merchant.zone, merchant.state),
         })
     }
@@ -100,6 +105,20 @@ impl Place {
             Ok(place)
         } else {
             Err(ProblemCode::NotFound.into())
+        }
+    }
+
+    /// It ends after the studio went live.
+    pub fn is_in_our_books(&self) -> bool {
+        let ends_at = self.session.slot.ends_at;
+        self.live.is_some() && self.live_from.is_some_and(|from| from <= ends_at)
+    }
+
+    /// While the old system still runs the studio, its bookings are only followed.
+    fn check_ours(&self) -> Result<(), Stop> {
+        match self.state {
+            MerchantState::Shadow => Err(ProblemCode::NotLive.into()),
+            MerchantState::Setup | MerchantState::Live | MerchantState::Paused => Ok(()),
         }
     }
 
@@ -164,7 +183,14 @@ fn facts(
         .directory()
         .get(person)?
         .is_some_and(|row| row.presence == Presence::Active);
-    let passes = repos.passes().of(person)?.into_iter();
+    let mut passes: Vec<_> = repos.passes().of(person)?;
+    if let Some((_, held)) = late_use(place, person, repos)? {
+        // It pays for the same session once more, so nobody pays twice for one place.
+        let own = passes.iter_mut().find(|pass| pass.facts.id == held.pass);
+        if let Some(pass) = own {
+            pass.facts = with_use_back(&pass.facts, &held)?;
+        }
+    }
     Ok(BookingFacts {
         session: place.facts(),
         taken: filled.taken,
@@ -178,9 +204,81 @@ fn facts(
             .bookings()
             .clash(person, &session.slot, &session.id, now)?,
         policy: place.rules.booking,
-        passes: passes.map(|pass| pass.facts).collect(),
+        passes: passes.into_iter().map(|pass| pass.facts).collect(),
         current: current.map(|row| row.state),
     })
+}
+
+/// The booking that was cancelled late, and what it still has of a pass.
+type LateUse = (Id<Booking>, HeldUse);
+
+/// The visit that a late cancel of this session used up.
+fn late_use(
+    place: &Place,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+) -> Result<Option<LateUse>, DbFault> {
+    for row in repos.bookings().late(&place.session.id, Some(person))? {
+        if let Some(held) = repos.passes().used_by(&row.id)? {
+            return Ok(Some((row.id, held)));
+        }
+    }
+    Ok(None)
+}
+
+fn with_use_back(pass: &PassFacts, held: &HeldUse) -> Result<PassFacts, DbFault> {
+    let value_left = Cents::sum([pass.value_left, held.value]);
+    Ok(PassFacts {
+        left: match pass.left {
+            UsesLeft::Unlimited => UsesLeft::Unlimited,
+            UsesLeft::Count(left) => {
+                UsesLeft::Count(left.saturating_add(u32::from(held.uses.get())))
+            }
+        },
+        value_left: value_left.map_err(|_| DbFault::TooLarge)?,
+        ..pass.clone()
+    })
+}
+
+/// Pays for a place as it was decided.
+fn pay(
+    how: &PayWith,
+    row: &BookingRow,
+    place: &Place,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    if let Some((late, _)) = late_use(place, &row.person, repos)? {
+        passes::give_back(&late, repos, ask)?;
+    }
+    match how {
+        PayWith::Pass(used) => passes::take(used, &row.id, repos, ask),
+        PayWith::AtDesk => Ok(()),
+    }
+}
+
+fn keep_wish(row: &BookingRow, wish: &PayWish, repos: &dyn Repos) -> Result<(), DbFault> {
+    match row.state {
+        BookingState::Waitlisted => repos.bookings().set_wish(&row.id, wish),
+        BookingState::Held
+        | BookingState::Offered
+        | BookingState::Booked
+        | BookingState::Cancelled
+        | BookingState::LateCancelled
+        | BookingState::Attended
+        | BookingState::NoShow => Ok(()),
+    }
+}
+
+/// Whoever waited pays as they said when they joined the line, unless they now name a pass.
+fn wish_of(row: Option<&BookingRow>, now: &PayWish, repos: &dyn Repos) -> Result<PayWish, DbFault> {
+    let said = match (row, now) {
+        (Some(row), PayWish::Pass(Wish::Best) | PayWish::PassOrDesk) => {
+            repos.bookings().wish(&row.id)?
+        }
+        (Some(_) | None, _) => None,
+    };
+    Ok(said.unwrap_or_else(|| now.clone()))
 }
 
 /// A sentence's worth of why not.
@@ -220,7 +318,7 @@ struct Guest<'a> {
 fn book(
     place: &Place,
     guest: &Guest<'_>,
-    wish: &BookingAsk,
+    asked: &BookingAsk,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<BookingRow, Stop> {
@@ -228,19 +326,35 @@ fn book(
     waitlist::fill(place, repos, ask)?;
     let current = current(place, guest.person, repos, ask.now)?;
     let facts = facts(place, guest.person, current.as_ref(), repos, ask.now)?;
-    let plan = decide_booking(&facts, wish, ask.now).map_err(|why| refused(&why))?;
-    let (event, pay) = match plan {
-        BookingPlan::Already(_) => return Ok(current.ok_or(ProblemCode::NotFound)?),
-        BookingPlan::JoinWaitlist => (Start::Waits, PayWith::AtDesk),
-        BookingPlan::Confirm { pay } => (Start::HasPlace, pay),
-        BookingPlan::HoldForPayment { until } => (Start::Pays { until }, PayWith::AtDesk),
+    let wish = &BookingAsk {
+        pay: wish_of(current.as_ref(), &asked.pay, repos)?,
+        ..asked.clone()
+    };
+    let plan = match decide_booking(&facts, wish, ask.now) {
+        // The desk books without a pass too, also when the one that was named is of no use now.
+        Err(BookingRefusal::NoUsablePass(_)) if asked.pay == PayWish::PassOrDesk => {
+            decide_booking(&facts, asked, ask.now)
+        }
+        decided => decided,
+    };
+    let plan = plan.map_err(|why| refused(&why))?;
+    let (start, how) = match plan {
+        BookingPlan::Already(_) => {
+            let row = current.ok_or(ProblemCode::NotFound)?;
+            keep_wish(&row, &wish.pay, repos)?;
+            return Ok(row);
+        }
+        BookingPlan::JoinWaitlist => (Start::Waits, None),
+        BookingPlan::Confirm { pay } => (Start::HasPlace, Some(pay)),
+        BookingPlan::HoldForPayment { until } => (Start::Pays { until }, None),
     };
     let row = match current {
-        Some(row) => go_on(row, wish.mode, event, repos, ask)?,
-        None => begin(place, guest, (wish.mode, event), repos, ask)?,
+        Some(row) => go_on(row, wish.mode, start, repos, ask)?,
+        None => begin(place, guest, (wish.mode, start), repos, ask)?,
     };
-    if let PayWith::Pass(used) = pay {
-        passes::take(&used, &row.id, repos, ask)?;
+    keep_wish(&row, &wish.pay, repos)?;
+    if let Some(how) = how {
+        pay(&how, &row, place, repos, ask)?;
     }
     Ok(row)
 }

@@ -12,25 +12,16 @@ use openmind_core::booking::{
     AskedBy, BookingAsk, BookingEvent, BookingState, Ended, IfFull, PayWish, Uses, can_check_in,
 };
 use openmind_core::id::{Booking, Id, Studio};
-use openmind_core::merchant::MerchantState;
-use openmind_core::pass::{Wish, choose};
+use openmind_core::pass::{PassUse, Wish, choose};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource, PaidWith};
 
 use super::cancel::found;
-use super::client::{made, wish};
+use super::client::made;
 use super::settle::is_settled;
 use super::{Guest, Place, book, end, leads_it, sees_who_comes, step, waitlist, works_the_desk};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::passes;
-
-/// While the old system still runs the studio, its bookings are only followed.
-fn check_ours(place: &Place) -> Result<(), Stop> {
-    match place.state {
-        MerchantState::Shadow => Err(ProblemCode::NotLive.into()),
-        MerchantState::Setup | MerchantState::Live | MerchantState::Paused => Ok(()),
-    }
-}
 
 /// A booking in this studio, with its session.
 fn here(
@@ -40,7 +31,7 @@ fn here(
 ) -> Result<(BookingRow, Place), Stop> {
     let row = found(id, repos)?;
     let place = Place::in_studio(&row.session, studio, repos)?;
-    check_ours(&place)?;
+    place.check_ours()?;
     Ok((row, place))
 }
 
@@ -74,14 +65,14 @@ impl Command for BookForClient {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingMade, Stop> {
         let place = Place::in_studio(&self.session_id, &self.studio_id, repos)?;
-        check_ours(&place)?;
+        place.check_ours()?;
         let wish = BookingAsk {
             by: AskedBy::Staff,
             mode: self.attendance.unwrap_or(place.usual_mode()),
-            pay: if self.pays_at_desk {
-                PayWish::AtDesk
-            } else {
-                wish(self.pass_id.as_ref())
+            pay: match &self.pass_id {
+                _ if self.pays_at_desk => PayWish::AtDesk,
+                Some(pass) => PayWish::Pass(Wish::This(pass.clone())),
+                None => PayWish::PassOrDesk,
             },
             if_full: match self.when_full {
                 WhenFull::Refuse => IfFull::Refuse,
@@ -97,13 +88,45 @@ impl Command for BookForClient {
     }
 }
 
+/// Someone was marked as missing and got the visit back, and then came after all.
+fn take_again(
+    row: &BookingRow,
+    place: &Place,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let Some(pass) = repos.passes().last_of(&row.id)? else {
+        return Ok(());
+    };
+    if repos.passes().used_by(&row.id)?.is_some() {
+        return Ok(());
+    }
+    // If the pass is of no use any more, the roster shows that the visit is still to be paid.
+    match used_for(row, place, &Wish::This(pass), repos)? {
+        Some(used) => Ok(passes::take(&used, &row.id, repos, ask)?),
+        None => Ok(()),
+    }
+}
+
+fn used_for(
+    row: &BookingRow,
+    place: &Place,
+    wish: &Wish,
+    repos: &dyn Repos,
+) -> Result<Option<PassUse>, Stop> {
+    let session = place.facts();
+    let held = repos.passes().of(&row.person)?.into_iter();
+    let held: Vec<_> = held.map(|pass| pass.facts).collect();
+    Ok(choose(&held, &session.cover, session.uses, wish).ok())
+}
+
 impl Command for CheckIn {
     type Done = Done;
     const FACTS: Facts = Facts {
         name: "check_in",
         path: "/api/v1/desk/check-in",
         title: "Check in",
-        description: "Notes that someone came. Instructors can do it for their own sessions. It is possible from twelve hours before the start.",
+        description: "Notes that someone came. Instructors can do it for their own sessions. It is possible from twelve hours before the start to a day after the end.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::BookForPeople),
     };
@@ -126,9 +149,14 @@ impl Command for CheckIn {
         if !can_check_in(&place.facts(), ask.now) {
             return Err(ProblemCode::NotOpen.into());
         }
-        if row.state != BookingState::Attended {
-            step(row, BookingEvent::CheckedIn, None, repos, ask)?;
+        if row.state == BookingState::Attended {
+            return Ok(Done {});
         }
+        if is_settled(&place, repos)? {
+            return Err(ProblemCode::NotOpen.into());
+        }
+        let row = step(row, BookingEvent::CheckedIn, None, repos, ask)?;
+        take_again(&row, &place, repos, ask)?;
         Ok(Done {})
     }
 }
@@ -236,9 +264,6 @@ impl Command for ForgiveBooking {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingCancelled, Stop> {
         let (row, place) = here(&self.booking_id, &self.studio_id, repos)?;
-        if row.state == BookingState::LateCancelled || is_settled(&place, repos)? {
-            passes::not_earned(&row.id, &place, repos, ask)?;
-        }
         let ended = Ended {
             event: BookingEvent::Forgiven,
             uses: Uses::GiveBack,
@@ -291,12 +316,8 @@ impl Command for UsePass {
         if !has_place || is_paid(&row, repos)? {
             return Err(ProblemCode::NotOpen.into());
         }
-        let session = place.facts();
-        let held = repos.passes().of(&row.person)?.into_iter();
-        let held: Vec<_> = held.map(|pass| pass.facts).collect();
         let wish = self.pass_id.clone().map_or(Wish::Best, Wish::This);
-        let used = choose(&held, &session.cover, session.uses, &wish)
-            .map_err(|_| ProblemCode::NoUsablePass)?;
+        let used = used_for(&row, &place, &wish, repos)?.ok_or(ProblemCode::NoUsablePass)?;
         passes::take(&used, &row.id, repos, ask)?;
         if is_settled(&place, repos)? {
             passes::earned(&row.id, &place, repos, ask)?;

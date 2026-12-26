@@ -325,7 +325,7 @@ impl Command for ChangeSeries {
         name: "change_series",
         path: "/api/v1/series/change",
         title: "Change what repeats",
-        description: "Changes a series from a day on. It goes on as a new series. What was changed on a single time by hand stays.",
+        description: "Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSchedule),
     };

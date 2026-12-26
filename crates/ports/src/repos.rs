@@ -272,13 +272,6 @@ pub enum DomainEvent {
         tag: Id<Tag>,
     },
     ClientLevelsChanged,
-    /// What it is, or what it costs.
-    ProductChanged {
-        product: Id<Product>,
-    },
-    TaxRatesChanged {
-        merchant: Id<Merchant>,
-    },
     WentLive {
         merchant: Id<Merchant>,
     },
@@ -314,6 +307,13 @@ pub enum DomainEvent {
     PassExtended {
         pass: Id<Pass>,
         until: Date,
+    },
+    /// What it is, or what it costs.
+    ProductChanged {
+        product: Id<Product>,
+    },
+    TaxRatesChanged {
+        merchant: Id<Merchant>,
     },
     BooksClosed {
         merchant: Id<Merchant>,
@@ -389,19 +389,14 @@ pub enum PassChange {
     BackAgain,
 }
 
-/// A line for each kind of thing: its name, the field that names it, and the events about it. An
-/// event without a line does not compile.
-macro_rules! subject {
-    ($event:expr, $($kind:literal $field:ident: $($about:ident)+;)+) => {
+/// One line for each kind of thing: its name, the field with its id, and the events about it.
+macro_rules! subjects {
+    ($event:expr, {
+        $($kind:ident $id:ident: $($about:ident)|+;)+
+    }, company: $($company:ident)|+) => {
         match $event {
-            Self::CompanyFounded { .. }
-            | Self::CompanyChanged { .. }
-            | Self::ClientLevelsChanged
-            | Self::TagsChanged
-            | Self::ProgramsChanged
-            | Self::SignInProviderSet { .. }
-            | Self::SignInProviderRemoved { .. } => ("company", "company"),
-            $($(Self::$about { $field, .. })|+ => ($kind, $field.as_str()),)+
+            $($(DomainEvent::$about { $id, .. })|+ => (stringify!($kind), $id.as_str()),)+
+            $(DomainEvent::$company { .. })|+ => ("company", "company"),
         }
     };
 }
@@ -409,29 +404,31 @@ macro_rules! subject {
 impl DomainEvent {
     /// The kind and id of what the event is about.
     pub fn subject(&self) -> (&'static str, &str) {
-        subject! { self,
-            "custom_role" role: CustomRoleSaved CustomRoleArchived;
-            "studio" studio: StudioChanged StudioOpened StudioClosed;
-            "product" product: ProductChanged;
-            "merchant" merchant: BooksClosed TaxRatesChanged WentLive;
-            "session" session: SessionPlanned SessionChanged SessionOpened SessionCancelled;
-            "booking" booking: BookingMoved;
-            "pass" pass: PassUsed PassUseReturned PassUseFinal PassUseUndone PassExtended PassChanged;
-            "series" series: SeriesStarted SeriesEnded SessionNotMade;
-            "change_set" set: ChangesProposed ChangesApplied ChangesRefused;
-            "service" service: ServiceChanged;
-            "channel" channel: ChannelChanged;
-            "marketing_plan" plan: MarketingPlanChanged;
-            "short_link" code: ShortLinkChanged;
-            "experiment" experiment: ExperimentChanged;
-            "media" media: MediaChanged;
-            "idea" idea: IdeaChanged;
-            "post" post: PostChanged;
-            "person" person: PersonJoined PersonChanged PersonArchived PersonRestored
-                AgentAllowed AgentStopped InstructorChanged ContactsChanged GuardiansChanged
-                PersonTagged PersonUntagged RoleGiven RoleTaken ClientLevelGiven ClientLevelEnded
-                SignedIn SessionEnded SignInWaysChanged;
-        }
+        subjects!(self, {
+            custom_role role: CustomRoleSaved | CustomRoleArchived;
+            studio studio: StudioChanged | StudioOpened | StudioClosed;
+            product product: ProductChanged;
+            merchant merchant: BooksClosed | TaxRatesChanged | WentLive;
+            session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
+            booking booking: BookingMoved;
+            pass pass: PassUsed | PassUseReturned | PassUseFinal | PassUseUndone | PassExtended
+                | PassChanged;
+            series series: SeriesStarted | SeriesEnded | SessionNotMade;
+            change_set set: ChangesProposed | ChangesApplied | ChangesRefused;
+            service service: ServiceChanged;
+            channel channel: ChannelChanged;
+            marketing_plan plan: MarketingPlanChanged;
+            short_link code: ShortLinkChanged;
+            experiment experiment: ExperimentChanged;
+            media media: MediaChanged;
+            idea idea: IdeaChanged;
+            post post: PostChanged;
+            person person: PersonJoined | PersonChanged | PersonArchived | PersonRestored
+                | PersonTagged | PersonUntagged | ContactsChanged | GuardiansChanged
+                | InstructorChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
+                | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;
+        }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged
+            | ProgramsChanged | SignInProviderSet | SignInProviderRemoved)
     }
 }
 

@@ -683,7 +683,7 @@
           },
           "pass_id": {
             "default": null,
-            "description": "Without it, the pass that ends first. Without any pass, they pay at the desk.",
+            "description": "Without it, the best one: for this course, of a membership, then the first to end. Without any pass, they pay at the desk.",
             "pattern": "^pas_[0-9a-z]{26}$",
             "type": [
               "string",
@@ -737,7 +737,7 @@
           },
           "pass_id": {
             "default": null,
-            "description": "Without it, the pass that ends first.",
+            "description": "Without it, the best one: for this course, of a membership, then the first to end.",
             "pattern": "^pas_[0-9a-z]{26}$",
             "type": [
               "string",
@@ -791,7 +791,7 @@
             "type": "string"
           },
           "kept_until": {
-            "description": "The place is kept until then. It must be paid before.",
+            "description": "The place is kept until then: a held one for the payment, an offered one for a yes.",
             "type": [
               "string",
               "null"
@@ -878,84 +878,10 @@
         ],
         "type": "object"
       },
-      "BookingPolicy": {
-        "description": "Read from what is stored, so a field that is missing there has its usual value.",
-        "properties": {
-          "cancel_minutes": {
-            "default": 720,
-            "description": "How many minutes before the start one can still cancel for free.",
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "closes_minutes": {
-            "default": 0,
-            "description": "How many minutes before the start booking closes.",
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "extra_days": {
-            "default": 7,
-            "description": "Days added to a pass that ends within a week, when the studio cancels a session.",
-            "format": "uint16",
-            "maximum": 65535,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "late_cancel": {
-            "$ref": "#/components/schemas/LateRule",
-            "default": "keep_use"
-          },
-          "no_show": {
-            "$ref": "#/components/schemas/MissedRule",
-            "default": "keep_use"
-          },
-          "offer_minutes": {
-            "default": 60,
-            "description": "How long an offered place is kept.",
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "opens_days": {
-            "default": 60,
-            "description": "How many days before the start booking opens.",
-            "format": "uint16",
-            "maximum": 65535,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "quiet_minutes": {
-            "default": 120,
-            "description": "In these last minutes nobody is moved up from the waitlist.",
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "waitlist": {
-            "$ref": "#/components/schemas/WaitlistRule",
-            "default": "book_them"
-          },
-          "waitlist_most": {
-            "default": 20,
-            "description": "How many can wait for one session.",
-            "format": "uint16",
-            "maximum": 65535,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "without_pass": {
-            "$ref": "#/components/schemas/WithoutPass",
-            "default": "refuse"
-          }
-        },
-        "type": "object"
-      },
       "BookingRules": {
         "properties": {
           "rules": {
-            "$ref": "#/components/schemas/BookingPolicy"
+            "$ref": "#/components/schemas/RuleSet"
           },
           "version": {
             "description": "To send with the next change.",
@@ -8020,6 +7946,83 @@
         ],
         "type": "object"
       },
+      "RuleSet": {
+        "additionalProperties": false,
+        "description": "Every rule of a studio about bookings.",
+        "properties": {
+          "cancel_minutes": {
+            "description": "How many minutes before the start one can still cancel for free.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "closes_minutes": {
+            "description": "How many minutes before the start booking closes.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "extra_days": {
+            "description": "Days added to a pass that ends within a week, when the studio cancels a session.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "late_cancel": {
+            "$ref": "#/components/schemas/LateRule"
+          },
+          "no_show": {
+            "$ref": "#/components/schemas/MissedRule"
+          },
+          "offer_minutes": {
+            "description": "How long an offered place is kept.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "opens_days": {
+            "description": "How many days before the start booking opens.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "quiet_minutes": {
+            "description": "In these last minutes nobody is moved up from the waitlist.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "waitlist": {
+            "$ref": "#/components/schemas/WaitlistRule"
+          },
+          "waitlist_most": {
+            "description": "How many can wait for one session.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "without_pass": {
+            "$ref": "#/components/schemas/WithoutPass"
+          }
+        },
+        "required": [
+          "opens_days",
+          "closes_minutes",
+          "cancel_minutes",
+          "late_cancel",
+          "no_show",
+          "waitlist",
+          "waitlist_most",
+          "offer_minutes",
+          "quiet_minutes",
+          "extra_days",
+          "without_pass"
+        ],
+        "type": "object"
+      },
       "Schedule": {
         "properties": {
           "items": {
@@ -8500,10 +8503,10 @@
       },
       "SetBookingRules": {
         "additionalProperties": false,
-        "description": "Replaces them. What is left out gets its usual value.",
+        "description": "Replaces all of them.",
         "properties": {
           "rules": {
-            "$ref": "#/components/schemas/BookingPolicy"
+            "$ref": "#/components/schemas/RuleSet"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -9573,7 +9576,7 @@
           },
           "pass_id": {
             "default": null,
-            "description": "Without it, the pass that ends first.",
+            "description": "Without it, the best one: for this course, of a membership, then the first to end.",
             "pattern": "^pas_[0-9a-z]{26}$",
             "type": [
               "string",
@@ -12656,7 +12659,7 @@
     },
     "/api/v1/desk/check-in": {
       "post": {
-        "description": "Notes that someone came. Instructors can do it for their own sessions. It is possible from twelve hours before the start.",
+        "description": "Notes that someone came. Instructors can do it for their own sessions. It is possible from twelve hours before the start to a day after the end.",
         "operationId": "check_in",
         "parameters": [
           {
@@ -16096,7 +16099,7 @@
     },
     "/api/v1/people/archive": {
       "post": {
-        "description": "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first.",
+        "description": "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first, and what they have booked is cancelled first.",
         "operationId": "archive_person",
         "parameters": [
           {
@@ -18002,7 +18005,7 @@
     },
     "/api/v1/series/change": {
       "post": {
-        "description": "Changes a series from a day on. It goes on as a new series. What was changed on a single time by hand stays.",
+        "description": "Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays.",
         "operationId": "change_series",
         "parameters": [
           {

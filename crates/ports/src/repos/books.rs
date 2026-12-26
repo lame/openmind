@@ -19,6 +19,8 @@ pub struct MerchantRow {
     pub zone: Zone,
     pub tax_mode: TaxMode,
     pub state: MerchantState,
+    /// Since when it runs on Openmind.
+    pub live_from: Option<Timestamp>,
 }
 
 /// What an entry is about, such as one order.

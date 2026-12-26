@@ -99,6 +99,12 @@ pub trait PassRepo {
     fn of(&self, person: &Id<Person>) -> Result<Vec<NamedPass>, DbFault>;
     fn get(&self, pass: &Id<Pass>) -> Result<Option<NamedPass>, DbFault>;
     fn used_by(&self, booking: &Id<Booking>) -> Result<Option<HeldUse>, DbFault>;
+    /// The pass a booking used last, also if it gave the use back.
+    fn last_of(&self, booking: &Id<Booking>) -> Result<Option<Id<Pass>>, DbFault>;
+    /// `false` if it was noted before.
+    fn note_earned(&self, held: &Id<PassUse>, at: Timestamp) -> Result<bool, DbFault>;
+    /// `false` if it was not earned.
+    fn undo_earned(&self, held: &Id<PassUse>) -> Result<bool, DbFault>;
     fn add_use(&self, line: &UseRow, at: Timestamp) -> Result<(), DbFault>;
     /// Gives it a first and a last day.
     fn set_days(&self, pass: &Id<Pass>, from: Date, until: Date) -> Result<(), DbFault>;

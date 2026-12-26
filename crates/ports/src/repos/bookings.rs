@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::booking::{Attendance, BookingState, Places};
+use openmind_core::booking::{Attendance, BookingState, PayWish, Places};
 use openmind_core::id::{Booking, Id, Person, Session, Studio};
 use openmind_core::schedule::Slot;
 use serde::{Deserialize, Serialize};
@@ -90,6 +90,12 @@ pub trait BookingRepo {
         session: &Id<Session>,
         person: &Id<Person>,
     ) -> Result<Option<BookingRow>, DbFault>;
+    /// Those cancelled late, of one person or of all.
+    fn late(
+        &self,
+        session: &Id<Session>,
+        person: Option<&Id<Person>>,
+    ) -> Result<Vec<BookingRow>, DbFault>;
     /// All that are live.
     fn live_in(&self, session: &Id<Session>) -> Result<Vec<BookingRow>, DbFault>;
     /// Fails if this person has a live one for the session.
@@ -130,6 +136,23 @@ pub trait BookingRepo {
         session: &Id<Session>,
         mode: Attendance,
     ) -> Result<Option<BookingRow>, DbFault>;
+    /// How someone who waits wants to pay. `None`: they said nothing about it.
+    fn wish(&self, booking: &Id<Booking>) -> Result<Option<PayWish>, DbFault>;
+    /// Also instead of what they said before.
+    fn set_wish(&self, booking: &Id<Booking>, wish: &PayWish) -> Result<(), DbFault>;
+    /// Sessions still to come that someone waits for or has an offer in, by their id.
+    fn with_line(
+        &self,
+        after: Option<&Id<Session>>,
+        now: Timestamp,
+        most: u32,
+    ) -> Result<Vec<Id<Session>>, DbFault>;
+    /// Offers of a session that are open for longer than this.
+    fn offered_after(
+        &self,
+        session: &Id<Session>,
+        last: Timestamp,
+    ) -> Result<Vec<BookingRow>, DbFault>;
     /// The lowest and the highest number in line, if anyone waits.
     fn line_ends(&self, session: &Id<Session>) -> Result<Option<(i64, i64)>, DbFault>;
     /// Holds and offers that are over, in one session or in all.

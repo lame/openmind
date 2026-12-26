@@ -44,11 +44,13 @@ fn check_seller(seller: &Id<Merchant>, repos: &dyn Repos, ask: &Ask<'_>) -> Resu
     require(ask.actor, &Need::AnyOf(needs.collect()))?;
     let merchants = repos.books().merchants()?;
     let state = merchants.iter().find(|one| one.id == *seller);
-    if state.is_some_and(|one| one.state == MerchantState::Shadow) {
-        // The old system still says who has what.
-        return Err(ProblemCode::NotLive.into());
+    match state.map(|one| one.state) {
+        Some(MerchantState::Setup | MerchantState::Live) => Ok(()),
+        // The old system still says who has what, or everything stands still for now.
+        Some(MerchantState::Shadow | MerchantState::Paused) | None => {
+            Err(ProblemCode::NotLive.into())
+        }
     }
-    Ok(())
 }
 
 /// One that staff can change. A pass of a membership follows the membership.

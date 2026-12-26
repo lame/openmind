@@ -20,6 +20,8 @@ pub const HOLD: SignedDuration = SignedDuration::from_mins(10);
 /// How long after the end staff can still set right who came. Then the outcome is final, and what
 /// was paid for it is earned.
 pub const TO_SET_RIGHT: SignedDuration = SignedDuration::from_hours(24);
+/// An offer that ends sooner is not worth making: nobody would see it in time.
+const SHORTEST_OFFER: SignedDuration = SignedDuration::from_mins(5);
 /// How long before the start people can be checked in.
 const EARLY: SignedDuration = SignedDuration::from_hours(12);
 
@@ -96,7 +98,12 @@ impl BookingState {
             | (Self::Booked, E::CancelledInTime)
             | (Self::LateCancelled | Self::NoShow, E::Forgiven)
             | (
-                Self::Held | Self::Waitlisted | Self::Offered | Self::Booked | Self::Attended,
+                Self::Held
+                | Self::Waitlisted
+                | Self::Offered
+                | Self::Booked
+                | Self::Attended
+                | Self::NoShow,
                 E::SessionCancelled,
             ) => Ok(Self::Cancelled),
             (Self::Booked, E::CancelledLate) => Ok(Self::LateCancelled),
@@ -137,6 +144,13 @@ pub enum Attendance {
 pub struct Places {
     pub in_person: u32,
     pub online: u32,
+}
+
+impl BookingFacts {
+    /// Whether nobody more can take part in this way.
+    pub fn is_full(&self, mode: Attendance) -> bool {
+        self.session.places.minus(self.taken).of(mode) == 0
+    }
 }
 
 impl Places {
@@ -207,8 +221,11 @@ pub enum IfFull {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PayWish {
+    /// Without one the studio's rules decide.
     Pass(Wish),
-    /// Later, at the front desk. Staff only.
+    /// With the best pass, or else at the front desk. Only staff begin with this.
+    PassOrDesk,
+    /// Later, at the front desk. Only staff begin with this.
     AtDesk,
 }
 
@@ -324,14 +341,14 @@ fn check_open(facts: &BookingFacts, by: AskedBy, now: Timestamp) -> Result<(), B
 }
 
 fn has_place(facts: &BookingFacts, ask: &BookingAsk) -> bool {
-    let left = facts.session.places.minus(facts.taken).of(ask.mode);
-    left > 0 || (ask.by, ask.if_full) == (AskedBy::Staff, IfFull::AddPlace)
+    !facts.is_full(ask.mode) || (ask.by, ask.if_full) == (AskedBy::Staff, IfFull::AddPlace)
 }
 
 fn can_wait(facts: &BookingFacts, now: Timestamp) -> CanWait {
-    let is_on = facts.policy.waitlist != WaitlistRule::Off;
+    // A line that can no longer move is not worth waiting in.
+    let moves = free_place(&facts.policy, facts.session.starts_at, now) != FreePlace::Leave;
     let has_room = facts.waiting < u32::from(facts.policy.waitlist_most);
-    if is_on && has_room && now < facts.session.starts_at {
+    if moves && has_room {
         CanWait::Yes
     } else {
         CanWait::No
@@ -347,10 +364,12 @@ fn pay(
     let at_desk = BookingPlan::Confirm {
         pay: PayWith::AtDesk,
     };
-    let wish = match (&ask.pay, ask.by) {
-        (PayWish::Pass(wish), _) => wish,
-        (PayWish::AtDesk, AskedBy::Staff) => return Ok(at_desk),
-        (PayWish::AtDesk, AskedBy::Client) => &Wish::Best,
+    // Whoever names a pass wants that one, and hears why not.
+    let (wish, instead) = match &ask.pay {
+        PayWish::AtDesk => return Ok(at_desk),
+        PayWish::PassOrDesk => (&Wish::Best, WithoutPass::AtDesk),
+        PayWish::Pass(Wish::Best) => (&Wish::Best, facts.policy.without_pass),
+        PayWish::Pass(wish @ Wish::This(_)) => (wish, WithoutPass::Refuse),
     };
     let problems = match choose(&facts.passes, &session.cover, session.uses, wish) {
         Ok(used) => {
@@ -359,12 +378,6 @@ fn pay(
             });
         }
         Err(problems) => problems,
-    };
-    // Whoever names a pass wants that one, and hears why not.
-    let instead = match (wish, ask.by) {
-        (Wish::This(_), _) => WithoutPass::Refuse,
-        (Wish::Best, AskedBy::Staff) => WithoutPass::AtDesk,
-        (Wish::Best, AskedBy::Client) => facts.policy.without_pass,
     };
     match instead {
         WithoutPass::Refuse => Err(BookingRefusal::NoUsablePass(problems)),
@@ -463,26 +476,27 @@ pub enum FreePlace {
     Leave,
 }
 
-pub fn free_place(policy: &BookingPolicy, starts_at: Timestamp, now: Timestamp) -> FreePlace {
+/// When every offer is over. Nobody can take a place after booking closes, and in the last minutes
+/// nobody has to look.
+pub fn last_offer(policy: &BookingPolicy, starts_at: Timestamp) -> Timestamp {
     let quiet_from = earlier(starts_at, minutes(policy.quiet_minutes));
-    if policy.waitlist == WaitlistRule::Off || now >= quiet_from {
+    quiet_from.min(policy.closes_at(starts_at))
+}
+
+pub fn free_place(policy: &BookingPolicy, starts_at: Timestamp, now: Timestamp) -> FreePlace {
+    let last = last_offer(policy, starts_at);
+    if policy.waitlist == WaitlistRule::Off || now >= last {
         return FreePlace::Leave;
     }
-    let cancel_until = policy.cancel_until(starts_at);
-    let asked = later(now, minutes(policy.offer_minutes));
     // Past the limit a place cannot be given back for free, so nobody gets one without a yes.
-    let last = if now < cancel_until {
-        cancel_until
-    } else {
-        quiet_from
-    };
-    if policy.waitlist == WaitlistRule::BookThem && now < cancel_until {
-        FreePlace::Give
-    } else {
-        FreePlace::Offer {
-            until: asked.min(last),
-        }
+    if policy.waitlist == WaitlistRule::BookThem && now < policy.cancel_until(starts_at) {
+        return FreePlace::Give;
     }
+    if later(now, SHORTEST_OFFER) > last {
+        return FreePlace::Leave;
+    }
+    let until = later(now, minutes(policy.offer_minutes)).min(last);
+    FreePlace::Offer { until }
 }
 
 fn minutes(number: u32) -> SignedDuration {

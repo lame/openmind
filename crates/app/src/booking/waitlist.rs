@@ -4,16 +4,17 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::booking::policy::{BookingPolicy, WaitlistRule};
 use openmind_core::booking::{
     AskedBy, Attendance, BookingAsk, BookingEvent, BookingPlan, BookingRefusal, FreePlace, IfFull,
-    PayWish, PayWith, decide_booking, free_place,
+    PayWish, PayWith, decide_booking, free_place, last_offer,
 };
 use openmind_core::pass::Wish;
 use openmind_core::schedule::SessionState;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
+use openmind_ports::repos::jobs::JobName;
 
-use super::{Place, facts, step};
+use super::{Place, facts, pay, step, wish_of};
 use crate::action::{Ask, Stop};
-use crate::passes;
+use crate::places::kept;
 
 /// More than one session can ever keep for people who are paying or thinking.
 const ALL: u32 = 10_000;
@@ -33,6 +34,7 @@ pub fn fill(place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop>
         step(row, BookingEvent::RanOut, None, repos, ask)?;
     }
     let policy = &place.rules.booking;
+    shorten_offers(place, repos, ask)?;
     let is_open = place.live.is_some()
         && session.state == SessionState::Open
         && ask.now < policy.closes_at(session.slot.starts_at);
@@ -49,6 +51,25 @@ pub fn fill(place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop>
     Ok(())
 }
 
+/// The session or the rules may have changed since an offer was made, and it never outlives booking.
+fn shorten_offers(place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let session = &place.session;
+    let last = last_offer(&place.rules.booking, session.slot.starts_at);
+    for row in repos.bookings().offered_after(&session.id, last)? {
+        if last <= ask.now {
+            step(row, BookingEvent::RanOut, None, repos, ask)?;
+            continue;
+        }
+        let row = BookingRow {
+            runs_out_at: Some(last),
+            ..row
+        };
+        kept(repos.bookings().change(&row)?)?;
+        repos.jobs().wake(JobName::MoveWaitlists, last)?;
+    }
+    Ok(())
+}
+
 /// Someone who can no longer come, or has nothing to pay with, is passed over.
 fn move_up(
     place: &Place,
@@ -57,10 +78,14 @@ fn move_up(
     ask: &Ask<'_>,
 ) -> Result<Next, Stop> {
     let facts = facts(place, &first.person, Some(&first), repos, ask.now)?;
+    if facts.session.places.of(first.mode) > 0 && facts.is_full(first.mode) {
+        // It is not their turn yet, so whether they can come and pay does not matter yet.
+        return Ok(Next::Stop);
+    }
     let wish = BookingAsk {
         by: AskedBy::Client,
         mode: first.mode,
-        pay: PayWish::Pass(Wish::Best),
+        pay: wish_of(Some(&first), &PayWish::Pass(Wish::Best), repos)?,
         if_full: IfFull::Refuse,
     };
     let starts_at = place.session.slot.starts_at;
@@ -92,11 +117,9 @@ fn move_up(
         }
     };
     match how {
-        (FreePlace::Give, pay) => {
+        (FreePlace::Give, how) => {
             let row = step(first, BookingEvent::PlaceGiven, None, repos, ask)?;
-            if let PayWith::Pass(used) = pay {
-                passes::take(&used, &row.id, repos, ask)?;
-            }
+            pay(&how, &row, place, repos, ask)?;
         }
         (FreePlace::Offer { until }, _) => {
             step(first, BookingEvent::PlaceOffered, Some(until), repos, ask)?;
@@ -106,13 +129,13 @@ fn move_up(
     Ok(Next::Look)
 }
 
-/// The same after a change of the schedule, for a session that people wait for.
+/// The same after a change of the schedule, for a session that people booked.
 pub fn after_change(
     session: &openmind_ports::repos::schedule::SessionRow,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    if repos.bookings().line_ends(&session.id)?.is_none() {
+    if !repos.bookings().has_any(&session.id)? {
         return Ok(());
     }
     let session = repos.schedule().session(&session.id)?;

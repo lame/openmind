@@ -612,6 +612,7 @@ CREATE UNIQUE INDEX booking_once ON bookings (session_id, person_id)
   WHERE state IN ('held','waitlisted','offered','booked','attended','no_show');
 CREATE INDEX bookings_person ON bookings (person_id, created_at);
 CREATE INDEX bookings_session ON bookings (session_id, state);
+CREATE INDEX bookings_waiting ON bookings (session_id) WHERE state = 'waitlisted';
 CREATE INDEX bookings_holds ON bookings (hold_expires_at) WHERE hold_expires_at IS NOT NULL;
 
 CREATE TABLE course_enrolments (
@@ -826,6 +827,20 @@ CREATE TABLE order_lines (
 ) STRICT;
 CREATE INDEX order_lines_product ON order_lines (product_id);
 CREATE INDEX order_lines_order ON order_lines (order_id);
+
+-- How someone who waits wants to pay, for when their turn comes. No row: with the best pass they have.
+CREATE TABLE booking_wishes (
+  booking_id TEXT PRIMARY KEY REFERENCES bookings,
+  pays TEXT NOT NULL CHECK (pays IN ('pass','desk','pass_or_desk')),
+  entitlement_id TEXT REFERENCES entitlements,
+  CHECK ((pays = 'pass') = (entitlement_id IS NOT NULL))
+) STRICT;
+
+-- The uses that are final, so what was paid for them is earned. A row goes when the use is given back.
+CREATE TABLE earned_uses (
+  use_id TEXT PRIMARY KEY REFERENCES entitlement_uses,
+  at INTEGER NOT NULL
+) STRICT;
 
 -- A pass that nobody can use for a while. It then lasts longer by these days.
 CREATE TABLE entitlement_freezes (

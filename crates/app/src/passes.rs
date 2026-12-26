@@ -17,7 +17,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::booking::Place;
 use crate::family::on_behalf_of;
-use worth::{bring_up_to_date, visit_is_worth};
+use worth::{bring_up_to_date, visit_is_not_worth, visit_is_worth};
 
 fn note(event: &DomainEvent, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     repos.events().add(event, ask.actor, ask.now)
@@ -44,7 +44,7 @@ pub fn take(
     note(&DomainEvent::PassUsed { pass, booking }, repos, ask)
 }
 
-/// Gives back what a booking still has of a pass. `None` if it has nothing.
+/// Gives back what a booking still has of a pass, also when it was earned already. `None` if it has nothing.
 pub fn give_back(
     booking: &Id<Booking>,
     repos: &dyn Repos,
@@ -53,6 +53,7 @@ pub fn give_back(
     let Some(held) = repos.passes().used_by(booking)? else {
         return Ok(None);
     };
+    not_earned(&held, booking, repos, ask)?;
     let row = UseRow {
         id: ask.new_id()?,
         pass: held.pass.clone(),
@@ -72,36 +73,37 @@ pub fn give_back(
     Ok(Some(held))
 }
 
-/// The visit took place, or is lost: what was paid for it is earned. Nothing of a studio that is
-/// not live is, because its books are kept elsewhere.
+/// The visit took place, or is lost: what was paid for it is earned, once. Nothing from before the
+/// studio went live is, because its books were kept elsewhere.
 pub fn earned(
     booking: &Id<Booking>,
     place: &Place,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
-    let held = repos.passes().used_by(booking)?;
-    let Some(held) = held.filter(|_| place.live.is_some()) else {
+    let Some(held) = repos.passes().used_by(booking)? else {
         return Ok(());
     };
-    visit_is_worth(&held, true, place, repos, ask)?;
+    if !place.is_in_our_books() || !repos.passes().note_earned(&held.id, ask.now)? {
+        return Ok(());
+    }
+    visit_is_worth(&held, place, repos, ask)?;
     let (pass, booking) = (held.pass, booking.clone());
     note(&DomainEvent::PassUseFinal { pass, booking }, repos, ask)
 }
 
-/// It was earned, and will be given back after all. To be called before [`give_back`].
-pub fn not_earned(
+/// Takes that back, if it was earned.
+fn not_earned(
+    held: &HeldUse,
     booking: &Id<Booking>,
-    place: &Place,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
-    let held = repos.passes().used_by(booking)?;
-    let Some(held) = held.filter(|_| place.live.is_some()) else {
+    if !repos.passes().undo_earned(&held.id)? {
         return Ok(());
-    };
-    visit_is_worth(&held, false, place, repos, ask)?;
-    let (pass, booking) = (held.pass, booking.clone());
+    }
+    visit_is_not_worth(held, repos, ask)?;
+    let (pass, booking) = (held.pass.clone(), booking.clone());
     note(&DomainEvent::PassUseUndone { pass, booking }, repos, ask)
 }
 

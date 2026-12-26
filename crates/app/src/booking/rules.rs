@@ -7,6 +7,7 @@ use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
 use openmind_core::id::Id;
 use openmind_core::merchant::MerchantState;
+use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
@@ -40,7 +41,7 @@ impl Query for GetBookingRules {
         let rules = repos.places().rules(&self.studio_id)?;
         let rules = rules.ok_or(ProblemCode::NotFound)?;
         Ok(BookingRules {
-            rules: rules.booking,
+            rules: rules.booking.into(),
             version: rules.version,
         })
     }
@@ -61,7 +62,7 @@ impl Command for SetBookingRules {
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
-            rules: BookingPolicy::default(),
+            rules: BookingPolicy::default().into(),
             version: 1,
         }
     }
@@ -72,16 +73,19 @@ impl Command for SetBookingRules {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         setting(&self.studio_id, repos, ask)?;
-        let wrong = self.rules.wrong_field();
+        let rules = BookingPolicy::from(self.rules);
+        let wrong = rules.wrong_field();
         // Nobody can pay online yet, so a place would be kept in vain.
         let wrong =
-            wrong.or((self.rules.without_pass == WithoutPass::PayOnline).then_some("without_pass"));
+            wrong.or((rules.without_pass == WithoutPass::PayOnline).then_some("without_pass"));
         if let Some(field) = wrong {
             let field = format!("rules.{field}");
             return Err(Refusal::fields(&[(&field, FieldCode::WrongForm)]).into());
         }
         let places = repos.places();
-        kept(places.set_booking_policy(&self.studio_id, &self.rules, self.version)?)?;
+        kept(places.set_booking_policy(&self.studio_id, &rules, self.version)?)?;
+        // A line that could not move may do so now.
+        repos.jobs().wake(JobName::MoveWaitlists, ask.now)?;
         let studio = self.studio_id.clone();
         let event = DomainEvent::StudioChanged { studio };
         repos.events().add(&event, ask.actor, ask.now)?;
@@ -115,6 +119,7 @@ impl Command for GoLive {
             return Err(ProblemCode::NotOpen.into());
         }
         repos.books().go_live(&row.id, ask.now)?;
+        repos.jobs().wake(JobName::MoveWaitlists, ask.now)?;
         let event = DomainEvent::WentLive { merchant: row.id };
         repos.events().add(&event, ask.actor, ask.now)?;
         Ok(Done {})

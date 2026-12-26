@@ -8,13 +8,13 @@ use openmind_core::id::{Id, Pass};
 use openmind_core::merchant::LiveMerchant;
 use openmind_core::pass::{PassFacts, PassState, UsesLeft, is_over};
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::books::Source;
+use openmind_ports::repos::books::{LastEntry, Source, Standing};
 use openmind_ports::repos::passes::{HeldUse, NamedPass};
 use openmind_ports::repos::{DomainEvent, PassChange, Repos};
 
 use crate::action::Ask;
 use crate::booking::Place;
-use crate::books::{Happened, live, settle, sums};
+use crate::books::{Happened, live, settle, sums, take_back};
 
 fn sold_as(pass: &PassFacts) -> SoldAs {
     match pass.course {
@@ -49,10 +49,9 @@ fn sides<'a>(
         .map(|((seller, host), pass)| Sides { seller, host, pass }))
 }
 
-/// The visit is worth this much: its share of the pass, or nothing if it was let pass after all.
+/// The visit counts: its share of the pass is income.
 pub fn visit_is_worth(
     held: &HeldUse,
-    took_place: bool,
     place: &Place,
     repos: &dyn Repos,
     ask: &Ask<'_>,
@@ -61,14 +60,11 @@ pub fn visit_is_worth(
         return Ok(());
     };
     let sold = sold_as(&pass.facts);
-    let at_host = seller.id() == host.id();
-    let (own, hosted) = match (took_place, at_host) {
-        (false, _) => (None, None),
-        (true, true) => (sums(earned(sold, held.value))?, None),
-        (true, false) => {
-            let away = sums(earned_elsewhere(seller.id(), host.id(), sold, held.value))?;
-            (away.seller, away.host)
-        }
+    let (own, hosted) = if seller.id() == host.id() {
+        (sums(earned(sold, held.value))?, None)
+    } else {
+        let away = sums(earned_elsewhere(seller.id(), host.id(), sold, held.value))?;
+        (away.seller, away.host)
     };
     let kind = EntryKind::RevenueEarned;
     let what = |merchant, side| Happened {
@@ -79,6 +75,24 @@ pub fn visit_is_worth(
     };
     settle(repos, ask, &what(&seller, SourceKind::PassUse), kind, own)?;
     settle(repos, ask, &what(host, SourceKind::HostedUse), kind, hosted)
+}
+
+/// It does not count after all. What the books say about it is taken back, on both sides.
+pub fn visit_is_not_worth(held: &HeldUse, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    let merchants = repos.books().merchants()?;
+    for side in [SourceKind::PassUse, SourceKind::HostedUse] {
+        let source = source(side, held.id.as_str());
+        let last = repos.books().last(EntryKind::RevenueEarned, &source)?;
+        let last = last.filter(|last| last.standing == Standing::Counts);
+        let Some(LastEntry { row, .. }) = last else {
+            continue;
+        };
+        let merchant = merchants.iter().find(|one| one.id == row.merchant);
+        if let Some(merchant) = merchant {
+            take_back(repos, ask, &merchant.zone, &row)?;
+        }
+    }
+    Ok(())
 }
 
 /// Today in the studio that is furthest behind, so no pass ends while it is still its last day

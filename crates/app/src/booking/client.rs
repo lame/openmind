@@ -21,7 +21,7 @@ pub(super) fn made(row: BookingRow) -> BookingMade {
     }
 }
 
-pub(super) fn wish(pass: Option<&Id<Pass>>) -> PayWish {
+fn wish(pass: Option<&Id<Pass>>) -> PayWish {
     PayWish::Pass(pass.map_or(Wish::Best, |pass| Wish::This(pass.clone())))
 }
 

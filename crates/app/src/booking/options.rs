@@ -6,14 +6,14 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::booking::policy::LateRule;
 use openmind_core::booking::{
-    AskedBy, BookingAsk, BookingPlan, BookingRefusal, BookingState, CanWait, IfFull, PayWish,
-    PayWith, decide_booking,
+    AskedBy, BookingAsk, BookingFacts, BookingPlan, BookingRefusal, BookingState, CanWait, IfFull,
+    PayWish, PayWith, decide_booking,
 };
 use openmind_core::id::{Id, Pass, Person};
 use openmind_core::pass::Wish;
 use openmind_ports::repos::Repos;
 
-use super::{Place, current, facts, refused};
+use super::{Place, current, facts, refused, waitlist, wish_of};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
 use crate::passes::told;
@@ -55,11 +55,20 @@ fn outlook(decided: Result<BookingPlan, BookingRefusal>, current: Option<Booking
     }
 }
 
-fn choices(place: &Place, person: &Id<Person>, repos: &dyn Repos) -> Result<Vec<PassChoice>, Stop> {
-    let session = place.facts();
+/// By the same facts as the booking, which know of a visit that a late cancel used up.
+fn choices(
+    facts: &BookingFacts,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+) -> Result<Vec<PassChoice>, Stop> {
+    let session = &facts.session;
+    let problem = |id: &Id<Pass>| {
+        let pass = facts.passes.iter().find(|pass| pass.id == *id)?;
+        pass.use_for(&session.cover, session.uses).err()
+    };
     let passes = repos.passes().of(person)?.into_iter();
     let choices = passes.map(|pass| PassChoice {
-        problem: pass.facts.use_for(&session.cover, session.uses).err(),
+        problem: problem(&pass.facts.id),
         pass: told(pass),
     });
     Ok(choices.collect())
@@ -91,12 +100,14 @@ impl Query for GetBookingOptions {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingOptions, Stop> {
         let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
         let place = Place::for_clients(&self.session_id, repos)?;
+        // As the booking would. A question keeps nothing of it.
+        waitlist::fill(&place, repos, ask)?;
         let current = current(&place, &person, repos, ask.now)?;
         let facts = facts(&place, &person, current.as_ref(), repos, ask.now)?;
         let wish = BookingAsk {
             by: AskedBy::Client,
             mode: self.attendance.unwrap_or(place.usual_mode()),
-            pay: PayWish::Pass(Wish::Best),
+            pay: wish_of(current.as_ref(), &PayWish::Pass(Wish::Best), repos)?,
             if_full: IfFull::Refuse,
         };
         let state = current.as_ref().map(|row| row.state);
@@ -117,7 +128,7 @@ impl Query for GetBookingOptions {
                 Some(_) | None => None,
             },
             pass_id: found.pass,
-            passes: choices(&place, &person, repos)?,
+            passes: choices(&facts, &person, repos)?,
             cancel_until: policy.cancel_until(place.session.slot.starts_at),
             late_cancel_costs_visit: policy.late_cancel == LateRule::KeepUse,
         })
