@@ -118,7 +118,10 @@ impl Command for CancelBooking {
         if row.state == BookingState::Cancelled || is_over(&row, ask.now) {
             // Sent twice, or it ended by itself. Either way it is what they want, also when a
             // payment for it still comes.
-            repos.bookings().untie(&row.id)?;
+            let now = repos.bookings().live(&row.session, &row.person)?;
+            if now.is_none_or(|now| now.id == row.id || is_over(&now, ask.now)) {
+                repos.bookings().untie(&row.id)?;
+            }
             return Ok(BookingCancelled {
                 state: BookingState::Cancelled,
                 visit_returned: false,

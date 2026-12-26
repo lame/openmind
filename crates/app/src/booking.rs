@@ -101,12 +101,6 @@ impl Place {
             Some(run) => repos.courses().run(run)?,
             None => None,
         };
-        if rules.booking.without_pass == WithoutPass::PayOnline
-            && !takes_cards(&rules.merchant, repos)?
-        {
-            // A place would be kept, and nobody could pay for it.
-            rules.booking.without_pass = WithoutPass::Refuse;
-        }
         if let Some(option) = &option {
             rules.booking = policy_of(option, rules.booking);
         }
@@ -125,6 +119,10 @@ impl Place {
             live_from: merchant.live_from,
             live: LiveMerchant::check(merchant.id, merchant.zone, merchant.state),
         })
+    }
+
+    pub fn takes_cards(&self, repos: &dyn Repos) -> Result<bool, DbFault> {
+        takes_cards(&self.rules.merchant, repos)
     }
 
     /// The last moment to cancel for free.
@@ -418,6 +416,10 @@ pub fn book(
         decided => decided,
     };
     let plan = plan.map_err(|why| refused(&why))?;
+    if matches!(plan, BookingPlan::HoldForPayment { .. }) && !place.takes_cards(repos)? {
+        // It would be kept, and nobody could pay for it.
+        return Err(ProblemCode::NoUsablePass.into());
+    }
     let (start, how) = match plan {
         BookingPlan::Already(_) => {
             let row = current.ok_or(ProblemCode::NotFound)?;
@@ -428,7 +430,6 @@ pub fn book(
         BookingPlan::Confirm { pay } => (Start::HasPlace, Some(pay)),
         BookingPlan::HoldForPayment { until } => (Start::Pays { until }, None),
     };
-    let was_kept = facts.current == Some(BookingState::Held);
     let row = match current {
         Some(row) => go_on(row, wish.mode, start, repos, ask)?,
         None => begin(place, guest, (wish.mode, start), repos, ask)?,
@@ -437,7 +438,7 @@ pub fn book(
     if let Some(how) = how {
         pay(&how, &row, place, repos, ask)?;
     }
-    if was_kept {
+    if row.state == BookingState::Booked {
         paying::no_more_to_pay(&row, repos, ask)?;
     }
     Ok(row)
@@ -497,7 +498,10 @@ fn go_on(
     ask: &Ask<'_>,
 ) -> Result<BookingRow, Stop> {
     let (event, until) = match start {
-        Start::HasPlace if row.state == BookingState::Held => (BookingEvent::PaidFor, None),
+        Start::HasPlace if row.state == BookingState::Held => {
+            // The place that is kept is the one they get, in the room or online.
+            return step(row, BookingEvent::PaidFor, None, repos, ask);
+        }
         Start::HasPlace => (BookingEvent::Accepted, None),
         Start::Pays { until } => (BookingEvent::AcceptedToPay, Some(until)),
         Start::Waits => return Ok(row),

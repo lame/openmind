@@ -175,6 +175,9 @@ function Kept({ place: { state, kept_until } }: { place: Place }) {
   const texts = useMessages().payPage;
   const language = useLanguage();
   const { now } = usePlatform();
+  if (state === 'booked' || state === 'attended') {
+    return <p>{texts.placeBooked}</p>;
+  }
   const isKept = state === 'held' && kept_until != null && now() < new Date(kept_until);
   return <p>{isKept ? texts.keptUntil(hereText(kept_until, language)) : texts.keptNoMore}</p>;
 }
@@ -187,8 +190,9 @@ function useOutcome({ state }: Place): string {
     case 'no_show':
       return texts.placeBooked;
     case 'waitlisted':
-    case 'offered':
       return texts.placeWaits;
+    case 'offered':
+      return texts.placeOffered;
     case 'held':
     case 'cancelled':
     case 'late_cancelled':
@@ -226,7 +230,10 @@ function GoOn({ stage, form }: { stage: Stage; form: CardForm }) {
     return stage === 'paid' ? (
       <PaidPlace place={form.place} />
     ) : (
-      <Link to="/bookings">{texts.toBookings}</Link>
+      <>
+        {form.place.state === 'booked' && <p>{texts.placeBooked}</p>}
+        <Link to="/bookings">{texts.toBookings}</Link>
+      </>
     );
   }
   return stage === 'paid' || form.is_bill ? (

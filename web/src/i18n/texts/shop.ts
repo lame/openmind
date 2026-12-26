@@ -106,6 +106,7 @@ export const pay = both(
     placeBooked: 'Your place is booked.',
     placeWaits:
       'The class is full now, so you are the first in line. What you bought is not used until you have a place.',
+    placeOffered: 'A place is free for you. Take it in your bookings before the time is over.',
     placeGone:
       'Your place is not booked. What you bought is yours, and you can book another class with it.',
     keepsCard:
@@ -150,6 +151,7 @@ export const pay = both(
     placeBooked: 'Tu lugar está reservado.',
     placeWaits:
       'La clase está llena ahora, así que eres el primer turno en la lista de espera. Lo que compraste no se usa hasta que tengas un lugar.',
+    placeOffered: 'Hay un lugar para ti. Tómalo en tus reservas antes de que se acabe el tiempo.',
     placeGone:
       'Tu lugar no está reservado. Lo que compraste es tuyo, y puedes reservar otra clase con eso.',
     keepsCard:

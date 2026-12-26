@@ -117,6 +117,10 @@ impl Query for GetBookingOptions {
         let state = current.as_ref().map(|row| row.state);
         let mut found = outlook(decide_booking(&facts, &wish, ask.now), state);
         let mut problem = found.problem.as_ref().map(|why| refused(why).code);
+        if found.outlook == Outlook::PayNow && !place.takes_cards(repos)? {
+            found.outlook = Outlook::NotPossible;
+            problem = Some(ProblemCode::NoUsablePass);
+        }
         if place.live.is_none() && state.is_none() {
             (found.outlook, found.pass) = (Outlook::NotPossible, None);
             problem = Some(ProblemCode::NotLive);

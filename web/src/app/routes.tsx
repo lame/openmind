@@ -44,7 +44,9 @@ function NotHere() {
   );
 }
 
-const text = (value: unknown): string =>
+/** The last one counts if a name comes twice. */
+const text = (value: unknown): string => (Array.isArray(value) ? one(value.at(-1)) : one(value));
+const one = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
 /** How someone comes in without leaving the page. What waits for them is read again by itself. */

@@ -12,6 +12,7 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::jobs::JobName;
 
+use super::paying::no_more_to_pay;
 use super::{Place, facts, pay, step, wish_of};
 use crate::action::{Ask, Stop};
 use crate::places::kept;
@@ -92,6 +93,10 @@ fn move_up(
     let policy = &place.rules.booking;
     let how = match decide_booking(&facts, &wish, ask.now) {
         Ok(BookingPlan::Confirm { pay }) => (free_place(policy, starts_at, ask.now), pay),
+        // It is nobody's fault here that cards are not taken now, so the line waits.
+        Ok(BookingPlan::HoldForPayment { .. }) if !place.takes_cards(repos)? => {
+            return Ok(Next::Stop);
+        }
         // They must pay first, so they cannot be booked without a word.
         Ok(BookingPlan::HoldForPayment { .. }) => {
             let asking = BookingPolicy {
@@ -120,6 +125,7 @@ fn move_up(
         (FreePlace::Give, how) => {
             let row = step(first, BookingEvent::PlaceGiven, None, repos, ask)?;
             pay(&how, &row, place, repos, ask)?;
+            no_more_to_pay(&row, repos, ask)?;
         }
         (FreePlace::Offer { until }, _) => {
             step(first, BookingEvent::PlaceOffered, Some(until), repos, ask)?;

@@ -5,16 +5,16 @@ use std::collections::BTreeSet;
 use openmind_contract::checkout::PaidPlace;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::SaleLine;
-use openmind_core::booking::{AskedBy, BookingAsk, BookingState, HOLD, IfFull, PayWish};
+use openmind_core::booking::{AskedBy, BookingAsk, BookingState, HOLD, IfFull, PayWish, PayWith};
 use openmind_core::id::{Booking, Id, Order, Person, Product};
 use openmind_core::order::Fulfilment;
-use openmind_core::pass::Wish;
+use openmind_core::pass::{Wish, choose};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::orders::SoldLine;
 
-use super::{Guest, Place, book, is_over};
+use super::{Guest, Place, book, facts, is_over, pay};
 use crate::action::{Ask, Stop};
 use crate::checkout::leave;
 use crate::family::on_behalf_of;
@@ -75,19 +75,20 @@ pub fn check_fits(
     fits.then_some(()).ok_or_else(does_not)
 }
 
-/// The order is paid, so the place that it was for is booked. The passes are there already, and
-/// they also pay for another place that is kept for whoever got them.
+/// The order is paid, so the place that it was for is booked. The passes are there already. If they
+/// were bought for no place, they pay for those that are kept for whoever got them.
 pub fn paid(
     order: &Id<Order>,
     lines: &[SoldLine],
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    for row in repos.bookings().paid_with(order)? {
-        // Any other place was not waiting for this money.
-        if matches!(row.state, BookingState::Held | BookingState::Cancelled) {
-            take_place(&row, repos, ask)?;
-        }
+    let tied = repos.bookings().paid_with(order)?;
+    for row in &tied {
+        take_place(row, repos, ask)?;
+    }
+    if !tied.is_empty() {
+        return Ok(());
     }
     let passes = lines.iter().map(|one| &one.line);
     let passes =
@@ -120,17 +121,38 @@ fn take_place(row: &BookingRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), 
         Ok(now) if now.state == BookingState::Waitlisted && now.id != row.id => {
             go_first(now, repos)
         }
-        Ok(_) | Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => Ok(()),
+        Ok(now) => pay_later(&now, &place, repos, ask),
+        Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => Ok(()),
         Err(Stop::Db(fault)) => Err(fault.into()),
     }
 }
 
-/// A place that was kept is paid by a pass now. So nobody pays for it in a form that is still open.
+/// The desk may have booked them without a pass while the money was on its way.
+fn pay_later(
+    row: &BookingRow,
+    place: &Place,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let is_there = matches!(row.state, BookingState::Booked | BookingState::Attended);
+    if !is_there || repos.passes().used_by(&row.id)?.is_some() {
+        return Ok(());
+    }
+    let facts = facts(place, &row.person, Some(row), repos, ask.now)?;
+    let session = &facts.session;
+    match choose(&facts.passes, &session.cover, session.uses, &Wish::Best) {
+        Ok(used) => Ok(pay(&PayWith::Pass(used), row, place, repos, ask)?),
+        Err(_) => Ok(()),
+    }
+}
+
+/// They have the place, so nobody pays for it in a form that is still open. The order stays with
+/// the booking, because its money may be on its way already.
 pub fn no_more_to_pay(row: &BookingRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     for order in repos.bookings().open_orders(&row.session, &row.person)? {
         leave(&order, repos, ask)?;
     }
-    Ok(repos.bookings().untie(&row.id)?)
+    Ok(())
 }
 
 /// What became of the place that an order is for.

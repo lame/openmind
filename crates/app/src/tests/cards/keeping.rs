@@ -3,8 +3,8 @@
 use std::num::{NonZeroU8, NonZeroU16};
 
 use openmind_contract::bookings::{
-    BookingMade, BookingOptions, Bookings, CancelBooking, GetBookingOptions, ListMyBookings,
-    Outlook,
+    BookForClient, BookingMade, BookingOptions, Bookings, CancelBooking, GetBookingOptions,
+    ListMyBookings, Outlook,
 };
 use openmind_contract::checkout::{Checkout, LeaveCheckout, StartCheckout};
 use openmind_contract::products::{CoverageLine, CreateProduct};
@@ -123,6 +123,27 @@ impl Studio {
         passes.items.first().and_then(|pass| pass.left)
     }
 
+    /// Bo's own pass with five visits, from the staff.
+    fn gives_bo_a_pass(&self) {
+        self.shop.till.office.studio.script(
+            "INSERT INTO entitlements
+             SELECT 'pas' || substr(person_id, 4), person_id, 'prd_00000000010000000000000000',
+               'mer_00000000010000000000000000', 'courtesy', NULL, 5, 0, '2027-01-01', NULL,
+               'active', 0
+             FROM people WHERE given_name = 'Bo';",
+        );
+    }
+
+    fn gives_eve_and_cy_passes(&self) {
+        self.shop.till.office.studio.script(
+            "INSERT INTO entitlements
+             SELECT 'pas' || substr(person_id, 4), person_id, 'prd_00000000010000000000000000',
+               'mer_00000000010000000000000000', 'courtesy', NULL, 5, 0, '2027-01-01', NULL,
+               'active', 0
+             FROM people WHERE given_name IN ('Eve', 'Cy');",
+        );
+    }
+
     fn options(&self, class: usize) -> BookingOptions {
         let asked = format!("session_id={}", self.classes[class]);
         read(self.shop.till.asks::<GetBookingOptions>(BO, &asked))
@@ -227,12 +248,7 @@ fn who_pays_when_the_place_is_gone_is_first_in_line() {
     let order = studio.starts(&studio.keeps(0));
     studio.shop.waits(minutes(11));
     // Eve and Cy have passes.
-    studio.shop.till.office.studio.script(
-        "INSERT INTO entitlements
-         SELECT 'pas' || substr(person_id, 4), person_id, 'prd_00000000010000000000000000',
-           'mer_00000000010000000000000000', 'courtesy', NULL, 5, 0, '2027-01-01', NULL, 'active', 0
-         FROM people WHERE given_name IN ('Eve', 'Cy');",
-    );
+    studio.gives_eve_and_cy_passes();
     let taken: BookingMade = read(studio.books(EVE, 0));
     let mut waits = booking(&studio.classes[0]);
     waits.wait = true;
@@ -420,12 +436,7 @@ fn a_pass_that_comes_another_way_books_the_place_too() {
     let studio = open(1);
     let order = studio.starts(&studio.keeps(0));
     studio.shop.till.works();
-    studio.shop.till.office.studio.script(
-        "INSERT INTO entitlements
-         SELECT 'pas' || substr(person_id, 4), person_id, 'prd_00000000010000000000000000',
-           'mer_00000000010000000000000000', 'courtesy', NULL, 5, 0, '2027-01-01', NULL, 'active', 0
-         FROM people WHERE given_name = 'Bo';",
-    );
+    studio.gives_bo_a_pass();
     assert_eq!(studio.options(0).outlook, Outlook::UsesPass);
     let made: BookingMade = read(studio.books(BO, 0));
     assert_eq!(made.state, BookingState::Booked);
@@ -483,4 +494,65 @@ fn nobody_keeps_a_place_that_can_not_be_paid() {
     assert_eq!(code(refused), Some(ProblemCode::NoUsablePass));
     // And the owner can still change the other rules.
     studio.pays_online();
+}
+
+#[test]
+fn a_line_waits_while_cards_are_not_taken() {
+    let studio = open(1);
+    studio.gives_eve_and_cy_passes();
+    let taken: BookingMade = read(studio.books(EVE, 0));
+    let mut waits = booking(&studio.classes[0]);
+    waits.wait = true;
+    assert!(studio.shop.till.act(BO, &waits).is_ok());
+    let office = &studio.shop.till.office.studio;
+    office.script("UPDATE connections SET state = 'needs_sign_in'");
+    let booking_id = taken.booking_id;
+    let gone = studio.shop.till.act(EVE, &CancelBooking { booking_id });
+    assert!(gone.is_ok());
+    assert_eq!(studio.state(BO), Some(BookingState::Waitlisted));
+}
+
+#[test]
+fn money_on_its_way_pays_for_what_the_desk_booked_meanwhile() {
+    let studio = open(1);
+    let order = studio.starts(&studio.keeps(0));
+    studio.shop.till.works();
+    assert!(studio.shop.till.stripe.fills_in("pi_000", GOOD_CARD));
+    let at_desk = BookForClient {
+        session_id: studio.classes[0].clone(),
+        person_id: id(BO),
+        ..BookForClient::example()
+    };
+    let made: BookingMade = read(studio.shop.till.act(ANA, &at_desk));
+    assert_eq!(made.state, BookingState::Booked);
+    assert_eq!(stands(&studio.shop.checks(&order)), PAID);
+    assert_eq!(studio.visits_left(), Some(9), "the visit is not paid twice");
+    let place = studio.shop.checks(&order).place.unwrap();
+    assert_eq!(place.state, BookingState::Booked);
+}
+
+#[test]
+fn a_place_that_ran_out_and_is_booked_again_is_not_paid_twice() {
+    let studio = open(1);
+    let order = studio.starts(&studio.keeps(0));
+    studio.shop.till.works();
+    studio.shop.waits(minutes(11));
+    studio.gives_bo_a_pass();
+    let made: BookingMade = read(studio.books(BO, 0));
+    assert_eq!(made.state, BookingState::Booked);
+    studio.shop.till.works();
+    assert_eq!(studio.shop.checks(&order).order.state, OrderState::Void);
+}
+
+#[test]
+fn the_place_that_is_kept_is_the_one_they_get() {
+    let studio = open(1);
+    studio.keeps(0);
+    let sql = "UPDATE bookings SET attendance_mode = 'online'";
+    studio.shop.till.office.studio.script(sql);
+    studio.gives_bo_a_pass();
+    let made: BookingMade = read(studio.books(BO, 0));
+    assert_eq!(made.state, BookingState::Booked);
+    let online = "SELECT count(*) AS n FROM bookings WHERE attendance_mode = 'online'";
+    assert_eq!(studio.shop.till.office.studio.count(online), 1);
 }
