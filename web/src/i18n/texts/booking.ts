@@ -103,6 +103,8 @@ export const booking = both(
     past: 'Earlier',
     withName: (name: string) => `with ${name}`,
     toPay: 'Still to be paid',
+    billed: 'Your bill is waiting to be paid',
+    hasDeposit: 'Your deposit is paid, the rest comes at the session',
     paidFrom: (time: string) => `On ${time} a visit is taken from a pass, if there is one.`,
     offByStudio: 'Cancelled by the studio',
     cancelIt: 'Cancel it',
@@ -143,7 +145,10 @@ export const booking = both(
     dearer: (price: string) => `With this instructor it costs ${price}.`,
     passOrPay:
       'A visit is taken from a pass that covers it. If you have none, ask the studio first.',
-    passOrAfter: 'If a pass of yours covers it, a visit is used. Otherwise you pay afterwards.',
+    passOrAfter:
+      'If a pass of yours covers it, a visit is used. Otherwise you get a bill the day after.',
+    passOrInvoice: (days: number) =>
+      `If a pass of yours covers it, a visit is used. Otherwise you get an invoice the day after, with ${days} ${days === 1 ? 'day' : 'days'} to pay it.`,
     cancelLater: 'Until when you can cancel for free is shown with your bookings.',
     usesVisits: (visits: number) => `It takes ${visits} visits from a pass.`,
     bookedNow: 'It is booked. We send you an email with the details.',
@@ -233,6 +238,8 @@ export const booking = both(
     past: 'Anteriores',
     withName: (name) => `con ${name}`,
     toPay: 'Falta pagarlo',
+    billed: 'Tu cuenta está por pagar',
+    hasDeposit: 'Tu depósito está pagado, el resto se paga en la sesión',
     paidFrom: (time) => `El ${time} se usa una visita de un pase, si hay uno.`,
     offByStudio: 'Cancelada por el estudio',
     cancelIt: 'Cancelarla',
@@ -273,7 +280,10 @@ export const booking = both(
     dearer: (price) => `Con esta persona cuesta ${price}.`,
     passOrPay:
       'Se usa una visita de un pase que lo cubra. Si no tienes ninguno, pregúntale antes al estudio.',
-    passOrAfter: 'Si uno de tus pases lo cubre, se usa una visita. Si no, pagas después.',
+    passOrAfter:
+      'Si uno de tus pases lo cubre, se usa una visita. Si no, recibes la cuenta al día siguiente.',
+    passOrInvoice: (days) =>
+      `Si uno de tus pases lo cubre, se usa una visita. Si no, recibes una factura al día siguiente, con ${days} ${days === 1 ? 'día' : 'días'} para pagarla.`,
     cancelLater: 'Con tus reservas verás hasta cuándo puedes cancelar gratis.',
     usesVisits: (visits) => `Usa ${visits} visitas de un pase.`,
     bookedNow: 'Está reservada. Te enviamos un correo con los detalles.',

@@ -9,18 +9,14 @@ use openmind_core::membership::{
 };
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
-use openmind_core::order::{
-    Fulfilment, LineAsk, OrderAsk, OrderEvent, OrderState, TaxRate, price_order,
-};
+use openmind_core::order::{Fulfilment, OrderEvent};
 use openmind_core::pass::{PassSource, PassState};
 use openmind_core::product::{MembershipTerms, ProductTerms, UsesPerPeriod};
-use openmind_core::tax::rate_on;
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::memberships::{
     Bill, MembershipRow, PeriodRow, PeriodState, pass_source,
 };
-use openmind_ports::repos::orders::{OrderLineRow, OrderRow, SoldThrough};
+use openmind_ports::repos::orders::{OrderLineRow, OrderRow};
 use openmind_ports::repos::passes::{NewPass, UseReason, UseRow};
 use openmind_ports::repos::{DomainEvent, MembershipChange, Repos, Saved};
 
@@ -28,7 +24,7 @@ use super::charge::charge;
 use super::{Work, earning};
 use crate::action::{Ask, Stop};
 use crate::books::{Happened, call_off, sums, write};
-use crate::prices::versions;
+use crate::sales::billing::{Owed, order_of};
 use crate::sales::{moves, source};
 
 pub fn note(
@@ -257,65 +253,6 @@ pub fn period(row: &MembershipRow, number: u32, days: Days, amount: Cents) -> Pe
     }
 }
 
-/// The order of a period, at the price that was agreed and with the tax of that day.
-fn order_of(
-    row: &MembershipRow,
-    seller: &MerchantRow,
-    repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<(OrderRow, OrderLineRow), DbFault> {
-    let rate = repos.products().tax_of(&row.product)?;
-    let rates = repos.products().tax_rates()?;
-    let day = seller.zone.day(ask.now);
-    let tax = rate.map_or(TaxRate::NONE, |id| rate_on(&versions(&rates, &id), day));
-    let line = LineAsk {
-        sold: SoldAs::Memberships,
-        unit: row.agreement.price,
-        quantity: std::num::NonZeroU32::MIN,
-        tax,
-    };
-    let priced = price_order(&OrderAsk {
-        lines: vec![line],
-        discount: None,
-        tax: seller.tax_mode,
-        tip: Cents::ZERO,
-    });
-    let priced = priced.map_err(|_| DbFault::TooLarge)?;
-    let order = OrderRow {
-        id: ask.new_id()?,
-        number: repos.orders().next_number()?,
-        merchant: row.merchant.clone(),
-        studio: row.studio.clone(),
-        buyer: Some(row.payer.clone()),
-        sold_by: None,
-        through: SoldThrough::Billing,
-        state: OrderState::AwaitingPayment,
-        currency: seller.currency,
-        subtotal: priced.subtotal,
-        discount: priced.discount,
-        tax: priced.tax,
-        tip: priced.tip,
-        total: priced.total,
-        expires_at: None,
-        created_at: ask.now,
-        paid_at: None,
-        version: 1,
-    };
-    let line = OrderLineRow {
-        id: ask.new_id()?,
-        product: row.product.clone(),
-        price: None,
-        for_person: Some(row.person.clone()),
-        quantity: 1,
-        unit: row.agreement.price,
-        discount: Cents::ZERO,
-        tax: priced.tax,
-        total: priced.total,
-        gives: Fulfilment::Membership,
-    };
-    Ok((order, line))
-}
-
 /// A new period begins. It is owed from now on, and the member has its pass at once.
 pub fn bill(row: &mut MembershipRow, days: Days, work: &Work<'_>) -> Result<(), Stop> {
     let Work {
@@ -326,7 +263,17 @@ pub fn bill(row: &mut MembershipRow, days: Days, work: &Work<'_>) -> Result<(), 
     } = *work;
     let number = last_period(row, repos)?.map_or(1, |last| last.number.saturating_add(1));
     if row.agreement.price > Cents::ZERO {
-        let (order, line) = order_of(row, seller, repos, ask)?;
+        let owed = Owed {
+            studio: &row.studio,
+            buyer: &row.payer,
+            for_person: &row.person,
+            product: &row.product,
+            sold: SoldAs::Memberships,
+            gives: Fulfilment::Membership,
+            price: row.agreement.price,
+            pay_by: None,
+        };
+        let (order, line) = order_of(&owed, seller, repos, ask)?;
         repos.orders().add(&order, std::slice::from_ref(&line))?;
         let goods = line.total.minus(line.tax).map_err(|_| DbFault::TooLarge)?;
         let owed = PeriodRow {

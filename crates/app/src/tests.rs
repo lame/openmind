@@ -24,6 +24,7 @@ use crate::sign_in::EXAMPLE_SET_UP_CODE;
 mod agents;
 mod arrivals;
 mod backups;
+mod bills;
 mod board;
 mod book_checks;
 mod booking;
@@ -35,6 +36,7 @@ mod change_sets;
 mod clips;
 mod courses;
 mod credit;
+mod deposits;
 mod desk;
 mod discounts;
 mod experiments;
@@ -590,6 +592,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("keep_my_membership", ProblemCode::NotFound),
     ("resume_billing", ProblemCode::NotFound),
     ("waive_period", ProblemCode::NotFound),
+    ("let_bill_go", ProblemCode::NotFound),
     ("get_booking_rules", ProblemCode::NotFound),
     ("set_booking_rules", ProblemCode::NotFound),
     ("list_free_times", ProblemCode::NotFound),

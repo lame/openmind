@@ -17,6 +17,7 @@ use openmind_ports::repos::schedule::SessionRow;
 
 use crate::action::{Ask, Stop};
 
+pub(crate) mod bills;
 mod calendar;
 mod dates;
 mod letters;

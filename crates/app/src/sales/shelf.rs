@@ -263,10 +263,36 @@ pub fn price_later(
         history: History::Known,
         ..buyer(line.for_person.as_ref(), repos)?
     };
-    let prices = repos.products().prices(now)?.into_iter();
-    let own = prices.filter(|row| row.product == line.product);
+    let price = price_at(&line.product, &buyer, repos, now)?;
+    Ok(price.unwrap_or(line.unit))
+}
+
+fn price_at(
+    product: &Id<Product>,
+    buyer: &Buyer,
+    repos: &dyn Repos,
+    at: Timestamp,
+) -> Result<Option<Cents>, DbFault> {
+    let prices = repos.products().prices(at)?.into_iter();
+    let own = prices.filter(|row| row.product == *product);
     let own: Vec<_> = own.map(|row| row.price).collect();
-    Ok(price_now(&own, &buyer, now).map_or(line.unit, |price| price.amount))
+    Ok(price_now(&own, buyer, at).map(|price| price.amount))
+}
+
+/// What a visit cost this person at that time. `None`: it had no price.
+pub fn price_of_visit(
+    product: &Id<Product>,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    at: Timestamp,
+) -> Result<Option<Cents>, DbFault> {
+    // Whoever comes for a session is no new client by the time of its bill, so their price is
+    // that of everyone, or of their tag.
+    let buyer = Buyer {
+        history: History::Known,
+        ..buyer(Some(person), repos)?
+    };
+    price_at(product, &buyer, repos, at)
 }
 
 pub fn is_here(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
