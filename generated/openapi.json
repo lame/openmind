@@ -8724,6 +8724,10 @@
             "description": "By language.",
             "type": "object"
           },
+          "of_membership": {
+            "description": "It follows the membership, so it is not changed by itself.",
+            "type": "boolean"
+          },
           "pass_id": {
             "pattern": "^pas_[0-9a-z]{26}$",
             "type": "string"
@@ -8742,7 +8746,8 @@
         "required": [
           "pass_id",
           "name",
-          "state"
+          "state",
+          "of_membership"
         ],
         "type": "object"
       },

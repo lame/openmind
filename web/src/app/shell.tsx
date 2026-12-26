@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useRead } from '../api/hooks.ts';
-import { SEES_SALES } from '../features/sales/rights.ts';
+import { SEES_SALES } from '../parts/rights.ts';
 import { AskAgain } from '../features/sign-in/confirm.tsx';
 import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';

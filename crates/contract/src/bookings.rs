@@ -116,6 +116,8 @@ pub struct PassInfo {
     /// The last good day, once it is known.
     #[schemars(with = "Option<String>")]
     pub until: Option<Date>,
+    /// It follows the membership, so it is not changed by itself.
+    pub of_membership: bool,
 }
 
 /// Cancels a booking of the caller or of someone they look after. Also leaves a waitlist, and turns

@@ -1,4 +1,5 @@
 import type { Schemas } from '../../api/client.ts';
+import { cardText } from '../../parts/cards.ts';
 import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
@@ -7,10 +8,6 @@ import { usePlatform } from '../../platform/platform.ts';
 import { Button, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 
 type Card = Schemas['SavedCard'];
-
-/** Such as "Visa •••• 4242". */
-export const cardText = ({ brand, last4 }: Pick<Card, 'brand' | 'last4'>): string =>
-  `${brand.slice(0, 1).toUpperCase()}${brand.slice(1)} •••• ${last4}`;
 
 export function Cards() {
   const texts = useMessages().ownedPage;

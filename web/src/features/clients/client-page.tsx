@@ -9,9 +9,12 @@ import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { useTags } from '../../parts/tags.ts';
 import { Item, List, Note, Page, Row, Section } from '../../ui/page.tsx';
+import { MembershipsOf } from './memberships.tsx';
+import { PassesOf } from './passes.tsx';
+import { PurchasesOf } from './purchases.tsx';
 import { DetailFields, readDetails } from './details.tsx';
 import { Family } from './family.tsx';
-import { BookingsOf, FormsOf, PassesOf } from './visits.tsx';
+import { BookingsOf, FormsOf } from './visits.tsx';
 
 type Person = Schemas['PersonRecord'];
 export interface About {
@@ -32,7 +35,9 @@ export function ClientPage({ personId }: { personId: string }) {
             <Details person={person} canEdit={canEdit} />
             <Contacts person={person} canEdit={canEdit} />
             <BookingsOf person={personId} />
+            <MembershipsOf person={personId} />
             <PassesOf person={personId} />
+            <PurchasesOf person={personId} />
             <FormsOf person={personId} />
             <Family person={person} canEdit={canEdit} />
             <PersonTags person={person} canEdit={canEdit} />

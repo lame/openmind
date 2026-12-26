@@ -26,6 +26,7 @@ export const tenVisits: Schemas['PassInfo'] = {
   left: 7,
   granted: 10,
   until: '2027-06-30',
+  of_membership: false,
 };
 
 export const usesPass: Schemas['BookingOptions'] = {

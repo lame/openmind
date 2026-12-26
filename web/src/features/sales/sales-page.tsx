@@ -4,7 +4,7 @@ import { OrderList } from '../../parts/order-item.tsx';
 import { OpenStudio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Note, Page, Row, Section } from '../../ui/page.tsx';
-import { SEES_SALES } from './rights.ts';
+import { SEES_SALES } from '../../parts/rights.ts';
 
 /** As many as the server sends at once. */
 const PAGE = 50;

@@ -533,6 +533,8 @@ fn some_visits_move_on_to_the_next_period() {
         passes.map(|pass| pass.left.unwrap()).collect()
     };
     assert_eq!(left(&club), [8, 8]);
+    let mut passes = club.till.passes().into_iter();
+    assert!(passes.all(|pass| pass.of_membership));
     club.on("2027-02-05");
     assert_eq!(left(&club), [8, 11, 8]);
     club.till.uses_visits(&club.till.passes()[1].pass_id, 9, 0);

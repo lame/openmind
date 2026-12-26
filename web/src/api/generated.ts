@@ -8184,6 +8184,8 @@ export interface components {
             readonly name: {
                 readonly [key: string]: string;
             };
+            /** @description It follows the membership, so it is not changed by itself. */
+            readonly of_membership: boolean;
             readonly pass_id: string;
             readonly state: components["schemas"]["PassState"];
             /** @description The last good day, once it is known. */

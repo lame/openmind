@@ -5,12 +5,12 @@ import { dateText, momentText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
+import { cardText } from '../../parts/cards.ts';
 import { useOwnLanguage } from '../../parts/company.ts';
 import type { Me } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Alert, Item, List, Note, Section } from '../../ui/page.tsx';
-import { cardText } from './cards.tsx';
 
 type Membership = Schemas['MembershipInfo'];
 
