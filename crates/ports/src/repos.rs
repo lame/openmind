@@ -4,12 +4,14 @@
 use jiff::Timestamp;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
+use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    AuthSession, ClientLevel, Company as CompanyKind, CustomRole, Id, Merchant, Person,
-    PersonLevel, RoleGrant, Service, Studio, Tag,
+    AuthSession, Channel, ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea,
+    MarketingPlan, Merchant, Person, PersonLevel, RoleGrant, Service, SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
+use openmind_core::posting::PostState;
 use openmind_core::sign_in::Proof;
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
@@ -22,8 +24,10 @@ use openmind_core::outside::Provider;
 use crate::effects::{EffectRepo, Notice};
 
 pub mod directory;
+pub mod experiments;
 pub mod factors;
 pub mod levels;
+pub mod marketing;
 pub mod outside;
 pub mod people;
 pub mod places;
@@ -33,8 +37,10 @@ pub mod tags;
 pub mod team;
 
 use directory::DirectoryRepo;
+use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use levels::LevelRepo;
+use marketing::{MarketingRepo, PostRepo};
 use outside::OutsideRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
@@ -68,11 +74,15 @@ pub trait Repos {
     fn directory(&self) -> &dyn DirectoryRepo;
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
+    fn experiments(&self) -> &dyn ExperimentRepo;
     fn factors(&self) -> &dyn FactorRepo;
     fn levels(&self) -> &dyn LevelRepo;
+    fn links(&self) -> &dyn LinkRepo;
+    fn marketing(&self) -> &dyn MarketingRepo;
     fn outside(&self) -> &dyn OutsideRepo;
     fn people(&self) -> &dyn PeopleRepo;
     fn places(&self) -> &dyn PlaceRepo;
+    fn posts(&self) -> &dyn PostRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
     fn services(&self) -> &dyn ServiceRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
@@ -203,6 +213,26 @@ pub enum DomainEvent {
         tag: Id<Tag>,
     },
     ClientLevelsChanged,
+    ChannelChanged {
+        channel: Id<Channel>,
+    },
+    MarketingPlanChanged {
+        plan: Id<MarketingPlan>,
+    },
+    ShortLinkChanged {
+        code: String,
+    },
+    ExperimentChanged {
+        experiment: Id<Experiment>,
+        state: ExperimentState,
+    },
+    IdeaChanged {
+        idea: Id<Idea>,
+    },
+    PostChanged {
+        post: Id<SocialPost>,
+        state: PostState,
+    },
     ClientLevelGiven {
         person: Id<Person>,
         level: Id<ClientLevel>,
@@ -234,6 +264,12 @@ impl DomainEvent {
             | Self::StudioOpened { studio }
             | Self::StudioClosed { studio } => ("studio", studio.as_str()),
             Self::ServiceChanged { service } => ("service", service.as_str()),
+            Self::ChannelChanged { channel } => ("channel", channel.as_str()),
+            Self::MarketingPlanChanged { plan } => ("marketing_plan", plan.as_str()),
+            Self::ShortLinkChanged { code } => ("short_link", code),
+            Self::ExperimentChanged { experiment, .. } => ("experiment", experiment.as_str()),
+            Self::IdeaChanged { idea } => ("idea", idea.as_str()),
+            Self::PostChanged { post, .. } => ("post", post.as_str()),
             Self::PersonJoined { person }
             | Self::PersonArchived { person }
             | Self::PersonRestored { person }

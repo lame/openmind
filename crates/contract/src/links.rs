@@ -1,0 +1,44 @@
+//! Short links for posts, emails and printed codes.
+
+use openmind_core::id::{Id, MarketingPlan};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateShortLink {
+    /// The page it leads to, beginning with `https://`.
+    pub target: String,
+    /// Where it will stand, such as `instagram` or `door-poster`. Small letters and dashes.
+    pub source: String,
+    /// What kind of place that is, such as `social`, `email` or `print`.
+    pub medium: String,
+    #[serde(default)]
+    pub plan_id: Option<Id<MarketingPlan>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ShortLinkInfo {
+    pub code: String,
+    /// What to copy.
+    pub link: String,
+    pub target: String,
+    pub source: String,
+    pub medium: String,
+    pub plan_id: Option<Id<MarketingPlan>>,
+    /// How often it was opened, by people and by programs that look ahead.
+    pub clicks: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ShortLinks {
+    pub items: Vec<ShortLinkInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeShortLink {
+    pub code: String,
+    /// The new page. What is already printed or posted leads there too.
+    pub target: String,
+}

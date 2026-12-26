@@ -45,7 +45,22 @@ A draft can be saved with problems, and can be planned only without any. One rul
 | 3 | TikTok, YouTube, Threads | TikTok shows posts of an app that has not passed its audit only to the poster; YouTube needs Google's check; Threads is under Meta's review |
 | 4 | Pinterest, LinkedIn | Each has its own access program |
 
-All of this is **[check]** at each network's own page (section 13). Where a network does not allow posting, or its review is not done, the hub still plans the post. At the time, it sends a reminder to the phone with the text copied and the picture saved, so the person posts in two taps. So the hub is useful from the first day, for every network.
+All of this is **[check]** at each network's own page (section 13). Where a network does not allow posting, or its review is not done, the hub still plans the post. At the time, it reminds the person who wrote it, by email with the words ready to copy. With the phone apps, the reminder comes to the phone with the text copied and the picture saved, so the person posts in two taps. If the author no longer works on that channel, the one who approved the post is reminded. So the hub is useful from the first day, for every network.
+
+**A channel** is one page or profile at a network, for one studio or for the whole company. It exists before any connection does, so a studio can plan from the first day and a person posts by hand. When a network's adapter comes, a channel can be tied to a connection; one Meta connection then serves an Instagram and a Facebook channel.
+
+**The states of a post:**
+
+```
+draft ──ask──► waiting_approval ──approve──► scheduled ──its time──► reminded ──a person posts──► published
+  ▲  └────────────approve, by someone who may──────▲   └──its time, connected──► publishing ──► published | failed | uncertain
+  └── sent back with a note        new words: waits for approval again, and keeps its time
+```
+
+- Someone who may only write asks for approval, for a time of their own or for the next free one. That time is kept from then on.
+- An approval is of the words. Moving a post keeps it; new words end it.
+- Whoever works for one studio sees and changes only the channels of that studio. Ideas and plans are shared by everyone in marketing.
+- An assistant can write drafts and ask for approval. It can never approve or move a post by itself.
 
 **Publishing** follows section 5: one effect for each post, sent once, and settled by looking if the answer was lost. A post about a class that has since been cancelled, moved or filled is held, and the owner is asked.
 
@@ -59,9 +74,9 @@ All of this is **[check]** at each network's own page (section 13). Where a netw
 
 ## A/B tests
 
-**What can be tested:** a page, a block on a page, a named slot on an outside site, an email's subject or text, the words of an offer. **Not prices:** two people seeing two prices for the same class harms trust, and in some places is regulated.
+**What can be tested:** a named slot on any site is built. A page, a block on a page, an email's subject or text and the words of an offer follow with the site editor, the messages and the offers. **Not prices:** two people seeing two prices for the same class harms trust, and in some places is regulated.
 
-The goal can be a real booking or sale, since those happen in the same system.
+The goal can be a real booking or sale, since those happen in the same system. Until those are built, the page itself says when a goal was reached: a click, or a look at the schedule.
 
 ```rust
 /// The same visitor always gets the same answer. A stored answer wins over a new draw.
@@ -83,13 +98,15 @@ pub fn visitors_needed(rate: Bps, lift: Bps) -> Option<u64>;
 pub fn moved_shares(chances: &[Chance]) -> Vec<(Id<ExperimentVersion>, Bps)>;
 ```
 
+- **On a site:** the page asks `GET /api/v1/public/experiments/choose?slot=…&visitor=…`, which needs no second request to ask for permission first. It shows the words it gets, or its own words for the version of that name. Then it says `seen`, and later `goal`.
 - **Draw:** a keyed hash of test and visitor falls in the shares. The answer is stored with the visitor's first view and stays for the whole test.
 - **Fail safe:** a slow, broken, paused or unknown test shows the present version. On an outside site the limit is 400 ms.
-- **Counting:** once for each visitor at each step. `seen` is when it was really on screen. Goals count within `goal_days` after it. Bots and staff are never counted.
+- **Counting:** once for each visitor at each step. `seen` is when it was really on screen. Goals count within `goal_days` after it. Staff who are signed in are never counted. Programs that run no script never say `seen`.
 - **Judging:** the chance that each version is the best, from its counts. Nothing is said before the smallest sample, and a test runs at least two full weeks, because studios have weekly rhythms. A winner needs a chance of 95%. There is no real difference when picking the version in front would cost less than 2% of the goal rate on average, or when three months have not found a winner. This is the only place in `core` that needs decimal numbers. It has its own module, with a written lint exception, and tests against known results.
-- **Sharing:** fixed, or moving nightly to the better version, each keeping at least 10%.
-- **Ending:** the hub shows the result in one sentence and asks a person. "Keep the winner" puts it in place as a normal edit.
+- **Sharing:** fixed. Moving nightly to the better version, each keeping at least 10%, has its rule and comes later, with a column for it.
+- **Ending:** the hub shows the result in one sentence and asks a person. From then on everyone sees the version that was picked, until another test runs there. On a hosted site, "Keep the winner" also puts it in place as a normal edit.
 - **Search engines** get versions as people do, with one canonical address.
+- **Who may:** whoever writes for the hub makes, pauses and cancels a test. Only who may approve starts one or picks the winner. After the start, its versions stay as they are.
 - **Privacy:** the unit is a keyed hash of a random first-party id. Units are deleted 30 days after the end; daily counts stay. Where consent to such an id is needed, the site says `consent: false`, and the visitor gets the present version uncounted.
 
 Small studios have few visitors. The set-up screen says how long a test will take with this studio's own numbers, and advises against a test that would need more than three months.
@@ -104,6 +121,6 @@ The hub works fully without AI. A company can connect its own assistant through 
 
 ## From post to booking
 
-Each post, email and QR code uses a short link, `/l/<code>`, that adds campaign tags. The visit is stored in `visits_web`, and an order remembers the last known touch before it. The plan's page then says, for example, "3 posts and 1 email: 412 visits, 9 bookings, $630". We say "after seeing", not "because of".
+Each post, email and QR code uses a short link, `/l/<code>`, that adds campaign tags (`utm_source`, `utm_medium` and the tag of the plan) and counts how often it was opened. It can lead to another page later, so a printed code never goes stale. The count includes programs that look ahead for a preview. The rest of this section follows with bookings. The visit is stored in `visits_web`, and an order remembers the last known touch before it. The plan's page then says, for example, "3 posts and 1 email: 412 visits, 9 bookings, $630". We say "after seeing", not "because of".
 
 If the site uses Google Analytics or Meta Pixel, the widgets send the usual events to them, with the same event id as our server sends, so nothing is counted twice. No health-related field is ever sent.

@@ -76,6 +76,52 @@
         ],
         "type": "object"
       },
+      "ApprovePost": {
+        "additionalProperties": false,
+        "description": "Approves the words as they are, and plans the post.",
+        "properties": {
+          "post_id": {
+            "pattern": "^pst_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostWhen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Leave it out to take the time that was asked for."
+          }
+        },
+        "required": [
+          "post_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ArchiveChannel": {
+        "additionalProperties": false,
+        "description": "Refused while posts for it are still planned.",
+        "properties": {
+          "channel_id": {
+            "pattern": "^chn_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_id"
+        ],
+        "type": "object"
+      },
       "ArchiveClientLevel": {
         "additionalProperties": false,
         "description": "Whoever has the level no longer does.",
@@ -87,6 +133,19 @@
         },
         "required": [
           "client_level_id"
+        ],
+        "type": "object"
+      },
+      "ArchiveIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "idea_id": {
+            "pattern": "^ide_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idea_id"
         ],
         "type": "object"
       },
@@ -106,6 +165,20 @@
         "required": [
           "studio_id",
           "location_id"
+        ],
+        "type": "object"
+      },
+      "ArchiveMarketingPlan": {
+        "additionalProperties": false,
+        "description": "Takes it off the list. Its posts stay.",
+        "properties": {
+          "plan_id": {
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id"
         ],
         "type": "object"
       },
@@ -181,6 +254,37 @@
         ],
         "type": "object"
       },
+      "AskApproval": {
+        "additionalProperties": false,
+        "properties": {
+          "post_id": {
+            "pattern": "^pst_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostWhen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Leave it out to let the approver pick."
+          }
+        },
+        "required": [
+          "post_id",
+          "version"
+        ],
+        "type": "object"
+      },
       "AuthenticatorStarted": {
         "description": "For the app. It is shown once.",
         "properties": {
@@ -213,6 +317,76 @@
         },
         "type": "object"
       },
+      "CancelExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "CancelPost": {
+        "additionalProperties": false,
+        "properties": {
+          "post_id": {
+            "pattern": "^pst_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "post_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeChannel": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "pattern": "^chn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "link": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel_id",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeCompany": {
         "additionalProperties": false,
         "description": "The company's name, language and look, all replaced at once.",
@@ -241,6 +415,91 @@
           "name",
           "default_language",
           "brand",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/ExperimentGoal"
+          },
+          "goal_days": {
+            "format": "uint8",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionDraft"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "name",
+          "slot",
+          "goal",
+          "goal_days",
+          "versions",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "idea_id": {
+            "pattern": "^ide_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "plan_id": {
+            "default": null,
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "idea_id",
+          "title",
           "version"
         ],
         "type": "object"
@@ -279,6 +538,50 @@
         ],
         "type": "object"
       },
+      "ChangeMarketingPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "first_day": {
+            "type": "string"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanGoal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "last_day": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plan_id": {
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan_id",
+          "name",
+          "first_day",
+          "last_day",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangePerson": {
         "additionalProperties": false,
         "properties": {
@@ -298,6 +601,42 @@
         "required": [
           "person_id",
           "details",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangePost": {
+        "additionalProperties": false,
+        "description": "New words for a post. If they were approved before, it asks for approval again.",
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/PostBody"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PostKind"
+          },
+          "plan_id": {
+            "default": null,
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "post_id": {
+            "pattern": "^pst_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "post_id",
+          "kind",
+          "body",
           "version"
         ],
         "type": "object"
@@ -419,6 +758,23 @@
         ],
         "type": "object"
       },
+      "ChangeShortLink": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "target": {
+            "description": "The new page. What is already printed or posted leads there too.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "target"
+        ],
+        "type": "object"
+      },
       "ChangeStudio": {
         "additionalProperties": false,
         "description": "Replaces what is said about a studio. Its address on the web stays.",
@@ -477,6 +833,117 @@
           "tag_id",
           "name",
           "color"
+        ],
+        "type": "object"
+      },
+      "ChannelCreated": {
+        "properties": {
+          "channel_id": {
+            "pattern": "^chn_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_id"
+        ],
+        "type": "object"
+      },
+      "ChannelInfo": {
+        "description": "A page or profile at a network.",
+        "properties": {
+          "channel_id": {
+            "pattern": "^chn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "link": {
+            "description": "Its public page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "network": {
+            "$ref": "#/components/schemas/Network"
+          },
+          "posting_times": {
+            "items": {
+              "$ref": "#/components/schemas/PostingTime"
+            },
+            "type": "array"
+          },
+          "studio_id": {
+            "description": "Missing when it speaks for the whole company.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_zone": {
+            "description": "The clock of its posting times.",
+            "type": "string"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel_id",
+          "network",
+          "name",
+          "time_zone",
+          "posting_times",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Channels": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ChosenVersion": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/VersionContent"
+          },
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "is_counted": {
+            "description": "Whether to say when it was seen.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version_id": {
+            "pattern": "^exv_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "version_id",
+          "name",
+          "content",
+          "is_counted"
         ],
         "type": "object"
       },
@@ -681,6 +1148,63 @@
           }
         ]
       },
+      "Counting": {
+        "description": "How a network counts the length of a text.",
+        "oneOf": [
+          {
+            "enum": [
+              "characters",
+              "bytes"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "utf16",
+            "description": "As JavaScript does, so most emoji count as two.",
+            "type": "string"
+          },
+          {
+            "const": "emoji_as_bytes",
+            "description": "Characters, but each emoji by its bytes.",
+            "type": "string"
+          }
+        ]
+      },
+      "CreateChannel": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "default": null,
+            "description": "Its public page, beginning with `https://`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "network": {
+            "$ref": "#/components/schemas/Network"
+          },
+          "studio_id": {
+            "default": null,
+            "description": "Leave it out when the channel speaks for the whole company.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "network",
+          "name"
+        ],
+        "type": "object"
+      },
       "CreateClientLevel": {
         "additionalProperties": false,
         "description": "Adds a level above all the others.",
@@ -693,6 +1217,72 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "CreateExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "goal": {
+            "$ref": "#/components/schemas/ExperimentGoal"
+          },
+          "goal_days": {
+            "description": "How long after seeing it the goal still counts.",
+            "format": "uint8",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "slot": {
+            "description": "The name of the tested part of the site, such as `home-heading`. Small letters and dashes.",
+            "type": "string"
+          },
+          "versions": {
+            "description": "Two to four.",
+            "items": {
+              "$ref": "#/components/schemas/VersionDraft"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "slot",
+          "goal",
+          "goal_days",
+          "versions"
+        ],
+        "type": "object"
+      },
+      "CreateIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "plan_id": {
+            "default": null,
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
         ],
         "type": "object"
       },
@@ -716,6 +1306,41 @@
           "studio_id",
           "name",
           "address"
+        ],
+        "type": "object"
+      },
+      "CreateMarketingPlan": {
+        "additionalProperties": false,
+        "description": "Something to promote, with a goal and dates. Posts can belong to it.",
+        "properties": {
+          "first_day": {
+            "description": "Such as `2027-01-04`.",
+            "type": "string"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanGoal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "last_day": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "first_day",
+          "last_day"
         ],
         "type": "object"
       },
@@ -743,6 +1368,49 @@
         },
         "required": [
           "details"
+        ],
+        "type": "object"
+      },
+      "CreatePosts": {
+        "additionalProperties": false,
+        "description": "Writes the same post for several channels. Each can then be changed on its own.",
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/PostBody"
+          },
+          "channel_ids": {
+            "items": {
+              "pattern": "^chn_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          },
+          "idea_id": {
+            "default": null,
+            "pattern": "^ide_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PostKind"
+          },
+          "plan_id": {
+            "default": null,
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "channel_ids",
+          "kind",
+          "body"
         ],
         "type": "object"
       },
@@ -841,6 +1509,37 @@
         ],
         "type": "object"
       },
+      "CreateShortLink": {
+        "additionalProperties": false,
+        "properties": {
+          "medium": {
+            "description": "What kind of place that is, such as `social`, `email` or `print`.",
+            "type": "string"
+          },
+          "plan_id": {
+            "default": null,
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "description": "Where it will stand, such as `instagram` or `door-poster`. Small letters and dashes.",
+            "type": "string"
+          },
+          "target": {
+            "description": "The page it leads to, beginning with `https://`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source",
+          "medium"
+        ],
+        "type": "object"
+      },
       "CreateStudio": {
         "additionalProperties": false,
         "description": "Adds a studio. Only staff see it until it is opened.",
@@ -916,6 +1615,31 @@
         ],
         "type": "object"
       },
+      "DecideExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "winner_id": {
+            "description": "From now on everyone sees this one.",
+            "pattern": "^exv_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "winner_id",
+          "version"
+        ],
+        "type": "object"
+      },
       "Delivery": {
         "description": "Where people take part.",
         "oneOf": [
@@ -962,6 +1686,215 @@
         },
         "required": [
           "session_id"
+        ],
+        "type": "object"
+      },
+      "ExperimentCreated": {
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id"
+        ],
+        "type": "object"
+      },
+      "ExperimentGoal": {
+        "description": "What a visitor should do. The page says when it happened.",
+        "oneOf": [
+          {
+            "enum": [
+              "schedule_seen"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "clicked",
+            "description": "The button or link of the tested part.",
+            "type": "string"
+          }
+        ]
+      },
+      "ExperimentInfo": {
+        "properties": {
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/ExperimentGoal"
+          },
+          "goal_days": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ExperimentState"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExperimentVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing before the first start."
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionInfo"
+            },
+            "type": "array"
+          },
+          "winner_id": {
+            "pattern": "^exv_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "experiment_id",
+          "name",
+          "slot",
+          "goal",
+          "goal_days",
+          "state",
+          "versions",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ExperimentState": {
+        "enum": [
+          "draft",
+          "running",
+          "paused",
+          "decided",
+          "cancelled"
+        ],
+        "type": "string"
+      },
+      "ExperimentVerdict": {
+        "description": "What the counts say so far.",
+        "oneOf": [
+          {
+            "properties": {
+              "more_days_needed": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "more_visitors_needed": {
+                "description": "Over all versions together.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "says": {
+                "const": "too_early",
+                "type": "string"
+              }
+            },
+            "required": [
+              "says",
+              "more_visitors_needed",
+              "more_days_needed"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "chances": {
+                "items": {
+                  "$ref": "#/components/schemas/VersionChance"
+                },
+                "type": "array"
+              },
+              "says": {
+                "const": "leaning",
+                "type": "string"
+              }
+            },
+            "required": [
+              "says",
+              "chances"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "chance": {
+                "$ref": "#/components/schemas/VersionChance"
+              },
+              "says": {
+                "const": "winner",
+                "type": "string"
+              }
+            },
+            "required": [
+              "says",
+              "chance"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "says": {
+                "const": "no_real_difference",
+                "type": "string"
+              }
+            },
+            "required": [
+              "says"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Experiments": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -1296,6 +2229,78 @@
         ],
         "type": "object"
       },
+      "IdeaCreated": {
+        "properties": {
+          "idea_id": {
+            "pattern": "^ide_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idea_id"
+        ],
+        "type": "object"
+      },
+      "IdeaInfo": {
+        "properties": {
+          "author_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "idea_id": {
+            "pattern": "^ide_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "plan_id": {
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "posts": {
+            "description": "How many posts came from it, without the cancelled ones.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "idea_id",
+          "title",
+          "note",
+          "author_id",
+          "posts",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Ideas": {
+        "properties": {
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/IdeaInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Instance": {
         "properties": {
           "api": {
@@ -1340,6 +2345,36 @@
         ],
         "type": "object"
       },
+      "KindRule": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PostKind"
+          },
+          "media": {
+            "$ref": "#/components/schemas/MediaRule"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`None`: the network shows no text beside it."
+          },
+          "title": {
+            "$ref": "#/components/schemas/TitleRule"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "media"
+        ],
+        "type": "object"
+      },
       "LevelNow": {
         "description": "The level that counts for someone today.",
         "properties": {
@@ -1363,6 +2398,22 @@
           "name"
         ],
         "type": "object"
+      },
+      "LinkRule": {
+        "description": "What happens to an address in the text.",
+        "oneOf": [
+          {
+            "enum": [
+              "clickable"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "only_in_profile",
+            "description": "Shown, but nobody can tap it. The link belongs in the profile.",
+            "type": "string"
+          }
+        ]
       },
       "LocationCreated": {
         "properties": {
@@ -1419,6 +2470,133 @@
         "required": [
           "person_id",
           "contact_point_id"
+        ],
+        "type": "object"
+      },
+      "MarkPosted": {
+        "additionalProperties": false,
+        "description": "A person has posted it by hand.",
+        "properties": {
+          "link": {
+            "default": null,
+            "description": "Where it stands, beginning with `https://`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "post_id": {
+            "pattern": "^pst_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "post_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "MarketingCalendar": {
+        "description": "Everything between two days.",
+        "properties": {
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/MarketingPlanInfo"
+            },
+            "type": "array"
+          },
+          "posts": {
+            "description": "The earliest first. Without the cancelled ones.",
+            "items": {
+              "$ref": "#/components/schemas/PostInfo"
+            },
+            "type": "array"
+          },
+          "time_zone": {
+            "description": "The clock of the two days.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "plans",
+          "posts"
+        ],
+        "type": "object"
+      },
+      "MarketingPlanCreated": {
+        "properties": {
+          "plan_id": {
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id"
+        ],
+        "type": "object"
+      },
+      "MarketingPlanInfo": {
+        "properties": {
+          "first_day": {
+            "type": "string"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanGoal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_day": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "plan_id": {
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tag": {
+            "description": "The campaign name in every link of the plan.",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan_id",
+          "name",
+          "tag",
+          "first_day",
+          "last_day",
+          "version"
+        ],
+        "type": "object"
+      },
+      "MarketingPlans": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MarketingPlanInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -1486,6 +2664,76 @@
         ],
         "type": "object"
       },
+      "MediaKinds": {
+        "enum": [
+          "pictures",
+          "videos",
+          "either"
+        ],
+        "type": "string"
+      },
+      "MediaRule": {
+        "properties": {
+          "kinds": {
+            "$ref": "#/components/schemas/MediaKinds"
+          },
+          "least": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "least_seconds": {
+            "description": "Of each video.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "most": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "most_seconds": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kinds",
+          "least",
+          "most",
+          "least_seconds",
+          "most_seconds"
+        ],
+        "type": "object"
+      },
+      "MovePost": {
+        "additionalProperties": false,
+        "description": "Another time for a post that waits for approval or for its time. The approval stays.",
+        "properties": {
+          "post_id": {
+            "pattern": "^pst_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "when": {
+            "$ref": "#/components/schemas/PostWhen"
+          }
+        },
+        "required": [
+          "post_id",
+          "when",
+          "version"
+        ],
+        "type": "object"
+      },
       "NamedRole": {
         "properties": {
           "permissions": {
@@ -1501,6 +2749,139 @@
         "required": [
           "role",
           "permissions"
+        ],
+        "type": "object"
+      },
+      "Network": {
+        "enum": [
+          "instagram",
+          "facebook",
+          "google_business",
+          "tiktok",
+          "youtube",
+          "threads",
+          "pinterest",
+          "linkedin"
+        ],
+        "type": "string"
+      },
+      "NetworkInfo": {
+        "description": "What a network takes.",
+        "properties": {
+          "network": {
+            "$ref": "#/components/schemas/Network"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/NetworkRules"
+          }
+        },
+        "required": [
+          "network",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "NetworkRules": {
+        "properties": {
+          "alt_text": {
+            "description": "The network passes a description of each picture on to screen readers.",
+            "type": "boolean"
+          },
+          "first_comment": {
+            "description": "The studio's own first comment under the post.",
+            "type": "boolean"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/KindRule"
+            },
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/LinkRule"
+          },
+          "most_hashtags": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "most_mentions": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "posts_in_24h": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kinds",
+          "links",
+          "first_comment",
+          "alt_text"
+        ],
+        "type": "object"
+      },
+      "Networks": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NetworkInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "NoteGoalReached": {
+        "additionalProperties": false,
+        "properties": {
+          "goal": {
+            "$ref": "#/components/schemas/ExperimentGoal"
+          },
+          "visitor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal",
+          "visitor"
+        ],
+        "type": "object"
+      },
+      "NoteVersionSeen": {
+        "additionalProperties": false,
+        "description": "A visitor had the tested part on their screen.",
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "visitor": {
+            "description": "A random id that the site made for this browser, of 16 to 64 letters, digits and dashes.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "visitor"
         ],
         "type": "object"
       },
@@ -1792,6 +3173,25 @@
         ],
         "type": "object"
       },
+      "PauseExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "version"
+        ],
+        "type": "object"
+      },
       "People": {
         "properties": {
           "items": {
@@ -1823,7 +3223,9 @@
           "schedule.view",
           "offer.edit",
           "people.view",
-          "people.edit"
+          "people.edit",
+          "marketing.edit",
+          "marketing.approve"
         ],
         "type": "string"
       },
@@ -2009,6 +3411,635 @@
         ],
         "type": "object"
       },
+      "PlanGoal": {
+        "additionalProperties": false,
+        "properties": {
+          "measure": {
+            "$ref": "#/components/schemas/PlanMeasure"
+          },
+          "target": {
+            "format": "uint32",
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "measure",
+          "target"
+        ],
+        "type": "object"
+      },
+      "PlanMeasure": {
+        "enum": [
+          "visits",
+          "sign_ups",
+          "bookings"
+        ],
+        "type": "string"
+      },
+      "PostBody": {
+        "additionalProperties": false,
+        "description": "The words of a post.",
+        "properties": {
+          "first_comment": {
+            "default": "",
+            "description": "The studio's own first comment, where the network allows it.",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "description": "Only some networks show one.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PostInfo": {
+        "properties": {
+          "approved_by": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approver_note": {
+            "description": "Why it was sent back.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "author_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "body": {
+            "$ref": "#/components/schemas/PostBody"
+          },
+          "channel_id": {
+            "pattern": "^chn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "idea_id": {
+            "pattern": "^ide_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PostKind"
+          },
+          "link": {
+            "description": "Where it stands.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan_id": {
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "post_id": {
+            "pattern": "^pst_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "problems": {
+            "description": "What keeps it from being planned. None: it is ready.",
+            "items": {
+              "$ref": "#/components/schemas/PostProblem"
+            },
+            "type": "array"
+          },
+          "publish_at": {
+            "description": "Before it is approved, the time that is asked for.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/PostState"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "post_id",
+          "channel_id",
+          "kind",
+          "body",
+          "state",
+          "problems",
+          "author_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PostKind": {
+        "oneOf": [
+          {
+            "enum": [
+              "text",
+              "video"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "image",
+            "description": "One picture.",
+            "type": "string"
+          },
+          {
+            "const": "carousel",
+            "description": "Several pictures or videos in a row.",
+            "type": "string"
+          },
+          {
+            "const": "reel",
+            "description": "A short upright video.",
+            "type": "string"
+          },
+          {
+            "const": "story",
+            "description": "Gone after a day.",
+            "type": "string"
+          }
+        ]
+      },
+      "PostProblem": {
+        "description": "What keeps a post from going out. `place` counts the media from 1.",
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "const": "kind_not_possible",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Neither words nor a picture.",
+            "properties": {
+              "type": {
+                "const": "empty",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "title_missing",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "most": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "now": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "title_too_long",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "most",
+              "now"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "title_not_possible",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "most": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "now": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "text_too_long",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "most",
+              "now"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "text_not_possible",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "first_comment_not_possible",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "most": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "now": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "too_many_hashtags",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "most",
+              "now"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "most": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "now": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "too_many_mentions",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "most",
+              "now"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "least": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "now": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "too_few_media",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "least",
+              "now"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "most": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "now": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "too_many_media",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "most",
+              "now"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "place": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "picture_not_possible",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "place"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "place": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "video_not_possible",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "place"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "least_seconds": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "place": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "video_too_short",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "place",
+              "least_seconds"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "most_seconds": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "place": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "video_too_long",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "place",
+              "most_seconds"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "place": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "alt_text_missing",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "place"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PostState": {
+        "oneOf": [
+          {
+            "enum": [
+              "draft",
+              "waiting_approval",
+              "publishing",
+              "published",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "scheduled",
+            "description": "Approved, and waits for its time.",
+            "type": "string"
+          },
+          {
+            "const": "reminded",
+            "description": "Its time came, and a person was asked to post it by hand.",
+            "type": "string"
+          },
+          {
+            "const": "uncertain",
+            "description": "The network's answer was lost. It is looked up before anything else happens.",
+            "type": "string"
+          }
+        ]
+      },
+      "PostWhen": {
+        "oneOf": [
+          {
+            "description": "The first weekly time of the channel that no other post has.",
+            "properties": {
+              "type": {
+                "const": "next_free_time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "type": {
+                "const": "at",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "at"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PostingDay": {
+        "enum": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
+        ],
+        "type": "string"
+      },
+      "PostingTime": {
+        "additionalProperties": false,
+        "properties": {
+          "time": {
+            "description": "On the channel's clock, such as `09:30`.",
+            "type": "string"
+          },
+          "weekday": {
+            "$ref": "#/components/schemas/PostingDay"
+          }
+        },
+        "required": [
+          "weekday",
+          "time"
+        ],
+        "type": "object"
+      },
+      "Posts": {
+        "properties": {
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/PostInfo"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "To send as `after` for the next ones.",
+            "pattern": "^pst_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "PostsCreated": {
+        "properties": {
+          "items": {
+            "description": "In the order of the channels.",
+            "items": {
+              "$ref": "#/components/schemas/PostInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -2118,6 +4149,21 @@
           {
             "const": "last_owner",
             "description": "The company would have no owner left.",
+            "type": "string"
+          },
+          {
+            "const": "wrong_moment",
+            "description": "What was asked for does not fit the state it is in now, such as a post that is already out.",
+            "type": "string"
+          },
+          {
+            "const": "post_not_ready",
+            "description": "The network would refuse the post. Its `problems` say why.",
+            "type": "string"
+          },
+          {
+            "const": "daily_limit",
+            "description": "The network takes no more posts in 24 hours.",
             "type": "string"
           },
           {
@@ -2570,6 +4616,32 @@
         ],
         "type": "string"
       },
+      "SendPostBack": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "description": "What should change.",
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "post_id": {
+            "pattern": "^pst_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "post_id",
+          "note",
+          "version"
+        ],
+        "type": "object"
+      },
       "ServiceCopy": {
         "additionalProperties": false,
         "properties": {
@@ -2839,6 +4911,27 @@
         ],
         "type": "object"
       },
+      "SetPostingTimes": {
+        "additionalProperties": false,
+        "description": "Replaces all weekly times of a channel. Posts that are planned keep theirs.",
+        "properties": {
+          "channel_id": {
+            "pattern": "^chn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "posting_times": {
+            "items": {
+              "$ref": "#/components/schemas/PostingTime"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "channel_id",
+          "posting_times"
+        ],
+        "type": "object"
+      },
       "SetSignInProvider": {
         "additionalProperties": false,
         "description": "Turns a service on, or changes our name and secret there.",
@@ -2907,6 +5000,62 @@
           "language",
           "time_zone",
           "currency"
+        ],
+        "type": "object"
+      },
+      "ShortLinkInfo": {
+        "properties": {
+          "clicks": {
+            "description": "How often it was opened, by people and by programs that look ahead.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "link": {
+            "description": "What to copy.",
+            "type": "string"
+          },
+          "medium": {
+            "type": "string"
+          },
+          "plan_id": {
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "link",
+          "target",
+          "source",
+          "medium",
+          "clicks"
+        ],
+        "type": "object"
+      },
+      "ShortLinks": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShortLinkInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -3010,6 +5159,25 @@
         },
         "required": [
           "email"
+        ],
+        "type": "object"
+      },
+      "StartExperiment": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "pattern": "^exp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "version"
         ],
         "type": "object"
       },
@@ -3290,6 +5458,56 @@
         ],
         "type": "object"
       },
+      "TextLimit": {
+        "properties": {
+          "counting": {
+            "$ref": "#/components/schemas/Counting"
+          },
+          "most": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "most",
+          "counting"
+        ],
+        "type": "object"
+      },
+      "TitleRule": {
+        "oneOf": [
+          {
+            "const": "none",
+            "description": "The network shows no title.",
+            "type": "string"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "optional": {
+                "$ref": "#/components/schemas/TextLimit"
+              }
+            },
+            "required": [
+              "optional"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "needed": {
+                "$ref": "#/components/schemas/TextLimit"
+              }
+            },
+            "required": [
+              "needed"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "UntagPerson": {
         "additionalProperties": false,
         "properties": {
@@ -3325,6 +5543,150 @@
         "required": [
           "given_name",
           "family_name"
+        ],
+        "type": "object"
+      },
+      "VersionChance": {
+        "properties": {
+          "best_bps": {
+            "description": "That this version is the best of all, in hundredths of a percent.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version_id": {
+            "pattern": "^exv_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "best_bps"
+        ],
+        "type": "object"
+      },
+      "VersionChoice": {
+        "properties": {
+          "chosen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChosenVersion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing when there is nothing to choose for this part. The page then shows what it has."
+          }
+        },
+        "type": "object"
+      },
+      "VersionContent": {
+        "additionalProperties": false,
+        "description": "The words of one version. A page that brings its own words leaves them empty, and goes by the\nname of the version.",
+        "properties": {
+          "button": {
+            "default": "",
+            "type": "string"
+          },
+          "heading": {
+            "default": "",
+            "type": "string"
+          },
+          "link": {
+            "default": null,
+            "description": "Where the button leads, beginning with `https://`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "default": "",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "VersionDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/VersionContent",
+            "default": {
+              "button": "",
+              "heading": "",
+              "link": null,
+              "text": ""
+            }
+          },
+          "is_present": {
+            "description": "What is there today. Exactly one version is, and it is shown whenever something is wrong.",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "share_bps": {
+            "description": "The part of the visitors who see it, in hundredths of a percent. At least 1,000.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "is_present",
+          "share_bps"
+        ],
+        "type": "object"
+      },
+      "VersionInfo": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/VersionContent"
+          },
+          "goals": {
+            "description": "How many of them reached the goal in time.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "is_present": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "seen": {
+            "description": "Visitors who had it on their screen.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "share_bps": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version_id": {
+            "pattern": "^exv_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "name",
+          "is_present",
+          "share_bps",
+          "content",
+          "seen",
+          "goals"
         ],
         "type": "object"
       }
@@ -5088,6 +7450,1881 @@
         "summary": "Add an address"
       }
     },
+    "/api/v1/marketing/calendar": {
+      "get": {
+        "description": "The plans and posts between two days, also posts that wait for approval with a time.",
+        "operationId": "marketing_calendar",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "first_day",
+            "required": true,
+            "schema": {
+              "description": "Such as `2027-01-01`, on the company's clock.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "last_day",
+            "required": true,
+            "schema": {
+              "description": "Part of the answer too. At most 100 days after the first.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingCalendar"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The marketing calendar"
+      }
+    },
+    "/api/v1/marketing/channels": {
+      "get": {
+        "description": "The pages and profiles where the studio posts, with their weekly posting times.",
+        "operationId": "list_channels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Channels"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Channels"
+      }
+    },
+    "/api/v1/marketing/channels/archive": {
+      "post": {
+        "description": "Removes a channel that has no posts waiting. What was posted there stays in the history.",
+        "operationId": "archive_channel",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "channel_id": "chn_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveChannel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a channel"
+      }
+    },
+    "/api/v1/marketing/channels/change": {
+      "post": {
+        "description": "Replaces the name and the link of a channel.",
+        "operationId": "change_channel",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "channel_id": "chn_00000000010000000000000000",
+                "link": null,
+                "name": "Harbour Yoga",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeChannel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a channel"
+      }
+    },
+    "/api/v1/marketing/channels/create": {
+      "post": {
+        "description": "Adds a page or profile at a social network. Posts for it can be planned at once; a person posts them by hand until the network is connected.",
+        "operationId": "create_channel",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "link": "https://www.instagram.com/example",
+                "name": "Harbour Yoga",
+                "network": "instagram",
+                "studio_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateChannel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a channel"
+      }
+    },
+    "/api/v1/marketing/channels/set-posting-times": {
+      "post": {
+        "description": "Replaces all weekly times of a channel. Posts that are planned already keep their time.",
+        "operationId": "set_posting_times",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "channel_id": "chn_00000000010000000000000000",
+                "posting_times": [
+                  {
+                    "time": "09:30",
+                    "weekday": "tuesday"
+                  },
+                  {
+                    "time": "17:00",
+                    "weekday": "friday"
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetPostingTimes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set the weekly posting times"
+      }
+    },
+    "/api/v1/marketing/experiments": {
+      "get": {
+        "description": "The tests, the newest first, with who saw which version, how many reached the goal, and what the counts say so far.",
+        "operationId": "list_experiments",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Experiments"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A/B tests"
+      }
+    },
+    "/api/v1/marketing/experiments/cancel": {
+      "post": {
+        "description": "Ends the test without a winner. Everyone sees what was there before.",
+        "operationId": "cancel_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CancelExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Cancel an A/B test"
+      }
+    },
+    "/api/v1/marketing/experiments/change": {
+      "post": {
+        "description": "Replaces everything about a test that was never started. After the start its versions stay as they are, or its counts would mean nothing.",
+        "operationId": "change_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "goal": "clicked",
+                "goal_days": 14,
+                "name": "Heading of the home page",
+                "slot": "home-heading",
+                "version": 1,
+                "versions": [
+                  {
+                    "content": {
+                      "button": "",
+                      "heading": "Yoga by the harbour",
+                      "link": null,
+                      "text": ""
+                    },
+                    "is_present": true,
+                    "name": "As it is",
+                    "share_bps": 5000
+                  },
+                  {
+                    "content": {
+                      "button": "",
+                      "heading": "Your first class is on us",
+                      "link": null,
+                      "text": ""
+                    },
+                    "is_present": false,
+                    "name": "First class",
+                    "share_bps": 5000
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change an A/B test"
+      }
+    },
+    "/api/v1/marketing/experiments/create": {
+      "post": {
+        "description": "Makes a test of two to four versions of one part of the site. Nobody sees it before it is started. Prices cannot be tested.",
+        "operationId": "create_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "goal": "clicked",
+                "goal_days": 7,
+                "name": "Heading of the home page",
+                "slot": "home-heading",
+                "versions": [
+                  {
+                    "content": {
+                      "button": "",
+                      "heading": "Yoga by the harbour",
+                      "link": null,
+                      "text": ""
+                    },
+                    "is_present": true,
+                    "name": "As it is",
+                    "share_bps": 5000
+                  },
+                  {
+                    "content": {
+                      "button": "",
+                      "heading": "Your first class is on us",
+                      "link": null,
+                      "text": ""
+                    },
+                    "is_present": false,
+                    "name": "First class",
+                    "share_bps": 5000
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make an A/B test"
+      }
+    },
+    "/api/v1/marketing/experiments/decide": {
+      "post": {
+        "description": "Ends the test and shows everyone the version that was picked, until another test runs in that place.",
+        "operationId": "decide_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "version": 1,
+                "winner_id": "exv_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DecideExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End an A/B test with a winner"
+      }
+    },
+    "/api/v1/marketing/experiments/pause": {
+      "post": {
+        "description": "Shows everyone what was there before, and counts no new visitors.",
+        "operationId": "pause_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PauseExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Pause an A/B test"
+      }
+    },
+    "/api/v1/marketing/experiments/start": {
+      "post": {
+        "description": "Shows the versions to visitors, or goes on after a pause. One test at a time for each part of the site.",
+        "operationId": "start_experiment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartExperiment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start an A/B test"
+      }
+    },
+    "/api/v1/marketing/ideas": {
+      "get": {
+        "description": "The ideas for posts, the newest first, each with the number of posts made from it.",
+        "operationId": "list_ideas",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ideas"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Ideas"
+      }
+    },
+    "/api/v1/marketing/ideas/archive": {
+      "post": {
+        "description": "Takes an idea off the list. Posts made from it stay.",
+        "operationId": "archive_idea",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "idea_id": "ide_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveIdea"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Put an idea away"
+      }
+    },
+    "/api/v1/marketing/ideas/change": {
+      "post": {
+        "description": "Replaces the title, note and plan of an idea.",
+        "operationId": "change_idea",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "idea_id": "ide_00000000010000000000000000",
+                "note": "",
+                "plan_id": null,
+                "title": "Show the new props",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeIdea"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change an idea"
+      }
+    },
+    "/api/v1/marketing/ideas/create": {
+      "post": {
+        "description": "Notes an idea for a post.",
+        "operationId": "create_idea",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "note": "A short clip of the shelf before class.",
+                "plan_id": null,
+                "title": "Show the new props"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateIdea"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Note an idea"
+      }
+    },
+    "/api/v1/marketing/links": {
+      "get": {
+        "description": "The short links with the pages they lead to and how often each was opened.",
+        "operationId": "list_short_links",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortLinks"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Short links"
+      }
+    },
+    "/api/v1/marketing/links/change": {
+      "post": {
+        "description": "Leads a short link to another page. What is already posted or printed leads there too.",
+        "operationId": "change_short_link",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "7k3mx9a",
+                "target": "https://www.example.com/workshops"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeShortLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Lead a short link elsewhere"
+      }
+    },
+    "/api/v1/marketing/links/create": {
+      "post": {
+        "description": "Makes a short link to a page, for a post, an email or a printed code. It counts how often it is opened and tells the page where the visitor came from.",
+        "operationId": "create_short_link",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "medium": "social",
+                "plan_id": null,
+                "source": "instagram",
+                "target": "https://www.example.com/classes"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateShortLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortLinkInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a short link"
+      }
+    },
+    "/api/v1/marketing/networks": {
+      "get": {
+        "description": "For each social network: the kinds of posts, how long a text may be, how many pictures or seconds of video, and how many posts in a day.",
+        "operationId": "list_networks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Networks"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What each network takes"
+      }
+    },
+    "/api/v1/marketing/plans": {
+      "get": {
+        "description": "The plans with their goals and dates, by their first day.",
+        "operationId": "list_marketing_plans",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingPlans"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Marketing plans"
+      }
+    },
+    "/api/v1/marketing/plans/archive": {
+      "post": {
+        "description": "Takes a plan off the list. Its posts stay as they are.",
+        "operationId": "archive_marketing_plan",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "plan_id": "mpl_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveMarketingPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Put a marketing plan away"
+      }
+    },
+    "/api/v1/marketing/plans/change": {
+      "post": {
+        "description": "Replaces the name, goal and dates of a plan. The tag in its links stays.",
+        "operationId": "change_marketing_plan",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "first_day": "2027-01-04",
+                "goal": {
+                  "measure": "bookings",
+                  "target": 40
+                },
+                "last_day": "2027-02-14",
+                "name": "January launch",
+                "plan_id": "mpl_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeMarketingPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a marketing plan"
+      }
+    },
+    "/api/v1/marketing/plans/create": {
+      "post": {
+        "description": "Makes a plan with a goal and dates, to which posts can belong.",
+        "operationId": "create_marketing_plan",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "first_day": "2027-01-04",
+                "goal": {
+                  "measure": "bookings",
+                  "target": 40
+                },
+                "last_day": "2027-01-31",
+                "name": "January launch"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateMarketingPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingPlanCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a marketing plan"
+      }
+    },
+    "/api/v1/marketing/posts": {
+      "get": {
+        "description": "The posts, the newest first, also those without a time. They can be narrowed to a state, a plan or an idea.",
+        "operationId": "list_posts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The `next` of the answer before.",
+              "pattern": "^pst_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "idea_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^ide_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "plan_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^mpl_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PostState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Only posts in this state, such as `waiting_approval`."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Posts"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Posts"
+      }
+    },
+    "/api/v1/marketing/posts/approve": {
+      "post": {
+        "description": "Approves the words of a post as they are, and plans it for a time, for the next free one, or for the time that was asked for.",
+        "operationId": "approve_post",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "post_id": "pst_00000000010000000000000000",
+                "version": 1,
+                "when": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ApprovePost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Approve a post"
+      }
+    },
+    "/api/v1/marketing/posts/ask-approval": {
+      "post": {
+        "description": "Asks someone who may approve to look at a draft, for a time or for the next free one. The time is kept for it.",
+        "operationId": "ask_post_approval",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "post_id": "pst_00000000010000000000000000",
+                "version": 1,
+                "when": {
+                  "type": "next_free_time"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AskApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Ask for approval of a post"
+      }
+    },
+    "/api/v1/marketing/posts/cancel": {
+      "post": {
+        "description": "Takes a post that is not out yet off the calendar. A change of its words makes it a draft again.",
+        "operationId": "cancel_post",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "post_id": "pst_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CancelPost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Cancel a post"
+      }
+    },
+    "/api/v1/marketing/posts/change": {
+      "post": {
+        "description": "Replaces the words of a post that is not out yet. If they were approved before, it asks for approval again and keeps its time.",
+        "operationId": "change_post",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "body": {
+                  "first_comment": "",
+                  "text": "Three new morning classes start in January. See you on the mat!",
+                  "title": ""
+                },
+                "kind": "text",
+                "plan_id": null,
+                "post_id": "pst_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangePost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a post"
+      }
+    },
+    "/api/v1/marketing/posts/create": {
+      "post": {
+        "description": "Writes a draft for each of the channels. The answer says what each network would refuse. Nothing goes out before a person approves it.",
+        "operationId": "create_posts",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "body": {
+                  "first_comment": "",
+                  "text": "Three new morning classes start in January. See you on the mat!",
+                  "title": ""
+                },
+                "channel_ids": [
+                  "chn_00000000010000000000000000"
+                ],
+                "idea_id": null,
+                "kind": "text",
+                "plan_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreatePosts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostsCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Write a post"
+      }
+    },
+    "/api/v1/marketing/posts/mark-posted": {
+      "post": {
+        "description": "Notes that a person has posted an approved post by hand, and where it stands.",
+        "operationId": "mark_posted",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "link": "https://www.instagram.com/p/example",
+                "post_id": "pst_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MarkPosted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say that a post is out"
+      }
+    },
+    "/api/v1/marketing/posts/move": {
+      "post": {
+        "description": "Gives another time to a post that waits for approval or for its time. What was approved stays approved.",
+        "operationId": "move_post",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "post_id": "pst_00000000010000000000000000",
+                "version": 1,
+                "when": {
+                  "type": "next_free_time"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MovePost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Move a post"
+      }
+    },
+    "/api/v1/marketing/posts/send-back": {
+      "post": {
+        "description": "Gives a post back to its author with a note on what should change.",
+        "operationId": "send_post_back",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "note": "Please add the price.",
+                "post_id": "pst_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SendPostBack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Send a post back"
+      }
+    },
     "/api/v1/me": {
       "get": {
         "description": "The name and roles of the person who asks.",
@@ -5960,6 +10197,171 @@
           }
         },
         "summary": "Studios and rooms"
+      }
+    },
+    "/api/v1/public/experiments/choose": {
+      "get": {
+        "description": "The version of a part of the site that this visitor sees, always the same one. Nothing is chosen where no test was made; the page then shows what it has.",
+        "operationId": "choose_version",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "slot",
+            "required": true,
+            "schema": {
+              "description": "The name of the part of the site.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "visitor",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "A random id that the site made for this browser, of 16 to 64 letters, digits and dashes.\nLeave it out for someone who did not agree to such an id. They see what was there before the\ntest, and are not counted.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionChoice"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Which version to show"
+      }
+    },
+    "/api/v1/public/experiments/goal": {
+      "post": {
+        "description": "Counts the goal once for each test with this goal that the visitor saw before and in time.",
+        "operationId": "note_goal_reached",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "goal": "clicked",
+                "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NoteGoalReached"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A visitor reached a goal"
+      }
+    },
+    "/api/v1/public/experiments/seen": {
+      "post": {
+        "description": "Counts a visitor once, when the tested part was on their screen.",
+        "operationId": "note_version_seen",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "experiment_id": "exp_00000000010000000000000000",
+                "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NoteVersionSeen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A tested part was seen"
       }
     },
     "/api/v1/roles": {

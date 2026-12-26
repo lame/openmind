@@ -8,6 +8,7 @@ pub mod contacts;
 pub mod effects;
 mod form;
 pub mod levels;
+pub mod marketing;
 pub mod mcp;
 pub mod me;
 pub mod people;

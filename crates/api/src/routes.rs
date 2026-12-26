@@ -3,6 +3,7 @@
 use crate::caller::cookie;
 use openmind_app::action::Ask;
 use openmind_app::actions::{Failed, Input, Kind, Outcome, Sent, find};
+use openmind_app::marketing::links;
 use openmind_app::mcp;
 use openmind_app::sign_in::before;
 use openmind_contract::problem::{Problem, ProblemCode};
@@ -103,6 +104,26 @@ pub async fn come_back(mut request: Request) -> Result<Response> {
     page.set_query(None);
     page.set_fragment(said.as_deref());
     Response::redirect_with_status(page, 303)
+}
+
+/// Leads on from a short link. One that is not there leads to the start of the app, because a person
+/// who scanned it can do nothing with a problem.
+pub fn follow(store: &dyn Store, code: &str, request: &Request) -> Result<Response> {
+    if request.method() != Method::Get {
+        return Response::empty().map(|response| response.with_status(405));
+    }
+    let address = match links::follow(store, code) {
+        Ok(address) => address.unwrap_or_else(|| "/".to_owned()),
+        Err(fault) => {
+            worker::console_error!("short link: {fault}");
+            return problem(ProblemCode::Unavailable);
+        }
+    };
+    let headers = Headers::new();
+    headers.set("Location", &address)?;
+    // Each opening is counted, and the link may lead elsewhere tomorrow.
+    headers.set("Cache-Control", "no-store")?;
+    Ok(Response::empty()?.with_status(302).with_headers(headers))
 }
 
 /// A refusal that comes before any action.
