@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/api"]
-default-members = ["crates/core"]
+members = ["crates/core", "crates/api", "tools/complexity"]
+default-members = ["crates/core", "tools/complexity"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,6 +12,34 @@ license = "Elastic-2.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+missing_debug_implementations = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Two pedantic rules that ask for text, not for safer code. An error is a named enum here.
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+cognitive_complexity = "deny"
+too_many_lines = "deny"
+too_many_arguments = "deny"
+excessive_nesting = "deny"
+type_complexity = "deny"
+fn_params_excessive_bools = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+indexing_slicing = "deny"
+as_conversions = "deny"
+float_arithmetic = "deny"
+arithmetic_side_effects = "deny"
+wildcard_enum_match_arm = "deny"
+let_underscore_must_use = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+allow_attributes_without_reason = "deny"
 
 [profile.release]
 lto = true

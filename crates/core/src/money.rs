@@ -3,9 +3,10 @@
 use std::fmt;
 use std::str::FromStr;
 
-/// An amount in whole cents. `Display` writes plain decimal text, such as `-19.99`.
+/// An amount in whole cents, at most [`Cents::MAX`] either way. `Display` writes plain decimal
+/// text, such as `-19.99`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Cents(pub i64);
+pub struct Cents(i64);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AmountError {
@@ -13,6 +14,8 @@ pub enum AmountError {
     NotAnAmount,
     /// More than two decimals, other than trailing zeros.
     TooPrecise,
+    /// Beyond what JavaScript can hold as a whole number.
+    TooLarge,
 }
 
 impl fmt::Display for AmountError {
@@ -20,6 +23,7 @@ impl fmt::Display for AmountError {
         f.write_str(match self {
             Self::NotAnAmount => "not an amount",
             Self::TooPrecise => "an amount has at most two decimals",
+            Self::TooLarge => "the amount is too large",
         })
     }
 }
@@ -53,10 +57,11 @@ impl FromStr for Cents {
         if decimals.len() > 2 {
             return Err(AmountError::TooPrecise);
         }
-        let cents = format!("{whole}{decimals:0<2}")
-            .parse::<i64>()
+        let sign = if negative { "-" } else { "" };
+        let cents = format!("{sign}{whole}{decimals:0<2}")
+            .parse()
             .map_err(|_| AmountError::NotAnAmount)?;
-        Ok(Self(if negative { -cents } else { cents }))
+        Self::new(cents)
     }
 }
 
@@ -69,6 +74,21 @@ impl fmt::Display for Cents {
 }
 
 impl Cents {
+    /// The largest whole number JavaScript holds exactly, so no amount changes on its way to a
+    /// screen.
+    pub const MAX: Self = Self((1 << 53) - 1);
+
+    pub fn new(cents: i64) -> Result<Self, AmountError> {
+        if cents.unsigned_abs() > Self::MAX.0.unsigned_abs() {
+            return Err(AmountError::TooLarge);
+        }
+        Ok(Self(cents))
+    }
+
+    pub fn get(self) -> i64 {
+        self.0
+    }
+
     /// US dollars for people to read, such as `-$1,234.56`.
     pub fn to_dollars(self) -> String {
         let abs = self.0.unsigned_abs();
@@ -78,15 +98,10 @@ impl Cents {
 }
 
 fn with_commas(whole: u64) -> String {
-    let digits = whole.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
+    if whole < 1000 {
+        return whole.to_string();
     }
-    out
+    format!("{},{:03}", with_commas(whole / 1000), whole % 1000)
 }
 
 #[cfg(test)]
@@ -94,7 +109,7 @@ mod tests {
     use super::*;
 
     fn cents(text: &str) -> Result<i64, AmountError> {
-        text.parse::<Cents>().map(|amount| amount.0)
+        text.parse::<Cents>().map(Cents::get)
     }
 
     #[test]
@@ -143,22 +158,33 @@ mod tests {
     }
 
     #[test]
+    fn refuses_an_amount_javascript_cannot_hold() {
+        let most = Cents::MAX.get();
+        assert_eq!(Cents::new(most), Ok(Cents::MAX));
+        assert_eq!(Cents::new(-most).map(Cents::get), Ok(-most));
+        for beyond in [most + 1, -most - 1, i64::MAX, i64::MIN] {
+            assert_eq!(Cents::new(beyond), Err(AmountError::TooLarge));
+        }
+    }
+
+    #[test]
     fn writes_dollars_with_commas() {
         for (amount, expected) in [
             (0, "$0.00"),
             (5, "$0.05"),
             (123_456, "$1,234.56"),
+            (99_999, "$999.99"),
             (100_000_000, "$1,000,000.00"),
             (-4025, "-$40.25"),
         ] {
-            assert_eq!(Cents(amount).to_dollars(), expected);
+            assert_eq!(Cents::new(amount).unwrap().to_dollars(), expected);
         }
     }
 
     #[test]
     fn plain_text_reads_back_as_the_same_amount() {
         for amount in [0, 1, 5, 99, 100, 1999, 123_456_789, -1, -1999] {
-            assert_eq!(cents(&Cents(amount).to_string()), Ok(amount));
+            assert_eq!(cents(&Cents::new(amount).unwrap().to_string()), Ok(amount));
         }
     }
 }
