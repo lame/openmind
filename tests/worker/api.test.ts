@@ -127,6 +127,7 @@ it("runs every action's example on the platform's database", async () => {
     'publish_form failed: NotFound',
     'set_form_services failed: NotFound',
     'archive_form failed: NotFound',
+    'list_at_desk failed: NotFound',
     'change_product failed: NotFound',
     'archive_product failed: NotFound',
     'set_price failed: NotFound',

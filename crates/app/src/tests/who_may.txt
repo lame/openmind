@@ -132,6 +132,7 @@ agents: with more than one scope
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual
 agents: never
+  list_at_desk
   start_sale
   add_client_place
   remove_client_place *

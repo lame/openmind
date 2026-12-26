@@ -129,7 +129,7 @@ use crate::marketing::plans::ListMarketingPlans;
 use crate::me::{GetMe, ListSessions};
 use crate::places::{ListPlaces, ListStudios};
 use crate::prices::ListTaxRates;
-use crate::products::{ListForSale, ListProducts};
+use crate::products::{ListAtDesk, ListForSale, ListProducts};
 use crate::run::{self, Stepped};
 use crate::saved_cards::ListMyCards;
 use crate::services::ListServices;
@@ -368,6 +368,7 @@ fn offer(visitor: &mut impl Visit) {
 
 fn money(visitor: &mut impl Visit) {
     visitor.query::<ListForSale>();
+    visitor.query::<ListAtDesk>();
     visitor.query::<ListProducts>();
     visitor.command::<CreateProduct>();
     visitor.command::<ChangeProduct>();

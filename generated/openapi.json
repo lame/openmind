@@ -20288,6 +20288,46 @@
         "summary": "What members owe"
       }
     },
+    "/api/v1/desk/products": {
+      "get": {
+        "description": "What can be sold at the desk of a studio today, also fees and what clients cannot buy by themselves, with today's price for everyone and for someone new.",
+        "operationId": "list_at_desk",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForSale"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What the desk can sell"
+      }
+    },
     "/api/v1/desk/roster": {
       "get": {
         "description": "Everyone who has a place in a session, waits for one, or cancelled late. Instructors see that of their own sessions.",

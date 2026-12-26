@@ -14,7 +14,7 @@ use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{CourseRun, Id, Merchant, Product, Studio, TaxRate as TaxRateKind};
 use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
-use openmind_core::order::TaxRate;
+use openmind_core::order::{TaxRate, sold_at_desk};
 use openmind_core::product::{
     Audience, Buyer, Digital, History, Price, ProductKind, ProductTerms, Validity, is_over,
     price_now,
@@ -31,6 +31,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::books::merchant;
 use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
 use crate::prices::versions;
+use crate::sales::{sells_at, till_of};
 
 const MOST_LINES: usize = 50;
 
@@ -176,24 +177,69 @@ impl Query for ListForSale {
             let rules = repos.places().rules(studio)?.ok_or(ProblemCode::NotFound)?;
             sellers.retain(|one| one.id == rules.merchant);
         }
-        let prices = repos.products().prices(ask.now)?;
-        let rates = repos.products().tax_rates()?;
-        let mut items = Vec::new();
-        for row in repos.products().all()? {
-            // Before a merchant is live, and while it is paused, nobody can buy from it.
-            let mut live = sellers
-                .iter()
-                .filter(|one| one.state == MerchantState::Live);
-            let Some(seller) = live.find(|one| one.id == row.merchant && row.on_sale) else {
-                continue;
-            };
-            let Some(row) = still_of_use(row, repos, ask.now)? else {
-                continue;
-            };
+        let picked = |row: &ProductRow| row.on_sale && row.terms.kind().is_picked();
+        all_offers(&sellers, picked, repos, ask)
+    }
+}
+
+/// The same, for whoever sells at the desk. Not everything there is for clients to buy alone.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListAtDesk {
+    pub studio_id: Id<Studio>,
+}
+
+impl Query for ListAtDesk {
+    type Answer = ForSale;
+    const FACTS: Facts = Facts {
+        name: "list_at_desk",
+        path: "/api/v1/desk/products",
+        title: "What the desk can sell",
+        description: "What can be sold at the desk of a studio today, also fees and what clients cannot buy by themselves, with today's price for everyone and for someone new.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        sells_at(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ForSale, Stop> {
+        let (seller, _) = till_of(&self.studio_id, repos)?;
+        let sold = |row: &ProductRow| sold_at_desk(row.terms.kind()).is_some();
+        all_offers(&[seller], sold, repos, ask)
+    }
+}
+
+/// Before a merchant is live, and while it is paused, nobody can buy from it.
+fn all_offers(
+    sellers: &[MerchantRow],
+    is_shown: impl Fn(&ProductRow) -> bool,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<ForSale, Stop> {
+    let prices = repos.products().prices(ask.now)?;
+    let rates = repos.products().tax_rates()?;
+    let mut items = Vec::new();
+    for row in repos.products().all()? {
+        let live = |one: &&MerchantRow| one.state == MerchantState::Live && one.id == row.merchant;
+        let Some(seller) = sellers.iter().find(live) else {
+            continue;
+        };
+        if !is_shown(&row) {
+            continue;
+        }
+        if let Some(row) = still_of_use(row, repos, ask.now)? {
             items.extend(offer(row, seller, &prices, &rates, ask));
         }
-        Ok(ForSale { items })
     }
+    Ok(ForSale { items })
 }
 
 /// Without the lines whose service is gone. `None`: it would let the buyer into nothing.
@@ -214,7 +260,7 @@ fn still_of_use(
     }
     row.coverage = lines;
     let kind = row.terms.kind();
-    let of_use = kind.is_picked() && !(kind.has_coverage() && row.coverage.is_empty());
+    let of_use = !(kind.has_coverage() && row.coverage.is_empty());
     Ok(of_use.then_some(row))
 }
 

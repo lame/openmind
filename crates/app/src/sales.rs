@@ -45,7 +45,7 @@ pub const HOLDS: SignedDuration = SignedDuration::from_mins(30);
 pub const MOST_LINES: usize = 50;
 const MOST_PAYMENTS: usize = 5;
 
-fn sells_at(studio: &Id<Studio>) -> Need {
+pub fn sells_at(studio: &Id<Studio>) -> Need {
     Need::Can(Permission::SalesCreate, Scope::Studio(studio.clone()))
 }
 

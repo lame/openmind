@@ -1,6 +1,10 @@
 //! Who may do what with a sale, and what happens in the odd orders.
 
+use openmind_contract::products::ForSale;
+use openmind_core::id::Studio;
+
 use super::*;
+use crate::products::ListAtDesk;
 
 /// A second studio of the same owner, where the front desk is Cy's.
 const SECOND: &str = "INSERT INTO studios VALUES
@@ -332,4 +336,36 @@ fn it_is_written_down_who_sold_who_paid_back_and_what_happened() {
     let events = "SELECT count(DISTINCT kind) AS n FROM events
                   WHERE kind IN ('OrderPaid', 'OrderRefunded')";
     assert_eq!(till.count(events), 2);
+}
+
+#[test]
+fn the_desk_sells_more_than_clients_can_buy_alone() {
+    let till = Till::open();
+    let fee = till.office.sells(&CreateProduct {
+        terms: ProductTerms::Fee,
+        on_sale: false,
+        ..mat(500)
+    });
+    till.office.sells(&CreateProduct {
+        terms: ProductTerms::GiftCard(GiftCardTerms {
+            choices: BTreeSet::from([cents(5_000)]),
+            custom: None,
+            lasts: Lasts::Forever,
+        }),
+        price: None,
+        ..mat(0)
+    });
+    let here = |person| {
+        let asked = format!("studio_id={}", id::<Studio>(1));
+        till.office.ask::<ListAtDesk>(person, pairs(&asked))
+    };
+    let shown: Vec<_> = read::<ForSale>(here(ANA)).items;
+    let shown: Vec<_> = shown.iter().map(|one| &one.product_id).collect();
+    // A gift card is not sold at the desk yet.
+    assert_eq!(shown, [&till.pack, &till.mat, &fee]);
+    let paid = till.sells(vec![line(&fee, 1)]);
+    assert_eq!(paid.total, cents(500));
+    let alone = till.office.for_sale().into_iter();
+    assert!(alone.map(|one| one.product_id).all(|id| id != fee));
+    assert_eq!(code(here(BO)), Some(ProblemCode::NotAllowed));
 }

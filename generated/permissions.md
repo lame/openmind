@@ -73,6 +73,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `set_form_services` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `archive_form` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `list_for_sale` | Reads | `Public` | ReadPublic | StudioSites |
+| `list_at_desk` | Reads | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `list_products` | Reads | `Can(OfferEdit, Company)` | ReadStudio | OwnPages |
 | `create_product` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `change_product` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
