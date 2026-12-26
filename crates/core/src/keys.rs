@@ -21,6 +21,8 @@ pub const NONCE_BYTES: usize = 24;
 /// What a key is for. The text never changes, or what was made with the key is lost.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Purpose {
+    /// Seals the code of a gift card, so that the buyer can see it again.
+    GiftCard,
     /// Finds an address without storing it.
     AddressHash,
     SetUpCode,
@@ -61,6 +63,7 @@ pub enum Purpose {
 impl Purpose {
     fn text(self) -> &'static str {
         match self {
+            Self::GiftCard => "gift card",
             Self::AddressHash => "address hash",
             Self::SetUpCode => "set-up code",
             Self::SignInCode => "sign-in code",

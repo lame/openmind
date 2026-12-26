@@ -8,6 +8,7 @@ import { GrantList } from '../../parts/grants.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
 import { Cards } from './cards.tsx';
+import { OwnCredit, OwnGiftCards } from './credit.tsx';
 import { Memberships, Passes } from './owned.tsx';
 import { Authenticator, Recovery } from './authenticator.tsx';
 import { News } from './news.tsx';
@@ -24,6 +25,8 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
             {me.level != null && <p>{texts.level(me.level.name)}</p>}
             <Memberships me={me} />
             <Passes />
+            <OwnCredit />
+            <OwnGiftCards />
             <Cards />
             <Name me={me} />
             <News />

@@ -314,6 +314,8 @@ pub enum BackTo {
     /// The way it came.
     Original,
     Cash,
+    /// The buyer can spend it at the same merchant later.
+    Credit,
 }
 
 impl BackTo {
@@ -321,6 +323,7 @@ impl BackTo {
         match self {
             Self::Original => paid_with,
             Self::Cash => Tender::Cash,
+            Self::Credit => Tender::Credit,
         }
     }
 }
@@ -397,6 +400,8 @@ pub enum Fulfilment {
     SignUpFee,
     /// A place in all that is left of a course.
     Course,
+    /// A code that someone turns into credit.
+    GiftCard,
     /// It is handed over, or it is a fee. Nothing is left to give.
     Nothing,
 }
@@ -410,7 +415,8 @@ pub fn sold_at_desk(kind: ProductKind) -> Option<(SoldAs, Fulfilment)> {
         ProductKind::Fee => Some((SoldAs::Fee, Fulfilment::Nothing)),
         ProductKind::Membership => Some((SoldAs::Memberships, Fulfilment::Membership)),
         ProductKind::Course => Some((SoldAs::Courses, Fulfilment::Course)),
-        ProductKind::GiftCard | ProductKind::Rental => None,
+        ProductKind::GiftCard => Some((SoldAs::GiftCard, Fulfilment::GiftCard)),
+        ProductKind::Rental => None,
     }
 }
 

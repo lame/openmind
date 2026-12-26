@@ -346,7 +346,7 @@ fn the_desk_sells_more_than_clients_can_buy_alone() {
         on_sale: false,
         ..mat(500)
     });
-    till.office.sells(&CreateProduct {
+    let gift_card = till.office.sells(&CreateProduct {
         terms: ProductTerms::GiftCard(GiftCardTerms {
             choices: BTreeSet::from([cents(5_000)]),
             custom: None,
@@ -361,8 +361,7 @@ fn the_desk_sells_more_than_clients_can_buy_alone() {
     };
     let shown: Vec<_> = read::<ForSale>(here(ANA)).items;
     let shown: Vec<_> = shown.iter().map(|one| &one.product_id).collect();
-    // A gift card is not sold at the desk yet.
-    assert_eq!(shown, [&till.pack, &till.mat, &fee]);
+    assert_eq!(shown, [&till.pack, &till.mat, &fee, &gift_card]);
     let paid = till.sells(vec![line(&fee, 1)]);
     assert_eq!(paid.total, cents(500));
     let alone = till.office.for_sale().into_iter();

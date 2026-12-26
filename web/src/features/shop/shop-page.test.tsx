@@ -38,7 +38,20 @@ const month = {
     rollover: null,
   },
 };
-const gift = { ...pack, product_id: 'prd_3', copy: { en: { name: 'Gift' } } };
+const gift = {
+  ...offer,
+  product_id: 'prd_3',
+  copy: { en: { name: 'Gift' } },
+  tax_mode: 'none',
+  price: null,
+  new_client_price: null,
+  terms: {
+    type: 'gift_card',
+    choices: [2_500, 5_000],
+    custom: { least: 1_000, most: 20_000 },
+    lasts: once.lasts,
+  },
+};
 const studios = [
   { studio_id: 'stu_1', name: 'Harbour' },
   { studio_id: 'stu_2', name: 'Hill' },
@@ -47,13 +60,13 @@ const shop = {
   '/api/v1/me': ana,
   '/api/v1/studios': { items: studios },
   '/api/v1/products': {
-    items: [pack, month, { ...gift, terms: { type: 'gift_card', choices: [], lasts: once.lasts } }],
+    items: [pack, month, gift],
   },
 };
 
 it('says what things cost and what one agrees to', async () => {
   open('/prices', shop);
-  const [first, second, ...others] = await screen.findAllByRole('listitem');
+  const [first, second, third] = await screen.findAllByRole('listitem');
   expect(first?.textContent).toContain('Five visits · $90.00');
   expect(first?.textContent).toContain(
     '5 visits · Good for 60 days · $75.00 if you are new here · plus tax',
@@ -62,8 +75,7 @@ it('says what things cost and what one agrees to', async () => {
   expect(second?.textContent).toContain(
     'As many visits as you like · $20.00 once, when you join · You stay for at least 3 months · $99.00 the first time if you are new here',
   );
-  // A gift card is not sold here yet.
-  expect(others).toEqual([]);
+  expect(third?.textContent).toContain('Gift$25.00, $50.00, $10.00 – $200.00 · Good for 60 days');
 });
 
 it('begins to buy, and goes on to where one pays', async () => {
@@ -79,8 +91,9 @@ it('begins to buy, and goes on to where one pays', async () => {
   });
   expect(sent[0]?.input).toEqual({
     studio_id: 'stu_2',
-    lines: [{ product_id: 'prd_1', quantity: 1, for_person_id: null }],
+    lines: [{ product_id: 'prd_1', quantity: 1, for_person_id: null, amount: null }],
     code: null,
+    use_credit: false,
   });
 });
 
@@ -117,7 +130,7 @@ it('asks a visitor to sign in first', async () => {
     name: /Sign in to buy: /,
   });
   expect(links.map((link) => link.getAttribute('href'))).toEqual(
-    Array(2).fill('/sign-in?to=%2Fprices%3Fstudio%3Dstu_1'),
+    Array(3).fill('/sign-in?to=%2Fprices%3Fstudio%3Dstu_1'),
   );
 });
 
@@ -154,4 +167,54 @@ it('shows what the studio itself sells', async () => {
     '/api/v1/products?studio_id=stu_2': { items: [month] },
   });
   expect(await screen.findAllByRole('listitem')).toHaveLength(1);
+});
+
+it('sells a gift card for an amount that is on offer', async () => {
+  const leave = vi.fn();
+  const answers = { ...shop, '/api/v1/checkout/start': { order: { order_id: 'ord_1' } } };
+  const sent = open('/prices', answers, { leave });
+  await press('Choose an amount: Gift');
+  expect(await screen.findByText(/You can choose \$25.00, \$50.00. Any amount from/)).toBeTruthy();
+  await type('What it is worth, in USD', '500');
+  await press('Buy');
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  expect(sent).toEqual([]);
+  await type('What it is worth, in USD', '30');
+  await press('Buy');
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('/pay/ord_1');
+  });
+  expect(sent[0]?.input).toMatchObject({ lines: [{ product_id: 'prd_3', amount: 3_000 }] });
+});
+
+it('pays with credit only when someone says so, and never for a membership', async () => {
+  const credit = {
+    merchant_id: 'mer_1',
+    merchant_name: 'Harbour',
+    studio_ids: ['stu_1'],
+    currency: 'USD',
+    time_zone: 'America/New_York',
+    left: 4_000,
+    moves: [],
+  };
+  const sent = open('/prices', {
+    ...shop,
+    '/api/v1/me/credit': { items: [credit] },
+    '/api/v1/checkout/start': refused('no_cards'),
+  });
+  const asked = () => sent.map(({ input }) => input);
+  fireEvent.click(await screen.findByLabelText('Pay with my credit first. I have $40.00.'));
+  await press('Buy Five visits');
+  await waitFor(() => {
+    expect(asked()).toMatchObject([{ use_credit: true }]);
+  });
+  await press('Buy Every day');
+  await waitFor(() => {
+    expect(asked()).toMatchObject([{ use_credit: true }, { use_credit: false }]);
+  });
+  // It is of no use at the other one.
+  fireEvent.change(screen.getByLabelText('Studio'), { target: { value: 'stu_2' } });
+  await waitFor(() => {
+    expect(screen.queryByLabelText(/Pay with my credit/)).toBeNull();
+  });
 });

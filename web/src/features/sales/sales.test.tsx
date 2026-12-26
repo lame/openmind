@@ -62,6 +62,7 @@ const line: Schemas['OrderLineInfo'] = {
 };
 const started: Schemas['OrderInfo'] = {
   order_id: 'ord_1',
+  at_desk: true,
   number: 7,
   studio_id: 'stu_1',
   time_zone: 'America/New_York',
@@ -131,8 +132,8 @@ it('sells to a client, for someone they look after', async () => {
       studio_id: 'stu_1',
       buyer_id: 'per_5',
       lines: [
-        { product_id: 'prd_1', quantity: 1, for_person_id: 'per_6' },
-        { product_id: 'prd_2', quantity: 1, for_person_id: 'per_6' },
+        { product_id: 'prd_1', quantity: 1, amount: null, for_person_id: 'per_6' },
+        { product_id: 'prd_2', quantity: 1, amount: null, for_person_id: 'per_6' },
       ],
       discount: { type: 'percent', bps: 1_000 },
       tip: 200,
