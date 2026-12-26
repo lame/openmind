@@ -96,6 +96,7 @@ This list is the border. Whatever is not on it answers `on_our_pages_only`.
 | Videos: the list | Private sessions: book, move, ask, accept, withdraw. A visit at home, and one that needs a yes to charge a saved card later, answer `on_our_pages_only` |
 | `sites/session/start`, `finish`, `renew` | `checkout/start`, `check`, `leave`, `box`; `me/memberships/pay` |
 | | Reminders: read and set. Where they came from: `me/arrivals/note` |
+| | News by email: read and set (`me/consents`, `me/consents/set`) |
 
 **In the code today** these are `StudioSites` and become `OwnPages`: `/auth/email/start` and `/finish`, `/auth/password/sign-in`, `/auth/second-step/finish`, `/auth/sign-out`, `/me` (it shows roles and second factors), `/me/forms`, `/me/forms/one`, `/me/forms/sign`, `/me/places`, `/me/places/add`, `/me/places/remove`, and `/me/memberships/freeze`, `/unfreeze`, `/end` and `/keep`. These are `OwnPages` and become `StudioSites`: `/checkout/start`, `/check`, `/leave` and `/me/memberships/pay`. `/checkout/card-form` stays `OwnPages`, and never answers for an order that began on a site. No call with a session from another address is accepted today, so nothing is open now.
 
