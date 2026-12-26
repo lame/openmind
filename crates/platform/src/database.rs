@@ -94,6 +94,29 @@ fn bound(value: &SqlValue) -> SqlStorageValue {
     }
 }
 
+type Take<'a> = dyn FnMut(&dyn Row) -> Result<(), DbFault> + 'a;
+
+impl Statements {
+    /// Without the type of what is made of a row, so that it is compiled once and not for each query.
+    fn each(
+        &self,
+        sql: &'static str,
+        values: &[SqlValue],
+        take: &mut Take<'_>,
+    ) -> Result<(), DbFault> {
+        let cursor = self.start(sql, values)?;
+        let columns = cursor.column_names();
+        for row in cursor.raw() {
+            let values = row.map_err(|error| fault(&error))?;
+            take(&Found {
+                columns: &columns,
+                values: &values,
+            })?;
+        }
+        Ok(())
+    }
+}
+
 impl Sql for Statements {
     fn run(&self, sql: &'static str, values: &[SqlValue]) -> Result<u64, DbFault> {
         self.start(sql, values)?;
@@ -109,18 +132,12 @@ impl Sql for Statements {
         values: &[SqlValue],
         read: impl Fn(&dyn Row) -> Result<T, DbFault>,
     ) -> Result<Vec<T>, DbFault> {
-        let cursor = self.start(sql, values)?;
-        let columns = cursor.column_names();
-        cursor
-            .raw()
-            .map(|row| {
-                let values = row.map_err(|error| fault(&error))?;
-                read(&Found {
-                    columns: &columns,
-                    values: &values,
-                })
-            })
-            .collect()
+        let mut all = Vec::new();
+        self.each(sql, values, &mut |row| {
+            all.push(read(row)?);
+            Ok(())
+        })?;
+        Ok(all)
     }
 
     fn script(&self, sql: &'static str) -> Result<(), DbFault> {

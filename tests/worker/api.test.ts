@@ -130,6 +130,7 @@ it("runs every action's example on the platform's database", async () => {
     'mark_posted failed: NotFound',
     'change_media failed: NotFound',
     'remove_media failed: NotFound',
+    'plan_result failed: NotFound',
     'change_short_link failed: NotFound',
     'change_experiment failed: NotFound',
     'start_experiment failed: NotFound',

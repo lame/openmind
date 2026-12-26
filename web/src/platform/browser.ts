@@ -1,7 +1,7 @@
 import type { Schemas } from '../api/client.ts';
 import { toBytes, toText } from '../domain/bytes.ts';
 import { listen } from './listen.ts';
-import type { NewPasskey, Platform } from './platform.ts';
+import type { Kept, NewPasskey, Platform } from './platform.ts';
 
 const known = (ids: readonly string[]): PublicKeyCredentialDescriptor[] =>
   ids.map((id) => ({ type: 'public-key', id: toBytes(id) }));
@@ -82,19 +82,31 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-export const browser: Platform = {
-  copy,
-  passkeys: { works: 'PublicKeyCredential' in window, use, make },
-  kept: {
-    put: (name, text) => {
+// A browser may refuse to keep anything. What is kept only makes things easier, so nothing stops then.
+const kept: Kept = {
+  put: (name, text) => {
+    try {
       sessionStorage.setItem(name, text);
-    },
-    take: (name) => {
+    } catch {
+      // It is not kept.
+    }
+  },
+  take: (name) => {
+    try {
       const text = sessionStorage.getItem(name);
       sessionStorage.removeItem(name);
       return text;
-    },
+    } catch {
+      return null;
+    }
   },
+};
+
+export const browser: Platform = {
+  copy,
+  passkeys: { works: 'PublicKeyCredential' in window, use, make },
+  kept,
+  origin: window.location.origin,
   leave: (address) => {
     window.location.assign(address);
   },

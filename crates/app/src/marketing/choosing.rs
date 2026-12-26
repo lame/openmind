@@ -34,7 +34,7 @@ fn check_visitor(visitor: &str) -> Result<(), Refusal> {
 }
 
 /// Who works here looks at the site often, and would spoil the counts.
-fn is_staff(ask: &Ask<'_>) -> bool {
+pub(super) fn is_staff(ask: &Ask<'_>) -> bool {
     matches!(ask.actor, Actor::Person { roles, .. } if !roles.is_empty())
 }
 

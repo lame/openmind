@@ -38,12 +38,12 @@ pub async fn before(
     } else if path == GetAccessAsked::FACTS.path {
         match read(Input::Pairs(input)) {
             Ok(asked) => describe(services.programs, &asked, ask).await,
-            Err(stop) => Err(stop),
+            Err(code) => Err(code.into()),
         }
     } else if path == AllowAgent::FACTS.path {
         match read::<AllowAgent>(Input::Json(input)) {
             Ok(allow) => describe(services.programs, &allow.asked, ask).await,
-            Err(stop) => Err(stop),
+            Err(code) => Err(code.into()),
         }
     } else {
         Ok(None)

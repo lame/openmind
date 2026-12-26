@@ -260,7 +260,7 @@ pub enum Stop {
 }
 ```
 
-`app::actions::visit` names every action once. The routes, `generated/openapi.json`, `generated/mcp-tools.json`, `generated/permissions.md` and `web/src/api/generated.ts` all come from it. `npm run gen` writes them, and a hook refuses a commit in which one is out of date.
+`app::actions::visit` names every action once. The routes, `generated/openapi.json`, `generated/mcp-tools.json`, `generated/permissions.md` and `web/src/api/generated.ts` all come from it. `npm run gen` writes them, and a hook refuses a commit in which one is out of date. What is generic over the action (`app::run`) is compiled again for each of them, so it only reads and writes JSON. The steps stand in functions without a type parameter.
 
 `app::execute` is the one path for all commands: check the receipt, check `needs`, call `run`, save the receipt, commit. `app::preview` runs the same command and rolls the transaction back. In M1 it also describes the changes. So every command has a dry run without extra work. `risk` is the least it can be: the real risk is the higher of that and what the preview would send or charge. Moving an empty class is a `Change`; moving one with 12 bookings also messages 12 people, so it is `ReachesPeople`.
 
@@ -340,7 +340,7 @@ A connection's write is dropped with the reason "switched off" until its switch 
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses,
+pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses, ForgetArrivals,
                    DueMessages, RuleTags, Measures, CheckBooks, SettlePayments, CloseLiveRooms,
                    CheckConnections, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, WebhookFanOut,
                    Playbooks, Recipes, BackUp, TryBackup, Retention, Erase, ImportStep }

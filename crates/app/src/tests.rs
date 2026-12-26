@@ -21,6 +21,7 @@ use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
 mod agents;
+mod arrivals;
 mod backups;
 mod booking;
 mod books;
@@ -462,6 +463,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("pay_sale", ProblemCode::NotFound),
     ("drop_sale", ProblemCode::NotFound),
     ("get_order", ProblemCode::NotFound),
+    ("plan_result", ProblemCode::NotFound),
     ("refund_order", ProblemCode::NotFound),
     ("freeze_membership", ProblemCode::NotFound),
     ("freeze_my_membership", ProblemCode::NotFound),
