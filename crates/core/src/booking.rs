@@ -290,6 +290,7 @@ pub fn decide_booking(
 ) -> Result<BookingPlan, BookingRefusal> {
     match facts.current {
         Some(BookingState::Waitlisted | BookingState::Offered) | None => {}
+        Some(BookingState::Held) => return pay_for_kept(facts, ask, now),
         Some(state) => return Ok(BookingPlan::Already(state)),
     }
     check_open(facts, ask.by, now)?;
@@ -313,6 +314,23 @@ pub fn decide_booking(
         (_, IfFull::Wait | IfFull::Refuse | IfFull::AddPlace, _) => {
             Err(BookingRefusal::Full { can_wait })
         }
+    }
+}
+
+/// The place is theirs already, so all that counts is whether something pays for it now.
+fn pay_for_kept(
+    facts: &BookingFacts,
+    ask: &BookingAsk,
+    now: Timestamp,
+) -> Result<BookingPlan, BookingRefusal> {
+    let still = BookingPlan::Already(BookingState::Held);
+    if facts.session.state != SessionState::Open {
+        return Ok(still);
+    }
+    match (pay(facts, ask, now), &ask.pay) {
+        (Ok(plan @ BookingPlan::Confirm { .. }), _) => Ok(plan),
+        (Err(why), PayWish::Pass(Wish::This(_))) => Err(why),
+        (Ok(_) | Err(_), _) => Ok(still),
     }
 }
 

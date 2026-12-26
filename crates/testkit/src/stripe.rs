@@ -43,6 +43,7 @@ pub const CAREFUL_BANK: &str = "pm_careful";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Status {
     NeedsCard,
+    NeedsBank,
     NeedsConfirmation,
     Paid,
     Cancelled,
@@ -52,6 +53,7 @@ impl Status {
     fn as_str(self) -> &'static str {
         match self {
             Self::NeedsCard => "requires_payment_method",
+            Self::NeedsBank => "requires_action",
             Self::NeedsConfirmation => "requires_confirmation",
             Self::Paid => "succeeded",
             Self::Cancelled => "canceled",
@@ -71,6 +73,8 @@ struct Sale {
     keeps_for: Option<String>,
     ours: Option<String>,
     decline: Option<Value>,
+    /// Only the secret key can confirm it.
+    is_manual: bool,
 }
 
 impl Sale {
@@ -96,6 +100,12 @@ impl Sale {
         let decline = match card {
             EMPTY_CARD => Some(("card_declined", "insufficient_funds")),
             STOLEN_CARD => Some(("card_declined", "stolen_card")),
+            // The person is there, so the bank can ask them.
+            CAREFUL_BANK if self.is_manual => {
+                self.status = Status::NeedsBank;
+                self.card = Some(card.to_owned());
+                return Ok(self.shown());
+            }
             CAREFUL_BANK => Some(("authentication_required", "authentication_required")),
             _ => None,
         };
@@ -249,9 +259,23 @@ const CREATE: &[&str] = &[
     "payment_method",
     "setup_future_usage",
     "allowed_payment_method_types[]",
+    "confirmation_method",
     "automatic_payment_methods[enabled]",
     "metadata[openmind_payment]",
 ];
+
+/// What someone typed into the form, such as `ctoken_good`. `ctoken_saved` names a card that is kept
+/// already, and `ctoken_keep` asks to keep one.
+fn typed(token: &str) -> Value {
+    let customer = (token == "ctoken_saved").then_some("cus_000");
+    let usage = (token == "ctoken_keep").then_some("off_session");
+    json!({
+        "id": token,
+        "object": "confirmation_token",
+        "payment_method_preview": { "type": "card", "customer": customer },
+        "setup_future_usage": usage,
+    })
+}
 
 /// The next number in a list, which starts at 0.
 fn numbered(kind: &str, number: impl Display) -> String {
@@ -408,7 +432,12 @@ impl FakeStripe {
 
     /// How many payments could still take money.
     pub fn open(&self) -> usize {
-        self.count(|status| matches!(status, Status::NeedsCard | Status::NeedsConfirmation))
+        self.count(|status| {
+            matches!(
+                status,
+                Status::NeedsCard | Status::NeedsBank | Status::NeedsConfirmation
+            )
+        })
     }
 
     fn count(&self, wanted: impl Fn(Status) -> bool) -> usize {
@@ -428,7 +457,8 @@ impl FakeStripe {
 
     /// The person fills in the form with this card. Whether the card was taken.
     pub fn fills_in(&self, payment: &str, card: &str) -> bool {
-        let is_paid = self.charge(payment, |_| Some(card.to_owned())).is_ok();
+        let typed = |sale: &Sale| (!sale.is_manual).then(|| card.to_owned());
+        let is_paid = self.charge(payment, typed).is_ok();
         let sales = self.sales.borrow();
         let sale = sales.iter().find(|sale| sale.id == payment);
         let customer = sale.and_then(|sale| sale.keeps_for.as_ref());
@@ -536,6 +566,9 @@ impl FakeStripe {
             ours.clone_from(&sale.ours);
             sale.charge(&card)
         })?;
+        if outcome.get("status").and_then(Value::as_str) != Some("succeeded") {
+            return Ok(outcome);
+        }
         let source = json!({
             "id": "ch_1",
             "object": "charge",
@@ -563,6 +596,7 @@ impl FakeStripe {
             keeps_for: None,
             ours: None,
             decline: None,
+            is_manual: false,
         }
     }
 
@@ -594,6 +628,7 @@ impl FakeStripe {
                 None => Status::NeedsCard,
             },
             card,
+            is_manual: form.get("confirmation_method").as_deref() == Some("manual"),
             keeps_for: customer.filter(|_| form.get("setup_future_usage").is_some()),
             ours: form.get("metadata[openmind_payment]"),
             ..self.new_sale(form.need("amount")?, form.need("currency")?)
@@ -603,17 +638,50 @@ impl FakeStripe {
         Ok(shown)
     }
 
-    fn confirm(&self, id: &str) -> Outcome {
-        self.charge(id, |sale| {
+    fn confirm(&self, id: &str, form: &Fields) -> Outcome {
+        let keeps = |shown: &Value| {
+            let is_paid = shown.get("status").and_then(Value::as_str) == Some("succeeded");
+            let sales = self.sales.borrow();
+            let sale = sales.iter().find(|sale| sale.id == id && sale.is_manual);
+            sale.filter(|_| is_paid)
+                .and_then(|sale| sale.keeps_for.clone())
+        };
+        let shown = self.charge(id, |sale| {
+            if let Some(token) = form.get("confirmation_token") {
+                return (sale.status == Status::NeedsCard).then(|| token.replace("ctoken", "pm"));
+            }
             let waits = sale.status == Status::NeedsConfirmation;
             let card = sale.card.clone().filter(|_| waits)?;
             Some(self.mood.get().map_or(card, str::to_owned))
+        })?;
+        if let Some(customer) = keeps(&shown) {
+            self.saves_card(&customer);
+        }
+        Ok(shown)
+    }
+
+    /// The person does what the bank asks for, or fails to. Then we have to confirm once more.
+    pub fn bank_checks(&self, payment: &str, is_good: bool) {
+        self.with_sale(payment, |sale| {
+            let after = if is_good {
+                Status::NeedsConfirmation
+            } else {
+                Status::NeedsCard
+            };
+            if sale.status == Status::NeedsBank {
+                sale.status = after;
+                sale.card = is_good.then(|| GOOD_CARD.to_owned());
+                let code = "payment_intent_authentication_failure";
+                sale.decline = (!is_good).then(|| json!({ "code": code }));
+            }
+            Ok(Value::Null)
         })
+        .ok();
     }
 
     fn cancel(&self, id: &str) -> Outcome {
         self.with_sale(id, |sale| match sale.status {
-            Status::NeedsCard | Status::NeedsConfirmation => {
+            Status::NeedsCard | Status::NeedsBank | Status::NeedsConfirmation => {
                 sale.status = Status::Cancelled;
                 Ok(sale.shown())
             }
@@ -751,7 +819,7 @@ impl FakeStripe {
     fn post(&self, steps: &[&str], form: &Fields) -> Outcome {
         form.only(match steps {
             ["payment_intents"] => CREATE,
-            ["payment_intents", _, "confirm"] => &["off_session"],
+            ["payment_intents", _, "confirm"] => &["off_session", "confirmation_token"],
             ["refunds"] => &["payment_intent", "amount", "metadata[openmind_refund]"],
             ["customers"] => &["metadata[openmind_person]"],
             ["setup_intents"] => &["customer", "usage", "allowed_payment_method_types[]"],
@@ -760,7 +828,7 @@ impl FakeStripe {
         })?;
         match steps {
             ["payment_intents"] => self.create(form),
-            ["payment_intents", id, "confirm"] => self.confirm(id),
+            ["payment_intents", id, "confirm"] => self.confirm(id, form),
             ["payment_intents", id, "cancel"] => self.cancel(id),
             ["refunds"] => self.refund(form),
             ["customers"] => Ok(self.make_customer()),
@@ -788,6 +856,8 @@ impl FakeStripe {
             ["refunds"] => self.list_refunds(query),
             ["refunds", id] => self.look_refund(id),
             ["customers", id, "payment_methods"] => Ok(self.cards_of(id)),
+            ["confirmation_tokens", "ctoken_none"] => Err(missing()),
+            ["confirmation_tokens", token] => Ok(typed(token)),
             ["payment_methods", id] => self.with_card(id, |card| Ok(card.shown())),
             ["balance_transactions"] => self.list_lines(query),
             _ => Err(missing()),

@@ -95,6 +95,10 @@ pub fn account_of(
     Ok(accounts.find(|row| row.merchant == *merchant))
 }
 
+pub fn takes_cards(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<bool, DbFault> {
+    Ok(account_of(merchant, repos)?.is_some_and(|account| account.state.takes_cards()))
+}
+
 /// Opens the account, if we still have the key.
 pub fn open(
     row: &AccountRow,

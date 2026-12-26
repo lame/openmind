@@ -2,17 +2,15 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Failure, Schemas } from '../../api/client.ts';
 import { useAct, useRead, useReadIf } from '../../api/hooks.ts';
-import { inLanguage } from '../../domain/copy.ts';
-import type { GiftAmounts } from '../../domain/gift.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import { broughtCode, keepCode } from '../../parts/brought-code.ts';
-import { useOwnLanguage } from '../../parts/company.ts';
 import { creditAt } from '../../parts/credit.tsx';
 import { Failed } from '../../parts/form.tsx';
 import { ChooseAmount } from '../../parts/gift-cards.tsx';
 import { useMe } from '../../parts/me.ts';
+import { AboutOffer, useOfferName } from '../../parts/offers.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Input, Select, Tick } from '../../ui/field.tsx';
@@ -136,77 +134,6 @@ function MyCredit({
   );
 }
 
-const lasting = (lasts: Schemas['Lasts'], texts: Texts): string =>
-  lasts.type === 'forever' ? '' : texts.goodFor(lasts.count, lasts.type);
-
-function membershipFacts(
-  terms: Extract<Terms, { type: 'membership' }>,
-  money: (amount: number) => string,
-  texts: Texts,
-): string[] {
-  const { uses, sign_up_fee, commitment } = terms;
-  return [
-    uses.type === 'count' ? texts.visitsEach(uses.count) : texts.unlimited,
-    sign_up_fee > 0 ? texts.signUpFee(money(sign_up_fee)) : '',
-    commitment == null ? '' : texts.stay(commitment),
-  ];
-}
-
-/** Such as "$25.00, $50.00, $10.00 – $200.00". */
-const amountsIn = ({ choices, custom }: GiftAmounts, money: (amount: number) => string): string =>
-  [
-    ...choices.map(money),
-    ...(custom == null ? [] : [`${money(custom.least)} – ${money(custom.most)}`]),
-  ].join(', ');
-
-/** What someone gets, and what they agree to. */
-function factsOf(terms: Terms, money: (amount: number) => string, texts: Texts): string[] {
-  switch (terms.type) {
-    case 'membership':
-      return membershipFacts(terms, money, texts);
-    case 'pack':
-      return [texts.visits(terms.uses), lasting(terms.valid.lasts, texts)];
-    case 'drop_in':
-      return [texts.visits(1), lasting(terms.valid.lasts, texts)];
-    case 'gift_card':
-      return [amountsIn(terms, money), lasting(terms.lasts, texts)];
-    case 'course':
-    case 'retail':
-    case 'fee':
-    case 'rental':
-      return [];
-  }
-}
-
-/** What someone new pays, and what comes on top. */
-function moreOf(offer: Offer, money: (amount: number) => string, texts: Texts): string[] {
-  const { price, new_client_price, tax_mode, tax_rate_millionths, terms } = offer;
-  const tax = tax_mode === 'exclusive' && tax_rate_millionths > 0 ? [texts.plusTax] : [];
-  if (new_client_price == null) {
-    return tax;
-  }
-  if (price == null) {
-    return [texts.onlyNew, ...tax];
-  }
-  // Of a membership, someone new pays less for the first period only.
-  const forNew = terms.type === 'membership' ? texts.forNewAtFirst : texts.forNew;
-  return new_client_price < price ? [forNew(money(new_client_price)), ...tax] : tax;
-}
-
-function usePrice(offer: Offer) {
-  const texts = useMessages().shopPage;
-  const language = useLanguage();
-  const { currency, terms } = offer;
-  const money = (amount: number) => moneyText(amount, currency, language);
-  const now = offer.price ?? offer.new_client_price;
-  const every = terms.type === 'membership' ? texts.every(terms.every.type, terms.every.count) : '';
-  return {
-    money,
-    price: now == null ? '' : `${money(now)} ${every}`.trim(),
-    more: moreOf(offer, money, texts),
-  };
-}
-
 /** Where it is bought, and the code that was typed. */
 interface Place {
   readonly studioId: string;
@@ -215,19 +142,10 @@ interface Place {
 }
 
 function OneOffer({ offer, place }: { offer: Offer; place: Place }) {
-  const texts = useMessages().shopPage;
-  const language = useLanguage();
-  const own = useOwnLanguage();
-  const copy = inLanguage(offer.copy, language, own);
-  const { money, price, more } = usePrice(offer);
-  const facts = [...factsOf(offer.terms, money, texts), ...more].filter((fact) => fact !== '');
-  const name = copy?.name ?? '';
+  const name = useOfferName()(offer);
   return (
     <Item actions={<Buy offer={offer} name={name} place={place} />}>
-      <strong>{name}</strong>
-      {price !== '' && ` · ${price}`}
-      {copy?.summary != null && copy.summary !== '' && <p>{copy.summary}</p>}
-      {facts.length > 0 && <Note>{facts.join(' · ')}</Note>}
+      <AboutOffer offer={offer} />
     </Item>
   );
 }
@@ -278,6 +196,8 @@ function BuyIt({ offer, name, place }: Buying) {
       code: place.code.trim() === '' ? null : place.code.trim(),
       // Each period of a membership is charged to a card.
       use_credit: place.usesCredit && terms.type !== 'membership',
+      booking_id: null,
+      site_data: {},
     });
     if (outcome.type === 'ok') {
       // That page may load a form of Stripe, and only a page that is loaded anew may.

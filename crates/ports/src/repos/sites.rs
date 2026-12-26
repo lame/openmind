@@ -1,8 +1,10 @@
 //! The studio's own websites.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use openmind_contract::sites::SiteAllows;
-use openmind_core::id::{Id, Site, Studio};
+use openmind_core::id::{Id, Order, Site, Studio};
 use openmind_core::site::Origin;
 
 use super::Saved;
@@ -21,6 +23,14 @@ pub struct SiteRow {
     pub version: u32,
 }
 
+/// The website where an order began, and what it wrote with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OrderFrom {
+    pub site: Id<Site>,
+    pub origin: String,
+    pub data: BTreeMap<String, String>,
+}
+
 pub trait SiteRepo {
     /// Those that were not removed.
     fn list(&self) -> Result<Vec<SiteRow>, DbFault>;
@@ -28,6 +38,9 @@ pub trait SiteRepo {
     /// Everything but the studio. Writes only if the version is still that of the row, and adds one
     /// to it.
     fn change(&self, site: &SiteRow) -> Result<Saved, DbFault>;
+    fn note_order(&self, order: &Id<Order>, from: &OrderFrom) -> Result<(), DbFault>;
+    /// `None`: it did not begin on a website.
+    fn order_from(&self, order: &Id<Order>) -> Result<Option<OrderFrom>, DbFault>;
     /// It stays as a row, without its addresses.
     fn remove(&self, site: &Id<Site>, at: Timestamp) -> Result<(), DbFault>;
 }

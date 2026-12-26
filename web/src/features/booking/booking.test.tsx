@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import {
   client,
@@ -119,6 +119,92 @@ it('asks how to attend what is held in both ways', async () => {
   expect(await screen.findByText('You pay at the studio.')).toBeTruthy();
   await press('Book');
   expect(sent).toMatchObject([{ input: { attendance: 'online', pass_id: null } }]);
+});
+
+const products = (...ids: string[]) => ({
+  items: ids.map((product_id) => ({
+    product_id,
+    merchant_id: 'mer_1',
+    copy: { en: { name: `Visit ${product_id}` } },
+    currency: 'USD',
+    price: 2_500,
+    new_client_price: null,
+    tax_mode: 'none',
+    tax_rate_millionths: 0,
+    coverage: [],
+    terms: {
+      type: 'drop_in',
+      valid: { lasts: { type: 'days', count: 60 }, starts: 'purchase' },
+    },
+  })),
+});
+const payNow: Schemas['BookingOptions'] = {
+  ...usesPass,
+  outlook: 'pay_now',
+  passes: [],
+  pass_id: null,
+  offers: ['prd_1'],
+};
+const held: Schemas['BookingOptions'] = {
+  ...payNow,
+  outlook: 'booked',
+  state: 'held',
+  booking_id: 'bok_1',
+};
+const START = '/api/v1/checkout/start';
+const forThePlace = {
+  path: START,
+  input: { booking_id: 'bok_1', lines: [{ product_id: 'prd_1', for_person_id: 'per_1' }] },
+};
+
+it('keeps the place, and goes on to pay for it', async () => {
+  const leave = vi.fn();
+  const sent = open(
+    '/',
+    {
+      ...client,
+      [OPTIONS]: [payNow, held],
+      [CREATE]: { booking_id: 'bok_1', state: 'held', kept_until: '2027-01-05T14:10:00Z' },
+      '/api/v1/products': products('prd_1', 'prd_2'),
+      [START]: { order: { order_id: 'ord_1' } },
+    },
+    { leave },
+  );
+  await openTheClass();
+  expect(await screen.findByText(/for 10 minutes/)).toBeTruthy();
+  await press('Keep my place and pay');
+  expect(await screen.findByText('Visit prd_1')).toBeTruthy();
+  // It does not pay for this class, so it is not offered here.
+  expect(screen.queryByText('Visit prd_2')).toBeNull();
+  await press('Buy Visit prd_1');
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('/pay/ord_1');
+  });
+  expect(sent).toMatchObject([{ path: CREATE }, forThePlace]);
+});
+
+it('sends to the studio when nothing here pays for the class', async () => {
+  open('/', { ...client, [OPTIONS]: { ...payNow, offers: [] } });
+  await openTheClass();
+  expect(await screen.findByText(/ask the studio for a pass/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Keep my place/ })).toBeNull();
+});
+
+it('lets someone pay later for a place that is still kept', async () => {
+  const kept = { ...visit, state: 'held', kept_until: '2027-01-05T14:10:00Z' };
+  const sent = open('/bookings', {
+    ...client,
+    '/api/v1/me/bookings': { coming: [kept], past: [] },
+    [OPTIONS]: held,
+    '/api/v1/products': products('prd_1'),
+    [START]: { order: { order_id: 'ord_1' } },
+  });
+  expect(await screen.findByText(/Kept for you until .*9:10\sAM/)).toBeTruthy();
+  await press('Pay for it');
+  await press('Buy Visit prd_1');
+  await waitFor(() => {
+    expect(sent).toMatchObject([forThePlace]);
+  });
 });
 
 it('marks in the week what the reader has booked', async () => {

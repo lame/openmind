@@ -294,6 +294,9 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `pay_sale` | Money | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `start_checkout` | Money | `SignedIn` | only a person | StudioSites |
 | `get_card_form` | Reads | `SignedIn` | only a person | OwnPages |
+| `show_payment_box` | Reads | `Public` | only a person | OwnPages |
+| `pay_in_box` | Money | `Public` | only a person | OwnPages |
+| `go_on_in_box` | Change | `Public` | only a person | OwnPages |
 | `check_checkout` | Change | `SignedIn` | only a person | StudioSites |
 | `leave_checkout` | Change | `SignedIn` | only a person | StudioSites |
 | `list_my_cards` | Reads | `SignedIn` | only a person | OwnPages |

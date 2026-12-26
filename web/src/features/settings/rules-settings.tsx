@@ -18,7 +18,11 @@ const MISSED = [
   'do_not_mark',
 ] as const satisfies readonly Rules['no_show'][];
 const LINES = ['book_them', 'ask_them', 'off'] as const satisfies readonly Rules['waitlist'][];
-const WITHOUT = ['refuse', 'at_desk'] as const satisfies readonly Rules['without_pass'][];
+const WITHOUT = [
+  'refuse',
+  'at_desk',
+  'pay_online',
+] as const satisfies readonly Rules['without_pass'][];
 
 const WHOLES = [
   'rules.opens_days',
@@ -139,6 +143,7 @@ function WhenFields({ rules }: { rules: Rules }) {
       <SelectField
         name="rules.without_pass"
         label={texts.withoutPass}
+        hint={texts.withoutPassHint}
         value={rules.without_pass}
         choices={WITHOUT.map((one) => [one, texts.withoutPasses[one]])}
       />

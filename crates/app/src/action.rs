@@ -64,12 +64,27 @@ pub struct Page {
     pub cookie: Option<Secret>,
 }
 
+/// The ticket of the payment box, and the network that it is asked from.
+#[derive(Clone, PartialEq, Eq)]
+pub struct AtBox {
+    pub ticket: Secret,
+    pub network: String,
+}
+
+impl std::fmt::Debug for AtBox {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AtBox")
+    }
+}
+
 /// Who asks, and when.
 #[derive(Clone, Copy)]
 pub struct Ask<'a> {
     pub actor: &'a Actor,
     /// `None` for our own pages, and for whoever is no page.
     pub page: Option<&'a Page>,
+    /// What our payment box brings. It is on our own page, in a frame of a website.
+    pub at_box: Option<&'a AtBox>,
     /// The sign-in the request came with. An agent has none.
     pub session: Option<&'a Id<AuthSession>>,
     pub now: Timestamp,
