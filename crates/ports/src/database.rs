@@ -114,7 +114,84 @@ pub trait Row {
     }
 }
 
-/// SQL is always `&'static str`, so no statement is ever built from what someone typed.
+/// A whole table, for a copy of everything. Its names come from the database's own list, so they
+/// are those of a migration, and never what someone typed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Table {
+    name: String,
+    columns: Vec<String>,
+    /// The columns that say where a row is kept.
+    order: Vec<String>,
+    /// The tables that its rows point to.
+    parents: Vec<String>,
+}
+
+impl Table {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn parents(&self) -> &[String] {
+        &self.parents
+    }
+
+    /// Some rows in the order they are kept in, each a JSON array on a line of its own in `rows`,
+    /// and where the last one is in `last`. The rows after `?1`, and no more than `?2`.
+    pub fn page(&self, is_first: bool) -> String {
+        let name = &self.name;
+        let of_table = |columns: &[String]| {
+            let columns = columns
+                .iter()
+                .map(|column| format!("\"{name}\".\"{column}\""));
+            columns.collect::<Vec<_>>().join(", ")
+        };
+        // With the table's name, because a bare `line` in the order would be our own `line`.
+        let (columns, order) = (of_table(&self.columns), of_table(&self.order));
+        let after: Vec<_> = (0..self.order.len())
+            .map(|at| format!("?1 ->> {at}"))
+            .collect();
+        let after = if is_first {
+            "?1 IS NULL".to_owned()
+        } else {
+            format!("({order}) > ({})", after.join(", "))
+        };
+        format!(
+            "SELECT group_concat(line, char(10)) AS rows, json_group_array(place) ->> '$[#-1]' AS last
+             FROM (SELECT json_array({columns}) AS line, json_array({order}) AS place
+                   FROM \"{name}\" WHERE {after} ORDER BY {order} LIMIT ?2)"
+        )
+    }
+
+    /// Adds the rows of one JSON array of such arrays.
+    pub fn fill(&self) -> String {
+        let (columns, name) = (quoted(&self.columns), &self.name);
+        let values: Vec<_> = (0..self.columns.len())
+            .map(|at| format!("value ->> {at}"))
+            .collect();
+        let values = values.join(", ");
+        format!("INSERT INTO \"{name}\" ({columns}) SELECT {values} FROM json_each(?)")
+    }
+
+    pub fn count(&self) -> String {
+        format!("SELECT count(*) AS n FROM \"{}\"", self.name)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Page {
+    /// Each a JSON array, on a line of its own.
+    pub rows: String,
+    /// Where the last one is kept. The next page begins after it.
+    pub last: String,
+}
+
+fn quoted(columns: &[String]) -> String {
+    let columns: Vec<_> = columns.iter().map(|name| format!("\"{name}\"")).collect();
+    columns.join(", ")
+}
+
+/// SQL is always `&'static str`, so no statement is ever built from what someone typed. Only a
+/// [`Table`] writes its own.
 pub trait Sql {
     /// Runs one statement. Answers how many rows it added, changed or removed.
     fn run(&self, sql: &'static str, values: &[SqlValue]) -> Result<u64, DbFault>;
@@ -128,6 +205,49 @@ pub trait Sql {
 
     /// Runs the statements of a migration, one after the other.
     fn script(&self, sql: &'static str) -> Result<(), DbFault>;
+
+    /// Every table of ours, by name. The platform's own begin with `_`.
+    fn tables(&self) -> Result<Vec<Table>, DbFault> {
+        self.rows(
+            "SELECT t.name AS name, json_group_array(c.name) AS columns,
+               CASE t.wr WHEN 0 THEN '[\"rowid\"]' ELSE
+                 json_group_array(c.name ORDER BY c.pk) FILTER (WHERE c.pk > 0)
+               END AS row_order,
+               (SELECT json_group_array(DISTINCT f.\"table\") FROM pragma_foreign_key_list(t.name) f
+                WHERE f.\"table\" <> t.name) AS parents
+             FROM pragma_table_list t JOIN pragma_table_info(t.name) c
+             WHERE t.schema = 'main' AND t.type = 'table' AND t.name NOT GLOB 'sqlite_*'
+               AND t.name NOT GLOB '_*'
+             GROUP BY t.name, t.wr ORDER BY t.name",
+            &[],
+            |row| {
+                let names = |column| {
+                    serde_json::from_str(&row.text(column)?)
+                        .map_err(|_| DbFault::Corrupt { column })
+                };
+                Ok(Table {
+                    name: row.text("name")?,
+                    columns: names("columns")?,
+                    order: names("row_order")?,
+                    parents: names("parents")?,
+                })
+            },
+        )
+    }
+
+    /// The rows after a place, or the first ones. `None` when there are no more. The platform takes
+    /// no text over 2 MB, so with long rows it fails unless `at_most` is small.
+    fn page(
+        &self,
+        table: &Table,
+        after: Option<&str>,
+        at_most: u16,
+    ) -> Result<Option<Page>, DbFault>;
+
+    /// Adds rows: a JSON array of such rows.
+    fn fill(&self, table: &Table, rows: &str) -> Result<(), DbFault>;
+
+    fn count(&self, table: &Table) -> Result<u64, DbFault>;
 
     /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is. For showing
     /// what a change would do, and keeping that.

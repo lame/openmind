@@ -1901,14 +1901,16 @@ CREATE TABLE erasures (
   done_at INTEGER
 ) STRICT;
 
+-- Copies of this whole database, kept in a bucket.
 CREATE TABLE backups (
   backup_id TEXT PRIMARY KEY,
-  r2_prefix TEXT NOT NULL,
-  schema_version INTEGER NOT NULL,
+  schema_version INTEGER NOT NULL,          -- the number of migrations the copy has seen
   state TEXT NOT NULL CHECK (state IN ('copying','checked','failed','expired')),
-  manifest_sha256 TEXT,
-  started_at INTEGER NOT NULL,
-  finished_at INTEGER
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  manifest_json TEXT,                       -- how many rows each table had, once it is checked
+  trial TEXT CHECK (trial IN ('asked','equal','different')),
+  tried_at INTEGER,                         -- when it was last restored in an empty database
+  started_at INTEGER NOT NULL
 ) STRICT;
 
 -- The owner lets our support staff look, for a time. The managed service cannot create one.

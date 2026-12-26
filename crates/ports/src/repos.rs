@@ -29,6 +29,7 @@ use crate::effects::{EffectRepo, Notice};
 
 pub mod agents;
 pub mod appointments;
+pub mod backups;
 pub mod bookings;
 pub mod books;
 pub mod change_sets;
@@ -52,6 +53,7 @@ pub mod team;
 
 use agents::AgentRepo;
 use appointments::AppointmentRepo;
+use backups::BackupRepo;
 use bookings::BookingRepo;
 use books::BookRepo;
 use change_sets::ChangeSetRepo;
@@ -95,6 +97,7 @@ pub trait Store {
 /// Every repository, for one transaction.
 pub trait Repos {
     fn agents(&self) -> &dyn AgentRepo;
+    fn backups(&self) -> &dyn BackupRepo;
     fn change_sets(&self) -> &dyn ChangeSetRepo;
     fn appointments(&self) -> &dyn AppointmentRepo;
     fn bookings(&self) -> &dyn BookingRepo;
@@ -365,6 +368,7 @@ pub enum DomainEvent {
         grant: Id<ApiGrant>,
     },
     ProgramsChanged,
+    BackupsChanged,
     ChangesProposed {
         set: Id<ChangeSet>,
     },
@@ -419,12 +423,28 @@ impl DomainEvent {
                 | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged
-            | ProgramsChanged | SignInProviderSet | SignInProviderRemoved)
+            | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved)
     }
+}
+
+/// A kept event, as far as live updates need it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Happened {
+    pub seq: i64,
+    pub kind: String,
+    pub subject_kind: String,
+    pub subject_id: String,
+    /// The sign-in it is about, if it is about one.
+    pub session: Option<String>,
+    /// Whose booking or pass it is about.
+    pub owner: Option<String>,
 }
 
 pub trait EventRepo {
     fn add(&self, event: &DomainEvent, by: &Actor, at: Timestamp) -> Result<(), DbFault>;
+    /// The number of the last one, or 0.
+    fn newest(&self) -> Result<i64, DbFault>;
+    fn since(&self, seq: i64) -> Result<Vec<Happened>, DbFault>;
 }
 
 /// The proof that a command ran, and its answer, for when the same request comes again.

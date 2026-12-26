@@ -1,5 +1,7 @@
 //! Timed work of our own.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use openmind_ports::database::{DbFault, Sql};
 use openmind_ports::repos::jobs::{JobName, JobRepo, JobRow};
@@ -8,7 +10,7 @@ use super::SqlRepos;
 use crate::columns::{at, chosen, first, number, time, word};
 
 impl<S: Sql> JobRepo for SqlRepos<'_, S> {
-    fn due(&self, now: Timestamp) -> Result<Vec<JobRow>, DbFault> {
+    fn due(&self, among: &[JobName], now: Timestamp) -> Result<Vec<JobRow>, DbFault> {
         let waiting = self.0.rows(
             "SELECT job FROM jobs WHERE next_at > ?",
             &[at(now)],
@@ -23,7 +25,7 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
                 })
             })?;
         let mut due = Vec::new();
-        for name in JobName::ALL {
+        for &name in among {
             let known = faults.iter().find(|row| row.name == name);
             let row = known.copied().unwrap_or(JobRow {
                 name,
@@ -39,11 +41,14 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
         Ok(due)
     }
 
+    // While it runs, both times are the same, unless someone asked for another run meanwhile.
     fn went_well(&self, job: JobName, now: Timestamp, next: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO jobs (job, next_at, last_ok_at) VALUES (?1, ?2, ?3)
              ON CONFLICT DO UPDATE
-             SET next_at = ?2, last_ok_at = ?3, last_fault_json = NULL, faults_in_a_row = 0",
+             SET next_at = CASE WHEN next_at <> running_until THEN next_at ELSE ?2 END,
+               last_ok_at = ?3, last_fault_json = NULL, faults_in_a_row = 0,
+               running_until = NULL",
             &[word(&job)?, at(next), at(now)],
         )?;
         Ok(())
@@ -58,21 +63,13 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn next(&self) -> Result<Option<Timestamp>, DbFault> {
-        let found = self.0.rows(
-            "SELECT job, next_at FROM jobs ORDER BY next_at",
-            &[],
-            |row| Ok((row.text("job")?, time(row, "next_at")?)),
-        )?;
-        for name in JobName::ALL {
-            let is_there = found
-                .iter()
-                .any(|(job, _)| Ok(job.as_str().into()) == word(&name));
-            if !is_there {
-                return Ok(None);
-            }
-        }
-        Ok(found.first().map(|(_, next)| *next))
+    fn next(&self, among: &[JobName]) -> Result<Option<Timestamp>, DbFault> {
+        let found = self.0.rows("SELECT job, next_at FROM jobs", &[], |row| {
+            Ok((chosen(row, "job")?, time(row, "next_at")?))
+        })?;
+        let found: BTreeMap<JobName, Timestamp> = found.into_iter().collect();
+        let times: Option<Vec<_>> = among.iter().map(|job| found.get(job).copied()).collect();
+        Ok(times.and_then(|times| times.into_iter().min()))
     }
 
     fn cursor(&self, job: JobName) -> Result<Option<String>, DbFault> {
@@ -93,14 +90,44 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn failed(&self, job: JobName, fault: &DbFault, next: Timestamp) -> Result<(), DbFault> {
+    fn failed(&self, job: JobName, fault: &str, next: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO jobs (job, next_at, last_fault_json, faults_in_a_row)
              VALUES (?1, ?2, json_quote(?3), 1)
              ON CONFLICT DO UPDATE SET next_at = ?2, last_fault_json = json_quote(?3),
-               faults_in_a_row = faults_in_a_row + 1",
-            &[word(&job)?, at(next), fault.to_string().as_str().into()],
+               faults_in_a_row = faults_in_a_row + (running_until IS NULL), running_until = NULL",
+            &[word(&job)?, at(next), fault.into()],
         )?;
         Ok(())
+    }
+
+    fn begin(&self, job: JobName, next: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO jobs (job, next_at, running_until, last_fault_json, faults_in_a_row)
+             VALUES (?1, ?2, ?2, '\"it was cut short\"', 1)
+             ON CONFLICT DO UPDATE SET next_at = excluded.next_at,
+               running_until = excluded.running_until, last_fault_json = excluded.last_fault_json,
+               faults_in_a_row = faults_in_a_row + 1",
+            &[word(&job)?, at(next)],
+        )?;
+        Ok(())
+    }
+
+    fn hurry(&self, job: JobName, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO jobs (job, next_at) VALUES (?1, ?2)
+             ON CONFLICT DO UPDATE SET next_at = ?2",
+            &[word(&job)?, at(now)],
+        )?;
+        Ok(())
+    }
+
+    fn is_failing(&self, job: JobName) -> Result<bool, DbFault> {
+        let failing = "SELECT job FROM jobs WHERE job = ?
+             AND (faults_in_a_row > 1 OR (faults_in_a_row = 1 AND running_until IS NULL))";
+        let found = self
+            .0
+            .rows(failing, &[word(&job)?], |row| row.text("job"))?;
+        Ok(!found.is_empty())
     }
 }

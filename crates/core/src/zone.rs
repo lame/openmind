@@ -59,6 +59,17 @@ impl Zone {
         let end = self.0.to_ambiguous_timestamp(day.to_datetime(time));
         end.later().ok()
     }
+
+    /// The next time this clock shows three at night, when a studio is asleep. On a night that
+    /// skips the hour it is a little later. For our own work, never for what people plan.
+    pub fn next_night(&self, now: Timestamp) -> Option<Timestamp> {
+        let today = self.day(now);
+        let nights = [Some(today), today.tomorrow().ok()];
+        let nights = nights.into_iter().flatten();
+        nights
+            .filter_map(|day| self.0.to_timestamp(day.at(3, 0, 0, 0)).ok())
+            .find(|night| *night > now)
+    }
 }
 
 /// What a clock on the studio's wall shows: a day and a time.
@@ -124,6 +135,42 @@ mod tests {
             zone: NEW_YORK.parse().unwrap(),
         };
         slot.instant().map(|at| at.to_string())
+    }
+
+    #[test]
+    fn a_night_is_three_by_the_wall_or_just_after_a_skipped_hour() {
+        for (zone, now, night) in [
+            (
+                "America/New_York",
+                "2027-01-05T07:59:00Z",
+                "2027-01-05T08:00:00Z",
+            ),
+            (
+                "America/New_York",
+                "2027-01-05T08:00:00Z",
+                "2027-01-06T08:00:00Z",
+            ),
+            (
+                "America/New_York",
+                "2027-03-14T05:00:00Z",
+                "2027-03-14T07:00:00Z",
+            ),
+            // Here the clock goes from two to three, and in the next one from three to four.
+            (
+                "Europe/Paris",
+                "2027-03-27T12:00:00Z",
+                "2027-03-28T01:00:00Z",
+            ),
+            (
+                "Europe/Athens",
+                "2027-03-27T12:00:00Z",
+                "2027-03-28T01:00:00Z",
+            ),
+        ] {
+            let zone: Zone = zone.parse().unwrap();
+            let next = zone.next_night(now.parse().unwrap());
+            assert_eq!(next, night.parse().ok(), "{now}");
+        }
     }
 
     #[test]

@@ -343,7 +343,7 @@ A connection's write is dropped with the reason "switched off" until its switch 
 pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses,
                    DueMessages, RuleTags, Measures, CheckBooks, SettlePayments, CloseLiveRooms,
                    CheckConnections, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, WebhookFanOut,
-                   Playbooks, Recipes, Backup, Retention, Erase, ImportStep }
+                   Playbooks, Recipes, BackUp, TryBackup, Retention, Erase, ImportStep }
 
 pub enum Next { At(Timestamp), Again }          // Again: more to do, continue with the saved cursor
 pub struct JobStep { pub next: Next, pub did: Counts }

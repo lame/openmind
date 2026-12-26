@@ -29,6 +29,9 @@ pub enum Permission {
     ConnectionsEdit,
     #[serde(rename = "roles.edit")]
     RolesEdit,
+    /// Backups.
+    #[serde(rename = "upkeep.act")]
+    UpkeepAct,
     #[serde(rename = "schedule.view")]
     ScheduleView,
     #[serde(rename = "schedule.edit")]
@@ -53,10 +56,11 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::CompanyEdit,
         Self::ConnectionsEdit,
         Self::RolesEdit,
+        Self::UpkeepAct,
         Self::ScheduleView,
         Self::ScheduleEdit,
         Self::OfferEdit,
@@ -72,7 +76,7 @@ impl Permission {
     /// Only for owners and admins, because whoever holds it could soon hold all the others.
     pub fn is_for_administrators(self) -> bool {
         match self {
-            Self::CompanyEdit | Self::ConnectionsEdit | Self::RolesEdit => true,
+            Self::CompanyEdit | Self::ConnectionsEdit | Self::RolesEdit | Self::UpkeepAct => true,
             Self::ScheduleView
             | Self::ScheduleEdit
             | Self::OfferEdit
@@ -101,9 +105,10 @@ impl Role {
     /// The table of docs/design/06-api.md, "Roles".
     pub fn holds(self, permission: Permission) -> bool {
         match permission {
-            Permission::CompanyEdit | Permission::ConnectionsEdit | Permission::RolesEdit => {
-                self.is_administrator()
-            }
+            Permission::CompanyEdit
+            | Permission::ConnectionsEdit
+            | Permission::RolesEdit
+            | Permission::UpkeepAct => self.is_administrator(),
             Permission::ScheduleView => !matches!(self, Self::Bookkeeper),
             Permission::MarketingEdit => {
                 self.is_administrator() || matches!(self, Self::Manager | Self::Marketer)

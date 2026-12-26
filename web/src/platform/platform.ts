@@ -8,6 +8,10 @@ export interface Platform {
   readonly kept: Kept;
   /** Goes to a page of another site. */
   readonly leave: (address: string) => void;
+  /** Calls `onChange` when something changed at the studio, until the answer is called. */
+  readonly listen: (onChange: () => void) => () => void;
+  /** A number from 0 to 1, for what must not happen everywhere at once. */
+  readonly chance: () => number;
   /** Puts a text where another app can paste it. Answers whether that worked. */
   readonly copy: (text: string) => Promise<boolean>;
   readonly timeZone: string;

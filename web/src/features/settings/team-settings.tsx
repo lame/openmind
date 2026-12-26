@@ -184,9 +184,10 @@ function OwnRoles({ roles }: { roles: Roles }) {
                   {(close, cancel) => (
                     <ActForm
                       path="/api/v1/roles/change"
-                      read={(typed) => ({
+                      version={one.version}
+                      read={(typed, opened) => ({
                         custom_role_id: one.custom_role_id,
-                        version: one.version,
+                        version: opened,
                         ...read(typed),
                       })}
                       onDone={close}
