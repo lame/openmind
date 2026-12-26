@@ -87,3 +87,15 @@ it('opens in a browser that keeps nothing', async () => {
   expect(await screen.findByRole('link', { name: 'Your account' })).toBeTruthy();
   vi.unstubAllGlobals();
 });
+
+it('keeps a discount code for later, also without a plan, but nothing that can be none', () => {
+  const kept = keeper();
+  const history = createMemoryHistory({ initialEntries: ['/?day=1&discount=SUMMER-10#top'] });
+  takeArrival(history, kept);
+  expect(history.location.href).toBe('/?day=1#top');
+  expect(kept.take('discount')).toBe('SUMMER-10');
+  const odd = createMemoryHistory({ initialEntries: ['/?discount=%3Cb%3E'] });
+  takeArrival(odd, kept);
+  expect(odd.location.href).toBe('/');
+  expect(kept.take('discount')).toBeNull();
+});

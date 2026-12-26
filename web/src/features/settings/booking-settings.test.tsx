@@ -67,6 +67,8 @@ const option: Schemas['OfficeOption'] = {
     after_minutes: 0,
     way: 'at_once',
     paid: 'at_booking',
+    pay_days: null,
+    deposit: null,
     uses: 1,
     position: 3,
     room_ids: [],
@@ -442,5 +444,52 @@ it('publishes exactly what it showed, and asks it before what was chosen', async
     { input: { asked_for: { type: 'services', service_ids: ['svc_2'] }, version: 2 } },
     // Nothing is lost by opening it and saving it.
     { input: { content, name: 'Waiver 2027', version: 2 } },
+  ]);
+});
+
+it('gives an invoice its days to be paid, and nothing else', async () => {
+  const change = '/api/v1/appointments/options/change';
+  const offered = {
+    ...answers,
+    '/api/v1/appointments/options/office': { items: [option] },
+    [change]: {},
+  };
+  const sent = open('/settings/private', offered);
+  await press('Change: Massage, 45 minutes');
+  await screen.findByLabelText('When it is paid');
+  expect(screen.queryByLabelText('Days to pay an invoice')).toBeNull();
+  await press('Save');
+  expect(sent).toMatchObject([{ input: { option: { paid: 'at_booking', pay_days: null } } }]);
+  cleanup();
+
+  const later = open('/settings/private', offered);
+  await press('Change: Massage, 45 minutes');
+  await screen.findByLabelText('When it is paid');
+  await pick('When it is paid', 'invoice');
+  await type('Days to pay an invoice', '30');
+  await press('Save');
+  expect(later).toMatchObject([{ input: { option: { paid: 'invoice', pay_days: 30 } } }]);
+});
+
+it('asks for a deposit, which is an amount', async () => {
+  const sent = open('/settings/private', {
+    ...answers,
+    '/api/v1/appointments/options/office': { items: [option] },
+    '/api/v1/appointments/options/change': {},
+  });
+  await press('Change: Massage, 45 minutes');
+  await pick('When it is paid', 'deposit');
+  await press('Save');
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  expect(sent).toEqual([]);
+  await type('Deposit, in USD', '30');
+  await pick('If they cancel late or do not come', 'never');
+  await press('Save');
+  expect(sent).toMatchObject([
+    {
+      input: {
+        option: { paid: 'deposit', pay_days: null, deposit: { amount: 3_000, kept: 'never' } },
+      },
+    },
   ]);
 });

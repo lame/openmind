@@ -4,11 +4,12 @@ use openmind_contract::bookings::{BookingCancelled, CancelBooking, CancelForClie
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::booking::{
-    BookingEvent, BookingState, CancelledBy, CannotCancel, Uses, decide_cancel,
+    BookingEvent, BookingState, CancelledBy, CannotCancel, TO_SET_RIGHT, Uses, decide_cancel,
 };
 use openmind_core::id::{Booking, Id};
 use openmind_core::pass::PassSource;
 use openmind_core::schedule::SessionState;
+use openmind_core::sign_in::after;
 use openmind_core::telling::BookingNews;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::schedule::{SessionRow, Staging};
@@ -16,6 +17,8 @@ use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::{Over, Place, end, is_over, later, step, waitlist, works_the_desk};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::bills::bill;
+use crate::deposits::or_kept;
 use crate::family::on_behalf_of;
 use crate::passes;
 use crate::places::kept;
@@ -33,7 +36,9 @@ pub fn cancel(
         CannotCancel::TooLate => ProblemCode::BookingClosed,
         CannotCancel::NotBooked => ProblemCode::NotOpen,
     })?;
-    if ended.uses == Uses::Keep {
+    let ended = or_kept(ended, &row.id, place, repos)?;
+    let is_kept = ended.uses == Uses::Keep;
+    if is_kept {
         if by == CancelledBy::Client && ask.is_from_elsewhere() {
             // A script on the website could do it, and nobody could undo it.
             return Err(ask.on_our_pages("/bookings"));
@@ -49,6 +54,10 @@ pub fn cancel(
         telling::of_booking(&row, BookingNews::Cancelled, repos, ask)?;
     }
     if row.state == BookingState::LateCancelled {
+        if is_kept {
+            // The desk has a day to let it pass before they hear of a bill.
+            bill(&row, place, after(ask.now, TO_SET_RIGHT), repos, ask)?;
+        }
         // Nothing more can come of it, so what is kept is earned now.
         passes::earned(&row.id, place, repos, ask)?;
     }

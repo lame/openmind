@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::busy::{Interval, merge};
 use crate::id::{Id, Person, Room};
+use crate::money::Cents;
 use crate::schedule::{Slot, slot};
 use crate::zone::Zone;
 
@@ -47,8 +48,32 @@ pub enum Way {
 pub enum PaidWhen {
     /// With a pass, when it is booked.
     AtBooking,
-    /// With a pass if there is one, or else at the session.
+    /// With a pass if there is one, or else a part when it is booked, and the rest once they came.
+    Deposit,
+    /// With a pass if there is one, or else at the session. Whoever has not paid a day later gets a
+    /// bill for that day.
     After,
+    /// With a pass if there is one, or else by a bill that comes a day after the session, with some
+    /// days to pay it.
+    Invoice,
+}
+
+/// What happens to a deposit when the client cancels late or does not come.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DepositKept {
+    /// It goes back.
+    Never,
+    LateOrNoShow,
+}
+
+/// What is paid when it is booked. Whoever cancels in time gets it back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Deposit {
+    /// If the session costs less, that is all there is to pay.
+    pub amount: Cents,
+    pub kept: DepositKept,
 }
 
 /// What one person does with someone they have never had before.

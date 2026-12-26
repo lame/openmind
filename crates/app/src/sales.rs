@@ -1,6 +1,7 @@
 //! Selling at the desk. A sale is worked out first and paid then, so what the client hears is what
 //! they pay.
 
+pub mod billing;
 pub mod lists;
 pub mod refund;
 pub(crate) mod shelf;
@@ -199,6 +200,7 @@ pub fn work_out(
         tip: priced.tip,
         total: priced.total,
         expires_at: ask.now.checked_add(HOLDS).ok(),
+        pay_by: None,
         created_at: ask.now,
         paid_at: None,
         version: 1,
@@ -275,7 +277,7 @@ pub fn source(kind: SourceKind, id: &str) -> Source {
 }
 
 /// What was sold, by kind, without tax.
-fn goods(lines: &[SoldLine], repos: &dyn Repos) -> Result<Vec<(SoldAs, Cents)>, DbFault> {
+pub fn goods(lines: &[SoldLine], repos: &dyn Repos) -> Result<Vec<(SoldAs, Cents)>, DbFault> {
     let products = repos.products();
     let mut goods = Vec::with_capacity(lines.len());
     for SoldLine { line, .. } in lines {
@@ -284,6 +286,8 @@ fn goods(lines: &[SoldLine], repos: &dyn Repos) -> Result<Vec<(SoldAs, Cents)>, 
         let (sold, _) = sold.ok_or(DbFault::Corrupt { column: "kind" })?;
         let sold = match line.gives {
             Fulfilment::SignUpFee => SoldAs::Fee,
+            // A visit that gives no pass was had already.
+            Fulfilment::Nothing if sold == SoldAs::Classes => SoldAs::Session,
             Fulfilment::Pass
             | Fulfilment::Membership
             | Fulfilment::Course
@@ -399,6 +403,8 @@ pub fn complete(
     let goods = goods(lines, repos)?;
     for (SoldLine { line, .. }, (_, value)) in lines.iter().zip(&goods) {
         match line.gives {
+            // A bill gave it when it was made.
+            Fulfilment::Pass if order.through == SoldThrough::Billing => {}
             Fulfilment::Pass => give(line, *value, order, repos, ask)?,
             Fulfilment::Membership => {
                 give_membership((line, *value), order, books, repos, ask)?;

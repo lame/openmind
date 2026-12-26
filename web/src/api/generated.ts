@@ -1800,6 +1800,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/desk/bill/let-go": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Let go of a bill
+         * @description Nobody has to pay for this private session any more. It is no income. A bill of a membership is let go with `waive_period`.
+         */
+        readonly post: operations["let_bill_go"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/desk/book": {
         readonly parameters: {
             readonly query?: never;
@@ -1928,8 +1948,8 @@ export interface paths {
             readonly cookie?: never;
         };
         /**
-         * What members owe
-         * @description The bills of memberships of a studio that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.
+         * Open bills
+         * @description The bills of a studio for memberships and private sessions that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.
          */
         readonly get: operations["list_owed"];
         readonly put?: never;
@@ -2111,7 +2131,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay with a pass
-         * @description Takes the visit of a booking that is still to be paid from a pass of the client.
+         * @description Takes the visit of a booking that is still to be paid from a pass of the client. If there is a bill for it, nobody has to pay that any more, and a deposit goes back.
          */
         readonly post: operations["use_pass"];
         readonly delete?: never;
@@ -2714,6 +2734,66 @@ export interface paths {
          * @description Replaces all weekly times of a channel. Posts that are planned already keep their time.
          */
         readonly post: operations["set_posting_times"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/codes": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Discount codes for marketing
+         * @description The discount codes of the studios where the caller does marketing, whether each works now, and the marketing plan it belongs to.
+         */
+        readonly get: operations["list_marketing_codes"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/codes/results": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What discount codes brought in
+         * @description How many sales and new clients each discount code brought, and the money that came in, in the studios where the caller does marketing.
+         */
+        readonly get: operations["code_results"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/codes/set-plan": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Put a discount code in a plan
+         * @description Says which marketing plan a discount code belongs to. Sales with the code then count for that plan, also those of before. What the code does stays the same.
+         */
+        readonly post: operations["set_plan_of_code"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -3329,7 +3409,7 @@ export interface paths {
         };
         /**
          * What a marketing plan brought in
-         * @description How often the links of a plan were opened, and how many new accounts and bookings came from people who followed them, by where the links stand.
+         * @description How often the links of a plan were opened, and how many new accounts, bookings, sales and new clients came from people who followed them, by where the links stand. Sales with a discount code of the plan count too, with the money that came in. Sales are those of the studios where the caller does marketing.
          */
         readonly get: operations["plan_result"];
         readonly put?: never;
@@ -3554,6 +3634,26 @@ export interface paths {
          * @description Remembers the marketing plan whose link brought the person who asks, so that the studio sees what the plan brought in.
          */
         readonly post: operations["note_arrival"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/bills": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My open bills
+         * @description What the caller still has to pay for private sessions, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
+         */
+        readonly get: operations["list_my_bills"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -3810,8 +3910,8 @@ export interface paths {
         readonly get?: never;
         readonly put?: never;
         /**
-         * Pay a bill of a membership
-         * @description Begins to pay what the caller owes for a period of a membership, by card. Go on with it as with a checkout. The page must say that the card is kept, and that the membership is charged to it from now on.
+         * Pay a bill
+         * @description Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
          */
         readonly post: operations["pay_my_bill"];
         readonly delete?: never;
@@ -7050,12 +7150,19 @@ export interface components {
             };
             /** @description Three letters, such as `USD`. */
             readonly currency: string;
+            /** @description For `deposit`: what is paid when it is booked, and when it is lost. */
+            readonly deposit?: components["schemas"]["Deposit"] | null;
             readonly held_at: components["schemas"]["HeldAt"];
             /** @description Those that the company shows. */
             readonly instructors: readonly components["schemas"]["OptionInstructor"][];
             /** Format: uint32 */
             readonly minutes: number;
             readonly paid: components["schemas"]["PaidWhen"];
+            /**
+             * Format: uint16
+             * @description For `invoice`: how many days there are to pay the bill.
+             */
+            readonly pay_days?: number | null;
             /** Format: uint16 */
             readonly people_max: number;
             /** @description What everyone pays now for the whole session. */
@@ -7255,6 +7362,11 @@ export interface components {
             readonly items: readonly components["schemas"]["BackupInfo"][];
         };
         readonly BackupState: ("copying" | "failed") | "checked" | "expired";
+        readonly Bill: {
+            /** @description Whether it can be paid by card now. Otherwise at the studio. */
+            readonly by_card: boolean;
+            readonly order: components["schemas"]["OrderInfo"];
+        };
         readonly BillingInterval: {
             /** Format: uint8 */
             readonly count: number;
@@ -7270,6 +7382,9 @@ export interface components {
             readonly count: number;
             /** @constant */
             readonly type: "years";
+        };
+        readonly Bills: {
+            readonly items: readonly components["schemas"]["Bill"][];
         };
         readonly Board: {
             /** @description In their order. */
@@ -8165,6 +8280,33 @@ export interface components {
             /** @constant */
             readonly type: "amount";
         };
+        /** @description Of paid sales, in the studios where the caller does marketing. */
+        readonly CodeResult: {
+            /** @description Three letters, such as `USD`. Both amounts are in it. */
+            readonly currency: string;
+            readonly discount_id: string;
+            /** @description What the code took off. */
+            readonly given: number;
+            /**
+             * @description What came in and stayed, without tax and tips. What went back as credit stayed. What was paid
+             *     from a gift card or with credit came in before, so it does not count again.
+             */
+            readonly income: number;
+            /**
+             * Format: uint32
+             * @description Of these, how many were the first thing that a client bought.
+             */
+            readonly new_clients: number;
+            /**
+             * Format: uint32
+             * @description Without those that were given back in full.
+             */
+            readonly sales: number;
+        };
+        readonly CodeResults: {
+            /** @description Of the codes that were used. */
+            readonly items: readonly components["schemas"]["CodeResult"][];
+        };
         /** @description The same for every address, whether somebody has it or not. */
         readonly CodeSent: {
             /** @description To send back with the code. */
@@ -8613,6 +8755,11 @@ export interface components {
             readonly studio_id: string;
         };
         readonly CreateShortLink: {
+            /**
+             * @description A discount code to bring along, as `discount` in the address. The page of prices fills it in.
+             * @default null
+             */
+            readonly discount_id: string | null;
             /** @description What kind of place that is, such as `social`, `email` or `print`. */
             readonly medium: string;
             /** @default null */
@@ -8714,6 +8861,14 @@ export interface components {
         };
         /** @description Where people take part. */
         readonly Delivery: ("in_person" | "online_one_to_one" | "online_group") | "hybrid";
+        /** @description What is paid when it is booked. Whoever cancels in time gets it back. */
+        readonly Deposit: {
+            /** @description If the session costs less, that is all there is to pay. */
+            readonly amount: number;
+            readonly kept: components["schemas"]["DepositKept"];
+        };
+        /** @description What happens to a deposit when the client cancels late or does not come. */
+        readonly DepositKept: "late_or_no_show" | "never";
         readonly DeskPayment: {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
@@ -9389,6 +9544,16 @@ export interface components {
             /** @description The newest first. */
             readonly items: readonly components["schemas"]["IdeaInfo"][];
         };
+        /**
+         * @description What sales brought in and what stayed, without tax and tips. What went back as credit stayed. What
+         *     was paid from a gift card or with credit came in before, so it does not count again.
+         */
+        readonly Income: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            /** @description Three letters, such as `USD`. */
+            readonly currency: string;
+        };
         readonly Instance: {
             readonly api: components["schemas"]["ApiVersions"];
             readonly brand: components["schemas"]["Brand"];
@@ -9503,6 +9668,10 @@ export interface components {
         };
         /** @description When a membership is over. */
         readonly LeaveWhen: "today" | "as_agreed" | "paid_days_over";
+        /** @description Lets go of the bill of a private session that nobody paid. */
+        readonly LetBillGo: {
+            readonly order_id: string;
+        };
         /** @description The level that counts for someone today. */
         readonly LevelNow: {
             readonly client_level_id: string;
@@ -9553,6 +9722,26 @@ export interface components {
             readonly posts: readonly components["schemas"]["PostInfo"][];
             /** @description The clock of the two days. */
             readonly time_zone: string;
+        };
+        readonly MarketingCodeInfo: {
+            readonly code: string;
+            /** @description Three letters, such as `USD`. */
+            readonly currency: string;
+            readonly discount_id: string;
+            readonly from: string;
+            /** @description Whose sales it is for. Two merchants can have a code of the same name. */
+            readonly merchant_name: string;
+            readonly off: components["schemas"]["CodeOff"];
+            readonly plan_id?: string | null;
+            /** @description The days of the code are days there. */
+            readonly time_zone: string;
+            /** @description The first moment it no longer works. */
+            readonly until?: string | null;
+            /** @description Whether it can be used now. */
+            readonly works: boolean;
+        };
+        readonly MarketingCodes: {
+            readonly items: readonly components["schemas"]["MarketingCodeInfo"][];
         };
         readonly MarketingPlanCreated: {
             readonly plan_id: string;
@@ -10042,10 +10231,21 @@ export interface components {
             readonly copy: {
                 readonly [key: string]: components["schemas"]["OptionCopy"];
             };
+            /**
+             * @description Only for `deposit`, and needed there.
+             * @default null
+             */
+            readonly deposit: components["schemas"]["Deposit"] | null;
             readonly held_at: components["schemas"]["HeldAt"];
             /** Format: uint32 */
             readonly minutes: number;
             readonly paid: components["schemas"]["PaidWhen"];
+            /**
+             * Format: uint16
+             * @description How many days someone has to pay the bill. Only for `invoice`, and needed there.
+             * @default null
+             */
+            readonly pay_days: number | null;
             /**
              * Format: uint16
              * @description How many the client can bring, and the client too.
@@ -10106,8 +10306,12 @@ export interface components {
             readonly number: number;
             readonly order_id: string;
             readonly paid_at?: string | null;
+            /** @description The last day to pay a bill. */
+            readonly pay_by?: string | null;
             readonly payments: readonly components["schemas"]["PaymentInfo"][];
             readonly refunds: readonly components["schemas"]["RefundInfo"][];
+            /** @description When the private session begins that it is the bill of. */
+            readonly session_at?: string | null;
             /** @description Set when it began on a website of the studio. */
             readonly site?: components["schemas"]["OrderSite"] | null;
             readonly state: components["schemas"]["OrderState"];
@@ -10212,7 +10416,7 @@ export interface components {
             readonly state: components["schemas"]["BookingState"];
         };
         /** @description When it is paid. */
-        readonly PaidWhen: "at_booking" | "after";
+        readonly PaidWhen: "at_booking" | "deposit" | "after" | "invoice";
         readonly Param: number | string;
         readonly PassChoice: {
             readonly pass: components["schemas"]["PassInfo"];
@@ -10338,7 +10542,7 @@ export interface components {
             readonly state: components["schemas"]["WeekState"];
             readonly task?: string | null;
         };
-        readonly Payment: ("pass" | "order") | "open" | "not_needed";
+        readonly Payment: ("pass" | "order") | "deposit" | "bill" | "open" | "not_needed";
         /** @description Why no money came. */
         readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back";
         readonly PaymentInfo: {
@@ -10495,12 +10699,14 @@ export interface components {
             readonly target: number;
         };
         /** @enum {string} */
-        readonly PlanMeasure: "visits" | "sign_ups" | "bookings";
+        readonly PlanMeasure: "visits" | "sign_ups" | "bookings" | "sales" | "new_clients";
         /** @description It says what happened after people saw the plan, not because of it. */
         readonly PlanResult: {
             readonly all: components["schemas"]["ResultCounts"];
             /** @description The same, for each place where its links stand. */
             readonly by_source: readonly components["schemas"]["SourceResult"][];
+            /** @description One for each currency. */
+            readonly income: readonly components["schemas"]["Income"][];
         };
         /** @description The words of a post. */
         readonly PostBody: {
@@ -11161,6 +11367,17 @@ export interface components {
             readonly bookings: number;
             /**
              * Format: uint32
+             * @description Of these sales, how many were the first thing that a client bought.
+             */
+            readonly new_clients: number;
+            /**
+             * Format: uint32
+             * @description In the studios where the caller does marketing: what they bought within 30 days after they came from it, and every sale with a discount code
+             *     of the plan. A later period of a membership is no new sale.
+             */
+            readonly sales: number;
+            /**
+             * Format: uint32
              * @description New accounts of people who came from it.
              */
             readonly sign_ups: number;
@@ -11618,6 +11835,15 @@ export interface components {
             readonly marketing_email: boolean;
             readonly person_id: string;
         };
+        /** @description Sales with the code count for its plan from then on, also those of before. */
+        readonly SetPlanOfCode: {
+            readonly discount_id: string;
+            /**
+             * @description Nothing takes it out of its plan.
+             * @default null
+             */
+            readonly plan_id: string | null;
+        };
         /** @description Replaces all weekly times of a channel. Posts that are planned keep theirs. */
         readonly SetPostingTimes: {
             readonly channel_id: string;
@@ -11714,6 +11940,8 @@ export interface components {
              */
             readonly clicks: number;
             readonly code: string;
+            /** @description The discount code that it brings along. */
+            readonly discount_code?: string | null;
             /** @description What to copy. */
             readonly link: string;
             readonly medium: string;
@@ -11871,7 +12099,13 @@ export interface components {
         };
         readonly SourceResult: {
             readonly counts: components["schemas"]["ResultCounts"];
+            /** @description One for each currency. */
+            readonly income: readonly components["schemas"]["Income"][];
             readonly medium: string;
+            /**
+             * @description Where the links stand. `code`, also as `medium`, for a sale with a discount code of the plan to
+             *     someone who did not come from one of its links.
+             */
             readonly source: string;
         };
         readonly Staff: {
@@ -13387,9 +13621,11 @@ export interface operations {
                  *             "summary": "One hour, just for you."
                  *           }
                  *         },
+                 *         "deposit": null,
                  *         "held_at": "studio",
                  *         "minutes": 60,
                  *         "paid": "at_booking",
+                 *         "pay_days": null,
                  *         "people_max": 1,
                  *         "position": 1,
                  *         "product_id": "prd_00000000010000000000000000",
@@ -13454,9 +13690,11 @@ export interface operations {
                  *             "summary": "One hour, just for you."
                  *           }
                  *         },
+                 *         "deposit": null,
                  *         "held_at": "studio",
                  *         "minutes": 60,
                  *         "paid": "at_booking",
+                 *         "pay_days": null,
                  *         "people_max": 1,
                  *         "position": 1,
                  *         "product_id": "prd_00000000010000000000000000",
@@ -16273,6 +16511,47 @@ export interface operations {
             };
         };
     };
+    readonly let_bill_go: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LetBillGo"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly book_for_client: {
         readonly parameters: {
             readonly query?: never;
@@ -18224,6 +18503,106 @@ export interface operations {
             };
         };
     };
+    readonly list_marketing_codes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MarketingCodes"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly code_results: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CodeResults"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_plan_of_code: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "discount_id": "dsc_00000000010000000000000000",
+                 *       "plan_id": "mpl_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetPlanOfCode"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_experiments: {
         readonly parameters: {
             readonly query?: never;
@@ -19075,6 +19454,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "discount_id": null,
                  *       "medium": "social",
                  *       "plan_id": null,
                  *       "source": "instagram",
@@ -19948,6 +20328,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_my_bills: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Bills"];
                 };
             };
             /** @description A problem */

@@ -2,7 +2,7 @@
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CardForm, CardFormAsk } from '../../platform/platform.ts';
-import { alertText, ana, open, press } from '../../testing/screen.tsx';
+import { alertText, ana, keeper, open, press } from '../../testing/screen.tsx';
 import { stageOf } from './pay-page.tsx';
 
 afterEach(cleanup);
@@ -84,7 +84,9 @@ it('asks the server also when Stripe says that it went wrong', async () => {
   // What is in the list at the time is what the server says.
   const says = [form];
   const answers = { ...buying, [FORM]: says };
-  const sent = open('/pay/ord_1', answers, { cardForm });
+  const kept = keeper();
+  kept.put('discount', 'SUMMER-10');
+  const sent = open('/pay/ord_1', answers, { cardForm, kept });
   await press('Pay $96.30');
   expect(await alertText()).toBe('Your card has expired.');
   const before = checks(sent).length;
@@ -92,6 +94,8 @@ it('asks the server also when Stripe says that it went wrong', async () => {
   says[0] = { ...form, state: 'succeeded' };
   await press('Pay $96.30');
   expect(await screen.findByText('It is paid. Thank you!')).toBeTruthy();
+  // The code of a link was for this.
+  expect(kept.take('discount')).toBeNull();
   expect(checks(sent).length).toBeGreaterThan(before);
 });
 

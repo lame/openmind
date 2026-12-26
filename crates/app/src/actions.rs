@@ -30,6 +30,7 @@ use openmind_contract::change_sets::{
 use openmind_contract::checkout::{
     CheckCheckout, GetCardForm, LeaveCheckout, ListUnusedMoney, NoteMoneyReturned, StartCheckout,
 };
+use openmind_contract::codes::SetPlanOfCode;
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::consents::{
     GetPersonConsents, SetMyConsents, SetPersonConsents, StopMarketing,
@@ -95,7 +96,8 @@ use openmind_contract::requests::{
     WithdrawRequest,
 };
 use openmind_contract::sales::{
-    DropSale, GetOrder, ListClientOrders, ListMyOrders, ListSales, PaySale, RefundOrder, StartSale,
+    DropSale, GetOrder, LetBillGo, ListClientOrders, ListMyBills, ListMyOrders, ListSales, PaySale,
+    RefundOrder, StartSale,
 };
 use openmind_contract::saved_cards::{
     CheckMyCards, GetSaveCardForm, PayMyBill, RemoveMyCard, UseMyCard,
@@ -148,6 +150,7 @@ use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
 use crate::marketing::campaigns::ListCampaigns;
 use crate::marketing::channels::{ListChannels, ListNetworks};
 use crate::marketing::choosing::ChooseVersion;
+use crate::marketing::codes::{GetCodeResults, ListMarketingCodes};
 use crate::marketing::experiments::ListExperiments;
 use crate::marketing::feeds::{ListFeedPosts, ListFeeds, ShowFeed};
 use crate::marketing::ideas::ListIdeas;
@@ -247,6 +250,7 @@ fn sales(visitor: &mut impl Visit) {
     visitor.query::<ListClientOrders>();
     visitor.query::<ListClientCredit>();
     visitor.query::<ListOwed>();
+    visitor.query::<ListMyBills>();
     visitor.query::<ListClientMemberships>();
     visitor.query::<ListMyMemberships>();
     visitor.command::<StartSale>();
@@ -282,6 +286,7 @@ fn memberships(visitor: &mut impl Visit) {
     visitor.command::<KeepMyMembership>();
     visitor.command::<ResumeBilling>();
     visitor.command::<WaivePeriod>();
+    visitor.command::<LetBillGo>();
     visitor.query::<GetBookingRules>();
     visitor.command::<SetBookingRules>();
     visitor.command::<GoLive>();
@@ -522,6 +527,9 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.command::<StartClip>();
     visitor.query::<GetPlanResult>();
     visitor.command::<NoteArrival>();
+    visitor.query::<ListMarketingCodes>();
+    visitor.query::<GetCodeResults>();
+    visitor.command::<SetPlanOfCode>();
     visitor.query::<ListShortLinks>();
     visitor.command::<CreateShortLink>();
     visitor.command::<ChangeShortLink>();

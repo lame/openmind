@@ -5,6 +5,7 @@ import { useAct, useRead, useReadIf } from '../../api/hooks.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
+import { broughtCode, keepCode } from '../../parts/brought-code.ts';
 import { creditAt } from '../../parts/credit.tsx';
 import { Failed } from '../../parts/form.tsx';
 import { ChooseAmount } from '../../parts/gift-cards.tsx';
@@ -69,8 +70,14 @@ function Offers({ studioId }: { studioId: string }) {
   const messages = useMessages();
   const texts = messages.shopPage;
   const { haveOne, haveOneHint } = messages.discountsPage;
+  const { kept } = usePlatform();
   const me = useMe();
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => broughtCode(kept));
+  const [brought] = useState(code);
+  const typeCode = (typed: string) => {
+    keepCode(kept, typed.trim());
+    setCode(typed);
+  };
   const [usesCredit, setUsesCredit] = useState(false);
   const mine = useReadIf(me !== null, '/api/v1/me/credit').outcome;
   const credit = mine?.type === 'ok' ? creditAt(mine.value.items, studioId) : undefined;
@@ -84,9 +91,20 @@ function Offers({ studioId }: { studioId: string }) {
         ) : (
           <>
             {me !== null && (
-              <Input name="code" value={code} label={haveOne} hint={haveOneHint} onType={setCode} />
+              <Input
+                name="code"
+                value={code}
+                label={haveOne}
+                hint={
+                  code !== '' && code === brought
+                    ? `${messages.codesPage.fromLink} ${haveOneHint}`
+                    : haveOneHint
+                }
+                onType={typeCode}
+              />
             )}
             {credit !== undefined && <MyCredit credit={credit} onTick={setUsesCredit} />}
+            {me === null && code !== '' && <Note>{messages.codesPage.filledIn(code)}</Note>}
             <List>
               {offers.map((offer) => (
                 <OneOffer key={offer.product_id} offer={offer} place={place} />

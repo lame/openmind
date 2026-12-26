@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { serve } from './server.ts';
-import { codeSince, openStudio, textAt } from './studio.ts';
+import { codeInMail, openStudio, textAt } from './studio.ts';
 
 const server = serve('crates/api/wrangler.jsonc');
 const WEBSITE = 'https://www.example.com';
@@ -49,7 +49,7 @@ async function askForCode(email: string): Promise<{ challenge_id: string; code: 
   const since = performance.timeOrigin + performance.now();
   const started = await call(WEBSITE, `${session}/start`, { email });
   expect(started.status).toBe(200);
-  const code = await codeSince(since, 'www.example.com');
+  const code = await codeInMail(since, 'www.example.com');
   return { challenge_id: textAt(await started.json(), 'challenge_id'), code };
 }
 

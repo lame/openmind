@@ -235,12 +235,19 @@ agents: with Draft
   change_media *
   remove_media *
   start_clip
+  set_plan_of_code *
   create_short_link
   create_feed *
   create_experiment
   change_experiment *
   pause_experiment *
   cancel_experiment *
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
+agents: with ReadMoney
+  plan_result *
+  code_results
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -254,7 +261,7 @@ agents: with ReadStudio
   list_campaigns
   count_audience *
   list_media
-  plan_result *
+  list_marketing_codes
   list_short_links
   list_feeds
   list_feed_posts *
@@ -280,6 +287,7 @@ agents: never
   keep_membership *
   resume_billing *
   waive_period *
+  let_bill_go *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
@@ -534,6 +542,7 @@ agents: never
   set_my_reminders
   list_my_orders
   list_my_credit
+  list_my_bills
   list_my_memberships
   start_checkout
   get_card_form *

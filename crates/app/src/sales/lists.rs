@@ -99,11 +99,14 @@ pub fn info(order: OrderRow, repos: &dyn Repos, now: Timestamp) -> Result<OrderI
     let studio = studios.find(|one| one.id == order.studio);
     let studio = studio.ok_or(ProblemCode::NotFound)?;
     let from = repos.sites().order_from(&order.id)?;
+    let visit = repos.orders().visit_of(&order.id)?;
     Ok(OrderInfo {
         site: from.map(|from| OrderSite {
             site_id: from.site,
             data: from.data,
         }),
+        pay_by: order.pay_by,
+        session_at: visit.map(|visit| visit.starts_at),
         at_desk: order.through == SoldThrough::Desk,
         time_zone: studio.time_zone.name().to_owned(),
         tip_refunded: repos.orders().tip_refunded(&order.id)?,

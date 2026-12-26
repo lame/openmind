@@ -204,6 +204,10 @@ pub struct Visit {
 pub enum Payment {
     Pass,
     Order,
+    /// The deposit is paid, and the rest comes once they were there.
+    Deposit,
+    /// There is a bill for it that nobody has paid yet.
+    Bill,
     /// Still to be paid.
     Open,
     /// There is nothing to pay, such as while waiting.

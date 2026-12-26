@@ -9,7 +9,7 @@ import { cardText } from '../../parts/cards.ts';
 import { useOwnLanguage } from '../../parts/company.ts';
 import type { Me } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
-import { usePlatform } from '../../platform/platform.ts';
+import { PayNow } from './bills.tsx';
 import { Alert, Item, List, Note, Section } from '../../ui/page.tsx';
 
 type Membership = Schemas['MembershipInfo'];
@@ -102,7 +102,6 @@ const why = (failure: string | null | undefined, texts: Readonly<Record<string, 
 function Owed({ owed, waits }: { owed: Schemas['OwedPeriod']; waits: boolean }) {
   const texts = useMessages().ownedPage;
   const language = useLanguage();
-  const { leave } = usePlatform();
   const next = owed.next_try_at;
   const said = [
     texts.owed(moneyText(owed.total, owed.currency, language), dateText(owed.from, language)),
@@ -112,17 +111,7 @@ function Owed({ owed, waits }: { owed: Schemas['OwedPeriod']; waits: boolean }) 
   return (
     <>
       <Alert>{said.filter((one) => one !== '').join(' ')}</Alert>
-      {!waits && (
-        <ActButton
-          path="/api/v1/me/memberships/pay"
-          input={{ order_id: owed.order_id }}
-          onDone={() => {
-            leave(`/pay/${owed.order_id}`);
-          }}
-        >
-          {texts.payNow}
-        </ActButton>
-      )}
+      {!waits && <PayNow order={owed.order_id} />}
     </>
   );
 }

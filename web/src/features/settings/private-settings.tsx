@@ -15,6 +15,7 @@ import { Item, List, Note, Row, Section } from '../../ui/page.tsx';
 import { covers, ratesOn, surelyCovers, TaxField, usePriceText } from './visit-prices.tsx';
 import { ownPrice, type Staff, StaffOfAll, WhoGives } from './who-gives.tsx';
 import { InLanguages, readCopies, untitled, useCopyLanguages } from '../../parts/copy-fields.tsx';
+import { readPaid, WhenPaid, wrongDeposit } from './when-paid.tsx';
 
 type Plan = Schemas['OptionPlan'];
 type Product = Schemas['ProductInfo'];
@@ -23,7 +24,6 @@ type Places = readonly Schemas['StudioPlaces'][];
 
 const HELD = ['studio', 'online', 'client'] as const satisfies readonly Schemas['HeldAt'][];
 const WAYS = ['at_once', 'ask_first', 'staff_only'] as const satisfies readonly Schemas['Way'][];
-const PAID = ['at_booking', 'after'] as const satisfies readonly Schemas['PaidWhen'][];
 
 /** How private sessions can be booked: how long, where, with whom and for how much. */
 export function PrivateSettings() {
@@ -267,16 +267,25 @@ const usual = ({ services }: Offered): Plan => ({
   after_minutes: 0,
   way: 'at_once',
   paid: 'at_booking',
+  pay_days: null,
+  deposit: null,
   uses: 1,
   position: 0,
   room_ids: [],
   staff: [],
 });
 
+/** Whoever has several owners still sells in one currency. */
+const currencyOf = (products: readonly Product[]): string => products[0]?.currency ?? 'USD';
+
 const COPY = 'option.copy';
 const COPIES = { path: COPY, title: 'name' };
 
-const readPlan = (typed: Typed, languages: readonly string[], before: Plan): Plan => ({
+const readPlan = (
+  typed: Typed,
+  { languages, currency }: { languages: readonly string[]; currency: string },
+  before: Plan,
+): Plan => ({
   service_id: typed.text('option.service_id'),
   product_id: typed.text('option.product_id'),
   copy: readCopies(typed, { ...COPIES, languages }, (text) => ({
@@ -289,7 +298,7 @@ const readPlan = (typed: Typed, languages: readonly string[], before: Plan): Pla
   before_minutes: typed.number('option.before_minutes'),
   after_minutes: typed.number('option.after_minutes'),
   way: WAYS.find((one) => one === typed.text('option.way')) ?? 'at_once',
-  paid: PAID.find((one) => one === typed.text('option.paid')) ?? 'at_booking',
+  ...readPaid(typed, currency),
   uses: typed.number('option.uses'),
   position: before.position,
   room_ids: typed.all('option.room_ids'),
@@ -337,14 +346,17 @@ interface There {
 function OptionAsked({ now, onDone, cancel, ...offered }: Changed & There) {
   const plan = now?.option ?? usual(offered);
   const languages = useCopyLanguages(plan.copy);
-  const read = (typed: Typed) => ({ option: readPlan(typed, languages, plan) });
+  const currency = currencyOf(offered.products);
+  const read = (typed: Typed) => ({ option: readPlan(typed, { languages, currency }, plan) });
   const needs = (typed: Typed): string[] => [
     'option.product_id',
     ...untitled(typed, { ...COPIES, languages }, (fields) => [`${fields}.summary`]),
   ];
   // It takes at least one visit.
-  const misfits = (typed: Typed): string[] =>
-    typed.number('option.uses') === 0 ? ['option.uses'] : [];
+  const misfits = (typed: Typed): string[] => [
+    ...(typed.number('option.uses') === 0 ? ['option.uses'] : []),
+    ...wrongDeposit(typed, currency),
+  ];
   const checks = { needs, misfits, wholes: WHOLES };
   const fields = (
     <OptionFields {...offered} plan={plan} languages={languages} id={now?.appointment_option_id} />
@@ -452,12 +464,7 @@ function OptionFields({
         value={plan.way}
         choices={WAYS.map((one) => [one, texts.ways[one]])}
       />
-      <SelectField
-        name="option.paid"
-        label={texts.paid}
-        value={plan.paid}
-        choices={PAID.map((one) => [one, texts.paidWhen[one]])}
-      />
+      <WhenPaid plan={plan} currency={currencyOf(products)} />
       <WhoGives plan={plan} staff={staff} products={offered} />
       <Rooms chosen={plan.room_ids} places={places} />
       <TextField name="option.uses" type="number" label={texts.uses} value={plan.uses} />
