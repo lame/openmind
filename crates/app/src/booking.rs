@@ -483,7 +483,7 @@ fn go_on(
 }
 
 /// Moves a booking on, and keeps it. `until` is when a hold or an offer is over.
-fn step(
+pub fn step(
     row: BookingRow,
     event: BookingEvent,
     until: Option<Timestamp>,

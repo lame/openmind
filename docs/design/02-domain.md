@@ -151,13 +151,14 @@ A franchise can go live one merchant at a time.
 A course or workshop is planned with all of its days, and people join it as a whole.
 
 - **Joining is a sale.** A product of the kind `course` names the course. Paying for it gives a pass with one visit for each session that has yet to begin, and books all of them. The price is spread over those sessions, so whoever joins late pays what the sale said for the sessions that are left.
-- **All or nothing.** If one session is full, or the client has something else then, nobody joins and nothing is paid. The answer names the day.
-- **Until when.** Usually until the first session begins. The studio can choose a later moment. Whoever began to pay in time still joins.
-- **Single sessions** are only for those who joined, unless the studio lets others book them. Then they take places from the course too. The desk can always make an exception.
-- **One more session,** for example instead of one that was cancelled, is booked for everyone who joined and costs them nothing. It uses a visit that came back to their pass, or gives them one more. Whoever has something else then is named, so the desk can talk to them.
-- **Leaving** is done by the desk. It cancels the sessions that have yet to begin and frees the place. The visits go back to the pass, and a refund that ends the pass is a step of its own.
+- **All or nothing.** If one session is full, or the client has something else then, nobody joins and nothing is paid. The answer names the day. A session that the client had booked before is not paid twice: if it was still to be paid, the course pays for it.
+- **Until when.** Usually until the first session begins. The studio can choose a later moment. Whoever began to pay in time still joins. If that session moves, the last moment moves with it.
+- **Single sessions** are only for those who joined, unless the studio lets others book them. Then they take places from the course too. The desk can always make an exception. Whoever has a booking or an offer already keeps it.
+- **One more session,** for example instead of one that was cancelled, is possible also after the course ended. It is booked for everyone who joined and costs them nothing. It uses a visit that came back to their pass, or gives them one more. Whoever has something else then is named, so the desk can talk to them.
+- **Leaving** is done by the desk. It cancels the sessions that have yet to begin and frees the place, also those they booked by themselves. The visits go back to the pass, and a refund that ends the pass is a step of its own.
 - **A cancelled course** cancels its sessions that have yet to begin and takes everyone out. Nothing is paid back by itself: the list of people names each order.
-- The pass lasts for 30 days after the last session. What is still on it then is income, as with any pass.
+- In a franchise, each owner sells the courses of their own studios.
+- The pass lasts for 30 days after the last session, also when that one moves. What is still on it then is income, as with any pass.
 
 Joining online comes with the checkout.
 

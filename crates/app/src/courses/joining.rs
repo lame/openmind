@@ -1,11 +1,14 @@
 //! Someone joins a course, has a place in each of its sessions, and may leave it again.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_contract::courses::LeaveCourse;
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
-use openmind_core::booking::{AskedBy, BookingAsk, BookingState, CancelledBy, IfFull, PayWish};
+use openmind_core::booking::{
+    AskedBy, BookingAsk, BookingEvent, BookingState, CancelledBy, IfFull, PayWish,
+};
 use openmind_core::course::{CannotJoin, RunFacts, RunState, pass_until};
 use openmind_core::id::{CourseRun, Id, Pass, Person};
 use openmind_core::money::Cents;
@@ -22,7 +25,9 @@ use openmind_ports::repos::{DomainEvent, PassChange, Repos};
 use super::{coming, places_of, run_in};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::booking::cancel::cancel;
-use crate::booking::{Guest, Place, book, is_over, works_the_desk};
+use crate::booking::desk::{is_paid, used_for};
+use crate::booking::{Guest, Place, book, is_over, step, works_the_desk};
+use crate::passes;
 use crate::passes::worth::{bring_up_to_date, earliest_today};
 use crate::plan::on_day;
 use crate::sales::is_here;
@@ -42,10 +47,10 @@ fn booking(
     Ok(row.filter(|row| !is_over(row, now)))
 }
 
-/// There is a place for them, and they have nothing else then.
+/// There is a place for them after those who come first, and they have nothing else then.
 fn check_one(
     session: &SessionRow,
-    person: &Id<Person>,
+    (person, ahead): (&Id<Person>, u32),
     repos: &dyn Repos,
     now: Timestamp,
 ) -> Result<(), Stop> {
@@ -57,7 +62,7 @@ fn check_one(
     } else {
         taken.online
     };
-    if taken >= places_of(&session.staging) {
+    if taken.saturating_add(ahead) >= places_of(&session.staging) {
         return Err(on_day(ProblemCode::SessionFull, day).into());
     }
     let clash = bookings.clash(person, &session.slot, &session.id, now)?;
@@ -67,34 +72,45 @@ fn check_one(
     Ok(())
 }
 
-/// Whether someone can join, and the sessions they get. `asked_at` is when the sale began: whoever
-/// was in time then still is while they pay.
+/// Someone who wants to join.
+#[derive(Clone, Copy, Debug)]
+pub struct Joiner<'a> {
+    pub run: &'a Id<CourseRun>,
+    pub person: &'a Id<Person>,
+    /// When the sale began. Whoever was in time then still is while they pay.
+    pub asked_at: Timestamp,
+    /// How many others join the same course with the same sale, and come first.
+    pub ahead: u32,
+}
+
+/// Whether someone can join, and the sessions they get.
 pub fn check_join(
-    run: &Id<CourseRun>,
-    person: &Id<Person>,
-    asked_at: Timestamp,
+    joiner: &Joiner<'_>,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<Vec<SessionRow>, Stop> {
+    let (run, person) = (joiner.run, joiner.person);
     let run = repos.courses().run(run)?.ok_or(ProblemCode::NotFound)?;
     if repos.courses().is_enrolled(&run.id, person)? {
         return Err(ProblemCode::AlreadyJoined.into());
     }
     let sessions = coming(&run.id, repos, ask.now)?;
+    let enrolled = repos.courses().enrolled(&run.id)?;
     let facts = RunFacts {
         state: run.state,
         join_until: run.join_until,
         capacity: run.capacity,
-        enrolled: repos.courses().enrolled(&run.id)?,
+        enrolled: enrolled.saturating_add(joiner.ahead),
         coming: count(sessions.len()),
     };
-    facts.can_join(asked_at).map_err(|why| match why {
+    facts.can_join(joiner.asked_at).map_err(|why| match why {
         CannotJoin::NotOpen | CannotJoin::NothingLeft => ProblemCode::NotOpen,
         CannotJoin::TooLate => ProblemCode::BookingClosed,
         CannotJoin::Full => ProblemCode::SessionFull,
     })?;
     for session in &sessions {
-        check_one(session, person, repos, ask.now)?;
+        Place::of(session.clone(), repos)?.check_ours()?;
+        check_one(session, (person, joiner.ahead), repos, ask.now)?;
     }
     Ok(sessions)
 }
@@ -132,21 +148,53 @@ fn seat(
     Ok(())
 }
 
-/// Without those they have a place in already. They booked it before, and paid for it.
-fn missing(
+/// What someone who joins still needs for one session.
+struct Lack {
+    session: SessionRow,
+    /// The desk booked them before, and they have yet to pay for it.
+    unpaid: Option<BookingRow>,
+}
+
+/// Without those they have a place in already and paid for.
+fn lacks(
     sessions: Vec<SessionRow>,
     person: &Id<Person>,
     repos: &dyn Repos,
     now: Timestamp,
-) -> Result<Vec<SessionRow>, DbFault> {
-    let mut missing = Vec::with_capacity(sessions.len());
+) -> Result<Vec<Lack>, Stop> {
+    let mut lacks = Vec::with_capacity(sessions.len());
     for session in sessions {
         let has = booking(&session, person, repos, now)?;
-        if has.is_none_or(|row| row.state != BookingState::Booked) {
-            missing.push(session);
+        let has =
+            has.filter(|row| matches!(row.state, BookingState::Booked | BookingState::Attended));
+        let is_settled = match &has {
+            Some(row) => is_paid(row, repos)?,
+            None => false,
+        };
+        if !is_settled {
+            lacks.push(Lack {
+                session,
+                unpaid: has,
+            });
         }
     }
-    Ok(missing)
+    Ok(lacks)
+}
+
+fn supply(
+    lack: Lack,
+    person: &Id<Person>,
+    pass: &Id<Pass>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let Some(row) = lack.unpaid else {
+        return seat(lack.session, person, pass, repos, ask);
+    };
+    let place = Place::of(lack.session, repos)?;
+    let used = used_for(&row, &place, &Wish::This(pass.clone()), repos)?;
+    let used = used.ok_or(ProblemCode::NoUsablePass)?;
+    Ok(passes::take(&used, &row.id, repos, ask)?)
 }
 
 /// Gives what a paid line of a sale is for: a visit to each session that is left, and a place in
@@ -163,9 +211,15 @@ pub fn join(
     let terms = repos.products().terms(&line.product)?;
     let run = terms.as_ref().and_then(run_of);
     let (run, person) = run.zip(line.for_person.as_ref()).ok_or(corrupt)?;
-    let sessions = check_join(run, person, order.created_at, repos, ask)?;
+    let joiner = Joiner {
+        run,
+        person,
+        asked_at: order.created_at,
+        ahead: 0,
+    };
+    let sessions = check_join(&joiner, repos, ask)?;
     let last = sessions.last().ok_or(ProblemCode::NotOpen)?.slot.day;
-    let sessions = missing(sessions, person, repos, ask.now)?;
+    let lacks = lacks(sessions, person, repos, ask.now)?;
     let new = EnrolmentRow {
         id: ask.new_id()?,
         run: run.clone(),
@@ -181,20 +235,51 @@ pub fn join(
         source: PassSource::Order,
         source_id: Some(line.id.as_str().to_owned()),
         // Even with a place in all of them, what they paid is theirs until the pass is over.
-        uses: Some(count(sessions.len()).max(1)),
+        uses: Some(count(lacks.len()).max(1)),
         value,
         from: Some(earliest_today(repos, ask.now)?),
         until: Some(pass_until(last)),
     };
     repos.passes().add(&pass, ask.now)?;
-    for session in sessions {
-        seat(session, person, &pass.id, repos, ask)?;
+    for lack in lacks {
+        supply(lack, person, &pass.id, repos, ask)?;
     }
     let event = DomainEvent::CourseJoined {
         person: new.person,
         course: new.run,
     };
     Ok(repos.events().add(&event, ask.actor, ask.now)?)
+}
+
+/// Makes the pass of a course last long enough after a session on this day.
+fn lengthen(pass: &NamedPass, day: Date, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    let needed = pass_until(day);
+    if let Window::Fixed { from, until } = pass.facts.window
+        && until.is_some_and(|until| until < needed)
+    {
+        repos.passes().set_days(&pass.facts.id, from, needed)?;
+        bring_up_to_date(&pass.facts.id, repos, ask)?;
+    }
+    Ok(())
+}
+
+/// The same for everyone in the course.
+pub fn lengthen_all(
+    run: &Id<CourseRun>,
+    day: Date,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let joined = repos.courses().joined(run)?.into_iter();
+    for pass in joined
+        .filter(|one| !one.has_left)
+        .filter_map(|one| one.pass)
+    {
+        if let Some(pass) = repos.passes().get(&pass)? {
+            lengthen(&pass, day, repos, ask)?;
+        }
+    }
+    Ok(())
 }
 
 /// Makes the pass of a course good for one more session. A visit that was given back is used
@@ -206,12 +291,7 @@ fn stretch(
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
     let id = &pass.facts.id;
-    let needed = pass_until(session.slot.day);
-    if let Window::Fixed { from, until } = pass.facts.window
-        && until.is_some_and(|until| until < needed)
-    {
-        repos.passes().set_days(id, from, needed)?;
-    }
+    lengthen(pass, session.slot.day, repos, ask)?;
     if pass.facts.left == UsesLeft::Count(0) {
         let line = UseRow {
             id: ask.new_id()?,
@@ -237,7 +317,7 @@ fn pass_for(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<Option<NamedPass>, Stop> {
-    let can_come = match check_one(session, &one.person, repos, ask.now) {
+    let can_come = match check_one(session, (&one.person, 0), repos, ask.now) {
         Ok(()) => is_here(&one.person, repos)?,
         Err(Stop::Refused(_)) => false,
         Err(stop) => return Err(stop),
@@ -345,6 +425,17 @@ impl Command for LeaveCourse {
             };
             let place = Place::of(session, repos)?;
             place.check_ours()?;
+            let row = match row.state {
+                // They were checked in early, and do not come after all.
+                BookingState::Attended => step(row, BookingEvent::CheckInUndone, None, repos, ask)?,
+                BookingState::Held
+                | BookingState::Waitlisted
+                | BookingState::Offered
+                | BookingState::Booked
+                | BookingState::Cancelled
+                | BookingState::LateCancelled
+                | BookingState::NoShow => row,
+            };
             cancel(row, &place, CancelledBy::StaffForgiving, repos, ask)?;
         }
         Ok(Done {})

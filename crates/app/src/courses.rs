@@ -49,6 +49,19 @@ fn going_on(id: &Id<CourseRun>, studio: &Id<Studio>, repos: &dyn Repos) -> Resul
     }
 }
 
+/// One that ended goes on, because its last session may have been cancelled.
+fn reopened(run: RunRow, repos: &dyn Repos) -> Result<RunRow, Stop> {
+    if run.state != RunState::Finished {
+        return Ok(run);
+    }
+    let run = RunRow {
+        state: RunState::Open,
+        ..run
+    };
+    kept(repos.courses().change_run(&run)?)?;
+    Ok(run)
+}
+
 /// Its sessions that have yet to begin.
 pub fn coming(
     run: &Id<CourseRun>,
@@ -69,6 +82,32 @@ pub fn places_of(staging: &Staging) -> u32 {
     } else {
         staging.online_capacity
     }
+}
+
+/// A session of a course has another time. If people could join until it began, they still can,
+/// and what they paid for is good for as long after it as before.
+pub fn session_moved(
+    was: &SessionRow,
+    row: &SessionRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let Some(id) = row.course.as_ref().filter(|_| was.slot != row.slot) else {
+        return Ok(());
+    };
+    let run = repos.courses().run(id)?.ok_or(ProblemCode::NotFound)?;
+    joining::lengthen_all(&run.id, row.slot.day, repos, ask)?;
+    let first = coming(&run.id, repos, ask.now)?.into_iter().next();
+    let first = first.filter(|_| run.join_until == was.slot.starts_at);
+    if let Some(first) = first {
+        let run = RunRow {
+            join_until: first.slot.starts_at,
+            ..run
+        };
+        kept(repos.courses().change_run(&run)?)?;
+        note(run.id, repos, ask)?;
+    }
+    Ok(())
 }
 
 fn note(run: Id<CourseRun>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -284,7 +323,7 @@ impl Command for AddCourseSession {
         name: "add_course_session",
         path: "/api/v1/courses/sessions/create",
         title: "Add a session to a course",
-        description: "Plans one more session of a course and books everyone who joined it, for nothing. It takes a visit they have left of the course, or gives them one more.",
+        description: "Plans one more session of a course, also after its last one, and books everyone who joined it, for nothing. It takes a visit they have left of the course, or gives them one more.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSchedule),
     };
@@ -304,7 +343,11 @@ impl Command for AddCourseSession {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<CourseSessionAdded, Stop> {
-        let run = going_on(&self.course_run_id, &self.studio_id, repos)?;
+        let run = run_in(&self.course_run_id, &self.studio_id, repos)?;
+        if run.state == RunState::Cancelled {
+            return Err(ProblemCode::NotOpen.into());
+        }
+        let run = reopened(run, repos)?;
         let setting = setting(&self.studio_id, repos, ask)?;
         let mut form = Form::default();
         let day: Result<Date, _> = form.read("day", &self.day);

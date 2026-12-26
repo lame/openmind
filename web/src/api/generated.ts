@@ -1591,7 +1591,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Add a session to a course
-         * @description Plans one more session of a course and books everyone who joined it, for nothing. It takes a visit they have left of the course, or gives them one more.
+         * @description Plans one more session of a course, also after its last one, and books everyone who joined it, for nothing. It takes a visit they have left of the course, or gives them one more.
          */
         readonly post: operations["add_course_session"];
         readonly delete?: never;

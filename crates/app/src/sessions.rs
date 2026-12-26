@@ -15,6 +15,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::booking::cancel::session_cancelled;
 use crate::booking::waitlist;
+use crate::courses::session_moved;
 use crate::form::Form;
 use crate::places::kept;
 use crate::plan::{
@@ -189,6 +190,7 @@ impl Command for ChangeSession {
         };
         check_free_for_class(&row, Some(&was), repos, ask.now)?;
         kept(repos.schedule().change_session(&row)?)?;
+        session_moved(&was, &row, repos, ask)?;
         // There may be more places now.
         waitlist::after_change(&row, repos, ask)?;
         note(&DomainEvent::SessionChanged { session: row.id }, repos, ask)

@@ -1,6 +1,8 @@
 //! Courses that people join as a whole, over the real SQL.
 
-use openmind_contract::bookings::{BookForClient, BookingOptions, Outlook};
+use openmind_contract::bookings::{
+    BookForClient, BookingMade, BookingOptions, CheckIn, Outlook, Payment, WhenFull,
+};
 use openmind_contract::courses::{
     AddCourseSession, CancelCourseRun, ChangeCourseRun, CoursePeople, CoursePerson,
     CourseRunCreated, CourseRunInfo, CourseRuns, CourseSessionAdded, Courses, CreateCourseRun,
@@ -16,6 +18,7 @@ use openmind_contract::schedule::{
     CancelSession, GetSchedule, OpenSession, PublicSession, Schedule,
 };
 use openmind_core::booking::BookingState;
+use openmind_core::booking::policy::{BookingPolicy, WaitlistRule};
 use openmind_core::course::RunState;
 use openmind_core::id::{CourseRun, Product, Session};
 use openmind_core::order::{AfterRefund, BackTo};
@@ -26,7 +29,7 @@ use openmind_ports::repos::Store;
 use super::booking::{Desk, EVE, FLO, GUS};
 use super::office::{ANA, BO, CY, wrong};
 use super::products::{cents, on_sale};
-use super::schedule::pairs;
+use super::schedule::{change, pairs};
 use super::second_factor::read;
 use super::*;
 
@@ -628,4 +631,206 @@ fn whoever_decides_about_a_change_reads_which_course_it_is() {
     });
     assert!(read.is_ok());
     assert_eq!(name.as_deref(), Some("Beginners, 2027-01-12 18:00, X"));
+}
+
+fn joining(course: &Course, buyer: u8, people: &[u8]) -> StartSale {
+    let line = |person: &u8| SaleLine {
+        product_id: course.product.clone(),
+        quantity: 1,
+        for_person_id: Some(id(*person)),
+    };
+    StartSale {
+        buyer_id: Some(id(buyer)),
+        lines: people.iter().map(line).collect(),
+        ..StartSale::example()
+    }
+}
+
+fn by_desk(course: &Course, person: u8, place: usize) -> BookForClient {
+    BookForClient {
+        session_id: course.session(place),
+        person_id: id(person),
+        pays_at_desk: true,
+        ..BookForClient::example()
+    }
+}
+
+#[test]
+fn a_sale_for_two_wants_two_places() {
+    let course = Course::open();
+    course.joins(BO);
+    let two = course.desk.act(ANA, &joining(&course, EVE, &[EVE, GUS]));
+    assert_eq!(code(two), Some(ProblemCode::SessionFull));
+    let one = course.desk.act(ANA, &joining(&course, EVE, &[GUS]));
+    assert!(one.is_ok());
+}
+
+/// Another course with these days, and its product.
+fn another(course: &Course, days: &[&str]) -> Id<Product> {
+    let wanted = CreateCourseRun {
+        days: days.iter().map(|day| (*day).to_owned()).collect(),
+        plan: openmind_contract::schedule::Plan {
+            room_id: None,
+            instructor_id: None,
+            ..planned(&course.desk).plan
+        },
+        ..planned(&course.desk)
+    };
+    let made: CourseRunCreated = read(course.desk.act(ANA, &wanted));
+    course.desk.classes.office.sells(&CreateProduct {
+        terms: ProductTerms::Course {
+            run: made.course_run_id,
+        },
+        coverage: Vec::new(),
+        ..on_sale(5_000)
+    })
+}
+
+#[test]
+fn two_courses_in_one_sale_are_not_at_the_same_time() {
+    let course = Course::open();
+    let with = |product_id| {
+        let mut sale = joining(&course, BO, &[BO]);
+        sale.lines.push(SaleLine {
+            product_id,
+            quantity: 1,
+            for_person_id: None,
+        });
+        course.desk.act(ANA, &sale)
+    };
+    let same = with(another(&course, &["2027-01-19"]));
+    assert_eq!(code(same), Some(ProblemCode::BookedElsewhere));
+    assert!(with(another(&course, &["2027-01-20"])).is_ok());
+}
+
+#[test]
+fn two_products_do_not_let_one_person_in_twice() {
+    let course = Course::open();
+    let product_id = course.desk.classes.office.sells(&CreateProduct {
+        terms: ProductTerms::Course {
+            run: course.run.clone(),
+        },
+        coverage: Vec::new(),
+        ..on_sale(9_000)
+    });
+    let mut sale = joining(&course, BO, &[BO]);
+    sale.lines.push(SaleLine {
+        product_id,
+        quantity: 1,
+        for_person_id: None,
+    });
+    let refused = course.desk.act(ANA, &sale);
+    assert_eq!(code(refused), Some(ProblemCode::AlreadyJoined));
+}
+
+#[test]
+fn the_course_pays_for_what_the_desk_booked_before() {
+    let course = Course::open();
+    assert!(course.desk.act(ANA, &by_desk(&course, FLO, 1)).is_ok());
+    course.joins(FLO);
+    assert_eq!((course.has(FLO), course.desk.left(FLO)), (4, Some(0)));
+    let open = course.desk.bookings(FLO).coming.into_iter();
+    let open = open.filter(|one| one.payment == Payment::Open);
+    assert_eq!(open.count(), 0);
+}
+
+#[test]
+fn an_early_check_in_stops_neither_joining_nor_leaving() {
+    let mut course = Course::with(|run| run.single_visits = true);
+    course.desk.give_pass(FLO, 10);
+    let made: BookingMade = read(course.desk.book(FLO, &course.session(0)));
+    course.desk.at("2027-01-12T15:00:00Z");
+    let check_in = CheckIn {
+        studio_id: id(1),
+        booking_id: made.booking_id,
+    };
+    assert!(course.desk.act(ANA, &check_in).is_ok());
+    course.joins(FLO);
+    let left: Vec<_> = course.desk.passes(FLO).iter().map(|one| one.left).collect();
+    assert_eq!(left, [Some(9), Some(0)]);
+    assert!(course.leaves(FLO).is_ok());
+    assert_eq!(course.has(FLO), 0);
+    let left: Vec<_> = course.desk.passes(FLO).iter().map(|one| one.left).collect();
+    assert_eq!(left, [Some(10), Some(3)]);
+}
+
+#[test]
+fn an_offer_from_the_desks_line_can_be_taken() {
+    let course = Course::open();
+    let asking = BookingPolicy {
+        waitlist: WaitlistRule::AskThem,
+        ..BookingPolicy::default()
+    };
+    assert!(course.desk.rules(asking).is_ok());
+    for person in [BO, CY] {
+        course.joins(person);
+    }
+    assert!(course.desk.act(ANA, &by_desk(&course, EVE, 0)).is_ok());
+    course.desk.give_pass(FLO, 10);
+    let line = BookForClient {
+        pays_at_desk: false,
+        when_full: WhenFull::Wait,
+        ..by_desk(&course, FLO, 0)
+    };
+    assert!(course.desk.act(ANA, &line).is_ok());
+    let given_up = course.desk.bookings(BO).coming[0].booking_id.clone();
+    course.desk.cancel(BO, &given_up);
+    assert_eq!(course.desk.state(FLO), Some(BookingState::Offered));
+    assert!(course.desk.book(FLO, &course.session(0)).is_ok());
+    assert_eq!(course.has(FLO), 1);
+}
+
+#[test]
+fn the_last_session_is_made_up_for_after_the_course_ended() {
+    let mut course = Course::open();
+    course.joins(BO);
+    let cancel = CancelSession {
+        session_id: course.session(3),
+        ..CancelSession::example()
+    };
+    course.desk.at("2027-02-02T15:00:00Z");
+    assert!(course.desk.act(ANA, &cancel).is_ok());
+    course.desk.at("2027-02-04T15:00:00Z");
+    course.desk.classes.work();
+    assert_eq!(course.told().state, RunState::Finished);
+    let added: CourseSessionAdded = read(course.adds("2027-02-09"));
+    assert_eq!(added.booked, 1);
+    assert_eq!(course.told().state, RunState::Open);
+    assert_eq!((course.has(BO), course.desk.left(BO)), (1, Some(0)));
+}
+
+#[test]
+fn a_session_that_moves_takes_the_pass_and_the_last_moment_to_join_along() {
+    let mut course = Course::open();
+    course.joins(BO);
+    let plan = planned(&course.desk).plan;
+    let to = |place, day| change(course.session(place), day, plan.clone(), 1);
+    assert!(course.desk.act(ANA, &to(3, "2027-03-20")).is_ok());
+    let until = course.desk.passes(BO)[0].until.unwrap();
+    assert_eq!(until.to_string(), "2027-04-19");
+    assert!(course.desk.act(ANA, &to(0, "2027-01-14")).is_ok());
+    let told = course.told();
+    assert_eq!(told.join_until, told.sessions[0].when.starts_at);
+    course.desk.at("2027-01-13T15:00:00Z");
+    course.joins(CY);
+    assert_eq!(course.has(CY), 4);
+}
+
+#[test]
+fn nobody_sells_the_course_of_another_owner() {
+    let course = Course::open();
+    course.desk.classes.office.studio.script(
+        "INSERT INTO merchants VALUES ('mer_00000000020000000000000000', 'Bay', 'USD',
+           'America/New_York', 'none', 'live', 1, 0);",
+    );
+    let product = CreateProduct {
+        merchant_id: Some(id(2)),
+        terms: ProductTerms::Course {
+            run: course.run.clone(),
+        },
+        coverage: Vec::new(),
+        ..on_sale(5_000)
+    };
+    let refused = course.desk.act(ANA, &product);
+    assert_eq!(wrong(refused)[0].0, "terms");
 }

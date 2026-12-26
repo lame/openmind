@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
 use jiff::Timestamp;
+use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::StartSale;
 use openmind_core::books::SoldAs;
 use openmind_core::id::{Id, Person, Price as PriceKind, Product};
@@ -17,10 +18,12 @@ use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::orders::OrderLineRow;
 use openmind_ports::repos::products::{PriceRow, ProductRow, TaxRateRow};
+use openmind_ports::repos::schedule::SessionRow;
 
 use crate::action::{Ask, Stop};
-use crate::courses::joining::{check_join, run_of};
+use crate::courses::joining::{Joiner, check_join, run_of};
 use crate::form::Form;
+use crate::plan::on_day;
 use crate::prices::versions;
 
 const MOST_LINES: usize = 50;
@@ -249,13 +252,42 @@ pub fn is_here(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> 
     Ok(person.is_some_and(|one| one.presence == Presence::Active))
 }
 
+/// Nobody is in two courses at the same time.
+fn check_apart(sessions: &[SessionRow], others: &[SessionRow]) -> Result<(), Stop> {
+    let meets = |one: &SessionRow, other: &SessionRow| {
+        one.slot.starts_at < other.slot.ends_at && other.slot.starts_at < one.slot.ends_at
+    };
+    let both = |one: &&SessionRow| others.iter().any(|other| meets(one, other));
+    match sessions.iter().find(both) {
+        Some(one) => Err(on_day(ProblemCode::BookedElsewhere, one.slot.day).into()),
+        None => Ok(()),
+    }
+}
+
 /// Everyone who is to join a course can, as far as anyone knows before they pay.
 fn check_courses(picked: &[Picked], repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let mut before: Vec<(Joiner<'_>, Vec<SessionRow>)> = Vec::new();
     for one in picked {
         let run = run_of(&one.product.terms);
-        if let Some((run, person)) = run.zip(one.for_person.as_ref()) {
-            check_join(run, person, ask.now, repos, ask)?;
+        let Some((run, person)) = run.zip(one.for_person.as_ref()) else {
+            continue;
+        };
+        let same_run = before.iter().filter(|(other, _)| other.run == run);
+        let joiner = Joiner {
+            run,
+            person,
+            asked_at: ask.now,
+            ahead: u32::try_from(same_run.count()).unwrap_or(u32::MAX),
+        };
+        let sessions = check_join(&joiner, repos, ask)?;
+        let own = before.iter().filter(|(other, _)| other.person == person);
+        for (other, theirs) in own {
+            if other.run == run {
+                return Err(ProblemCode::AlreadyJoined.into());
+            }
+            check_apart(&sessions, theirs)?;
         }
+        before.push((joiner, sessions));
     }
     Ok(())
 }

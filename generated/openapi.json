@@ -18447,7 +18447,7 @@
     },
     "/api/v1/courses/sessions/create": {
       "post": {
-        "description": "Plans one more session of a course and books everyone who joined it, for nothing. It takes a visit they have left of the course, or gives them one more.",
+        "description": "Plans one more session of a course, also after its last one, and books everyone who joined it, for nothing. It takes a visit they have left of the course, or gives them one more.",
         "operationId": "add_course_session",
         "parameters": [
           {
