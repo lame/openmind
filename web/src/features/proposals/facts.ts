@@ -26,6 +26,9 @@ const MONEY = new Set(['price', 'amount', 'sign_up_fee', 'choices', 'least', 'mo
 /** As every id of ours. */
 const ID = /^[a-z]{3}_[0-9a-z]{26}$/;
 
+/** Said in several languages, with nothing but the text in each. */
+const BY_LANGUAGE = new Set(['ask', 'options']);
+
 /** A time of the day, such as 09:30. */
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -79,7 +82,8 @@ function word(
 ): string {
   const lists: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     days: schedulePage.weekdays,
-    kind: settingsPage.kinds,
+    kind: { ...settingsPage.kinds, ...proposalsPage.formKinds },
+    sign_again: proposalsPage.signAgain,
     delivery: settingsPage.deliveries,
     starts: proposalsPage.starts,
     digital: proposalsPage.digital,
@@ -117,7 +121,7 @@ function read(field: string, value: unknown, reader: Reader, more = ''): Fact[] 
     return made === undefined ? inside(field, value, reader, more) : [[label, made]];
   }
   if (Array.isArray(value) && value.some((one) => isPart(one, reader))) {
-    return value.flatMap((one, at) => read(field, one, reader, ` (${String(at + 1)})`));
+    return value.flatMap((one, at) => read(field, one, reader, `${more} (${String(at + 1)})`));
   }
   const text = Array.isArray(value)
     ? value.map((one) => said(one, field, reader)).join(', ')
@@ -134,6 +138,11 @@ function inside(field: string, part: Record<string, unknown>, reader: Reader, mo
   const texts = reader.messages.proposalsPage;
   if (part['type'] === 'next_free_time') {
     return [[textIn(texts.fields, field), texts.nextFreeTime]];
+  }
+  if (BY_LANGUAGE.has(field)) {
+    return Object.entries(part).flatMap(([language, text]) =>
+      read(field, text, reader, `${more} (${language})`),
+    );
   }
   const kind = kindText(part, reader);
   const first: Fact[] = kind === undefined ? [] : [[`${textIn(texts.fields, field)}${more}`, kind]];

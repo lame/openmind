@@ -11,6 +11,7 @@ use openmind_ports::repos::change_sets::ChangeSetRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
+use openmind_ports::repos::forms::FormRepo;
 use openmind_ports::repos::homes::HomeRepo;
 use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::levels::LevelRepo;
@@ -44,6 +45,7 @@ mod effects;
 mod events;
 mod experiments;
 mod factors;
+mod forms;
 mod homes;
 mod jobs;
 mod levels;
@@ -109,6 +111,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn appointments(&self) -> &dyn AppointmentRepo {
         self
     }
+    fn forms(&self) -> &dyn FormRepo {
+        self
+    }
+
     fn homes(&self) -> &dyn HomeRepo {
         self
     }
