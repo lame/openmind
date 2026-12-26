@@ -79,6 +79,7 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows, whether the people in it agreed, and its tags. A field finds one by its name, its tags or its description, there and while a post is written.
 - **A/B tests** makes a test of two to four versions, starts, pauses and ends it, and says in one sentence what the counts mean so far. Starting it, going on after a pause and picking the winner are there only for whoever may approve. Before the start, "How long will it take?" works that out from the visitors a week and how many of them do it today. An earlier test of the same part fills both in.
 - **Discount codes** lists what each code brought in, and puts it in a plan. Under the text of a post or an email, one that works now can be picked and copied.
+- **Friends** says what a client gets for bringing one, and what came of it.
 - **Website feed** makes a feed, says which posts are on the website, hides single ones, and gives the code to paste.
 - **Channels** holds the pages and profiles, and their usual posting times.
 
@@ -189,5 +190,16 @@ When a link leads to a page of the instance, the browser keeps the tags in that 
 `GET /marketing/plans/result` adds these up for each source. We say "after", not "because of". Still to come: visits to outside sites (`visits_web`, section 16).
 
 **Discount codes** are made in the settings by whoever may change prices (section 2). Marketing works with them: `GET /marketing/codes` lists those of the studios where someone does marketing, `/marketing/codes/results` says what each brought in, and `POST /marketing/codes/set-plan` puts one in a plan (`plan_codes`), or takes it out. The sales of before move with it. A short link can bring a code along (`link_codes`): it adds `discount=<code>` to the address, always with the name that the code has now, and only while it works. A page of the instance keeps it in that tab and fills it in on the page of prices, also after the person signed in, until something is paid. Whoever writes a post or an email finds the codes that work now and copies one.
+
+**Bringing a friend** (`core::referral`). A merchant says what a friend gets off the first sale and what credit the client gets (`referral_offers`), and can turn it off.
+
+- Every client who asks has one code of eight letters and digits (`referral_codes`), the same at every merchant, and a link that fills it in. It is typed where a discount code is, on the web and at the desk.
+- **A friend is new.** They never bought anything or came, here or in the system before (the rule of prices for new clients). They do not share an address with the client, and neither looks after the other as a guardian. While they pay for one sale with such a code, they cannot begin another.
+- **The credit comes once the friend has come:** a day after the end of the first visit after the sale, also if someone they bought for came. By then staff have put right who was there. The job `RewardFriends` gives it. It is a cost in the books, and the client reads the reason.
+- If all the money went back before that, there is no credit. If it goes back later, the credit stays, and staff can take it back by hand.
+- The amount is what was promised when the friend bought, also if the offer changed or ended since.
+- The client sees how many friends bought and came, and never who, because that would say who goes to the studio.
+
+`GET /marketing/referrals` says what came of it, for the studios where someone does marketing. Such a sale has no plan of its own. If the friend came by a link of a plan too, it counts for that plan.
 
 If the site uses Google Analytics or Meta Pixel, the site sends the usual events to them after `/checkout/check` says paid, with the event id from that answer, which our server uses too, so nothing is counted twice. No health-related field is ever sent.

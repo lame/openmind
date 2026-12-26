@@ -27,6 +27,8 @@
 /api/v1/me/passes
 /api/v1/me/orders
 /api/v1/me/credit
+/api/v1/me/referrals
+/api/v1/me/referrals/start
 /api/v1/me/bills
 /api/v1/me/memberships
 /api/v1/checkout/start

@@ -146,6 +146,8 @@ pub enum ProblemCode {
     DiscountOver,
     /// The buyer has used the discount code as often as they may.
     DiscountUsed,
+    /// The code of a client works only for someone new, whom they bring.
+    OnlyNewClients,
     /// Without anyone at the desk, the code does not work for what was picked.
     DiscountNotForThis,
     /// There is no such gift card.
@@ -206,6 +208,7 @@ impl ProblemCode {
             | Self::TheirOwnNo
             | Self::DiscountOver
             | Self::DiscountUsed
+            | Self::OnlyNewClients
             | Self::DiscountNotForThis
             | Self::GiftCardOver
             | Self::AlreadyThere => 409,

@@ -57,6 +57,8 @@ export const problems = both<Texts>(
     discount_over: 'This code no longer works.',
     discount_used:
       'This code was used as often as it can be. A purchase that you began and did not finish counts for half an hour.',
+    only_new_clients:
+      'This code is for someone who is new here, and not of the same family. It does not work for this purchase.',
     discount_not_for_this:
       'With this code there is nothing to pay, so it works for one thing at a time and for no membership. Ask the studio.',
     unknown_gift_card: 'There is no gift card with this code here. Check how it is written.',
@@ -122,6 +124,8 @@ export const problems = both<Texts>(
     discount_over: 'Este código ya no funciona.',
     discount_used:
       'Este código ya se usó todas las veces que se puede. Una compra que empezaste y no terminaste cuenta por media hora.',
+    only_new_clients:
+      'Este código es para quien viene por primera vez y no es de la misma familia. No sirve para esta compra.',
     discount_not_for_this:
       'Con este código no hay nada que pagar, así que sirve para una sola cosa a la vez y para ninguna membresía. Pregunta en el estudio.',
     unknown_gift_card:
