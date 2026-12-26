@@ -18,6 +18,7 @@ people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobod
 sign-in: usual
 agents: with ReadMoney
   money_statement
+  list_payouts
 
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -30,6 +31,11 @@ sign-in: usual
 agents: with ReadMoney
   get_order *
   list_client_orders
+
+people: Owner Admin Manager FrontDesk Bookkeeper; of the studio: Owner Admin Manager FrontDesk Bookkeeper; of another: nobody
+sign-in: usual
+agents: never
+  get_cash_drawer
 
 people: Owner Admin Manager FrontDesk Bookkeeper; of the studio: Owner Admin Manager FrontDesk Bookkeeper; of another: nobody
 sign-in: usual
@@ -140,6 +146,7 @@ people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontD
 sign-in: usual
 agents: never
   list_at_desk
+  count_cash
   start_sale
   add_client_place
   remove_client_place *

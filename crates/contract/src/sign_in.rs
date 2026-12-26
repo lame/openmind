@@ -248,8 +248,8 @@ pub struct FinishPasskey {
     pub label: String,
     pub client_data: String,
     pub authenticator_data: String,
-    /// What `getPublicKey()` gives.
-    pub public_key: String,
+    /// What `getPublicKey()` gives. Nothing if the browser does not know this kind of key.
+    pub public_key: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

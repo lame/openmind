@@ -58,6 +58,8 @@ kinds! {
     OrderLine = "oln",
     Payment = "pay",
     Refund = "rfd",
+    Payout = "pyt",
+    CashCount = "csh",
     JournalEntry = "jrn",
     EffectRow = "eff",
     ApiClient = "apc",

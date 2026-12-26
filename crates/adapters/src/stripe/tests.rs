@@ -6,7 +6,7 @@ use openmind_core::payment::{
     Closed, PaymentEvent, PaymentState, PaymentStep, RefundState, Settle, Shown, settle,
 };
 use openmind_ports::ambient::Clock;
-use openmind_ports::payments::{DeclineReason, MethodKind, MoneyMove, Moved, PayHow};
+use openmind_ports::payments::{DeclineReason, MethodKind, MoneyMove, Moved, PayHow, PaymentOf};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
 use openmind_testkit::stripe::{
@@ -324,13 +324,26 @@ fn everything_that_moved_in_the_balance_is_read_once() {
     let payout = Moved::Payout {
         payout: "po_1".parse().unwrap(),
         arrives_on: "2027-01-08".parse().unwrap(),
+        is_return: false,
+    };
+    let of = PaymentOf {
+        payment: Some(paid.clone()),
+        ours: Some(Id::example(1)),
+    };
+    let refunded = Moved::Refund {
+        of: PaymentOf {
+            ours: None,
+            ..of.clone()
+        },
+        refund: Some("re_000".parse().unwrap()),
+        ours: Some(Id::example(1)),
     };
     let expected = [
         (Moved::Other(SafeCode::read("moon_tax")), -1, (0, 0)),
         (payout, -1_000, (0, 0)),
-        (Moved::Dispute(Some(paid.clone())), -2_000, (1_500, 0)),
-        (Moved::Refund(Some(paid.clone())), -500, (0, 0)),
-        (Moved::Payment(Some(paid)), 2_500, (50, 9)),
+        (Moved::Dispute(Some(paid)), -2_000, (1_500, 0)),
+        (refunded, -500, (0, 0)),
+        (Moved::Payment(of), 2_500, (50, 9)),
     ];
     assert_eq!(facts.collect::<Vec<_>>(), expected);
 }

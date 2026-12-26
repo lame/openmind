@@ -67,6 +67,8 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Workers Cache works inside a namespace | The front door caches | M0 spike |
 | The wasm Worker starts fast enough on Cloudflare | Split the edge part from the object into two Workers | M0 spike |
 | A wait of about two seconds for the nightly backup of 100 MB. Measured on our own machine: 4 to 5 seconds for 223 MB. Not yet at Cloudflare | Read in pages, with changed rows read again | The first real instance |
+| ML-DSA passkeys of a real password manager or phone. Tried with the test device in Chromium 159 only; that the built-in ones of Apple, Google and Windows do not make them yet comes from articles, not from the makers | They keep getting the older kinds | When such a device is at hand |
+| Node checks ML-DSA signatures from version 24.7, read in a summary of its release notes. The installer would need it | The installer brings its own check | M12 |
 | Assistants in use support the newest MCP version and metadata-document clients | The version before, and clients registered by an admin | M1 |
 | Apple: in-person classes by card; online group classes and recorded video need in-app purchase; links out allowed in the US | `sale_route` data changes | M9 |
 | Apple and Google: one app for many studios, with a studio picker | Branded apps come sooner | M9 |

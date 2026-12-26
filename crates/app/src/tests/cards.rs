@@ -23,6 +23,8 @@ use openmind_testkit::http::{Reports, SameByte};
 use openmind_testkit::messages::Mailbox;
 use openmind_testkit::stripe::{FakeStripe, Mishap};
 
+mod balance;
+mod balance_odd;
 mod buying;
 mod courses;
 mod failing;

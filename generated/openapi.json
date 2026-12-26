@@ -1479,6 +1479,22 @@
         ],
         "type": "object"
       },
+      "BookOwner": {
+        "properties": {
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "name"
+        ],
+        "type": "object"
+      },
       "BookSession": {
         "additionalProperties": false,
         "description": "Books a place, or takes one that was offered. Doing it twice books it once.",
@@ -2205,6 +2221,79 @@
         "required": [
           "payment_id",
           "state"
+        ],
+        "type": "object"
+      },
+      "CashCounted": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "banked": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "by_name": {
+            "type": "string"
+          },
+          "cash_count_id": {
+            "pattern": "^csh_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "counted": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "expected": {
+            "description": "What should have been in it.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "cash_count_id",
+          "at",
+          "by_name",
+          "expected",
+          "counted",
+          "banked"
+        ],
+        "type": "object"
+      },
+      "CashDrawer": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "expected": {
+            "description": "What should be in it now.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/CashCounted"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "currency",
+          "expected",
+          "items"
         ],
         "type": "object"
       },
@@ -3900,6 +3989,48 @@
             "type": "object"
           }
         ]
+      },
+      "CountCash": {
+        "additionalProperties": false,
+        "description": "Says what is in the drawer of a studio. The books follow it, and a difference is a cost, or takes\none away.",
+        "properties": {
+          "banked": {
+            "default": 0,
+            "description": "What was then taken out for the bank.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "counted": {
+            "description": "All the money that was in it.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "expected": {
+            "description": "What should have been in it when it was counted, as `get_cash_drawer` said. If something was\nsold since, the count is refused.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "note": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "expected",
+          "counted"
+        ],
+        "type": "object"
       },
       "Counting": {
         "description": "How a network counts the length of a text.",
@@ -5993,16 +6124,18 @@
             "type": "string"
           },
           "public_key": {
-            "description": "What `getPublicKey()` gives.",
-            "type": "string"
+            "description": "What `getPublicKey()` gives. Nothing if the browser does not know this kind of key.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "challenge_id",
           "label",
           "client_data",
-          "authenticator_data",
-          "public_key"
+          "authenticator_data"
         ],
         "type": "object"
       },
@@ -7388,6 +7521,57 @@
         ],
         "type": "object"
       },
+      "LineKind": {
+        "description": "What a line is about, once it was compared with what we know.",
+        "oneOf": [
+          {
+            "enum": [
+              "payout"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "payment",
+            "description": "A payment that was made here.",
+            "type": "string"
+          },
+          {
+            "const": "refund",
+            "description": "Money that was paid back from here.",
+            "type": "string"
+          },
+          {
+            "const": "unused",
+            "description": "A payment that the client got nothing for, or its way back. The books never saw it.",
+            "type": "string"
+          },
+          {
+            "const": "paid_back_there",
+            "description": "Paid back at the provider itself, so nobody took anything from the client here.",
+            "type": "string"
+          },
+          {
+            "const": "dispute",
+            "description": "A client's bank took a payment back. Above zero, the studio won.",
+            "type": "string"
+          },
+          {
+            "const": "provider_fee",
+            "description": "A bill of the provider.",
+            "type": "string"
+          },
+          {
+            "const": "elsewhere",
+            "description": "Of a sale that was not made here.",
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "We do not know what it is.",
+            "type": "string"
+          }
+        ]
+      },
       "LinkRule": {
         "description": "What happens to an address in the text.",
         "oneOf": [
@@ -8154,6 +8338,13 @@
           "merchant_name": {
             "type": "string"
           },
+          "merchants": {
+            "description": "All merchants of the company, whose books can be asked for in the same way.",
+            "items": {
+              "$ref": "#/components/schemas/BookOwner"
+            },
+            "type": "array"
+          },
           "result": {
             "description": "Income less costs.",
             "maximum": 9007199254740991,
@@ -8176,7 +8367,8 @@
           "income",
           "costs",
           "result",
-          "standing"
+          "standing",
+          "merchants"
         ],
         "type": "object"
       },
@@ -8567,6 +8759,47 @@
         "required": [
           "experiment_id",
           "visitor"
+        ],
+        "type": "object"
+      },
+      "OddMove": {
+        "description": "Something in the account that the books cannot tell the whole of.",
+        "properties": {
+          "amount": {
+            "description": "Below zero, it left the account.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LineKind",
+            "description": "A `dispute`, a refund that was made at Stripe itself (`paid_back_there`), or something\n`unknown`."
+          },
+          "order_id": {
+            "description": "The sale that it is about.",
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "description": "Its number at Stripe.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "at",
+          "kind",
+          "amount",
+          "currency"
         ],
         "type": "object"
       },
@@ -10100,6 +10333,115 @@
             "type": "string"
           }
         ]
+      },
+      "PayoutInfo": {
+        "properties": {
+          "amount": {
+            "description": "Below zero, Stripe took it from the bank.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "arrives_on": {
+            "type": "string"
+          },
+          "elsewhere": {
+            "description": "The part of it that was not paid here.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "payout_id": {
+            "pattern": "^pyt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PayoutState"
+          }
+        },
+        "required": [
+          "payout_id",
+          "amount",
+          "elsewhere",
+          "arrives_on",
+          "state"
+        ],
+        "type": "object"
+      },
+      "PayoutState": {
+        "oneOf": [
+          {
+            "enum": [
+              "on_the_way",
+              "arrived"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "The bank sent it back, or it was called off.",
+            "type": "string"
+          }
+        ]
+      },
+      "Payouts": {
+        "description": "What Stripe has for a merchant, and what it sent to the bank. The same account may take money\nthat was not paid here, such as on an old website. The books do not have that.",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "is_behind": {
+            "description": "It should have been read again since then. The account is disconnected, or something is in the\nway.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/PayoutInfo"
+            },
+            "type": "array"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "read_until": {
+            "description": "Until when the account was read. Nothing when the merchant takes no cards.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_look_at": {
+            "description": "Of the last 90 days, what a person has to look at in Stripe.",
+            "items": {
+              "$ref": "#/components/schemas/OddMove"
+            },
+            "type": "array"
+          },
+          "waiting": {
+            "description": "What was in the account then, and is on the way to the bank next.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "waiting_elsewhere": {
+            "description": "The part of it that was not paid here.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "currency",
+          "is_behind",
+          "waiting",
+          "waiting_elsewhere",
+          "items",
+          "to_look_at"
+        ],
+        "type": "object"
       },
       "People": {
         "properties": {
@@ -26888,6 +27230,105 @@
         "summary": "Let go of what a member owes"
       }
     },
+    "/api/v1/money/cash": {
+      "get": {
+        "description": "What should be in the cash drawer of a studio by the books, and the last times it was counted.",
+        "operationId": "get_cash_drawer",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashDrawer"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The cash drawer"
+      }
+    },
+    "/api/v1/money/cash/count": {
+      "post": {
+        "description": "Says how much is in the cash drawer of a studio, and how much of it was then taken to the bank. The books follow the count. What is missing is a cost.",
+        "operationId": "count_cash",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "banked": 0,
+                "counted": 0,
+                "expected": 0,
+                "note": null,
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CountCash"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashDrawer"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Count the cash drawer"
+      }
+    },
     "/api/v1/money/close-month": {
       "post": {
         "description": "Closes the books up to the last day of a month that is over. Nothing can be written there afterwards: a later correction is dated on the day it is made. It cannot be undone.",
@@ -26942,6 +27383,51 @@
           }
         },
         "summary": "Close a month"
+      }
+    },
+    "/api/v1/money/payouts": {
+      "get": {
+        "description": "What the Stripe account of a merchant sent to its bank, what is still in it, and what a person has to look at there: disputes, refunds that were made at Stripe itself, and what we do not know.",
+        "operationId": "list_payouts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Whose. Left out, those of the first merchant.",
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payouts"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What Stripe paid out"
       }
     },
     "/api/v1/money/refund": {
@@ -27025,7 +27511,7 @@
             "required": false,
             "schema": {
               "default": null,
-              "description": "Whose books. It may be left out when the company has only one merchant.",
+              "description": "Whose books. Left out, those of the first merchant.",
               "pattern": "^mer_[0-9a-z]{26}$",
               "type": [
                 "string",

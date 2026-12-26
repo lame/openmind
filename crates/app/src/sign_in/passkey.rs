@@ -237,7 +237,7 @@ impl Command for FinishPasskey {
             label: "Ana's phone".to_owned(),
             client_data: "AAAA".to_owned(),
             authenticator_data: "AAAA".to_owned(),
-            public_key: "AAAA".to_owned(),
+            public_key: Some("AAAA".to_owned()),
         }
     }
 
@@ -281,7 +281,7 @@ fn made(
     let made = Made {
         client_data: &sent.client_data,
         authenticator_data: &sent.authenticator_data,
-        public_key: &sent.public_key,
+        public_key: sent.public_key.as_deref(),
     };
     let expected = Expected {
         challenge: &challenge_bytes(challenge, ask),

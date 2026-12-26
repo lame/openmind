@@ -146,6 +146,8 @@ it("runs every action's example on the platform's database", async () => {
     'set_price failed: NotFound',
     'end_price failed: NotFound',
     'end_tax_rate failed: NotFound',
+    'get_cash_drawer failed: NotFound',
+    'count_cash failed: NotFound',
     'change_person failed: ChangedMeanwhile',
     'archive_person failed: InUse',
     'remove_contact failed: NotFound',

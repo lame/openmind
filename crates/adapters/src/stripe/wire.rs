@@ -3,7 +3,7 @@
 
 use std::str::FromStr;
 
-use openmind_core::id::{Id, Kind, Payment};
+use openmind_core::id::{Id, Kind, Payment, Refund};
 use openmind_core::money::{Cents, Currency, Money};
 use openmind_core::payment::{Closed, RefundState, Shown};
 use openmind_core::secret::Secret;
@@ -19,9 +19,19 @@ pub struct List<T> {
 
 /// People can edit it at Stripe, so it is read as text. A number that is not ours is no number.
 #[derive(Default, Deserialize)]
-struct Metadata {
+pub struct Metadata {
     openmind_payment: Option<String>,
     openmind_refund: Option<String>,
+}
+
+impl Metadata {
+    pub fn payment(&self) -> Option<Id<Payment>> {
+        ours(self.openmind_payment.as_ref())
+    }
+
+    pub fn refund(&self) -> Option<Id<Refund>> {
+        ours(self.openmind_refund.as_ref())
+    }
 }
 
 fn ours<K: Kind>(number: Option<&String>) -> Option<Id<K>>
@@ -109,7 +119,7 @@ impl Intent {
         let secret = self.client_secret.clone().filter(|_| open);
         Some(PaymentSeen {
             payment: self.id.parse().ok()?,
-            ours: ours(self.metadata.openmind_payment.as_ref()),
+            ours: self.metadata.payment(),
             money: Money {
                 amount: self.amount,
                 currency: currency(&self.currency)?,
@@ -148,7 +158,7 @@ impl StripeRefund {
         };
         Some(RefundSeen {
             refund: self.id.parse().ok()?,
-            ours: ours(self.metadata.unwrap_or_default().openmind_refund.as_ref()),
+            ours: self.metadata.unwrap_or_default().refund(),
             amount: self.amount,
             state,
         })

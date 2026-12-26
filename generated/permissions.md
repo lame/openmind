@@ -86,6 +86,9 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_card_accounts` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `money_statement` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
 | `close_month` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
+| `list_payouts` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
+| `get_cash_drawer` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
+| `count_cash` | Money | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `list_people` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `get_person` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `create_person` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |

@@ -128,6 +128,12 @@ impl Shop {
     pub fn holds(&self, account: &str) -> i64 {
         self.till.office.studio.holds(account)
     }
+
+    /// What came in by card, before the fees.
+    pub fn taken(&self) -> i64 {
+        let parts = ["provider_clearing", "processing_fees", "platform_fees"];
+        parts.map(|account| self.holds(account)).iter().sum()
+    }
 }
 
 /// How an order and its payment stand.

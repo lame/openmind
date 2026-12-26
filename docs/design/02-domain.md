@@ -268,7 +268,11 @@ Every money event writes a balanced entry through one function per event, in `co
 | Processing fee | processing_fees | provider_clearing |
 | Openmind Cloud's share of a card sale (a second line pair in the same fee entry) | platform_fees | provider_clearing |
 | That share returned (source: the refund or dispute) | provider_clearing | platform_fees |
-| Payout arrives | bank | provider_clearing |
+| Payout leaves the provider (one that failed is booked back) | bank | provider_clearing |
+| A client's bank takes a payment back (a dispute that is won is booked back) | dispute_loss | provider_clearing |
+| Refund made at the provider itself | other_expense | provider_clearing |
+| Cash counted, and some is missing | other_expense | cash_on_hand |
+| Cash taken to the bank | bank | cash_on_hand |
 | Gift card sold | receivable | gift_card_liability |
 | Paid with a gift card | gift_card_liability | receivable |
 | Membership month | receivable | deferred_revenue, then revenue_memberships for each day passed |

@@ -40,7 +40,7 @@ This is Stripe Connect with *direct charges*: the sale is made on the studio's a
 | Refund or dispute | Our share |
 |---|---|
 | Refund to the card from Openmind | Returned in the same call |
-| Refund made in the studio's own Stripe dashboard, or in cash, or a lost dispute | Returned by `ReturnShare`. `SettlePayments` finds those made at Stripe through the balance list and events, and writes the `refunds` or `disputes` row |
+| Refund made in the studio's own Stripe dashboard, or in cash, or a lost dispute | Returned by `ReturnShare`. `SettlePayments` finds those made at Stripe through the balance list and events, and writes it in the books with its `balance_lines` row |
 | Refund as credit | Stays: the money is still with the studio, and spending the credit has no share |
 | After the studio left Openmind Cloud | Returned on request, as we can still do so from our side |
 
@@ -48,7 +48,7 @@ This is Stripe Connect with *direct charges*: the sale is made on the studio's a
 - No share of cash, checks, "paid elsewhere", or spending a gift card or credit (it was taken when that was bought). None in `shadow`, because nothing is sold there.
 - The studio sees the share on each payment, in the books (`platform_fees`) and in the month's report.
 - The platform key opens every connected account. So it is only in the payment relay, a Worker of its own with no public address, and each call is written down with its instance. The relay stores no person and no card.
-- Stripe sends events for all accounts to one address of the relay, which passes each to its instance. The relay checks Stripe's signature and signs the forwarded event with the control plane's key, which the instance knows from its release settings. As always, the instance then reads the truth.
+- Stripe sends events for all accounts to one address of the relay, which passes each to its instance. The relay checks Stripe's signature and signs the forwarded event with the control plane's key (ML-DSA-87, section 10), which the instance knows from its release settings. As always, the instance then reads the truth.
 - The checkout page gets our public key and the studio's account id from `GET /checkout/card-form`, together with the secret.
 - If a studio disconnects us in its Stripe dashboard, the connection becomes `needs_sign_in`, card sales pause with a clear message, billing waits, and the owner is told at once.
 
@@ -94,7 +94,11 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 
 **Saved cards.** Stripe knows a payer by our number only, and one payer for each merchant (`payment_customers`). When the form pays for a membership, it takes only a card, and Stripe is asked to keep that (`setup_future_usage`). Another form saves a card without a payment, with a SetupIntent whose secret is read through us and stored nowhere. After both we read the list of that person's cards from Stripe, so a card is never believed from a page. If the page does not come back, we look by ourselves after a quarter of an hour. If the key did not work then, we look again when there is a new one. We keep the brand, the last four digits and the month it ends. A card that Stripe no longer lists is not used, and we look once more a minute later, because an answer can be older than what we know. A card that is removed here is taken from the person at Stripe too. After another account was connected, all of them are forgotten, because it does not know them.
 
-Memberships charge a saved card off-session. "Needs the customer" is treated as a failed try with its own message, and the member confirms it by paying in the form. Fees, our share and payouts are read from Stripe's balance list, never worked out by us. Each read overlaps the last one, and a line already known is dropped by its number. A kind of line that we do not know becomes a task for staff.
+Memberships charge a saved card off-session. "Needs the customer" is treated as a failed try with its own message, and the member confirms it by paying in the form. Fees, our share and payouts are read from Stripe's balance list, never worked out by us. Each read overlaps the last one, and a line already known is dropped by its number. The account is read every six hours, in parts of at most a week, up to ten minutes ago. A line of a payment that is still open waits, and all after it, because whose money a payout sends depends on what came before.
+
+The same account may take money that was not paid here, such as on an old website. We tell it apart by the payment's number or our own number in its metadata. It never gets into the books, but it is counted beside them: `waiting_elsewhere` and `elsewhere` in `GET /money/payouts`. A payout sends that part first, so the books never say that more went to the bank than they know of. What was in the account before it was connected is not known to us. A payout that sends more than we know of shows it, and then it is left out, so later amounts are right again. An account is read from the moment it is connected, and what it cost before the merchant went live is not in the books. One account belongs to one merchant.
+
+A dispute, a refund that somebody made at Stripe itself, and a kind of line that we do not know are shown to staff with the sale they belong to. A refund made at Stripe is a cost, because the client still has what they bought. A person decides whether to end it.
 
 **In person:** cash, check and "paid elsewhere" from the first release. Card readers come later, as a second implementation of `start`. Tap to Pay needs Stripe's native SDK, so it needs a small native plugin **[check]**.
 
@@ -115,7 +119,7 @@ Delivery news: Cloudflare Email reports through a queue subscription for each se
 
 An iPhone or Android app can only be sent pushes with the app owner's keys. There is one Openmind app in the stores, so the keys are ours, and a self-hosted instance cannot have them. So we run a small **relay**, also free for self-hosters:
 
-- The instance registers once and signs each request with its own key pair.
+- The instance registers once and signs each request with its own key pair (ML-DSA-87, section 10).
 - The phone gives its push token to the relay and gets back a random handle. The instance only knows the handle, bound to that instance.
 - By default the push says only "You have a message from <studio name>", and the app fetches the text from the instance. The relay stores tokens and daily counts, not messages.
 - A company with its own branded app uses its own keys through a direct adapter.
@@ -126,7 +130,7 @@ Writes only in a calendar the app creates. Each event has a hash of its content,
 
 Sign-in: Google wants a registered app. The managed service uses ours through the **broker**. A self-hoster can use the broker, or their own Google app.
 
-**The broker** holds the client secrets of our Google and Meta apps. It runs the sign-in and hands the tokens to the instance, sealed with the instance's public key. It refreshes on request and keeps no tokens. Whether each provider's terms allow this for self-hosted instances is a **[check]**. If not, self-hosters register their own app, with a guide.
+**The broker** holds the client secrets of our Google and Meta apps. It runs the sign-in and hands the tokens to the instance, sealed with the instance's public key for sealing (ML-KEM-1024, section 10). It refreshes on request and keeps no tokens. Whether each provider's terms allow this for self-hosted instances is a **[check]**. If not, self-hosters register their own app, with a guide.
 
 ## Instagram, Facebook and other networks → `SocialChannel`
 

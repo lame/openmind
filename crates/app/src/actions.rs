@@ -15,7 +15,7 @@ use openmind_contract::bookings::{
     GetBookingOptions, GetBookingRules, GetRoster, GoLive, ListClientBookings, ListClientPasses,
     ListMyBookings, ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn, UsePass,
 };
-use openmind_contract::books::CloseMonth;
+use openmind_contract::books::{CloseMonth, CountCash};
 use openmind_contract::campaigns::{
     CancelCampaign, ChangeCampaign, CountAudience, CreateCampaign, ScheduleCampaign,
 };
@@ -121,6 +121,7 @@ use crate::appointments::options::{ListAppointmentOptions, ListOfficeOptions};
 use crate::backups::{CompareBackup, ListBackups};
 use crate::books::GetMoneyStatement;
 use crate::card_accounts::ListCardAccounts;
+use crate::cash::GetCashDrawer;
 use crate::company::{GetCompany, GetInstance};
 use crate::consents::GetMyConsents;
 use crate::forms::ListForms;
@@ -137,6 +138,7 @@ use crate::marketing::links::ListShortLinks;
 use crate::marketing::media::ListMedia;
 use crate::marketing::plans::ListMarketingPlans;
 use crate::me::{GetMe, ListSessions};
+use crate::payouts::ListPayouts;
 use crate::places::{ListPlaces, ListStudios};
 use crate::prices::ListTaxRates;
 use crate::products::{ListAtDesk, ListForSale, ListProducts};
@@ -391,6 +393,9 @@ fn money(visitor: &mut impl Visit) {
     visitor.query::<ListCardAccounts>();
     visitor.query::<GetMoneyStatement>();
     visitor.command::<CloseMonth>();
+    visitor.query::<ListPayouts>();
+    visitor.query::<GetCashDrawer>();
+    visitor.command::<CountCash>();
 }
 
 /// Who agreed to emails with news, and those emails.

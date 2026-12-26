@@ -82,6 +82,8 @@ pub enum Effect {
         person: Id<Person>,
         merchant: Id<Merchant>,
     },
+    /// Asks the provider what came into the balance of an account, and what left it.
+    ReadBalance(Id<Connection>),
     /// Asks the provider to forget a card.
     RemoveCard(Id<PaymentMethod>),
     /// Asks the provider to pay money back, and then what became of it, in the same way.
@@ -145,6 +147,7 @@ impl Effect {
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",
+            Self::ReadBalance(_) => "ReadBalance",
             Self::ReadCards { .. } => "ReadCards",
             Self::RemoveCard(_) => "RemoveCard",
         }

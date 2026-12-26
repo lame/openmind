@@ -60,7 +60,7 @@ impl Device {
             label: "Bea's phone".to_owned(),
             client_data: text(&self.client_data("webauthn.create", &started.challenge)),
             authenticator_data: text(&data),
-            public_key: text(key.as_bytes()),
+            public_key: Some(text(key.as_bytes())),
         }
     }
 
