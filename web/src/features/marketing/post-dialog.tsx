@@ -19,15 +19,9 @@ import {
   useMoment,
   useProblems,
 } from './facts.ts';
-import {
-  KINDS,
-  PostFields,
-  readBody,
-  readKind,
-  readWhen,
-  type WhenChoice,
-  WhenFields,
-} from './post-fields.tsx';
+import { PostFields, readWhen, type WhenChoice, WhenFields } from './post-fields.tsx';
+import { LookOf } from './post-look.tsx';
+import { KINDS, readBody, readKind } from './said.ts';
 
 interface About {
   readonly post: Post;
@@ -104,6 +98,9 @@ function Overview({
       {channel === undefined && <Note>{texts.goneMeans}</Note>}
       <Facts {...about} />
       <Content post={post} />
+      {channel !== undefined && (
+        <LookOf channels={[channel]} post={{ kind: post.kind, ...post.body }} />
+      )}
       {problems.length > 0 && (
         <ul>
           {problems.map((problem) => (

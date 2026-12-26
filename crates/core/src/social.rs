@@ -82,6 +82,31 @@ pub struct MediaRule {
     pub most_seconds: u32,
 }
 
+/// The shape that a network shows pictures and videos in. Widths are for a height of 100.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Frame {
+    /// In its own shape. What is taller or wider than this is cut at the edges.
+    Feed {
+        narrowest: u16,
+        /// `None`: however wide it is.
+        widest: Option<u16>,
+    },
+    /// Whole, on a dark screen of this width. The words of the post lie over it.
+    Screen { width: u16 },
+    /// Whole, with dark bars beside it. The words of the post stand below.
+    Player { width: u16 },
+}
+
+/// About how a post looks to those who scroll past it. The networks publish little about this and
+/// change it often, so nothing is refused because of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Look {
+    /// The letters of the text that show before one has to tap "more". `None`: all of them.
+    pub letters_shown: Option<u16>,
+    pub frame: Frame,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct KindRule {
     pub kind: PostKind,
@@ -89,6 +114,7 @@ pub struct KindRule {
     /// `None`: the network shows no text beside it.
     pub text: Option<TextLimit>,
     pub media: MediaRule,
+    pub look: Look,
 }
 
 /// What happens to an address in the text.
@@ -150,21 +176,44 @@ const fn limit(most: u32, counting: Counting) -> TextLimit {
     TextLimit { most, counting }
 }
 
-const fn rule(kind: PostKind, text: TextLimit, media: MediaRule) -> KindRule {
+const fn feed(letters_shown: Option<u16>, narrowest: u16, widest: Option<u16>) -> Look {
+    Look {
+        letters_shown,
+        frame: Frame::Feed { narrowest, widest },
+    }
+}
+
+/// The whole screen of a phone.
+const fn upright(letters_shown: Option<u16>) -> Look {
+    Look {
+        letters_shown,
+        frame: Frame::Screen { width: 56 },
+    }
+}
+
+const fn rule(kind: PostKind, text: TextLimit, media: MediaRule, look: Look) -> KindRule {
     KindRule {
         kind,
         title: TitleRule::None,
         text: Some(text),
         media,
+        look,
     }
 }
 
-const fn titled(kind: PostKind, title: TitleRule, text: TextLimit, media: MediaRule) -> KindRule {
+const fn titled(
+    kind: PostKind,
+    title: TitleRule,
+    text: TextLimit,
+    media: MediaRule,
+    look: Look,
+) -> KindRule {
     KindRule {
         kind,
         title,
         text: Some(text),
         media,
+        look,
     }
 }
 
@@ -174,8 +223,18 @@ const fn story(media: MediaRule) -> KindRule {
         title: TitleRule::None,
         text: None,
         media,
+        look: upright(None),
     }
 }
+
+/// Instagram and Facebook.
+const META_FEED: Look = feed(Some(125), 80, Some(191));
+const GOOGLE_FEED: Look = feed(Some(80), 133, Some(133));
+const TIKTOK_SCREEN: Look = upright(Some(80));
+const THREADS_FEED: Look = feed(None, 80, Some(191));
+/// Only the picture and the title. The text comes after a tap.
+const PINTEREST_FEED: Look = feed(Some(0), 48, None);
+const LINKEDIN_FEED: Look = feed(Some(140), 80, Some(191));
 
 const PLAIN: NetworkRules = NetworkRules {
     kinds: &[],
@@ -190,9 +249,19 @@ const PLAIN: NetworkRules = NetworkRules {
 const INSTAGRAM_TEXT: TextLimit = limit(2_200, Counting::Characters);
 const INSTAGRAM: NetworkRules = NetworkRules {
     kinds: &[
-        rule(PostKind::Image, INSTAGRAM_TEXT, pictures(1, 1)),
-        rule(PostKind::Carousel, INSTAGRAM_TEXT, mixed(2, 10, 3, 60)),
-        rule(PostKind::Reel, INSTAGRAM_TEXT, video(3, 900)),
+        rule(PostKind::Image, INSTAGRAM_TEXT, pictures(1, 1), META_FEED),
+        rule(
+            PostKind::Carousel,
+            INSTAGRAM_TEXT,
+            mixed(2, 10, 3, 60),
+            META_FEED,
+        ),
+        rule(
+            PostKind::Reel,
+            INSTAGRAM_TEXT,
+            video(3, 900),
+            upright(Some(55)),
+        ),
         story(mixed(1, 1, 3, 60)),
     ],
     links: LinkRule::OnlyInProfile,
@@ -206,12 +275,27 @@ const INSTAGRAM: NetworkRules = NetworkRules {
 const FACEBOOK_TEXT: TextLimit = limit(63_206, Counting::Characters);
 const FACEBOOK: NetworkRules = NetworkRules {
     kinds: &[
-        rule(PostKind::Text, FACEBOOK_TEXT, NO_MEDIA),
-        rule(PostKind::Image, FACEBOOK_TEXT, pictures(1, 1)),
-        rule(PostKind::Carousel, FACEBOOK_TEXT, pictures(2, 10)),
-        rule(PostKind::Reel, FACEBOOK_TEXT, video(3, 90)),
+        rule(PostKind::Text, FACEBOOK_TEXT, NO_MEDIA, META_FEED),
+        rule(PostKind::Image, FACEBOOK_TEXT, pictures(1, 1), META_FEED),
+        rule(
+            PostKind::Carousel,
+            FACEBOOK_TEXT,
+            pictures(2, 10),
+            META_FEED,
+        ),
+        rule(
+            PostKind::Reel,
+            FACEBOOK_TEXT,
+            video(3, 90),
+            upright(Some(55)),
+        ),
         story(mixed(1, 1, 3, 60)),
-        rule(PostKind::Video, FACEBOOK_TEXT, video(1, 4 * HOUR)),
+        rule(
+            PostKind::Video,
+            FACEBOOK_TEXT,
+            video(1, 4 * HOUR),
+            META_FEED,
+        ),
     ],
     first_comment: true,
     alt_text: true,
@@ -221,8 +305,8 @@ const FACEBOOK: NetworkRules = NetworkRules {
 const GOOGLE_TEXT: TextLimit = limit(1_500, Counting::Characters);
 const GOOGLE_BUSINESS: NetworkRules = NetworkRules {
     kinds: &[
-        rule(PostKind::Text, GOOGLE_TEXT, NO_MEDIA),
-        rule(PostKind::Image, GOOGLE_TEXT, pictures(1, 1)),
+        rule(PostKind::Text, GOOGLE_TEXT, NO_MEDIA, GOOGLE_FEED),
+        rule(PostKind::Image, GOOGLE_TEXT, pictures(1, 1), GOOGLE_FEED),
     ],
     ..PLAIN
 };
@@ -231,17 +315,25 @@ const TIKTOK_TITLE: TitleRule = TitleRule::Optional(limit(90, Counting::Utf16));
 const TIKTOK_PHOTOS: TextLimit = limit(4_000, Counting::Utf16);
 const TIKTOK: NetworkRules = NetworkRules {
     kinds: &[
-        titled(PostKind::Image, TIKTOK_TITLE, TIKTOK_PHOTOS, pictures(1, 1)),
+        titled(
+            PostKind::Image,
+            TIKTOK_TITLE,
+            TIKTOK_PHOTOS,
+            pictures(1, 1),
+            TIKTOK_SCREEN,
+        ),
         titled(
             PostKind::Carousel,
             TIKTOK_TITLE,
             TIKTOK_PHOTOS,
             pictures(2, 35),
+            TIKTOK_SCREEN,
         ),
         rule(
             PostKind::Video,
             limit(2_200, Counting::Utf16),
             video(3, 600),
+            TIKTOK_SCREEN,
         ),
     ],
     links: LinkRule::OnlyInProfile,
@@ -253,12 +345,22 @@ const YOUTUBE_TITLE: TitleRule = TitleRule::Needed(limit(100, Counting::Characte
 const YOUTUBE_TEXT: TextLimit = limit(5_000, Counting::Bytes);
 const YOUTUBE: NetworkRules = NetworkRules {
     kinds: &[
-        titled(PostKind::Reel, YOUTUBE_TITLE, YOUTUBE_TEXT, video(1, 180)),
+        titled(
+            PostKind::Reel,
+            YOUTUBE_TITLE,
+            YOUTUBE_TEXT,
+            video(1, 180),
+            upright(Some(0)),
+        ),
         titled(
             PostKind::Video,
             YOUTUBE_TITLE,
             YOUTUBE_TEXT,
             video(1, 12 * HOUR),
+            Look {
+                letters_shown: Some(0),
+                frame: Frame::Player { width: 178 },
+            },
         ),
     ],
     first_comment: true,
@@ -268,10 +370,15 @@ const YOUTUBE: NetworkRules = NetworkRules {
 const THREADS_TEXT: TextLimit = limit(500, Counting::EmojiAsBytes);
 const THREADS: NetworkRules = NetworkRules {
     kinds: &[
-        rule(PostKind::Text, THREADS_TEXT, NO_MEDIA),
-        rule(PostKind::Image, THREADS_TEXT, pictures(1, 1)),
-        rule(PostKind::Carousel, THREADS_TEXT, mixed(2, 20, 1, 300)),
-        rule(PostKind::Video, THREADS_TEXT, video(1, 300)),
+        rule(PostKind::Text, THREADS_TEXT, NO_MEDIA, THREADS_FEED),
+        rule(PostKind::Image, THREADS_TEXT, pictures(1, 1), THREADS_FEED),
+        rule(
+            PostKind::Carousel,
+            THREADS_TEXT,
+            mixed(2, 20, 1, 300),
+            THREADS_FEED,
+        ),
+        rule(PostKind::Video, THREADS_TEXT, video(1, 300), THREADS_FEED),
     ],
     posts_in_24h: Some(250),
     first_comment: true,
@@ -288,18 +395,21 @@ const PINTEREST: NetworkRules = NetworkRules {
             PINTEREST_TITLE,
             PINTEREST_TEXT,
             pictures(1, 1),
+            PINTEREST_FEED,
         ),
         titled(
             PostKind::Carousel,
             PINTEREST_TITLE,
             PINTEREST_TEXT,
             pictures(2, 5),
+            PINTEREST_FEED,
         ),
         titled(
             PostKind::Video,
             PINTEREST_TITLE,
             PINTEREST_TEXT,
             video(4, 900),
+            PINTEREST_FEED,
         ),
     ],
     alt_text: true,
@@ -309,10 +419,25 @@ const PINTEREST: NetworkRules = NetworkRules {
 const LINKEDIN_TEXT: TextLimit = limit(3_000, Counting::Characters);
 const LINKEDIN: NetworkRules = NetworkRules {
     kinds: &[
-        rule(PostKind::Text, LINKEDIN_TEXT, NO_MEDIA),
-        rule(PostKind::Image, LINKEDIN_TEXT, pictures(1, 1)),
-        rule(PostKind::Carousel, LINKEDIN_TEXT, pictures(2, 20)),
-        rule(PostKind::Video, LINKEDIN_TEXT, video(3, 1_800)),
+        rule(PostKind::Text, LINKEDIN_TEXT, NO_MEDIA, LINKEDIN_FEED),
+        rule(
+            PostKind::Image,
+            LINKEDIN_TEXT,
+            pictures(1, 1),
+            LINKEDIN_FEED,
+        ),
+        rule(
+            PostKind::Carousel,
+            LINKEDIN_TEXT,
+            pictures(2, 20),
+            LINKEDIN_FEED,
+        ),
+        rule(
+            PostKind::Video,
+            LINKEDIN_TEXT,
+            video(3, 1_800),
+            LINKEDIN_FEED,
+        ),
     ],
     first_comment: true,
     alt_text: true,
@@ -799,6 +924,32 @@ mod tests {
     }
 
     #[test]
+    fn each_network_shows_a_post_in_its_own_way() {
+        let look = |network: Network, kind| {
+            let mut kinds = network.rules().kinds.iter();
+            kinds.find(|rule| rule.kind == kind).map(|rule| rule.look)
+        };
+        let story = look(Network::Instagram, PostKind::Story);
+        assert_eq!(story, Some(upright(None)));
+        assert_eq!(look(Network::Facebook, PostKind::Story), story);
+        let google = look(Network::GoogleBusiness, PostKind::Image);
+        assert_eq!(google, Some(feed(Some(80), 133, Some(133))));
+        let film = look(Network::Youtube, PostKind::Video).map(|look| look.frame);
+        assert_eq!(film, Some(Frame::Player { width: 178 }));
+        let threads = look(Network::Threads, PostKind::Text);
+        assert_eq!(threads.map(|look| look.letters_shown), Some(None));
+    }
+
+    fn can_be_met(frame: Frame) -> bool {
+        match frame {
+            Frame::Feed { narrowest, widest } => {
+                narrowest > 0 && widest.is_none_or(|widest| narrowest <= widest)
+            }
+            Frame::Screen { width } | Frame::Player { width } => width > 0,
+        }
+    }
+
+    #[test]
     fn every_network_has_rules_that_can_be_met() {
         for network in Network::ALL {
             let kinds = network.rules().kinds;
@@ -808,6 +959,7 @@ mod tests {
                 assert_eq!(same.count(), 1, "{network:?} {:?}", rule.kind);
                 assert!(rule.media.least <= rule.media.most);
                 assert!(rule.media.least_seconds <= rule.media.most_seconds);
+                assert!(can_be_met(rule.look.frame), "{network:?} {:?}", rule.kind);
             }
         }
     }
