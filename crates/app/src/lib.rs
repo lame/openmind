@@ -6,10 +6,14 @@ pub mod actions;
 pub mod company;
 pub mod effects;
 mod form;
+pub mod levels;
 pub mod mcp;
 pub mod me;
+pub mod places;
 pub mod run;
+pub mod services;
 pub mod sign_in;
+pub mod team;
 mod words;
 
 #[cfg(test)]

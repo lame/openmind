@@ -1,0 +1,245 @@
+//! What someone who works here may do, and who may let them.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::access::Scope;
+use crate::id::{CustomRole, Id};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    Owner,
+    Admin,
+    Manager,
+    FrontDesk,
+    Instructor,
+    Bookkeeper,
+    Marketer,
+}
+
+/// What a role can hold. Each one comes with the first command that needs it.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+pub enum Permission {
+    #[serde(rename = "company.edit")]
+    CompanyEdit,
+    #[serde(rename = "connections.edit")]
+    ConnectionsEdit,
+    #[serde(rename = "roles.edit")]
+    RolesEdit,
+    #[serde(rename = "schedule.view")]
+    ScheduleView,
+    #[serde(rename = "offer.edit")]
+    OfferEdit,
+    #[serde(rename = "people.view")]
+    PeopleView,
+    #[serde(rename = "people.edit")]
+    PeopleEdit,
+}
+
+impl Permission {
+    pub const ALL: [Self; 7] = [
+        Self::CompanyEdit,
+        Self::ConnectionsEdit,
+        Self::RolesEdit,
+        Self::ScheduleView,
+        Self::OfferEdit,
+        Self::PeopleView,
+        Self::PeopleEdit,
+    ];
+
+    /// Only for owners and admins, because whoever holds it could soon hold all the others.
+    pub fn is_for_administrators(self) -> bool {
+        match self {
+            Self::CompanyEdit | Self::ConnectionsEdit | Self::RolesEdit => true,
+            Self::ScheduleView | Self::OfferEdit | Self::PeopleView | Self::PeopleEdit => false,
+        }
+    }
+}
+
+impl Role {
+    pub const ALL: [Self; 7] = [
+        Self::Owner,
+        Self::Admin,
+        Self::Manager,
+        Self::FrontDesk,
+        Self::Instructor,
+        Self::Bookkeeper,
+        Self::Marketer,
+    ];
+
+    /// The table of docs/design/06-api.md, "Roles".
+    pub fn holds(self, permission: Permission) -> bool {
+        match permission {
+            Permission::CompanyEdit | Permission::ConnectionsEdit | Permission::RolesEdit => {
+                self.is_administrator()
+            }
+            Permission::ScheduleView => !matches!(self, Self::Bookkeeper),
+            Permission::OfferEdit => self.is_administrator() || self == Self::Manager,
+            Permission::PeopleView | Permission::PeopleEdit => {
+                self.is_administrator() || matches!(self, Self::Manager | Self::FrontDesk)
+            }
+        }
+    }
+
+    /// Always for the whole company.
+    pub fn is_administrator(self) -> bool {
+        matches!(self, Self::Owner | Self::Admin)
+    }
+}
+
+/// A role someone holds: one of ours, or one the company put together itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HeldRole {
+    Named(Role),
+    Custom {
+        id: Id<CustomRole>,
+        name: String,
+        permissions: Vec<Permission>,
+    },
+}
+
+impl HeldRole {
+    pub fn holds(&self, permission: Permission) -> bool {
+        match self {
+            Self::Named(role) => role.holds(permission),
+            // A list from before a permission became one for administrators gives it no longer.
+            Self::Custom { permissions, .. } => {
+                permissions.contains(&permission) && !permission.is_for_administrators()
+            }
+        }
+    }
+
+    fn is_administrator(&self) -> bool {
+        match self {
+            Self::Named(role) => role.is_administrator(),
+            Self::Custom { .. } => false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoleAt {
+    pub role: HeldRole,
+    pub at: Scope,
+}
+
+impl RoleAt {
+    pub fn gives(&self, permission: Permission, scope: &Scope) -> bool {
+        self.role.holds(permission) && self.at.covers(scope)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CannotGive {
+    /// Only an owner makes or unmakes an owner.
+    OnlyOwners,
+    /// Owners and admins are so for the whole company.
+    WholeCompany,
+    /// Nobody gives what they do not have.
+    NotHeld,
+}
+
+/// Whether someone with these roles may give a role to another, or take it away.
+pub fn may_give(own: &[RoleAt], given: &RoleAt) -> Result<(), CannotGive> {
+    if given.role.is_administrator() && given.at != Scope::Company {
+        return Err(CannotGive::WholeCompany);
+    }
+    let owner = HeldRole::Named(Role::Owner);
+    if given.role == owner && !own.iter().any(|held| held.role == owner) {
+        return Err(CannotGive::OnlyOwners);
+    }
+    let has = |permission| own.iter().any(|held| held.gives(permission, &given.at));
+    let all = Permission::ALL.into_iter();
+    let mut needed = all.filter(|permission| given.role.holds(*permission));
+    if needed.all(has) {
+        Ok(())
+    } else {
+        Err(CannotGive::NotHeld)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(role: Role, at: Scope) -> RoleAt {
+        RoleAt {
+            role: HeldRole::Named(role),
+            at,
+        }
+    }
+
+    fn own(permissions: &[Permission], at: Scope) -> RoleAt {
+        RoleAt {
+            role: HeldRole::Custom {
+                id: Id::example(1),
+                name: "Weekend desk".to_owned(),
+                permissions: permissions.to_vec(),
+            },
+            at,
+        }
+    }
+
+    #[test]
+    fn company_settings_are_for_owners_and_admins_and_people_also_for_the_desk() {
+        for (role, company, people) in [
+            (Role::Owner, true, true),
+            (Role::Admin, true, true),
+            (Role::Manager, false, true),
+            (Role::FrontDesk, false, true),
+            (Role::Instructor, false, false),
+            (Role::Bookkeeper, false, false),
+            (Role::Marketer, false, false),
+        ] {
+            assert_eq!(role.holds(Permission::CompanyEdit), company, "{role:?}");
+            assert_eq!(role.holds(Permission::RolesEdit), company, "{role:?}");
+            assert_eq!(role.holds(Permission::PeopleView), people, "{role:?}");
+        }
+    }
+
+    #[test]
+    fn a_role_of_the_company_never_holds_what_is_for_administrators() {
+        let role = own(&Permission::ALL, Scope::Company).role;
+        for permission in Permission::ALL {
+            assert_eq!(role.holds(permission), !permission.is_for_administrators());
+        }
+    }
+
+    #[test]
+    fn nobody_gives_more_than_they_have() {
+        let here = Scope::Studio(Id::example(1));
+        let there = Scope::Studio(Id::example(2));
+        let owner = [named(Role::Owner, Scope::Company)];
+        let admin = [named(Role::Admin, Scope::Company)];
+        let desk = [own(&[Permission::PeopleView], here.clone())];
+        let edits = own(&[Permission::PeopleEdit], here.clone());
+        for (giver, given, expected) in [
+            (&owner[..], named(Role::Owner, Scope::Company), Ok(())),
+            (
+                &admin[..],
+                named(Role::Owner, Scope::Company),
+                Err(CannotGive::OnlyOwners),
+            ),
+            (&admin[..], named(Role::Admin, Scope::Company), Ok(())),
+            (
+                &owner[..],
+                named(Role::Admin, here.clone()),
+                Err(CannotGive::WholeCompany),
+            ),
+            (&admin[..], named(Role::Manager, here.clone()), Ok(())),
+            (&desk[..], desk[0].clone(), Ok(())),
+            (&desk[..], edits, Err(CannotGive::NotHeld)),
+            (
+                &desk[..],
+                own(&[Permission::PeopleView], there),
+                Err(CannotGive::NotHeld),
+            ),
+            (&[], named(Role::Manager, here), Err(CannotGive::NotHeld)),
+        ] {
+            assert_eq!(may_give(giver, &given), expected, "{given:?}");
+        }
+    }
+}

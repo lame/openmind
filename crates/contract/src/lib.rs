@@ -3,7 +3,11 @@
 
 pub mod company;
 pub mod instance;
+pub mod levels;
 pub mod me;
 pub mod outside;
+pub mod places;
 pub mod problem;
+pub mod services;
 pub mod sign_in;
+pub mod team;

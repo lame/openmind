@@ -5,6 +5,7 @@ use std::str::FromStr;
 
 use jiff::Timestamp;
 use openmind_ports::database::{DbFault, Row, SqlValue};
+use openmind_ports::repos::Saved;
 use serde::Serialize;
 use serde::de::{DeserializeOwned, IntoDeserializer, value::StringDeserializer};
 
@@ -52,6 +53,19 @@ pub fn maybe_at(time: Option<Timestamp>) -> SqlValue {
 
 pub fn json<T: DeserializeOwned>(row: &dyn Row, column: &'static str) -> Read<T> {
     serde_json::from_str(&row.text(column)?).map_err(|_| DbFault::Corrupt { column })
+}
+
+pub fn as_json(value: &impl Serialize) -> Read<SqlValue> {
+    let text = serde_json::to_string(value).map_err(|_| DbFault::TooLarge)?;
+    Ok(SqlValue::Text(text))
+}
+
+/// What a change that asks for the version came to, from the number of rows it wrote.
+pub fn saved(changed: u64) -> Saved {
+    match changed {
+        0 => Saved::SomeoneElseChangedIt,
+        _ => Saved::Yes,
+    }
 }
 
 /// An enum by the word it has over the wire. A test compares the words with the `CHECK` lists.
