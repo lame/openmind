@@ -5,6 +5,7 @@ use openmind_contract::flag_tests::{
     CreateFlagTest, CreateMetric, FlagTestCreated, FlagTestResults, NoteFlagSeen, StartFlagTest,
 };
 use openmind_contract::flags::{CreateFlag, FlagValues, SetFlag};
+use openmind_core::flag::By;
 use openmind_core::id::FlagTest;
 use openmind_core::measure::{AmountOf, CLASS_BOOKED, Counting, Measure, ORDER_PAID};
 
@@ -43,6 +44,13 @@ pub fn booked() -> CreateMetric {
 
 /// A test on a flag, judged by this metric, that Bo has seen on the website.
 pub fn bo_sees_a_test(office: &Office, metric: &CreateMetric) -> Id<FlagTest> {
+    let saw = first_view(office, metric);
+    assert!(office.act(BO, &saw).is_ok());
+    saw.flag_test_id
+}
+
+/// What the page of someone's browser says when they first see a test that judges by this metric.
+fn first_view(office: &Office, metric: &CreateMetric) -> NoteFlagSeen {
     let does = |outcome: Outcome| assert!(outcome.is_ok(), "{outcome:?}");
     does(office.act(ANA, &CreateFlag::example()));
     let half = serde_json::json!([{ "type": "turn_on" }, { "type": "set_otherwise", "serve": {
@@ -60,6 +68,10 @@ pub fn bo_sees_a_test(office: &Office, metric: &CreateMetric) -> Id<FlagTest> {
     does(office.act(ANA, metric));
     let mut test = CreateFlagTest::example();
     test.plan.judging.uses_before = true;
+    test.plan.groups_by = vec![By {
+        kind: "person".to_owned(),
+        attribute: Some("has_pass".to_owned()),
+    }];
     let made: FlagTestCreated = read(office.act(ANA, &test));
     let flag_test_id = made.flag_test_id;
     does(office.act(
@@ -76,14 +88,12 @@ pub fn bo_sees_a_test(office: &Office, metric: &CreateMetric) -> Id<FlagTest> {
     let given: FlagValues = read(sent(&asked, |sent| office.ask::<EvaluateFlags>(BO, sent)));
     let given = &given.flags["new-heading"];
     assert_eq!(given.flag_test_id.as_ref(), Some(&flag_test_id));
-    let saw = NoteFlagSeen {
-        flag_test_id: flag_test_id.clone(),
+    NoteFlagSeen {
+        flag_test_id,
         variation: given.variation.clone(),
         visitor: Some(VISITOR.to_owned()),
         who: None,
-    };
-    does(office.act(BO, &saw));
-    flag_test_id
+    }
 }
 
 pub const COUNTED: &str = "SELECT coalesce(sum(value), 0) AS n FROM flag_test_values";
@@ -112,6 +122,34 @@ fn an_order_counts_for_whoever_saw_the_test_and_signed_in() {
     assert_eq!(office.studio.count(one), 1);
     let all = "SELECT sum(visitors) AS n FROM flag_test_sums";
     assert_eq!(office.studio.count(all), 1);
+}
+
+/// Whether someone signs in later can come from what they saw, so their past would tell the
+/// variations apart.
+#[test]
+fn only_the_past_of_whoever_was_signed_in_at_the_first_view_is_used() {
+    let mut till = Till::open();
+    till.sells(vec![line(&till.mat, 1)]);
+    till.office.now = till.office.now.checked_add(1.hours()).unwrap();
+    let office = &till.office;
+    let saw = first_view(office, &revenue());
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(&Actor::Visitor)
+    };
+    let input = serde_json::to_string(&saw).unwrap();
+    let request = Sent {
+        input: Input::Json(&input),
+        idempotency_key: Some("before-the-sign-in"),
+    };
+    let by_a_visitor = execute::<NoteFlagSeen>(&office.studio.store, &ask, request);
+    assert!(by_a_visitor.is_ok(), "{by_a_visitor:?}");
+    assert!(office.act(BO, &saw).is_ok());
+    till.sells(vec![line(&till.mat, 2)]);
+    let count = |sql: &'static str| till.office.studio.count(sql);
+    assert_eq!(count(COUNTED), 6_000);
+    assert_eq!(count("SELECT count(*) AS n FROM flag_test_before"), 0);
+    assert_eq!(count("SELECT count(*) AS n FROM flag_test_traits"), 0);
 }
 
 #[test]

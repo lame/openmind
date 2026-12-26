@@ -1,0 +1,839 @@
+//! What another system said about a studio, and what became of it here.
+
+use jiff::Timestamp;
+use openmind_core::contact::Email;
+use openmind_core::id::{Id, Import, Membership, Pass, Person, StoredFile};
+use openmind_core::import::plan::{Compared, Count, Measure};
+use openmind_core::import::{ImportPart, NameKind, Trouble, TroubleKind, Verdict, columns::Field};
+use openmind_core::money::Cents;
+use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
+use openmind_ports::repos::imports::{
+    Again, ImportFileRow, ImportRepo, ImportRow, KeptRow, Known, NameRow, Outside, PastVisitRow,
+    ReadRow, StagedRow,
+};
+use openmind_ports::repos::people::PersonName;
+
+use super::SqlRepos;
+use crate::columns::{
+    as_json, at, chosen, first, json, maybe_at, maybe_json, maybe_time, number, parsed, time, word,
+};
+
+fn import(row: &dyn Row) -> Result<ImportRow, DbFault> {
+    Ok(ImportRow {
+        id: parsed(row, "import_id")?,
+        merchant: parsed(row, "merchant_id")?,
+        studio: parsed(row, "studio_id")?,
+        source: chosen(row, "source")?,
+        future_uses: chosen(row, "future_uses")?,
+        state: chosen(row, "state")?,
+        round: number(row, "round")?,
+        step: maybe_json(row, "step_json")?,
+        fault: row.maybe_text("fault")?,
+        signed: maybe_json(row, "signed_json")?,
+        started_by: parsed(row, "started_by")?,
+        started_at: time(row, "started_at")?,
+        moved_at: maybe_time(row, "moved_at")?,
+        bills_from: maybe_time(row, "bills_from")?,
+    })
+}
+
+fn file(row: &dyn Row) -> Result<ImportFileRow, DbFault> {
+    let read_in = row.maybe_int("read_in")?;
+    let read_in = read_in.map(u32::try_from).transpose();
+    Ok(ImportFileRow {
+        id: parsed(row, "file_id")?,
+        import: parsed(row, "import_id")?,
+        name: row.text("name")?,
+        bytes: number(row, "bytes")?,
+        part_bytes: number(row, "part_bytes")?,
+        parts_here: number(row, "parts_here")?,
+        layout: maybe_json(row, "layout_json")?,
+        head: maybe_json(row, "head_json")?,
+        read_in: read_in.map_err(|_| DbFault::Corrupt { column: "read_in" })?,
+        rows_read: number(row, "rows_read")?,
+        added_at: time(row, "added_at")?,
+    })
+}
+
+fn staged(row: &dyn Row) -> Result<StagedRow, DbFault> {
+    Ok(StagedRow {
+        part: chosen(row, "part")?,
+        outside_id: row.text("outside_id")?,
+        who: row.maybe_text("who")?,
+        record: json(row, "record_json")?,
+        troubles: json(row, "troubles_json")?,
+        verdict: chosen(row, "verdict")?,
+        sort: row.text("sort")?,
+        our_id: row.maybe_text("our_id")?,
+        made: row.int("made")? == 1,
+        applied: maybe_json(row, "applied_json")?,
+    })
+}
+
+fn name(row: &dyn Row) -> Result<NameRow, DbFault> {
+    Ok(NameRow {
+        kind: chosen(row, "kind")?,
+        plain: row.text("plain")?,
+        name: row.text("name")?,
+        decision: chosen(row, "decision")?,
+        our_id: row.maybe_text("our_id")?,
+        made: row.int("made")? == 1,
+    })
+}
+
+fn maybe_as_json<T: serde::Serialize>(value: Option<&T>) -> Result<SqlValue, DbFault> {
+    value.map_or(Ok(SqlValue::Null), |value| as_json(value))
+}
+
+/// Both sides of each measure: what the files say, and what is here.
+const COMPARED: [(Measure, &str); 7] = [
+    (
+        Measure::People,
+        "SELECT count(*) AS theirs, count(person_id) AS ours
+         FROM import_rows LEFT JOIN people ON person_id = our_id AND people.state = 'active'
+         WHERE import_id = ? AND part = 'people' AND verdict NOT IN ('over', 'gone')",
+    ),
+    (
+        Measure::Credit,
+        "SELECT coalesce(sum(CAST(json_extract(record_json, '$.amount') AS INTEGER)), 0) AS theirs,
+           (SELECT coalesce(sum(amount_cents), 0) FROM credit_moves
+            WHERE reason = 'import' AND merchant_id = (SELECT merchant_id FROM imports
+              WHERE import_id = ?1)) AS ours
+         FROM import_rows
+         WHERE import_id = ?1 AND part = 'credit' AND verdict NOT IN ('over', 'gone')",
+    ),
+    (
+        Measure::GiftCards,
+        "SELECT coalesce(sum(CAST(json_extract(record_json, '$.amount') AS INTEGER)), 0) AS theirs,
+           coalesce(sum(amount_cents), 0) AS ours
+         FROM import_rows LEFT JOIN gift_cards ON gift_card_id = our_id
+         WHERE import_id = ? AND part = 'gift_cards' AND verdict NOT IN ('over', 'gone')",
+    ),
+    (
+        Measure::PassVisits,
+        "SELECT coalesce(sum(CAST(json_extract(record_json, '$.visits_left') AS INTEGER)), 0)
+             AS theirs,
+           coalesce(sum(uses_granted - iif(future_uses = 'not_yet', 0, (SELECT coalesce(sum(uses), 0)
+             FROM entitlement_uses WHERE entitlement_id = our_id))), 0) AS ours
+         FROM import_rows JOIN imports USING (import_id)
+           LEFT JOIN entitlements ON entitlement_id = our_id
+         WHERE import_id = ? AND part = 'passes' AND verdict NOT IN ('over', 'gone')",
+    ),
+    (
+        Measure::Memberships,
+        "SELECT count(*) AS theirs, count(membership_id) AS ours
+         FROM import_rows LEFT JOIN memberships ON membership_id = our_id
+         WHERE import_id = ? AND part = 'memberships' AND verdict NOT IN ('over', 'gone')",
+    ),
+    (
+        Measure::NextBills,
+        "SELECT coalesce(sum(CAST(json_extract(record_json, '$.price') AS INTEGER)), 0) AS theirs,
+           coalesce(sum(json_extract(terms_json, '$.price')), 0) AS ours
+         FROM import_rows LEFT JOIN memberships ON membership_id = our_id
+         WHERE import_id = ? AND part = 'memberships' AND verdict NOT IN ('over', 'gone')",
+    ),
+    (
+        Measure::Bookings,
+        "SELECT count(*) AS theirs, count(booking_id) AS ours
+         FROM import_rows LEFT JOIN bookings ON booking_id = our_id
+           AND bookings.state IN ('booked', 'waitlisted')
+         WHERE import_id = ? AND part IN ('bookings', 'appointments')
+           AND verdict NOT IN ('over', 'gone')",
+    ),
+];
+
+impl<S: Sql> SqlRepos<'_, S> {
+    fn each(&self, statements: &[&'static str], id: &str) -> Result<(), DbFault> {
+        for sql in statements {
+            self.0.run(sql, &[id.into()])?;
+        }
+        Ok(())
+    }
+}
+
+impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
+    fn all(&self) -> Result<Vec<ImportRow>, DbFault> {
+        let sql = "SELECT * FROM imports ORDER BY started_at DESC, import_id DESC";
+        self.0.rows(sql, &[], import)
+    }
+
+    fn get(&self, id: &Id<Import>) -> Result<Option<ImportRow>, DbFault> {
+        let sql = "SELECT * FROM imports WHERE import_id = ?";
+        Ok(first(self.0.rows(sql, &[id.as_str().into()], import)?))
+    }
+
+    fn add(&self, new: &ImportRow) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO imports (import_id, merchant_id, studio_id, source, future_uses, state,
+               round, started_by, started_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            &[
+                new.id.as_str().into(),
+                new.merchant.as_str().into(),
+                new.studio.as_str().into(),
+                word(&new.source)?,
+                word(&new.future_uses)?,
+                word(&new.state)?,
+                i64::from(new.round).into(),
+                new.started_by.as_str().into(),
+                at(new.started_at),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn change(&self, row: &ImportRow) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE imports SET future_uses = ?, state = ?, round = ?, step_json = ?, fault = ?,
+               signed_json = ?, moved_at = ?, bills_from = ?
+             WHERE import_id = ?",
+            &[
+                word(&row.future_uses)?,
+                word(&row.state)?,
+                i64::from(row.round).into(),
+                maybe_as_json(row.step.as_ref())?,
+                row.fault.as_deref().into(),
+                maybe_as_json(row.signed.as_ref())?,
+                maybe_at(row.moved_at),
+                maybe_at(row.bills_from),
+                row.id.as_str().into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn files(&self, id: &Id<Import>) -> Result<Vec<ImportFileRow>, DbFault> {
+        let sql = "SELECT * FROM import_files WHERE import_id = ? ORDER BY added_at, file_id";
+        self.0.rows(sql, &[id.as_str().into()], file)
+    }
+
+    fn file(&self, id: &Id<StoredFile>) -> Result<Option<ImportFileRow>, DbFault> {
+        let sql = "SELECT * FROM import_files WHERE file_id = ?";
+        Ok(first(self.0.rows(sql, &[id.as_str().into()], file)?))
+    }
+
+    fn put_file(&self, row: &ImportFileRow) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO import_files (file_id, import_id, name, bytes, part_bytes, parts_here,
+               layout_json, head_json, read_in, rows_read, added_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT DO UPDATE SET parts_here = excluded.parts_here,
+               layout_json = excluded.layout_json, head_json = excluded.head_json,
+               read_in = excluded.read_in, rows_read = excluded.rows_read",
+            &[
+                row.id.as_str().into(),
+                row.import.as_str().into(),
+                row.name.as_str().into(),
+                i64::from(row.bytes).into(),
+                i64::from(row.part_bytes).into(),
+                i64::from(row.parts_here).into(),
+                maybe_as_json(row.layout.as_ref())?,
+                maybe_as_json(row.head.as_ref())?,
+                row.read_in.map(i64::from).into(),
+                i64::from(row.rows_read).into(),
+                at(row.added_at),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn remove_file(&self, id: &Id<StoredFile>) -> Result<(), DbFault> {
+        let sql = "DELETE FROM import_files WHERE file_id = ?";
+        self.0.run(sql, &[id.as_str().into()])?;
+        Ok(())
+    }
+
+    fn keep(&self, id: &Id<Import>, row: &ReadRow, round: u32) -> Result<KeptRow, DbFault> {
+        let part = word(&row.part)?;
+        let key: [SqlValue; 3] = [
+            id.as_str().into(),
+            part.clone(),
+            row.outside_id.as_str().into(),
+        ];
+        let before = self.0.rows(
+            "SELECT round, record_hash FROM import_rows
+             WHERE import_id = ? AND part = ? AND outside_id = ?",
+            &key,
+            |found| Ok((number::<u32>(found, "round")?, found.text("record_hash")?)),
+        )?;
+        let kept = match first(before) {
+            Some((last, hash)) if last == round => {
+                let same = hash == row.hash;
+                return Ok(KeptRow::Twice { same });
+            }
+            Some(_) => KeptRow::Again,
+            None => KeptRow::New,
+        };
+        let [import, part, outside_id] = key;
+        self.0.run(
+            "INSERT INTO import_rows (import_id, part, outside_id, other_name, who, record_json,
+               record_hash, troubles_json, verdict, sort, round)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT DO UPDATE SET
+               verdict = iif(record_hash = excluded.record_hash AND verdict = 'same', 'same',
+                 excluded.verdict),
+               other_name = excluded.other_name, who = excluded.who,
+               troubles_json = iif(record_hash = excluded.record_hash, troubles_json,
+                 excluded.troubles_json),
+               record_json = excluded.record_json, record_hash = excluded.record_hash, sort = excluded.sort,
+               round = excluded.round",
+            &[
+                import,
+                part,
+                outside_id,
+                row.other_name.as_deref().into(),
+                row.who.as_deref().into(),
+                as_json(&row.record)?,
+                row.hash.as_str().into(),
+                as_json(&row.troubles)?,
+                word(&row.verdict)?,
+                row.sort.as_str().into(),
+                i64::from(round).into(),
+            ],
+        )?;
+        Ok(kept)
+    }
+
+    fn rows(
+        &self,
+        id: &Id<Import>,
+        (part, verdict): (ImportPart, Verdict),
+        after: Option<(&str, &str)>,
+        most: u32,
+    ) -> Result<Vec<StagedRow>, DbFault> {
+        let (sort, outside_id) = after.unwrap_or_default();
+        self.0.rows(
+            "SELECT * FROM import_rows WHERE import_id = ? AND part = ? AND verdict = ?
+               AND (sort, outside_id) > (?, ?)
+             ORDER BY sort, outside_id LIMIT ?",
+            &[
+                id.as_str().into(),
+                word(&part)?,
+                word(&verdict)?,
+                sort.into(),
+                outside_id.into(),
+                i64::from(most).into(),
+            ],
+            staged,
+        )
+    }
+
+    fn find(
+        &self,
+        id: &Id<Import>,
+        part: ImportPart,
+        name: Outside<'_>,
+    ) -> Result<Vec<StagedRow>, DbFault> {
+        let (sql, name) = match name {
+            Outside::Id(name) => (
+                "SELECT * FROM import_rows WHERE import_id = ? AND part = ? AND outside_id = ?",
+                name,
+            ),
+            Outside::OtherName(name) => (
+                "SELECT * FROM import_rows WHERE import_id = ? AND part = ? AND other_name = ?
+                 LIMIT 2",
+                name,
+            ),
+        };
+        let about = [id.as_str().into(), word(&part)?, name.into()];
+        self.0.rows(sql, &about, staged)
+    }
+
+    fn has_of(&self, id: &Id<Import>, part: ImportPart, who: &str) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM import_rows WHERE import_id = ? AND part = ? AND who = ?
+               AND verdict <> 'gone' LIMIT 1",
+            &[id.as_str().into(), word(&part)?, who.into()],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
+    fn of_ours(
+        &self,
+        id: &Id<Import>,
+        part: ImportPart,
+        our_id: &str,
+    ) -> Result<Option<StagedRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT * FROM import_rows WHERE our_id = ? AND import_id = ? AND part = ? LIMIT 1",
+            &[our_id.into(), id.as_str().into(), word(&part)?],
+            staged,
+        )?;
+        Ok(first(found))
+    }
+
+    fn troubled(
+        &self,
+        id: &Id<Import>,
+        part: ImportPart,
+        after: &str,
+        most: u32,
+    ) -> Result<Vec<StagedRow>, DbFault> {
+        self.0.rows(
+            "SELECT * FROM import_rows WHERE import_id = ? AND part = ? AND outside_id > ?
+               AND troubles_json <> '[]' ORDER BY outside_id LIMIT ?",
+            &[
+                id.as_str().into(),
+                word(&part)?,
+                after.into(),
+                i64::from(most).into(),
+            ],
+            staged,
+        )
+    }
+
+    fn give_up(&self, id: &Id<Import>) -> Result<bool, DbFault> {
+        let about = [id.as_str().into()];
+        let rows = self.0.run(
+            "UPDATE import_rows SET verdict = 'gone'
+             WHERE import_id = ? AND our_id IS NOT NULL AND verdict <> 'gone'",
+            &about,
+        )?;
+        let visits = self
+            .0
+            .run("DELETE FROM past_visits WHERE import_id = ?", &about)?;
+        let sales = self
+            .0
+            .run("DELETE FROM past_sales WHERE import_id = ?", &about)?;
+        Ok(rows.max(visits).max(sales) > 0)
+    }
+
+    fn mark(&self, id: &Id<Import>, row: &StagedRow) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE import_rows SET verdict = ?, troubles_json = ?, our_id = ?, made = ?,
+               applied_json = ?
+             WHERE import_id = ? AND part = ? AND outside_id = ?",
+            &[
+                word(&row.verdict)?,
+                as_json(&row.troubles)?,
+                row.our_id.as_deref().into(),
+                i64::from(row.made).into(),
+                maybe_as_json(row.applied.as_ref())?,
+                id.as_str().into(),
+                word(&row.part)?,
+                row.outside_id.as_str().into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn check_past(&self, id: &Id<Import>, part: ImportPart, most: u32) -> Result<u64, DbFault> {
+        let unknown = as_json(&[Trouble::unknown(Field::PersonId)])?;
+        // Two clients have this address, and the row does not say which of them came.
+        let shared = as_json(&[Trouble::of(TroubleKind::Conflict, Field::PersonId)])?;
+        let checked = self.0.run(
+            "UPDATE import_rows AS r SET
+               verdict = CASE
+                 WHEN EXISTS (SELECT 1 FROM past_visits WHERE import_id = r.import_id
+                   AND outside_id = r.outside_id AND r.part = 'past_visits') THEN 'same'
+                 WHEN EXISTS (SELECT 1 FROM past_sales WHERE import_id = r.import_id
+                   AND outside_id = r.outside_id AND r.part = 'past_sales') THEN 'same'
+                 WHEN EXISTS (SELECT 1 FROM import_rows WHERE import_id = r.import_id
+                   AND part = 'people' AND verdict <> 'problem' AND outside_id = r.who)
+                   OR 1 = (SELECT count(*) FROM (SELECT 1 FROM import_rows
+                     WHERE import_id = r.import_id AND part = 'people' AND verdict <> 'problem'
+                       AND other_name = r.who LIMIT 2))
+                 THEN 'create' ELSE 'problem' END,
+               troubles_json = iif(troubles_json IN (?4, ?5), '[]', troubles_json)
+             WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
+               SELECT outside_id FROM import_rows
+               WHERE import_id = ?1 AND part = ?2 AND verdict = 'unchecked' ORDER BY sort LIMIT ?3)",
+            &[
+                id.as_str().into(),
+                word(&part)?,
+                i64::from(most).into(),
+                unknown.clone(),
+                shared.clone(),
+            ],
+        )?;
+        // What is here already is not kept twice.
+        self.0.run(
+            "DELETE FROM import_rows WHERE import_id = ? AND part = ? AND verdict = 'same'",
+            &[id.as_str().into(), word(&part)?],
+        )?;
+        self.0.run(
+            "UPDATE import_rows AS r SET troubles_json = iif(EXISTS (SELECT 1 FROM import_rows
+               WHERE import_id = r.import_id AND part = 'people' AND verdict <> 'problem'
+                 AND other_name = r.who), ?4, ?3)
+             WHERE import_id = ?1 AND part = ?2 AND verdict = 'problem' AND troubles_json = '[]'",
+            &[id.as_str().into(), word(&part)?, unknown, shared],
+        )?;
+        Ok(checked)
+    }
+
+    fn drop_row(&self, id: &Id<Import>, part: ImportPart, outside_id: &str) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM import_rows WHERE import_id = ? AND part = ? AND outside_id = ?",
+            &[id.as_str().into(), word(&part)?, outside_id.into()],
+        )?;
+        Ok(())
+    }
+
+    fn uncheck(&self, id: &Id<Import>, part: ImportPart, how: Again) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE import_rows SET verdict = 'unchecked'
+             WHERE import_id = ? AND part = ?
+               AND (verdict IN ('create', 'link', 'update', 'left_out', 'problem')
+                 OR (? = 1 AND verdict IN ('same', 'over')))",
+            &[
+                id.as_str().into(),
+                word(&part)?,
+                i64::from(how == Again::All).into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn sweep(&self, id: &Id<Import>, part: ImportPart, round: u32) -> Result<(), DbFault> {
+        let about = [id.as_str().into(), word(&part)?, i64::from(round).into()];
+        self.0.run(
+            "DELETE FROM import_rows
+             WHERE import_id = ? AND part = ? AND round < ? AND our_id IS NULL",
+            &about,
+        )?;
+        self.0.run(
+            "UPDATE import_rows SET verdict = 'gone' WHERE import_id = ? AND part = ? AND round < ?",
+            &about,
+        )?;
+        Ok(())
+    }
+
+    fn counts(&self, id: &Id<Import>) -> Result<Vec<Count>, DbFault> {
+        self.0.rows(
+            "SELECT part, verdict, count(*) AS n, sum(troubles_json <> '[]') AS troubled
+             FROM import_rows WHERE import_id = ?1 GROUP BY part, verdict
+             UNION ALL SELECT 'past_visits', 'same', count(*), 0 FROM past_visits
+             WHERE import_id = ?1 HAVING count(*) > 0
+             UNION ALL SELECT 'past_sales', 'same', count(*), 0 FROM past_sales
+             WHERE import_id = ?1 HAVING count(*) > 0",
+            &[id.as_str().into()],
+            |row| {
+                Ok(Count {
+                    part: chosen(row, "part")?,
+                    verdict: chosen(row, "verdict")?,
+                    rows: number(row, "n")?,
+                    troubled: number(row, "troubled")?,
+                })
+            },
+        )
+    }
+
+    fn compare(&self, id: &Id<Import>) -> Result<Vec<Compared>, DbFault> {
+        let both = COMPARED.iter().map(|(measure, sql)| {
+            let found = self.0.rows(sql, &[id.as_str().into()], |row| {
+                Ok(Compared {
+                    measure: *measure,
+                    theirs: row.int("theirs")?,
+                    ours: row.int("ours")?,
+                })
+            })?;
+            first(found).ok_or(DbFault::Corrupt { column: "theirs" })
+        });
+        both.collect()
+    }
+
+    fn meet(
+        &self,
+        id: &Id<Import>,
+        kind: NameKind,
+        plain: &str,
+        name: &str,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO import_names (import_id, kind, plain, name, decision)
+             VALUES (?, ?, ?, ?, 'open') ON CONFLICT DO NOTHING",
+            &[id.as_str().into(), word(&kind)?, plain.into(), name.into()],
+        )?;
+        Ok(())
+    }
+
+    fn names(&self, id: &Id<Import>) -> Result<Vec<NameRow>, DbFault> {
+        let sql = "SELECT * FROM import_names WHERE import_id = ? ORDER BY kind, plain";
+        self.0.rows(sql, &[id.as_str().into()], name)
+    }
+
+    fn decide(
+        &self,
+        id: &Id<Import>,
+        row: &NameRow,
+        by: Option<&Id<Person>>,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE import_names SET decision = ?, our_id = ?, made = ?,
+               decided_by = coalesce(?, decided_by)
+             WHERE import_id = ? AND kind = ? AND plain = ?",
+            &[
+                word(&row.decision)?,
+                row.our_id.as_deref().into(),
+                i64::from(row.made).into(),
+                by.map(Id::as_str).into(),
+                id.as_str().into(),
+                word(&row.kind)?,
+                row.plain.as_str().into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn keep_past(&self, id: &Id<Import>, part: ImportPart, most: u32) -> Result<u64, DbFault> {
+        let about = [id.as_str().into(), word(&part)?, i64::from(most).into()];
+        let sql = if part == ImportPart::PastVisits {
+            "INSERT OR IGNORE INTO past_visits (import_id, outside_id, person_id, service_name,
+               instructor_name, on_day, outcome)
+             SELECT r.import_id, r.outside_id, p.our_id, json_extract(r.record_json, '$.service'),
+               json_extract(r.record_json, '$.staff'), json_extract(r.record_json, '$.day'),
+               CASE json_extract(r.record_json, '$.booking_state')
+                 WHEN 'attended' THEN 'attended' WHEN 'no_show' THEN 'no_show'
+                 WHEN 'late_cancelled' THEN 'late_cancelled' WHEN 'cancelled' THEN 'cancelled'
+                 ELSE 'unknown' END
+             FROM (SELECT * FROM import_rows WHERE import_id = ?1 AND part = ?2
+                 AND verdict = 'create' ORDER BY sort, outside_id LIMIT ?3) AS r
+               JOIN import_rows AS p ON p.import_id = r.import_id AND p.part = 'people'
+                 AND p.our_id IS NOT NULL AND (p.outside_id = r.who OR p.other_name = r.who)
+             ORDER BY p.outside_id = r.who DESC, p.sort"
+        } else {
+            "INSERT OR IGNORE INTO past_sales (import_id, outside_id, person_id, on_day, description,
+               paid_with, total_cents)
+             SELECT r.import_id, r.outside_id, p.our_id, json_extract(r.record_json, '$.day'),
+               json_extract(r.record_json, '$.description'),
+               json_extract(r.record_json, '$.paid_with'),
+               CAST(json_extract(r.record_json, '$.total') AS INTEGER)
+             FROM (SELECT * FROM import_rows WHERE import_id = ?1 AND part = ?2
+                 AND verdict = 'create' ORDER BY sort, outside_id LIMIT ?3) AS r
+               JOIN import_rows AS p ON p.import_id = r.import_id AND p.part = 'people'
+                 AND p.our_id IS NOT NULL AND (p.outside_id = r.who OR p.other_name = r.who)
+             ORDER BY p.outside_id = r.who DESC, p.sort"
+        };
+        self.0.run(sql, &about)?;
+        self.0.run(
+            "DELETE FROM import_rows WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
+               SELECT outside_id FROM import_rows WHERE import_id = ?1 AND part = ?2
+                 AND verdict = 'create' ORDER BY sort, outside_id LIMIT ?3)",
+            &about,
+        )
+    }
+
+    fn past_visits(&self, person: &Id<Person>, most: u32) -> Result<Vec<PastVisitRow>, DbFault> {
+        self.0.rows(
+            "SELECT * FROM past_visits WHERE person_id = ? ORDER BY on_day DESC, outside_id LIMIT ?",
+            &[person.as_str().into(), i64::from(most).into()],
+            |row| {
+                Ok(PastVisitRow {
+                    day: parsed(row, "on_day")?,
+                    service: row.text("service_name")?,
+                    instructor: row.maybe_text("instructor_name")?,
+                    outcome: chosen(row, "outcome")?,
+                })
+            },
+        )
+    }
+
+    fn who_has(&self, email: &Email) -> Result<Vec<Known>, DbFault> {
+        self.0.rows(
+            "SELECT person_id, given_name, family_name FROM contact_points JOIN people USING (person_id)
+             WHERE kind = 'email' AND value = ? AND state = 'active' ORDER BY person_id",
+            &[email.as_str().into()],
+            |row| {
+                let name = PersonName {
+                    given: row.text("given_name")?,
+                    family: row.text("family_name")?,
+                };
+                Ok((parsed(row, "person_id")?, name))
+            },
+        )
+    }
+
+    fn last_with(&self, email: &Email) -> Result<Option<Timestamp>, DbFault> {
+        let found = self.0.rows(
+            "SELECT created_at FROM contact_points JOIN people USING (person_id)
+             WHERE kind = 'email' AND value = ? ORDER BY created_at DESC LIMIT 1",
+            &[email.as_str().into()],
+            |row| time(row, "created_at"),
+        )?;
+        Ok(first(found))
+    }
+
+    fn is_as_said(&self, id: &Id<Import>, pass: &Id<Pass>) -> Result<bool, DbFault> {
+        // The source of the first pass of a membership is its id and `/1`.
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM entitlements AS e JOIN import_rows AS r ON r.our_id = CASE
+                 WHEN e.source = 'import' THEN e.entitlement_id
+                 WHEN e.source = 'membership' AND e.source_id LIKE '%/1'
+                   THEN substr(e.source_id, 1, length(e.source_id) - 2) END
+             WHERE e.entitlement_id = ? AND r.import_id = ? AND r.made = 1 AND (e.source = 'import'
+               OR EXISTS (SELECT 1 FROM billing_periods WHERE membership_id = r.our_id AND number = 1))",
+            &[pass.as_str().into(), id.as_str().into()],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
+    fn remove_ours(&self, part: ImportPart, our_id: &str) -> Result<(), DbFault> {
+        let statements: &[&'static str] = match part {
+            ImportPart::People => &[
+                "DELETE FROM past_visits WHERE person_id = ?",
+                "DELETE FROM past_sales WHERE person_id = ?",
+                "DELETE FROM consents WHERE person_id = ?",
+                "DELETE FROM person_tags WHERE person_id = ?",
+                "DELETE FROM person_words WHERE person_id = ?",
+                "DELETE FROM contact_points WHERE person_id = ?",
+                "DELETE FROM people WHERE person_id = ?",
+            ],
+            ImportPart::GiftCards => &["DELETE FROM gift_cards WHERE gift_card_id = ?"],
+            ImportPart::Passes => &["DELETE FROM entitlements WHERE entitlement_id = ?"],
+            ImportPart::Memberships => &[
+                "DELETE FROM membership_freezes WHERE membership_id = ?",
+                "DELETE FROM memberships WHERE membership_id = ?",
+            ],
+            ImportPart::Bookings | ImportPart::Appointments => &[
+                "DELETE FROM entitlement_uses WHERE booking_id = ?",
+                "DELETE FROM bookings WHERE booking_id = ?",
+            ],
+            ImportPart::Credit => &["DELETE FROM credit_moves WHERE move_id = ?"],
+            // A class has its own way, and the rest makes nothing of its own.
+            ImportPart::Sessions
+            | ImportPart::PastVisits
+            | ImportPart::PastSales
+            | ImportPart::SavedCards => &[],
+        };
+        self.each(statements, our_id)
+    }
+
+    fn remove_named(&self, kind: NameKind, our_id: &str) -> Result<(), DbFault> {
+        let statements: &[&'static str] = match kind {
+            NameKind::Service => &["DELETE FROM services WHERE service_id = ?"],
+            NameKind::Pass | NameKind::Membership => &[
+                "DELETE FROM product_coverage WHERE product_id = ?",
+                "DELETE FROM products WHERE product_id = ?",
+            ],
+            NameKind::Staff | NameKind::Room | NameKind::Appointment => &[],
+        };
+        self.each(statements, our_id)
+    }
+
+    fn memberships(
+        &self,
+        id: &Id<Import>,
+        after: Option<&Id<Membership>>,
+        most: u32,
+    ) -> Result<Vec<StagedRow>, DbFault> {
+        self.0.rows(
+            "SELECT r.* FROM import_rows AS r JOIN memberships ON membership_id = r.our_id
+             WHERE r.import_id = ? AND r.part = 'memberships' AND r.our_id > ?
+             ORDER BY r.our_id LIMIT ?",
+            &[
+                id.as_str().into(),
+                after.map_or("", Id::as_str).into(),
+                i64::from(most).into(),
+            ],
+            staged,
+        )
+    }
+
+    fn clear_membership(&self, membership: &Id<Membership>) -> Result<(), DbFault> {
+        self.each(
+            &[
+                "DELETE FROM entitlement_uses WHERE entitlement_id IN (SELECT entitlement_id
+                   FROM entitlements WHERE source = 'membership' AND source_id LIKE ? || '/%')",
+                "DELETE FROM entitlements WHERE source = 'membership' AND source_id LIKE ? || '/%'",
+                "DELETE FROM billing_periods WHERE membership_id = ?",
+                "DELETE FROM membership_freezes WHERE membership_id = ?",
+            ],
+            membership.as_str(),
+        )
+    }
+
+    fn clear_uses(&self, id: &Id<Import>) -> Result<(), DbFault> {
+        self.each(
+            &[
+                "DELETE FROM entitlement_uses WHERE booking_id IN (SELECT our_id FROM import_rows
+                   WHERE import_id = ? AND part IN ('bookings', 'appointments'))",
+                "UPDATE entitlements SET
+                   uses_granted = nullif(json_extract(applied_json, '$.visits_left'), 'unlimited'),
+                   value_cents = coalesce(json_extract(applied_json, '$.value_left'), 0)
+                 FROM import_rows AS r
+                 WHERE r.import_id = ? AND r.part = 'passes' AND r.our_id = entitlement_id",
+            ],
+            id.as_str(),
+        )
+    }
+
+    fn to_pay(
+        &self,
+        id: &Id<Import>,
+        after: Option<&str>,
+        most: u32,
+    ) -> Result<Vec<StagedRow>, DbFault> {
+        self.0.rows(
+            "SELECT part, outside_id, who, record_json, troubles_json, verdict, our_id, made,
+               applied_json, place AS sort
+             FROM (SELECT r.*, printf('%015d %s', s.starts_at, b.booking_id) AS place
+               FROM import_rows AS r JOIN bookings AS b ON b.booking_id = r.our_id
+                 JOIN sessions AS s USING (session_id)
+               WHERE r.import_id = ? AND r.part IN ('bookings', 'appointments')
+                 AND b.state = 'booked')
+             WHERE place > ? ORDER BY place LIMIT ?",
+            &[
+                id.as_str().into(),
+                after.unwrap_or_default().into(),
+                i64::from(most).into(),
+            ],
+            staged,
+        )
+    }
+
+    fn add_to_pass(&self, pass: &str, uses: i64, value: Cents) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE entitlements SET uses_granted = uses_granted + ?, value_cents = value_cents + ?
+             WHERE entitlement_id = ?",
+            &[uses.into(), value.get().into(), pass.into()],
+        )?;
+        Ok(())
+    }
+
+    fn end_past_uses(&self, id: &Id<Import>, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT OR IGNORE INTO earned_uses (use_id, at)
+             SELECT use_id, ?2 FROM import_rows JOIN bookings ON booking_id = our_id
+               JOIN sessions USING (session_id) JOIN entitlement_uses USING (booking_id)
+             WHERE import_id = ?1 AND part IN ('bookings', 'appointments') AND ends_at <= ?2",
+            &[id.as_str().into(), at(now)],
+        )?;
+        Ok(())
+    }
+
+    fn release_bills(&self, id: &Id<Import>) -> Result<u64, DbFault> {
+        self.0.run(
+            "UPDATE memberships SET billing_hold = NULL, version = version + 1
+             WHERE billing_hold = 'staff' AND membership_id IN (SELECT our_id FROM import_rows
+               WHERE import_id = ? AND part = 'memberships'
+                 AND coalesce(json_extract(record_json, '$.membership_state'), 'active')
+                   <> 'past_due')",
+            &[id.as_str().into()],
+        )
+    }
+
+    fn forget(&self, id: &Id<Import>, most: u32) -> Result<u64, DbFault> {
+        self.0.run(
+            "UPDATE import_rows SET record_json = '{}', applied_json = NULL, other_name = NULL,
+               who = NULL, sort = ''
+             WHERE import_id = ?1 AND (part, outside_id) IN (SELECT part, outside_id
+               FROM import_rows WHERE import_id = ?1 AND record_json <> '{}' LIMIT ?2)",
+            &[id.as_str().into(), i64::from(most).into()],
+        )
+    }
+
+    fn forget_wholly(&self, id: &Id<Import>, most: u32) -> Result<u64, DbFault> {
+        let dropped = self.0.run(
+            "DELETE FROM import_rows WHERE import_id = ?1 AND (part, outside_id) IN (
+               SELECT part, outside_id FROM import_rows WHERE import_id = ?1 LIMIT ?2)",
+            &[id.as_str().into(), i64::from(most).into()],
+        )?;
+        if dropped == 0 {
+            let sql = "DELETE FROM import_names WHERE import_id = ?";
+            self.0.run(sql, &[id.as_str().into()])?;
+        }
+        Ok(dropped)
+    }
+}

@@ -7,7 +7,7 @@ use openmind_core::measure::{Had, Tally};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::flag_tests::{
-    Did, FlagTestRepo, FlagTestRow, OfGroup, SeenBy, TestUnit, ValueCount, VisitorRow,
+    Did, FlagTestRepo, FlagTestRow, Largest, OfGroup, SeenBy, TestUnit, ValueCount, VisitorRow,
 };
 
 use super::SqlRepos;
@@ -103,6 +103,15 @@ impl Sum<'_> {
 }
 
 /// What several visitors have in common, with what is counted of them.
+fn largest(which: &Largest<'_>) -> [SqlValue; 4] {
+    [
+        which.test.as_str().into(),
+        which.by.into(),
+        i64::from(which.most).into(),
+        i64::from(which.least).into(),
+    ]
+}
+
 fn of_group<T>(
     what: impl Fn(&dyn Row) -> Result<T, DbFault>,
 ) -> impl Fn(&dyn Row) -> Result<OfGroup<T>, DbFault> {
@@ -418,30 +427,36 @@ impl<S: Sql> FlagTestRepo for SqlRepos<'_, S> {
         )
     }
 
-    fn seen_by(&self, test: &Id<FlagTest>, by: &str) -> Result<Vec<SeenBy>, DbFault> {
+    fn seen_by(&self, which: &Largest<'_>) -> Result<Vec<SeenBy>, DbFault> {
+        let [test, by, most, least] = largest(which);
         self.0.rows(
             "SELECT t.value AS part, u.variation, count(*) AS visitors
              FROM flag_test_traits AS t JOIN flag_test_units AS u USING (flag_test_id, unit_hash)
-             WHERE t.flag_test_id = ? AND t.trait = ? GROUP BY t.value, u.variation",
-            &[test.as_str().into(), by.into()],
+             WHERE t.flag_test_id = ?1 AND t.trait = ?2 AND t.value IN (
+               SELECT value FROM flag_test_traits WHERE flag_test_id = ?1 AND trait = ?2
+               GROUP BY value HAVING count(*) >= ?4 ORDER BY count(*) DESC, value LIMIT ?3)
+             GROUP BY t.value, u.variation",
+            &[test, by, most, least],
             of_group(|row| Ok((row.text("variation")?, number(row, "visitors")?))),
         )
     }
 
     fn values_by(
         &self,
-        test: &Id<FlagTest>,
+        which: &Largest<'_>,
         metric: &str,
-        by: &str,
     ) -> Result<Vec<OfGroup<ValueCount>>, DbFault> {
+        let [test, by, most, least] = largest(which);
         self.0.rows(
             "SELECT t.value AS part, u.variation, 0 AS before, v.value AS value,
                count(*) AS visitors
              FROM flag_test_traits AS t JOIN flag_test_units AS u USING (flag_test_id, unit_hash)
                JOIN flag_test_values AS v USING (flag_test_id, unit_hash)
-             WHERE t.flag_test_id = ? AND t.trait = ? AND v.metric_key = ?
+             WHERE t.flag_test_id = ?1 AND t.trait = ?2 AND v.metric_key = ?5 AND t.value IN (
+               SELECT value FROM flag_test_traits WHERE flag_test_id = ?1 AND trait = ?2
+               GROUP BY value HAVING count(*) >= ?4 ORDER BY count(*) DESC, value LIMIT ?3)
              GROUP BY t.value, u.variation, v.value",
-            &[test.as_str().into(), by.into(), metric.into()],
+            &[test, by, most, least, metric.into()],
             of_group(value_count),
         )
     }

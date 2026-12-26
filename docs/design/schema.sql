@@ -1891,6 +1891,9 @@ CREATE TABLE flag_test_traits (
   PRIMARY KEY (flag_test_id, unit_hash, trait)
 ) STRICT, WITHOUT ROWID;
 
+-- To find the largest groups.
+CREATE INDEX flag_test_traits_by ON flag_test_traits (flag_test_id, trait, value);
+
 -- How often pages showed each variation on each day, as they say.
 CREATE TABLE flag_days (
   flag_key TEXT NOT NULL REFERENCES flags,
@@ -2423,84 +2426,99 @@ CREATE TABLE daily_measures (
 ) STRICT, WITHOUT ROWID;
 
 ---------------------------------------------------------------- import
-CREATE TABLE import_runs (
-  import_run_id TEXT PRIMARY KEY,
-  source TEXT NOT NULL CHECK (source IN ('mindbody','arketa','csv','openmind')),
-  mode TEXT NOT NULL CHECK (mode IN ('rehearsal','apply','catch_up','cut_over')),
-  state TEXT NOT NULL CHECK (state IN ('reading','mapping','checking','ready','applying','applied','cut_over','undone','failed')),
-  mapping_version INTEGER NOT NULL,
-  cursor_json TEXT NOT NULL,                -- ReadCursor for each part
-  calls_used INTEGER NOT NULL,
-  calls_cap INTEGER NOT NULL,
-  report_file_id TEXT REFERENCES files,
+-- One move from another system. A merchant has one at a time, and all its files, rows and names stay
+-- with it, so a second reading updates and never doubles.
+CREATE TABLE imports (
+  import_id TEXT PRIMARY KEY,
   merchant_id TEXT NOT NULL REFERENCES merchants,
+  studio_id TEXT NOT NULL REFERENCES studios, -- where its classes are
+  source TEXT NOT NULL CHECK (source IN ('mindbody','arketa','csv','openmind')),
+  future_uses TEXT NOT NULL CHECK (future_uses IN ('already_taken','not_yet')),
+  state TEXT NOT NULL CHECK (state IN ('open','applied','moved','undone')),
+  round INTEGER NOT NULL,                   -- how often it was read
+  step_json TEXT,                           -- Step: what the job does next. NULL: it waits for a person
+  fault TEXT,                               -- why the last step failed
+  signed_json TEXT,                         -- SignedOff: autopay is off, and why what differs may stay
   started_by TEXT NOT NULL REFERENCES people,
   started_at INTEGER NOT NULL,
-  finished_at INTEGER
+  moved_at INTEGER,
+  bills_from INTEGER                        -- when a person let the first bills go out
 ) STRICT;
+CREATE UNIQUE INDEX one_import ON imports (merchant_id) WHERE state <> 'undone';
+
+-- A file someone brought. Its bytes are in the bucket, and are deleted 60 days after the move.
+CREATE TABLE import_files (
+  file_id TEXT PRIMARY KEY,
+  import_id TEXT NOT NULL REFERENCES imports,
+  name TEXT NOT NULL,
+  bytes INTEGER NOT NULL CHECK (bytes > 0),
+  part_bytes INTEGER NOT NULL CHECK (part_bytes > 0),
+  parts_here INTEGER NOT NULL DEFAULT 0,    -- they come in order
+  layout_json TEXT,                         -- Layout: what it is about, and its columns
+  head_json TEXT,                           -- Head: the names of its columns and some values of each
+  read_in INTEGER,                          -- the round it was read in. NULL: not yet
+  rows_read INTEGER NOT NULL DEFAULT 0,
+  added_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX import_files_of ON import_files (import_id, read_in);
 
 CREATE TABLE import_rows (
-  import_run_id TEXT NOT NULL REFERENCES import_runs,
+  import_id TEXT NOT NULL REFERENCES imports,
   part TEXT NOT NULL,                       -- ImportPart, closed set in code
   outside_id TEXT NOT NULL,
-  record_json TEXT NOT NULL,                -- ImportRecord
+  other_name TEXT,                          -- how rows of other files may name it, such as an email
+  who TEXT,                                 -- the client it is about: their outside id, or an email
+  record_json TEXT NOT NULL,                -- Record
   record_hash TEXT NOT NULL,
-  verdict TEXT NOT NULL CHECK (verdict IN ('unchecked','create','link','update','same','skip','problem')),
-  problem TEXT,
+  troubles_json TEXT NOT NULL,              -- list of Trouble
+  verdict TEXT NOT NULL CHECK (verdict IN ('unchecked','create','link','update','same','gone','left_out','over','problem')),
+  sort TEXT NOT NULL,                       -- the order in which rows of one part are worked on
+  round INTEGER NOT NULL,                   -- the last round it was in
   our_id TEXT,
-  applied_at INTEGER,
-  PRIMARY KEY (import_run_id, part, outside_id)
+  made INTEGER NOT NULL DEFAULT 0 CHECK (made IN (0,1)), -- 1: the import made ours, so undoing removes it
+  applied_json TEXT,                        -- the record as it was last brought over
+  PRIMARY KEY (import_id, part, outside_id)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX import_rows_verdict ON import_rows (import_run_id, verdict);
+CREATE INDEX import_rows_verdict ON import_rows (import_id, part, verdict, sort);
+CREATE INDEX import_rows_other ON import_rows (import_id, part, other_name) WHERE other_name IS NOT NULL;
+CREATE INDEX import_rows_who ON import_rows (import_id, part, who) WHERE who IS NOT NULL;
+CREATE INDEX import_rows_ours ON import_rows (our_id) WHERE our_id IS NOT NULL;
 
-CREATE TABLE import_mappings (
-  source TEXT NOT NULL,
-  version INTEGER NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('studio','location','room','staff','service','product','membership','tag','tender','tax')),
-  outside_id TEXT NOT NULL,
-  outside_name TEXT NOT NULL,
+-- What the names of the old system stand for. A person decides each.
+CREATE TABLE import_names (
+  import_id TEXT NOT NULL REFERENCES imports,
+  kind TEXT NOT NULL CHECK (kind IN ('service','staff','room','pass','membership','appointment')),
+  plain TEXT NOT NULL,                      -- in small letters without signs
+  name TEXT NOT NULL,
+  decision TEXT NOT NULL CHECK (decision IN ('open','ours','create','leave_out')),
   our_id TEXT,
-  decision TEXT NOT NULL CHECK (decision IN ('suggested','confirmed','create','ignore')),
+  made INTEGER NOT NULL DEFAULT 0 CHECK (made IN (0,1)),
   decided_by TEXT REFERENCES people,
-  PRIMARY KEY (source, version, kind, outside_id)
+  PRIMARY KEY (import_id, kind, plain)
 ) STRICT, WITHOUT ROWID;
-
--- The lasting link between an outside record and ours. A second run updates instead of duplicating.
-CREATE TABLE outside_refs (
-  source TEXT NOT NULL,
-  part TEXT NOT NULL,
-  outside_id TEXT NOT NULL,
-  our_id TEXT NOT NULL,
-  record_hash TEXT NOT NULL,
-  first_run_id TEXT NOT NULL REFERENCES import_runs,
-  PRIMARY KEY (source, part, outside_id)
-) STRICT, WITHOUT ROWID;
-CREATE INDEX outside_refs_ours ON outside_refs (our_id);
 
 -- What happened before the move. Shown on the client's page and in reports; never in the journal.
 CREATE TABLE past_visits (
-  source TEXT NOT NULL,
+  import_id TEXT NOT NULL REFERENCES imports,
   outside_id TEXT NOT NULL,
   person_id TEXT NOT NULL REFERENCES people,
-  studio_id TEXT REFERENCES studios,
   service_name TEXT NOT NULL,
   instructor_name TEXT,
   on_day TEXT NOT NULL,
   outcome TEXT NOT NULL CHECK (outcome IN ('attended','no_show','late_cancelled','cancelled','unknown')),
-  PRIMARY KEY (source, outside_id)
+  PRIMARY KEY (import_id, outside_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX past_visits_person ON past_visits (person_id, on_day);
 
 CREATE TABLE past_sales (
-  source TEXT NOT NULL,
+  import_id TEXT NOT NULL REFERENCES imports,
   outside_id TEXT NOT NULL,
-  person_id TEXT REFERENCES people,
-  merchant_id TEXT NOT NULL REFERENCES merchants,
+  person_id TEXT NOT NULL REFERENCES people,
   on_day TEXT NOT NULL,
   description TEXT NOT NULL,
-  tender TEXT NOT NULL,
+  paid_with TEXT,
   total_cents INTEGER NOT NULL,
-  PRIMARY KEY (source, outside_id)
+  PRIMARY KEY (import_id, outside_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX past_sales_person ON past_sales (person_id, on_day);
 

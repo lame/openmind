@@ -23,11 +23,11 @@ use openmind_ports::service::Written;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::parts::Parts;
 use super::{kept, makes, small};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, SessionChange, Stop};
 use crate::actions::{Answer, Failed, Outcome};
 use crate::form::{Form, LONGEST_NAME};
+use crate::parts::Parts;
 use crate::run::{allow, failed};
 
 /// Where the bytes of a picture come in and go out. They are no JSON, so they are no actions.
@@ -113,7 +113,7 @@ pub async fn upload(
     outcome(take_in((store, files), ask, title, bytes).await, ask)
 }
 
-pub(super) fn outcome(made: Result<impl Serialize, Stop>, ask: &Ask<'_>) -> Outcome {
+pub(crate) fn outcome(made: Result<impl Serialize, Stop>, ask: &Ask<'_>) -> Outcome {
     made.and_then(|made| {
         Ok(Answer {
             body: serde_json::to_string(&made).map_err(|_| DbFault::TooLarge)?,

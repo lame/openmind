@@ -144,5 +144,7 @@ pub trait FlagRepo {
         environment: Environment,
         since: Date,
     ) -> Result<Vec<FlagUseDay>, DbFault>;
+    /// The last day on which a page said it of any flag.
+    fn last_shown(&self, environment: Environment) -> Result<Option<String>, DbFault>;
     fn forget_shown(&self, before: Date) -> Result<(), DbFault>;
 }

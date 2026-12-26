@@ -86,7 +86,8 @@ pub struct FlagTestPlan {
     #[schemars(range(min = 20, max = 1_000_000))]
     pub visitors: u32,
     /// Up to 3 things to know of each visitor, such as `country` of a `visitor` or `level` of a
-    /// `person`. The result then also says what each group did. Never anything that names someone.
+    /// `person`, as it was at the first view. The result then also says what each group did. Never
+    /// anything that names someone, and nothing inside another attribute.
     #[serde(default)]
     #[schemars(length(max = 3))]
     pub groups_by: Vec<By>,
@@ -203,8 +204,8 @@ pub struct FlagTestFound {
     pub shares_fit: f64,
     pub days: u16,
     pub metrics: Vec<MetricFound>,
-    /// The 20 largest groups of each of `groups_by`. With so many comparisons some differ by
-    /// chance, so take them for ideas and not for proof.
+    /// The 20 largest groups of each of `groups_by`, of 10 visitors or more. The correction for many
+    /// comparisons counts all of them together. Still, take them for ideas and not for proof.
     #[serde(default)]
     pub groups: Vec<GroupFound>,
 }
@@ -221,7 +222,7 @@ pub struct GroupFound {
     pub metrics: Vec<MetricFound>,
 }
 
-/// One visitor of a test, without a way to tell who it was.
+/// One visitor of a test, without a name. An amount or a day can still give someone away.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FlagTestVisitor {
     /// Another one for the same visitor in each test.

@@ -44,8 +44,8 @@ pub struct Judging {
     #[serde(default)]
     pub correction: Correction,
     /// Makes up for what the same people did before they saw it, so that a difference shows with
-    /// fewer of them (CUPED). Only for averages of `order-paid` and `class-booked`, and only of
-    /// those who signed in.
+    /// fewer of them (CUPED). Only for averages of `order-paid` and `class-booked`, and only
+    /// of those who were signed in when they first saw it.
     #[serde(default)]
     pub uses_before: bool,
 }
@@ -373,8 +373,8 @@ impl Joint {
     }
 }
 
-/// Takes away what follows from the past alone. The draw does not know the past, so that changes
-/// no true difference, only how much chance is in it.
+/// Takes away what follows from the past alone. The past must be read at the first view, where the
+/// draw does not know it. Then that changes no true difference, only how much chance is in it.
 fn make_up_for_before(arms: &[Arm], known: &mut [Option<Known>]) {
     let joint: Vec<_> = arms.iter().map(Joint::of).collect();
     let sum = |of: &dyn Fn(&Joint) -> f64| joint.iter().map(of).sum::<f64>();

@@ -15,7 +15,7 @@ use openmind_core::measure::{
 };
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::flag_tests::{FlagTestRow, ValueCount};
+use openmind_ports::repos::flag_tests::{FlagTestRow, Largest, OfGroup, ValueCount};
 use openmind_ports::repos::flags::SettingRow;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -27,7 +27,9 @@ use crate::action::{Ask, Refusal, Stop};
 /// How often a test is looked at that does something by itself.
 pub const LOOKED_AT: SignedDuration = SignedDuration::from_mins(5);
 /// Of each thing that is known of them.
-const MOST_GROUPS: usize = 20;
+const MOST_GROUPS: u32 = 20;
+/// Fewer would tell what single people did.
+const LEAST_IN_GROUP: u32 = 10;
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 /// Of a test on a split, or on a change that is held. Its visitors' marks must go some day.
 pub const MOST_DAYS: u16 = 92;
@@ -160,68 +162,101 @@ fn metric_found(key: String, judged: Judged) -> MetricFound {
     }
 }
 
-/// With what each group did. That reads every visitor, so the timed job leaves it out.
+/// With what each group did. The job that looks every few minutes does without them.
 fn all_found(
     test: &FlagTestRow,
     repos: &dyn Repos,
     now: Timestamp,
 ) -> Result<FlagTestFound, DbFault> {
     let mut found = look(test, repos, now)?.all;
+    let measures = measures(test, repos)?;
+    let mut groups = Vec::new();
     for by in &test.plan.groups_by {
-        found.groups.extend(groups(test, &by.name(), repos)?);
+        groups.extend(groups_by(test, &by.name(), &measures, repos)?);
     }
+    found.groups = judged_groups(test, groups, &measures);
     Ok(found)
 }
 
-/// The largest groups by one thing that is known of them, each with every metric.
-fn groups(test: &FlagTestRow, by: &str, repos: &dyn Repos) -> Result<Vec<GroupFound>, DbFault> {
-    let mut saw: BTreeMap<String, Vec<(String, u32)>> = BTreeMap::new();
-    for one in repos.flag_tests().seen_by(&test.id, by)? {
-        saw.entry(one.group).or_default().push(one.what);
+struct Group {
+    by: String,
+    name: String,
+    seen: Vec<u32>,
+    /// In the order of the metrics.
+    arms: Vec<Vec<Arm>>,
+}
+
+fn by_group<T>(all: Vec<OfGroup<T>>) -> BTreeMap<String, Vec<T>> {
+    let mut groups: BTreeMap<_, Vec<T>> = BTreeMap::new();
+    for one in all {
+        groups.entry(one.group).or_default().push(one.what);
     }
-    let mut found: Vec<_> = saw
-        .into_iter()
-        .map(|(group, saw)| GroupFound {
-            by: by.to_owned(),
-            group,
-            seen: in_order(test, &saw),
-            metrics: Vec::new(),
-        })
-        .collect();
-    let size = |one: &GroupFound| {
-        one.seen
-            .iter()
-            .fold(0, |sum: u32, n| sum.saturating_add(*n))
+    groups
+}
+
+/// The largest groups by one thing that is known of them.
+fn groups_by(
+    test: &FlagTestRow,
+    by: &str,
+    measures: &[(String, Measure)],
+    repos: &dyn Repos,
+) -> Result<Vec<Group>, DbFault> {
+    let which = Largest {
+        test: &test.id,
+        by,
+        most: MOST_GROUPS,
+        least: LEAST_IN_GROUP,
     };
-    found.sort_by_key(|one| Reverse(size(one)));
-    found.truncate(MOST_GROUPS);
-    for (key, measure) in measures(test, repos)? {
-        let mut values: BTreeMap<String, Vec<ValueCount>> = BTreeMap::new();
-        for one in repos.flag_tests().values_by(&test.id, &key, by)? {
-            values.entry(one.group).or_default().push(one.what);
-        }
-        for one in &mut found {
-            let values = values.remove(&one.group).unwrap_or_default();
-            let judged = in_group(test, &measure, &one.seen, &values);
-            one.metrics.push(metric_found(key.clone(), judged));
+    let saw = by_group(repos.flag_tests().seen_by(&which)?);
+    let groups = saw.into_iter().map(|(name, saw)| Group {
+        by: by.to_owned(),
+        name,
+        seen: in_order(test, &saw),
+        arms: Vec::new(),
+    });
+    let mut groups: Vec<_> = groups.collect();
+    for (key, _) in measures {
+        let mut values = by_group(repos.flag_tests().values_by(&which, key)?);
+        for one in &mut groups {
+            let values = values.remove(&one.name).unwrap_or_default();
+            one.arms.push(arms(test, &one.seen, &values));
         }
     }
-    Ok(found)
+    groups.sort_by_key(|one| {
+        let sizes = one.seen.iter().copied().map(u64::from);
+        Reverse(sizes.sum::<u64>())
+    });
+    Ok(groups)
 }
 
-fn in_group(test: &FlagTestRow, measure: &Measure, seen: &[u32], values: &[ValueCount]) -> Judged {
-    let arms = arms(test, seen, values);
-    let measured = [Measured {
-        measure,
-        arms: &arms,
-    }];
+/// All groups and metrics are judged together, so that the correction counts every comparison.
+fn judged_groups(
+    test: &FlagTestRow,
+    groups: Vec<Group>,
+    measures: &[(String, Measure)],
+) -> Vec<GroupFound> {
+    let all: Vec<_> = groups
+        .iter()
+        .flat_map(|group| measures.iter().zip(&group.arms))
+        .map(|((_, measure), arms)| Measured { measure, arms })
+        .collect();
     let plan = &test.plan;
     let judging = Judging {
         uses_before: false,
         ..plan.judging
     };
-    let mut judged = compare(&measured, &plan.present, judging, plan.visitors);
-    judged.pop().unwrap_or_default()
+    let mut judged = compare(&all, &plan.present, judging, plan.visitors).into_iter();
+    let groups = groups.into_iter().map(|group| GroupFound {
+        metrics: measures
+            .iter()
+            .zip(judged.by_ref())
+            .map(|((key, _), judged)| metric_found(key.clone(), judged))
+            .collect(),
+        by: group.by,
+        group: group.name,
+        seen: group.seen,
+    });
+    groups.collect()
 }
 
 fn for_harm(judging: Judging) -> Judging {

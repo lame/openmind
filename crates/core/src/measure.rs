@@ -39,6 +39,7 @@ pub fn is_own_event(event: &str) -> bool {
 /// What is counted of each visitor.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[schemars(rename = "MetricCounting")]
 pub enum Counting {
     /// Whether it happened at all.
     Happened { event: String },
@@ -70,6 +71,7 @@ pub enum AmountOf {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "MetricMeasure")]
 pub struct Measure {
     pub counting: Counting,
     pub more_is_better: bool,

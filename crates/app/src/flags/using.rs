@@ -20,6 +20,8 @@ use crate::form::Form;
 use crate::marketing::choosing::is_staff;
 
 const MOST_FLAGS: usize = 50;
+/// Over all flags, that a page can say at once.
+const MOST_COUNTS: usize = 100;
 /// Of one variation, that a page can say at once.
 const MOST_TIMES: u32 = 10_000;
 const MOST_DAYS: u16 = 366;
@@ -62,8 +64,9 @@ impl Command for NoteFlagsShown {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut form = Form::default();
         let times = self.shown.values().flat_map(|flag| flag.values());
-        let mut all = times.copied();
-        let fits = self.shown.len() <= MOST_FLAGS && all.all(|times| times <= MOST_TIMES);
+        let times: Vec<_> = times.copied().collect();
+        let number = self.shown.len() <= MOST_FLAGS && times.len() <= MOST_COUNTS;
+        let fits = number && times.iter().all(|times| *times <= MOST_TIMES);
         form.check("shown", fits);
         form.finish()?;
         if self.shown.is_empty() || is_staff(repos, ask)? {
@@ -108,7 +111,7 @@ impl Query for GetFlagUse {
         name: "get_flag_use",
         path: "/api/v1/flags/use",
         title: "How often a flag is shown",
-        description: "How often pages showed each variation of a flag on each day, the newest first. Only pages that say so are counted. A flag that nobody showed for weeks can go from the code.",
+        description: "How often pages showed each variation of a flag on each day, the newest first. Only pages that say so are counted. An empty list is a sign that the flag can go from the code only if `for_sites` is true and `last_said_on` is recent. Search the code before you take it out.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadStudio),
     };
@@ -129,12 +132,14 @@ impl Query for GetFlagUse {
         if !(1..=MOST_DAYS).contains(&self.days) {
             return Err(Refusal::wrong("days").into());
         }
-        repos
-            .flags()
-            .flag(&self.key)?
-            .ok_or(ProblemCode::NotFound)?;
+        let flag = repos.flags().flag(&self.key)?;
+        let flag = flag.ok_or(ProblemCode::NotFound)?;
         let since = days_ago(self.days.saturating_sub(1), repos, ask)?;
         let items = repos.flags().shown(&self.key, self.environment, since)?;
-        Ok(FlagUse { items })
+        Ok(FlagUse {
+            for_sites: flag.for_sites,
+            last_said_on: repos.flags().last_shown(self.environment)?,
+            items,
+        })
     }
 }

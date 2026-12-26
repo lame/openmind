@@ -123,12 +123,9 @@ impl Query for GetFlagTestResults {
     }
 }
 
-/// A key names someone, and so would an email address or a phone number.
 fn fits_group(by: &By) -> bool {
-    let name = by.attribute.as_deref().unwrap_or("key");
-    let names_someone = ["key", "name", "email", "phone"].contains(&name);
-    let is_short = by.kind.len() <= LONGEST_NAME && name.len() <= LONGEST_NAME;
-    is_short && !by.kind.is_empty() && !name.is_empty() && !names_someone
+    let is_short = |name: &str| (1..=LONGEST_NAME).contains(&name.len());
+    is_short(&by.kind) && by.attribute.as_deref().is_some_and(is_short) && !by.names_someone()
 }
 
 /// The plan in its final form. What it says about the flag is checked at the start.

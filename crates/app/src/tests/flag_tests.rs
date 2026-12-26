@@ -1,5 +1,7 @@
 //! Tests on a flag, from the marketer who plans one to the visitors who are counted.
 
+use std::collections::BTreeMap;
+
 use jiff::ToSpan as _;
 use openmind_contract::flag_tests::{
     ChangeFlagTest, ChangeMetric, CreateFlagTest, CreateMetric, FlagTestCreated, FlagTestFound,
@@ -561,6 +563,9 @@ fn a_test_says_what_each_group_did() {
     let mut site = Site::testing(&half());
     for wrong in [
         vec![by("visitor", "email")],
+        vec![by("visitor", "/address/city")],
+        vec![by("visitor", "userEmail")],
+        vec![by("visitor", "Full_Name")],
         vec![by("visitor", "country"), by("visitor", "country")],
         vec![By::default()],
     ] {
@@ -615,7 +620,7 @@ fn the_visitors_of_a_test_can_be_taken_elsewhere() {
             after,
         };
         read(sent(&query, |sent| {
-            site.0.ask::<ListFlagTestVisitors>(BO, sent)
+            site.0.ask::<ListFlagTestVisitors>(ANA, sent)
         }))
     };
     let first = page(None);
@@ -627,6 +632,110 @@ fn the_visitors_of_a_test_can_be_taken_elsewhere() {
         assert!(one.knows.contains_key("visitor.country") && one.knows.len() == 1);
         assert!(!one.visitor.contains("visitor-"));
     }
+    // A line can give someone away, so it needs the right to see clients.
+    let query = ListFlagTestVisitors {
+        flag_test_id: test,
+        after: None,
+    };
+    let refused = sent(&query, |sent| site.0.ask::<ListFlagTestVisitors>(BO, sent));
+    assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
+}
+
+/// What someone paid can be found in the list of orders.
+#[test]
+fn an_agent_needs_money_to_read_what_visitors_paid() {
+    let site = Site::testing(&half());
+    let paid = CreateMetric {
+        key: "paid".to_owned(),
+        measure: Measure {
+            counting: Counting::HowOften {
+                event: "order-paid".to_owned(),
+            },
+            ..CreateMetric::example().measure
+        },
+        ..CreateMetric::example()
+    };
+    assert!(site.0.act(BO, &paid).is_ok());
+    let test = site.runs(plan(|plan| plan.metrics.push("paid".to_owned())));
+    let reads = |scopes: Vec<ApiScope>| {
+        let mut agent = super::flags::agent_of_ana();
+        if let Actor::Agent { scopes: held, .. } = &mut agent {
+            *held = scopes;
+        }
+        let ask = Ask {
+            now: site.0.now,
+            ..site.0.studio.ask(&agent)
+        };
+        let query = ListFlagTestVisitors {
+            flag_test_id: test.clone(),
+            after: None,
+        };
+        code(sent(&query, |sent| {
+            answer::<ListFlagTestVisitors>(&site.0.studio.store, &ask, sent)
+        }))
+    };
+    let refused = Some(ProblemCode::NotAllowed);
+    assert_eq!(reads(vec![ApiScope::ReadPeople]), refused);
+    assert_eq!(reads(vec![ApiScope::ReadPeople, ApiScope::ReadMoney]), None);
+}
+
+/// Two tests that exclude each other: a flag deals the visitors out to them.
+#[test]
+fn nobody_is_in_two_tests_that_exclude_each_other() {
+    let site = Site::testing(&half());
+    let deals = CreateFlag {
+        key: "heading-tests".to_owned(),
+        ..CreateFlag::example()
+    };
+    assert!(site.0.act(ANA, &deals).is_ok());
+    let other = CreateFlag {
+        key: "new-button".to_owned(),
+        ..CreateFlag::example()
+    };
+    assert!(site.0.act(ANA, &other).is_ok());
+    let set = |key: &str, steps: &Value| {
+        let set = SetFlag {
+            key: key.to_owned(),
+            version: 1,
+            flag_version: 1,
+            ..site.setting(Environment::Live, steps)
+        };
+        assert!(site.0.act(ANA, &set).is_ok(), "{key}");
+    };
+    let needs = |variation: &str| {
+        json!({ "type": "set_needs",
+            "needs": [{ "flag": "heading-tests", "variation": variation }] })
+    };
+    let turn_on = json!({ "type": "turn_on" });
+    set("heading-tests", &json!([turn_on, half()]));
+    set("new-button", &json!([turn_on, half(), needs("off")]));
+    site.set(&json!([needs("on")]));
+    let heading = site.runs(plan(|_| {}));
+    let button = CreateFlagTest {
+        key: "new-button".to_owned(),
+        plan: plan(|_| {}),
+        ..CreateFlagTest::example()
+    };
+    let button: FlagTestCreated = read(site.0.act(BO, &button));
+    let button = button.flag_test_id;
+    assert!(site.start(&button).is_ok());
+    let mut in_each = [0, 0];
+    for visitor in 0..100 {
+        let query = EvaluateFlags {
+            visitor: Some(format!("visitor-{visitor}")),
+            who: None,
+            flags: None,
+            environment: Environment::Live,
+        };
+        let given: FlagValues = read(sent(&query, |sent| site.0.ask::<EvaluateFlags>(CY, sent)));
+        let test_of = |key: &str| given.flags[key].flag_test_id.as_ref();
+        match (test_of("new-heading"), test_of("new-button")) {
+            (Some(test), None) if *test == heading => in_each[0] += 1,
+            (None, Some(test)) if *test == button => in_each[1] += 1,
+            both => panic!("{both:?}"),
+        }
+    }
+    assert!(in_each.iter().all(|number| *number > 30), "{in_each:?}");
 }
 
 /// Everyone in a small part gets none of the new things, and a test says what all of them bring.
@@ -690,6 +799,9 @@ fn pages_say_how_often_they_showed_a_flag() {
     assert!(says(&site, BO, &shown).is_ok(), "staff do not count");
     let many = json!({ "new-heading": { "on": 1_000_000 } });
     assert_eq!(fields(says(&site, CY, &many)), ["shown"]);
+    let made_up: BTreeMap<_, _> = (0..101).map(|n| (n.to_string(), 1)).collect();
+    let many = json!({ "new-heading": made_up });
+    assert_eq!(fields(says(&site, CY, &many)), ["shown"]);
     site.0.now = site.0.now.checked_add(24.hours()).unwrap();
     assert!(says(&site, CY, &json!({ "new-heading": { "on": 4 } })).is_ok());
     let days = |site: &Site, days: u16| {
@@ -698,6 +810,7 @@ fn pages_say_how_often_they_showed_a_flag() {
             ..GetFlagUse::example()
         };
         let used: FlagUse = read(sent(&query, |sent| site.0.ask::<GetFlagUse>(BO, sent)));
+        assert!(used.for_sites && used.last_said_on.is_some());
         let used = used.items.into_iter();
         used.map(|one| (one.variation, one.times))
             .collect::<Vec<_>>()

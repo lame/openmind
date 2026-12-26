@@ -2,14 +2,18 @@
 
 use openmind_contract::flag_tests::{FlagTestVisitor, FlagTestVisitors};
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{Actor, ApiScope, Need, Permission};
 use openmind_core::id::{FlagTest, Id};
+use openmind_core::measure::ORDER_PAID;
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
+use openmind_ports::repos::flag_tests::FlagTestRow;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::makes;
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::run::require;
 
 const PAGE: u32 = 500;
 
@@ -22,15 +26,36 @@ pub struct ListFlagTestVisitors {
     pub after: Option<String>,
 }
 
+/// Whether a line says what someone paid.
+fn counts_money(test: &FlagTestRow, repos: &dyn Repos) -> Result<bool, DbFault> {
+    let metrics = repos.flag_tests().metrics()?;
+    let mut own = metrics
+        .iter()
+        .filter(|metric| test.plan.metrics.contains(&metric.key));
+    Ok(own.any(|metric| {
+        let events = metric.measure.events();
+        events.iter().any(|event| event == ORDER_PAID)
+    }))
+}
+
+fn may_see_money(actor: &Actor) -> Result<(), Stop> {
+    if let Actor::Agent { scopes, .. } = actor
+        && !scopes.contains(&ApiScope::ReadMoney)
+    {
+        return Err(ProblemCode::NotAllowed.into());
+    }
+    require(actor, &Need::CanSomewhere(Permission::MoneyView))
+}
+
 impl Query for ListFlagTestVisitors {
     type Answer = FlagTestVisitors;
     const FACTS: Facts = Facts {
         name: "list_flag_test_visitors",
         path: "/api/v1/flags/tests/visitors",
         title: "The visitors of a test on a flag",
-        description: "One line for each visitor: what they saw, on which day, what they did for each metric, and what the plan asked to know of them. 500 at a time, for a spreadsheet or for other statistics. Nobody can be told from it. They are deleted 30 days after the end of the test.",
+        description: "One line for each visitor: what they saw, on which day, what they did for each metric, and what the plan asked to know of them. 500 at a time, for a spreadsheet or for other statistics. No line names anyone, but whoever knows the orders or the clients can tell some of them apart, so keep it as you keep a list of clients. The lines are deleted 30 days after the end of the test.",
         from: CalledFrom::OwnPages,
-        scope: Some(ApiScope::ReadStudio),
+        scope: Some(ApiScope::ReadPeople),
     };
 
     fn example() -> Self {
@@ -41,12 +66,16 @@ impl Query for ListFlagTestVisitors {
     }
 
     fn needs(&self) -> Need {
-        makes()
+        Need::CanSomewhere(Permission::PeopleView)
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<FlagTestVisitors, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FlagTestVisitors, Stop> {
+        require(ask.actor, &makes())?;
         let test = repos.flag_tests().test(&self.flag_test_id)?;
         let test = test.ok_or(ProblemCode::NotFound)?;
+        if counts_money(&test, repos)? {
+            may_see_money(ask.actor)?;
+        }
         let zone = repos.company().time_zone()?;
         let after = self.after.as_deref().unwrap_or_default();
         let rows = repos.flag_tests().visitors(&test.id, after, PAGE)?;

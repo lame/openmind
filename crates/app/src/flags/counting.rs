@@ -130,8 +130,7 @@ impl Command for NoteFlagSeen {
         let Some(hash) = marks.unit else {
             return Ok(Done {});
         };
-        let before = repos.flag_tests().unit(&test.id, &hash)?;
-        let unit = match (before, marks.person) {
+        match (repos.flag_tests().unit(&test.id, &hash)?, marks.person) {
             (None, person_hash) => {
                 let unit = TestUnit {
                     hash,
@@ -140,20 +139,28 @@ impl Command for NoteFlagSeen {
                     seen_at: ask.now,
                 };
                 repos.flag_tests().add_unit(&test.id, &unit)?;
-                unit
+                note_first(&test, &unit, self.who.as_ref(), repos, ask)?;
             }
             (Some(unit), Some(person)) if unit.person_hash.is_none() => {
                 repos.flag_tests().is_person(&test.id, &hash, &person)?;
-                unit
             }
-            (Some(_), _) => return Ok(Done {}),
-        };
-        note_known(&test, &unit, self.who.as_ref(), repos, ask)?;
-        if let Some(person) = client(ask) {
-            note_before(&test, &unit, person, repos)?;
+            (Some(_), _) => {}
         }
         Ok(Done {})
     }
+}
+
+/// Keeps what is known at the first view, and only then. Whether someone signs in later, and what
+/// they are by then, can come from what they saw. Then it would tell the variations apart.
+fn note_first(
+    test: &FlagTestRow,
+    unit: &TestUnit,
+    who: Option<&Who>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    note_known(test, unit, who, repos, ask)?;
+    client(ask).map_or(Ok(()), |person| Ok(note_before(test, unit, person, repos)?))
 }
 
 /// Keeps what the plan asks to know of a visitor. Of a person only what we know ourselves.

@@ -402,6 +402,15 @@ impl<S: Sql> FlagRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn last_shown(&self, environment: Environment) -> Result<Option<String>, DbFault> {
+        let found = self.0.rows(
+            "SELECT on_day FROM flag_days WHERE environment = ? ORDER BY on_day DESC LIMIT 1",
+            &[word(&environment)?],
+            |row| row.text("on_day"),
+        )?;
+        Ok(found.into_iter().next())
+    }
+
     fn forget_shown(&self, before: Date) -> Result<(), DbFault> {
         let sql = "DELETE FROM flag_days WHERE on_day < ?";
         self.0.run(sql, &[before.to_string().as_str().into()])?;

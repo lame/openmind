@@ -434,12 +434,18 @@ pub struct FlagTriggerInfo {
 #[serde(deny_unknown_fields)]
 pub struct NoteFlagsShown {
     pub environment: Environment,
-    /// By the key of the flag, and then of the variation. Up to 50 flags.
+    /// By the key of the flag, and then of the variation. Up to 50 flags, and
+    /// 100 variations of all of them together.
     pub shown: BTreeMap<String, BTreeMap<String, u32>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FlagUse {
+    /// Only pages can say it, so of a flag that no page may ask for nothing is ever counted.
+    pub for_sites: bool,
+    /// The last day on which any page said how often it showed any flag here. Missing if none ever
+    /// did. Then an empty list says nothing about this flag.
+    pub last_said_on: Option<String>,
     pub items: Vec<FlagUseDay>,
 }
 

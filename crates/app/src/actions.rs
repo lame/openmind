@@ -64,6 +64,10 @@ use openmind_contract::homes::{
     AddClientPlace, AddMyPlace, GetVisitAddress, ListClientPlaces, ListMyPlaces, RemoveClientPlace,
     RemoveMyPlace, SetTravelTime,
 };
+use openmind_contract::imports::{
+    CutOver, DecideImportNames, GetImport, ListImportRows, ListPastVisits, RunImport,
+    SetImportFile, StartImport, StartImportFile,
+};
 use openmind_contract::instructors::{ListStaff, SetInstructor};
 use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
@@ -221,6 +225,7 @@ pub fn visit(visitor: &mut impl Visit) {
     change_sets(visitor);
     agents(visitor);
     upkeep(visitor);
+    imports(visitor);
 }
 
 fn upkeep(visitor: &mut impl Visit) {
@@ -630,6 +635,18 @@ fn flags(visitor: &mut impl Visit) {
     visitor.query::<ListFlagTriggers>();
     visitor.command::<CreateFlagTrigger>();
     visitor.command::<RemoveFlagTrigger>();
+}
+
+fn imports(visitor: &mut impl Visit) {
+    visitor.query::<GetImport>();
+    visitor.query::<ListImportRows>();
+    visitor.query::<ListPastVisits>();
+    visitor.command::<StartImport>();
+    visitor.command::<StartImportFile>();
+    visitor.command::<SetImportFile>();
+    visitor.command::<DecideImportNames>();
+    visitor.command::<RunImport>();
+    visitor.command::<CutOver>();
 }
 
 fn people(visitor: &mut impl Visit) {

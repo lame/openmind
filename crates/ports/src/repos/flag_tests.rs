@@ -51,6 +51,17 @@ pub struct ValueCount {
     pub had: Had,
 }
 
+/// The largest groups of a test by one thing that is known of its visitors.
+#[derive(Clone, Copy, Debug)]
+pub struct Largest<'a> {
+    pub test: &'a Id<FlagTest>,
+    /// The name of the trait.
+    pub by: &'a str,
+    pub most: u32,
+    /// Smaller ones are left out.
+    pub least: u32,
+}
+
 /// How many of a group saw each variation, or have each number.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OfGroup<T> {
@@ -152,13 +163,12 @@ pub trait FlagTestRepo {
     /// How many saw each variation.
     fn seen(&self, test: &Id<FlagTest>) -> Result<Vec<(String, u32)>, DbFault>;
     fn values(&self, test: &Id<FlagTest>, metric: &str) -> Result<Vec<ValueCount>, DbFault>;
-    /// By what they have in common in this trait.
-    fn seen_by(&self, test: &Id<FlagTest>, by: &str) -> Result<Vec<SeenBy>, DbFault>;
+    /// By what they have in common.
+    fn seen_by(&self, which: &Largest<'_>) -> Result<Vec<SeenBy>, DbFault>;
     fn values_by(
         &self,
-        test: &Id<FlagTest>,
+        which: &Largest<'_>,
         metric: &str,
-        by: &str,
     ) -> Result<Vec<OfGroup<ValueCount>>, DbFault>;
     /// The visitors by their hashes, after this one.
     fn visitors(

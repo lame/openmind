@@ -565,3 +565,32 @@ fn a_new_flag_is_off_and_a_finished_one_says_so() {
     assert_eq!(change.same_for_all(done), Some("new"));
     assert_eq!(change.names(), ["old", "old", "new"]);
 }
+
+#[test]
+fn a_group_is_never_one_person() {
+    let by = |attribute: &str| By {
+        attribute: Some(attribute.to_owned()),
+        ..By::default()
+    };
+    for names in [
+        "key",
+        "Email",
+        "user_email",
+        "userEmail",
+        "full-name",
+        "/email",
+        "id",
+    ] {
+        assert!(by(names).names_someone(), "{names}");
+    }
+    assert!(By::default().names_someone());
+    for says in ["country", "level", "has_pass", "video"] {
+        assert!(!by(says).names_someone(), "{says}");
+    }
+    let who: Who = serde_json::from_value(json!({ "visitor": {
+        "key": "x", "from": "ana@example.com", "call": "+1 555 010 0199", "country": "US",
+    }}))
+    .unwrap();
+    let said = ["from", "call", "country"].map(|name| who.says(&by(name)));
+    assert_eq!(said, [None, None, Some("US".to_owned())]);
+}
