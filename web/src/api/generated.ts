@@ -1031,7 +1031,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Check in
-         * @description Notes that someone came. Instructors can do it for their own sessions. It is possible from twelve hours before the start.
+         * @description Notes that someone came. Instructors can do it for their own sessions. It is possible from twelve hours before the start to a day after the end.
          */
         readonly post: operations["check_in"];
         readonly delete?: never;
@@ -2171,7 +2171,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Archive a person
-         * @description Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first.
+         * @description Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first, and what they have booked is cancelled first.
          */
         readonly post: operations["archive_person"];
         readonly delete?: never;
@@ -2731,7 +2731,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Change what repeats
-         * @description Changes a series from a day on. It goes on as a new series. What was changed on a single time by hand stays.
+         * @description Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays.
          */
         readonly post: operations["change_series"];
         readonly delete?: never;
@@ -3457,7 +3457,7 @@ export interface components {
             /** @default null */
             readonly attendance: components["schemas"]["Attendance"] | null;
             /**
-             * @description Without it, the pass that ends first. Without any pass, they pay at the desk.
+             * @description Without it, the best one: for this course, of a membership, then the first to end. Without any pass, they pay at the desk.
              * @default null
              */
             readonly pass_id: string | null;
@@ -3479,7 +3479,7 @@ export interface components {
         };
         readonly BookingMade: {
             readonly booking_id: string;
-            /** @description The place is kept until then. It must be paid before. */
+            /** @description The place is kept until then: a held one for the payment, an offered one for a yes. */
             readonly kept_until?: string | null;
             readonly state: components["schemas"]["BookingState"];
         };
@@ -3499,61 +3499,8 @@ export interface components {
             readonly problem?: components["schemas"]["ProblemCode"] | null;
             readonly state?: components["schemas"]["BookingState"] | null;
         };
-        /** @description Read from what is stored, so a field that is missing there has its usual value. */
-        readonly BookingPolicy: {
-            /**
-             * Format: uint32
-             * @description How many minutes before the start one can still cancel for free.
-             * @default 720
-             */
-            readonly cancel_minutes: number;
-            /**
-             * Format: uint32
-             * @description How many minutes before the start booking closes.
-             * @default 0
-             */
-            readonly closes_minutes: number;
-            /**
-             * Format: uint16
-             * @description Days added to a pass that ends within a week, when the studio cancels a session.
-             * @default 7
-             */
-            readonly extra_days: number;
-            /** @default keep_use */
-            readonly late_cancel: components["schemas"]["LateRule"];
-            /** @default keep_use */
-            readonly no_show: components["schemas"]["MissedRule"];
-            /**
-             * Format: uint32
-             * @description How long an offered place is kept.
-             * @default 60
-             */
-            readonly offer_minutes: number;
-            /**
-             * Format: uint16
-             * @description How many days before the start booking opens.
-             * @default 60
-             */
-            readonly opens_days: number;
-            /**
-             * Format: uint32
-             * @description In these last minutes nobody is moved up from the waitlist.
-             * @default 120
-             */
-            readonly quiet_minutes: number;
-            /** @default book_them */
-            readonly waitlist: components["schemas"]["WaitlistRule"];
-            /**
-             * Format: uint16
-             * @description How many can wait for one session.
-             * @default 20
-             */
-            readonly waitlist_most: number;
-            /** @default refuse */
-            readonly without_pass: components["schemas"]["WithoutPass"];
-        };
         readonly BookingRules: {
-            readonly rules: components["schemas"]["BookingPolicy"];
+            readonly rules: components["schemas"]["RuleSet"];
             /**
              * Format: uint32
              * @description To send with the next change.
@@ -3575,7 +3522,7 @@ export interface components {
              */
             readonly attendance: components["schemas"]["Attendance"] | null;
             /**
-             * @description Without it, the pass that ends first.
+             * @description Without it, the best one: for this course, of a membership, then the first to end.
              * @default null
              */
             readonly pass_id: string | null;
@@ -5257,6 +5204,48 @@ export interface components {
             readonly person_id: string;
             readonly state: components["schemas"]["BookingState"];
         };
+        /** @description Every rule of a studio about bookings. */
+        readonly RuleSet: {
+            /**
+             * Format: uint32
+             * @description How many minutes before the start one can still cancel for free.
+             */
+            readonly cancel_minutes: number;
+            /**
+             * Format: uint32
+             * @description How many minutes before the start booking closes.
+             */
+            readonly closes_minutes: number;
+            /**
+             * Format: uint16
+             * @description Days added to a pass that ends within a week, when the studio cancels a session.
+             */
+            readonly extra_days: number;
+            readonly late_cancel: components["schemas"]["LateRule"];
+            readonly no_show: components["schemas"]["MissedRule"];
+            /**
+             * Format: uint32
+             * @description How long an offered place is kept.
+             */
+            readonly offer_minutes: number;
+            /**
+             * Format: uint16
+             * @description How many days before the start booking opens.
+             */
+            readonly opens_days: number;
+            /**
+             * Format: uint32
+             * @description In these last minutes nobody is moved up from the waitlist.
+             */
+            readonly quiet_minutes: number;
+            readonly waitlist: components["schemas"]["WaitlistRule"];
+            /**
+             * Format: uint16
+             * @description How many can wait for one session.
+             */
+            readonly waitlist_most: number;
+            readonly without_pass: components["schemas"]["WithoutPass"];
+        };
         readonly Schedule: {
             readonly items: readonly components["schemas"]["PublicSession"][];
             /** @description The studio's clock, which `day` and `time` are of. */
@@ -5383,9 +5372,9 @@ export interface components {
             readonly items: readonly components["schemas"]["SessionInfo"][];
         };
         readonly SessionState: ("open" | "cancelled" | "finished") | "draft";
-        /** @description Replaces them. What is left out gets its usual value. */
+        /** @description Replaces all of them. */
         readonly SetBookingRules: {
-            readonly rules: components["schemas"]["BookingPolicy"];
+            readonly rules: components["schemas"]["RuleSet"];
             readonly studio_id: string;
             /** Format: uint32 */
             readonly version: number;
@@ -5625,7 +5614,7 @@ export interface components {
         readonly UsePass: {
             readonly booking_id: string;
             /**
-             * @description Without it, the pass that ends first.
+             * @description Without it, the best one: for this course, of a membership, then the first to end.
              * @default null
              */
             readonly pass_id: string | null;

@@ -5,7 +5,7 @@ use std::num::NonZeroU16;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::id::{Booking, Id, Pass, Person};
+use openmind_core::id::{Booking, Id, Pass, PassUse, Person};
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassFacts, UsedDays, UsesLeft, Window};
 use openmind_core::product::{Coverage, Lasts, ProductTerms};
@@ -188,6 +188,32 @@ impl<S: Sql> PassRepo for SqlRepos<'_, S> {
             },
         )?;
         Ok(first(found))
+    }
+
+    fn last_of(&self, booking: &Id<Booking>) -> Result<Option<Id<Pass>>, DbFault> {
+        let found = self.0.rows(
+            "SELECT entitlement_id FROM entitlement_uses WHERE booking_id = ?
+             ORDER BY at DESC, use_id DESC LIMIT 1",
+            &[booking.as_str().into()],
+            |row| parsed(row, "entitlement_id"),
+        )?;
+        Ok(first(found))
+    }
+
+    fn note_earned(&self, held: &Id<PassUse>, now: Timestamp) -> Result<bool, DbFault> {
+        let added = self.0.run(
+            "INSERT INTO earned_uses (use_id, at) VALUES (?, ?) ON CONFLICT DO NOTHING",
+            &[held.as_str().into(), at(now)],
+        )?;
+        Ok(added > 0)
+    }
+
+    fn undo_earned(&self, held: &Id<PassUse>) -> Result<bool, DbFault> {
+        let removed = self.0.run(
+            "DELETE FROM earned_uses WHERE use_id = ?",
+            &[held.as_str().into()],
+        )?;
+        Ok(removed > 0)
     }
 
     fn add_use(&self, line: &UseRow, now: Timestamp) -> Result<(), DbFault> {

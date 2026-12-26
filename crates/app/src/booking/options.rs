@@ -13,7 +13,7 @@ use openmind_core::id::{Id, Pass, Person};
 use openmind_core::pass::Wish;
 use openmind_ports::repos::Repos;
 
-use super::{Place, current, facts, refused};
+use super::{Place, current, facts, refused, waitlist, wish_of};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
 use crate::passes::told;
@@ -91,12 +91,14 @@ impl Query for GetBookingOptions {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingOptions, Stop> {
         let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
         let place = Place::for_clients(&self.session_id, repos)?;
+        // As the booking would. A question keeps nothing of it.
+        waitlist::fill(&place, repos, ask)?;
         let current = current(&place, &person, repos, ask.now)?;
         let facts = facts(&place, &person, current.as_ref(), repos, ask.now)?;
         let wish = BookingAsk {
             by: AskedBy::Client,
             mode: self.attendance.unwrap_or(place.usual_mode()),
-            pay: PayWish::Pass(Wish::Best),
+            pay: wish_of(current.as_ref(), &PayWish::Pass(Wish::Best), repos)?,
             if_full: IfFull::Refuse,
         };
         let state = current.as_ref().map(|row| row.state);

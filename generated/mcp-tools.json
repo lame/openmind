@@ -2294,7 +2294,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first.",
+    "description": "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first, and what they have booked is cancelled first.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -12359,7 +12359,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Changes a series from a day on. It goes on as a new series. What was changed on a single time by hand stays.",
+    "description": "Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "Changes a series from a day on. What was before keeps its shape.",
@@ -13081,7 +13081,7 @@
         },
         "pass_id": {
           "default": null,
-          "description": "Without it, the pass that ends first.",
+          "description": "Without it, the best one: for this course, of a membership, then the first to end.",
           "pattern": "^pas_[0-9a-z]{26}$",
           "type": [
             "string",
@@ -13121,7 +13121,7 @@
           "type": "string"
         },
         "kept_until": {
-          "description": "The place is kept until then. It must be paid before.",
+          "description": "The place is kept until then: a held one for the payment, an offered one for a yes.",
           "type": [
             "string",
             "null"
@@ -13813,7 +13813,7 @@
         },
         "pass_id": {
           "default": null,
-          "description": "Without it, the pass that ends first. Without any pass, they pay at the desk.",
+          "description": "Without it, the best one: for this course, of a membership, then the first to end. Without any pass, they pay at the desk.",
           "pattern": "^pas_[0-9a-z]{26}$",
           "type": [
             "string",
@@ -13872,7 +13872,7 @@
           "type": "string"
         },
         "kept_until": {
-          "description": "The place is kept until then. It must be paid before.",
+          "description": "The place is kept until then: a held one for the payment, an offered one for a yes.",
           "type": [
             "string",
             "null"
@@ -14002,7 +14002,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Notes that someone came. Instructors can do it for their own sessions. It is possible from twelve hours before the start.",
+    "description": "Notes that someone came. Instructors can do it for their own sessions. It is possible from twelve hours before the start to a day after the end.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "Someone came.",
@@ -14232,7 +14232,7 @@
         },
         "pass_id": {
           "default": null,
-          "description": "Without it, the pass that ends first.",
+          "description": "Without it, the best one: for this course, of a membership, then the first to end.",
           "pattern": "^pas_[0-9a-z]{26}$",
           "type": [
             "string",
@@ -14695,24 +14695,22 @@
     "outputSchema": {
       "properties": {
         "rules": {
-          "description": "Read from what is stored, so a field that is missing there has its usual value.",
+          "additionalProperties": false,
+          "description": "Every rule of a studio about bookings.",
           "properties": {
             "cancel_minutes": {
-              "default": 720,
               "description": "How many minutes before the start one can still cancel for free.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
             },
             "closes_minutes": {
-              "default": 0,
               "description": "How many minutes before the start booking closes.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
             },
             "extra_days": {
-              "default": 7,
               "description": "Days added to a pass that ends within a week, when the studio cancels a session.",
               "format": "uint16",
               "maximum": 65535,
@@ -14720,7 +14718,6 @@
               "type": "integer"
             },
             "late_cancel": {
-              "default": "keep_use",
               "description": "After a late cancel.",
               "oneOf": [
                 {
@@ -14737,7 +14734,6 @@
               ]
             },
             "no_show": {
-              "default": "keep_use",
               "description": "When someone does not come.",
               "oneOf": [
                 {
@@ -14758,14 +14754,12 @@
               ]
             },
             "offer_minutes": {
-              "default": 60,
               "description": "How long an offered place is kept.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
             },
             "opens_days": {
-              "default": 60,
               "description": "How many days before the start booking opens.",
               "format": "uint16",
               "maximum": 65535,
@@ -14773,14 +14767,12 @@
               "type": "integer"
             },
             "quiet_minutes": {
-              "default": 120,
               "description": "In these last minutes nobody is moved up from the waitlist.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
             },
             "waitlist": {
-              "default": "book_them",
               "oneOf": [
                 {
                   "enum": [
@@ -14801,7 +14793,6 @@
               ]
             },
             "waitlist_most": {
-              "default": 20,
               "description": "How many can wait for one session.",
               "format": "uint16",
               "maximum": 65535,
@@ -14809,7 +14800,6 @@
               "type": "integer"
             },
             "without_pass": {
-              "default": "refuse",
               "description": "When a client has no pass for what they want to book.",
               "oneOf": [
                 {
@@ -14831,6 +14821,19 @@
               ]
             }
           },
+          "required": [
+            "opens_days",
+            "closes_minutes",
+            "cancel_minutes",
+            "late_cancel",
+            "no_show",
+            "waitlist",
+            "waitlist_most",
+            "offer_minutes",
+            "quiet_minutes",
+            "extra_days",
+            "without_pass"
+          ],
           "type": "object"
         },
         "version": {
@@ -14859,27 +14862,25 @@
     "description": "Replaces the rules of a studio. They count at once, also for what is booked already.",
     "inputSchema": {
       "additionalProperties": false,
-      "description": "Replaces them. What is left out gets its usual value.",
+      "description": "Replaces all of them.",
       "properties": {
         "rules": {
-          "description": "Read from what is stored, so a field that is missing there has its usual value.",
+          "additionalProperties": false,
+          "description": "Every rule of a studio about bookings.",
           "properties": {
             "cancel_minutes": {
-              "default": 720,
               "description": "How many minutes before the start one can still cancel for free.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
             },
             "closes_minutes": {
-              "default": 0,
               "description": "How many minutes before the start booking closes.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
             },
             "extra_days": {
-              "default": 7,
               "description": "Days added to a pass that ends within a week, when the studio cancels a session.",
               "format": "uint16",
               "maximum": 65535,
@@ -14887,7 +14888,6 @@
               "type": "integer"
             },
             "late_cancel": {
-              "default": "keep_use",
               "description": "After a late cancel.",
               "oneOf": [
                 {
@@ -14904,7 +14904,6 @@
               ]
             },
             "no_show": {
-              "default": "keep_use",
               "description": "When someone does not come.",
               "oneOf": [
                 {
@@ -14925,14 +14924,12 @@
               ]
             },
             "offer_minutes": {
-              "default": 60,
               "description": "How long an offered place is kept.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
             },
             "opens_days": {
-              "default": 60,
               "description": "How many days before the start booking opens.",
               "format": "uint16",
               "maximum": 65535,
@@ -14940,14 +14937,12 @@
               "type": "integer"
             },
             "quiet_minutes": {
-              "default": 120,
               "description": "In these last minutes nobody is moved up from the waitlist.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
             },
             "waitlist": {
-              "default": "book_them",
               "oneOf": [
                 {
                   "enum": [
@@ -14968,7 +14963,6 @@
               ]
             },
             "waitlist_most": {
-              "default": 20,
               "description": "How many can wait for one session.",
               "format": "uint16",
               "maximum": 65535,
@@ -14976,7 +14970,6 @@
               "type": "integer"
             },
             "without_pass": {
-              "default": "refuse",
               "description": "When a client has no pass for what they want to book.",
               "oneOf": [
                 {
@@ -14998,6 +14991,19 @@
               ]
             }
           },
+          "required": [
+            "opens_days",
+            "closes_minutes",
+            "cancel_minutes",
+            "late_cancel",
+            "no_show",
+            "waitlist",
+            "waitlist_most",
+            "offer_minutes",
+            "quiet_minutes",
+            "extra_days",
+            "without_pass"
+          ],
           "type": "object"
         },
         "studio_id": {

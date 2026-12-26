@@ -78,6 +78,7 @@ impl Command for CancelBooking {
             });
         }
         let place = Place::read(&row.session, repos)?;
+        place.check_ours()?;
         cancel(row, &place, CancelledBy::Client, repos, ask)
     }
 }
@@ -109,6 +110,7 @@ impl Command for CancelForClient {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingCancelled, Stop> {
         let row = found(&self.booking_id, repos)?;
         let place = Place::in_studio(&row.session, &self.studio_id, repos)?;
+        place.check_ours()?;
         let by = if self.forgive {
             CancelledBy::StaffForgiving
         } else {
@@ -118,7 +120,8 @@ impl Command for CancelForClient {
     }
 }
 
-/// The studio cancelled the session. Everyone gets their visit back, and a pass that would end
+/// The studio cancelled the session. Everyone gets their visit back, also who
+/// had cancelled late, and a pass that would end
 /// soon lasts a little longer.
 pub fn session_cancelled(
     session: &SessionRow,
@@ -126,17 +129,14 @@ pub fn session_cancelled(
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     let rows = repos.bookings().live_in(&session.id)?;
-    if rows.is_empty() {
-        return Ok(());
-    }
+    let late = repos.bookings().late(&session.id, None)?;
     let place = Place::of(session.clone(), repos)?;
+    let mut ended: Vec<_> = late.into_iter().map(|row| row.id).collect();
     for row in rows {
-        // Someone who was already marked as missing is not there to hear of it.
-        if row.state.next(BookingEvent::SessionCancelled).is_err() {
-            continue;
-        }
-        let row = step(row, BookingEvent::SessionCancelled, None, repos, ask)?;
-        let Some(held) = passes::give_back(&row.id, repos, ask)? else {
+        ended.push(step(row, BookingEvent::SessionCancelled, None, repos, ask)?.id);
+    }
+    for booking in &ended {
+        let Some(held) = passes::give_back(booking, repos, ask)? else {
             continue;
         };
         if let Some(pass) = repos.passes().get(&held.pass)? {

@@ -94,6 +94,7 @@ fn client(if_full: IfFull) -> BookingAsk {
 fn staff(if_full: IfFull) -> BookingAsk {
     BookingAsk {
         by: AskedBy::Staff,
+        pay: PayWish::PassOrDesk,
         ..client(if_full)
     }
 }
@@ -156,6 +157,7 @@ fn every_state_and_event() {
         (S::Attended, E::SessionCancelled, S::Cancelled),
         (S::NoShow, E::CheckedIn, S::Attended),
         (S::NoShow, E::Forgiven, S::Cancelled),
+        (S::NoShow, E::SessionCancelled, S::Cancelled),
     ];
     for state in S::ALL {
         for event in events {
@@ -236,7 +238,7 @@ fn who_waits_can_take_a_place_that_is_free_again() {
         current: Some(BookingState::Waitlisted),
         ..facts
     };
-    let now = hours_before(1);
+    let now = hours_before(3);
     let taken = decide_booking(&waits(facts()), &client(IfFull::Wait), now);
     assert!(uses_pass(&taken));
     let still = decide_booking(&waits(full()), &client(IfFull::Wait), now);
@@ -293,16 +295,12 @@ fn without_a_pass_the_policy_decides_for_clients() {
 }
 
 #[test]
-fn only_the_desk_can_leave_a_pass_unused() {
-    let at_desk = |ask| BookingAsk {
+fn who_pays_at_the_desk_keeps_the_pass() {
+    let ask = BookingAsk {
         pay: PayWish::AtDesk,
-        ..ask
+        ..staff(IfFull::Refuse)
     };
-    let now = hours_before(24);
-    let ask = at_desk(staff(IfFull::Refuse));
-    assert_eq!(decide_booking(&facts(), &ask, now), AT_DESK);
-    let ask = at_desk(client(IfFull::Refuse));
-    assert!(uses_pass(&decide_booking(&facts(), &ask, now)));
+    assert_eq!(decide_booking(&facts(), &ask, hours_before(24)), AT_DESK);
 }
 
 #[test]
@@ -411,9 +409,21 @@ fn a_free_place_goes_to_the_first_in_line_but_never_as_a_surprise() {
         free_place(&asks, start(), hours_before(24)),
         FreePlace::Offer { until }
     );
-    let until = hours_before(12);
+    // Ten minutes before the limit they still get the whole hour.
+    let until = at(-670);
     let near = at(-730);
     assert_eq!(free_place(&asks, start(), near), FreePlace::Offer { until });
+    // No offer outlives booking, and none is too short to be seen.
+    let closes = BookingPolicy {
+        closes_minutes: 240,
+        ..asks
+    };
+    let until = hours_before(4);
+    assert_eq!(
+        free_place(&closes, start(), at(-250)),
+        FreePlace::Offer { until }
+    );
+    assert_eq!(free_place(&closes, start(), at(-244)), FreePlace::Leave);
     let off = BookingPolicy {
         waitlist: WaitlistRule::Off,
         ..policy

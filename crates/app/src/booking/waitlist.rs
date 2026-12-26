@@ -11,9 +11,8 @@ use openmind_core::schedule::SessionState;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
 
-use super::{Place, facts, step};
+use super::{Place, facts, pay, step, wish_of};
 use crate::action::{Ask, Stop};
-use crate::passes;
 
 /// More than one session can ever keep for people who are paying or thinking.
 const ALL: u32 = 10_000;
@@ -60,7 +59,7 @@ fn move_up(
     let wish = BookingAsk {
         by: AskedBy::Client,
         mode: first.mode,
-        pay: PayWish::Pass(Wish::Best),
+        pay: wish_of(Some(&first), &PayWish::Pass(Wish::Best), repos)?,
         if_full: IfFull::Refuse,
     };
     let starts_at = place.session.slot.starts_at;
@@ -92,11 +91,9 @@ fn move_up(
         }
     };
     match how {
-        (FreePlace::Give, pay) => {
+        (FreePlace::Give, how) => {
             let row = step(first, BookingEvent::PlaceGiven, None, repos, ask)?;
-            if let PayWith::Pass(used) = pay {
-                passes::take(&used, &row.id, repos, ask)?;
-            }
+            pay(&how, &row, place, repos, ask)?;
         }
         (FreePlace::Offer { until }, _) => {
             step(first, BookingEvent::PlaceOffered, Some(until), repos, ask)?;

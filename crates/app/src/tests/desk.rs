@@ -246,10 +246,12 @@ fn nothing_is_booked_or_settled_while_another_system_runs_the_studio() {
     let mut desk = Desk::open();
     desk.give_pass(EVE, 5);
     let class = desk.class("2027-01-05", 5);
-    desk.books(EVE, &class);
+    let eve = desk.books(EVE, &class).booking_id;
     let studio = &desk.classes.office.studio;
     studio.script("UPDATE merchants SET state = 'shadow', live_from_at = NULL");
     let refused = desk.act(CY, &for_client(&class, FLO));
+    assert_eq!(code(refused), Some(ProblemCode::NotLive));
+    let refused = desk.act(CY, &cancels(&eve, true));
     assert_eq!(code(refused), Some(ProblemCode::NotLive));
     desk.at("2027-01-07T01:00:00Z");
     desk.classes.work();
@@ -261,4 +263,100 @@ fn nothing_is_booked_or_settled_while_another_system_runs_the_studio() {
     desk.at("2027-01-08T01:00:00Z");
     desk.classes.work();
     assert_eq!(desk.finals(), 0);
+}
+
+const UNDONE: &str = "SELECT count(*) AS n FROM events WHERE kind = 'PassUseUndone'";
+
+fn cancels(booking_id: &Id<Booking>, forgive: bool) -> CancelForClient {
+    CancelForClient {
+        studio_id: id(1),
+        booking_id: booking_id.clone(),
+        forgive,
+    }
+}
+
+/// Eve booked at a studio that marks nobody, and the day after has passed.
+fn trusted() -> (Desk, Id<Booking>) {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 5);
+    let trusting = BookingPolicy {
+        no_show: MissedRule::DoNotMark,
+        ..BookingPolicy::default()
+    };
+    assert!(desk.rules(trusting).is_ok());
+    let class = desk.class("2027-01-05", 5);
+    let eve = desk.books(EVE, &class).booking_id;
+    desk.at("2027-01-07T01:00:00Z");
+    desk.classes.work();
+    (desk, eve)
+}
+
+#[test]
+fn a_visit_that_is_cancelled_long_after_is_earned_once_or_not_at_all() {
+    let (desk, eve) = trusted();
+    assert!(desk.act(CY, &cancels(&eve, false)).is_ok());
+    assert_eq!((desk.finals(), desk.left(EVE)), (1, Some(4)));
+    let (desk, eve) = trusted();
+    assert!(desk.act(CY, &cancels(&eve, true)).is_ok());
+    assert_eq!((desk.finals(), desk.left(EVE)), (1, Some(5)));
+    assert_eq!(desk.classes.office.studio.count(UNDONE), 1);
+}
+
+#[test]
+fn who_the_desk_puts_in_line_without_a_pass_still_gets_the_place() {
+    let desk = Desk::open();
+    let class = desk.class("2027-01-08", 1);
+    let eve = desk.books(EVE, &class).booking_id;
+    let waits = BookForClient {
+        when_full: WhenFull::Wait,
+        ..for_client(&class, FLO)
+    };
+    assert!(desk.act(CY, &waits).is_ok());
+    assert!(desk.act(CY, &cancels(&eve, true)).is_ok());
+    let expected = [line("Flo", BookingState::Booked, Payment::Open)];
+    assert_eq!(desk.states(&class), expected);
+}
+
+#[test]
+fn what_ended_before_the_studio_went_live_is_not_earned() {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 5);
+    let class = desk.class("2027-01-05", 5);
+    desk.books(EVE, &class);
+    let studio = &desk.classes.office.studio;
+    // Noon the day after.
+    studio.script("UPDATE merchants SET live_from_at = 1799254800000");
+    desk.at("2027-01-07T01:00:00Z");
+    desk.classes.work();
+    assert_eq!(desk.finals(), 0);
+}
+
+#[test]
+fn who_was_marked_as_missing_and_came_pays_after_all_until_a_day_later() {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 5);
+    let kind = BookingPolicy {
+        no_show: MissedRule::GiveBack,
+        ..BookingPolicy::default()
+    };
+    assert!(desk.rules(kind).is_ok());
+    let class = desk.class("2027-01-05", 5);
+    let booking_id = desk.books(EVE, &class).booking_id;
+    desk.at("2027-01-05T23:10:00Z");
+    let studio_id = id(1);
+    let missing = MarkNoShow {
+        studio_id,
+        booking_id: booking_id.clone(),
+    };
+    assert!(desk.act(CY, &missing).is_ok());
+    assert_eq!(desk.left(EVE), Some(5));
+    assert!(desk.check_in(CY, &booking_id).is_ok());
+    assert_eq!(desk.left(EVE), Some(4));
+}
+
+#[test]
+fn a_check_in_comes_too_late_once_all_is_settled() {
+    let (desk, _, [_, flo]) = settled();
+    let late = desk.check_in(CY, &flo);
+    assert_eq!(code(late), Some(ProblemCode::NotOpen));
 }

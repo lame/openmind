@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::booking::policy::BookingPolicy;
+use openmind_core::booking::policy::{
+    BookingPolicy, LateRule, MissedRule, WaitlistRule, WithoutPass,
+};
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{Booking, Id, Merchant, Pass, Person, Service, Session, Studio};
 use openmind_core::pass::{PassProblem, PassState};
@@ -25,7 +27,7 @@ pub struct BookSession {
     /// Without it, in the room if there is one.
     #[serde(default)]
     pub attendance: Option<Attendance>,
-    /// Without it, the pass that ends first.
+    /// Without it, the best one: for this course, of a membership, then the first to end.
     #[serde(default)]
     pub pass_id: Option<Id<Pass>>,
     /// Wait in line if it is full.
@@ -37,7 +39,7 @@ pub struct BookSession {
 pub struct BookingMade {
     pub booking_id: Id<Booking>,
     pub state: BookingState,
-    /// The place is kept until then. It must be paid before.
+    /// The place is kept until then: a held one for the payment, an offered one for a yes.
     #[schemars(with = "Option<String>")]
     pub kept_until: Option<Timestamp>,
 }
@@ -219,7 +221,7 @@ pub struct BookForClient {
     pub person_id: Id<Person>,
     #[serde(default)]
     pub attendance: Option<Attendance>,
-    /// Without it, the pass that ends first. Without any pass, they pay at the desk.
+    /// Without it, the best one: for this course, of a membership, then the first to end. Without any pass, they pay at the desk.
     #[serde(default)]
     pub pass_id: Option<Id<Pass>>,
     /// Leave their passes alone. They pay at the desk.
@@ -305,7 +307,7 @@ pub struct ForgiveBooking {
 pub struct UsePass {
     pub studio_id: Id<Studio>,
     pub booking_id: Id<Booking>,
-    /// Without it, the pass that ends first.
+    /// Without it, the best one: for this course, of a membership, then the first to end.
     #[serde(default)]
     pub pass_id: Option<Id<Pass>>,
 }
@@ -319,19 +321,67 @@ pub struct GetBookingRules {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct BookingRules {
-    pub rules: BookingPolicy,
+    pub rules: RuleSet,
     /// To send with the next change.
     pub version: u32,
 }
 
-/// Replaces them. What is left out gets its usual value.
+/// Replaces all of them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetBookingRules {
     pub studio_id: Id<Studio>,
-    pub rules: BookingPolicy,
+    pub rules: RuleSet,
     pub version: u32,
 }
+
+/// Every rule of a studio about bookings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RuleSet {
+    /// How many days before the start booking opens.
+    pub opens_days: u16,
+    /// How many minutes before the start booking closes.
+    pub closes_minutes: u32,
+    /// How many minutes before the start one can still cancel for free.
+    pub cancel_minutes: u32,
+    pub late_cancel: LateRule,
+    pub no_show: MissedRule,
+    pub waitlist: WaitlistRule,
+    /// How many can wait for one session.
+    pub waitlist_most: u16,
+    /// How long an offered place is kept.
+    pub offer_minutes: u32,
+    /// In these last minutes nobody is moved up from the waitlist.
+    pub quiet_minutes: u32,
+    /// Days added to a pass that ends within a week, when the studio cancels a session.
+    pub extra_days: u16,
+    pub without_pass: WithoutPass,
+}
+
+macro_rules! same_rules {
+    ($from:ident, $to:ident) => {
+        impl From<$from> for $to {
+            fn from(rules: $from) -> Self {
+                Self {
+                    opens_days: rules.opens_days,
+                    closes_minutes: rules.closes_minutes,
+                    cancel_minutes: rules.cancel_minutes,
+                    late_cancel: rules.late_cancel,
+                    no_show: rules.no_show,
+                    waitlist: rules.waitlist,
+                    waitlist_most: rules.waitlist_most,
+                    offer_minutes: rules.offer_minutes,
+                    quiet_minutes: rules.quiet_minutes,
+                    extra_days: rules.extra_days,
+                    without_pass: rules.without_pass,
+                }
+            }
+        }
+    };
+}
+same_rules!(BookingPolicy, RuleSet);
+same_rules!(RuleSet, BookingPolicy);
 
 /// From now on this merchant runs on Openmind: its clients can book.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

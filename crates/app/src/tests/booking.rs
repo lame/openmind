@@ -129,7 +129,7 @@ impl Desk {
             .count("SELECT version AS n FROM studios WHERE slug = 'x'");
         let command = SetBookingRules {
             studio_id: id(1),
-            rules,
+            rules: rules.into(),
             version: u32::try_from(version).unwrap(),
         };
         self.act(ANA, &command)
@@ -443,4 +443,121 @@ fn rules_that_make_no_sense_are_refused() {
         ..BookingPolicy::default()
     };
     assert_eq!(wrong(desk.rules(online)), field("without_pass"));
+}
+
+fn asks_them() -> BookingPolicy {
+    BookingPolicy {
+        waitlist: WaitlistRule::AskThem,
+        offer_minutes: 20,
+        ..BookingPolicy::default()
+    }
+}
+
+#[test]
+fn a_job_that_runs_in_between_does_not_make_an_offer_last_longer() {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 5);
+    desk.give_pass(FLO, 5);
+    assert!(desk.rules(asks_them()).is_ok());
+    desk.classes.work();
+    let class = desk.class("2027-01-08", 1);
+    let made: BookingMade = read(desk.book(EVE, &class));
+    desk.wait(FLO, &class);
+    desk.cancel(EVE, &made.booking_id);
+    desk.at("2027-01-05T14:05:00Z");
+    assert_eq!(desk.classes.work().to_string(), "2027-01-05T14:20:00Z");
+}
+
+#[test]
+fn who_cancels_late_and_books_again_pays_once() {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 1);
+    let class = desk.class("2027-01-08", 2);
+    let made: BookingMade = read(desk.book(EVE, &class));
+    desk.at("2027-01-08T12:00:00Z");
+    desk.cancel(EVE, &made.booking_id);
+    assert_eq!(desk.left(EVE), Some(0));
+    assert_eq!(desk.options(EVE, &class).outlook, Outlook::UsesPass);
+    assert!(desk.book(EVE, &class).is_ok());
+    assert_eq!(desk.left(EVE), Some(0));
+    let studio = &desk.classes.office.studio;
+    let sums = "SELECT sum(value_cents) AS n FROM entitlement_uses";
+    assert_eq!(studio.count(sums), 10_000);
+    assert_eq!(studio.count("SELECT count(*) AS n FROM earned_uses"), 0);
+}
+
+#[test]
+fn who_cancelled_late_gets_the_visit_back_when_the_class_is_cancelled() {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 5);
+    let class = desk.class("2027-01-08", 2);
+    let made: BookingMade = read(desk.book(EVE, &class));
+    desk.at("2027-01-08T12:00:00Z");
+    desk.cancel(EVE, &made.booking_id);
+    assert!(desk.act(ANA, &cancel(class)).is_ok());
+    assert_eq!(desk.left(EVE), Some(5));
+}
+
+#[test]
+fn a_waitlist_that_is_turned_on_again_moves() {
+    let desk = Desk::open();
+    desk.give_pass(EVE, 5);
+    desk.give_pass(FLO, 5);
+    let class = desk.class("2027-01-08", 1);
+    let made: BookingMade = read(desk.book(EVE, &class));
+    desk.wait(FLO, &class);
+    let off = BookingPolicy {
+        waitlist: WaitlistRule::Off,
+        ..BookingPolicy::default()
+    };
+    assert!(desk.rules(off).is_ok());
+    desk.cancel(EVE, &made.booking_id);
+    assert_eq!(desk.state(FLO), Some(BookingState::Waitlisted));
+    assert!(desk.rules(BookingPolicy::default()).is_ok());
+    assert_eq!(desk.options(EVE, &class).outlook, Outlook::CanWait);
+    desk.classes.work();
+    assert_eq!(desk.state(FLO), Some(BookingState::Booked));
+}
+
+#[test]
+fn the_pass_that_was_named_in_line_is_the_one_that_pays() {
+    let desk = Desk::open();
+    desk.give_pass(EVE, 5);
+    desk.give_pass(FLO, 5);
+    // Another pass of Flo, with fewer visits, which the rules would take first.
+    desk.classes.office.studio.script(
+        "INSERT INTO entitlements
+         VALUES ('pas_00000000090000000000000000', 'per_00000000060000000000000000',
+           'prd_00000000010000000000000000', 'mer_00000000010000000000000000',
+           'order', NULL, 2, 1000, '2027-01-01', '2027-01-31', 'active', 1);",
+    );
+    let class = desk.class("2027-01-08", 1);
+    let made: BookingMade = read(desk.book(EVE, &class));
+    let named = BookSession {
+        pass_id: Some(id(FLO)),
+        wait: true,
+        ..booking(&class)
+    };
+    assert!(desk.act(FLO, &named).is_ok());
+    desk.cancel(EVE, &made.booking_id);
+    let left: Vec<_> = desk.passes(FLO).iter().map(|pass| pass.left).collect();
+    assert_eq!(left, [Some(4), Some(2)]);
+}
+
+#[test]
+fn a_rule_with_a_wrong_name_is_refused() {
+    let mut rules = serde_json::to_value(SetBookingRules::example()).unwrap();
+    rules["rules"]["cancel_minute"] = 60.into();
+    assert!(serde_json::from_value::<SetBookingRules>(rules).is_err());
+}
+
+#[test]
+fn who_has_booked_something_is_not_archived() {
+    let desk = Desk::open();
+    let archive = openmind_contract::people::ArchivePerson { person_id: id(EVE) };
+    desk.give_pass(EVE, 5);
+    let made: BookingMade = read(desk.book(EVE, &desk.class("2027-01-08", 1)));
+    assert_eq!(code(desk.act(ANA, &archive)), Some(ProblemCode::InUse));
+    desk.cancel(EVE, &made.booking_id);
+    assert!(desk.act(ANA, &archive).is_ok());
 }
