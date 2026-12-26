@@ -9,9 +9,11 @@ use futures_util::future::join;
 use jiff::Timestamp;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
+use openmind_adapters::stripe::StripeAccounts;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
+use openmind_app::checkout::news;
 use openmind_app::effects::{self, Outside};
 use openmind_app::jobs;
 use openmind_app::live;
@@ -58,6 +60,7 @@ pub struct CompanyStore {
     files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
+    accounts: StripeAccounts,
     archive: BucketArchive,
     trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -87,6 +90,7 @@ impl DurableObject for CompanyStore {
             files: Rc::new(settings::files(&env)),
             outside_sign_in: settings::outside_sign_in(),
             programs: settings::programs(),
+            accounts: settings::card_accounts(),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
         }
@@ -107,7 +111,10 @@ impl DurableObject for CompanyStore {
             return routes::follow(store, code, &request);
         }
         match &self.secrets {
-            Some(secrets) => self.answer(store, secrets, request).await,
+            Some(secrets) => match request.path().strip_prefix(news::FOLDER) {
+                Some(name) => self.hear(store, secrets, (name, request)).await,
+                None => self.answer(store, secrets, request).await,
+            },
             None => routes::problem(ProblemCode::NotSetUp),
         }
     }
@@ -231,6 +238,33 @@ impl CompanyStore {
         Response::from_websocket(pair.client)
     }
 
+    /// Another service has news. It is known by its signature, so nobody signs in.
+    async fn hear(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        secrets: &Secrets,
+        news: (&str, Request),
+    ) -> Result<Response> {
+        let ask = ask(&Caller::VISITOR, WorkerClock.now(), "", secrets);
+        let heard = routes::news(store, &self.accounts, &ask, news).await;
+        // Anyone can send something here. Only what was signed gives us work.
+        if heard.as_ref().is_ok_and(|heard| heard.status_code() < 300) {
+            self.wake_for_next(store, secrets).await?;
+        }
+        heard
+    }
+
+    /// Comes back when a job or an effect is due, whichever is first.
+    async fn wake_for_next(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        secrets: &Secrets,
+    ) -> Result<Response> {
+        let next = effects::due(self.outside(store, secrets));
+        let own = jobs::next(store, &JobName::ALL, WorkerClock.now());
+        self.wake_at(next.and_then(|next| Ok(own?.min(next)))).await
+    }
+
     async fn answer(
         &self,
         store: &SqlStore<DurableDatabase>,
@@ -269,15 +303,13 @@ impl CompanyStore {
             let services = Services {
                 sign_in: &self.outside_sign_in,
                 programs: &self.programs,
+                accounts: &self.accounts,
             };
             routes::act(store, services, &ask, request).await
         };
         if changes {
             self.tell(store);
-            let next = effects::due(self.outside(store, secrets));
-            let own = jobs::next(store, &JobName::ALL, WorkerClock.now());
-            self.wake_at(next.and_then(|next| Ok(own?.min(next))))
-                .await?;
+            self.wake_for_next(store, secrets).await?;
         }
         response
     }
@@ -290,9 +322,12 @@ impl CompanyStore {
         Outside {
             store,
             clock: &WorkerClock,
-            root: &secrets.root,
+            secrets,
+            ids: &IDS,
             messages: &self.messages,
             files: &*self.files,
+            accounts: &self.accounts,
+            entropy: &WorkerEntropy,
         }
     }
 

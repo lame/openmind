@@ -7,6 +7,7 @@ use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::appointment::request::RequestState;
 use openmind_core::booking::BookingState;
+use openmind_core::card_account::AccountState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, ChangeSet, Channel,
@@ -34,7 +35,10 @@ pub mod arrivals;
 pub mod backups;
 pub mod bookings;
 pub mod books;
+pub mod card_payments;
+pub mod card_refunds;
 pub mod change_sets;
+pub mod connections;
 pub mod courses;
 pub mod directory;
 pub mod experiments;
@@ -67,7 +71,10 @@ use arrivals::ArrivalRepo;
 use backups::BackupRepo;
 use bookings::BookingRepo;
 use books::BookRepo;
+use card_payments::CardPaymentRepo;
+use card_refunds::CardRefundRepo;
 use change_sets::ChangeSetRepo;
+use connections::ConnectionRepo;
 use courses::CourseRepo;
 use directory::DirectoryRepo;
 use experiments::{ExperimentRepo, LinkRepo};
@@ -127,6 +134,9 @@ pub trait Repos {
     fn bookings(&self) -> &dyn BookingRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
+    fn card_payments(&self) -> &dyn CardPaymentRepo;
+    fn card_refunds(&self) -> &dyn CardRefundRepo;
+    fn connections(&self) -> &dyn ConnectionRepo;
     fn directory(&self) -> &dyn DirectoryRepo;
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
@@ -232,6 +242,10 @@ pub enum DomainEvent {
     },
     SignInProviderRemoved {
         provider: Provider,
+    },
+    CardAccountMoved {
+        merchant: Id<Merchant>,
+        to: AccountState,
     },
     CustomRoleSaved {
         role: Id<CustomRole>,
@@ -369,8 +383,17 @@ pub enum DomainEvent {
         membership: Id<Membership>,
         what: MembershipChange,
     },
-    /// Some or all of the money went back.
+    /// It was paid by card when it could not be given any more, so the money goes back.
+    OrderSentBack {
+        order: Id<Order>,
+    },
+    /// Some or all of the money went back, or is on its way.
     OrderRefunded {
+        order: Id<Order>,
+        refund: Id<Refund>,
+    },
+    /// The money of a refund did not arrive, so the studio has it still.
+    RefundFailed {
         order: Id<Order>,
         refund: Id<Refund>,
     },
@@ -523,10 +546,10 @@ impl DomainEvent {
             appointment_request request: RequestMoved;
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
-            merchant merchant: BooksClosed | TaxRatesChanged | WentLive;
+            merchant merchant: BooksClosed | TaxRatesChanged | WentLive | CardAccountMoved;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
-            order order: OrderPaid | OrderRefunded;
+            order order: OrderPaid | OrderSentBack | OrderRefunded | RefundFailed;
             membership membership: MembershipChanged;
             pass pass: PassUsed | PassUseReturned | PassUseFinal | PassUseUndone | PassExtended
                 | PassChanged;

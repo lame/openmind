@@ -162,11 +162,15 @@ fn an_order_meets_every_event() {
         (OrderEvent::GivenUp, [void, void, None, None, None, None]),
         (
             OrderEvent::RefundedInPart,
-            [None, None, part, part, None, None],
+            [None, None, part, part, part, None],
         ),
         (
             OrderEvent::RefundedInFull,
             [None, None, full, full, None, None],
+        ),
+        (
+            OrderEvent::NothingRefunded,
+            [None, None, None, paid, paid, None],
         ),
     ] {
         assert_eq!(row(event), expected, "{event:?}");
@@ -279,4 +283,19 @@ proptest! {
         prop_assert_eq!((line.refunded, line.tax_refunded), (line.paid, line.tax));
         prop_assert_eq!(line.unearned, Cents::ZERO);
     }
+}
+
+#[test]
+fn after_a_refund_that_did_not_arrive_tax_is_never_taken_twice() {
+    // A small one before took a cent of tax, and one before that did not arrive.
+    let line = RefundableLine {
+        paid: amount(10_000),
+        tax: amount(909),
+        refunded: amount(1),
+        tax_refunded: amount(1),
+        unearned: amount(9_091),
+        ..PACK
+    };
+    let parts = refund_line(&line, amount(1), AfterRefund::Keeps).unwrap();
+    assert_eq!(parts.tax, Cents::ZERO);
 }

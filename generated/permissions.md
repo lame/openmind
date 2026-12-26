@@ -32,6 +32,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_company` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
 | `change_company` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `list_sign_in_providers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `connect_card_account` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `disconnect_card_account` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `list_team` | Reads | `Can(RolesEdit, Company)` | only a person | OwnPages |
@@ -80,6 +82,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_tax_rates` | Reads | `AnyOf([Can(OfferEdit, Company), Can(MoneyEdit, Company)])` | ReadStudio | OwnPages |
 | `add_tax_rate` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `end_tax_rate` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
+| `list_card_accounts` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `money_statement` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
 | `close_month` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `list_people` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
@@ -196,8 +199,14 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_my_memberships` | Reads | `SignedIn` | only a person | StudioSites |
 | `start_sale` | Draft | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `pay_sale` | Money | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
+| `start_checkout` | Money | `SignedIn` | only a person | OwnPages |
+| `get_card_form` | Reads | `SignedIn` | only a person | OwnPages |
+| `check_checkout` | Change | `SignedIn` | only a person | OwnPages |
+| `leave_checkout` | Change | `SignedIn` | only a person | OwnPages |
 | `drop_sale` | Draft | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `refund_order` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
+| `list_unused_money` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
+| `note_money_returned` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
 | `freeze_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
 | `freeze_my_membership` | Money | `SignedIn` | only a person | StudioSites |
 | `unfreeze_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |

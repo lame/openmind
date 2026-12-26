@@ -8,7 +8,10 @@ use openmind_ports::repos::arrivals::ArrivalRepo;
 use openmind_ports::repos::backups::BackupRepo;
 use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
+use openmind_ports::repos::card_payments::CardPaymentRepo;
+use openmind_ports::repos::card_refunds::CardRefundRepo;
 use openmind_ports::repos::change_sets::ChangeSetRepo;
+use openmind_ports::repos::connections::ConnectionRepo;
 use openmind_ports::repos::courses::CourseRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
@@ -42,8 +45,11 @@ mod arrivals;
 mod backups;
 mod bookings;
 mod books;
+mod card_payments;
+mod card_refunds;
 pub mod change_sets;
 mod company;
+mod connections;
 mod courses;
 mod directory;
 mod effects;
@@ -152,6 +158,16 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn company(&self) -> &dyn CompanyRepo {
+        self
+    }
+    fn card_payments(&self) -> &dyn CardPaymentRepo {
+        self
+    }
+
+    fn card_refunds(&self) -> &dyn CardRefundRepo {
+        self
+    }
+    fn connections(&self) -> &dyn ConnectionRepo {
         self
     }
     fn effects(&self) -> &dyn EffectRepo {

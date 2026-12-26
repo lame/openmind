@@ -7,6 +7,7 @@ mod routes;
 mod settings;
 mod trial_restore;
 
+use openmind_app::checkout::news;
 use openmind_app::marketing::links::FOLDER;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::keys::token_hash;
@@ -46,7 +47,7 @@ async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
 /// The rest is the web app, which the platform serves by itself.
 fn is_ours(path: &str) -> bool {
     path == "/mcp"
-        || ["/api/", "/oauth/", FOLDER]
+        || ["/api/", "/oauth/", FOLDER, news::FOLDER]
             .iter()
             .any(|start| path.starts_with(start))
 }
@@ -78,7 +79,10 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
 fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     if guesses(path, method) {
         Some("SIGN_IN_LIMIT")
-    } else if path.starts_with("/api/v1/public/") || path.starts_with(FOLDER) {
+    } else if ["/api/v1/public/", FOLDER, news::FOLDER]
+        .iter()
+        .any(|start| path.starts_with(start))
+    {
         Some("PUBLIC_LIMIT")
     } else {
         None

@@ -5,12 +5,14 @@ use openmind_app::action::Ask;
 use openmind_app::actions::{Failed, Input, Kind, Outcome, Sent, find};
 use openmind_app::agents::oauth;
 use openmind_app::before::{Services, before};
+use openmind_app::checkout::news::{News, hear_news};
 use openmind_app::marketing::{clips, links, media};
 use openmind_app::mcp;
 use openmind_contract::problem::{Problem, ProblemCode};
 use openmind_core::access::Actor;
 use openmind_platform::ambient::IDS;
 use openmind_ports::ambient::IdSource;
+use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::Store;
 use worker::{FormEntry, Headers, Method, Request, Response, Result};
 
@@ -186,6 +188,33 @@ pub fn follow(store: &dyn Store, code: &str, request: &Request) -> Result<Respon
     // Each opening is counted, and the link may lead elsewhere tomorrow.
     headers.set("Cache-Control", "no-store")?;
     Ok(Response::empty()?.with_status(302).with_headers(headers))
+}
+
+/// Hears what another service tells us by itself. It only wants to know whether to send it again.
+pub async fn news(
+    store: &dyn Store,
+    accounts: &dyn PaymentAccounts,
+    ask: &Ask<'_>,
+    (name, mut request): (&str, Request),
+) -> Result<Response> {
+    if request.method() != Method::Post {
+        return problem(ProblemCode::NotFound);
+    }
+    let signature = request.headers().get("Stripe-Signature")?;
+    let body = request.bytes().await?;
+    if body.len() > LONGEST_BODY {
+        return problem(ProblemCode::TooLarge);
+    }
+    let signed = (signature.as_deref().unwrap_or_default(), body.as_slice());
+    match hear_news(store, accounts, ask, name, signed) {
+        Ok(News::Taken) => Response::empty(),
+        Ok(News::NotGenuine) => problem(ProblemCode::NotAllowed),
+        Ok(News::NobodyHere) => problem(ProblemCode::NotFound),
+        Err(fault) => {
+            worker::console_error!("news: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
 }
 
 /// A refusal that comes before any action.

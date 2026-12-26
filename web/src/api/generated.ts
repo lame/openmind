@@ -1120,6 +1120,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/card-accounts": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Accounts that take cards
+         * @description Which account at Stripe takes the cards of each merchant, and whether it works. No key is ever shown.
+         */
+        readonly get: operations["list_card_accounts"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/card-accounts/connect": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Connect an account that takes cards
+         * @description Keeps the keys of a merchant's own Stripe account, after they were tried there. The secret one is sealed and never shown again.
+         */
+        readonly post: operations["connect_card_account"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/card-accounts/disconnect": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Disconnect an account that takes cards
+         * @description Forgets the keys of a merchant's Stripe account. Nobody can pay by card then. The account, its money and the address that its news go to stay as they are at Stripe. While a payment or a refund is under way, it is refused, unless `even_if_open` says that the key will never work again.
+         */
+        readonly post: operations["disconnect_card_account"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/change-sets": {
         readonly parameters: {
             readonly query?: never;
@@ -1214,6 +1274,86 @@ export interface paths {
          * @description Closes a set of changes without making any of them.
          */
         readonly post: operations["refuse_changes"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/checkout/card-form": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The form to pay in
+         * @description What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere.
+         */
+        readonly get: operations["get_card_form"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/checkout/check": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask what became of a payment
+         * @description Asks Stripe about the payment of an order of the caller. If it was paid, the caller has what they bought.
+         */
+        readonly post: operations["check_checkout"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/checkout/leave": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Give up buying
+         * @description Gives up an order of the caller that is not paid. Its form takes no money any more. If it was paid just before, it stays paid.
+         */
+        readonly post: operations["leave_checkout"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/checkout/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Start to buy
+         * @description Works out what the caller pays for visits, packs, memberships and things, and begins a payment by card. It holds for half an hour. Ask for the card form next.
+         */
+        readonly post: operations["start_checkout"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -3471,7 +3611,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay money back
-         * @description Notes that some or all of the money for one thing, or of a tip, went back to the client. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.
+         * @description Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.
          */
         readonly post: operations["refund_order"];
         readonly delete?: never;
@@ -3494,6 +3634,46 @@ export interface paths {
         readonly get: operations["money_statement"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/unused": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Money that has to go back
+         * @description Payments by card that came too late to give anything for them, and are not back at the client yet. They go back by themselves. One that stays needs a look at Stripe.
+         */
+        readonly get: operations["list_unused_money"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/unused/returned": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Note that money went back
+         * @description Says that a payment which came too late went back in another way, at Stripe itself or by hand. It is not sent back again. It does not move any money.
+         */
+        readonly post: operations["note_money_returned"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -5280,6 +5460,7 @@ export interface components {
             /** @description The site that describes it. `None` for one that the company wrote down. */
             readonly site?: string | null;
         };
+        readonly AccountState: ("working" | "paused" | "removed") | "connecting" | "needs_sign_in";
         /** @description The same for a client, by the desk. */
         readonly AddClientPlace: {
             readonly address: string;
@@ -5782,6 +5963,39 @@ export interface components {
             readonly session_id: string;
             readonly studio_id: string;
         };
+        readonly CardAccount: {
+            readonly connection_id: string;
+            /**
+             * @description With `test`, cards are only played with: nobody pays, and what they buy is given all the
+             *     same.
+             */
+            readonly money: components["schemas"]["MoneyKind"];
+            readonly state: components["schemas"]["AccountState"];
+        };
+        readonly CardAccounts: {
+            /** @description Every merchant, also one without an account. */
+            readonly items: readonly components["schemas"]["MerchantCards"][];
+        };
+        /** @description What a page needs to show the card form of Stripe. */
+        readonly CardForm: {
+            /**
+             * @description Opens the form. Missing while the payment is still being made, so ask again a moment later,
+             *     and once there is nothing left to do.
+             */
+            readonly client_secret?: string | null;
+            /** @description The last card was refused. The form takes another one. */
+            readonly declined: boolean;
+            /** @description Names the studio's account to Stripe. */
+            readonly public_key: string;
+            readonly state: components["schemas"]["PaymentState"];
+        };
+        readonly CardPayment: {
+            readonly failure?: components["schemas"]["PaymentFailure"] | null;
+            /** @description With `sent_back`, how far the money is on its way back. After `failed` it is tried again. */
+            readonly money_back?: components["schemas"]["RefundState"] | null;
+            readonly payment_id: string;
+            readonly state: components["schemas"]["PaymentState"];
+        };
         /** @description Replaces all of it. What is booked stays as it was booked. */
         readonly ChangeAppointmentOption: {
             readonly appointment_option_id: string;
@@ -6103,10 +6317,19 @@ export interface components {
         readonly Channels: {
             readonly items: readonly components["schemas"]["ChannelInfo"][];
         };
+        /** @description Asks what became of the payment. A page sends it when the card form says that it is done. */
+        readonly CheckCheckout: {
+            readonly order_id: string;
+        };
         /** @description Someone came. */
         readonly CheckIn: {
             readonly booking_id: string;
             readonly studio_id: string;
+        };
+        readonly Checkout: {
+            readonly order: components["schemas"]["OrderInfo"];
+            /** @description Nothing for an order that costs nothing, which is paid at once. */
+            readonly payment?: components["schemas"]["CardPayment"] | null;
         };
         readonly ChosenVersion: {
             readonly content: components["schemas"]["VersionContent"];
@@ -6203,6 +6426,14 @@ export interface components {
         readonly ConfirmAuthenticator: {
             /** @description The six digits the app shows now, as proof that it works. */
             readonly code: string;
+        };
+        /** @description Connects an account, or brings new keys for the one that is there. */
+        readonly ConnectCardAccount: {
+            readonly merchant_id: string;
+            /** @description The publishable key of the same account, which begins with `pk_`. */
+            readonly public_key: string;
+            /** @description A restricted key, which begins with `rk_`. */
+            readonly secret_key: string;
         };
         readonly Contact: {
             readonly address: components["schemas"]["ContactAddress"];
@@ -6585,6 +6816,15 @@ export interface components {
          * @enum {string}
          */
         readonly Digital: "none" | "one_to_one" | "group" | "recorded" | "mixed";
+        readonly DisconnectCardAccount: {
+            readonly connection_id: string;
+            /**
+             * @description For a key that will never work again. Payments under way count as not made then, and refunds
+             *     that Stripe did not confirm as not sent. Whether it was so shows only at Stripe.
+             * @default false
+             */
+            readonly even_if_open: boolean;
+        };
         /** @description Nothing more to say. */
         readonly Done: Record<string, never>;
         /** @description Gives up a sale that was not paid. */
@@ -7043,6 +7283,10 @@ export interface components {
         };
         /** @description After a late cancel. */
         readonly LateRule: "give_back" | "keep_use";
+        /** @description Gives up the order, so that its form takes no money any more. */
+        readonly LeaveCheckout: {
+            readonly order_id: string;
+        };
         /** @description Takes one person out of a course. */
         readonly LeaveCourse: {
             readonly course_run_id: string;
@@ -7215,6 +7459,11 @@ export interface components {
             readonly items: readonly components["schemas"]["MembershipInfo"][];
         };
         readonly MembershipState: ("active" | "frozen" | "ended") | "pending" | "past_due" | "ending";
+        readonly MerchantCards: {
+            readonly account?: components["schemas"]["CardAccount"] | null;
+            readonly merchant_id: string;
+            readonly merchant_name: string;
+        };
         /** @description When someone does not come. */
         readonly MissedRule: "keep_use" | "give_back" | "do_not_mark";
         readonly MissingForm: {
@@ -7228,6 +7477,11 @@ export interface components {
                 readonly [key: string]: string;
             };
         };
+        /**
+         * @description Whether real money moves. Stripe has a separate world to try things in.
+         * @enum {string}
+         */
+        readonly MoneyKind: "real" | "test";
         readonly MoneyStatement: {
             /** @description The last day of the last closed month. */
             readonly closed_through?: string | null;
@@ -7329,6 +7583,11 @@ export interface components {
         readonly NoteGoalReached: {
             readonly goal: components["schemas"]["ExperimentGoal"];
             readonly visitor: string;
+        };
+        /** @description Notes that such money went back in another way: at Stripe itself, or by hand. */
+        readonly NoteMoneyReturned: {
+            readonly payment_id: string;
+            readonly reason: string;
         };
         /** @description The desk saw the form signed on paper. */
         readonly NotePaperForm: {
@@ -7558,6 +7817,7 @@ export interface components {
             readonly order_id: string;
             readonly paid_at?: string | null;
             readonly payments: readonly components["schemas"]["PaymentInfo"][];
+            readonly refunds: readonly components["schemas"]["RefundInfo"][];
             readonly state: components["schemas"]["OrderState"];
             readonly studio_id: string;
             /** @description Whole cents: 1999 is 19.99 */
@@ -7733,14 +7993,17 @@ export interface components {
             readonly version: number;
         };
         readonly Payment: ("pass" | "order") | "open" | "not_needed";
+        /** @description Why no money came. */
+        readonly PaymentFailure: "declined" | "not_taken" | "given_up" | "sent_back";
         readonly PaymentInfo: {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
             readonly payment_id: string;
-            /** @description Whole cents: 1999 is 19.99 */
+            /** @description Also what is still on its way back. */
             readonly refunded: number;
             readonly with: components["schemas"]["Tender"];
         };
+        readonly PaymentState: ("starting" | "processing" | "cancelling" | "succeeded" | "failed" | "cancelled") | "needs_client" | "uncertain";
         /** @description Takes the money, and gives what was bought. Together the payments must be the whole total. */
         readonly PaySale: {
             readonly order_id: string;
@@ -8044,7 +8307,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -8277,6 +8540,18 @@ export interface components {
             readonly order: components["schemas"]["OrderInfo"];
             readonly refund_id: string;
         };
+        readonly RefundInfo: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            readonly at: string;
+            readonly back_to: components["schemas"]["BackTo"];
+            /** @description Nothing for the tip. */
+            readonly order_line_id?: string | null;
+            readonly payment_id: string;
+            readonly refund_id: string;
+            /** @description One that failed counts for nothing: the money is still at the studio. */
+            readonly state: components["schemas"]["RefundState"];
+        };
         /** @description Pays back some or all of one line, or of the tip. */
         readonly RefundOrder: {
             /** @description What becomes of the pass. It means nothing for other things. */
@@ -8294,6 +8569,8 @@ export interface components {
             readonly payment_id: string;
             readonly reason: string;
         };
+        /** @enum {string} */
+        readonly RefundState: "starting" | "processing" | "succeeded" | "failed" | "uncertain";
         readonly RefuseChanges: {
             readonly change_set_id: string;
         };
@@ -8989,6 +9266,11 @@ export interface components {
             readonly standing_id: string;
         };
         readonly StartAuthenticator: Record<string, never>;
+        /** @description Works out what the caller has to pay, and begins a payment for it. It holds for half an hour. */
+        readonly StartCheckout: {
+            readonly lines: readonly components["schemas"]["SaleLine"][];
+            readonly studio_id: string;
+        };
         readonly StartClip: {
             /**
              * Format: uint32
@@ -9236,6 +9518,18 @@ export interface components {
         readonly UntagPerson: {
             readonly person_id: string;
             readonly tag_id: string;
+        };
+        readonly UnusedMoney: {
+            readonly items: readonly components["schemas"]["UnusedPayment"][];
+        };
+        readonly UnusedPayment: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            readonly order: components["schemas"]["OrderInfo"];
+            readonly payment_id: string;
+            readonly since: string;
+            /** @description Of the last try. */
+            readonly state: components["schemas"]["RefundState"];
         };
         readonly UpdateMe: {
             /** @description May be empty. */
@@ -11691,6 +11985,120 @@ export interface operations {
             };
         };
     };
+    readonly list_card_accounts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CardAccounts"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly connect_card_account: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "merchant_id": "mer_00000000010000000000000000",
+                 *       "public_key": "pk_test_from_stripe",
+                 *       "secret_key": "rk_test_from_stripe"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ConnectCardAccount"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CardAccount"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly disconnect_card_account: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "connection_id": "con_00000000010000000000000000",
+                 *       "even_if_open": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DisconnectCardAccount"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_change_sets: {
         readonly parameters: {
             readonly query?: never;
@@ -11871,6 +12279,167 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_card_form: {
+        readonly parameters: {
+            readonly query: {
+                readonly order_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CardForm"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly check_checkout: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CheckCheckout"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Checkout"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly leave_checkout: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveCheckout"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Checkout"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_checkout: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "lines": [
+                 *         {
+                 *           "for_person_id": null,
+                 *           "product_id": "prd_00000000010000000000000000",
+                 *           "quantity": 1
+                 *         }
+                 *       ],
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StartCheckout"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Checkout"];
                 };
             };
             /** @description A problem */
@@ -16537,6 +17106,79 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["MoneyStatement"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_unused_money: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["UnusedMoney"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_money_returned: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "payment_id": "pay_00000000010000000000000000",
+                 *       "reason": "Refunded in the Stripe dashboard"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NoteMoneyReturned"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

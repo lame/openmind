@@ -20,13 +20,12 @@ use openmind_ports::repos::orders::OrderLineRow;
 use openmind_ports::repos::products::{PriceRow, ProductRow, TaxRateRow};
 use openmind_ports::repos::schedule::SessionRow;
 
+use super::MOST_LINES;
 use crate::action::{Ask, Stop};
 use crate::courses::joining::{Joiner, check_join, run_of};
 use crate::form::Form;
 use crate::plan::on_day;
 use crate::prices::versions;
-
-const MOST_LINES: usize = 50;
 
 /// All that is needed to know what something costs.
 pub struct Shelf {

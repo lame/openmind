@@ -49,22 +49,30 @@ This is Stripe Connect with *direct charges*: the sale is made on the studio's a
 - The studio sees the share on each payment, in the books (`platform_fees`) and in the month's report.
 - The platform key opens every connected account. So it is only in the payment relay, a Worker of its own with no public address, and each call is written down with its instance. The relay stores no person and no card.
 - Stripe sends events for all accounts to one address of the relay, which passes each to its instance. The relay checks Stripe's signature and signs the forwarded event with the control plane's key, which the instance knows from its release settings. As always, the instance then reads the truth.
-- The checkout page gets our public key and the studio's account id from `GET /payments/{id}/client-secret`, together with the secret.
+- The checkout page gets our public key and the studio's account id from `GET /checkout/card-form`, together with the secret.
 - If a studio disconnects us in its Stripe dashboard, the connection becomes `needs_sign_in`, card sales pause with a clear message, billing waits, and the owner is told at once.
 
 By its price page, Stripe charges the platform nothing extra when Stripe sets the processing price with the studio ("Stripe handles pricing"), and otherwise $2 a month for each account and 0.25% + 25 cents a payout. We use the first. That it can be combined with an application fee on direct charges is a **[check]** in M0 (section 13).
 
-**Set-up, self-hosted.** The person pastes a restricted key. The adapter checks each permission it needs with a harmless read, creates the webhook endpoint `/hooks/<connection id>` **[check]** (all services use this one address form), and stores the key and the webhook secret sealed. A key that can do more than needed is reported.
+**Set-up, self-hosted.** The person pastes a restricted key and the public key that belongs to it. The adapter tries the key with a harmless read of each thing it needs, before anything is stored. Then an effect creates the webhook endpoint `/hooks/<connection id>` **[check]** (all services use this one address form). The key and the webhook secret are stored sealed.
+
+- A key that opens the whole account (`sk_`) is refused. We never need it, and it does the most harm when it is lost.
+- The two keys must be of the same world and of the same account. The keys of today name their account in the 16 letters after `rk_live_` and `pk_live_` **[check]**. Older keys do not, so for them only the same public key counts as the same account. With test keys nobody pays, and what they buy is given all the same, so the settings say it clearly.
+- Until the endpoint is there, the account is `connecting`. Cards already work then, and we ask Stripe what became of each payment. On an address that Stripe cannot reach, it stays so, and then we do not hear of a refund that a bank sends back after it had arrived.
+- A new key of the same account takes the place of the old one, and the news keep coming. Another account comes only after the first is disconnected, because an open payment can only be found in the account it was made in.
+- An account cannot be disconnected while a payment or a refund is under way. If its key will never work again, the owner can say so (`even_if_open`). Then payments under way count as not made, and refunds that Stripe did not confirm as not sent, so staff can pay them back in another way. Money that came too late is sent back again once there is a key.
 
 **In the style of Stripe's API.** Our own API borrows what makes theirs pleasant: idempotency keys, clear object ids, a test studio, signed webhooks with a list to catch up from, and errors with a code (sections 6 and 15).
 
 **Buying, step by step**
 
-1. `StartCheckout` (one transaction): price the order with today's prices, hold the seat, write the order, a payment in `starting`, and the effect `StartPayment`.
-2. The same request runs that effect at once. Stripe gets a PaymentIntent request with an idempotency key made from the payment id. Its id is saved. The page then reads the client secret through us from Stripe, so it is never stored.
+1. `StartCheckout` (one transaction): price the order with today's prices, write the order, a payment in `starting`, and the effect `FollowPayment`. The prices hold for half an hour.
+2. The effect runs right after the request. Stripe gets a PaymentIntent request with an idempotency key made from the payment id. Its id is saved. The page then reads the client secret through us from Stripe, so it is never stored. Until the payment is there, the page asks again.
 3. The browser confirms with Stripe's own form. Card numbers never touch Openmind.
-4. Stripe's webhook, or the browser saying "done", leads to `CheckPayment`. The adapter **reads the PaymentIntent from Stripe** and acts on that. A webhook is only a hint to look, so repeats and wrong order do no harm.
-5. `SettlePayment` (one transaction): payment succeeded, order paid, lines fulfilled, passes given, booking confirmed, journal posted, receipt queued.
+4. Stripe's webhook, or the browser saying "done", makes us ask. The adapter **reads the PaymentIntent from Stripe** and acts on that. A webhook is only a hint to look, so repeats and wrong order do no harm.
+5. In one transaction: payment succeeded, order paid, lines fulfilled, passes given, booking confirmed, journal posted, receipt queued.
+
+**One effect follows a payment until it is over.** Each time, `FollowPayment` asks for what is needed next: start it, look at it, look for it, or cancel it. So a crash, a lost answer and a webhook that never comes are all mended in the same way. While we do not know what became of a request, it asks again after 10 seconds. While it is the turn of the person or of a bank, it asks after 2 minutes. Each wait is twice as long as the last, up to an hour. A webhook and a person who leaves add one more look at once.
 
 **When things go wrong**
 
@@ -73,12 +81,16 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 | Crash or lost answer in step 2 | Resent with the same idempotency key for two hours. Stripe repeats even its own 500 answer under a key, and forgets keys after a day, so from then on we only look the payment up, in the list of that time, by the payment id in its metadata. The search of Stripe is not used, because it can be an hour behind |
 | Paid after the hold ran out, seats left | The booking is confirmed |
 | Paid after the hold ran out, class full | The pass is still given. The person goes to the front of the waitlist, is told at once, and can take a refund in one tap |
-| Paid, but the webhook never comes | The `SettlePayments` job looks at every payment that is not final after 2 minutes, then less often |
-| The person leaves, or the hold runs out | `CancelPayment` cancels it at Stripe, so the old form can no longer take money. Only when Stripe says cancelled does the order become void. If Stripe says paid, the order is paid, and the two rows above apply |
+| Paid, but the webhook never comes | `FollowPayment` looks after 2 minutes, then less often |
+| The person leaves, or the hold runs out | `FollowPayment` cancels it at Stripe, so the old form can no longer take money. Only when Stripe says cancelled does the order become void. If Stripe says paid, the order is paid, and the two rows above apply |
 | Cancelled while the bank is still working on it | It cannot be cancelled now. The order waits for the final answer, and is refunded if it was paid |
+| The answer to a refund is lost | The same request goes out again for two hours. After that, and before each later try, we read the refunds of that payment first, because Stripe forgets a request after a day and would pay a second time |
+| Stripe refuses a refund, or a bank sends one back, perhaps weeks later | The refund is `failed`, the money counts as the studio's again, and staff can pay it back in another way |
 | The card is declined | Stripe keeps that payment open for another card. In the same checkout the person simply tries again on the same payment. For a membership, the try is cancelled at Stripe, read back, and only then `failed` |
 | Another try while one is open | Refused by the rule, and by the `one_open_payment` index |
-| Stripe shows money for a payment with our metadata that we had closed | `late_money`: a task for staff the same hour. "Refund" sends it back. "Accept" makes a new order for the same goods, with this payment as its paid one, so the old order stays as it was. Sales without our metadata are not ours and make no task |
+| Stripe shows money for a payment with our metadata that we had closed | The whole amount goes back by itself, the same minute, as a refund that is followed like any other. If it does not arrive it is sent again, after an hour at first and then once a day. The order is over, so there is nothing to give for it, and the books never saw the money. Until it is back, staff see it under `GET /money/unused`, and they can note that they did it at Stripe or by hand. Sales without our metadata are not ours |
+| It was paid, but it cannot be given any more: the client was archived, has the membership already, or used the price for new clients in another order | The same: the order is void and the money goes back |
+| The key is refused | The account becomes `needs_sign_in`, and nobody can start to pay until there is a new key. Payments that were begun are followed on |
 
 Memberships charge a saved method off-session. "Needs the customer" is treated as a failed try with its own message and a link. Fees, our share and payouts are read from Stripe's balance list, never worked out by us. Each read overlaps the last one, and a line already known is dropped by its number. A kind of line that we do not know becomes a task for staff.
 

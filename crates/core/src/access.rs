@@ -83,6 +83,8 @@ pub enum OwnWork {
     RemindToPost,
     /// What `openmind_app::jobs` runs.
     TimedJobs,
+    /// Follows a payment by card until it is over.
+    FollowPayments,
 }
 
 impl OwnWork {
@@ -90,6 +92,7 @@ impl OwnWork {
         match self {
             Self::RemindToPost => "remind_to_post",
             Self::TimedJobs => "timed_jobs",
+            Self::FollowPayments => "follow_payments",
         }
     }
 }

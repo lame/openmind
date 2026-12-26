@@ -7,6 +7,7 @@ use openmind_core::books::Tender;
 use openmind_core::id::{Id, Order, OrderLine, Pass, Payment, Person, Product, Refund, Studio};
 use openmind_core::money::Cents;
 use openmind_core::order::{AfterRefund, BackTo, OrderState};
+use openmind_core::payment::RefundState;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -185,6 +186,7 @@ pub struct OrderInfo {
     pub paid_at: Option<Timestamp>,
     pub lines: Vec<OrderLineInfo>,
     pub payments: Vec<PaymentInfo>,
+    pub refunds: Vec<RefundInfo>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -210,5 +212,20 @@ pub struct PaymentInfo {
     pub payment_id: Id<Payment>,
     pub with: Tender,
     pub amount: Cents,
+    /// Also what is still on its way back.
     pub refunded: Cents,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RefundInfo {
+    pub refund_id: Id<Refund>,
+    pub payment_id: Id<Payment>,
+    /// Nothing for the tip.
+    pub order_line_id: Option<Id<OrderLine>>,
+    pub amount: Cents,
+    pub back_to: BackTo,
+    /// One that failed counts for nothing: the money is still at the studio.
+    pub state: RefundState,
+    #[schemars(with = "String")]
+    pub at: Timestamp,
 }
