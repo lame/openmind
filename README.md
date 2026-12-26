@@ -11,7 +11,7 @@ Android apps; it is not started yet.
 
 | Path | What it is |
 |---|---|
-| `crates/core` | The rules: money, days and time zones, signed links, busy feeds. No network, storage or clock |
+| `crates/core` | The rules: ids, money, shares, studio time, signed links, busy feeds. No network, storage or clock |
 | `crates/api` | The Cloudflare Worker. Today it answers only `/api/health` |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
 | `tools/gates` | The checks of our own that run before a commit |

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Copy } from './repository.ts';
 
@@ -40,6 +41,16 @@ const refused: readonly [string, Record<string, string>, RegExp][] = [
   ],
   ['a TypeScript function with 11 branches', { 'tools/bad.ts': branchyScript }, /complexity of 11/],
   ['a Rust function with 11 branches', inCore('bad', branchyRust), /`pick` has a complexity of 11/],
+  [
+    'rules that reach for Cloudflare',
+    {
+      'crates/core/Cargo.toml': readFileSync('crates/core/Cargo.toml', 'utf8').replace(
+        '[dependencies]',
+        '[dependencies]\nworker = "0.10"',
+      ),
+    },
+    /core may not use worker/,
+  ],
   [
     'an unwrap',
     inCore(

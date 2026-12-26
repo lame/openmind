@@ -1,0 +1,139 @@
+//! A studio's own clock. A day is a [`jiff::civil::Date`], which has no time zone.
+
+use std::fmt;
+use std::str::FromStr;
+
+use jiff::Timestamp;
+use jiff::civil::{Date, Time};
+use jiff::tz::{AmbiguousOffset, TimeZone};
+
+/// A time zone by its IANA name, such as `America/New_York`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Zone(TimeZone);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnknownZone;
+
+impl fmt::Display for UnknownZone {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("not a time zone name")
+    }
+}
+
+impl std::error::Error for UnknownZone {}
+
+impl FromStr for Zone {
+    type Err = UnknownZone;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        TimeZone::get(name).map(Self).map_err(|_| UnknownZone)
+    }
+}
+
+impl Zone {
+    /// The calendar day of an instant on this clock.
+    pub fn day(&self, at: Timestamp) -> Date {
+        self.0.to_datetime(at).date()
+    }
+}
+
+/// What a clock on the studio's wall shows: a day and a time.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocalSlot {
+    pub day: Date,
+    pub time: Time,
+    pub zone: Zone,
+}
+
+/// Why a wall clock time is not one instant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClockChange {
+    /// The clock jumps over this time.
+    Skipped,
+    /// The clock shows this time twice.
+    Repeated,
+    /// Before or after every date the calendar can hold.
+    OutOfRange,
+}
+
+impl fmt::Display for ClockChange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Skipped => "the clock skips this time on that day",
+            Self::Repeated => "the clock shows this time twice on that day",
+            Self::OutOfRange => "the date is out of range",
+        })
+    }
+}
+
+impl std::error::Error for ClockChange {}
+
+impl LocalSlot {
+    /// The one instant of this slot. A time that a clock change skips or repeats is refused, so a
+    /// class is never quietly moved by an hour.
+    pub fn instant(&self) -> Result<Timestamp, ClockChange> {
+        let found = self
+            .zone
+            .0
+            .to_ambiguous_timestamp(self.day.to_datetime(self.time));
+        match found.offset() {
+            AmbiguousOffset::Unambiguous { .. } => {
+                found.unambiguous().map_err(|_| ClockChange::OutOfRange)
+            }
+            AmbiguousOffset::Gap { .. } => Err(ClockChange::Skipped),
+            AmbiguousOffset::Fold { .. } => Err(ClockChange::Repeated),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jiff::civil::date;
+
+    const NEW_YORK: &str = "America/New_York";
+
+    fn instant(day: Date, hour: i8, minute: i8) -> Result<String, ClockChange> {
+        let slot = LocalSlot {
+            day,
+            time: Time::constant(hour, minute, 0, 0),
+            zone: NEW_YORK.parse().unwrap(),
+        };
+        slot.instant().map(|at| at.to_string())
+    }
+
+    #[test]
+    fn the_day_is_the_studios_not_utcs() {
+        let late_evening = "2027-01-02T03:30:00Z".parse().unwrap();
+        let day = |zone: &str| zone.parse::<Zone>().unwrap().day(late_evening);
+        assert_eq!(day(NEW_YORK), date(2027, 1, 1));
+        assert_eq!(day("Europe/Madrid"), date(2027, 1, 2));
+    }
+
+    #[test]
+    fn a_class_keeps_its_wall_clock_time_across_a_clock_change() {
+        assert_eq!(
+            instant(date(2027, 3, 13), 9, 0).unwrap(),
+            "2027-03-13T14:00:00Z"
+        );
+        assert_eq!(
+            instant(date(2027, 3, 14), 9, 0).unwrap(),
+            "2027-03-14T13:00:00Z"
+        );
+    }
+
+    #[test]
+    fn a_skipped_or_repeated_time_is_refused_by_name() {
+        assert_eq!(instant(date(2027, 3, 14), 2, 30), Err(ClockChange::Skipped));
+        assert_eq!(
+            instant(date(2027, 11, 7), 1, 30),
+            Err(ClockChange::Repeated)
+        );
+        assert_eq!(instant(Date::MAX, 23, 0), Err(ClockChange::OutOfRange));
+    }
+
+    #[test]
+    fn an_unknown_zone_is_refused() {
+        assert_eq!("Miami".parse::<Zone>(), Err(UnknownZone));
+    }
+}

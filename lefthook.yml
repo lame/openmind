@@ -27,6 +27,9 @@ pre-commit:
         jobs:
           - name: format rust
             run: cargo fmt --all --check
+          - name: borders
+            glob: "**/Cargo.toml"
+            run: node tools/gates/check-layers.ts
           - name: complexity
             glob: "**/*.{rs,toml}"
             run: cargo run --locked -q -p openmind-complexity -- 10 crates tools

@@ -89,11 +89,102 @@ impl Cents {
         self.0
     }
 
+    pub fn plus(self, other: Self) -> Result<Self, AmountError> {
+        Self::new(self.0.saturating_add(other.0))
+    }
+
+    pub fn minus(self, other: Self) -> Result<Self, AmountError> {
+        Self::new(self.0.saturating_sub(other.0))
+    }
+
+    #[must_use]
+    pub fn negated(self) -> Self {
+        Self(self.0.saturating_neg())
+    }
+
     /// US dollars for people to read, such as `-$1,234.56`.
     pub fn to_dollars(self) -> String {
         let abs = self.0.unsigned_abs();
         let sign = if self.0 < 0 { "-" } else { "" };
         format!("{sign}${}.{:02}", with_commas(abs / 100), abs % 100)
+    }
+}
+
+/// Three capital letters of ISO 4217, such as `USD`.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Currency([u8; 3]);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MoneyError {
+    NotACurrency,
+    /// Two amounts in different currencies have no sum.
+    TwoCurrencies,
+    Amount(AmountError),
+}
+
+impl fmt::Display for MoneyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotACurrency => f.write_str("a currency is three capital letters"),
+            Self::TwoCurrencies => f.write_str("the amounts are in different currencies"),
+            Self::Amount(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for MoneyError {}
+
+impl From<AmountError> for MoneyError {
+    fn from(error: AmountError) -> Self {
+        Self::Amount(error)
+    }
+}
+
+impl FromStr for Currency {
+    type Err = MoneyError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let letters: [u8; 3] = text
+            .as_bytes()
+            .try_into()
+            .map_err(|_| MoneyError::NotACurrency)?;
+        if !letters.iter().all(u8::is_ascii_uppercase) {
+            return Err(MoneyError::NotACurrency);
+        }
+        Ok(Self(letters))
+    }
+}
+
+impl fmt::Display for Currency {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0
+            .iter()
+            .try_for_each(|letter| write!(f, "{}", char::from(*letter)))
+    }
+}
+
+impl fmt::Debug for Currency {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+/// An amount and its currency, for the places where more than one currency can meet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Money {
+    pub amount: Cents,
+    pub currency: Currency,
+}
+
+impl Money {
+    pub fn plus(self, other: Self) -> Result<Self, MoneyError> {
+        if self.currency != other.currency {
+            return Err(MoneyError::TwoCurrencies);
+        }
+        Ok(Self {
+            amount: self.amount.plus(other.amount)?,
+            currency: self.currency,
+        })
     }
 }
 
@@ -164,6 +255,30 @@ mod tests {
         assert_eq!(Cents::new(-most).map(Cents::get), Ok(-most));
         for beyond in [most + 1, -most - 1, i64::MAX, i64::MIN] {
             assert_eq!(Cents::new(beyond), Err(AmountError::TooLarge));
+        }
+    }
+
+    #[test]
+    fn a_sum_that_is_too_large_is_refused_not_wrapped() {
+        let one = Cents::new(1).unwrap();
+        assert_eq!(Cents::MAX.plus(one), Err(AmountError::TooLarge));
+        assert_eq!(Cents::MAX.negated().minus(one), Err(AmountError::TooLarge));
+        assert_eq!(one.minus(one).map(Cents::get), Ok(0));
+    }
+
+    #[test]
+    fn two_currencies_are_never_added() {
+        let money = |cents, currency: &str| Money {
+            amount: Cents::new(cents).unwrap(),
+            currency: currency.parse().unwrap(),
+        };
+        assert_eq!(money(1, "USD").plus(money(2, "USD")), Ok(money(3, "USD")));
+        assert_eq!(
+            money(1, "USD").plus(money(2, "EUR")),
+            Err(MoneyError::TwoCurrencies)
+        );
+        for text in ["usd", "US", "USDT", "US1"] {
+            assert_eq!(text.parse::<Currency>(), Err(MoneyError::NotACurrency));
         }
     }
 

@@ -12,7 +12,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 2 | Rust types and lints | `cargo clippy --workspace --all-targets --locked -- -D warnings`, and once more for wasm | Rust changed |
 | 3 | TypeScript types | `tsc -b` | TypeScript changed |
 | 4 | TypeScript lints, complexity | `eslint --max-warnings 0` | TypeScript changed |
-| 5 | Rust complexity; borders between modules | `tools/complexity`; `check-layers` (Rust) and `dependency-cruiser` (web), each with the first code that has borders | Rust changed; always |
+| 5 | Rust complexity; borders between modules | `tools/complexity`; `check-layers` (Rust); `dependency-cruiser` (web), with the first web code | Rust changed; a `Cargo.toml` changed |
 | 6 | Generated files are current | `gen --check`: OpenAPI, TypeScript types, schema. Comes with the command registry | contract or migrations changed |
 | 7 | Unit and integration tests, native | `cargo test`, `vitest run --project unit` | always |
 | 8 | Integration tests, in the Workers runtime | `vitest run --project worker`. Comes with the first command | api, store, adapters, web/api or config changed |
