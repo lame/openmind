@@ -1,6 +1,23 @@
 {
   "components": {
     "schemas": {
+      "AddContact": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/ContactAddress"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "address"
+        ],
+        "type": "object"
+      },
       "Address": {
         "additionalProperties": false,
         "properties": {
@@ -165,6 +182,19 @@
         ],
         "type": "object"
       },
+      "ArchivePerson": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "type": "object"
+      },
       "ArchiveRole": {
         "additionalProperties": false,
         "properties": {
@@ -207,6 +237,20 @@
         },
         "required": [
           "service_id"
+        ],
+        "type": "object"
+      },
+      "ArchiveTag": {
+        "additionalProperties": false,
+        "description": "Nobody has it any more.",
+        "properties": {
+          "tag_id": {
+            "pattern": "^tag_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag_id"
         ],
         "type": "object"
       },
@@ -538,6 +582,29 @@
         ],
         "type": "object"
       },
+      "ChangePerson": {
+        "additionalProperties": false,
+        "properties": {
+          "details": {
+            "$ref": "#/components/schemas/PersonDetails"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person_id",
+          "details",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangePost": {
         "additionalProperties": false,
         "description": "New words for a post. If they were approved before, it asks for approval again.",
@@ -743,6 +810,29 @@
           "time_zone",
           "language",
           "version"
+        ],
+        "type": "object"
+      },
+      "ChangeTag": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tag_id": {
+            "pattern": "^tag_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag_id",
+          "name",
+          "color"
         ],
         "type": "object"
       },
@@ -983,6 +1073,81 @@
         ],
         "type": "object"
       },
+      "Contact": {
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/ContactAddress"
+          },
+          "contact_point_id": {
+            "pattern": "^cnt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "main": {
+            "description": "The one that messages go to.",
+            "type": "boolean"
+          },
+          "signs_in": {
+            "description": "They sign in with it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contact_point_id",
+          "address",
+          "main",
+          "signs_in"
+        ],
+        "type": "object"
+      },
+      "ContactAdded": {
+        "properties": {
+          "contact_point_id": {
+            "pattern": "^cnt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_point_id"
+        ],
+        "type": "object"
+      },
+      "ContactAddress": {
+        "oneOf": [
+          {
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "type": {
+                "const": "email",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "email"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "With the country's code, such as `+1`.",
+            "properties": {
+              "phone": {
+                "type": "string"
+              },
+              "type": {
+                "const": "phone",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "phone"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Counting": {
         "description": "How a network counts the length of a text.",
         "oneOf": [
@@ -1179,6 +1344,33 @@
         ],
         "type": "object"
       },
+      "CreatePerson": {
+        "additionalProperties": false,
+        "description": "Adds someone. Look first whether they are here already.",
+        "properties": {
+          "details": {
+            "$ref": "#/components/schemas/PersonDetails"
+          },
+          "email": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "details"
+        ],
+        "type": "object"
+      },
       "CreatePosts": {
         "additionalProperties": false,
         "description": "Writes the same post for several channels. Each can then be changed on its own.",
@@ -1372,6 +1564,24 @@
           "style",
           "time_zone",
           "language"
+        ],
+        "type": "object"
+      },
+      "CreateTag": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "color"
         ],
         "type": "object"
       },
@@ -1917,6 +2127,63 @@
         ],
         "type": "object"
       },
+      "Guardianship": {
+        "properties": {
+          "can_book": {
+            "type": "boolean"
+          },
+          "can_pay": {
+            "type": "boolean"
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "description": "The other of the two.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name",
+          "can_book",
+          "can_pay"
+        ],
+        "type": "object"
+      },
+      "HeldClientLevel": {
+        "description": "A level that staff gave by hand.",
+        "properties": {
+          "client_level_id": {
+            "pattern": "^lev_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "last_day": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "person_level_id": {
+            "pattern": "^ple_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_level_id",
+          "client_level_id",
+          "name"
+        ],
+        "type": "object"
+      },
       "HeldPermission": {
         "properties": {
           "permission": {
@@ -2184,6 +2451,25 @@
           "name",
           "address",
           "version"
+        ],
+        "type": "object"
+      },
+      "MakeMainContact": {
+        "additionalProperties": false,
+        "description": "Messages go to it from now on.",
+        "properties": {
+          "contact_point_id": {
+            "pattern": "^cnt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "contact_point_id"
         ],
         "type": "object"
       },
@@ -2906,6 +3192,28 @@
         ],
         "type": "object"
       },
+      "People": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonLine"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Asks for the page that follows, if there is one.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Permission": {
         "description": "What a role can hold. Each one comes with the first command that needs it.",
         "enum": [
@@ -2920,6 +3228,173 @@
           "marketing.approve"
         ],
         "type": "string"
+      },
+      "PersonCreated": {
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "type": "object"
+      },
+      "PersonDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "born_on": {
+            "default": null,
+            "description": "The day of birth, such as `1990-06-30`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "family_name": {
+            "default": "",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "given_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "language": {
+            "default": null,
+            "description": "The language they want to read, such as `en` or `es-US`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pronouns": {
+            "default": "",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": [
+          "given_name"
+        ],
+        "type": "object"
+      },
+      "PersonLine": {
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "email": {
+            "description": "The main one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tag_ids": {
+            "items": {
+              "pattern": "^tag_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name",
+          "tag_ids",
+          "archived"
+        ],
+        "type": "object"
+      },
+      "PersonRecord": {
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            },
+            "type": "array"
+          },
+          "dependents": {
+            "description": "Those this person looks after.",
+            "items": {
+              "$ref": "#/components/schemas/Guardianship"
+            },
+            "type": "array"
+          },
+          "details": {
+            "$ref": "#/components/schemas/PersonDetails"
+          },
+          "guardians": {
+            "description": "Those who look after this person.",
+            "items": {
+              "$ref": "#/components/schemas/Guardianship"
+            },
+            "type": "array"
+          },
+          "is_staff": {
+            "description": "They work here, so only owners and admins change how to reach them.",
+            "type": "boolean"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/HeldClientLevel"
+            },
+            "type": "array"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tag_ids": {
+            "items": {
+              "pattern": "^tag_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person_id",
+          "details",
+          "archived",
+          "is_staff",
+          "contacts",
+          "guardians",
+          "dependents",
+          "tag_ids",
+          "levels",
+          "version"
+        ],
+        "type": "object"
       },
       "Places": {
         "description": "Every studio with its rooms, for staff.",
@@ -3787,6 +4262,42 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "RemoveContact": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_point_id": {
+            "pattern": "^cnt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "contact_point_id"
+        ],
+        "type": "object"
+      },
+      "RemoveGuardian": {
+        "additionalProperties": false,
+        "properties": {
+          "dependent_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "guardian_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "guardian_id",
+          "dependent_id"
+        ],
+        "type": "object"
+      },
       "RemovePasskey": {
         "additionalProperties": false,
         "properties": {
@@ -3832,6 +4343,19 @@
       },
       "RenewRecoveryCodes": {
         "additionalProperties": false,
+        "type": "object"
+      },
+      "RestorePerson": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
         "type": "object"
       },
       "Role": {
@@ -4346,6 +4870,33 @@
         ],
         "type": "object"
       },
+      "SetGuardian": {
+        "additionalProperties": false,
+        "description": "Lets one person look after another, such as a parent and a child, or changes what they may do.",
+        "properties": {
+          "can_book": {
+            "type": "boolean"
+          },
+          "can_pay": {
+            "type": "boolean"
+          },
+          "dependent_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "guardian_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "guardian_id",
+          "dependent_id",
+          "can_book",
+          "can_pay"
+        ],
+        "type": "object"
+      },
       "SetPassword": {
         "additionalProperties": false,
         "description": "Replaces the password, or sets the first one.",
@@ -4787,6 +5338,71 @@
         ],
         "type": "object"
       },
+      "TagCreated": {
+        "properties": {
+          "tag_id": {
+            "pattern": "^tag_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag_id"
+        ],
+        "type": "object"
+      },
+      "TagInfo": {
+        "properties": {
+          "color": {
+            "description": "Such as `#336699`.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tag_id": {
+            "pattern": "^tag_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag_id",
+          "name",
+          "color"
+        ],
+        "type": "object"
+      },
+      "TagPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tag_id": {
+            "pattern": "^tag_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "tag_id"
+        ],
+        "type": "object"
+      },
+      "Tags": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TagInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "TakeRole": {
         "additionalProperties": false,
         "properties": {
@@ -4891,6 +5507,24 @@
             "type": "object"
           }
         ]
+      },
+      "UntagPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tag_id": {
+            "pattern": "^tag_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "tag_id"
+        ],
+        "type": "object"
       },
       "UpdateMe": {
         "additionalProperties": false,
@@ -8776,6 +9410,766 @@
         "summary": "Change my name"
       }
     },
+    "/api/v1/people": {
+      "get": {
+        "description": "Everyone by family name, those with a tag, or those a search finds by name, email or the end of a phone number.",
+        "operationId": "list_people",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The `next` of the page before.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": null,
+              "format": "uint32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The start of a name, an email, or the end of a phone number. At least two letters.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only those who have this tag. Not together with `search`.",
+              "pattern": "^tag_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/People"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Look people up"
+      }
+    },
+    "/api/v1/people/archive": {
+      "post": {
+        "description": "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first.",
+        "operationId": "archive_person",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchivePerson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Archive a person"
+      }
+    },
+    "/api/v1/people/change": {
+      "post": {
+        "description": "Replaces the name, pronouns, day of birth and language of someone.",
+        "operationId": "change_person",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "details": {
+                  "born_on": null,
+                  "family_name": "Chen",
+                  "given_name": "Bea",
+                  "language": null,
+                  "pronouns": ""
+                },
+                "person_id": "per_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangePerson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a person"
+      }
+    },
+    "/api/v1/people/contacts/add": {
+      "post": {
+        "description": "Adds a way to reach someone. An email signs them in only once they have proven it is theirs.",
+        "operationId": "add_contact",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "address": {
+                  "phone": "+13055550123",
+                  "type": "phone"
+                },
+                "person_id": "per_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddContact"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactAdded"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add an email or a phone number"
+      }
+    },
+    "/api/v1/people/contacts/make-main": {
+      "post": {
+        "description": "Messages go to it from now on.",
+        "operationId": "make_main_contact",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "contact_point_id": "cnt_00000000010000000000000000",
+                "person_id": "per_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MakeMainContact"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose the main email or phone number"
+      }
+    },
+    "/api/v1/people/contacts/remove": {
+      "post": {
+        "description": "Removes a way to reach someone. If it was the main one, another takes its place.",
+        "operationId": "remove_contact",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "contact_point_id": "cnt_00000000010000000000000000",
+                "person_id": "per_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveContact"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove an email or a phone number"
+      }
+    },
+    "/api/v1/people/create": {
+      "post": {
+        "description": "Adds someone, with an email and a phone number if they gave one. Look them up first, because they may be here already.",
+        "operationId": "create_person",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "details": {
+                  "born_on": null,
+                  "family_name": "Chen",
+                  "given_name": "Bea",
+                  "language": null,
+                  "pronouns": ""
+                },
+                "email": "bea@example.com",
+                "phone": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreatePerson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a person"
+      }
+    },
+    "/api/v1/people/guardians/remove": {
+      "post": {
+        "description": "The person no longer books or pays for the other.",
+        "operationId": "remove_guardian",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "dependent_id": "per_00000000020000000000000000",
+                "guardian_id": "per_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveGuardian"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stop looking after another"
+      }
+    },
+    "/api/v1/people/guardians/set": {
+      "post": {
+        "description": "Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.",
+        "operationId": "set_guardian",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "can_book": true,
+                "can_pay": true,
+                "dependent_id": "per_00000000020000000000000000",
+                "guardian_id": "per_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetGuardian"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Let someone look after another"
+      }
+    },
+    "/api/v1/people/one": {
+      "get": {
+        "description": "What the company knows about one person: how to reach them, their family here, tags and levels.",
+        "operationId": "get_person",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonRecord"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "One person"
+      }
+    },
+    "/api/v1/people/restore": {
+      "post": {
+        "description": "Puts someone who was archived back in the lists.",
+        "operationId": "restore_person",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RestorePerson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Bring a person back"
+      }
+    },
+    "/api/v1/people/tags/add": {
+      "post": {
+        "description": "Puts a tag on someone.",
+        "operationId": "tag_person",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000",
+                "tag_id": "tag_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TagPerson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Tag a person"
+      }
+    },
+    "/api/v1/people/tags/remove": {
+      "post": {
+        "description": "Takes a tag off someone.",
+        "operationId": "untag_person",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000",
+                "tag_id": "tag_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UntagPerson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take a tag off a person"
+      }
+    },
     "/api/v1/places": {
       "get": {
         "description": "Every studio with its addresses and rooms, also those that are not open.",
@@ -10027,6 +11421,203 @@
           }
         },
         "summary": "Open a studio"
+      }
+    },
+    "/api/v1/tags": {
+      "get": {
+        "description": "The tags that staff can put on people.",
+        "operationId": "list_tags",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tags"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The tags for people"
+      }
+    },
+    "/api/v1/tags/archive": {
+      "post": {
+        "description": "Removes a tag from everyone who has it.",
+        "operationId": "archive_tag",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "tag_id": "tag_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveTag"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a tag"
+      }
+    },
+    "/api/v1/tags/change": {
+      "post": {
+        "description": "Replaces the name and the color of a tag.",
+        "operationId": "change_tag",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "color": "#336699",
+                "name": "Teacher training",
+                "tag_id": "tag_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeTag"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a tag"
+      }
+    },
+    "/api/v1/tags/create": {
+      "post": {
+        "description": "Adds a tag that staff can put on people.",
+        "operationId": "create_tag",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "color": "#336699",
+                "name": "Teacher training"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateTag"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a tag"
       }
     },
     "/api/v1/team": {

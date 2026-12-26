@@ -1,0 +1,425 @@
+//! The people a company knows, as its staff look them up and keep them.
+
+use jiff::civil::Date;
+use openmind_contract::me::Done;
+use openmind_contract::people::{
+    ArchivePerson, ChangePerson, Contact, ContactAddress, CreatePerson, GetPerson, Guardianship,
+    HeldClientLevel, ListPeople, People, PersonCreated, PersonDetails, PersonLine, PersonRecord,
+    RestorePerson,
+};
+use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::id::{Id, Person};
+use openmind_core::locale::Locale;
+use openmind_core::search::starts;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::directory::{
+    ContactRow, Details, DirectoryLine, DirectoryRow, GuardianRow, Page, Presence, Reach,
+};
+use openmind_ports::repos::people::PersonName;
+use openmind_ports::repos::{DomainEvent, Repos, Saved};
+
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::form::{Form, LONGEST_NAME};
+use crate::run::require;
+
+const LONGEST_PRONOUNS: usize = 40;
+const USUAL_PAGE: u32 = 50;
+const LONGEST_PAGE: u32 = 200;
+
+/// Someone the staff can see.
+pub fn known(person: &Id<Person>, repos: &dyn Repos) -> Result<DirectoryRow, Stop> {
+    let row = repos.directory().get(person)?;
+    Ok(row.ok_or(ProblemCode::NotFound)?)
+}
+
+/// Whoever can change how someone is reached can soon sign in as them. So for someone who works
+/// here, that is only for who could give them their role.
+pub fn check_reach(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    if repos.people().roles(person)?.is_empty() {
+        return Ok(());
+    }
+    let gives_roles = Need::Can(Permission::RolesEdit, Scope::Company);
+    require(ask.actor, &Need::Strong(Box::new(gives_roles)))
+}
+
+fn line(row: DirectoryLine) -> PersonLine {
+    PersonLine {
+        person_id: row.id,
+        given_name: row.name.given,
+        family_name: row.name.family,
+        email: row.email.map(|email| email.as_str().to_owned()),
+        phone: row.phone.map(|phone| phone.as_str().to_owned()),
+        tag_ids: row.tags,
+        archived: row.presence == Presence::Archived,
+    }
+}
+
+/// One more than was asked for says that there is a page after this one.
+fn page(mut rows: Vec<DirectoryLine>, most: u32) -> People {
+    let most = usize::try_from(most).unwrap_or(usize::MAX);
+    let more = rows.len() > most;
+    rows.truncate(most);
+    let next = rows.last().filter(|_| more).map(|row| row.id.clone());
+    People {
+        items: rows.into_iter().map(line).collect(),
+        next,
+    }
+}
+
+impl Query for ListPeople {
+    type Answer = People;
+    const FACTS: Facts = Facts {
+        name: "list_people",
+        path: "/api/v1/people",
+        title: "Look people up",
+        description: "Everyone by family name, those with a tag, or those a search finds by name, email or the end of a phone number.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadPeople),
+    };
+
+    fn example() -> Self {
+        Self::default()
+    }
+
+    fn needs(&self) -> Need {
+        Need::CanSomewhere(Permission::PeopleView)
+    }
+
+    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<People, Stop> {
+        let most = self.limit.unwrap_or(USUAL_PAGE);
+        if !(1..=LONGEST_PAGE).contains(&most) {
+            return Err(Refusal::fields(&[("limit", FieldCode::WrongForm)]).into());
+        }
+        let page_asked = Page {
+            after: self.after.as_ref(),
+            most: most.saturating_add(1),
+        };
+        let directory = repos.directory();
+        let rows = match (self.search.as_deref(), &self.tag_id) {
+            (Some(typed), _) => return Ok(found(typed, most, repos)?),
+            (None, Some(tag)) => directory.list_tagged(tag, page_asked)?,
+            (None, None) => directory.list(page_asked)?,
+        };
+        Ok(page(rows, most))
+    }
+}
+
+/// The best of what was found. There is no next page: more letters find the right one sooner.
+fn found(typed: &str, most: u32, repos: &dyn Repos) -> Result<People, DbFault> {
+    let starts = starts(typed);
+    let rows = if starts.is_empty() {
+        Vec::new()
+    } else {
+        repos.directory().find(&starts, most)?
+    };
+    Ok(People {
+        items: rows.into_iter().map(line).collect(),
+        next: None,
+    })
+}
+
+fn details(row: Details) -> PersonDetails {
+    PersonDetails {
+        given_name: row.name.given,
+        family_name: row.name.family,
+        pronouns: row.pronouns,
+        born_on: row.born_on.map(|day| day.to_string()),
+        language: row.locale.map(|locale| locale.as_str().to_owned()),
+    }
+}
+
+fn contact(row: ContactRow) -> Contact {
+    Contact {
+        contact_point_id: row.id,
+        address: match row.reach {
+            Reach::Email(email) => ContactAddress::Email {
+                email: email.as_str().to_owned(),
+            },
+            Reach::Phone(phone) => ContactAddress::Phone {
+                phone: phone.as_str().to_owned(),
+            },
+        },
+        main: row.is_main,
+        signs_in: row.signs_in,
+    }
+}
+
+fn guardianship(row: GuardianRow, of: &Id<Person>) -> Guardianship {
+    Guardianship {
+        person_id: if row.guardian == *of {
+            row.dependent
+        } else {
+            row.guardian
+        },
+        given_name: row.name.given,
+        family_name: row.name.family,
+        can_book: row.can_book,
+        can_pay: row.can_pay,
+    }
+}
+
+fn levels(person: &Id<Person>, repos: &dyn Repos) -> Result<Vec<HeldClientLevel>, DbFault> {
+    let held = repos.levels().held_by(person)?.into_iter();
+    let held = held.map(|held| HeldClientLevel {
+        person_level_id: held.id,
+        client_level_id: held.level,
+        name: held.name,
+        last_day: held.last_day,
+    });
+    Ok(held.collect())
+}
+
+impl Query for GetPerson {
+    type Answer = PersonRecord;
+    const FACTS: Facts = Facts {
+        name: "get_person",
+        path: "/api/v1/people/one",
+        title: "One person",
+        description: "What the company knows about one person: how to reach them, their family here, tags and levels.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadPeople),
+    };
+
+    fn example() -> Self {
+        Self {
+            person_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::CanSomewhere(Permission::PeopleView)
+    }
+
+    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<PersonRecord, Stop> {
+        let id = &self.person_id;
+        let row = known(id, repos)?;
+        let directory = repos.directory();
+        let family = |rows: Vec<GuardianRow>| {
+            let rows = rows.into_iter();
+            rows.map(|row| guardianship(row, id)).collect()
+        };
+        Ok(PersonRecord {
+            person_id: id.clone(),
+            details: details(row.details),
+            archived: row.presence == Presence::Archived,
+            is_staff: !repos.people().roles(id)?.is_empty(),
+            contacts: directory.contacts(id)?.into_iter().map(contact).collect(),
+            guardians: family(directory.guardians(id)?),
+            dependents: family(directory.dependents(id)?),
+            tag_ids: repos.tags().of(id)?,
+            levels: levels(id, repos)?,
+            version: row.version,
+        })
+    }
+}
+
+fn maybe<T: std::str::FromStr>(
+    form: &mut Form,
+    field: &'static str,
+    typed: Option<&str>,
+) -> Result<Option<T>, Refusal> {
+    typed.map(|typed| form.read(field, typed)).transpose()
+}
+
+/// What was typed about a person. `more` reads the rest of the form, so all that is wrong is told
+/// at once.
+fn checked<T>(
+    typed: &PersonDetails,
+    today: Date,
+    more: impl FnOnce(&mut Form) -> T,
+) -> Result<(Details, T), Refusal> {
+    let mut form = Form::default();
+    let name = PersonName {
+        given: form.text("details.given_name", &typed.given_name, LONGEST_NAME),
+        family: form.maybe_text("details.family_name", &typed.family_name, LONGEST_NAME),
+    };
+    let pronouns = form.maybe_text("details.pronouns", &typed.pronouns, LONGEST_PRONOUNS);
+    let born_on: Result<Option<Date>, _> =
+        maybe(&mut form, "details.born_on", typed.born_on.as_deref());
+    let born = born_on.as_ref().ok().and_then(Option::as_ref);
+    form.check("details.born_on", born.is_none_or(|day| *day <= today));
+    let locale: Result<Option<Locale>, _> =
+        maybe(&mut form, "details.language", typed.language.as_deref());
+    let more = more(&mut form);
+    form.finish()?;
+    let details = Details {
+        name,
+        pronouns,
+        born_on: born_on?,
+        locale: locale?,
+    };
+    Ok((details, more))
+}
+
+fn today(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Date, DbFault> {
+    Ok(repos.company().time_zone()?.day(ask.now))
+}
+
+fn example_details() -> PersonDetails {
+    PersonDetails {
+        given_name: "Bea".to_owned(),
+        family_name: "Chen".to_owned(),
+        pronouns: String::new(),
+        born_on: None,
+        language: None,
+    }
+}
+
+impl Command for CreatePerson {
+    type Done = PersonCreated;
+    const FACTS: Facts = Facts {
+        name: "create_person",
+        path: "/api/v1/people/create",
+        title: "Add a person",
+        description: "Adds someone, with an email and a phone number if they gave one. Look them up first, because they may be here already.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditPeople),
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            details: example_details(),
+            email: Some("bea@example.com".to_owned()),
+            phone: None,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::CanSomewhere(Permission::PeopleEdit)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PersonCreated, Stop> {
+        let read = |form: &mut Form| {
+            (
+                maybe(form, "email", self.email.as_deref()),
+                maybe(form, "phone", self.phone.as_deref()),
+            )
+        };
+        let (details, (email, phone)) = checked(&self.details, today(repos, ask)?, read)?;
+        let person: Id<Person> = ask.new_id()?;
+        repos.directory().add(&person, &details, ask.now)?;
+        let reaches = [email?.map(Reach::Email), phone?.map(Reach::Phone)];
+        for reach in reaches.iter().flatten() {
+            repos
+                .directory()
+                .add_contact(&person, &ask.new_id()?, reach)?;
+        }
+        let person_id = person.clone();
+        let event = DomainEvent::PersonJoined { person };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(PersonCreated { person_id })
+    }
+}
+
+impl Command for ChangePerson {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "change_person",
+        path: "/api/v1/people/change",
+        title: "Change a person",
+        description: "Replaces the name, pronouns, day of birth and language of someone.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditPeople),
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            person_id: Id::example(1),
+            details: example_details(),
+            version: 1,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::CanSomewhere(Permission::PeopleEdit)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let row = known(&self.person_id, repos)?;
+        let (details, ()) = checked(&self.details, today(repos, ask)?, |_| ())?;
+        let person = row.id.clone();
+        let row = DirectoryRow {
+            details,
+            version: self.version,
+            ..row
+        };
+        if repos.directory().change(&row, ask.now)? == Saved::SomeoneElseChangedIt {
+            return Err(ProblemCode::ChangedMeanwhile.into());
+        }
+        let event = DomainEvent::PersonChanged { person };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(Done {})
+    }
+}
+
+impl Command for ArchivePerson {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "archive_person",
+        path: "/api/v1/people/archive",
+        title: "Archive a person",
+        description: "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditPeople),
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            person_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::CanSomewhere(Permission::PeopleEdit)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let person = known(&self.person_id, repos)?.id;
+        if !repos.people().roles(&person)?.is_empty() {
+            return Err(ProblemCode::InUse.into());
+        }
+        repos
+            .directory()
+            .set_presence(&person, Presence::Archived, ask.now)?;
+        let event = DomainEvent::PersonArchived { person };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(Done {})
+    }
+}
+
+impl Command for RestorePerson {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "restore_person",
+        path: "/api/v1/people/restore",
+        title: "Bring a person back",
+        description: "Puts someone who was archived back in the lists.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditPeople),
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            person_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::CanSomewhere(Permission::PeopleEdit)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let person = known(&self.person_id, repos)?.id;
+        repos
+            .directory()
+            .set_presence(&person, Presence::Active, ask.now)?;
+        let event = DomainEvent::PersonRestored { person };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(Done {})
+    }
+}

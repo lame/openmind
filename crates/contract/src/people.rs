@@ -1,0 +1,208 @@
+//! The people a company knows, for its staff.
+
+use jiff::civil::Date;
+use openmind_core::id::{ClientLevel, ContactPoint, Id, Person, PersonLevel, Tag};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Everyone who is not archived, by family name. With `search`, those who fit best, archived or not.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListPeople {
+    /// The start of a name, an email, or the end of a phone number. At least two letters.
+    #[serde(default)]
+    pub search: Option<String>,
+    /// Only those who have this tag. Not together with `search`.
+    #[serde(default)]
+    pub tag_id: Option<Id<Tag>>,
+    /// The `next` of the page before.
+    #[serde(default)]
+    pub after: Option<Id<Person>>,
+    #[serde(default)]
+    #[schemars(range(min = 1, max = 200))]
+    pub limit: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct People {
+    pub items: Vec<PersonLine>,
+    /// Asks for the page that follows, if there is one.
+    pub next: Option<Id<Person>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PersonLine {
+    pub person_id: Id<Person>,
+    pub given_name: String,
+    pub family_name: String,
+    /// The main one.
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub tag_ids: Vec<Id<Tag>>,
+    pub archived: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetPerson {
+    pub person_id: Id<Person>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PersonRecord {
+    pub person_id: Id<Person>,
+    pub details: PersonDetails,
+    pub archived: bool,
+    /// They work here, so only owners and admins change how to reach them.
+    pub is_staff: bool,
+    pub contacts: Vec<Contact>,
+    /// Those who look after this person.
+    pub guardians: Vec<Guardianship>,
+    /// Those this person looks after.
+    pub dependents: Vec<Guardianship>,
+    pub tag_ids: Vec<Id<Tag>>,
+    pub levels: Vec<HeldClientLevel>,
+    /// To send with the next change.
+    pub version: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PersonDetails {
+    #[schemars(length(min = 1, max = 80))]
+    pub given_name: String,
+    #[serde(default)]
+    #[schemars(length(max = 80))]
+    pub family_name: String,
+    #[serde(default)]
+    #[schemars(length(max = 40))]
+    pub pronouns: String,
+    /// The day of birth, such as `1990-06-30`.
+    #[serde(default)]
+    pub born_on: Option<String>,
+    /// The language they want to read, such as `en` or `es-US`.
+    #[serde(default)]
+    pub language: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Contact {
+    pub contact_point_id: Id<ContactPoint>,
+    pub address: ContactAddress,
+    /// The one that messages go to.
+    pub main: bool,
+    /// They sign in with it.
+    pub signs_in: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ContactAddress {
+    Email {
+        email: String,
+    },
+    /// With the country's code, such as `+1`.
+    Phone {
+        phone: String,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Guardianship {
+    /// The other of the two.
+    pub person_id: Id<Person>,
+    pub given_name: String,
+    pub family_name: String,
+    pub can_book: bool,
+    pub can_pay: bool,
+}
+
+/// A level that staff gave by hand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct HeldClientLevel {
+    pub person_level_id: Id<PersonLevel>,
+    pub client_level_id: Id<ClientLevel>,
+    pub name: String,
+    #[schemars(with = "Option<String>")]
+    pub last_day: Option<Date>,
+}
+
+/// Adds someone. Look first whether they are here already.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreatePerson {
+    pub details: PersonDetails,
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default)]
+    pub phone: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PersonCreated {
+    pub person_id: Id<Person>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChangePerson {
+    pub person_id: Id<Person>,
+    pub details: PersonDetails,
+    pub version: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ArchivePerson {
+    pub person_id: Id<Person>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestorePerson {
+    pub person_id: Id<Person>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AddContact {
+    pub person_id: Id<Person>,
+    pub address: ContactAddress,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ContactAdded {
+    pub contact_point_id: Id<ContactPoint>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RemoveContact {
+    pub person_id: Id<Person>,
+    pub contact_point_id: Id<ContactPoint>,
+}
+
+/// Messages go to it from now on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MakeMainContact {
+    pub person_id: Id<Person>,
+    pub contact_point_id: Id<ContactPoint>,
+}
+
+/// Lets one person look after another, such as a parent and a child, or changes what they may do.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetGuardian {
+    pub guardian_id: Id<Person>,
+    pub dependent_id: Id<Person>,
+    pub can_book: bool,
+    pub can_pay: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RemoveGuardian {
+    pub guardian_id: Id<Person>,
+    pub dependent_id: Id<Person>,
+}

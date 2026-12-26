@@ -1380,6 +1380,266 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/people": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Look people up
+         * @description Everyone by family name, those with a tag, or those a search finds by name, email or the end of a phone number.
+         */
+        readonly get: operations["list_people"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Archive a person
+         * @description Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first.
+         */
+        readonly post: operations["archive_person"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a person
+         * @description Replaces the name, pronouns, day of birth and language of someone.
+         */
+        readonly post: operations["change_person"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/contacts/add": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add an email or a phone number
+         * @description Adds a way to reach someone. An email signs them in only once they have proven it is theirs.
+         */
+        readonly post: operations["add_contact"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/contacts/make-main": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Choose the main email or phone number
+         * @description Messages go to it from now on.
+         */
+        readonly post: operations["make_main_contact"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/contacts/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove an email or a phone number
+         * @description Removes a way to reach someone. If it was the main one, another takes its place.
+         */
+        readonly post: operations["remove_contact"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a person
+         * @description Adds someone, with an email and a phone number if they gave one. Look them up first, because they may be here already.
+         */
+        readonly post: operations["create_person"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/guardians/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Stop looking after another
+         * @description The person no longer books or pays for the other.
+         */
+        readonly post: operations["remove_guardian"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/guardians/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Let someone look after another
+         * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.
+         */
+        readonly post: operations["set_guardian"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/one": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * One person
+         * @description What the company knows about one person: how to reach them, their family here, tags and levels.
+         */
+        readonly get: operations["get_person"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/restore": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Bring a person back
+         * @description Puts someone who was archived back in the lists.
+         */
+        readonly post: operations["restore_person"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/tags/add": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Tag a person
+         * @description Puts a tag on someone.
+         */
+        readonly post: operations["tag_person"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/tags/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take a tag off a person
+         * @description Takes a tag off someone.
+         */
+        readonly post: operations["untag_person"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/places": {
         readonly parameters: {
             readonly query?: never;
@@ -1860,6 +2120,86 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/tags": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The tags for people
+         * @description The tags that staff can put on people.
+         */
+        readonly get: operations["list_tags"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/tags/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a tag
+         * @description Removes a tag from everyone who has it.
+         */
+        readonly post: operations["archive_tag"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/tags/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a tag
+         * @description Replaces the name and the color of a tag.
+         */
+        readonly post: operations["change_tag"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/tags/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a tag
+         * @description Adds a tag that staff can put on people.
+         */
+        readonly post: operations["create_tag"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/team": {
         readonly parameters: {
             readonly query?: never;
@@ -1924,6 +2264,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        readonly AddContact: {
+            readonly address: components["schemas"]["ContactAddress"];
+            readonly person_id: string;
+        };
         readonly Address: {
             readonly city: string;
             /** @description Two letters, such as `US`. */
@@ -1976,6 +2320,9 @@ export interface components {
         readonly ArchiveMarketingPlan: {
             readonly plan_id: string;
         };
+        readonly ArchivePerson: {
+            readonly person_id: string;
+        };
         readonly ArchiveRole: {
             readonly custom_role_id: string;
         };
@@ -1986,6 +2333,10 @@ export interface components {
         /** @description It can no longer be planned or found. What was held stays in the history. */
         readonly ArchiveService: {
             readonly service_id: string;
+        };
+        /** @description Nobody has it any more. */
+        readonly ArchiveTag: {
+            readonly tag_id: string;
         };
         readonly AskApproval: {
             readonly post_id: string;
@@ -2079,6 +2430,12 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly ChangePerson: {
+            readonly details: components["schemas"]["PersonDetails"];
+            readonly person_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         /** @description New words for a post. If they were approved before, it asks for approval again. */
         readonly ChangePost: {
             readonly body: components["schemas"]["PostBody"];
@@ -2140,6 +2497,11 @@ export interface components {
             readonly time_zone: string;
             /** Format: uint32 */
             readonly version: number;
+        };
+        readonly ChangeTag: {
+            readonly color: string;
+            readonly name: string;
+            readonly tag_id: string;
         };
         readonly ChannelCreated: {
             readonly channel_id: string;
@@ -2214,6 +2576,26 @@ export interface components {
             /** @description The six digits the app shows now, as proof that it works. */
             readonly code: string;
         };
+        readonly Contact: {
+            readonly address: components["schemas"]["ContactAddress"];
+            readonly contact_point_id: string;
+            /** @description The one that messages go to. */
+            readonly main: boolean;
+            /** @description They sign in with it. */
+            readonly signs_in: boolean;
+        };
+        readonly ContactAdded: {
+            readonly contact_point_id: string;
+        };
+        readonly ContactAddress: {
+            readonly email: string;
+            /** @constant */
+            readonly type: "email";
+        } | {
+            readonly phone: string;
+            /** @constant */
+            readonly type: "phone";
+        };
         /** @description How a network counts the length of a text. */
         readonly Counting: ("characters" | "bytes") | "utf16" | "emoji_as_bytes";
         readonly CreateChannel: {
@@ -2267,6 +2649,14 @@ export interface components {
             readonly goal: components["schemas"]["PlanGoal"] | null;
             readonly last_day: string;
             readonly name: string;
+        };
+        /** @description Adds someone. Look first whether they are here already. */
+        readonly CreatePerson: {
+            readonly details: components["schemas"]["PersonDetails"];
+            /** @default null */
+            readonly email: string | null;
+            /** @default null */
+            readonly phone: string | null;
         };
         /** @description Writes the same post for several channels. Each can then be changed on its own. */
         readonly CreatePosts: {
@@ -2327,6 +2717,10 @@ export interface components {
             readonly name: string;
             readonly style: components["schemas"]["StudioStyle"];
             readonly time_zone: string;
+        };
+        readonly CreateTag: {
+            readonly color: string;
+            readonly name: string;
         };
         readonly CustomRoleInfo: {
             readonly custom_role_id: string;
@@ -2470,6 +2864,21 @@ export interface components {
              */
             readonly studio_id: string | null;
         };
+        readonly Guardianship: {
+            readonly can_book: boolean;
+            readonly can_pay: boolean;
+            readonly family_name: string;
+            readonly given_name: string;
+            /** @description The other of the two. */
+            readonly person_id: string;
+        };
+        /** @description A level that staff gave by hand. */
+        readonly HeldClientLevel: {
+            readonly client_level_id: string;
+            readonly last_day?: string | null;
+            readonly name: string;
+            readonly person_level_id: string;
+        };
         readonly HeldPermission: {
             readonly permission: components["schemas"]["Permission"];
             /** @description Without one, it counts in the whole company. */
@@ -2546,6 +2955,11 @@ export interface components {
              * @description To send with its next change.
              */
             readonly version: number;
+        };
+        /** @description Messages go to it from now on. */
+        readonly MakeMainContact: {
+            readonly contact_point_id: string;
+            readonly person_id: string;
         };
         /** @description Everything between two days. */
         readonly MarketingCalendar: {
@@ -2746,11 +3160,65 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly People: {
+            readonly items: readonly components["schemas"]["PersonLine"][];
+            /** @description Asks for the page that follows, if there is one. */
+            readonly next?: string | null;
+        };
         /**
          * @description What a role can hold. Each one comes with the first command that needs it.
          * @enum {string}
          */
         readonly Permission: "company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "offer.edit" | "people.view" | "people.edit" | "marketing.edit" | "marketing.approve";
+        readonly PersonCreated: {
+            readonly person_id: string;
+        };
+        readonly PersonDetails: {
+            /**
+             * @description The day of birth, such as `1990-06-30`.
+             * @default null
+             */
+            readonly born_on: string | null;
+            /** @default  */
+            readonly family_name: string;
+            readonly given_name: string;
+            /**
+             * @description The language they want to read, such as `en` or `es-US`.
+             * @default null
+             */
+            readonly language: string | null;
+            /** @default  */
+            readonly pronouns: string;
+        };
+        readonly PersonLine: {
+            readonly archived: boolean;
+            /** @description The main one. */
+            readonly email?: string | null;
+            readonly family_name: string;
+            readonly given_name: string;
+            readonly person_id: string;
+            readonly phone?: string | null;
+            readonly tag_ids: readonly string[];
+        };
+        readonly PersonRecord: {
+            readonly archived: boolean;
+            readonly contacts: readonly components["schemas"]["Contact"][];
+            /** @description Those this person looks after. */
+            readonly dependents: readonly components["schemas"]["Guardianship"][];
+            readonly details: components["schemas"]["PersonDetails"];
+            /** @description Those who look after this person. */
+            readonly guardians: readonly components["schemas"]["Guardianship"][];
+            /** @description They work here, so only owners and admins change how to reach them. */
+            readonly is_staff: boolean;
+            readonly levels: readonly components["schemas"]["HeldClientLevel"][];
+            readonly person_id: string;
+            readonly tag_ids: readonly string[];
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
         /** @description Every studio with its rooms, for staff. */
         readonly Places: {
             readonly items: readonly components["schemas"]["StudioPlaces"][];
@@ -2958,6 +3426,14 @@ export interface components {
             readonly codes: readonly string[];
         };
         readonly RemoveAuthenticator: Record<string, never>;
+        readonly RemoveContact: {
+            readonly contact_point_id: string;
+            readonly person_id: string;
+        };
+        readonly RemoveGuardian: {
+            readonly dependent_id: string;
+            readonly guardian_id: string;
+        };
         readonly RemovePasskey: {
             readonly credential_id: string;
         };
@@ -2969,6 +3445,9 @@ export interface components {
             readonly name: string;
         };
         readonly RenewRecoveryCodes: Record<string, never>;
+        readonly RestorePerson: {
+            readonly person_id: string;
+        };
         /** @enum {string} */
         readonly Role: "owner" | "admin" | "manager" | "front_desk" | "instructor" | "bookkeeper" | "marketer";
         /** @description One of the roles that every company has, or one that this company made. */
@@ -3104,6 +3583,13 @@ export interface components {
         readonly Sessions: {
             readonly items: readonly components["schemas"]["SessionInfo"][];
         };
+        /** @description Lets one person look after another, such as a parent and a child, or changes what they may do. */
+        readonly SetGuardian: {
+            readonly can_book: boolean;
+            readonly can_pay: boolean;
+            readonly dependent_id: string;
+            readonly guardian_id: string;
+        };
         /** @description Replaces the password, or sets the first one. */
         readonly SetPassword: {
             /** @description Between 10 and 128 letters. No rules about signs, but not only digits. */
@@ -3218,6 +3704,22 @@ export interface components {
          *     done.
          */
         readonly StudioStyle: "both" | "classes" | "private";
+        readonly TagCreated: {
+            readonly tag_id: string;
+        };
+        readonly TagInfo: {
+            /** @description Such as `#336699`. */
+            readonly color: string;
+            readonly name: string;
+            readonly tag_id: string;
+        };
+        readonly TagPerson: {
+            readonly person_id: string;
+            readonly tag_id: string;
+        };
+        readonly Tags: {
+            readonly items: readonly components["schemas"]["TagInfo"][];
+        };
         readonly TakeRole: {
             readonly role_grant_id: string;
         };
@@ -3240,6 +3742,10 @@ export interface components {
             readonly optional: components["schemas"]["TextLimit"];
         } | {
             readonly needed: components["schemas"]["TextLimit"];
+        };
+        readonly UntagPerson: {
+            readonly person_id: string;
+            readonly tag_id: string;
         };
         readonly UpdateMe: {
             /** @description May be empty. */
@@ -6164,6 +6670,550 @@ export interface operations {
             };
         };
     };
+    readonly list_people: {
+        readonly parameters: {
+            readonly query?: {
+                readonly after?: string | null;
+                readonly limit?: number | null;
+                readonly search?: string | null;
+                readonly tag_id?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["People"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_person: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchivePerson"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_person: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "details": {
+                 *         "born_on": null,
+                 *         "family_name": "Chen",
+                 *         "given_name": "Bea",
+                 *         "language": null,
+                 *         "pronouns": ""
+                 *       },
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangePerson"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly add_contact: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "address": {
+                 *         "phone": "+13055550123",
+                 *         "type": "phone"
+                 *       },
+                 *       "person_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AddContact"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ContactAdded"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly make_main_contact: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "contact_point_id": "cnt_00000000010000000000000000",
+                 *       "person_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MakeMainContact"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_contact: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "contact_point_id": "cnt_00000000010000000000000000",
+                 *       "person_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveContact"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_person: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "details": {
+                 *         "born_on": null,
+                 *         "family_name": "Chen",
+                 *         "given_name": "Bea",
+                 *         "language": null,
+                 *         "pronouns": ""
+                 *       },
+                 *       "email": "bea@example.com",
+                 *       "phone": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreatePerson"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PersonCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_guardian: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "dependent_id": "per_00000000020000000000000000",
+                 *       "guardian_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveGuardian"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_guardian: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "can_book": true,
+                 *       "can_pay": true,
+                 *       "dependent_id": "per_00000000020000000000000000",
+                 *       "guardian_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetGuardian"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_person: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PersonRecord"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly restore_person: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RestorePerson"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly tag_person: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "tag_id": "tag_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TagPerson"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly untag_person: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "tag_id": "tag_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["UntagPerson"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_places: {
         readonly parameters: {
             readonly query?: never;
@@ -7131,6 +8181,161 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_tags: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Tags"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_tag: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "tag_id": "tag_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveTag"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_tag: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "color": "#336699",
+                 *       "name": "Teacher training",
+                 *       "tag_id": "tag_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeTag"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_tag: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "color": "#336699",
+                 *       "name": "Teacher training"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateTag"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TagCreated"];
                 };
             };
             /** @description A problem */

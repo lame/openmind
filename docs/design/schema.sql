@@ -98,9 +98,10 @@ CREATE TABLE people (
   merged_into TEXT REFERENCES people,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
   CHECK ((state = 'merged') = (merged_into IS NOT NULL))
 ) STRICT;
-CREATE INDEX people_name ON people (family_name COLLATE NOCASE, given_name COLLATE NOCASE);
+CREATE INDEX people_name ON people (family_name COLLATE NOCASE, given_name COLLATE NOCASE, person_id);
 
 -- An address can be shared by a family; only one person can sign in with it.
 CREATE TABLE contact_points (
@@ -116,6 +117,15 @@ CREATE TABLE contact_points (
 CREATE UNIQUE INDEX contact_sign_in ON contact_points (kind, value) WHERE sign_in = 1;
 CREATE UNIQUE INDEX contact_primary ON contact_points (person_id, kind) WHERE is_primary = 1;
 CREATE INDEX contact_value ON contact_points (kind, value);
+
+-- What a person is found by: each word of the name in plain small letters, the email, and the phone
+-- number with its last 10, 7 and 4 digits. Written together with the name and the contact points.
+CREATE TABLE person_words (
+  word TEXT NOT NULL,
+  person_id TEXT NOT NULL REFERENCES people,
+  PRIMARY KEY (word, person_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX person_words_person ON person_words (person_id, word);
 
 CREATE TABLE guardianships (
   guardian_id TEXT NOT NULL REFERENCES people,
@@ -269,7 +279,7 @@ CREATE TABLE tags (
   rule_json TEXT,                           -- SegmentRule: the tag is kept by a rule, not by hand
   archived_at INTEGER
 ) STRICT;
-CREATE UNIQUE INDEX tags_name ON tags (kind, name COLLATE NOCASE);
+CREATE UNIQUE INDEX tags_name ON tags (kind, name COLLATE NOCASE) WHERE archived_at IS NULL;
 
 CREATE TABLE person_tags (
   person_id TEXT NOT NULL REFERENCES people,

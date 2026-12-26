@@ -6,6 +6,7 @@ use openmind_core::access::{Actor, ApiScope, HeldRole, Role, RoleAt, Scope, Stre
 use openmind_core::id::{Id, Kind};
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
+use openmind_ports::ambient::IdSource;
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
@@ -26,6 +27,7 @@ mod marketing;
 mod office;
 mod outside;
 mod passkeys;
+mod people;
 mod places;
 mod roles;
 mod second_factor;
@@ -101,6 +103,10 @@ impl Studio {
              INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
              VALUES ('per_00000000010000000000000000', 'Ana', 'Diaz', 'active', 0, 0);",
         );
+        // The first numbers name what stands here already.
+        for _ in 0..20 {
+            studio.ids.next("per");
+        }
         studio
     }
 
@@ -356,6 +362,13 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("archive_room", ProblemCode::NotFound),
     ("change_service", ProblemCode::NotFound),
     ("archive_service", ProblemCode::NotFound),
+    ("remove_contact", ProblemCode::NotFound),
+    ("make_main_contact", ProblemCode::NotFound),
+    ("set_guardian", ProblemCode::NotFound),
+    ("remove_guardian", ProblemCode::NotFound),
+    ("change_tag", ProblemCode::NotFound),
+    ("archive_tag", ProblemCode::NotFound),
+    ("tag_person", ProblemCode::NotFound),
     ("change_channel", ProblemCode::NotFound),
     ("set_posting_times", ProblemCode::NotFound),
     ("archive_channel", ProblemCode::NotFound),
