@@ -33,6 +33,9 @@ use openmind_ports::repos::homes::HomeRepo;
 use openmind_ports::repos::imports::ImportRepo;
 use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::levels::LevelRepo;
+use openmind_ports::repos::linked::{
+    AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo,
+};
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
@@ -62,6 +65,7 @@ use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, 
 mod agents;
 mod appointments;
 mod arrivals;
+mod audience;
 mod backups;
 mod balance;
 mod board;
@@ -87,12 +91,14 @@ mod feeds;
 mod flag_plans;
 mod flag_tests;
 mod flags;
+mod folder;
 mod forms;
 mod gift_cards;
 mod homes;
 mod imports;
 mod jobs;
 mod levels;
+mod linked;
 mod links;
 mod marketing;
 mod media;
@@ -240,6 +246,21 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn connections(&self) -> &dyn ConnectionRepo {
+        self
+    }
+    fn folder_files(&self) -> &dyn FolderFileRepo {
+        self
+    }
+
+    fn audience_links(&self) -> &dyn AudienceLinkRepo {
+        self
+    }
+
+    fn calendar_links(&self) -> &dyn CalendarLinkRepo {
+        self
+    }
+
+    fn linked(&self) -> &dyn LinkedRepo {
         self
     }
     fn effects(&self) -> &dyn EffectRepo {

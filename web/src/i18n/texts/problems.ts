@@ -80,6 +80,9 @@ export const problems = both<Texts>(
     not_set_up: 'This studio is not set up yet.',
     unavailable: broken,
     service_unavailable: 'The other service did not answer. Please try again in a moment.',
+    rights_not_given:
+      'Nothing was connected, because the box for this app was not ticked there. Start again and leave all boxes ticked.',
+    app_not_registered: 'Nobody has registered an app with that provider for this studio yet.',
   },
   {
     unreadable_request: roto,
@@ -153,6 +156,9 @@ export const problems = both<Texts>(
     not_set_up: 'Este estudio todavía no está configurado.',
     unavailable: roto,
     service_unavailable: 'El otro servicio no respondió. Inténtalo de nuevo en un momento.',
+    rights_not_given:
+      'No se conectó nada, porque allí no se marcó la casilla de esta app. Empieza de nuevo y deja todas las casillas marcadas.',
+    app_not_registered: 'Todavía nadie registró una app con ese proveedor para este estudio.',
   },
 );
 

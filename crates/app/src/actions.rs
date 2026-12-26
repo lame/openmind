@@ -73,6 +73,7 @@ use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
     RenameClientLevel,
 };
+use openmind_contract::linked::{ConnectWithKey, DisconnectApp, FinishConnection, StartConnection};
 use openmind_contract::links::{ChangeShortLink, CreateShortLink};
 use openmind_contract::marketing::{
     ApprovePost, ArchiveChannel, ArchiveIdea, ArchiveMarketingPlan, AskApproval, CancelPost,
@@ -174,6 +175,7 @@ use crate::flags::visitors::ListFlagTestVisitors;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
+use crate::linked::ListConnections;
 use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
 use crate::marketing::campaigns::ListCampaigns;
 use crate::marketing::channels::{ListChannels, ListNetworks};
@@ -415,6 +417,10 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<ListSignInProviders>();
     visitor.command::<ConnectCardAccount>();
     visitor.command::<DisconnectCardAccount>();
+    visitor.command::<StartConnection>();
+    visitor.command::<FinishConnection>();
+    visitor.command::<ConnectWithKey>();
+    visitor.command::<DisconnectApp>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
     visitor.query::<ListSites>();
@@ -491,6 +497,7 @@ fn money(visitor: &mut impl Visit) {
     visitor.command::<AddTaxRate>();
     visitor.command::<EndTaxRate>();
     visitor.query::<ListCardAccounts>();
+    visitor.query::<ListConnections>();
     visitor.query::<GetMoneyStatement>();
     visitor.command::<CloseMonth>();
     visitor.query::<ListPayouts>();
