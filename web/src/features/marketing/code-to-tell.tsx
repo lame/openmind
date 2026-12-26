@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMessages } from '../../i18n/context.ts';
 import { SelectField } from '../../parts/form.tsx';
 import { useCodeText, useWorkingCodes } from './codes.tsx';
-import { CopyButton } from './copy-button.tsx';
+import { CopyButton } from '../../parts/copy-button.tsx';
 
 /** Finds a code that works now, to copy into what someone is writing. */
 export function CodeToTell() {

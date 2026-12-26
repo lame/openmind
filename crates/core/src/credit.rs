@@ -15,6 +15,8 @@ pub enum CreditReason {
     Given,
     GiftCard,
     Import,
+    /// They brought a friend.
+    Referral,
 }
 
 /// A card is asked for at least this much next to credit, in the smallest unit of the currency.

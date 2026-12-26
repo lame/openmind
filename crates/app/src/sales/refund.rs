@@ -274,6 +274,7 @@ pub fn undo(row: &CardRefundRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(),
     }
     let event = event(&order, repos)?;
     moves(&mut order, event, repos)?;
+    repos.referrals().wait_again(&order.id)?;
     let failed = DomainEvent::RefundFailed {
         order: order.id,
         refund: row.id.clone(),

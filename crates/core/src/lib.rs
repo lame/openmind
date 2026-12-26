@@ -41,6 +41,7 @@ pub mod payment;
 pub mod picture;
 pub mod posting;
 pub mod product;
+pub mod referral;
 pub mod role;
 pub mod schedule;
 pub mod search;

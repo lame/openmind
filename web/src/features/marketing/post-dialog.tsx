@@ -1,4 +1,4 @@
-import { CopyButton } from './copy-button.tsx';
+import { CopyButton } from '../../parts/copy-button.tsx';
 import { type ReactNode, useState } from 'react';
 import { useRead } from '../../api/hooks.ts';
 import { type OnClock, onClock } from '../../domain/days.ts';

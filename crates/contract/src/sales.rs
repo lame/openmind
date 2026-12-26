@@ -9,6 +9,7 @@ use openmind_core::id::{Id, Order, OrderLine, Pass, Payment, Person, Product, Re
 use openmind_core::money::Cents;
 use openmind_core::order::{AfterRefund, BackTo, Fulfilment, OrderState};
 use openmind_core::payment::RefundState;
+use openmind_core::referral::ReferralState;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -232,9 +233,21 @@ pub struct OrderInfo {
     /// When the private session begins that it is the bill of.
     #[schemars(with = "Option<String>")]
     pub session_at: Option<Timestamp>,
+    /// The client whose code it was. Only where staff look at this one sale.
+    pub brought_by: Option<BroughtBy>,
     pub lines: Vec<OrderLineInfo>,
     pub payments: Vec<PaymentInfo>,
     pub refunds: Vec<RefundInfo>,
+}
+
+/// A client who brought the buyer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BroughtBy {
+    pub person_id: Id<Person>,
+    pub name: String,
+    /// The credit that they were promised.
+    pub reward: Cents,
+    pub state: ReferralState,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
