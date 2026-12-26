@@ -16,12 +16,14 @@ use openmind_ports::repos::change_sets::ChangeSetRepo;
 use openmind_ports::repos::connections::ConnectionRepo;
 use openmind_ports::repos::consents::ConsentRepo;
 use openmind_ports::repos::courses::CourseRepo;
+use openmind_ports::repos::credit::CreditRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::discounts::DiscountRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
 use openmind_ports::repos::forms::FormRepo;
+use openmind_ports::repos::gift_cards::GiftCardRepo;
 use openmind_ports::repos::homes::HomeRepo;
 use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::levels::LevelRepo;
@@ -61,6 +63,7 @@ mod company;
 mod connections;
 mod consents;
 mod courses;
+mod credit;
 mod directory;
 mod discounts;
 mod effects;
@@ -69,6 +72,7 @@ mod experiments;
 mod factors;
 mod feeds;
 mod forms;
+mod gift_cards;
 mod homes;
 mod jobs;
 mod levels;
@@ -160,6 +164,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn balance(&self) -> &dyn BalanceRepo {
+        self
+    }
+    fn credit(&self) -> &dyn CreditRepo {
+        self
+    }
+    fn gift_cards(&self) -> &dyn GiftCardRepo {
         self
     }
     fn discounts(&self) -> &dyn DiscountRepo {

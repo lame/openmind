@@ -86,6 +86,7 @@ impl Course {
                     product_id: self.product.clone(),
                     quantity: 1,
                     for_person_id: None,
+                    amount: None,
                 }],
                 ..StartSale::example()
             },
@@ -223,6 +224,7 @@ fn it_is_one_place_for_each_person() {
         product_id: course.product.clone(),
         quantity,
         for_person_id: None,
+        amount: None,
     };
     let sale = |lines| StartSale {
         buyer_id: Some(id(BO)),
@@ -519,6 +521,7 @@ fn a_child_joins_with_the_order_of_a_parent() {
             product_id: course.product.clone(),
             quantity: 1,
             for_person_id: Some(id(GUS)),
+            amount: None,
         }],
         ..StartSale::example()
     };
@@ -612,6 +615,7 @@ fn a_whole_discount_takes_the_right_to_give_passes() {
             product_id: course.product.clone(),
             quantity: 1,
             for_person_id: None,
+            amount: None,
         }],
         discount: Some(openmind_contract::sales::SaleDiscount::Percent { bps: 10_000 }),
         ..StartSale::example()
@@ -638,6 +642,7 @@ pub fn joining(course: &Course, buyer: u8, people: &[u8]) -> StartSale {
         product_id: course.product.clone(),
         quantity: 1,
         for_person_id: Some(id(*person)),
+        amount: None,
     };
     StartSale {
         buyer_id: Some(id(buyer)),
@@ -695,6 +700,7 @@ fn two_courses_in_one_sale_are_not_at_the_same_time() {
             product_id,
             quantity: 1,
             for_person_id: None,
+            amount: None,
         });
         course.desk.act(ANA, &sale)
     };
@@ -718,6 +724,7 @@ fn two_products_do_not_let_one_person_in_twice() {
         product_id,
         quantity: 1,
         for_person_id: None,
+        amount: None,
     });
     let refused = course.desk.act(ANA, &sale);
     assert_eq!(code(refused), Some(ProblemCode::AlreadyJoined));

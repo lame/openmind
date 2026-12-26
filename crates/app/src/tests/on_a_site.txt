@@ -20,6 +20,7 @@
 /api/v1/me/bookings
 /api/v1/me/passes
 /api/v1/me/orders
+/api/v1/me/credit
 /api/v1/me/memberships
 /api/v1/checkout/start
 /api/v1/checkout/check

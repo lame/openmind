@@ -128,7 +128,7 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     }
 }
 
-/// Whoever buys may try discount codes.
+/// Whoever buys may try discount codes, and codes of gift cards.
 ///
 /// Reading a list of the account page gives nothing to guess, and the page does it often. Reading
 /// what a program asks, or allowing it, makes us call its site.
@@ -140,6 +140,8 @@ fn guesses(path: &str, method: &Method) -> bool {
             && (path.starts_with("/api/v1/auth/")
                 || path.starts_with("/oauth/")
                 || path == "/api/v1/checkout/start"
+                || path == "/api/v1/gift-cards/use"
+                || path == "/api/v1/desk/gift-card/use"
                 || path == "/api/v1/set-up")
 }
 

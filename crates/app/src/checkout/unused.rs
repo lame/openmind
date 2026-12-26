@@ -43,13 +43,13 @@ impl Query for ListUnusedMoney {
         sees_sales(&self.studio_id)
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<UnusedMoney, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<UnusedMoney, Stop> {
         let mut items = Vec::new();
         for row in repos.card_refunds().unused_money(&self.studio_id, MOST)? {
             let order = repos.orders().get(&row.order)?;
             items.push(UnusedPayment {
                 payment_id: row.payment,
-                order: info(order.ok_or(ProblemCode::NotFound)?, repos)?,
+                order: info(order.ok_or(ProblemCode::NotFound)?, repos, ask.now)?,
                 amount: row.amount,
                 state: row.state,
                 since: row.since,

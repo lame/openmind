@@ -186,7 +186,11 @@ impl Query for ListOwed {
         sees_sales(&self.studio_id)
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Orders, Stop> {
-        all(repos.orders().owed_to(&self.studio_id, MOST_OWED)?, repos)
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Orders, Stop> {
+        all(
+            repos.orders().owed_to(&self.studio_id, MOST_OWED)?,
+            repos,
+            ask.now,
+        )
     }
 }

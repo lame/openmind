@@ -4,6 +4,7 @@ import { moneyText } from '../domain/money.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
 import { Item, List, Note } from '../ui/page.tsx';
 import { useOwnLanguage } from './company.ts';
+import { BoughtCard } from './gift-cards.tsx';
 
 type Order = Schemas['OrderInfo'];
 type Line = Order['lines'][number];
@@ -20,7 +21,14 @@ export function useLineName(): (line: Line) => string {
 }
 
 /** Each line as in the list of prices. Tax that comes on top has a line of its own. */
-export function OrderLines({ order }: { order: Order }) {
+export function OrderLines({
+  order,
+  showsCodes = true,
+}: {
+  order: Order;
+  /** Of gift cards. The buyer and the desk may see them, others who see the sale may not. */
+  showsCodes?: boolean;
+}) {
   const texts = useMessages().payPage;
   const language = useLanguage();
   const nameOf = useLineName();
@@ -36,6 +44,7 @@ export function OrderLines({ order }: { order: Order }) {
             {line.quantity > 1 ? `${said} × ${line.quantity}` : said}
             {` · ${money(line.unit * line.quantity - line.discount)}`}
             {line.discount > 0 && <Note>{texts.lessThan(money(line.unit * line.quantity))}</Note>}
+            {line.gift_card != null && <BoughtCard card={line.gift_card} showsCode={showsCodes} />}
           </Item>
         );
       })}

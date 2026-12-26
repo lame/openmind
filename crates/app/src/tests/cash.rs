@@ -22,6 +22,7 @@ fn sold() -> Office {
             product_id: pack,
             quantity: 1,
             for_person_id: None,
+            amount: None,
         }],
         discount: None,
         tip: Cents::ZERO,
