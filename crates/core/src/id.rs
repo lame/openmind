@@ -45,6 +45,7 @@ kinds! {
     CourseRun = "crn",
     AppointmentOption = "opt",
     AppointmentRequest = "req",
+    StandingTime = "std",
     Pass = "pas",
     Product = "prd",
     Price = "prc",

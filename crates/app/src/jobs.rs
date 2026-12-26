@@ -14,7 +14,9 @@ use openmind_ports::repos::schedule::SeriesRow;
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
 use crate::action::{Ask, Stop};
+use crate::appointments::standing::keep;
 use crate::booking::Place;
+use crate::booking::later::pay_due;
 use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
 use crate::marketing::results;
@@ -24,6 +26,7 @@ use crate::series::{horizon, on_day};
 
 /// In one go, so a request never waits long for a job.
 const SERIES_AT_ONCE: u32 = 5;
+const PAID_AT_ONCE: u32 = 50;
 const SESSIONS_AT_ONCE: u32 = 200;
 const HOLDS_AT_ONCE: u32 = 50;
 const LINES_AT_ONCE: u32 = 200;
@@ -61,6 +64,10 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
             JobName::MoveWaitlists => move_waitlists(repos, ask)?,
             JobName::SettleVisits => {
                 again(settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?, ask)
+            }
+            JobName::KeepStandingTimes => again(keep(repos, ask).map_err(fault)?, ask),
+            JobName::PayStandingTimes => {
+                again(pay_due(repos, ask, PAID_AT_ONCE).map_err(fault)?, ask)
             }
             JobName::EndPasses => end_passes(repos, ask)?,
             JobName::ForgetArrivals => {
@@ -200,6 +207,8 @@ fn make(
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
     let planned = on_day(series, day, zone, ask).and_then(|session| {
+        // Not also what standing times will need: one that is planned now is refused then, and a series
+        // that was there before stays.
         check_free(&session, repos, ask.now)?;
         Ok(session)
     });

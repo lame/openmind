@@ -7,7 +7,9 @@ use jiff::civil::Date;
 use openmind_contract::instructors::InstructorCopy;
 use openmind_core::appointment::Around;
 use openmind_core::busy::Interval;
-use openmind_core::id::{AppointmentOption, Id, Person, Room, Series, Service, Session, Studio};
+use openmind_core::id::{
+    AppointmentOption, Id, Person, Room, Series, Service, Session, StandingTime, Studio,
+};
 use openmind_core::schedule::{Changed, Rule, SessionState, Slot};
 use openmind_core::slug::Slug;
 
@@ -74,6 +76,15 @@ impl SessionRow {
 pub struct Private {
     pub option: Id<AppointmentOption>,
     pub around: Around,
+    /// The standing time it belongs to, if it is one of many.
+    pub standing: Option<InStanding>,
+}
+
+/// Which one of a standing time it is: the day the rule gave, wherever it was moved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InStanding {
+    pub id: Id<StandingTime>,
+    pub day: Date,
 }
 
 /// Something that only one thing can have at a time.

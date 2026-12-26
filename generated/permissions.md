@@ -200,6 +200,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `withdraw_request` | Change | `SignedIn` | BookForMe | StudioSites |
 | `list_open_requests` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
 | `answer_request` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
+| `list_my_standing_times` | Reads | `SignedIn` | MySchedule | StudioSites |
+| `list_standing_times` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
+| `start_standing_time` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Own(per_00000000010000000000000000)])` | BookForPeople | OwnPages |
+| `end_standing_time` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
 | `propose_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `list_change_sets` | Reads | `SignedIn` | Draft | OwnPages |
 | `get_change_set` | Reads | `SignedIn` | Draft | OwnPages |

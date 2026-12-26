@@ -45,6 +45,7 @@ sign-in: usual
 agents: proposes with BookForPeople
   move_appointment_for_client *
   answer_request *
+  end_standing_time *
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
@@ -58,6 +59,7 @@ sign-in: usual
 agents: with ReadPeople
   get_roster *
   list_open_requests
+  list_standing_times
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
@@ -122,6 +124,7 @@ agents: proposes with BookForPeople
   forgive_booking *
   use_pass *
   book_appointment_for_client *
+  start_standing_time *
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -398,4 +401,5 @@ agents: with MySchedule
   list_my_bookings
   list_my_passes
   list_my_requests
+  list_my_standing_times
 

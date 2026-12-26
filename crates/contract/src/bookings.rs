@@ -9,7 +9,7 @@ use openmind_core::booking::policy::{
 };
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{
-    AppointmentOption, Booking, Id, Merchant, Pass, Person, Service, Session, Studio,
+    AppointmentOption, Booking, Id, Merchant, Pass, Person, Service, Session, StandingTime, Studio,
 };
 use openmind_core::pass::{PassProblem, PassState};
 use schemars::JsonSchema;
@@ -160,6 +160,9 @@ pub struct Visit {
     pub studio_id: Id<Studio>,
     /// Set for a private session.
     pub appointment_option_id: Option<Id<AppointmentOption>>,
+    /// Set when it is one of a standing time. Then its visit is taken from a pass only when it can
+    /// no longer be cancelled for free.
+    pub standing_id: Option<Id<StandingTime>>,
     /// Who it is with, if the company shows them.
     pub instructor_id: Option<Id<Person>>,
     pub when: When,

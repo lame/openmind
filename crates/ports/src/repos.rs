@@ -12,7 +12,7 @@ use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, ChangeSet, Channel,
     ClientLevel, Company as CompanyKind, CustomRole, Experiment, Id, Idea, MarketingPlan,
     MediaItem, Merchant, Order, Pass, Person, PersonLevel, Product, Refund, RoleGrant, Series,
-    Service, Session, SocialPost, Studio, Tag,
+    Service, Session, SocialPost, StandingTime, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -52,6 +52,7 @@ pub mod requests;
 pub mod schedule;
 pub mod services;
 pub mod sign_in;
+pub mod standing;
 pub mod tags;
 pub mod team;
 
@@ -79,6 +80,7 @@ use requests::RequestRepo;
 use schedule::ScheduleRepo;
 use services::ServiceRepo;
 use sign_in::SignInRepo;
+use standing::StandingRepo;
 use tags::TagRepo;
 use team::TeamRepo;
 
@@ -107,6 +109,7 @@ pub trait Repos {
     fn backups(&self) -> &dyn BackupRepo;
     fn change_sets(&self) -> &dyn ChangeSetRepo;
     fn appointments(&self) -> &dyn AppointmentRepo;
+    fn standing(&self) -> &dyn StandingRepo;
     fn requests(&self) -> &dyn RequestRepo;
     fn bookings(&self) -> &dyn BookingRepo;
     fn books(&self) -> &dyn BookRepo;
@@ -336,6 +339,17 @@ pub enum DomainEvent {
     AppointmentOptionChanged {
         option: Id<AppointmentOption>,
     },
+    StandingStarted {
+        standing: Id<StandingTime>,
+    },
+    StandingEnded {
+        standing: Id<StandingTime>,
+    },
+    /// On this day it cannot be, so the client has to choose another time.
+    StandingNotMade {
+        standing: Id<StandingTime>,
+        day: Date,
+    },
     RequestMoved {
         request: Id<AppointmentRequest>,
         to: RequestState,
@@ -446,6 +460,7 @@ impl DomainEvent {
             studio studio: StudioChanged | StudioOpened | StudioClosed;
             appointment_option option: AppointmentOptionChanged;
             appointment_request request: RequestMoved;
+            standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
             merchant merchant: BooksClosed | TaxRatesChanged | WentLive;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
