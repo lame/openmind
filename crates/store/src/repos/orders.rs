@@ -340,7 +340,7 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
 
     fn owed_to(&self, studio: &Id<Studio>, most: u32) -> Result<Vec<OrderRow>, DbFault> {
         let sql = orders!(
-            "WHERE studio_id = ? AND state = 'awaiting_payment' ORDER BY created_at LIMIT ?"
+            "WHERE studio_id = ? AND state = 'awaiting_payment' AND channel = 'billing' ORDER BY created_at LIMIT ?"
         );
         let values = [studio.as_str().into(), i64::from(most).into()];
         self.0.rows(sql, &values, order)

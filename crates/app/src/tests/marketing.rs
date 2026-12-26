@@ -491,7 +491,8 @@ fn runs_at(office: &Office, now: &str, mail: &Mailbox) {
     let outside = Outside {
         store: &office.studio.store,
         clock: &SetClock::at(now.parse().unwrap()),
-        root: &office.studio.secrets.root,
+        secrets: &office.studio.secrets,
+        ids: &office.studio.ids,
         messages: mail,
         files: &MemoryFiles::default(),
         accounts: &no_cards(),

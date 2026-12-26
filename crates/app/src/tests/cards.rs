@@ -23,6 +23,8 @@ use openmind_testkit::http::{Reports, SameByte};
 use openmind_testkit::messages::Mailbox;
 use openmind_testkit::stripe::{FakeStripe, Mishap};
 
+mod buying;
+
 use super::office::{ANA, BO, Office, wrong};
 use super::second_factor::read;
 use super::*;
@@ -30,7 +32,7 @@ use crate::before::{Services, before};
 use crate::card_accounts::ListCardAccounts;
 use crate::effects::{Outside, run_due};
 
-fn through(http: Rc<dyn Http>, clock: &Rc<SetClock>) -> StripeAccounts {
+pub fn through(http: Rc<dyn Http>, clock: &Rc<SetClock>) -> StripeAccounts {
     StripeAccounts::new(client::Outside {
         http,
         clock: Rc::<SetClock>::clone(clock),
@@ -87,31 +89,52 @@ impl Till {
     }
 
     /// As the web does it: what another service must say is asked first.
-    pub fn act<C: Command>(&self, person: u8, command: &C) -> Outcome {
+    fn first(
+        &self,
+        person: u8,
+        (path, input): (&str, &str),
+        then: impl FnOnce(&Ask<'_>) -> Outcome,
+    ) -> Outcome {
         let services = Services {
             sign_in: &Nobody,
             programs: &Nobody,
             accounts: &self.accounts,
         };
         let actor = self.office.person(person);
-        let input = serde_json::to_string(command).unwrap();
         let store = &self.office.studio.store;
         let ask = Ask {
             now: self.clock.now(),
             ..self.office.studio.ask(&actor)
         };
-        let said = before(services, store, &ask, (C::FACTS.path, &input));
+        let said = before(services, store, &ask, (path, input));
         let said = said.now_or_never().unwrap()?;
         let ask = Ask {
             outside: said.as_ref(),
             ..ask
         };
+        then(&ask)
+    }
+
+    pub fn act<C: Command>(&self, person: u8, command: &C) -> Outcome {
+        let input = serde_json::to_string(command).unwrap();
         let key = self.office.studio.ids.next("press-of-a-button");
         let sent = Sent {
             input: Input::Json(&input),
             idempotency_key: Some(&key),
         };
-        execute::<C>(store, &ask, sent)
+        self.first(person, (C::FACTS.path, &input), |ask| {
+            execute::<C>(&self.office.studio.store, ask, sent)
+        })
+    }
+
+    pub fn asks<Q: Query>(&self, person: u8, input: &str) -> Outcome {
+        let sent = Sent {
+            input: Input::Pairs(input),
+            idempotency_key: None,
+        };
+        self.first(person, (Q::FACTS.path, input), |ask| {
+            answer::<Q>(&self.office.studio.store, ask, sent)
+        })
     }
 
     /// Does what is due now.
@@ -119,7 +142,8 @@ impl Till {
         let outside = Outside {
             store: &self.office.studio.store,
             clock: &*self.clock,
-            root: &self.office.studio.secrets.root,
+            secrets: &self.office.studio.secrets,
+            ids: &self.office.studio.ids,
             messages: &Mailbox::default(),
             files: &MemoryFiles::default(),
             accounts: &self.accounts,

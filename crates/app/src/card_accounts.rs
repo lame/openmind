@@ -303,10 +303,15 @@ impl Command for DisconnectCardAccount {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = repos.connections().card_account(&self.connection_id)?;
         let row = row.filter(|row| row.state != AccountState::Removed);
+        let row = row.ok_or(ProblemCode::NotFound)?;
+        // Without the key we would never learn whether it took money.
+        if repos.card_payments().any_open(&row.merchant)? {
+            return Err(ProblemCode::InUse.into());
+        }
         let removed = AccountRow {
             sealed: None,
             state: AccountState::Removed,
-            ..row.ok_or(ProblemCode::NotFound)?
+            ..row
         };
         repos.connections().keep_card_account(&removed, ask.now)?;
         moved(&removed, repos, ask)?;
@@ -332,7 +337,7 @@ pub async fn set_up(
     let Some(row) = read_row(outside, id)? else {
         return Ok(None);
     };
-    let Some(account) = open(&row, outside.root, outside.accounts)? else {
+    let Some(account) = open(&row, &outside.secrets.root, outside.accounts)? else {
         return Ok(None);
     };
     let secret = match account.send_news_to(address, once).await {
@@ -358,14 +363,14 @@ fn keep_news_secret(
         let Some(mut row) = row else {
             return Ok(Ending::Undo);
         };
-        let Some(access) = unseal(&row, outside.root)? else {
+        let Some(access) = unseal(&row, &outside.secrets.root)? else {
             return Ok(Ending::Undo);
         };
         let access = AccountAccess {
             news_secret: Some(secret.clone()),
             ..access
         };
-        row.sealed = Some(seal(id, &access, outside.root, random)?);
+        row.sealed = Some(seal(id, &access, &outside.secrets.root, random)?);
         if row.state == AccountState::Connecting {
             row.state = AccountState::Working;
         }

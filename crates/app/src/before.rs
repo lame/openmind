@@ -3,6 +3,7 @@
 
 use openmind_contract::agents::{AllowAgent, GetAccessAsked};
 use openmind_contract::card_accounts::ConnectCardAccount;
+use openmind_contract::checkout::{CheckCheckout, GetCardForm};
 use openmind_contract::outside::FinishOutsideSignIn;
 use openmind_ports::outside_sign_in::OutsideSignIn;
 use openmind_ports::payments::PaymentAccounts;
@@ -13,6 +14,7 @@ use crate::action::{Ask, Command, Query, Said, Stop};
 use crate::actions::{Failed, Input};
 use crate::agents::describe;
 use crate::card_accounts::try_keys;
+use crate::checkout::glimpse;
 use crate::run::{failed, read};
 use crate::sign_in::identify;
 
@@ -54,9 +56,26 @@ async fn said(
     } else if path == AllowAgent::FACTS.path {
         let allow: AllowAgent = read(Input::Json(input))?;
         describe(services.programs, &allow.asked, ask).await
-    } else if path == ConnectCardAccount::FACTS.path {
+    } else {
+        said_of_cards(services.accounts, store, ask, (path, input)).await
+    }
+}
+
+async fn said_of_cards(
+    accounts: &dyn PaymentAccounts,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    (path, input): (&str, &str),
+) -> Result<Option<Said>, Stop> {
+    if path == ConnectCardAccount::FACTS.path {
         let wanted = read(Input::Json(input))?;
-        try_keys(services.accounts, &wanted, ask).await.map(Some)
+        try_keys(accounts, &wanted, ask).await.map(Some)
+    } else if path == CheckCheckout::FACTS.path {
+        let check: CheckCheckout = read(Input::Json(input))?;
+        glimpse(accounts, store, &check.order_id, ask).await
+    } else if path == GetCardForm::FACTS.path {
+        let form: GetCardForm = read(Input::Pairs(input))?;
+        glimpse(accounts, store, &form.order_id, ask).await
     } else {
         Ok(None)
     }

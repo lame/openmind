@@ -3,7 +3,8 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{
-    Challenge, Connection, EffectRow, Experiment, Id, Merchant, Person, SocialPost, StoredFile,
+    Challenge, Connection, EffectRow, Experiment, Id, Merchant, Payment, Person, Refund,
+    SocialPost, StoredFile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +40,17 @@ pub enum Effect {
         connection: Id<Connection>,
         address: String,
     },
+    /// Asks the provider about a payment by card, and does what the answer calls for. One with a
+    /// number comes back until the payment is over.
+    FollowPayment {
+        payment: Id<Payment>,
+        asked: Option<u32>,
+    },
+    /// Pays back what came when it could not be used any more.
+    SendMoneyBack {
+        payment: Id<Payment>,
+        refund: Id<Refund>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +74,8 @@ impl Effect {
             Self::ForgetVisitors(_) => "ForgetVisitors",
             Self::RemindToPost { .. } => "RemindToPost",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
+            Self::FollowPayment { .. } => "FollowPayment",
+            Self::SendMoneyBack { .. } => "SendMoneyBack",
         }
     }
 }

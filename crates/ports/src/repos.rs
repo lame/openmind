@@ -34,6 +34,7 @@ pub mod appointments;
 pub mod backups;
 pub mod bookings;
 pub mod books;
+pub mod card_payments;
 pub mod change_sets;
 pub mod connections;
 pub mod directory;
@@ -63,6 +64,7 @@ use appointments::AppointmentRepo;
 use backups::BackupRepo;
 use bookings::BookingRepo;
 use books::BookRepo;
+use card_payments::CardPaymentRepo;
 use change_sets::ChangeSetRepo;
 use connections::ConnectionRepo;
 use directory::DirectoryRepo;
@@ -117,6 +119,7 @@ pub trait Repos {
     fn bookings(&self) -> &dyn BookingRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
+    fn card_payments(&self) -> &dyn CardPaymentRepo;
     fn connections(&self) -> &dyn ConnectionRepo;
     fn directory(&self) -> &dyn DirectoryRepo;
     fn effects(&self) -> &dyn EffectRepo;
@@ -344,6 +347,10 @@ pub enum DomainEvent {
         what: MembershipChange,
     },
     /// Some or all of the money went back.
+    /// It was paid by card when it could not be given any more, so the money goes back.
+    OrderSentBack {
+        order: Id<Order>,
+    },
     OrderRefunded {
         order: Id<Order>,
         refund: Id<Refund>,
@@ -500,7 +507,7 @@ impl DomainEvent {
             merchant merchant: BooksClosed | TaxRatesChanged | WentLive | CardAccountMoved;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
-            order order: OrderPaid | OrderRefunded;
+            order order: OrderPaid | OrderSentBack | OrderRefunded;
             membership membership: MembershipChanged;
             pass pass: PassUsed | PassUseReturned | PassUseFinal | PassUseUndone | PassExtended
                 | PassChanged;

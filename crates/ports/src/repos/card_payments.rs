@@ -1,0 +1,45 @@
+//! Payments that go through a provider, from the first request until they are over.
+
+use jiff::Timestamp;
+use openmind_core::id::{Id, Merchant, Order, Payment, Person};
+use openmind_core::money::Cents;
+use openmind_core::payment::{PaymentFailure, PaymentState};
+
+use crate::database::DbFault;
+use crate::payments::ProviderPayment;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CardPaymentRow {
+    pub id: Id<Payment>,
+    pub order: Id<Order>,
+    pub merchant: Id<Merchant>,
+    pub amount: Cents,
+    /// Without tax and tips.
+    pub goods: Cents,
+    pub state: PaymentState,
+    /// `None` until the provider told us.
+    pub provider: Option<ProviderPayment>,
+    /// Counts the tries to pay one order.
+    pub attempt: u32,
+    pub failure: Option<PaymentFailure>,
+    pub created_at: Timestamp,
+    pub settled_at: Option<Timestamp>,
+}
+
+pub trait CardPaymentRepo {
+    fn add(&self, row: &CardPaymentRow) -> Result<(), DbFault>;
+    fn get(&self, id: &Id<Payment>) -> Result<Option<CardPaymentRow>, DbFault>;
+    /// The last try to pay it by card.
+    fn last_of(&self, order: &Id<Order>) -> Result<Option<CardPaymentRow>, DbFault>;
+    fn by_provider(
+        &self,
+        merchant: &Id<Merchant>,
+        payment: &ProviderPayment,
+    ) -> Result<Option<CardPaymentRow>, DbFault>;
+    /// Its state, its number at the provider, and how it ended.
+    fn change(&self, row: &CardPaymentRow) -> Result<(), DbFault>;
+    /// Whether a payment of this merchant is not over yet.
+    fn any_open(&self, merchant: &Id<Merchant>) -> Result<bool, DbFault>;
+    /// How many orders on the web someone has begun to pay, and not finished.
+    fn begun_by(&self, person: &Id<Person>) -> Result<u32, DbFault>;
+}

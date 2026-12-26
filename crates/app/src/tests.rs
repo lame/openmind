@@ -100,6 +100,21 @@ struct Studio {
 }
 
 impl Studio {
+    /// As a debit: what is owed or earned is below zero.
+    fn holds(&self, account: &str) -> i64 {
+        let mut sums = Vec::new();
+        let read: Result<_, DbFault> = self.store.0.transact(|tx| {
+            sums = tx.rows(
+                "SELECT coalesce(sum(amount_cents), 0) AS n FROM journal_lines WHERE account = ?",
+                &[account.into()],
+                |row| row.int("n"),
+            )?;
+            Ok(())
+        });
+        assert_eq!(read, Ok(()));
+        sums[0]
+    }
+
     fn empty() -> Self {
         let database = Sqlite::new().unwrap();
         migrations::migrate(&database, migrations::ALL, Timestamp::UNIX_EPOCH).unwrap();
@@ -393,6 +408,10 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     // Nobody asked Stripe about the keys.
     ("connect_card_account", ProblemCode::ServiceUnavailable),
     ("disconnect_card_account", ProblemCode::NotFound),
+    ("start_checkout", ProblemCode::NotFound),
+    ("get_card_form", ProblemCode::NotFound),
+    ("check_checkout", ProblemCode::NotFound),
+    ("leave_checkout", ProblemCode::NotFound),
     ("remove_contact", ProblemCode::NotFound),
     ("make_main_contact", ProblemCode::NotFound),
     ("set_guardian", ProblemCode::NotFound),

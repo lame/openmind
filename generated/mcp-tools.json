@@ -16175,6 +16175,11 @@
                   "type": "string"
                 },
                 {
+                  "const": "no_cards",
+                  "description": "The studio takes no cards here at the moment.",
+                  "type": "string"
+                },
+                {
                   "const": "already_set_up",
                   "description": "The set-up was done before, so it is closed for good.",
                   "type": "string"
@@ -22951,6 +22956,11 @@
                         "type": "string"
                       },
                       {
+                        "const": "no_cards",
+                        "description": "The studio takes no cards here at the moment.",
+                        "type": "string"
+                      },
+                      {
                         "const": "already_set_up",
                         "description": "The set-up was done before, so it is closed for good.",
                         "type": "string"
@@ -23450,6 +23460,11 @@
                       {
                         "const": "not_live",
                         "description": "The studio does not take bookings with Openmind yet, or has paused them.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "no_cards",
+                        "description": "The studio takes no cards here at the moment.",
                         "type": "string"
                       },
                       {

@@ -7,6 +7,7 @@ pub mod bookings;
 pub mod books;
 pub mod card_accounts;
 pub mod change_sets;
+pub mod checkout;
 pub mod company;
 pub mod experiments;
 pub mod instance;

@@ -388,6 +388,10 @@ agents: never
   sign_out *
   list_my_orders
   list_my_memberships
+  start_checkout
+  get_card_form *
+  check_checkout *
+  leave_checkout *
   freeze_my_membership *
   unfreeze_my_membership *
   end_my_membership *

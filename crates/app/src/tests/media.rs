@@ -81,7 +81,8 @@ impl Office {
         let outside = Outside {
             store: &self.studio.store,
             clock: &SetClock::at(now),
-            root: &self.studio.secrets.root,
+            secrets: &self.studio.secrets,
+            ids: &self.studio.ids,
             messages: &Mailbox::default(),
             files,
             accounts: &no_cards(),

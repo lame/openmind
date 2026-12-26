@@ -18,11 +18,10 @@ use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::orders::OrderLineRow;
 use openmind_ports::repos::products::{PriceRow, ProductRow, TaxRateRow};
 
+use super::MOST_LINES;
 use crate::action::Stop;
 use crate::form::Form;
 use crate::prices::versions;
-
-const MOST_LINES: usize = 50;
 
 /// All that is needed to know what something costs.
 pub struct Shelf {

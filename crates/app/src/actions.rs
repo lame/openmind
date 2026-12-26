@@ -19,6 +19,7 @@ use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount
 use openmind_contract::change_sets::{
     ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
 };
+use openmind_contract::checkout::{CheckCheckout, GetCardForm, LeaveCheckout, StartCheckout};
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, NoteGoalReached,
@@ -186,6 +187,10 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.query::<ListMyMemberships>();
     visitor.command::<StartSale>();
     visitor.command::<PaySale>();
+    visitor.command::<StartCheckout>();
+    visitor.query::<GetCardForm>();
+    visitor.command::<CheckCheckout>();
+    visitor.command::<LeaveCheckout>();
     visitor.command::<DropSale>();
     visitor.command::<RefundOrder>();
     visitor.command::<FreezeMembership>();

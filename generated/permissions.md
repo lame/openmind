@@ -180,6 +180,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_my_memberships` | Reads | `SignedIn` | only a person | StudioSites |
 | `start_sale` | Draft | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `pay_sale` | Money | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
+| `start_checkout` | Money | `SignedIn` | only a person | OwnPages |
+| `get_card_form` | Reads | `SignedIn` | only a person | OwnPages |
+| `check_checkout` | Change | `SignedIn` | only a person | OwnPages |
+| `leave_checkout` | Change | `SignedIn` | only a person | OwnPages |
 | `drop_sale` | Draft | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `refund_order` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
 | `freeze_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |

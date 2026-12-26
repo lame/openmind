@@ -79,7 +79,8 @@ impl Desk {
         let outside = Outside {
             store: &self.studio.store,
             clock: &self.clock,
-            root: &self.studio.secrets.root,
+            secrets: &self.studio.secrets,
+            ids: &self.studio.ids,
             messages: &self.mail,
             files: &MemoryFiles::default(),
             accounts: &no_cards(),

@@ -14,6 +14,7 @@ use openmind_core::outside::Identity;
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
+use openmind_ports::payments::PaymentSeen;
 use openmind_ports::repos::Repos;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -35,6 +36,8 @@ pub enum Said {
     Program(Program),
     /// These keys open an account that takes cards.
     CardAccount(AccountKeys),
+    /// How a payment stands.
+    Payment(Box<PaymentSeen>),
 }
 
 /// Who asks, and when.

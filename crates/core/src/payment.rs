@@ -57,8 +57,7 @@ pub enum PaymentStep {
     To(PaymentState),
     /// Known already.
     Same,
-    /// We had closed it, and it took money all the same. A person decides: pay it back, or accept
-    /// it as a new order.
+    /// We had closed it, and it took money all the same. It goes back, because the order is over.
     LateMoney,
 }
 
@@ -141,6 +140,69 @@ pub fn settle(first_sent: Timestamp, now: Timestamp) -> Settle {
     } else {
         Settle::LookUp
     }
+}
+
+/// What to ask the provider about a payment that is not over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Move {
+    /// Nobody knows its number yet. The same request again gives it.
+    Start,
+    /// The same, but the provider may have forgotten the request.
+    Find,
+    Look,
+    /// Nobody will pay it any more, so its form must stop taking money.
+    Cancel,
+}
+
+/// `is_wanted` is false once the time to pay is over, or the person left.
+pub fn next_move(state: PaymentState, is_known: bool, is_wanted: bool, times: Times) -> Move {
+    let is_waiting = matches!(state, PaymentState::NeedsClient | PaymentState::Cancelling);
+    match (is_known, settle(times.first_sent, times.now)) {
+        (true, _) if is_waiting && !is_wanted => Move::Cancel,
+        (true, _) => Move::Look,
+        (false, Settle::SendAgain) => Move::Start,
+        (false, Settle::LookUp) => Move::Find,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Times {
+    pub first_sent: Timestamp,
+    pub now: Timestamp,
+}
+
+/// When to ask again, after having asked `asked` times. Soon while we do not know what became of a
+/// request, and later while it is the turn of the person or of a bank. Then twice as long each
+/// time, up to an hour.
+pub fn ask_again(state: PaymentState, asked: u32, now: Timestamp) -> Option<Timestamp> {
+    if !state.is_open() {
+        return None;
+    }
+    let first: i64 = match state {
+        PaymentState::NeedsClient | PaymentState::Processing => 120,
+        PaymentState::Starting
+        | PaymentState::Cancelling
+        | PaymentState::Uncertain
+        | PaymentState::Succeeded
+        | PaymentState::Failed
+        | PaymentState::Cancelled => 10,
+    };
+    let times = 1_i64.checked_shl(asked.min(9)).unwrap_or(1);
+    let wait = first.saturating_mul(times).min(3_600);
+    Some(after(now, SignedDuration::from_secs(wait)))
+}
+
+/// Why no money came.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PaymentFailure {
+    Declined,
+    /// The provider did not take the request, or it never arrived.
+    NotTaken,
+    /// The person left, or the time was over.
+    GivenUp,
+    /// It was paid, but what it was for could not be given any more. So the money went back.
+    SentBack,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -303,5 +365,43 @@ mod tests {
         let left = |state| refundable(cents(1_000), state, &refunds);
         assert_eq!(left(Succeeded), Ok(cents(500)));
         assert_eq!(left(Processing), Ok(Cents::ZERO));
+    }
+
+    #[test]
+    fn a_payment_is_started_found_or_cancelled_by_what_we_know() {
+        let first_sent: Timestamp = "2027-01-05T15:00:00Z".parse().unwrap();
+        let at = |hours: i64| Times {
+            first_sent,
+            now: after(first_sent, SignedDuration::from_hours(hours)),
+        };
+        for (state, is_known, is_wanted, hours, expected) in [
+            (Starting, false, true, 0, Move::Start),
+            (Cancelling, false, false, 1, Move::Start),
+            (Uncertain, false, true, 2, Move::Find),
+            (NeedsClient, true, true, 9, Move::Look),
+            (NeedsClient, true, false, 0, Move::Cancel),
+            (Cancelling, true, false, 0, Move::Cancel),
+            // The bank is at work, so it can only be waited for.
+            (Processing, true, false, 9, Move::Look),
+            (Failed, true, false, 9, Move::Look),
+        ] {
+            let found = next_move(state, is_known, is_wanted, at(hours));
+            assert_eq!(found, expected, "{state:?}");
+        }
+    }
+
+    #[test]
+    fn an_open_payment_is_asked_about_less_and_less_often() {
+        let now = Timestamp::UNIX_EPOCH;
+        let wait = |state, asked| ask_again(state, asked, now).map(Timestamp::as_second);
+        let waits: Vec<_> = (0..4).map(|asked| wait(Uncertain, asked)).collect();
+        assert_eq!(waits, [Some(10), Some(20), Some(40), Some(80)]);
+        assert_eq!(wait(NeedsClient, 0), Some(120));
+        assert_eq!(wait(Processing, u32::MAX), Some(3_600));
+        assert!(
+            [Succeeded, Failed, Cancelled]
+                .iter()
+                .all(|state| wait(*state, 0).is_none())
+        );
     }
 }

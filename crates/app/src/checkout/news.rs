@@ -1,0 +1,61 @@
+//! What Stripe tells us by itself. It is only a hint to ask, so a repeated or a late one does no
+//! harm, and one that never comes is not missed.
+
+use openmind_core::id::{Connection, Id};
+use openmind_ports::database::DbFault;
+use openmind_ports::payments::{PaymentAccounts, PaymentNotice};
+use openmind_ports::repos::connections::AccountRow;
+use openmind_ports::repos::{Ending, Store};
+
+use super::follow::look_once;
+use crate::action::Ask;
+use crate::card_accounts::open;
+
+/// Where the news of all accounts come in, each at its own address below it.
+pub const FOLDER: &str = "/hooks/";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum News {
+    Taken,
+    /// Not signed by who it says it is from.
+    NotGenuine,
+    /// Nobody is connected at this address.
+    NobodyHere,
+}
+
+/// `signature` is the header that Stripe signs with.
+pub fn hear_news(
+    store: &dyn Store,
+    accounts: &dyn PaymentAccounts,
+    ask: &Ask<'_>,
+    name: &str,
+    (signature, body): (&str, &[u8]),
+) -> Result<News, DbFault> {
+    let Ok(id) = name.parse::<Id<Connection>>() else {
+        return Ok(News::NobodyHere);
+    };
+    let mut row: Option<AccountRow> = None;
+    store.look(&mut |repos| {
+        row = repos.connections().card_account(&id)?;
+        Ok(())
+    })?;
+    let Some(row) = row else {
+        return Ok(News::NobodyHere);
+    };
+    let Some(account) = open(&row, &ask.secrets.root, accounts)? else {
+        return Ok(News::NobodyHere);
+    };
+    let payment = match account.read_notice(signature, body, ask.now) {
+        Err(_) => return Ok(News::NotGenuine),
+        Ok(PaymentNotice::Other) => return Ok(News::Taken),
+        Ok(PaymentNotice::Payment(payment) | PaymentNotice::Reversal(payment)) => payment,
+    };
+    store.change(&mut |repos| {
+        let payment = repos.card_payments().by_provider(&row.merchant, &payment)?;
+        if let Some(payment) = payment {
+            look_once(&payment, repos, ask)?;
+        }
+        Ok(Ending::Keep)
+    })?;
+    Ok(News::Taken)
+}

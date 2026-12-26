@@ -10,6 +10,8 @@ use std::rc::Rc;
 use std::str::FromStr;
 
 use async_trait::async_trait;
+use openmind_core::secret::Secret;
+use openmind_core::signed::sign_hex;
 use openmind_ports::ambient::Clock;
 use openmind_ports::http::{Answer, Http, Limits, Method, NoAnswer, Request};
 use serde_json::{Value, json};
@@ -86,6 +88,9 @@ impl Sale {
     }
 
     fn charge(&mut self, card: &str) -> Outcome {
+        if matches!(self.status, Status::Paid | Status::Cancelled) {
+            return Err(refusal(400, "payment_intent_unexpected_state"));
+        }
         let decline = match card {
             EMPTY_CARD => Some(("card_declined", "insufficient_funds")),
             STOLEN_CARD => Some(("card_declined", "stolen_card")),
@@ -250,6 +255,10 @@ fn numbered(kind: &str, number: impl Display) -> String {
     format!("{kind}_{number:0>3}")
 }
 
+fn webhook_secret(number: usize) -> String {
+    format!("whsec_example_{number}")
+}
+
 #[derive(Debug)]
 pub struct FakeStripe {
     clock: Rc<SetClock>,
@@ -282,6 +291,11 @@ impl FakeStripe {
         }
     }
 
+    /// The next requests meet these mishaps, in place of what was to come.
+    pub fn meets(&self, mishaps: &[Mishap]) {
+        self.mishaps.replace(mishaps.iter().copied().collect());
+    }
+
     /// From now on the key has no right to this, such as `refunds`.
     pub fn closes(&self, name: &str) {
         self.closed.borrow_mut().push(name.to_owned());
@@ -297,6 +311,17 @@ impl FakeStripe {
         self.webhooks.borrow().clone()
     }
 
+    /// The header and the body of what Stripe tells about a payment, to the last webhook.
+    pub fn tells(&self, payment: &str) -> (String, String) {
+        let object = json!({ "id": payment });
+        let news = json!({ "type": "payment_intent.succeeded", "data": { "object": object } });
+        let (sent, body) = (self.clock.now().as_second().to_string(), news.to_string());
+        let secret = Secret::new(webhook_secret(self.webhooks.borrow().len()));
+        let message = [sent.as_bytes(), b".", body.as_bytes()];
+        let signature = sign_hex(&secret, &message).unwrap_or_default();
+        (format!("t={sent},v1={signature}"), body)
+    }
+
     /// Stripe can only reach an address that is open to everyone.
     fn add_webhook(&self, form: &Fields) -> Outcome {
         let address: String = form.need("url")?;
@@ -306,7 +331,7 @@ impl FakeStripe {
         let mut webhooks = self.webhooks.borrow_mut();
         webhooks.push(address);
         let number = webhooks.len();
-        Ok(json!({ "id": numbered("we", number), "secret": format!("whsec_example_{number}") }))
+        Ok(json!({ "id": numbered("we", number), "secret": webhook_secret(number) }))
     }
 
     /// How many payments took money.

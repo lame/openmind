@@ -7,6 +7,7 @@ use openmind_ports::repos::appointments::AppointmentRepo;
 use openmind_ports::repos::backups::BackupRepo;
 use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
+use openmind_ports::repos::card_payments::CardPaymentRepo;
 use openmind_ports::repos::change_sets::ChangeSetRepo;
 use openmind_ports::repos::connections::ConnectionRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
@@ -37,6 +38,7 @@ mod appointments;
 mod backups;
 mod bookings;
 mod books;
+mod card_payments;
 pub mod change_sets;
 mod company;
 mod connections;
@@ -131,6 +133,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn company(&self) -> &dyn CompanyRepo {
+        self
+    }
+    fn card_payments(&self) -> &dyn CardPaymentRepo {
         self
     }
     fn connections(&self) -> &dyn ConnectionRepo {

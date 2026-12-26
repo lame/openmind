@@ -13,6 +13,7 @@ use openmind_adapters::stripe::StripeAccounts;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
+use openmind_app::checkout::news;
 use openmind_app::effects::{self, Outside};
 use openmind_app::jobs;
 use openmind_app::live;
@@ -110,7 +111,10 @@ impl DurableObject for CompanyStore {
             return routes::follow(store, code, &request);
         }
         match &self.secrets {
-            Some(secrets) => self.answer(store, secrets, request).await,
+            Some(secrets) => match request.path().strip_prefix(news::FOLDER) {
+                Some(name) => self.hear(store, secrets, (name, request)).await,
+                None => self.answer(store, secrets, request).await,
+            },
             None => routes::problem(ProblemCode::NotSetUp),
         }
     }
@@ -234,6 +238,20 @@ impl CompanyStore {
         Response::from_websocket(pair.client)
     }
 
+    /// Another service has news. It is known by its signature, so nobody signs in.
+    async fn hear(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        secrets: &Secrets,
+        news: (&str, Request),
+    ) -> Result<Response> {
+        let ask = ask(&Caller::VISITOR, WorkerClock.now(), "", secrets);
+        let heard = routes::news(store, &self.accounts, &ask, news).await;
+        let next = effects::due(self.outside(store, secrets));
+        self.wake_at(next).await?;
+        heard
+    }
+
     async fn answer(
         &self,
         store: &SqlStore<DurableDatabase>,
@@ -294,7 +312,8 @@ impl CompanyStore {
         Outside {
             store,
             clock: &WorkerClock,
-            root: &secrets.root,
+            secrets,
+            ids: &IDS,
             messages: &self.messages,
             files: &*self.files,
             accounts: &self.accounts,
