@@ -7,13 +7,16 @@ use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::appointment::request::RequestState;
 use openmind_core::booking::BookingState;
+use openmind_core::campaign::CampaignState;
 use openmind_core::card_account::AccountState;
+use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, ChangeSet, Channel,
-    ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Experiment, Id, Idea,
-    MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person, PersonLevel, Product,
-    Refund, RoleGrant, Series, Service, Session, SocialFeed, SocialPost, StandingTime, Studio, Tag,
+    ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
+    Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Experiment,
+    Id, Idea, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person, PersonLevel,
+    Product, Refund, RoleGrant, Series, Service, Session, SocialFeed, SocialPost, StandingTime,
+    Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -35,10 +38,12 @@ pub mod arrivals;
 pub mod backups;
 pub mod bookings;
 pub mod books;
+pub mod campaigns;
 pub mod card_payments;
 pub mod card_refunds;
 pub mod change_sets;
 pub mod connections;
+pub mod consents;
 pub mod courses;
 pub mod directory;
 pub mod experiments;
@@ -73,10 +78,12 @@ use arrivals::ArrivalRepo;
 use backups::BackupRepo;
 use bookings::BookingRepo;
 use books::BookRepo;
+use campaigns::CampaignRepo;
 use card_payments::CardPaymentRepo;
 use card_refunds::CardRefundRepo;
 use change_sets::ChangeSetRepo;
 use connections::ConnectionRepo;
+use consents::ConsentRepo;
 use courses::CourseRepo;
 use directory::DirectoryRepo;
 use experiments::{ExperimentRepo, LinkRepo};
@@ -138,9 +145,11 @@ pub trait Repos {
     fn bookings(&self) -> &dyn BookingRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
+    fn campaigns(&self) -> &dyn CampaignRepo;
     fn card_payments(&self) -> &dyn CardPaymentRepo;
     fn card_refunds(&self) -> &dyn CardRefundRepo;
     fn connections(&self) -> &dyn ConnectionRepo;
+    fn consents(&self) -> &dyn ConsentRepo;
     fn directory(&self) -> &dyn DirectoryRepo;
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
@@ -462,6 +471,16 @@ pub enum DomainEvent {
         post: Id<SocialPost>,
         state: PostState,
     },
+    CampaignChanged {
+        campaign: Id<Campaign>,
+        state: CampaignState,
+    },
+    /// What they said to marketing email, and how we know.
+    ConsentChanged {
+        person: Id<Person>,
+        state: ConsentState,
+        evidence: Evidence,
+    },
     ClientLevelGiven {
         person: Id<Person>,
         level: Id<ClientLevel>,
@@ -575,8 +594,9 @@ impl DomainEvent {
             media media: MediaChanged;
             idea idea: IdeaChanged;
             post post: PostChanged;
+            campaign campaign: CampaignChanged;
             person person: PersonJoined | PersonChanged | PersonArchived | PersonRestored
-                | PersonTagged | PersonUntagged | ContactsChanged | GuardiansChanged
+                | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged

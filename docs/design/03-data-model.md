@@ -15,7 +15,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
 | Money | orders, order_lines, payments, refunds, refund_parts, disputes, payouts, payment_customers, payment_methods, gift_cards, stored_value_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, cash_counts, expenses, pay_agreements, pay_statements, pay_lines |
-| Messages | consents, suppressions, message_wishes, templates, campaigns, messages, threads, thread_posts |
+| Messages | consents, suppressions, message_wishes, templates, campaigns, campaign_people, messages, threads, thread_posts |
 | Video and live | videos, collections, collection_videos, video_progress, live_rooms, live_visits |
 | Connections | connections, calendar_links, webhook_receipts |
 | Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, small_pictures, media_tags, social_feeds, social_feed_hidden, social_feed_items, short_links, recipes, recipe_runs |

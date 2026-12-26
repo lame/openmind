@@ -78,7 +78,9 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | How each network shows a post, `Look` in `core::social`: the letters before "more", and the shapes of pictures. They come from guides by others of 2026, as the networks publish little. Least sure: 80 letters at Google Business (one source), how Pinterest and YouTube show a text in the feed, and the shapes at Threads and LinkedIn | One table changes; the preview says that it is only rough | When a real account exists: post once at each network and compare |
 | Whether keeping the campaign tags in a browser tab until sign-in needs consent somewhere, such as in the EU. They hold no id, and are gone with the tab | They are kept only after consent there | Before the first studio in the EU |
 | Meta: scopes, daily limit of posts, reel rules, comments | Fewer post kinds | M8 |
-| Resend and Twilio: terms, prices, sender registration | Another provider behind the same port | M2, M8 |
+| Resend: that its terms allow news and offers sent one by one; the adapter, written from the types of its own library, against a real account; that its answers mean what we take them for. Its own pages could not be opened from here | Another provider behind the same port | Before the first email to a group |
+| A restore of an old backup brings back a yes that was taken back since, and an email that had gone out since | The addresses that said no are kept apart (`suppressions`) and read again after a restore | Before a restore over live data |
+| Twilio: terms, prices, sender registration | Another provider behind the same port | M8 |
 
 ## Main risks
 

@@ -73,6 +73,7 @@ kinds! {
     MarketingPlan = "mpl",
     Idea = "ide",
     SocialPost = "pst",
+    Campaign = "cmp",
     MediaItem = "med",
     SocialFeed = "fed",
     StoredFile = "fil",

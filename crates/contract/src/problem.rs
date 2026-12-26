@@ -126,6 +126,12 @@ pub enum ProblemCode {
     NotLive,
     /// The studio takes no cards here at the moment.
     NoCards,
+    /// No email service that takes marketing is connected here.
+    NoMarketingEmail,
+    /// A marketing email has to name the studio's postal address, and it has none yet.
+    NoPostalAddress,
+    /// They said no themselves, so only they can say yes again.
+    TheirOwnNo,
     /// The set-up was done before, so it is closed for good.
     AlreadySetUp,
     /// The company has not finished its set-up.
@@ -169,6 +175,9 @@ impl ProblemCode {
             | Self::AlreadyJoined
             | Self::NotLive
             | Self::NoCards
+            | Self::NoMarketingEmail
+            | Self::NoPostalAddress
+            | Self::TheirOwnNo
             | Self::AlreadyThere => 409,
             Self::WrongFields
             | Self::PostNotReady

@@ -533,6 +533,14 @@ const marketingParts = [
   }),
   createRoute({
     getParentRoute: () => marketing,
+    path: '/emails',
+    component: lazyRouteComponent(
+      () => import('../features/marketing/emails-tab.tsx'),
+      'EmailsTab',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => marketing,
     path: '/channels',
     component: lazyRouteComponent(
       () => import('../features/marketing/channels-tab.tsx'),
@@ -555,6 +563,16 @@ const marketingParts = [
     component: lazyRouteComponent(() => import('../features/marketing/tests-tab.tsx'), 'TestsTab'),
   }),
 ] as const;
+
+const Stop = lazyRouteComponent(() => import('../features/stop/stop-page.tsx'), 'StopPage');
+/** The link at the end of an email with news leads here. */
+const stop = createRoute({
+  getParentRoute: () => root,
+  path: '/stop/$token',
+  component: function StopRoute() {
+    return <Stop token={stop.useParams().token} />;
+  },
+});
 
 const setUp = createRoute({
   getParentRoute: () => root,
@@ -659,6 +677,7 @@ const routeTree = root.addChildren([
   consent,
   settings.addChildren(settingsParts),
   marketing.addChildren(marketingParts),
+  stop,
   setUp,
   signIn,
   signInReturn,

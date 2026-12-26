@@ -22,6 +22,7 @@ use crate::card_accounts;
 use crate::checkout::{follow, give_back};
 use crate::marketing::clips;
 use crate::marketing::reminders;
+use crate::marketing::sending::{self as sending_marketing, Batch};
 use crate::saved_cards;
 use crate::telling::{self, sending};
 use crate::words;
@@ -107,6 +108,19 @@ fn in_time(result: EffectResult, give_up_at: Timestamp) -> EffectResult {
 }
 
 async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResult, DbFault> {
+    if let Effect::SendCampaign {
+        campaign,
+        at,
+        batch,
+    } = &claimed.effect
+    {
+        let batch = Batch {
+            campaign,
+            at: *at,
+            number: *batch,
+        };
+        return sending_marketing::send(outside, batch, claimed).await;
+    }
     if let Some(written) = act_outside(outside, claimed).await? {
         let now = outside.clock.now();
         return Ok(written.map_or(EffectResult::Dropped, |written| {
@@ -173,6 +187,7 @@ fn write(
         } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::DeleteFile { .. }
+        | Effect::SendCampaign { .. }
         | Effect::GiveUpClip(_)
         | Effect::ForgetVisitors(_)
         | Effect::SetUpCardAccount { .. }
@@ -200,6 +215,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::FollowRefund { .. }
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_)
+        | Effect::SendCampaign { .. }
         | Effect::RemindToPost { .. } => false,
     }
 }
@@ -243,6 +259,7 @@ async fn act_outside(
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
         | Effect::RemindToPost { .. }
+        | Effect::SendCampaign { .. }
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))
 }
@@ -379,7 +396,7 @@ fn result(written: Written<()>, now: Timestamp, attempt: u32) -> EffectResult {
 }
 
 /// 10 seconds, then twice as long each time, up to an hour.
-fn wait(attempt: u32) -> SignedDuration {
+pub(crate) fn wait(attempt: u32) -> SignedDuration {
     let doubled = 1_i64.checked_shl(attempt.saturating_sub(1)).unwrap_or(360);
     SignedDuration::from_secs(doubled.min(360).saturating_mul(10))
 }

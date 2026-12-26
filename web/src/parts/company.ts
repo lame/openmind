@@ -3,11 +3,15 @@ import { useRead } from '../api/hooks.ts';
 import { inLanguage } from '../domain/copy.ts';
 import { useLanguage } from '../i18n/context.ts';
 
-/** The language of texts that were written in no other. */
-export function useOwnLanguage(): string {
+/** The languages that the company uses, its own first. */
+export function useCompanyLanguages(): readonly [string, ...string[]] {
   const { outcome } = useRead('/api/instance');
-  return (outcome?.type === 'ok' ? outcome.value.languages[0] : undefined) ?? 'en';
+  const [own = 'en', ...others] = outcome?.type === 'ok' ? outcome.value.languages : [];
+  return [own, ...others];
 }
+
+/** The language of texts that were written in no other. */
+export const useOwnLanguage = (): string => useCompanyLanguages()[0];
 
 export type Service = Schemas['ServiceInfo'];
 

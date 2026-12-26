@@ -2,9 +2,11 @@ import { useLocation } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
+import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Failed, Form, TextField } from '../../parts/form.tsx';
 import { usePlatform } from '../../platform/platform.ts';
+import { Tick } from '../../ui/field.tsx';
 import { Alert, Button, Note, Row, Section } from '../../ui/page.tsx';
 import { SecondStep } from './second-step.tsx';
 
@@ -255,9 +257,18 @@ function PasswordStep({
 
 /** For someone who comes for the first time. */
 export function NameStep({ onDone }: { onDone: () => void }) {
-  const texts = useMessages().signInPage;
+  const { signInPage: texts, emailsPage } = useMessages();
   const naming = useAct('/api/v1/me/update');
-  const save = async (given_name: string, family_name: string) => {
+  const agreeing = useAct('/api/v1/me/consents/set');
+  const save = async (typed: Typed) => {
+    // First, because this step can be gone as soon as there is a name.
+    if (typed.isOn('marketing_email')) {
+      const agreed = await agreeing.act({ marketing_email: true });
+      if (agreed.type !== 'ok') {
+        return;
+      }
+    }
+    const [given_name, family_name] = [typed.text('given_name'), typed.text('family_name')];
     const outcome = await naming.act({ given_name, family_name });
     if (outcome.type === 'ok') {
       onDone();
@@ -267,12 +278,16 @@ export function NameStep({ onDone }: { onDone: () => void }) {
     <>
       <Note>{texts.yourName}</Note>
       <Form
-        acting={naming}
+        acting={{
+          busy: agreeing.busy || naming.busy,
+          failure: agreeing.failure ?? naming.failure,
+        }}
         submit={texts.goOn}
-        onSend={(typed) => void save(typed.text('given_name'), typed.text('family_name'))}
+        onSend={(typed) => void save(typed)}
       >
         <TextField name="given_name" label={texts.givenName} autoComplete="given-name" />
         <TextField name="family_name" label={texts.familyName} autoComplete="family-name" />
+        <Tick name="marketing_email" label={emailsPage.wantIt} on={false} />
       </Form>
     </>
   );

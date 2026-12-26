@@ -25,6 +25,7 @@ mod arrivals;
 mod backups;
 mod booking;
 mod books;
+mod campaigns;
 mod cards;
 mod change_sets;
 mod clips;
@@ -173,6 +174,7 @@ impl Studio {
             session: None,
             entropy: &self.bytes,
             secrets: &self.secrets,
+            sends_marketing: true,
             outside: None,
         }
     }
@@ -371,6 +373,12 @@ fn a_broken_database_is_a_problem_with_a_cause_for_the_log() {
 
 /// Examples that name something only a real sign-in makes, or that come too late.
 const REFUSED: &[(&str, ProblemCode)] = &[
+    ("stop_marketing", ProblemCode::NotFound),
+    ("count_audience", ProblemCode::NotFound),
+    ("create_campaign", ProblemCode::NotFound),
+    ("change_campaign", ProblemCode::NotFound),
+    ("schedule_campaign", ProblemCode::NotFound),
+    ("cancel_campaign", ProblemCode::NotFound),
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
     ("sign_in_with_password", ProblemCode::WrongPassword),

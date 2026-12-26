@@ -1,0 +1,69 @@
+//! Emails to groups of clients.
+
+use std::collections::BTreeMap;
+
+use jiff::Timestamp;
+use openmind_contract::campaigns::{Audience, AudienceCounts, CampaignCounts, CampaignLetter};
+use openmind_core::campaign::{CampaignState, DeliveryState};
+use openmind_core::id::{Campaign, Id, MarketingPlan, Person, Studio};
+
+use super::Saved;
+use crate::database::DbFault;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CampaignRow {
+    pub id: Id<Campaign>,
+    pub studio: Id<Studio>,
+    pub plan: Option<Id<MarketingPlan>>,
+    pub name: String,
+    pub audience: Audience,
+    pub letters: BTreeMap<String, CampaignLetter>,
+    pub state: CampaignState,
+    pub send_at: Option<Timestamp>,
+    /// Where this instance was when it was approved, such as `https://studio.example`.
+    pub origin: Option<String>,
+    pub author: Id<Person>,
+    pub approved_by: Option<Id<Person>>,
+    pub version: u32,
+}
+
+/// Someone whose turn it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WaitingPerson {
+    pub person: Id<Person>,
+    /// When it was first handed over, if it was. No answer came then.
+    pub first_sent_at: Option<Timestamp>,
+}
+
+pub trait CampaignRepo {
+    fn get(&self, campaign: &Id<Campaign>) -> Result<Option<CampaignRow>, DbFault>;
+    /// The newest first, each with what became of it.
+    fn list(&self, at_most: u16) -> Result<Vec<(CampaignRow, CampaignCounts)>, DbFault>;
+    fn add(&self, campaign: &CampaignRow, at: Timestamp) -> Result<(), DbFault>;
+    /// Everything but the studio and the author, if the version is still that of the row. Adds one
+    /// to it.
+    fn change(&self, campaign: &CampaignRow) -> Result<Saved, DbFault>;
+
+    /// Who fits the group now.
+    fn count(&self, campaign: &CampaignRow, now: Timestamp) -> Result<AudienceCounts, DbFault>;
+    /// Puts everyone who fits and agreed in line, one for each address.
+    fn line_up(&self, campaign: &CampaignRow, now: Timestamp) -> Result<(), DbFault>;
+    /// The next in line, or one whose answer never came.
+    fn next_in_line(&self, campaign: &Id<Campaign>) -> Result<Option<WaitingPerson>, DbFault>;
+    /// Notes that it is about to be handed over. The first time stays.
+    fn hand_over(
+        &self,
+        campaign: &Id<Campaign>,
+        person: &Id<Person>,
+        now: Timestamp,
+    ) -> Result<(), DbFault>;
+    fn settle(
+        &self,
+        campaign: &Id<Campaign>,
+        person: &Id<Person>,
+        state: DeliveryState,
+        now: Timestamp,
+    ) -> Result<(), DbFault>;
+    /// Nobody else gets it: all who still wait count as failed.
+    fn give_up(&self, campaign: &Id<Campaign>, now: Timestamp) -> Result<(), DbFault>;
+}

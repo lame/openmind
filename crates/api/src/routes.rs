@@ -6,6 +6,7 @@ use openmind_app::actions::{Failed, Input, Kind, Outcome, Sent, find};
 use openmind_app::agents::oauth;
 use openmind_app::before::{Services, before};
 use openmind_app::checkout::news::{News, hear_news};
+use openmind_app::consents;
 use openmind_app::marketing::{clips, feeds, links, media, small};
 use openmind_app::mcp;
 use openmind_contract::problem::{Problem, ProblemCode};
@@ -193,11 +194,28 @@ pub fn follow(store: &dyn Store, code: &str, request: &Request) -> Result<Respon
             return problem(ProblemCode::Unavailable);
         }
     };
-    let headers = Headers::new();
-    headers.set("Location", &address)?;
     // Each opening is counted, and the link may lead elsewhere tomorrow.
+    lead_to(&address)
+}
+
+/// Sends a browser on, this time only.
+pub fn lead_to(address: &str) -> Result<Response> {
+    let headers = Headers::new();
+    headers.set("Location", address)?;
     headers.set("Cache-Control", "no-store")?;
     Ok(Response::empty()?.with_status(302).with_headers(headers))
+}
+
+/// Stops the emails of whoever this link was made for.
+pub fn stop_marketing(store: &dyn Store, ask: &Ask<'_>, token: &str) -> Result<Response> {
+    match consents::stop_at_once(store, ask, token) {
+        Ok(true) => Response::empty(),
+        Ok(false) => problem(ProblemCode::NotFound),
+        Err(fault) => {
+            worker::console_error!("stop emails: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
 }
 
 /// Hears what another service tells us by itself. It only wants to know whether to send it again.

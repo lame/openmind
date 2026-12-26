@@ -14,7 +14,7 @@ import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Select, Tick } from '../../ui/field.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
-import { InLanguages, readCopies, untitled, useCopyLanguages } from './copy-fields.tsx';
+import { InLanguages, readCopies, untitled, useCopyLanguages } from '../../parts/copy-fields.tsx';
 import { CoverageField, readCoverage } from './coverage.tsx';
 import { PricesOf, usePriceLine } from './product-prices.tsx';
 import {

@@ -10,6 +10,7 @@ use openmind_ports::repos::{Repos, Saved};
 use crate::action::{Ask, Stop};
 
 pub mod calendar;
+pub mod campaigns;
 pub mod channels;
 pub mod choosing;
 pub mod clips;
@@ -25,6 +26,7 @@ pub mod plans;
 pub mod posts;
 pub(crate) mod reminders;
 pub mod results;
+pub mod sending;
 pub mod small;
 
 /// What most of the hub needs. Where it is about one channel, the studio of that channel is

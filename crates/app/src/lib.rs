@@ -13,6 +13,7 @@ pub mod card_accounts;
 pub mod change_sets;
 pub mod checkout;
 pub mod company;
+pub mod consents;
 pub mod contacts;
 mod courses;
 pub mod effects;
