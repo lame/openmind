@@ -13,6 +13,8 @@ use openmind_ports::repos::schedule::{SessionRow, Staging};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::booking::cancel::session_cancelled;
+use crate::booking::waitlist;
 use crate::form::Form;
 use crate::places::kept;
 use crate::plan::{Planned, Setting, check_free, edits, example_plan, read_plan, setting, slot_on};
@@ -183,6 +185,8 @@ impl Command for ChangeSession {
         };
         check_free(&row, repos)?;
         kept(repos.schedule().change_session(&row)?)?;
+        // There may be more places now.
+        waitlist::after_change(&row, repos, ask)?;
         note(&DomainEvent::SessionChanged { session: row.id }, repos, ask)
     }
 }
@@ -220,13 +224,38 @@ impl Command for OpenSession {
     }
 }
 
+/// Cancels it, with everything that was booked.
+fn call_off(row: SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    let row = SessionRow {
+        state: SessionState::Cancelled,
+        ..row
+    };
+    kept(repos.schedule().change_session(&row)?)?;
+    session_cancelled(&row, repos, ask)?;
+    note(
+        &DomainEvent::SessionCancelled { session: row.id },
+        repos,
+        ask,
+    )
+}
+
+/// Takes one that is still to come out of the schedule. If anyone ever booked it, it stays as
+/// cancelled, so that nobody's booking disappears.
+pub fn take_out(row: &SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    if repos.bookings().has_any(&row.id)? {
+        call_off(row.clone(), repos, ask)?;
+        return Ok(());
+    }
+    Ok(repos.schedule().remove_session(&row.id)?)
+}
+
 impl Command for CancelSession {
     type Done = Done;
     const FACTS: Facts = Facts {
         name: "cancel_session",
         path: "/api/v1/sessions/cancel",
         title: "Cancel one time",
-        description: "Cancels one time and gives its room and instructor back. It stays in the schedule as cancelled.",
+        description: "Cancels one time and gives its room and instructor back. Everyone who booked it gets the visit back. It stays in the schedule as cancelled.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSchedule),
     };
@@ -249,15 +278,9 @@ impl Command for CancelSession {
         let reason = form.maybe_text("reason", &self.reason, LONGEST_REASON);
         form.finish()?;
         let row = SessionRow {
-            state: SessionState::Cancelled,
             cancelled_reason: Some(reason).filter(|reason| !reason.is_empty()),
             ..coming(&self.session_id, &self.studio_id, repos)?
         };
-        kept(repos.schedule().change_session(&row)?)?;
-        note(
-            &DomainEvent::SessionCancelled { session: row.id },
-            repos,
-            ask,
-        )
+        call_off(row, repos, ask)
     }
 }

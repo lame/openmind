@@ -9,7 +9,7 @@ import { readFiles, staleFiles } from './generated.ts';
 const files = readFiles(
   execFileSync('cargo', ['run', '--locked', '-q', '-p', 'openmind-gen'], {
     encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
+    maxBuffer: 50_000_000,
   }),
 );
 const description = files.get('generated/openapi.json');

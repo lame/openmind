@@ -1,0 +1,191 @@
+//! Who has a place in which session.
+
+use std::collections::BTreeMap;
+
+use jiff::Timestamp;
+use jiff::civil::Date;
+use openmind_core::booking::{Attendance, BookingState, PayWish, Places};
+use openmind_core::id::{Booking, Id, Person, Session, Studio};
+use openmind_core::schedule::Slot;
+use serde::{Deserialize, Serialize};
+
+use super::Saved;
+use super::people::PersonName;
+use super::schedule::SessionRow;
+use crate::database::DbFault;
+
+/// Who made it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BookingSource {
+    Client,
+    Staff,
+    Import,
+    Partner,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BookingRow {
+    pub id: Id<Booking>,
+    pub session: Id<Session>,
+    pub person: Id<Person>,
+    pub booked_by: Option<Id<Person>>,
+    pub mode: Attendance,
+    pub state: BookingState,
+    pub source: BookingSource,
+    /// When a hold or an offer is over.
+    pub runs_out_at: Option<Timestamp>,
+    /// The place in line. The lowest is first.
+    pub waitlist_order: Option<i64>,
+    pub cancelled_at: Option<Timestamp>,
+    pub checked_in_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub version: u32,
+}
+
+/// How full a session is. A hold that ran out does not count.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Filled {
+    pub taken: Places,
+    pub waiting: u32,
+}
+
+/// A line of the list of who comes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RosterRow {
+    pub booking: BookingRow,
+    pub name: PersonName,
+    /// They have attended nothing before.
+    pub is_first_visit: bool,
+    pub payment: PaidWith,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PaidWith {
+    Pass,
+    Order,
+    Nothing,
+}
+
+/// A booking, and what it is for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VisitRow {
+    pub booking: BookingRow,
+    pub session: SessionRow,
+    pub payment: PaidWith,
+}
+
+/// Where a job that goes through the sessions in order has come to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reached {
+    pub ends_at: Timestamp,
+    pub session: Id<Session>,
+}
+
+pub trait BookingRepo {
+    fn get(&self, id: &Id<Booking>) -> Result<Option<BookingRow>, DbFault>;
+    /// The one of this person that is live, or that ran out and was not cleared yet.
+    fn live(
+        &self,
+        session: &Id<Session>,
+        person: &Id<Person>,
+    ) -> Result<Option<BookingRow>, DbFault>;
+    /// Those cancelled late, of one person or of all.
+    fn late(
+        &self,
+        session: &Id<Session>,
+        person: Option<&Id<Person>>,
+    ) -> Result<Vec<BookingRow>, DbFault>;
+    /// All that are live.
+    fn live_in(&self, session: &Id<Session>) -> Result<Vec<BookingRow>, DbFault>;
+    /// Fails if this person has a live one for the session.
+    fn add(&self, booking: &BookingRow) -> Result<(), DbFault>;
+    /// Its state and the times. Writes only if the version is still that of the row, and adds one
+    /// to it.
+    fn change(&self, booking: &BookingRow) -> Result<Saved, DbFault>;
+
+    /// Without what this person takes.
+    fn filled(
+        &self,
+        session: &Id<Session>,
+        but: &Id<Person>,
+        now: Timestamp,
+    ) -> Result<Filled, DbFault>;
+    /// Of each session of a studio between two days, both included. Empty ones are left out.
+    fn filled_between(
+        &self,
+        studio: &Id<Studio>,
+        days: (Date, Date),
+        now: Timestamp,
+    ) -> Result<BTreeMap<Id<Session>, Filled>, DbFault>;
+    /// Another session at that time in which this person has a place.
+    fn clash(
+        &self,
+        person: &Id<Person>,
+        slot: &Slot,
+        but: &Id<Session>,
+        now: Timestamp,
+    ) -> Result<Option<Id<Session>>, DbFault>;
+
+    /// Whether anyone ever booked it, also if they cancelled.
+    fn has_any(&self, session: &Id<Session>) -> Result<bool, DbFault>;
+
+    /// The first who waits for a place of this kind.
+    fn first_in_line(
+        &self,
+        session: &Id<Session>,
+        mode: Attendance,
+    ) -> Result<Option<BookingRow>, DbFault>;
+    /// How someone who waits wants to pay. `None`: they said nothing about it.
+    fn wish(&self, booking: &Id<Booking>) -> Result<Option<PayWish>, DbFault>;
+    /// Also instead of what they said before.
+    fn set_wish(&self, booking: &Id<Booking>, wish: &PayWish) -> Result<(), DbFault>;
+    /// Sessions still to come that someone waits for or has an offer in, by their id.
+    fn with_line(
+        &self,
+        after: Option<&Id<Session>>,
+        now: Timestamp,
+        most: u32,
+    ) -> Result<Vec<Id<Session>>, DbFault>;
+    /// Offers of a session that are open for longer than this.
+    fn offered_after(
+        &self,
+        session: &Id<Session>,
+        last: Timestamp,
+    ) -> Result<Vec<BookingRow>, DbFault>;
+    /// The lowest and the highest number in line, if anyone waits.
+    fn line_ends(&self, session: &Id<Session>) -> Result<Option<(i64, i64)>, DbFault>;
+    /// Holds and offers that are over, in one session or in all.
+    fn run_out(
+        &self,
+        session: Option<&Id<Session>>,
+        now: Timestamp,
+        most: u32,
+    ) -> Result<Vec<BookingRow>, DbFault>;
+    /// When the next hold or offer is over.
+    fn next_run_out(&self) -> Result<Option<Timestamp>, DbFault>;
+    /// Sessions that ended after `reached` and up to `until`, by their end.
+    fn ended(
+        &self,
+        reached: Option<&Reached>,
+        until: Timestamp,
+        most: u32,
+    ) -> Result<Vec<Reached>, DbFault>;
+
+    /// Who is live in a session, and who cancelled late. By family name.
+    fn roster(&self, session: &Id<Session>) -> Result<Vec<RosterRow>, DbFault>;
+    /// Of one person, for sessions that end after a time. The soonest first.
+    fn coming(
+        &self,
+        person: &Id<Person>,
+        after: Timestamp,
+        most: u32,
+    ) -> Result<Vec<VisitRow>, DbFault>;
+    /// Of one person, for sessions that ended before a time. The latest first.
+    fn past(
+        &self,
+        person: &Id<Person>,
+        before: Timestamp,
+        most: u32,
+    ) -> Result<Vec<VisitRow>, DbFault>;
+}

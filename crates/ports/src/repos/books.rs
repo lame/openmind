@@ -19,6 +19,8 @@ pub struct MerchantRow {
     pub zone: Zone,
     pub tax_mode: TaxMode,
     pub state: MerchantState,
+    /// Since when it runs on Openmind.
+    pub live_from: Option<Timestamp>,
 }
 
 /// What an entry is about, such as one order.
@@ -58,6 +60,8 @@ pub enum Standing {
 pub trait BookRepo {
     /// The oldest first.
     fn merchants(&self) -> Result<Vec<MerchantRow>, DbFault>;
+    /// From now on it runs on Openmind.
+    fn go_live(&self, merchant: &Id<Merchant>, now: Timestamp) -> Result<(), DbFault>;
     /// The last day of the last closed month.
     fn closed_through(&self, merchant: &Id<Merchant>) -> Result<Option<Date>, DbFault>;
     fn close(

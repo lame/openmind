@@ -46,7 +46,7 @@ impl Classes {
         }
     }
 
-    fn tuesdays(&self) -> SeriesCreated {
+    pub fn tuesdays(&self) -> SeriesCreated {
         let wanted = self.every("2027-01-05", &[Day::Tuesday], "09:30");
         read(self.office.act(ANA, &wanted))
     }
@@ -60,7 +60,7 @@ impl Classes {
         read(self.office.ask::<ListSeries>(CY, sent))
     }
 
-    fn work(&self) -> Timestamp {
+    pub fn work(&self) -> Timestamp {
         let studio = &self.office.studio;
         let ask = Ask {
             now: self.office.now,

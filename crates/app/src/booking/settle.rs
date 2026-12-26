@@ -1,0 +1,71 @@
+//! A day after a session, who came is final: whoever was not checked in is marked as missing, and
+//! what was paid for the visits is earned.
+
+use openmind_contract::problem::ProblemCode;
+use openmind_core::booking::{BookingState, TO_SET_RIGHT, missed};
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::bookings::{BookingRow, Reached};
+use openmind_ports::repos::jobs::JobName;
+
+use super::{Place, end};
+use crate::action::{Ask, Stop};
+use crate::passes;
+
+const JOB: JobName = JobName::SettleVisits;
+
+fn reached(repos: &dyn Repos) -> Result<Option<Reached>, DbFault> {
+    let cursor = repos.jobs().cursor(JOB)?;
+    let column = "cursor_json";
+    let read = |text: String| serde_json::from_str(&text).map_err(|_| DbFault::Corrupt { column });
+    cursor.map(read).transpose()
+}
+
+/// Whether the job has been here. Not the clock but this tells what is in the books.
+pub(super) fn is_settled(place: &Place, repos: &dyn Repos) -> Result<bool, DbFault> {
+    let session = &place.session;
+    let own = (session.slot.ends_at, &session.id);
+    let reached = reached(repos)?;
+    Ok(reached.is_some_and(|last| own <= (last.ends_at, &last.session)))
+}
+
+/// Settles the sessions that ended a day ago, in the order they ended. Whether there may be more.
+pub fn settle(repos: &dyn Repos, ask: &Ask<'_>, most: u32) -> Result<bool, Stop> {
+    let until = ask.now.checked_sub(TO_SET_RIGHT);
+    let until = until.map_err(|_| ProblemCode::NotOpen)?;
+    let ended = repos
+        .bookings()
+        .ended(reached(repos)?.as_ref(), until, most)?;
+    for one in &ended {
+        let place = Place::read(&one.session, repos)?;
+        // What ended before the studio went live is settled elsewhere, so nothing is made up for it.
+        if place.is_in_our_books() {
+            for row in repos.bookings().live_in(&one.session)? {
+                visit(row, &place, repos, ask)?;
+            }
+            for row in repos.bookings().late(&one.session, None)? {
+                passes::earned(&row.id, &place, repos, ask)?;
+            }
+        }
+    }
+    if let Some(last) = ended.last() {
+        let cursor = serde_json::to_string(last).map_err(|_| DbFault::TooLarge)?;
+        repos.jobs().set_cursor(JOB, &cursor, ask.now)?;
+    }
+    Ok(ended.len() >= usize::try_from(most).unwrap_or(usize::MAX))
+}
+
+fn visit(row: BookingRow, place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let row = match missed(row.state, &place.rules.booking) {
+        Some(ended) => end(row, ended, repos, ask)?.row,
+        None => row,
+    };
+    let took_place = matches!(
+        row.state,
+        BookingState::Booked | BookingState::Attended | BookingState::NoShow
+    );
+    if took_place {
+        passes::earned(&row.id, place, repos, ask)?;
+    }
+    Ok(())
+}

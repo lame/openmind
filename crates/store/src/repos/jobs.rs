@@ -5,7 +5,7 @@ use openmind_ports::database::{DbFault, Sql};
 use openmind_ports::repos::jobs::{JobName, JobRepo, JobRow};
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, number, word};
+use crate::columns::{at, chosen, first, number, time, word};
 
 impl<S: Sql> JobRepo for SqlRepos<'_, S> {
     fn due(&self, now: Timestamp) -> Result<Vec<JobRow>, DbFault> {
@@ -45,6 +45,50 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
              ON CONFLICT DO UPDATE
              SET next_at = ?2, last_ok_at = ?3, last_fault_json = NULL, faults_in_a_row = 0",
             &[word(&job)?, at(next), at(now)],
+        )?;
+        Ok(())
+    }
+
+    fn wake(&self, job: JobName, by: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO jobs (job, next_at) VALUES (?1, ?2)
+             ON CONFLICT DO UPDATE SET next_at = min(next_at, ?2)",
+            &[word(&job)?, at(by)],
+        )?;
+        Ok(())
+    }
+
+    fn next(&self) -> Result<Option<Timestamp>, DbFault> {
+        let found = self.0.rows(
+            "SELECT job, next_at FROM jobs ORDER BY next_at",
+            &[],
+            |row| Ok((row.text("job")?, time(row, "next_at")?)),
+        )?;
+        for name in JobName::ALL {
+            let is_there = found
+                .iter()
+                .any(|(job, _)| Ok(job.as_str().into()) == word(&name));
+            if !is_there {
+                return Ok(None);
+            }
+        }
+        Ok(found.first().map(|(_, next)| *next))
+    }
+
+    fn cursor(&self, job: JobName) -> Result<Option<String>, DbFault> {
+        let found = self.0.rows(
+            "SELECT cursor_json FROM jobs WHERE job = ?",
+            &[word(&job)?],
+            |row| row.maybe_text("cursor_json"),
+        )?;
+        Ok(first(found).flatten())
+    }
+
+    fn set_cursor(&self, job: JobName, cursor: &str, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO jobs (job, next_at, cursor_json) VALUES (?1, ?2, ?3)
+             ON CONFLICT DO UPDATE SET cursor_json = ?3",
+            &[word(&job)?, at(now), cursor.into()],
         )?;
         Ok(())
     }

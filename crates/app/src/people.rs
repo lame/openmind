@@ -357,13 +357,19 @@ impl Command for ChangePerson {
     }
 }
 
+/// In something that is still to come.
+fn has_place(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
+    let coming = repos.bookings().coming(person, ask.now, 100)?;
+    Ok(coming.iter().any(|visit| visit.booking.state.is_live()))
+}
+
 impl Command for ArchivePerson {
     type Done = Done;
     const FACTS: Facts = Facts {
         name: "archive_person",
         path: "/api/v1/people/archive",
         title: "Archive a person",
-        description: "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first.",
+        description: "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first, and what they have booked is cancelled first.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditPeople),
     };
@@ -385,6 +391,9 @@ impl Command for ArchivePerson {
             return Err(ProblemCode::InUse.into());
         }
         check_unused(UsedBy::Person(&person), repos, ask)?;
+        if has_place(&person, repos, ask)? {
+            return Err(ProblemCode::InUse.into());
+        }
         repos
             .directory()
             .set_presence(&person, Presence::Archived, ask.now)?;
