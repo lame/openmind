@@ -61,7 +61,8 @@ CREATE TABLE instances (
   release TEXT REFERENCES releases,
   ring INTEGER NOT NULL CHECK (ring BETWEEN 0 AND 3),
   state TEXT NOT NULL CHECK (state IN ('creating','running','read_only','suspended','leaving','deleted')),
-  identity_public_key TEXT NOT NULL UNIQUE,
+  identity_public_key TEXT NOT NULL UNIQUE, -- ML-DSA-87: checks what the instance signs
+  sealing_public_key TEXT NOT NULL UNIQUE,  -- ML-KEM-1024: seals what only the instance may read
   created_at INTEGER NOT NULL,
   CHECK (hosting = 'self_hosted' OR (account_id IS NOT NULL AND script_name IS NOT NULL AND bucket_name IS NOT NULL))
 ) STRICT;
