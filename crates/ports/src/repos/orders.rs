@@ -41,6 +41,7 @@ pub enum BookingPart {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PaidVisit {
     pub booking: Id<Booking>,
+    pub part: BookingPart,
     pub starts_at: Timestamp,
 }
 
@@ -185,6 +186,10 @@ pub trait OrderRepo {
         part: BookingPart,
     ) -> Result<(), DbFault>;
     fn visit_of(&self, order: &Id<Order>) -> Result<Option<PaidVisit>, DbFault>;
+    /// The order is about no booking any more.
+    fn untie(&self, order: &Id<Order>) -> Result<(), DbFault>;
+    /// What was ordered for this booking, the first first.
+    fn of_booking(&self, booking: &Id<Booking>) -> Result<Vec<(BookingPart, OrderRow)>, DbFault>;
     /// The bill that nobody paid yet and that gave this pass.
     fn open_bill_of(&self, pass: &Id<Pass>) -> Result<Option<OrderRow>, DbFault>;
     /// The bills of this person for private sessions that nobody paid yet, the oldest first.

@@ -33,8 +33,12 @@ macro_rules! booking_columns {
                AND orders.channel = 'billing')
              THEN 'bill'
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
-             WHERE o.booking_id = b.booking_id AND orders.state IN ('paid', 'part_refunded'))
+             WHERE o.booking_id = b.booking_id AND orders.state IN ('paid', 'part_refunded')
+               AND o.part <> 'deposit')
              THEN 'order'
+           WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
+             WHERE o.booking_id = b.booking_id AND orders.state IN ('paid', 'part_refunded'))
+             THEN 'deposit'
            WHEN (SELECT sum(uses) FROM entitlement_uses AS u WHERE u.booking_id = b.booking_id) > 0
              THEN 'pass'
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
@@ -104,6 +108,7 @@ fn payment(row: &dyn Row) -> Result<PaidWith, DbFault> {
         "pass" => Ok(PaidWith::Pass),
         "order" => Ok(PaidWith::Order),
         "bill" => Ok(PaidWith::Bill),
+        "deposit" => Ok(PaidWith::Deposit),
         "let_go" => Ok(PaidWith::LetGo),
         "nothing" => Ok(PaidWith::Nothing),
         _ => Err(DbFault::Corrupt { column: "payment" }),

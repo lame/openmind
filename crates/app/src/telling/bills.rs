@@ -9,7 +9,7 @@ use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::messages::OutgoingMessage;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::orders::OrderRow;
+use openmind_ports::repos::orders::{BookingPart, OrderRow};
 
 use super::dates::day_of_year;
 use super::receipts::{Paper, open, sold, sums};
@@ -100,10 +100,13 @@ pub(crate) fn letter(
         return Ok(None);
     };
     let header = &paper.header;
-    let title = if nth == 0 {
-        header.say("Your bill", "Tu factura")
-    } else {
-        header.say("Your bill is still open", "Tu factura sigue pendiente")
+    let title = match (visit.part, nth) {
+        (BookingPart::Deposit, 0) => header.say("Your deposit", "Tu depósito"),
+        (BookingPart::Deposit, _) => {
+            header.say("Your deposit is still open", "Tu depósito sigue pendiente")
+        }
+        (_, 0) => header.say("Your bill", "Tu factura"),
+        (_, _) => header.say("Your bill is still open", "Tu factura sigue pendiente"),
     };
     let lines = repos.orders().lines(&order.id)?;
     let lines = lines.iter().map(|line| sold(line, &paper, &studio));

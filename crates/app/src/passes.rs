@@ -87,11 +87,12 @@ pub fn give_back(
         by: ask.person().ok().cloned(),
     };
     repos.passes().add_use(&row, ask.now)?;
+    let booking_of = booking.clone();
     let (pass, booking) = (row.pass, booking.clone());
     note(&DomainEvent::PassUseReturned { pass, booking }, repos, ask)?;
     // The pass may be over by now, and then the visit is lost with it.
     bring_up_to_date(&held.pass, repos, ask)?;
-    came_back(&held.pass, repos, ask).map_err(fault)?;
+    came_back(&held.pass, &booking_of, repos, ask).map_err(fault)?;
     Ok(Some(held))
 }
 

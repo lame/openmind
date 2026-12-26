@@ -19,6 +19,7 @@ pub mod consents;
 pub mod contacts;
 mod courses;
 pub mod credit;
+mod deposits;
 pub mod discounts;
 pub mod effects;
 mod family;

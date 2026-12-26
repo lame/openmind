@@ -27,12 +27,12 @@ use super::telling::{give_addresses, mail_at};
 use super::*;
 
 /// A day after the session, in the morning of New York.
-const NEXT_DAY: &str = "2027-01-09T16:00:00Z";
-const LATER: &str = "2027-01-09T18:00:00Z";
+pub const NEXT_DAY: &str = "2027-01-09T16:00:00Z";
+pub const LATER: &str = "2027-01-09T18:00:00Z";
 
-struct Room {
-    private: Private,
-    booking: Id<Booking>,
+pub struct Room {
+    pub private: Private,
+    pub booking: Id<Booking>,
 }
 
 fn after() -> OptionTerms {
@@ -49,7 +49,7 @@ impl Room {
         room
     }
 
-    fn booked(person: u8, (paid, pay_days): OptionTerms) -> Self {
+    pub fn booked(person: u8, (paid, pay_days): OptionTerms) -> Self {
         let private = Private::open();
         give_addresses(&private.desk.classes.office);
         let plan = OptionPlan {
@@ -59,17 +59,21 @@ impl Room {
         };
         assert!(private.change(plan).is_ok());
         let made: BookingMade = read(private.book(person, NINE));
+        Self::of(private, made)
+    }
+
+    pub fn of(private: Private, made: BookingMade) -> Self {
         let booking = made.booking_id;
         let _ = mail_at(&private.desk.classes.office, "2027-01-05T15:00:00Z");
         Self { private, booking }
     }
 
-    fn office(&self) -> &Office {
+    pub fn office(&self) -> &Office {
         &self.private.desk.classes.office
     }
 
     /// Emails that came by then. The jobs run twice, because one waits for what another did.
-    fn comes_to(&self, now: &str) -> Vec<OutgoingMessage> {
+    pub fn comes_to(&self, now: &str) -> Vec<OutgoingMessage> {
         let mut mail = Vec::new();
         for _ in 0..2 {
             self.office().studio.script("UPDATE jobs SET next_at = 0;");
@@ -78,14 +82,14 @@ impl Room {
         mail
     }
 
-    fn bills(&self, person: u8) -> Vec<OrderInfo> {
+    pub fn bills(&self, person: u8) -> Vec<OrderInfo> {
         {
             let bills: Bills = read(self.office().ask::<ListMyBills>(person, pairs("")));
             bills.items.into_iter().map(|bill| bill.order).collect()
         }
     }
 
-    fn payment(&self, person: u8) -> Payment {
+    pub fn payment(&self, person: u8) -> Payment {
         let bookings = self.private.desk.bookings(person);
         let all = bookings.coming.into_iter().chain(bookings.past);
         let mut all = all.filter(|one| one.booking_id == self.booking);
@@ -93,7 +97,7 @@ impl Room {
     }
 
     /// What is owed, what is still to be given, and what is earned.
-    fn books(&self) -> [i64; 3] {
+    pub fn books(&self) -> [i64; 3] {
         ["receivable", "deferred_revenue", "revenue_classes"]
             .map(|account| self.office().studio.holds(account))
     }
@@ -312,11 +316,11 @@ fn an_invoice_needs_its_days_and_nothing_else_has_them() {
 }
 
 impl Room {
-    fn script(&self, script: &'static str) {
+    pub fn script(&self, script: &'static str) {
         self.office().studio.script(script);
     }
 
-    fn rules(&self, late_cancel: LateRule) {
+    pub fn rules(&self, late_cancel: LateRule) {
         let rules = BookingPolicy {
             late_cancel,
             ..BookingPolicy::default()
@@ -325,7 +329,7 @@ impl Room {
     }
 
     /// An hour before it begins.
-    fn cancels_late(&mut self) {
+    pub fn cancels_late(&mut self) {
         self.private.desk.classes.office.now = "2027-01-08T13:00:00Z".parse().unwrap();
         let booking_id = self.booking.clone();
         let cancelled = self.office().act(FLO, &CancelBooking { booking_id });

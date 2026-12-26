@@ -9,7 +9,7 @@ use openmind_contract::sales::{Bill, Bills, LetBillGo, ListMyBills};
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::appointment::PaidWhen;
 use openmind_core::books::{EntryKind, Sale, SoldAs, SourceKind, sale};
-use openmind_core::id::{Id, Order, Pass, Person, Product};
+use openmind_core::id::{Booking, Id, Order, Pass, Person, Product};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
@@ -26,6 +26,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::booking::Place;
 use crate::booking::desk::is_paid;
 use crate::books::{Happened, call_off, keeper, sums, write};
+use crate::deposits::come_back;
 use crate::passes::worth::{bring_up_to_date, earliest_today};
 use crate::passes::{give_back, right_of, take};
 use crate::run::require;
@@ -41,7 +42,8 @@ const MOST_BILLS: u32 = 50;
 fn days_to_pay(option: &OptionRow) -> Option<u16> {
     match option.paid {
         PaidWhen::AtBooking => None,
-        PaidWhen::After => Some(0),
+        // Of one with a deposit, this is only for who was never asked for it.
+        PaidWhen::After | PaidWhen::Deposit => Some(0),
         PaidWhen::Invoice => Some(option.pay_days.map_or(0, std::num::NonZero::get)),
     }
 }
@@ -74,13 +76,18 @@ fn seller_of(
     Ok(row.zip(place.books.clone()))
 }
 
-/// What this visit costs, unless it costs nothing.
-fn price_of(
+/// What this visit costs, unless it costs nothing. The price is that of the day on which it was
+/// booked.
+pub fn price_of(
     row: &BookingRow,
-    product: &Id<Product>,
+    place: &Place,
     repos: &dyn Repos,
     now: Timestamp,
 ) -> Result<Option<Cents>, DbFault> {
+    let Some(option) = &place.option else {
+        return Ok(None);
+    };
+    let product = product_of(option, place);
     let then = price_of_visit(product, &row.person, repos, row.created_at)?;
     let price = match then {
         Some(price) => Some(price),
@@ -90,8 +97,20 @@ fn price_of(
     Ok(price.filter(|price| *price > Cents::ZERO))
 }
 
-/// Bills a visit of a private session, if it was to be paid afterwards and nothing did. The price
-/// is that of the day on which it was booked. The payer hears of it at `tell_at`.
+/// What someone has to pay for a visit, and by when.
+pub struct Due {
+    pub part: BookingPart,
+    pub price: Cents,
+    /// A pass for the visit, or nothing if it was had already.
+    pub gives: Fulfilment,
+    /// When the payer hears of it.
+    pub tell_at: Timestamp,
+    /// How long after that it has to be paid.
+    pub days: u16,
+}
+
+/// Bills a visit of a private session, if it was to be paid afterwards and nothing did. The payer
+/// hears of it at `tell_at`.
 pub fn bill(
     row: &BookingRow,
     place: &Place,
@@ -99,51 +118,55 @@ pub fn bill(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let (Some(option), Some(seller)) = (place.option.as_ref(), seller_of(place, repos)?) else {
+    let days = place.option.as_ref().and_then(days_to_pay);
+    let Some(days) = days.filter(|_| place.books.is_some()) else {
         return Ok(());
     };
-    match days_to_pay(option) {
-        Some(days) if !is_paid(row, repos)? => {
-            let pay_by = last_day(place, tell_at, days);
-            make(
-                (row, option),
-                (place, &seller),
-                (pay_by, tell_at),
-                repos,
-                ask,
-            )
-        }
-        Some(_) | None => Ok(()),
+    if is_paid(row, repos)? {
+        return Ok(());
     }
+    let due = Due {
+        part: BookingPart::Whole,
+        price: price_of(row, place, repos, ask.now)?.unwrap_or(Cents::ZERO),
+        gives: Fulfilment::Pass,
+        tell_at,
+        days,
+    };
+    make(row, place, &due, repos, ask)
 }
 
-fn make(
-    (row, option): (&BookingRow, &OptionRow),
-    (place, (seller, books)): (&Place, &(MerchantRow, KeepsBooks)),
-    (pay_by, tell_at): (Date, Timestamp),
+/// Makes the bill, unless there is nothing to pay.
+pub fn make(
+    row: &BookingRow,
+    place: &Place,
+    due: &Due,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let product = product_of(option, place);
-    let Some(price) = price_of(row, product, repos, ask.now)? else {
+    let (Some(option), Some((seller, books))) = (&place.option, seller_of(place, repos)?) else {
         return Ok(());
     };
+    if due.price <= Cents::ZERO {
+        return Ok(());
+    }
     let owed = Owed {
         studio: &place.studio.id,
         buyer: &payer(&row.person, repos)?,
         for_person: &row.person,
-        product,
+        product: product_of(option, place),
         sold: SoldAs::Classes,
-        gives: Fulfilment::Pass,
-        price,
-        pay_by: Some(pay_by),
+        gives: due.gives,
+        price: due.price,
+        pay_by: Some(last_day(place, due.tell_at, due.days)),
     };
-    let (order, line) = order_of(&owed, seller, repos, ask)?;
+    let (order, line) = order_of(&owed, &seller, repos, ask)?;
     repos.orders().add(&order, std::slice::from_ref(&line))?;
-    repos.orders().tie(&order.id, &row.id, BookingPart::Whole)?;
-    let value = note_sale(&order, books, repos, ask)?;
-    use_up((&line, value), (row, option), &order, repos, ask)?;
-    Ok(plan(&order, tell_at, place, repos, ask)?)
+    repos.orders().tie(&order.id, &row.id, due.part)?;
+    let value = note_sale(&order, &books, repos, ask)?;
+    if due.gives == Fulfilment::Pass {
+        use_up((&line, value), (row, option), &order, repos, ask)?;
+    }
+    Ok(plan(&order, due.tell_at, place, repos, ask)?)
 }
 
 fn last_day(place: &Place, from: Timestamp, days: u16) -> Date {
@@ -219,7 +242,8 @@ fn use_up(
 /// Nobody has to pay it any more, so it is no income, and the visit is as if nothing paid for it.
 pub fn let_go(mut order: OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     moves(&mut order, OrderEvent::GivenUp, repos)?;
-    if let Some(visit) = repos.orders().visit_of(&order.id)? {
+    let visit = repos.orders().visit_of(&order.id)?;
+    if let Some(visit) = visit.filter(|visit| visit.part != BookingPart::Rest) {
         give_back(&visit.booking, repos, ask)?;
     }
     for line in repos.orders().lines(&order.id)? {
@@ -243,11 +267,17 @@ fn end(pass: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault>
 }
 
 /// The visit came back to this pass. If that was from a bill nobody paid, nothing is owed any more.
-pub fn came_back(pass: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    match repos.orders().open_bill_of(pass)? {
-        Some(order) => let_go(order, repos, ask),
-        None => Ok(()),
+/// A deposit goes back.
+pub fn came_back(
+    pass: &Id<Pass>,
+    booking: &Id<Booking>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    if let Some(order) = repos.orders().open_bill_of(pass)? {
+        let_go(order, repos, ask)?;
     }
+    come_back(booking, repos, ask)
 }
 
 /// The open bill of a private session.

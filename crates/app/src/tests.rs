@@ -34,6 +34,7 @@ mod change_sets;
 mod clips;
 mod courses;
 mod credit;
+mod deposits;
 mod desk;
 mod discounts;
 mod experiments;

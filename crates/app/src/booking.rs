@@ -32,6 +32,7 @@ use openmind_ports::repos::schedule::SessionRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, Refusal, Stop};
+use crate::deposits::{ask_for, deposit_of};
 use crate::passes;
 use crate::places::kept;
 use crate::run::require;
@@ -73,7 +74,7 @@ fn policy_of(option: &OptionRow, studio: BookingPolicy) -> BookingPolicy {
         closes_minutes: 0,
         waitlist: WaitlistRule::Off,
         without_pass: match option.paid {
-            PaidWhen::AtBooking => WithoutPass::Refuse,
+            PaidWhen::AtBooking | PaidWhen::Deposit => WithoutPass::Refuse,
             PaidWhen::After | PaidWhen::Invoice => WithoutPass::AtDesk,
         },
         ..studio
@@ -245,10 +246,12 @@ fn facts(
         .get(person)?
         .is_some_and(|row| row.presence == Presence::Active);
     let mut passes: Vec<_> = repos.passes().of(person)?;
-    if let Some((_, held)) = late_use(place, person, repos)? {
+    if let Some((late, held)) = late_use(place, person, repos)? {
         // It pays for the same session once more, so nobody pays twice for one place. A bill that
-        // nobody paid goes away with the visit, and so does its pass.
-        let is_owed = repos.orders().open_bill_of(&held.pass)?.is_some();
+        // nobody paid goes away with the visit, and so does its pass. A deposit goes back, and is
+        // asked for again.
+        let is_owed = repos.orders().open_bill_of(&held.pass)?.is_some()
+            || deposit_of(&late, repos)?.is_some();
         let own = passes.iter_mut().find(|pass| pass.facts.id == held.pass);
         if let Some(pass) = own.filter(|_| !is_owed) {
             pass.facts = with_use_back(&pass.facts, &held)?;
@@ -321,13 +324,13 @@ fn pay(
     place: &Place,
     repos: &dyn Repos,
     ask: &Ask<'_>,
-) -> Result<(), DbFault> {
+) -> Result<(), Stop> {
     if let Some((late, _)) = late_use(place, &row.person, repos)? {
         passes::give_back(&late, repos, ask)?;
     }
     match how {
-        PayWith::Pass(used) => passes::take(used, &row.id, repos, ask),
-        PayWith::AtDesk => Ok(()),
+        PayWith::Pass(used) => Ok(passes::take(used, &row.id, repos, ask)?),
+        PayWith::AtDesk => ask_for(row, place, repos, ask),
     }
 }
 

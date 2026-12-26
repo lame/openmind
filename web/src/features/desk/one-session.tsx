@@ -91,6 +91,7 @@ function OnePerson(row: Row1) {
         ? texts.toPay
         : texts.paidFrom(clockText(studio.time_zone, line.paid_from, language))),
     line.payment === 'bill' && texts.billed,
+    line.payment === 'deposit' && texts.hasDeposit,
     line.attendance === 'online' && messages.schedulePage.online,
   ];
   return (

@@ -23,6 +23,7 @@ use super::{
     Guest, Place, book, end, later, leads_it, sees_who_comes, step, waitlist, works_the_desk,
 };
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::deposits::{ask_for_the_rest, no_rest, or_kept};
 use crate::passes;
 
 /// A booking in this studio, with its session.
@@ -164,6 +165,7 @@ impl Command for CheckIn {
         }
         let row = step(row, BookingEvent::CheckedIn, None, repos, ask)?;
         take_again(&row, &place, repos, ask)?;
+        ask_for_the_rest(&row, &place, repos, ask)?;
         Ok(Done {})
     }
 }
@@ -197,7 +199,8 @@ impl Command for UndoCheckIn {
         if is_settled(&place, repos)? {
             return Err(ProblemCode::NotOpen.into());
         }
-        step(row, BookingEvent::CheckInUndone, None, repos, ask)?;
+        let row = step(row, BookingEvent::CheckInUndone, None, repos, ask)?;
+        no_rest(&row.id, repos, ask)?;
         Ok(Done {})
     }
 }
@@ -238,6 +241,7 @@ impl Command for MarkNoShow {
                 MissedRule::GiveBack => Uses::GiveBack,
             },
         };
+        let ended = or_kept(ended, &row.id, &place, repos)?;
         if ended.uses == Uses::Keep {
             later::pay_now(&row, &place, repos, ask)?;
         }
@@ -305,7 +309,7 @@ impl Command for UsePass {
         name: "use_pass",
         path: "/api/v1/desk/use-pass",
         title: "Pay with a pass",
-        description: "Takes the visit of a booking that is still to be paid from a pass of the client. If there is a bill for it, nobody has to pay that any more.",
+        description: "Takes the visit of a booking that is still to be paid from a pass of the client. If there is a bill for it, nobody has to pay that any more, and a deposit goes back.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::BookForPeople),
     };
@@ -336,7 +340,7 @@ impl Command for UsePass {
         }
         let wish = self.pass_id.clone().map_or(Wish::Best, Wish::This);
         let used = used_for(&row, &place, &wish, repos)?.ok_or(ProblemCode::NoUsablePass)?;
-        if paid == PaidWith::Bill {
+        if matches!(paid, PaidWith::Bill | PaidWith::Deposit) {
             // The pass pays it instead.
             passes::give_back(&row.id, repos, ask)?;
         }

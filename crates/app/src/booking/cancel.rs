@@ -18,6 +18,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use super::{Over, Place, end, is_over, later, step, waitlist, works_the_desk};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::bills::bill;
+use crate::deposits::or_kept;
 use crate::family::on_behalf_of;
 use crate::passes;
 use crate::places::kept;
@@ -35,6 +36,7 @@ pub fn cancel(
         CannotCancel::TooLate => ProblemCode::BookingClosed,
         CannotCancel::NotBooked => ProblemCode::NotOpen,
     })?;
+    let ended = or_kept(ended, &row.id, place, repos)?;
     let is_kept = ended.uses == Uses::Keep;
     if is_kept {
         later::pay_now(&row, place, repos, ask)?;
@@ -46,7 +48,11 @@ pub fn cancel(
         telling::of_booking(&row, BookingNews::Cancelled, repos, ask)?;
     }
     if row.state == BookingState::LateCancelled {
-        if is_kept {
+        let has_deposit = place
+            .option
+            .as_ref()
+            .is_some_and(|one| one.deposit.is_some());
+        if is_kept && !has_deposit {
             // The desk has a day to let it pass before they hear of a bill.
             bill(&row, place, after(ask.now, TO_SET_RIGHT), repos, ask)?;
         }

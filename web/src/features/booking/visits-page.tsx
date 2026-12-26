@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
+import type { Messages } from '../../i18n/messages.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { useClock } from '../../parts/clock.ts';
 import { type Entry, Known } from '../../parts/known.tsx';
@@ -80,6 +81,25 @@ function VisitsOf({ person }: { person: string }) {
   );
 }
 
+/** Only what there is still to pay. */
+function paymentText(
+  { payment, paid_from }: Visit,
+  { toPay, billed, hasDeposit }: Messages['bookingPage'],
+): string {
+  switch (payment) {
+    case 'open':
+      return paid_from == null ? toPay : '';
+    case 'bill':
+      return billed;
+    case 'deposit':
+      return hasDeposit;
+    case 'pass':
+    case 'order':
+    case 'not_needed':
+      return '';
+  }
+}
+
 function About({ visit }: { visit: Visit }) {
   const texts = useMessages().bookingPage;
   const { momentIn } = useClock();
@@ -90,8 +110,7 @@ function About({ visit }: { visit: Visit }) {
     visit.session_cancelled ? texts.offByStudio : texts.states[state],
     instructor && texts.withName(instructor),
     visit.attendance === 'online' && texts.online,
-    visit.payment === 'open' && paid_from == null && texts.toPay,
-    visit.payment === 'bill' && texts.billed,
+    paymentText(visit, texts),
   ];
   return (
     <>

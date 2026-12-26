@@ -7,7 +7,7 @@ use jiff::Timestamp;
 use jiff::civil::{Date, Time};
 use openmind_contract::appointments::OptionStaff;
 use openmind_core::appointment::hours::{Hours, OpenLine, OpenOn, OpenTimes, Opening};
-use openmind_core::appointment::{Around, DayRange, Known, TimeRules};
+use openmind_core::appointment::{Around, DayRange, Deposit, DepositKept, Known, TimeRules};
 use openmind_core::busy::Interval;
 use openmind_core::id::{AppointmentOption, Id, Person, Session, Studio};
 use openmind_core::schedule::Day;
@@ -17,7 +17,9 @@ use openmind_ports::repos::schedule::Resource;
 
 use super::SqlRepos;
 use super::schedule::named;
-use crate::columns::{as_json, at, chosen, first, json, maybe_parsed, number, parsed, time, word};
+use crate::columns::{
+    as_json, at, cents, chosen, first, json, maybe_parsed, number, parsed, time, word,
+};
 
 fn option(row: &dyn Row) -> Result<OptionRow, DbFault> {
     Ok(OptionRow {
@@ -38,11 +40,27 @@ fn option(row: &dyn Row) -> Result<OptionRow, DbFault> {
             .maybe_int("pay_days")?
             .and_then(|days| u16::try_from(days).ok())
             .and_then(NonZeroU16::new),
+        deposit: deposit(row)?,
         uses: NonZeroU16::new(number(row, "uses")?).ok_or(DbFault::Corrupt { column: "uses" })?,
         position: number(row, "position")?,
         rooms: Vec::new(),
         staff: Vec::new(),
     })
+}
+
+fn deposit(row: &dyn Row) -> Result<Option<Deposit>, DbFault> {
+    if row.maybe_int("deposit_cents")?.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(Deposit {
+        amount: cents(row, "deposit_cents")?,
+        kept: chosen(row, "deposit_kept")?,
+    }))
+}
+
+fn kept(row: &OptionRow) -> Result<SqlValue, DbFault> {
+    let kept = row.deposit.map(|deposit| deposit.kept);
+    word(&kept.unwrap_or(DepositKept::Never))
 }
 
 fn clock(time: Time) -> SqlValue {
@@ -129,7 +147,8 @@ impl<S: Sql> AppointmentRepo for SqlRepos<'_, S> {
     fn options(&self) -> Result<Vec<OptionRow>, DbFault> {
         let rows = self.0.rows(
             "SELECT appointment_option_id, service_id, product_id, copy_json, minutes, people_max,
-               place, before_minutes, after_minutes, way, pay, uses, position,
+               place, before_minutes, after_minutes, way, pay,
+               deposit_cents, deposit_kept, uses, position,
                (SELECT pay_days FROM appointment_bills AS b
                 WHERE b.appointment_option_id = o.appointment_option_id) AS pay_days
              FROM appointment_options AS o WHERE archived_at IS NULL
@@ -144,7 +163,8 @@ impl<S: Sql> AppointmentRepo for SqlRepos<'_, S> {
     fn option(&self, id: &Id<AppointmentOption>) -> Result<Option<OptionRow>, DbFault> {
         let rows = self.0.rows(
             "SELECT appointment_option_id, service_id, product_id, copy_json, minutes, people_max,
-               place, before_minutes, after_minutes, way, pay, uses, position,
+               place, before_minutes, after_minutes, way, pay,
+               deposit_cents, deposit_kept, uses, position,
                (SELECT pay_days FROM appointment_bills AS b
                 WHERE b.appointment_option_id = o.appointment_option_id) AS pay_days
              FROM appointment_options AS o WHERE appointment_option_id = ?",
@@ -159,8 +179,8 @@ impl<S: Sql> AppointmentRepo for SqlRepos<'_, S> {
         self.0.run(
             "INSERT INTO appointment_options (appointment_option_id, service_id, product_id,
                copy_json, minutes, people_max, place, before_minutes, after_minutes, way, pay,
-               deposit_kept, uses, position)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'never', ?, ?)",
+               deposit_cents, deposit_kept, uses, position)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             &[
                 new.id.as_str().into(),
                 new.service.as_str().into(),
@@ -173,6 +193,8 @@ impl<S: Sql> AppointmentRepo for SqlRepos<'_, S> {
                 i64::from(new.around.after).into(),
                 word(&new.way)?,
                 word(&new.paid)?,
+                new.deposit.map(|deposit| deposit.amount.get()).into(),
+                kept(new)?,
                 i64::from(new.uses.get()).into(),
                 i64::from(new.position).into(),
             ],
@@ -184,7 +206,7 @@ impl<S: Sql> AppointmentRepo for SqlRepos<'_, S> {
         self.0.run(
             "UPDATE appointment_options SET service_id = ?, product_id = ?, copy_json = ?,
                minutes = ?, people_max = ?, place = ?, before_minutes = ?, after_minutes = ?,
-               way = ?, pay = ?, uses = ?, position = ?
+               way = ?, pay = ?, deposit_cents = ?, deposit_kept = ?, uses = ?, position = ?
              WHERE appointment_option_id = ?",
             &[
                 row.service.as_str().into(),
@@ -197,6 +219,8 @@ impl<S: Sql> AppointmentRepo for SqlRepos<'_, S> {
                 i64::from(row.around.after).into(),
                 word(&row.way)?,
                 word(&row.paid)?,
+                row.deposit.map(|deposit| deposit.amount.get()).into(),
+                kept(row)?,
                 i64::from(row.uses.get()).into(),
                 i64::from(row.position).into(),
                 row.id.as_str().into(),

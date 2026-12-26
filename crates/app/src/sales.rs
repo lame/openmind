@@ -285,6 +285,8 @@ pub fn goods(lines: &[SoldLine], repos: &dyn Repos) -> Result<Vec<(SoldAs, Cents
         let (sold, _) = sold.ok_or(DbFault::Corrupt { column: "kind" })?;
         let sold = match line.gives {
             Fulfilment::SignUpFee => SoldAs::Fee,
+            // A visit that gives no pass was had already.
+            Fulfilment::Nothing if sold == SoldAs::Classes => SoldAs::Session,
             Fulfilment::Pass
             | Fulfilment::Membership
             | Fulfilment::Course

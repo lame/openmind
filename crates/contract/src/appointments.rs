@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU16;
 
 use jiff::Timestamp;
-use openmind_core::appointment::{HeldAt, PaidWhen, TimeRules, Way};
+use openmind_core::appointment::{Deposit, HeldAt, PaidWhen, TimeRules, Way};
 use openmind_core::id::{
     AppointmentOption, Booking, ClientPlace, Id, Pass, Person, Product, Room, Service, Studio,
 };
@@ -66,6 +66,9 @@ pub struct OptionPlan {
     #[serde(default)]
     #[schemars(range(min = 1, max = 90))]
     pub pay_days: Option<NonZeroU16>,
+    /// Only for `deposit`, and needed there.
+    #[serde(default)]
+    pub deposit: Option<Deposit>,
     /// Visits it takes from a pass, however many people come.
     pub uses: NonZeroU16,
     /// The lowest is shown first.
@@ -138,6 +141,8 @@ pub struct AppointmentOptionInfo {
     pub paid: PaidWhen,
     /// For `invoice`: how many days there are to pay the bill.
     pub pay_days: Option<NonZeroU16>,
+    /// For `deposit`: what is paid when it is booked, and when it is lost.
+    pub deposit: Option<Deposit>,
     /// Visits it takes from a pass.
     pub uses: NonZeroU16,
     /// Three letters, such as `USD`.

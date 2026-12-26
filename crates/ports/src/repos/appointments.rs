@@ -7,7 +7,9 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::appointments::{OptionCopy, OptionStaff};
 use openmind_core::appointment::hours::OpenTimes;
-use openmind_core::appointment::{Around, DayRange, HeldAt, Known, PaidWhen, TimeRules, Way};
+use openmind_core::appointment::{
+    Around, DayRange, Deposit, HeldAt, Known, PaidWhen, TimeRules, Way,
+};
 use openmind_core::busy::Interval;
 use openmind_core::id::{AppointmentOption, Id, Person, Product, Room, Service, Session, Studio};
 
@@ -29,6 +31,7 @@ pub struct OptionRow {
     pub paid: PaidWhen,
     /// For [`PaidWhen::Invoice`]: how long after the bill it has to be paid.
     pub pay_days: Option<NonZeroU16>,
+    pub deposit: Option<Deposit>,
     pub uses: NonZeroU16,
     pub position: u32,
     pub rooms: Vec<Id<Room>>,

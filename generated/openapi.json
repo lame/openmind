@@ -593,6 +593,17 @@
             "description": "Three letters, such as `USD`.",
             "type": "string"
           },
+          "deposit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Deposit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `deposit`: what is paid when it is booked, and when it is lost."
+          },
           "held_at": {
             "$ref": "#/components/schemas/HeldAt"
           },
@@ -5541,6 +5552,42 @@
           }
         ]
       },
+      "Deposit": {
+        "additionalProperties": false,
+        "description": "What is paid when it is booked. Whoever cancels in time gets it back.",
+        "properties": {
+          "amount": {
+            "description": "If the session costs less, that is all there is to pay.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "kept": {
+            "$ref": "#/components/schemas/DepositKept"
+          }
+        },
+        "required": [
+          "amount",
+          "kept"
+        ],
+        "type": "object"
+      },
+      "DepositKept": {
+        "description": "What happens to a deposit when the client cancels late or does not come.",
+        "oneOf": [
+          {
+            "enum": [
+              "late_or_no_show"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "never",
+            "description": "It goes back.",
+            "type": "string"
+          }
+        ]
+      },
       "DeskPayment": {
         "additionalProperties": false,
         "properties": {
@@ -9895,6 +9942,18 @@
             "description": "By language. It must have the company's own.",
             "type": "object"
           },
+          "deposit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Deposit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only for `deposit`, and needed there."
+          },
           "held_at": {
             "$ref": "#/components/schemas/HeldAt"
           },
@@ -10436,6 +10495,11 @@
             "type": "string"
           },
           {
+            "const": "deposit",
+            "description": "With a pass if there is one, or else a part when it is booked, and the rest once they came.",
+            "type": "string"
+          },
+          {
             "const": "after",
             "description": "With a pass if there is one, or else at the session. Whoever has not paid a day later gets a\nbill for that day.",
             "type": "string"
@@ -10901,6 +10965,11 @@
               "pass",
               "order"
             ],
+            "type": "string"
+          },
+          {
+            "const": "deposit",
+            "description": "The deposit is paid, and the rest comes once they were there.",
             "type": "string"
           },
           {
@@ -18415,6 +18484,7 @@
                       "summary": "One hour, just for you."
                     }
                   },
+                  "deposit": null,
                   "held_at": "studio",
                   "minutes": 60,
                   "paid": "at_booking",
@@ -18497,6 +18567,7 @@
                       "summary": "One hour, just for you."
                     }
                   },
+                  "deposit": null,
                   "held_at": "studio",
                   "minutes": 60,
                   "paid": "at_booking",
@@ -22963,7 +23034,7 @@
     },
     "/api/v1/desk/use-pass": {
       "post": {
-        "description": "Takes the visit of a booking that is still to be paid from a pass of the client. If there is a bill for it, nobody has to pay that any more.",
+        "description": "Takes the visit of a booking that is still to be paid from a pass of the client. If there is a bill for it, nobody has to pay that any more, and a deposit goes back.",
         "operationId": "use_pass",
         "parameters": [
           {

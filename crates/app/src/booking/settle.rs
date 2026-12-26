@@ -12,6 +12,7 @@ use openmind_ports::repos::jobs::JobName;
 use super::{Place, end, later};
 use crate::action::{Ask, Stop};
 use crate::bills::bill;
+use crate::deposits::{ask_for_the_rest, or_kept};
 use crate::passes;
 
 const JOB: JobName = JobName::SettleVisits;
@@ -64,6 +65,8 @@ fn was_free(row: &BookingRow, place: &Place) -> bool {
 
 fn visit(row: BookingRow, place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let ended = missed(row.state, &place.rules.booking);
+    let ended = ended.map(|ended| or_kept(ended, &row.id, place, repos));
+    let ended = ended.transpose()?;
     let is_free = ended
         .as_ref()
         .is_some_and(|ended| ended.uses == Uses::GiveBack);
@@ -80,6 +83,9 @@ fn visit(row: BookingRow, place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Re
         BookingState::Booked | BookingState::Attended | BookingState::NoShow
     );
     if took_place {
+        if row.state != BookingState::NoShow {
+            ask_for_the_rest(&row, place, repos, ask)?;
+        }
         if !(is_free || was_free(&row, place)) {
             bill(&row, place, ask.now, repos, ask)?;
         }

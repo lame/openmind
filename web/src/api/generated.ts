@@ -2071,7 +2071,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay with a pass
-         * @description Takes the visit of a booking that is still to be paid from a pass of the client. If there is a bill for it, nobody has to pay that any more.
+         * @description Takes the visit of a booking that is still to be paid from a pass of the client. If there is a bill for it, nobody has to pay that any more, and a deposit goes back.
          */
         readonly post: operations["use_pass"];
         readonly delete?: never;
@@ -6426,6 +6426,8 @@ export interface components {
             };
             /** @description Three letters, such as `USD`. */
             readonly currency: string;
+            /** @description For `deposit`: what is paid when it is booked, and when it is lost. */
+            readonly deposit?: components["schemas"]["Deposit"] | null;
             readonly held_at: components["schemas"]["HeldAt"];
             /** @description Those that the company shows. */
             readonly instructors: readonly components["schemas"]["OptionInstructor"][];
@@ -7993,6 +7995,14 @@ export interface components {
         };
         /** @description Where people take part. */
         readonly Delivery: ("in_person" | "online_one_to_one" | "online_group") | "hybrid";
+        /** @description What is paid when it is booked. Whoever cancels in time gets it back. */
+        readonly Deposit: {
+            /** @description If the session costs less, that is all there is to pay. */
+            readonly amount: number;
+            readonly kept: components["schemas"]["DepositKept"];
+        };
+        /** @description What happens to a deposit when the client cancels late or does not come. */
+        readonly DepositKept: "late_or_no_show" | "never";
         readonly DeskPayment: {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
@@ -9216,6 +9226,11 @@ export interface components {
             readonly copy: {
                 readonly [key: string]: components["schemas"]["OptionCopy"];
             };
+            /**
+             * @description Only for `deposit`, and needed there.
+             * @default null
+             */
+            readonly deposit: components["schemas"]["Deposit"] | null;
             readonly held_at: components["schemas"]["HeldAt"];
             /** Format: uint32 */
             readonly minutes: number;
@@ -9376,7 +9391,7 @@ export interface components {
             readonly given_name: string;
         };
         /** @description When it is paid. */
-        readonly PaidWhen: "at_booking" | "after" | "invoice";
+        readonly PaidWhen: "at_booking" | "deposit" | "after" | "invoice";
         readonly Param: number | string;
         readonly PassChoice: {
             readonly pass: components["schemas"]["PassInfo"];
@@ -9485,7 +9500,7 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
-        readonly Payment: ("pass" | "order") | "bill" | "open" | "not_needed";
+        readonly Payment: ("pass" | "order") | "deposit" | "bill" | "open" | "not_needed";
         /** @description Why no money came. */
         readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back";
         readonly PaymentInfo: {
@@ -12116,6 +12131,7 @@ export interface operations {
                  *             "summary": "One hour, just for you."
                  *           }
                  *         },
+                 *         "deposit": null,
                  *         "held_at": "studio",
                  *         "minutes": 60,
                  *         "paid": "at_booking",
@@ -12184,6 +12200,7 @@ export interface operations {
                  *             "summary": "One hour, just for you."
                  *           }
                  *         },
+                 *         "deposit": null,
                  *         "held_at": "studio",
                  *         "minutes": 60,
                  *         "paid": "at_booking",

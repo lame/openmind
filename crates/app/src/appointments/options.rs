@@ -13,6 +13,7 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::appointment::{Around, HeldAt, PaidWhen, Way};
 use openmind_core::id::{AppointmentOption, Id, Person, Product};
+use openmind_core::money::Cents;
 use openmind_core::product::ProductKind;
 use openmind_core::service::ServiceKind;
 use openmind_ports::database::DbFault;
@@ -76,6 +77,7 @@ impl Told {
             way: row.way,
             paid: row.paid,
             pay_days: row.pay_days,
+            deposit: row.deposit,
             uses: row.uses,
         })
     }
@@ -142,6 +144,7 @@ fn plan(row: OptionRow) -> OptionPlan {
         way: row.way,
         paid: row.paid,
         pay_days: row.pay_days,
+        deposit: row.deposit,
         uses: row.uses,
         position: row.position,
         room_ids: row.rooms,
@@ -225,6 +228,7 @@ fn read(
         way: plan.way,
         paid: plan.paid,
         pay_days: plan.pay_days,
+        deposit: plan.deposit,
         uses: plan.uses,
         position: plan.position,
         rooms: plan.room_ids.clone(),
@@ -246,9 +250,14 @@ fn check_numbers(form: &mut Form, plan: &OptionPlan) {
         PaidWhen::Invoice => plan
             .pay_days
             .is_some_and(|days| days.get() <= MOST_PAY_DAYS),
-        PaidWhen::AtBooking | PaidWhen::After => plan.pay_days.is_none(),
+        PaidWhen::AtBooking | PaidWhen::Deposit | PaidWhen::After => plan.pay_days.is_none(),
     };
     form.check("option.pay_days", fits);
+    let is_asked = plan.paid == PaidWhen::Deposit;
+    let fits = plan.deposit.map_or(!is_asked, |deposit| {
+        is_asked && deposit.amount > Cents::ZERO
+    });
+    form.check("option.deposit", fits);
 }
 
 fn check_service(form: &mut Form, plan: &OptionPlan, repos: &dyn Repos) -> Result<(), DbFault> {
@@ -329,6 +338,7 @@ fn example_plan() -> OptionPlan {
         way: Way::AtOnce,
         paid: PaidWhen::AtBooking,
         pay_days: None,
+        deposit: None,
         uses: NonZeroU16::MIN,
         position: 1,
         room_ids: Vec::new(),

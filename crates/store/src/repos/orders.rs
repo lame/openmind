@@ -379,17 +379,40 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
 
     fn visit_of(&self, order: &Id<Order>) -> Result<Option<PaidVisit>, DbFault> {
         let found = self.0.rows(
-            "SELECT booking_id, starts_at FROM booking_orders JOIN bookings USING (booking_id)
+            "SELECT booking_id, part, starts_at FROM booking_orders JOIN bookings USING (booking_id)
              JOIN sessions USING (session_id) WHERE order_id = ?",
             &[order.as_str().into()],
             |row| {
                 Ok(PaidVisit {
                     booking: parsed(row, "booking_id")?,
+                    part: chosen(row, "part")?,
                     starts_at: time(row, "starts_at")?,
                 })
             },
         )?;
         Ok(first(found))
+    }
+
+    fn untie(&self, order: &Id<Order>) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM booking_orders WHERE order_id = ?",
+            &[order.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn of_booking(&self, booking: &Id<Booking>) -> Result<Vec<(BookingPart, OrderRow)>, DbFault> {
+        let parts = self.0.rows(
+            "SELECT part, order_id FROM booking_orders WHERE booking_id = ? ORDER BY order_id",
+            &[booking.as_str().into()],
+            |row| Ok((chosen(row, "part")?, parsed(row, "order_id")?)),
+        )?;
+        let mut all = Vec::with_capacity(parts.len());
+        for (part, id) in parts {
+            let id: Id<Order> = id;
+            all.extend(self.get(&id)?.map(|order| (part, order)));
+        }
+        Ok(all)
     }
 
     fn open_bill_of(&self, pass: &Id<Pass>) -> Result<Option<OrderRow>, DbFault> {

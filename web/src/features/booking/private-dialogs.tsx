@@ -126,6 +126,8 @@ const wishOf = ({ option, studio, instructor, place, person }: Acting) => ({
 /** What happens at once, and what when there is no pass. */
 function howPaid({ paid, pay_days }: Acting['option'], texts: Messages['bookingPage']): string {
   switch (paid) {
+    // Clients cannot pay a deposit while they book yet, so they need a pass.
+    case 'deposit':
     case 'at_booking':
       return texts.passOrPay;
     case 'after':
