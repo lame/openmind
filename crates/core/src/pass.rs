@@ -268,6 +268,16 @@ pub fn is_over(window: Window, earliest_today: Date) -> bool {
     window.until().is_some_and(|until| until < earliest_today)
 }
 
+/// How many days a pass stays open after its last one. Until then the desk can still set right who
+/// came on that day, and take the visit from the pass.
+const TO_SET_RIGHT: i64 = 2;
+
+/// Whether a pass can be closed, and what is left on it is lost.
+pub fn can_close(window: Window, earliest_today: Date) -> bool {
+    let day = earliest_today.saturating_sub(Span::new().days(TO_SET_RIGHT));
+    is_over(window, day)
+}
+
 /// How close to its end a pass must be for a cancelled class to move that end.
 const NEAR_THE_END: i32 = 7;
 
@@ -298,18 +308,32 @@ pub fn first_days(valid: Validity, today: Date) -> (Option<Date>, Option<Date>) 
     }
 }
 
-/// The last day after a freeze: later by the days it took. `None`: it had no last day.
-pub fn end_after_freeze(until: Option<Date>, frozen_on: Date, today: Date) -> Option<Date> {
-    let days = frozen_on.duration_until(today).max(SignedDuration::ZERO);
-    Some(until?.saturating_add(days))
+/// The first and the last day after a freeze: the last one is later by the days that were lost.
+/// `None`: they stay as they are, because it had no last day or no day of it was lost.
+pub fn days_after_freeze(window: Window, frozen_on: Date, today: Date) -> Option<(Date, Date)> {
+    let first = match window {
+        Window::Fixed { from, .. } => Some(from),
+        Window::FromFirstUse { used, .. } => used.map(|used| used.first),
+    };
+    let (first, until) = first.zip(window.until())?;
+    // Days before its first one were not lost.
+    let lost = frozen_on.max(first).duration_until(today);
+    (lost > SignedDuration::ZERO).then(|| (first, until.saturating_add(lost)))
 }
+
+/// The most visits that staff can add or take away at once.
+const MOST_VISITS: u32 = 1_000;
 
 /// Whether staff can add or take away this many visits.
 pub fn can_change_visits(left: UsesLeft, more: i32) -> bool {
     match left {
         // There is nothing to count.
         UsesLeft::Unlimited => false,
-        UsesLeft::Count(left) => more != 0 && left.checked_add_signed(more).is_some(),
+        UsesLeft::Count(left) => {
+            more != 0
+                && more.unsigned_abs() <= MOST_VISITS
+                && left.checked_add_signed(more).is_some()
+        }
     }
 }
 

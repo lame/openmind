@@ -5,16 +5,16 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::{EntryKind, SoldAs, SourceKind, breakage, earned, earned_elsewhere};
 use openmind_core::id::{Id, Pass};
-use openmind_core::merchant::LiveMerchant;
-use openmind_core::pass::{PassFacts, PassState, UsesLeft, is_over};
+use openmind_core::merchant::KeepsBooks;
+use openmind_core::pass::{PassFacts, PassSource, PassState, UsesLeft, can_close, is_over};
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::books::{LastEntry, Source, Standing};
+use openmind_ports::repos::books::{LastEntry, Source};
 use openmind_ports::repos::passes::{HeldUse, NamedPass};
 use openmind_ports::repos::{DomainEvent, PassChange, Repos};
 
 use crate::action::Ask;
 use crate::booking::Place;
-use crate::books::{Happened, live, settle, sums, take_back};
+use crate::books::{Happened, keeper, settle, sums};
 
 fn sold_as(pass: &PassFacts) -> SoldAs {
     match pass.course {
@@ -28,27 +28,6 @@ fn source(kind: SourceKind, id: &str) -> Source {
     Source { kind, id }
 }
 
-/// Who sold the pass, and whose studio the visit was in.
-struct Sides<'a> {
-    seller: LiveMerchant,
-    host: &'a LiveMerchant,
-    pass: NamedPass,
-}
-
-/// `None` when one of them is not live: then its books are kept elsewhere.
-fn sides<'a>(
-    held: &HeldUse,
-    place: &'a Place,
-    repos: &dyn Repos,
-) -> Result<Option<Sides<'a>>, DbFault> {
-    let seller = live(repos, &held.merchant)?;
-    let pass = repos.passes().get(&held.pass)?;
-    Ok(seller
-        .zip(place.live.as_ref())
-        .zip(pass)
-        .map(|((seller, host), pass)| Sides { seller, host, pass }))
-}
-
 /// The visit counts: its share of the pass is income.
 pub fn visit_is_worth(
     held: &HeldUse,
@@ -56,7 +35,11 @@ pub fn visit_is_worth(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
-    let Some(Sides { seller, host, pass }) = sides(held, place, repos)? else {
+    let seller = keeper(repos, &held.merchant)?;
+    let host = place.live.as_ref().map(KeepsBooks::from);
+    let pass = repos.passes().get(&held.pass)?;
+    // Without one of them, its books are kept elsewhere.
+    let Some(((seller, host), pass)) = seller.zip(host).zip(pass) else {
         return Ok(());
     };
     let sold = sold_as(&pass.facts);
@@ -74,23 +57,33 @@ pub fn visit_is_worth(
         source: source(side, held.id.as_str()),
     };
     settle(repos, ask, &what(&seller, SourceKind::PassUse), kind, own)?;
-    settle(repos, ask, &what(host, SourceKind::HostedUse), kind, hosted)
+    settle(
+        repos,
+        ask,
+        &what(&host, SourceKind::HostedUse),
+        kind,
+        hosted,
+    )
 }
 
 /// It does not count after all. What the books say about it is taken back, on both sides.
 pub fn visit_is_not_worth(held: &HeldUse, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
-    let merchants = repos.books().merchants()?;
+    let kind = EntryKind::RevenueEarned;
     for side in [SourceKind::PassUse, SourceKind::HostedUse] {
         let source = source(side, held.id.as_str());
-        let last = repos.books().last(EntryKind::RevenueEarned, &source)?;
-        let last = last.filter(|last| last.standing == Standing::Counts);
-        let Some(LastEntry { row, .. }) = last else {
+        let Some(LastEntry { row, .. }) = repos.books().last(kind, &source)? else {
             continue;
         };
-        let merchant = merchants.iter().find(|one| one.id == row.merchant);
-        if let Some(merchant) = merchant {
-            take_back(repos, ask, &merchant.zone, &row)?;
-        }
+        let Some(merchant) = keeper(repos, &row.merchant)? else {
+            continue;
+        };
+        let what = Happened {
+            merchant: &merchant,
+            studio: row.studio.as_ref(),
+            at: ask.now,
+            source,
+        };
+        settle(repos, ask, &what, kind, None)?;
     }
     Ok(())
 }
@@ -103,6 +96,16 @@ pub fn earliest_today(repos: &dyn Repos, now: Timestamp) -> Result<Date, DbFault
     first.map_or_else(|| Ok(repos.company().time_zone()?.day(now)), Ok)
 }
 
+/// How a pass looks to people. One that is over still says it is active for a short while, so that
+/// the desk can set the last visit right, but nobody can book with it.
+pub fn state_shown(pass: &PassFacts, today: Date) -> PassState {
+    if pass.state == PassState::Active && is_over(pass.window, today) {
+        PassState::Expired
+    } else {
+        pass.state
+    }
+}
+
 /// Ends a pass that ran out, wakes one that got more days, and writes what is left on a pass that
 /// nobody can use any more. To be called after anything that changes its days, state or visits.
 pub fn bring_up_to_date(id: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
@@ -112,7 +115,7 @@ pub fn bring_up_to_date(id: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Resu
     else {
         return Ok(());
     };
-    let ran_out = is_over(facts.window, earliest_today(repos, ask.now)?);
+    let ran_out = can_close(facts.window, earliest_today(repos, ask.now)?);
     let state = match (facts.state, ran_out) {
         (PassState::Active, true) => PassState::Expired,
         (PassState::Expired, false) => PassState::Active,
@@ -129,14 +132,15 @@ pub fn bring_up_to_date(id: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Resu
         let event = DomainEvent::PassChanged { pass, what };
         repos.events().add(&event, ask.actor, ask.now)?;
     }
-    let Some(merchant) = live(repos, &merchant)? else {
+    let Some(merchant) = keeper(repos, &merchant)? else {
         return Ok(());
     };
     let is_done = match state {
         PassState::Expired | PassState::Void => true,
         PassState::Active | PassState::Paused => facts.left == UsesLeft::Count(0),
     };
-    let left = if is_done {
+    // The price of a membership is earned by the day, not by the visit.
+    let left = if is_done && facts.source != PassSource::Membership {
         sums(breakage(sold_as(&facts), facts.value_left))?
     } else {
         None
@@ -159,8 +163,12 @@ pub fn end_passes(
 ) -> Result<Option<Id<Pass>>, DbFault> {
     let today = earliest_today(repos, ask.now)?;
     let mut passes = repos.passes().may_be_over(today, after, most)?;
-    for pass in &passes {
-        bring_up_to_date(pass, repos, ask)?;
+    for id in &passes {
+        let pass = repos.passes().get(id)?;
+        // One that starts with its first use is only known to be over once it is read.
+        if pass.is_some_and(|pass| can_close(pass.facts.window, today)) {
+            bring_up_to_date(id, repos, ask)?;
+        }
     }
     let full = u32::try_from(passes.len()).is_ok_and(|found| found >= most);
     Ok(passes.pop().filter(|_| full))

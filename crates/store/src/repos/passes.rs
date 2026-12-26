@@ -276,6 +276,7 @@ impl<S: Sql> PassRepo for SqlRepos<'_, S> {
             "SELECT 1 AS n FROM entitlement_uses AS u
              JOIN bookings USING (booking_id) JOIN sessions AS s USING (session_id)
              WHERE u.entitlement_id = ? AND s.ends_at > ?
+               AND bookings.state IN ('held', 'offered', 'booked', 'attended')
              GROUP BY booking_id HAVING sum(u.uses) > 0 LIMIT 1",
             &[pass.as_str().into(), at(now)],
             |row| row.int("n"),

@@ -27,7 +27,7 @@ const SESSIONS_AT_ONCE: u32 = 200;
 const HOLDS_AT_ONCE: u32 = 50;
 const LINES_AT_ONCE: u32 = 200;
 const SETTLED_AT_ONCE: u32 = 20;
-const PASSES_AT_ONCE: u32 = 50;
+const PASSES_AT_ONCE: u32 = 200;
 /// Between two parts of a longer job.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
@@ -133,7 +133,7 @@ fn move_waitlists(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault
     }))
 }
 
-/// Nobody can use a pass after its last day anyway, so this only keeps the lists and the books right.
+/// Nothing can be booked with a pass after its last day anyway, so this only keeps the books right.
 fn end_passes(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     let job = JobName::EndPasses;
     let column = "cursor_json";

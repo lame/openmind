@@ -16135,6 +16135,11 @@
                   "type": "string"
                 },
                 {
+                  "const": "pass_frozen",
+                  "description": "The pass must be unfrozen first.",
+                  "type": "string"
+                },
+                {
                   "const": "booked_elsewhere",
                   "description": "The person has something else at that time.",
                   "type": "string"
@@ -17920,7 +17925,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today.",
+    "description": "Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today. A frozen pass must be unfrozen first.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "Another last day. A pass that has not started yet then starts today.",
@@ -17955,7 +17960,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days until it is unfrozen. What is booked already stays.",
+    "description": "Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days it was frozen. What is booked already stays.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "Nobody can use it for now. What is booked already stays.",
@@ -18626,6 +18631,11 @@
                         "type": "string"
                       },
                       {
+                        "const": "pass_frozen",
+                        "description": "The pass must be unfrozen first.",
+                        "type": "string"
+                      },
+                      {
                         "const": "booked_elsewhere",
                         "description": "The person has something else at that time.",
                         "type": "string"
@@ -19110,6 +19120,11 @@
                       {
                         "const": "no_usable_pass",
                         "description": "The person has no pass for this.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "pass_frozen",
+                        "description": "The pass must be unfrozen first.",
                         "type": "string"
                       },
                       {

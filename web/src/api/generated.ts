@@ -2171,7 +2171,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Change the last day of a pass
-         * @description Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today.
+         * @description Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today. A frozen pass must be unfrozen first.
          */
         readonly post: operations["set_pass_end"];
         readonly delete?: never;
@@ -2191,7 +2191,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Freeze a pass
-         * @description Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days until it is unfrozen. What is booked already stays.
+         * @description Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days it was frozen. What is booked already stays.
          */
         readonly post: operations["freeze_pass"];
         readonly delete?: never;
@@ -5578,7 +5578,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "booked_elsewhere" | "not_live" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "booked_elsewhere" | "not_live" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -10994,7 +10994,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "more": 32767,
+                 *       "more": 2,
                  *       "pass_id": "pas_00000000010000000000000000"
                  *     }
                  */

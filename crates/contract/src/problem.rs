@@ -109,6 +109,8 @@ pub enum ProblemCode {
     SessionFull,
     /// The person has no pass for this.
     NoUsablePass,
+    /// The pass must be unfrozen first.
+    PassFrozen,
     /// The person has something else at that time.
     BookedElsewhere,
     /// The studio does not take bookings with Openmind yet, or has paused them.
@@ -148,6 +150,7 @@ impl ProblemCode {
             | Self::BookingClosed
             | Self::SessionFull
             | Self::NoUsablePass
+            | Self::PassFrozen
             | Self::BookedElsewhere
             | Self::NotLive
             | Self::AlreadyThere => 409,

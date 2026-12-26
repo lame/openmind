@@ -12,14 +12,14 @@ use openmind_core::id::{Id, Merchant, Pass};
 use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
 use openmind_core::pass::{
-    PassSource, PassState, Window, can_change_visits, end_after_freeze, first_days,
+    PassSource, PassState, Window, can_change_visits, days_after_freeze, first_days,
 };
 use openmind_core::product::{ProductTerms, Validity};
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::passes::{NamedPass, NewPass, UseReason, UseRow};
 use openmind_ports::repos::{DomainEvent, PassChange, Repos};
 
-use super::worth::{bring_up_to_date, earliest_today};
+use super::worth::{bring_up_to_date, earliest_today, state_shown};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::form::Form;
 use crate::products::product;
@@ -160,7 +160,7 @@ impl Command for ChangeVisits {
     fn example() -> Self {
         Self {
             pass_id: Id::example(1),
-            more: NonZeroI16::MAX,
+            more: NonZeroI16::new(2).unwrap_or(NonZeroI16::MAX),
         }
     }
 
@@ -195,7 +195,7 @@ impl Command for SetPassEnd {
         name: "set_pass_end",
         path: "/api/v1/passes/end-day",
         title: "Change the last day of a pass",
-        description: "Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today.",
+        description: "Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today. A frozen pass must be unfrozen first.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditPeople),
     };
@@ -214,10 +214,15 @@ impl Command for SetPassEnd {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let pass = own(&self.pass_id, repos, ask)?;
+        if pass.facts.state == PassState::Paused {
+            // Unfreezing moves the last day too, so it would move twice.
+            return Err(ProblemCode::PassFrozen.into());
+        }
         let today = earliest_today(repos, ask.now)?;
         let from = match pass.facts.window {
             Window::Fixed { from, .. } => from,
-            Window::FromFirstUse { used, .. } => used.map_or(today, |used| used.first),
+            // Its first visit may still be to come, and an earlier one can be booked.
+            Window::FromFirstUse { used, .. } => used.map_or(today, |used| used.first.min(today)),
         };
         let mut form = Form::default();
         form.check("until", today.max(from) <= self.until);
@@ -239,7 +244,7 @@ impl Command for FreezePass {
         name: "freeze_pass",
         path: "/api/v1/passes/freeze",
         title: "Freeze a pass",
-        description: "Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days until it is unfrozen. What is booked already stays.",
+        description: "Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days it was frozen. What is booked already stays.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditPeople),
     };
@@ -257,13 +262,13 @@ impl Command for FreezePass {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let pass = own(&self.pass_id, repos, ask)?.facts;
-        match pass.state {
+        let today = earliest_today(repos, ask.now)?;
+        match state_shown(&pass, today) {
             // Sent twice.
             PassState::Paused => return Ok(Done {}),
             PassState::Active => {}
             PassState::Expired | PassState::Void => return Err(ProblemCode::NotOpen.into()),
         }
-        let today = earliest_today(repos, ask.now)?;
         repos.passes().freeze(&pass.id, today)?;
         repos.passes().set_state(&pass.id, PassState::Paused)?;
         changed(&pass.id, PassChange::Frozen, repos, ask)
@@ -299,13 +304,8 @@ impl Command for UnfreezePass {
         }
         let today = earliest_today(repos, ask.now)?;
         let began = repos.passes().unfreeze(&pass.id, today)?;
-        let from = match pass.window {
-            Window::Fixed { from, .. } => Some(from),
-            Window::FromFirstUse { used, .. } => used.map(|used| used.first),
-        };
-        let until = began.and_then(|began| end_after_freeze(pass.window.until(), began, today));
-        // Without a first or a last day there is nothing to move.
-        if let Some((from, until)) = from.zip(until) {
+        let days = began.and_then(|began| days_after_freeze(pass.window, began, today));
+        if let Some((from, until)) = days {
             repos.passes().set_days(&pass.id, from, until)?;
         }
         repos.passes().set_state(&pass.id, PassState::Active)?;
