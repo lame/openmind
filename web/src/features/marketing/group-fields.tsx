@@ -3,10 +3,10 @@ import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import { useOffer } from '../../parts/company.ts';
-import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
+import { ChoicesField, MoreFields, SelectField, TextField } from '../../parts/form.tsx';
 import { canFor, useMe } from '../../parts/me.ts';
 import { useTags } from '../../parts/tags.ts';
-import { More } from '../../ui/field.tsx';
+import type { Choice } from '../../ui/field.tsx';
 import { Note } from '../../ui/page.tsx';
 
 type Audience = Schemas['CampaignInfo']['audience'];
@@ -37,6 +37,9 @@ const REST = [
 ] as const;
 type Count = (typeof FIRST)[number] | (typeof REST)[number];
 const COUNTS: readonly Count[] = [...FIRST, ...REST];
+const INSIDE = [...REST, 'holds', 'service_ids', 'without_tag_ids'].map(
+  (field) => `audience.${field}`,
+);
 
 const at = (field: string): string => `audience.${field}`;
 const OFS = ['studio', 'company'] as const;
@@ -62,9 +65,13 @@ export function readGroup(typed: Typed): Audience {
   };
 }
 
-/** What is no number at all. The server says the rest. */
+/** What the server could not read, so it could not say which field it is. It says the rest. */
+const LARGEST = 65_535;
 export const oddCounts = (typed: Typed): string[] =>
-  COUNTS.map(at).filter((name) => !/^\d{0,5}$/.test(typed.text(name)));
+  COUNTS.map(at).filter((name) => {
+    const text = typed.text(name);
+    return !/^\d{0,5}$/.test(text) || Number(text) > LARGEST;
+  });
 
 export function GroupFields({
   studio,
@@ -87,9 +94,9 @@ export function GroupFields({
       />
       <TagsOf field="tag_ids" chosen={audience.tag_ids} />
       <Counts fields={FIRST} audience={audience} />
-      <More title={texts.more} isOpen={asksMore(audience)}>
+      <MoreFields title={texts.more} isOpen={asksMore(audience)} fields={INSIDE}>
         <Rest audience={audience} />
-      </More>
+      </MoreFields>
     </>
   );
 }
@@ -124,23 +131,55 @@ function Rest({ audience }: { audience: Audience }) {
         value={audience.holds ?? ''}
         choices={[['', texts.holdsAny], ...HOLDS.map((one) => [one, texts.holding[one]] as const)]}
       />
-      {services.length > 0 && (
-        <ChoicesField
-          kind="any"
-          name={at('service_ids')}
-          label={texts.services}
-          hint={texts.servicesHint}
-          chosen={audience.service_ids}
-          choices={services.map(({ service_id }) => [service_id, nameOf(service_id)])}
-        />
-      )}
+      <Picked
+        field="service_ids"
+        label={texts.services}
+        hint={texts.servicesHint}
+        chosen={audience.service_ids}
+        choices={services.map(({ service_id }) => [service_id, nameOf(service_id)])}
+        unknown={texts.someService}
+      />
       <Counts fields={REST} audience={audience} />
       <TagsOf field="without_tag_ids" chosen={audience.without_tag_ids} />
     </>
   );
 }
 
-/** Those that the writer can't see stay as they are, so that no change makes the group larger. */
+type Named = 'tag_ids' | 'without_tag_ids' | 'service_ids';
+
+/**
+ * What to pick from, and what was picked before and is not in it: it was removed, the writer can't
+ * see it, or it is not read yet. That stays ticked, so that nothing changes the group unseen.
+ */
+function Picked({
+  field,
+  label,
+  hint,
+  chosen,
+  choices,
+  unknown,
+}: {
+  field: Named;
+  label: string;
+  hint?: string;
+  chosen: readonly string[];
+  choices: readonly Choice[];
+  unknown: string;
+}) {
+  const others = chosen.filter((id) => !choices.some(([one]) => one === id));
+  const all = [...choices, ...others.map((id): Choice => [id, unknown])];
+  return all.length === 0 ? null : (
+    <ChoicesField
+      kind="any"
+      name={at(field)}
+      label={label}
+      hint={hint}
+      chosen={chosen}
+      choices={all}
+    />
+  );
+}
+
 function TagsOf({
   field,
   chosen,
@@ -150,43 +189,40 @@ function TagsOf({
 }) {
   const texts = useMessages().groupsPage;
   const tags = useTags();
-  const hidden = chosen.filter((id) => !tags.some(({ tag_id }) => tag_id === id));
   return (
-    <>
-      {tags.length > 0 && (
-        <ChoicesField
-          kind="any"
-          name={at(field)}
-          label={texts.tags[field]}
-          chosen={chosen}
-          choices={tags.map(({ tag_id, name }) => [tag_id, name])}
-        />
-      )}
-      {hidden.map((id) => (
-        <input key={id} type="hidden" name={at(field)} value={id} />
-      ))}
-      {hidden.length > 0 && <Note>{texts.hiddenTags}</Note>}
-    </>
+    <Picked
+      field={field}
+      label={texts.tags[field]}
+      chosen={chosen}
+      choices={tags.map(({ tag_id, name }) => [tag_id, name])}
+      unknown={texts.someTag}
+    />
   );
 }
 
 /** The group in words, for whoever approves it. */
 export function GroupSaid({ audience }: { audience: Audience }) {
   const texts = useMessages().groupsPage;
-  const { nameOf } = useOffer();
+  const { services, nameOf } = useOffer();
   const tags = useTags();
   const tagNames = (ids: readonly string[]): string[] =>
     ids.map((id) => tags.find(({ tag_id }) => tag_id === id)?.name ?? texts.someTag);
+  const classes = audience.service_ids.map((id) =>
+    services.some(({ service_id }) => service_id === id) ? nameOf(id) : texts.someService,
+  );
   const named = [
     [tagNames(audience.tag_ids), texts.saidTags],
     [tagNames(audience.without_tag_ids), texts.saidWithout],
-    [audience.service_ids.map(nameOf), texts.saidServices],
+    [audience.max_visits === 0 ? [] : classes, texts.saidServices],
   ] as const;
   return (
     <Note>
       {[
         texts.ofs[audience.of],
         ...named.filter(([names]) => names.length > 0).map(([names, say]) => say(names.join(', '))),
+        ...(audience.max_visits === 0
+          ? [texts.saidNever(classes.join(', '), audience.visited_within_days ?? undefined)]
+          : []),
         ...saidCounts(audience, texts),
         ...(audience.holds == null ? [] : [texts.holding[audience.holds]]),
       ].join(' · ')}
@@ -194,8 +230,11 @@ export function GroupSaid({ audience }: { audience: Audience }) {
   );
 }
 
+/** Who has not come, to what and since when, is one thing, and is said on its own. */
+const NEVER: ReadonlySet<Count> = new Set(['visited_within_days', 'max_visits']);
+
 const saidCounts = (audience: Audience, texts: Messages['groupsPage']): string[] =>
-  COUNTS.flatMap((field) => {
+  COUNTS.filter((field) => audience.max_visits !== 0 || !NEVER.has(field)).flatMap((field) => {
     const count = audience[field];
     return count == null ? [] : [texts.counts[field].said(count)];
   });

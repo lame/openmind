@@ -1127,7 +1127,7 @@
           },
           "first_visit_within_days": {
             "default": null,
-            "description": "Whose first visit of all was in so many days.",
+            "description": "Whose first visit to anything, at the studios of `of`, was in so many days.",
             "format": "uint16",
             "maximum": 3650,
             "minimum": 1,
@@ -1149,7 +1149,7 @@
           },
           "max_visits": {
             "default": null,
-            "description": "Who came no more than so many times, by the same rule. Without anything else that asks for\na visit, someone who never came fits too.",
+            "description": "Who came no more than so many times, by the same rule. 0 is for who did not come in those\ndays, or not to those `service_ids`, or never. With a larger number, someone who never came\nfits only if neither days nor services are said.",
             "format": "uint16",
             "maximum": 10000,
             "minimum": 0,
@@ -1186,7 +1186,7 @@
           },
           "pass_ends_within_days": {
             "default": null,
-            "description": "Whose last pass that still has visits ends in so many days. Who has a membership, or a pass\nwithout an end, does not fit.",
+            "description": "Whose last pass that still has visits ends in so many days. Who has a membership, or a pass\nwhose end is not known, does not fit: one without an end, one that is frozen, and one that\nbegins with its first visit and was not used yet.",
             "format": "uint16",
             "maximum": 3650,
             "minimum": 0,
@@ -1226,7 +1226,7 @@
           },
           "without_tag_ids": {
             "default": [],
-            "description": "With none of these tags.",
+            "description": "With none of these tags. If one of them is removed later, nobody fits.",
             "items": {
               "pattern": "^tag_[0-9a-z]{26}$",
               "type": "string"
@@ -9637,12 +9637,6 @@
         "description": "What someone has now to come with, at the legal entity of the studio.",
         "oneOf": [
           {
-            "enum": [
-              "nothing"
-            ],
-            "type": "string"
-          },
-          {
             "const": "membership",
             "description": "One that runs, also while it is frozen or a payment is late.",
             "type": "string"
@@ -9650,6 +9644,11 @@
           {
             "const": "pass",
             "description": "Visits or days left on a pass, and no membership.",
+            "type": "string"
+          },
+          {
+            "const": "nothing",
+            "description": "Neither, nor do they pay for a membership, wait for one to begin, or have a child who can\ncome. A place in a course does not count as a pass.",
             "type": "string"
           }
         ]

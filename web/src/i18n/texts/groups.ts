@@ -9,8 +9,8 @@ export const groupsPage = both(
     of: 'Who is it for?',
     ofs: { studio: 'Who has booked at this studio', company: 'Every client' },
     tags: { tag_ids: 'Only with one of these tags', without_tag_ids: 'Not with any of these tags' },
-    hiddenTags: 'It depends on tags that you cannot see. They stay as they are.',
-    someTag: 'a tag you cannot see',
+    someTag: 'A tag that was removed, or that you cannot see',
+    someService: 'Something no longer offered',
     more: 'More about who gets it',
     counts: {
       visited_within_days: {
@@ -25,7 +25,7 @@ export const groupsPage = both(
       },
       first_visit_within_days: {
         label: 'Only who came for the first time in the last days',
-        hint: 'How many days since the first visit.',
+        hint: 'How many days since their first visit here, to any class.',
         said: (count: number) =>
           `came for the first time in the last ${days(count, 'day', 'days')}`,
       },
@@ -36,13 +36,12 @@ export const groupsPage = both(
       },
       max_visits: {
         label: 'Came at most so many times',
-        hint: 'Counted in the same way. 0 is for who has not come.',
-        said: (count: number) =>
-          count === 0 ? 'did not come' : `came at most ${days(count, 'once', 'times')}`,
+        hint: 'Counted in the same way. 0 is for who did not come in those days, or never.',
+        said: (count: number) => `came at most ${days(count, 'once', 'times')}`,
       },
       pass_ends_within_days: {
         label: 'Their last pass ends in the next days',
-        hint: 'How many days. Only with visits left, and without a membership.',
+        hint: 'How many days. Only with visits left, and without a membership. A pass that is frozen or not used yet has no end so far.',
         said: (count: number) =>
           count === 0
             ? 'last pass ends today'
@@ -63,7 +62,10 @@ export const groupsPage = both(
       nothing: 'With no pass and no membership',
     },
     services: 'Only who came to one of these',
-    servicesHint: 'Then only visits to them count for the days and times you ask for.',
+    servicesHint:
+      'Then only visits to them count for “came in the last days” and for how many times. The other questions look at every class.',
+    saidNever: (names: string, within: number | undefined) =>
+      `did not come${names === '' ? '' : ` to ${names}`}${within === undefined ? '' : ` in the last ${days(within, 'day', 'days')}`}`,
     saidTags: (names: string) => `with one of these tags: ${names}`,
     saidWithout: (names: string) => `without these tags: ${names}`,
     saidServices: (names: string) => `came to ${names}`,
@@ -75,8 +77,8 @@ export const groupsPage = both(
       tag_ids: 'Solo con una de estas etiquetas',
       without_tag_ids: 'Sin ninguna de estas etiquetas',
     },
-    hiddenTags: 'Depende de etiquetas que no puedes ver. Se quedan como están.',
-    someTag: 'una etiqueta que no puedes ver',
+    someTag: 'Una etiqueta que se quitó o que no puedes ver',
+    someService: 'Algo que ya no se ofrece',
     more: 'Más sobre quién lo recibe',
     counts: {
       visited_within_days: {
@@ -92,7 +94,7 @@ export const groupsPage = both(
       },
       first_visit_within_days: {
         label: 'Solo quienes vinieron por primera vez en los últimos días',
-        hint: 'Cuántos días desde la primera visita.',
+        hint: 'Cuántos días desde su primera visita aquí, a cualquier clase.',
         said: (count) =>
           count === 1
             ? 'vinieron por primera vez en el último día'
@@ -105,13 +107,12 @@ export const groupsPage = both(
       },
       max_visits: {
         label: 'Vinieron como máximo tantas veces',
-        hint: 'Se cuenta igual. 0 es para quienes no han venido.',
-        said: (count) =>
-          count === 0 ? 'no vinieron' : `vinieron como máximo ${days(count, 'una vez', 'veces')}`,
+        hint: 'Se cuenta igual. 0 es para quienes no vinieron en esos días, o nunca.',
+        said: (count) => `vinieron como máximo ${days(count, 'una vez', 'veces')}`,
       },
       pass_ends_within_days: {
         label: 'Su último pase termina en los próximos días',
-        hint: 'Cuántos días. Solo con visitas disponibles y sin membresía.',
+        hint: 'Cuántos días. Solo con visitas disponibles y sin membresía. Un pase congelado o sin usar todavía no tiene fecha de fin.',
         said: (count) =>
           count === 0
             ? 'su último pase termina hoy'
@@ -132,7 +133,13 @@ export const groupsPage = both(
       nothing: 'Sin pase ni membresía',
     },
     services: 'Solo quienes vinieron a una de estas clases',
-    servicesHint: 'Entonces solo cuentan esas visitas para los días y las veces que pides.',
+    servicesHint:
+      'Entonces solo cuentan esas visitas para “vinieron en los últimos días” y para cuántas veces. Las otras preguntas miran todas las clases.',
+    saidNever: (names, within) => {
+      const to = names === '' ? '' : ` a ${names}`;
+      const since = within === 1 ? ' en el último día' : ` en los últimos ${String(within)} días`;
+      return `no vinieron${to}${within === undefined ? '' : since}`;
+    },
     saidTags: (names) => `con una de estas etiquetas: ${names}`,
     saidWithout: (names) => `sin estas etiquetas: ${names}`,
     saidServices: (names) => `vinieron a ${names}`,

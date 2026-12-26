@@ -124,18 +124,29 @@ fn numbers(audience: &Audience) -> [(&'static str, Option<u16>, u16, u16); 7] {
     ]
 }
 
-fn check_audience(form: &mut Form, audience: &Audience, repos: &dyn Repos) -> Result<(), Stop> {
+/// What the email asked for before stays allowed, also when the tag or the class was removed since.
+fn check_audience(
+    form: &mut Form,
+    (audience, before): (&Audience, &Audience),
+    repos: &dyn Repos,
+) -> Result<(), Stop> {
     for (field, number, least, most) in numbers(audience) {
         let fits = number.is_none_or(|number| (least..=most).contains(&number));
         form.check(field, fits);
     }
     let tags = repos.tags().all()?;
-    let known = |id: &Id<Tag>| tags.iter().any(|tag| tag.id == *id);
-    let fits = |ids: &[Id<Tag>]| ids.len() <= MOST_TAGS && ids.iter().all(known);
-    form.check("audience.tag_ids", fits(&audience.tag_ids));
-    form.check("audience.without_tag_ids", fits(&audience.without_tag_ids));
+    let fits = |ids: &[Id<Tag>], before: &[Id<Tag>]| {
+        let known = |id: &Id<Tag>| before.contains(id) || tags.iter().any(|tag| tag.id == *id);
+        ids.len() <= MOST_TAGS && ids.iter().all(known)
+    };
+    let with = fits(&audience.tag_ids, &before.tag_ids);
+    form.check("audience.tag_ids", with);
+    let without = fits(&audience.without_tag_ids, &before.without_tag_ids);
+    form.check("audience.without_tag_ids", without);
     let services = repos.services().all()?;
-    let known = |id: &Id<Service>| services.iter().any(|service| service.id == *id);
+    let known = |id: &Id<Service>| {
+        before.service_ids.contains(id) || services.iter().any(|service| service.id == *id)
+    };
     let asked = &audience.service_ids;
     let fits = asked.len() <= MOST_SERVICES && asked.iter().all(known);
     form.check("audience.service_ids", fits);
@@ -144,7 +155,7 @@ fn check_audience(form: &mut Form, audience: &Audience, repos: &dyn Repos) -> Re
 
 fn written(
     (name, letters): (&str, &BTreeMap<String, CampaignLetter>),
-    audience: &Audience,
+    audiences: (&Audience, &Audience),
     repos: &dyn Repos,
 ) -> Result<Written, Stop> {
     let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
@@ -159,7 +170,7 @@ fn written(
         form.must_be_there("letters.text", &text);
         kept.insert(language.clone(), CampaignLetter { subject, text });
     }
-    check_audience(&mut form, audience, repos)?;
+    check_audience(&mut form, audiences, repos)?;
     form.finish()?;
     Ok(Written {
         name,
@@ -299,7 +310,8 @@ impl Command for CreateCampaign {
         let place = (&self.studio_id, self.audience.of);
         check_may(Permission::MarketingEdit, place, ask)?;
         check_plan(self.plan_id.as_ref(), repos)?;
-        let written = written((&self.name, &self.letters), &self.audience, repos)?;
+        let audiences = (&self.audience, &Audience::default());
+        let written = written((&self.name, &self.letters), audiences, repos)?;
         let row = CampaignRow {
             id: ask.new_id()?,
             studio: self.studio_id.clone(),
@@ -356,7 +368,8 @@ impl Command for ChangeCampaign {
         if row.plan != self.plan_id {
             check_plan(self.plan_id.as_ref(), repos)?;
         }
-        let written = written((&self.name, &self.letters), &self.audience, repos)?;
+        let audiences = (&self.audience, &row.audience);
+        let written = written((&self.name, &self.letters), audiences, repos)?;
         step(&mut row, CampaignStep::Edit)?;
         let row = CampaignRow {
             plan: self.plan_id.clone(),

@@ -146,7 +146,8 @@ it('keeps a tag that the writer cannot see, and refuses days that are none', asy
   const hidden = { ...draft, audience: { ...draft.audience, tag_ids: ['tag_9'] } };
   const sent = show([hidden], { [at('change')]: {}, '/api/v1/tags': refused('not_allowed') });
   await press('Change: Spring');
-  expect(await screen.findByText(/tags that you cannot see/)).toBeTruthy();
+  const kept = await screen.findByLabelText<HTMLInputElement>(/that you cannot see/);
+  expect(kept.checked).toBe(true);
   await type('Only who came in the last days', '-3');
   await press('Save');
   expect(await screen.findByText('This does not fit here.')).toBeTruthy();
@@ -159,6 +160,34 @@ it('keeps a tag that the writer cannot see, and refuses days that are none', asy
       audience: { tag_ids: ['tag_9'], visited_within_days: 30 },
     });
   });
+});
+
+it('keeps a class that is no longer offered, and shows a mistake that is out of sight', async () => {
+  const gone = { ...draft, audience: { ...draft.audience, service_ids: ['svc_9'] } };
+  const sent = show([gone], { [at('change')]: {} });
+  await press('Change: Spring');
+  const field = 'Has at most so many visits left';
+  await type(field, '70000');
+  const more = screen.getByLabelText(field).closest('details');
+  more?.removeAttribute('open');
+  await press('Save');
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  expect(more?.open).toBe(true);
+  expect(sent).toEqual([]);
+  await type(field, '7');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ audience: { service_ids: ['svc_9'] } });
+  });
+});
+
+it('says in one piece who did not come to something', async () => {
+  const audience = { ...draft.audience, service_ids: ['svc_9'], max_visits: 0 };
+  show([{ ...draft, audience }]);
+  await press('Look at it: Spring');
+  const said =
+    'Who has booked at this studio · did not come to Something no longer offered in the last 90 days';
+  expect(await screen.findByText(said)).toBeTruthy();
 });
 
 it('says how many would get it before someone approves it', async () => {

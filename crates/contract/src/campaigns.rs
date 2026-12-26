@@ -26,6 +26,8 @@ pub enum Holds {
     Membership,
     /// Visits or days left on a pass, and no membership.
     Pass,
+    /// Neither, nor do they pay for a membership, wait for one to begin, or have a child who can
+    /// come. A place in a course does not count as a pass.
     Nothing,
 }
 
@@ -39,7 +41,7 @@ pub struct Audience {
     /// With at least one of these tags.
     #[serde(default)]
     pub tag_ids: Vec<Id<Tag>>,
-    /// With none of these tags.
+    /// With none of these tags. If one of them is removed later, nobody fits.
     #[serde(default)]
     pub without_tag_ids: Vec<Id<Tag>>,
     /// Who came to at least one of these. If it is said, only visits to them count for
@@ -58,17 +60,19 @@ pub struct Audience {
     #[serde(default)]
     #[schemars(range(min = 1, max = 10_000))]
     pub min_visits: Option<u16>,
-    /// Who came no more than so many times, by the same rule. Without anything else that asks for
-    /// a visit, someone who never came fits too.
+    /// Who came no more than so many times, by the same rule. 0 is for who did not come in those
+    /// days, or not to those `service_ids`, or never. With a larger number, someone who never came
+    /// fits only if neither days nor services are said.
     #[serde(default)]
     #[schemars(range(max = 10_000))]
     pub max_visits: Option<u16>,
-    /// Whose first visit of all was in so many days.
+    /// Whose first visit to anything, at the studios of `of`, was in so many days.
     #[serde(default)]
     #[schemars(range(min = 1, max = 3650))]
     pub first_visit_within_days: Option<u16>,
     /// Whose last pass that still has visits ends in so many days. Who has a membership, or a pass
-    /// without an end, does not fit.
+    /// whose end is not known, does not fit: one without an end, one that is frozen, and one that
+    /// begins with its first visit and was not used yet.
     #[serde(default)]
     #[schemars(range(max = 3650))]
     pub pass_ends_within_days: Option<u16>,

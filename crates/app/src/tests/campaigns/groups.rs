@@ -1,29 +1,64 @@
 //! Who fits a group. The database answers, and a plain rule in Rust says the same about people
 //! made up at random.
 
+use std::num::{NonZeroU8, NonZeroU16};
+
+use jiff::Span;
+use jiff::civil::{Date, date};
 use openmind_contract::campaigns::Holds;
-use openmind_core::id::Service;
+use openmind_contract::tags::ArchiveTag;
+use openmind_core::id::{Kind, Person, Tag};
+use openmind_core::membership::MembershipState;
+use openmind_core::pass::{PassState, UsedDays, Window, is_over};
+use openmind_core::product::Lasts;
+use openmind_ports::repos::campaigns::Moment;
+use openmind_ports::repos::{Ending, Store as _};
 use serde::Serialize;
 
 use super::*;
 
-/// A pass that is active or paused.
+/// How a pass that begins with its first visit came to run.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Runs {
+    /// From December on, and to so many days from today. Below 0 it is over.
+    Until(i64),
+    Forever,
+    /// From the visit at this place of the list. If there is none, it has not begun.
+    FromVisit(usize),
+}
+
+/// A pass, of a product that is good for 30 days or for one month from its first visit.
 #[derive(Clone, Debug, Serialize)]
 struct Ticket {
-    /// In days from today. Below 0 it is over.
-    ends_in: Option<i64>,
+    runs: Runs,
+    product: u8,
     left: Option<i64>,
-    is_paused: bool,
+    state: PassState,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+struct Visit {
+    /// How many whole days ago, an hour more. Below 0 it is still to come.
+    ago: i64,
+    class: u8,
+    /// The first two are places of the same merchant.
+    place: u8,
+    state: &'static str,
+    is_called_off: bool,
 }
 
 /// Someone who may fit.
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 struct Someone {
     number: usize,
-    has_tag: bool,
-    is_member: bool,
-    /// How many whole days ago, an hour more, and to which class. Below 0 it is still to come.
-    visits: Vec<(i64, u8)>,
+    home: Option<u8>,
+    tags: Vec<u8>,
+    member: Option<MembershipState>,
+    /// Who pays for the membership.
+    payer: usize,
+    child: Option<usize>,
+    visits: Vec<Visit>,
     tickets: Vec<Ticket>,
 }
 
@@ -45,48 +80,87 @@ impl Dice {
         self.below(most) == 0
     }
 
+    fn one_of<T: Copy>(&mut self, all: &[T]) -> T {
+        let place = self.below(u64::try_from(all.len()).unwrap());
+        all[usize::try_from(place).unwrap()]
+    }
+
     fn maybe(&mut self, least: u16, most: u64) -> Option<u16> {
         let number = u16::try_from(self.below(most)).unwrap();
         self.one_in(4).then(|| least.max(number))
     }
 
-    fn someone(&mut self, number: usize) -> Someone {
-        let mut visits: Vec<_> = (0..self.below(5))
-            .map(|_| (self.day(60), u8::from(self.one_in(2))))
-            .collect();
-        if self.one_in(6) {
-            visits.push((-5, 0));
+    /// 1, 2, both or none.
+    fn some_of<K: Kind>(&mut self, most: u64) -> Vec<Id<K>> {
+        match self.below(most) {
+            0 => vec![id(1)],
+            1 => vec![id(2)],
+            2 => vec![id(1), id(2)],
+            _ => vec![],
         }
-        visits.sort_unstable();
-        visits.dedup();
-        let tickets = (0..self.below(3)).map(|_| Ticket {
-            ends_in: (!self.one_in(4)).then(|| self.day(50).checked_sub(10).unwrap()),
+    }
+
+    fn visit(&mut self) -> Visit {
+        let states = ["booked", "attended", "no_show", "cancelled", "waitlisted"];
+        let any = self.one_of(&states);
+        Visit {
+            ago: self.day(66).checked_sub(6).unwrap(),
+            class: self.one_of(&[1, 2]),
+            place: self.one_of(&[1, 1, 1, 2, 3]),
+            state: self.one_of(&["booked", "attended", any]),
+            is_called_off: self.one_in(12),
+        }
+    }
+
+    fn ticket(&mut self) -> Ticket {
+        let begun = usize::try_from(self.below(3)).unwrap();
+        let until = self.day(50).checked_sub(10).unwrap();
+        let states = [PassState::Paused, PassState::Expired, PassState::Void];
+        let odd = self.one_of(&states);
+        Ticket {
+            runs: self.one_of(&[Runs::Until(until), Runs::Forever, Runs::FromVisit(begun)]),
+            product: self.one_of(&[1, 2]),
             left: (!self.one_in(5)).then(|| self.day(4)),
-            is_paused: self.one_in(6),
-        });
+            state: self.one_of(&[PassState::Active, PassState::Active, odd]),
+        }
+    }
+
+    fn someone(&mut self, number: usize) -> Someone {
+        let states = [
+            MembershipState::Pending,
+            MembershipState::Active,
+            MembershipState::Frozen,
+            MembershipState::PastDue,
+            MembershipState::Ending,
+            MembershipState::Ended,
+        ];
+        let member = self.one_of(&states);
+        let other = number.saturating_sub(1);
         Someone {
             number,
-            tickets: tickets.collect(),
-            has_tag: self.one_in(2),
-            is_member: self.one_in(5),
-            visits,
+            home: self.one_of(&[None, None, Some(1), Some(2), Some(3)]),
+            tags: [1, 2].into_iter().filter(|_| self.one_in(3)).collect(),
+            member: self.one_in(3).then_some(member),
+            payer: self.one_of(&[number, other]),
+            child: (number > 0 && self.one_in(8)).then_some(other),
+            visits: (0..self.below(5)).map(|_| self.visit()).collect(),
+            tickets: (0..self.below(3)).map(|_| self.ticket()).collect(),
         }
     }
 
     fn group(&mut self) -> Audience {
         let min_visits = self.maybe(1, 4);
-        let tag = |is_asked: bool| is_asked.then(|| id(1)).into_iter().collect();
         let holds = [Holds::Membership, Holds::Pass, Holds::Nothing];
         let kind = usize::try_from(self.below(12)).unwrap();
         Audience {
-            of: AudienceOf::Company,
-            tag_ids: tag(self.one_in(6)),
-            without_tag_ids: tag(self.one_in(6)),
-            service_ids: tag_of_class(self.below(8)),
+            of: self.one_of(&[AudienceOf::Company, AudienceOf::Studio]),
+            tag_ids: self.some_of(16),
+            without_tag_ids: self.some_of(16),
+            service_ids: self.some_of(10),
             visited_within_days: self.maybe(1, 50),
             away_for_days: self.maybe(1, 50),
             min_visits,
-            max_visits: self.maybe(min_visits.unwrap_or(0), 5),
+            max_visits: self.maybe(min_visits.unwrap_or(0), 4),
             first_visit_within_days: self.maybe(1, 60),
             pass_ends_within_days: self.maybe(0, 40),
             max_visits_left: self.maybe(1, 6),
@@ -95,140 +169,261 @@ impl Dice {
     }
 }
 
-/// The first two numbers are classes.
-fn tag_of_class(number: u64) -> Vec<Id<Service>> {
-    match number {
-        0 => vec![id(1)],
-        1 => vec![id(2)],
-        2 => vec![id(1), id(2)],
-        _ => vec![],
+const TODAY: Date = date(2027, 1, 5);
+
+fn days_on(days: i64) -> Date {
+    TODAY.checked_add(Span::new().days(days)).unwrap()
+}
+
+impl Visit {
+    fn is_at(&self, of: AudienceOf) -> bool {
+        self.place == 1 || (of == AudienceOf::Company && self.place == 2)
+    }
+
+    fn is_kept(&self) -> bool {
+        matches!(self.state, "booked" | "attended")
+    }
+
+    /// They mean to come, or did.
+    fn is_near(&self, days: i64) -> bool {
+        self.ago < days && (self.is_kept() || (self.ago < 0 && self.state == "waitlisted"))
     }
 }
 
-fn asks_for(audience: &Audience, class: u8) -> bool {
-    let class = id(class.checked_add(1).unwrap());
-    audience.service_ids.is_empty() || audience.service_ids.contains(&class)
-}
-
 impl Someone {
-    /// Days ago, of what is over.
-    fn came(&self) -> impl Iterator<Item = (i64, u8)> {
-        self.visits.iter().copied().filter(|(ago, _)| *ago >= 0)
+    fn visits_at(&self, of: AudienceOf) -> Vec<Visit> {
+        let all = self.visits.iter().copied();
+        all.filter(|visit| visit.is_at(of) && !visit.is_called_off)
+            .collect()
+    }
+
+    fn came(&self, of: AudienceOf) -> Vec<Visit> {
+        let mut all = self.visits_at(of);
+        all.retain(|visit| visit.is_kept() && visit.ago >= 0);
+        all
+    }
+
+    fn is_theirs(&self, of: AudienceOf) -> bool {
+        let is_home = self.home == Some(1) || (of == AudienceOf::Company && self.home == Some(2));
+        is_home || !self.visits_at(of).is_empty()
     }
 
     fn fits_visits(&self, audience: &Audience) -> bool {
         let within = audience.visited_within_days.map(i64::from);
-        let counted = self.came().filter(|(ago, class)| {
-            within.is_none_or(|within| *ago < within) && asks_for(audience, *class)
-        });
-        let counted = u16::try_from(counted.count()).unwrap();
-        let must_come = within.is_some() || !audience.service_ids.is_empty();
-        let fewest = audience.min_visits.unwrap_or(u16::from(must_come));
-        counted >= fewest && audience.max_visits.is_none_or(|most| counted <= most)
+        let classes = &audience.service_ids;
+        let mut counted = self.came(audience.of);
+        counted.retain(|visit| within.is_none_or(|within| visit.ago < within));
+        counted.retain(|visit| classes.is_empty() || classes.contains(&id(visit.class)));
+        let counted = u16::try_from(counted.len()).unwrap();
+        match (audience.min_visits, audience.max_visits) {
+            (Some(least), most) => (least..=most.unwrap_or(u16::MAX)).contains(&counted),
+            (None, Some(0)) => counted == 0,
+            (None, most) => {
+                let must_come = within.is_some() || !classes.is_empty();
+                (u16::from(must_come)..=most.unwrap_or(u16::MAX)).contains(&counted)
+            }
+        }
     }
 
     fn fits_times(&self, audience: &Audience) -> bool {
-        let first = self.came().map(|(ago, _)| ago).max();
+        let first = self.came(audience.of).iter().map(|visit| visit.ago).max();
         let is_new = |days: u16| first.is_some_and(|first| first < i64::from(days));
         let is_away = |days: u16| {
-            let mut all = self.visits.iter();
-            first.is_some() && all.all(|(ago, _)| *ago >= i64::from(days))
+            let all = self.visits_at(audience.of);
+            first.is_some() && !all.iter().any(|visit| visit.is_near(i64::from(days)))
         };
         audience.first_visit_within_days.is_none_or(is_new)
             && audience.away_for_days.is_none_or(is_away)
     }
 
-    fn usable(&self) -> Vec<&Ticket> {
-        let usable = self.tickets.iter().filter(|one| {
-            one.ends_in.is_none_or(|days| days >= 0) && one.left.is_none_or(|left| left > 0)
-        });
-        usable.collect()
+    /// As booking sees it.
+    fn window(&self, ticket: &Ticket) -> Window {
+        let fixed = |until| Window::Fixed {
+            from: date(2026, 12, 1),
+            until,
+        };
+        match ticket.runs {
+            Runs::Until(days) => fixed(Some(days_on(days))),
+            Runs::Forever => fixed(None),
+            Runs::FromVisit(place) => Window::FromFirstUse {
+                lasts: match ticket.product {
+                    1 => Lasts::Days(NonZeroU16::new(30).unwrap()),
+                    _ => Lasts::Months(NonZeroU8::MIN),
+                },
+                used: self.visits.get(place).map(|visit| {
+                    let day = days_on(visit.ago.checked_neg().unwrap());
+                    UsedDays {
+                        first: day,
+                        last: day,
+                    }
+                }),
+            },
+        }
     }
 
-    fn holds(&self) -> Holds {
-        if self.is_member {
-            Holds::Membership
-        } else if self.usable().is_empty() {
-            Holds::Nothing
-        } else {
-            Holds::Pass
+    /// The last day of each pass that can be used now or later, and the visits left on it.
+    fn usable(&self) -> Vec<(Option<Date>, Option<i64>)> {
+        let mut all = Vec::new();
+        for ticket in &self.tickets {
+            let window = self.window(ticket);
+            let end = match ticket.state {
+                PassState::Active if !is_over(window, TODAY) => window.until(),
+                PassState::Paused => None,
+                PassState::Active | PassState::Expired | PassState::Void => continue,
+            };
+            all.push((end, ticket.left));
         }
+        all.retain(|(_, left)| left.is_none_or(|left| left > 0));
+        all
+    }
+
+    fn is_member(&self) -> bool {
+        self.member.is_some_and(|state| {
+            !matches!(state, MembershipState::Pending | MembershipState::Ended)
+        })
+    }
+
+    fn holds(&self, all: &[Self]) -> Option<Holds> {
+        if self.is_member() {
+            return Some(Holds::Membership);
+        }
+        if !self.usable().is_empty() {
+            return Some(Holds::Pass);
+        }
+        let pays = all.iter().any(|one| {
+            one.payer == self.number && one.member.is_some_and(|one| one != MembershipState::Ended)
+        });
+        let waits = self.member == Some(MembershipState::Pending);
+        let child = self.child.map(|child| &all[child]);
+        let brings = child.is_some_and(|child| child.is_member() || !child.usable().is_empty());
+        (!pays && !waits && !brings).then_some(Holds::Nothing)
     }
 
     fn fits_passes(&self, audience: &Audience) -> bool {
         let usable = self.usable();
-        let has_pass = self.holds() == Holds::Pass;
+        let has_pass = !self.is_member() && !usable.is_empty();
         let ends = |days: u16| {
-            let mut all = usable.iter();
-            all.all(|one| !one.is_paused && one.ends_in.is_some_and(|end| end <= i64::from(days)))
+            let last = days_on(i64::from(days));
+            usable
+                .iter()
+                .all(|(end, _)| end.is_some_and(|end| end <= last))
         };
         let runs_out = |most: u16| {
-            let left: Option<i64> = usable.iter().map(|one| one.left).sum();
+            let left: Option<i64> = usable.iter().map(|(_, left)| *left).sum();
             left.is_some_and(|left| left <= i64::from(most))
         };
         let ends_then = audience.pass_ends_within_days;
         let left = audience.max_visits_left;
         ends_then.is_none_or(|days| has_pass && ends(days))
             && left.is_none_or(|most| has_pass && runs_out(most))
-            && audience.holds.is_none_or(|holds| holds == self.holds())
     }
 
-    fn fits(&self, audience: &Audience) -> bool {
-        (audience.tag_ids.is_empty() || self.has_tag)
-            && (audience.without_tag_ids.is_empty() || !self.has_tag)
+    fn fits_tags(&self, audience: &Audience) -> bool {
+        let has_one = |asked: &[Id<Tag>]| self.tags.iter().any(|tag| asked.contains(&id(*tag)));
+        (audience.tag_ids.is_empty() || has_one(&audience.tag_ids))
+            && !has_one(&audience.without_tag_ids)
+    }
+
+    fn fits(&self, audience: &Audience, all: &[Self]) -> bool {
+        let holds = audience.holds;
+        self.is_theirs(audience.of)
+            && self.fits_tags(audience)
             && self.fits_visits(audience)
             && self.fits_times(audience)
             && self.fits_passes(audience)
+            && holds.is_none_or(|holds| Some(holds) == self.holds(all))
     }
 }
 
-const PEOPLE: &str = r"INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
-  SELECT printf('per_1%025d', value ->> 'number'), 'P', 'Q', 'active', 0, 0 FROM json_each(?1)";
+/// All have an address and agreed.
+const PEOPLE: [&str; 3] = [
+    r"INSERT INTO people (person_id, given_name, family_name, home_studio_id, state, created_at, updated_at)
+  SELECT printf('per_1%025d', value ->> 'number'), 'P', 'Q', CASE WHEN value ->> 'home' IS NOT NULL
+    THEN 'stu_' || printf('%010d', value ->> 'home') || '0000000000000000' END, 'active', 0, 0
+  FROM json_each(?1)",
+    r"INSERT INTO contact_points (contact_point_id, person_id, kind, value)
+  SELECT printf('cnt_1%025d', value ->> 'number'), printf('per_1%025d', value ->> 'number'), 'email',
+    (value ->> 'number') || '@example.com' FROM json_each(?1)",
+    r"INSERT INTO consents SELECT printf('per_1%025d', value ->> 'number'), 'email', 'marketing', 'granted', 'settings', 0
+  FROM json_each(?1)",
+];
 const TAGGED: &str = r"INSERT INTO person_tags
-  SELECT printf('per_1%025d', value ->> 'number'), 'tag_00000000010000000000000000', 'staff', NULL, 0
-  FROM json_each(?1) WHERE value ->> 'has_tag'";
+  SELECT printf('per_1%025d', p.value ->> 'number'), 'tag_' || printf('%010d', t.value) || '0000000000000000', 'staff', NULL, 0
+  FROM json_each(?1) AS p, json_each(p.value -> 'tags') AS t";
+const CHILDREN: &str = r"INSERT INTO guardianships
+  SELECT printf('per_1%025d', value ->> 'number'), printf('per_1%025d', value ->> 'child'), 1, 1
+  FROM json_each(?1) WHERE value ->> 'child' IS NOT NULL";
 const MEMBERS: &str = r"INSERT INTO memberships (membership_id, person_id, payer_id, product_id, merchant_id, studio_id,
     state, terms_json, anchor_day, started_on, next_bill_on, created_at, version)
   SELECT printf('mem_1%025d', value ->> 'number'), printf('per_1%025d', value ->> 'number'),
-    printf('per_1%025d', value ->> 'number'), 'prd_00000000010000000000000000',
-    'mer_00000000010000000000000000', 'stu_00000000010000000000000000', 'past_due', '{}', 1,
+    printf('per_1%025d', value ->> 'payer'), 'prd_00000000010000000000000000',
+    'mer_00000000010000000000000000', 'stu_00000000010000000000000000', value ->> 'member', '{}', 1,
     '2026-12-01', '2027-02-01', 0, 1
-  FROM json_each(?1) WHERE value ->> 'is_member'";
+  FROM json_each(?1) WHERE value ->> 'member' IS NOT NULL";
 const SESSIONS: &str = r"INSERT INTO sessions (session_id, studio_id, service_id, starts_at, ends_at, local_on, local_time,
     capacity, state, place, version)
-  SELECT printf('ses_1%05d%020d', p.key, v.key), 'stu_00000000010000000000000000',
-    CASE v.value ->> 1 WHEN 0 THEN 'svc_00000000010000000000000000' ELSE 'svc_00000000020000000000000000' END,
-    unixepoch('2027-01-05T13:00:00Z') * 1000 - (v.value ->> 0) * 86400000,
-    unixepoch('2027-01-05T14:00:00Z') * 1000 - (v.value ->> 0) * 86400000,
-    '2027-01-01', '10:00', 10, 'open', 'studio', 1
+  SELECT printf('ses_1%05d%020d', p.key, v.key), 'stu_' || printf('%010d', v.value ->> 'place') || '0000000000000000',
+    'svc_' || printf('%010d', v.value ->> 'class') || '0000000000000000',
+    unixepoch('2027-01-05T13:00:00Z') * 1000 - (v.value ->> 'ago') * 86400000,
+    unixepoch('2027-01-05T14:00:00Z') * 1000 - (v.value ->> 'ago') * 86400000,
+    date('2027-01-05', (0 - (v.value ->> 'ago')) || ' days'), '08:00', 10,
+    CASE v.value ->> 'is_called_off' WHEN 1 THEN 'cancelled' ELSE 'open' END, 'studio', 1
   FROM json_each(?1) AS p, json_each(p.value -> 'visits') AS v";
-const BOOKINGS: &str = r"INSERT INTO bookings (booking_id, session_id, person_id, attendance_mode, state, source, created_at, version)
+const BOOKINGS: &str = r"INSERT INTO bookings (booking_id, session_id, person_id, attendance_mode, state, source,
+    waitlist_order, created_at, version)
   SELECT printf('bkg_1%05d%020d', p.key, v.key), printf('ses_1%05d%020d', p.key, v.key),
-    printf('per_1%025d', p.value ->> 'number'), 'in_person', 'booked', 'client', 0, 1
+    printf('per_1%025d', p.value ->> 'number'), 'in_person', v.value ->> 'state', 'client', 1, 0, 1
   FROM json_each(?1) AS p, json_each(p.value -> 'visits') AS v";
 /// Each began with ten visits more than are left.
 const TICKETS: &str = r"INSERT INTO entitlements
   SELECT printf('pas_1%05d%020d', p.key, t.key), printf('per_1%025d', p.value ->> 'number'),
-    'prd_00000000010000000000000000', 'mer_00000000010000000000000000', 'courtesy', NULL,
-    (t.value ->> 'left') + 10, 0, '2026-12-01', date('2027-01-05', (t.value ->> 'ends_in') || ' days'),
-    CASE t.value ->> 'is_paused' WHEN 1 THEN 'paused' ELSE 'active' END, 0
+    'prd_' || printf('%010d', t.value ->> 'product') || '0000000000000000', 'mer_00000000010000000000000000',
+    'courtesy', NULL, (t.value ->> 'left') + 10, 0,
+    CASE WHEN t.value ->> '$.runs.from_visit' IS NULL THEN '2026-12-01' END,
+    date('2027-01-05', (t.value ->> '$.runs.until') || ' days'), t.value ->> 'state', 0
   FROM json_each(?1) AS p, json_each(p.value -> 'tickets') AS t";
-const USED: &str = r"INSERT INTO entitlement_uses (use_id, entitlement_id, uses, reason, value_cents, at)
-  SELECT 'use_' || substr(entitlement_id, 5), entitlement_id, 10, 'adjustment', 0, 0
-  FROM entitlements WHERE uses_granted IS NOT NULL AND ?1 <> ''";
+/// One for the first visit, if there was one, and one more that was given back.
+const USED: [&str; 3] = [
+    r"INSERT INTO entitlement_uses (use_id, entitlement_id, booking_id, uses, reason, value_cents, at)
+  SELECT printf('use_1%05d%020d', p.key, t.key), printf('pas_1%05d%020d', p.key, t.key),
+    printf('bkg_1%05d%020d', p.key, t.value ->> '$.runs.from_visit'), 1, 'booking', 0, 0
+  FROM json_each(?1) AS p, json_each(p.value -> 'tickets') AS t
+  WHERE t.value ->> '$.runs.from_visit' < json_array_length(p.value -> 'visits')",
+    r"INSERT INTO entitlement_uses (use_id, entitlement_id, booking_id, uses, reason, value_cents, at)
+  SELECT printf('use_%d%05d%020d', 3 + n.value, p.key, t.key), printf('pas_1%05d%020d', p.key, t.key),
+    printf('bkg_1%05d%020d', p.key, v.key), n.value, 'booking', 0, 0
+  FROM json_each(?1) AS p, json_each(p.value -> 'tickets') AS t, json_each(p.value -> 'visits') AS v,
+    json_each('[1, -1]') AS n
+  WHERE v.key = 3",
+    r"INSERT INTO entitlement_uses (use_id, entitlement_id, uses, reason, value_cents, at)
+  SELECT 'use_7' || substr(entitlement_id, 6), entitlement_id,
+    10 - (SELECT coalesce(sum(u.uses), 0) FROM entitlement_uses AS u WHERE u.entitlement_id = e.entitlement_id),
+    'adjustment', 0, 0
+  FROM entitlements AS e WHERE uses_granted IS NOT NULL AND ?1 <> ''",
+];
 
+/// Two studios of one merchant, and one of another.
 fn town(people: &[Someone]) -> Office {
     let office = hub();
     office.studio.script(
-        r"INSERT INTO tags VALUES ('tag_00000000010000000000000000', 'Regulars', '#336699', 'person', NULL, NULL);
+        r#"INSERT INTO merchants VALUES ('mer_00000000020000000000000000', 'Bay', 'USD', 'America/New_York', 'none', 'live', 1, 1);
+         INSERT INTO studios VALUES
+           ('stu_00000000020000000000000000', 'both', 'mer_00000000010000000000000000', 'y', 'Y', 'America/New_York', 'en', '{}', 'open', 0, 1),
+           ('stu_00000000030000000000000000', 'both', 'mer_00000000020000000000000000', 'z', 'Z', 'America/New_York', 'en', '{}', 'open', 0, 1);
+         INSERT INTO tags VALUES ('tag_00000000010000000000000000', 'Regulars', '#336699', 'person', NULL, NULL),
+           ('tag_00000000020000000000000000', 'Early birds', '#336699', 'person', NULL, NULL);
          INSERT INTO services VALUES
            ('svc_00000000010000000000000000', 'class', 'flow', '{}', 60, 10, 'in_person', NULL, NULL, 1),
            ('svc_00000000020000000000000000', 'class', 'rest', '{}', 60, 10, 'in_person', NULL, NULL, 1);
-         INSERT INTO products VALUES ('prd_00000000010000000000000000', 'mer_00000000010000000000000000', 'pack',
-           '{}', '{}', 'none', NULL, NULL, 1, 1, NULL);",
+         INSERT INTO products VALUES
+           ('prd_00000000010000000000000000', 'mer_00000000010000000000000000', 'pack', '{}',
+             '{"kind":"pack","valid":{"starts":"first_use","lasts":{"type":"days","count":30}}}', 'none', NULL, NULL, 1, 1, NULL),
+           ('prd_00000000020000000000000000', 'mer_00000000010000000000000000', 'pack', '{}',
+             '{"kind":"pack","valid":{"starts":"first_use","lasts":{"type":"months","count":1}}}', 'none', NULL, NULL, 1, 1, NULL);"#,
     );
     let people = serde_json::to_string(people).unwrap();
-    for sql in [PEOPLE, TAGGED, MEMBERS, SESSIONS, BOOKINGS, TICKETS, USED] {
+    let rest = [TAGGED, CHILDREN, MEMBERS, SESSIONS, BOOKINGS, TICKETS];
+    for sql in PEOPLE.into_iter().chain(rest).chain(USED) {
         let run = |tx: &_| Sql::run(tx, sql, &[people.as_str().into()]);
         office.studio.store.0.transact(run).unwrap();
     }
@@ -236,34 +431,140 @@ fn town(people: &[Someone]) -> Office {
 }
 
 impl Office {
-    fn fit(&self, audience: Audience) -> usize {
-        let input = format!("campaign_id={}", self.writes_to(audience));
+    fn group_counts(&self, campaign: &Id<Campaign>) -> AudienceCounts {
+        let input = format!("campaign_id={campaign}");
         let sent = Sent {
             input: Input::Pairs(&input),
             idempotency_key: None,
         };
-        let counts = read::<AudienceCounts>(self.ask::<CountAudience>(BO, sent));
-        usize::try_from(counts.people).unwrap()
+        read(self.ask::<CountAudience>(BO, sent))
+    }
+
+    /// Whom the email goes to, if it went out now, and how many the screen says.
+    fn fit(&self, audience: Audience) -> (Vec<Id<Person>>, u32) {
+        let campaign = self.writes_to(audience);
+        let counts = self.group_counts(&campaign);
+        let moment = Moment {
+            now: self.now,
+            today: TODAY,
+        };
+        let lined_up = self.studio.store.change(&mut |repos| {
+            let row = repos.campaigns().get(&campaign)?.unwrap();
+            repos.campaigns().line_up(&row, moment)?;
+            Ok(Ending::Keep)
+        });
+        assert!(lined_up.is_ok());
+        let line = "SELECT person_id FROM campaign_people WHERE campaign_id = ? ORDER BY person_id";
+        let found: Result<Vec<String>, DbFault> = self.studio.store.0.look(|tx| {
+            tx.rows(line, &[campaign.as_str().into()], |row| {
+                row.text("person_id")
+            })
+        });
+        let ids = found.unwrap().into_iter().map(|id| id.parse().unwrap());
+        (ids.collect(), counts.emails)
     }
 }
 
 #[test]
 fn the_database_and_the_plain_rule_agree_on_who_fits() {
     let mut dice = Dice(7);
-    let mut people: Vec<_> = (0..120).map(|number| dice.someone(number)).collect();
+    let people: Vec<_> = (0..150).map(|number| dice.someone(number)).collect();
     let office = town(&people);
-    // The team never came.
-    people.extend([Someone::default(), Someone::default(), Someone::default()]);
     let (mut some, mut none) = (0_u32, 0_u32);
     for _ in 0..400 {
         let group = dice.group();
-        let wanted = people.iter().filter(|one| one.fits(&group)).count();
-        assert_eq!(office.fit(group.clone()), wanted, "{group:?}");
-        let sort = if wanted == 0 { &mut none } else { &mut some };
+        let fit = people.iter().filter(|one| one.fits(&group, &people));
+        let wanted: Vec<Id<Person>> = fit
+            .map(|one| format!("per_1{:025}", one.number).parse().unwrap())
+            .collect();
+        let (found, count) = office.fit(group.clone());
+        assert_eq!(found, wanted, "{group:?}");
+        assert_eq!(usize::try_from(count).unwrap(), wanted.len(), "{group:?}");
+        let sort = if wanted.is_empty() {
+            &mut none
+        } else {
+            &mut some
+        };
         *sort = sort.saturating_add(1);
     }
     // Groups with nobody in them prove little.
     assert!(some > 200, "{some} with people, {none} without");
+}
+
+#[test]
+fn a_month_from_january_31_ends_with_february() {
+    let client = Someone {
+        number: 0,
+        home: None,
+        tags: vec![],
+        member: None,
+        payer: 0,
+        child: None,
+        visits: vec![Visit {
+            ago: -26,
+            class: 1,
+            place: 1,
+            state: "booked",
+            is_called_off: false,
+        }],
+        tickets: vec![Ticket {
+            runs: Runs::FromVisit(0),
+            product: 2,
+            left: Some(3),
+            state: PassState::Active,
+        }],
+    };
+    let office = town(&[client]);
+    let within = |days| Audience {
+        pass_ends_within_days: Some(days),
+        ..Audience::default()
+    };
+    assert_eq!(office.fit(within(53)).1, 0);
+    assert_eq!(office.fit(within(54)).1, 1);
+}
+
+#[test]
+fn a_tag_that_was_removed_widens_no_group_and_can_be_taken_out() {
+    let mut dice = Dice(7);
+    let people: Vec<_> = (0..30).map(|number| dice.someone(number)).collect();
+    let office = town(&people);
+    let without = Audience {
+        of: AudienceOf::Company,
+        without_tag_ids: vec![id(1)],
+        service_ids: vec![id(1)],
+        ..Audience::default()
+    };
+    assert!(office.fit(without.clone()).1 > 0);
+    let changed = |audience: &Audience| {
+        let now = office.campaign();
+        let change = ChangeCampaign {
+            campaign_id: now.campaign_id,
+            audience: audience.clone(),
+            version: now.version,
+            ..ChangeCampaign::example()
+        };
+        office.act(BO, &change)
+    };
+    let removed = ArchiveTag { tag_id: id(1) };
+    assert!(office.act(ANA, &removed).is_ok());
+    office.studio.script("UPDATE services SET archived_at = 1");
+    // It can still be changed as it is, and then nobody gets it.
+    assert!(changed(&without).is_ok());
+    let create = CreateCampaign {
+        audience: without.clone(),
+        ..CreateCampaign::example()
+    };
+    let fields = wrong(office.act(BO, &create)).into_iter();
+    let fields: Vec<_> = fields.map(|(field, _)| field).collect();
+    assert_eq!(fields, ["audience.without_tag_ids", "audience.service_ids"]);
+    let nobody = office.group_counts(&office.campaign().campaign_id);
+    assert_eq!(nobody.people, 0);
+    let freed = Audience {
+        without_tag_ids: vec![],
+        ..without
+    };
+    assert!(changed(&freed).is_ok());
+    assert!(office.group_counts(&office.campaign().campaign_id).people > 0);
 }
 
 #[test]

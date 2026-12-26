@@ -1,4 +1,10 @@
-import { type HTMLInputAutoCompleteAttribute, type ReactNode, useId } from 'react';
+import {
+  type HTMLInputAutoCompleteAttribute,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from 'react';
 import style from './field.module.css';
 
 interface FieldFacts {
@@ -246,14 +252,23 @@ export function Count({ isOver, children }: { isOver: boolean; children: ReactNo
 export function More({
   title,
   isOpen,
+  wrong,
   children,
 }: {
   title: string;
   isOpen: boolean;
+  /** What is wrong in it. Each new one opens it again. */
+  wrong: unknown;
   children: ReactNode;
 }) {
+  const place = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (wrong !== undefined && place.current !== null) {
+      place.current.open = true;
+    }
+  }, [wrong]);
   return (
-    <details className={style['more']} open={isOpen}>
+    <details ref={place} className={style['more']} open={isOpen}>
       <summary>{title}</summary>
       <div className={style['inside']}>{children}</div>
     </details>

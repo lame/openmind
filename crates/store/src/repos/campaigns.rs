@@ -22,6 +22,15 @@ use crate::columns::{
 /// earliest that a first visit can be. ?12: the last day by which a pass ends. ?13: today. ?14: the
 /// most visits left. ?15: what they hold.
 ///
+/// `held`: a pass that begins with its first visit has no days of its own, so its end is worked out
+/// as `Lasts::last_day` does: a month from January 31 is the last of February. `usable`: it has no
+/// `ends_on` while nobody can know its end, as before its first visit and while it is frozen.
+/// `nearly`: who pays for a membership, waits for one to begin, or has a child who can come. They
+/// hold nothing themselves, and an offer for those with nothing is not for them.
+///
+/// A tag that was removed is on nobody, and nobody can tell who had it. So a group without that tag
+/// is empty, and the email reaches nobody it was to leave out.
+///
 /// Who only waited for a place that never came was not there. Who came lately is read
 /// once for all people, not once for each of them, or it takes many seconds for a large company.
 ///
@@ -46,20 +55,45 @@ macro_rules! audience {
                  AND (json_array_length(?8) = 0
                    OR service_id IN (SELECT value FROM json_each(?8)))
                GROUP BY person_id
-             ), usable AS (
-               SELECT * FROM (
-                 SELECT e.person_id, e.state, e.expires_on, e.uses_granted - (
-                     SELECT coalesce(sum(u.uses), 0) FROM entitlement_uses AS u
-                     WHERE u.entitlement_id = e.entitlement_id) AS uses_left
-                 FROM entitlements AS e
-                 WHERE e.merchant_id = (SELECT merchant_id FROM studios WHERE studio_id = ?1)
-                   AND e.source <> 'membership' AND e.state IN ('active', 'paused')
-                   AND (e.expires_on IS NULL OR e.expires_on >= ?13))
-               WHERE uses_left IS NULL OR uses_left > 0
+             ), held AS MATERIALIZED (
+               SELECT e.person_id, e.state, e.starts_on, e.expires_on,
+                 p.terms_json ->> '$.valid.lasts.type' AS unit,
+                 p.terms_json ->> '$.valid.lasts.count' AS length,
+                 e.uses_granted - (
+                   SELECT coalesce(sum(u.uses), 0) FROM entitlement_uses AS u
+                   WHERE u.entitlement_id = e.entitlement_id) AS uses_left,
+                 CASE WHEN e.starts_on IS NULL THEN (
+                   SELECT min(s.local_on) FROM bookings AS b JOIN sessions AS s USING (session_id)
+                   WHERE b.booking_id IN (SELECT booking_id FROM entitlement_uses AS u
+                     WHERE u.entitlement_id = e.entitlement_id
+                     GROUP BY booking_id HAVING sum(u.uses) > 0)) END AS first_used
+               FROM entitlements AS e JOIN products AS p USING (product_id)
+               WHERE e.merchant_id = (SELECT merchant_id FROM studios WHERE studio_id = ?1)
+                 AND e.source <> 'membership' AND e.state IN ('active', 'paused')
+             ), usable AS MATERIALIZED (
+               SELECT person_id, uses_left, ends_on FROM (
+                 SELECT person_id, uses_left, CASE
+                   WHEN state = 'paused' THEN NULL
+                   WHEN starts_on IS NOT NULL THEN expires_on
+                   WHEN unit = 'days' THEN date(first_used, '+' || length || ' days')
+                   WHEN unit = 'months' THEN min(date(first_used, '+' || length || ' months'),
+                     date(first_used, 'start of month', '+' || (length + 1) || ' months', '-1 day'))
+                   END AS ends_on
+                 FROM held WHERE uses_left IS NULL OR uses_left > 0)
+               WHERE ends_on IS NULL OR ends_on >= ?13
              ), members AS (
                SELECT person_id FROM memberships
                WHERE merchant_id = (SELECT merchant_id FROM studios WHERE studio_id = ?1)
                  AND state IN ('active', 'frozen', 'past_due', 'ending')
+             ), nearly AS (
+               SELECT payer_id FROM memberships
+               WHERE merchant_id = (SELECT merchant_id FROM studios WHERE studio_id = ?1)
+                 AND state <> 'ended'
+               UNION SELECT person_id FROM memberships
+               WHERE merchant_id = (SELECT merchant_id FROM studios WHERE studio_id = ?1)
+                 AND state = 'pending'
+               UNION SELECT guardian_id FROM guardianships
+               WHERE dependent_id IN members OR dependent_id IN (SELECT person_id FROM usable)
              ), fits AS (
                SELECT p.person_id,
                  (SELECT c.value FROM contact_points AS c
@@ -76,9 +110,12 @@ macro_rules! audience {
                  AND (json_array_length(?3) = 0 OR p.person_id IN (
                    SELECT person_id FROM person_tags
                    WHERE tag_id IN (SELECT value FROM json_each(?3))))
-                 AND (json_array_length(?7) = 0 OR p.person_id NOT IN (
-                   SELECT person_id FROM person_tags
-                   WHERE tag_id IN (SELECT value FROM json_each(?7))))
+                 AND (json_array_length(?7) = 0 OR (
+                   NOT EXISTS (SELECT 1 FROM tags WHERE archived_at IS NOT NULL
+                     AND tag_id IN (SELECT value FROM json_each(?7)))
+                   AND p.person_id NOT IN (
+                     SELECT person_id FROM person_tags
+                     WHERE tag_id IN (SELECT value FROM json_each(?7)))))
                  AND (?9 IS NULL OR p.person_id IN (
                    SELECT person_id FROM counted WHERE n >= ?9))
                  AND (?10 IS NULL OR p.person_id NOT IN (
@@ -87,14 +124,14 @@ macro_rules! audience {
                    SELECT person_id FROM came GROUP BY person_id HAVING min(starts_at) >= ?11))
                  AND (?12 IS NULL OR (p.person_id NOT IN members AND p.person_id IN (
                    SELECT person_id FROM usable GROUP BY person_id
-                   HAVING max(CASE state WHEN 'active' THEN coalesce(expires_on, '9999')
-                     ELSE '9999' END) <= ?12)))
+                   HAVING max(coalesce(ends_on, '9999')) <= ?12)))
                  AND (?14 IS NULL OR (p.person_id NOT IN members AND p.person_id IN (
                    SELECT person_id FROM usable GROUP BY person_id
                    HAVING count(*) = count(uses_left) AND sum(uses_left) <= ?14)))
                  AND (?15 IS NULL OR ?15 = CASE
                    WHEN p.person_id IN members THEN 'membership'
                    WHEN p.person_id IN (SELECT person_id FROM usable) THEN 'pass'
+                   WHEN p.person_id IN nearly THEN 'nearly'
                    ELSE 'nothing' END)
                  AND (?5 IS NULL OR (p.person_id NOT IN (
                      SELECT person_id FROM visits
@@ -117,9 +154,10 @@ fn ago(days: Option<u16>, now: Timestamp) -> SqlValue {
     }))
 }
 
-/// Whoever asks for a time or a class asks for one visit at least.
+/// Whoever asks for a time or a class asks for one visit at least, unless they ask for none.
 fn fewest(audience: &Audience) -> Option<i64> {
     let asks = audience.visited_within_days.is_some() || !audience.service_ids.is_empty();
+    let asks = asks && audience.max_visits != Some(0);
     let fewest = audience.min_visits.map(i64::from);
     fewest.or_else(|| asks.then_some(1))
 }

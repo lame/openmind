@@ -7926,7 +7926,7 @@ export interface components {
             readonly away_for_days: number | null;
             /**
              * Format: uint16
-             * @description Whose first visit of all was in so many days.
+             * @description Whose first visit to anything, at the studios of `of`, was in so many days.
              * @default null
              */
             readonly first_visit_within_days: number | null;
@@ -7934,8 +7934,9 @@ export interface components {
             readonly holds: components["schemas"]["Holds"] | null;
             /**
              * Format: uint16
-             * @description Who came no more than so many times, by the same rule. Without anything else that asks for
-             *     a visit, someone who never came fits too.
+             * @description Who came no more than so many times, by the same rule. 0 is for who did not come in those
+             *     days, or not to those `service_ids`, or never. With a larger number, someone who never came
+             *     fits only if neither days nor services are said.
              * @default null
              */
             readonly max_visits: number | null;
@@ -7957,7 +7958,8 @@ export interface components {
             /**
              * Format: uint16
              * @description Whose last pass that still has visits ends in so many days. Who has a membership, or a pass
-             *     without an end, does not fit.
+             *     whose end is not known, does not fit: one without an end, one that is frozen, and one that
+             *     begins with its first visit and was not used yet.
              * @default null
              */
             readonly pass_ends_within_days: number | null;
@@ -7979,7 +7981,7 @@ export interface components {
              */
             readonly visited_within_days: number | null;
             /**
-             * @description With none of these tags.
+             * @description With none of these tags. If one of them is removed later, nobody fits.
              * @default []
              */
             readonly without_tag_ids: readonly string[];
@@ -10524,7 +10526,7 @@ export interface components {
             readonly post_id: string;
         };
         /** @description What someone has now to come with, at the legal entity of the studio. */
-        readonly Holds: "nothing" | "membership" | "pass";
+        readonly Holds: "membership" | "pass" | "nothing";
         /** @description How much someone should work in a week. Nothing means that nobody said. */
         readonly HourLimits: {
             /**
