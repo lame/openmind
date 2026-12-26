@@ -51,6 +51,8 @@ export interface InputFacts extends FieldFacts {
   readonly required?: boolean;
   /** To choose from, or to type something else. */
   readonly suggestions?: readonly string[];
+  /** For what is not in a form. */
+  readonly onType?: (text: string) => void;
 }
 
 export function Input({
@@ -60,6 +62,7 @@ export function Input({
   inputMode,
   required = false,
   suggestions,
+  onType,
   ...facts
 }: InputFacts) {
   const list = useId();
@@ -77,6 +80,7 @@ export function Input({
             inputMode={inputMode}
             required={required}
             list={suggestions === undefined ? undefined : list}
+            onChange={(event) => onType?.(event.target.value)}
           />
           {suggestions !== undefined && (
             <datalist id={list}>

@@ -126,6 +126,14 @@ pub enum ProblemCode {
     NotLive,
     /// The studio takes no cards here at the moment.
     NoCards,
+    /// There is no such discount code, or it does not work yet.
+    UnknownDiscount,
+    /// The discount code no longer works.
+    DiscountOver,
+    /// The buyer has used the discount code as often as they may.
+    DiscountUsed,
+    /// Without anyone at the desk, the code does not work for what was picked.
+    DiscountNotForThis,
     /// The set-up was done before, so it is closed for good.
     AlreadySetUp,
     /// The company has not finished its set-up.
@@ -169,6 +177,9 @@ impl ProblemCode {
             | Self::AlreadyJoined
             | Self::NotLive
             | Self::NoCards
+            | Self::DiscountOver
+            | Self::DiscountUsed
+            | Self::DiscountNotForThis
             | Self::AlreadyThere => 409,
             Self::WrongFields
             | Self::PostNotReady
@@ -177,6 +188,7 @@ impl ProblemCode {
             | Self::WrongCode
             | Self::WrongPassword
             | Self::UnknownProgram
+            | Self::UnknownDiscount
             | Self::CodeOver => 422,
             Self::TooManyRequests => 429,
             Self::NotSetUp | Self::Unavailable | Self::ServiceUnavailable => 503,

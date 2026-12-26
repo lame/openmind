@@ -11,6 +11,7 @@ pub mod change_sets;
 pub mod checkout;
 pub mod company;
 pub mod courses;
+pub mod discounts;
 pub mod experiments;
 pub mod feeds;
 pub mod forms;

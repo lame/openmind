@@ -2146,6 +2146,30 @@
         ],
         "type": "object"
       },
+      "ChangeDiscount": {
+        "additionalProperties": false,
+        "description": "Sales that were started keep what they had. To end a code, set `until` to now, or to its `from` if\nit has not begun.",
+        "properties": {
+          "discount_id": {
+            "pattern": "^dsc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/DiscountPlan"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "discount_id",
+          "plan",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeExperiment": {
         "additionalProperties": false,
         "properties": {
@@ -3434,6 +3458,52 @@
         ],
         "type": "object"
       },
+      "CodeOff": {
+        "description": "Off the whole sale, before tax that is added. Of a membership only the first payment is cheaper.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "In hundredths of a percent: 1000 is 10%.",
+            "properties": {
+              "bps": {
+                "format": "uint16",
+                "maximum": 10000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "percent",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "bps"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "amount": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "type": {
+                "const": "amount",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "amount"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "CodeSent": {
         "description": "The same for every address, whether somebody has it or not.",
         "properties": {
@@ -4079,6 +4149,27 @@
           "days",
           "plan",
           "places"
+        ],
+        "type": "object"
+      },
+      "CreateDiscount": {
+        "additionalProperties": false,
+        "properties": {
+          "merchant_id": {
+            "default": null,
+            "description": "Whose sales. It may be left out when the company has only one merchant.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/DiscountPlan"
+          }
+        },
+        "required": [
+          "plan"
         ],
         "type": "object"
       },
@@ -4834,6 +4925,128 @@
         },
         "required": [
           "connection_id"
+        ],
+        "type": "object"
+      },
+      "DiscountCreated": {
+        "properties": {
+          "discount_id": {
+            "pattern": "^dsc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "discount_id"
+        ],
+        "type": "object"
+      },
+      "DiscountInfo": {
+        "properties": {
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          },
+          "discount_id": {
+            "pattern": "^dsc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/DiscountPlan"
+          },
+          "used": {
+            "description": "By sales that are paid, or that somebody is paying now.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "discount_id",
+          "merchant_id",
+          "currency",
+          "plan",
+          "used",
+          "version"
+        ],
+        "type": "object"
+      },
+      "DiscountPlan": {
+        "additionalProperties": false,
+        "description": "What a code does, and when.",
+        "properties": {
+          "code": {
+            "description": "Letters, digits and dashes, with at least one letter. Small and large letters are the same.",
+            "maxLength": 20,
+            "minLength": 3,
+            "type": "string"
+          },
+          "from": {
+            "default": null,
+            "description": "Nothing means from now on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "most_each": {
+            "default": null,
+            "description": "How many sales of one client it works for.",
+            "format": "uint32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "most_uses": {
+            "default": null,
+            "description": "How many sales it works for.",
+            "format": "uint32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "off": {
+            "$ref": "#/components/schemas/CodeOff"
+          },
+          "until": {
+            "default": null,
+            "description": "The first moment it no longer works.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "off"
+        ],
+        "type": "object"
+      },
+      "Discounts": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DiscountInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -11264,6 +11477,26 @@
             "type": "string"
           },
           {
+            "const": "unknown_discount",
+            "description": "There is no such discount code, or it does not work yet.",
+            "type": "string"
+          },
+          {
+            "const": "discount_over",
+            "description": "The discount code no longer works.",
+            "type": "string"
+          },
+          {
+            "const": "discount_used",
+            "description": "The buyer has used the discount code as often as they may.",
+            "type": "string"
+          },
+          {
+            "const": "discount_not_for_this",
+            "description": "Without anyone at the desk, the code does not work for what was picked.",
+            "type": "string"
+          },
+          {
             "const": "already_set_up",
             "description": "The set-up was done before, so it is closed for good.",
             "type": "string"
@@ -13088,6 +13321,25 @@
               "amount"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A code of the studio.",
+            "properties": {
+              "code": {
+                "maxLength": 40,
+                "type": "string"
+              },
+              "type": {
+                "const": "code",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "code"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -14555,6 +14807,15 @@
         "additionalProperties": false,
         "description": "Works out what the caller has to pay, and begins a payment for it. It holds for half an hour.",
         "properties": {
+          "code": {
+            "default": null,
+            "description": "A discount code of the studio.",
+            "maxLength": 40,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/SaleLine"
@@ -19711,7 +19972,7 @@
     },
     "/api/v1/checkout/start": {
       "post": {
-        "description": "Works out what the caller pays for visits, packs, memberships, courses and things, and begins a payment by card. It holds for half an hour. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
+        "description": "Works out what the caller pays for visits, packs, memberships, courses and things, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
         "operationId": "start_checkout",
         "parameters": [
           {
@@ -19730,6 +19991,7 @@
           "content": {
             "application/json": {
               "example": {
+                "code": null,
                 "lines": [
                   {
                     "for_person_id": null,
@@ -21574,6 +21836,168 @@
           }
         },
         "summary": "Pay with a pass"
+      }
+    },
+    "/api/v1/discounts": {
+      "get": {
+        "description": "The codes that make a sale cheaper, also those that are over, and how often each was used.",
+        "operationId": "list_discounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discounts"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Discount codes"
+      }
+    },
+    "/api/v1/discounts/change": {
+      "post": {
+        "description": "Changes what a code does or when it works. Sales that were started keep what they had. To end a code, set `until` to now, or to its `from` if it has not begun.",
+        "operationId": "change_discount",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "discount_id": "dsc_00000000010000000000000000",
+                "plan": {
+                  "code": "SUMMER-10",
+                  "from": null,
+                  "most_each": 1,
+                  "most_uses": 100,
+                  "off": {
+                    "bps": 1000,
+                    "type": "percent"
+                  },
+                  "until": null
+                },
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDiscount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a discount code"
+      }
+    },
+    "/api/v1/discounts/create": {
+      "post": {
+        "description": "Makes a code that takes a percentage or an amount off a sale, on the web and at the desk. It can have a first and a last moment, and a limit for all sales and for each client. A code that takes everything off gives passes away. Of a membership it makes only the first payment cheaper.",
+        "operationId": "create_discount",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "merchant_id": null,
+                "plan": {
+                  "code": "SUMMER-10",
+                  "from": null,
+                  "most_each": 1,
+                  "most_uses": 100,
+                  "off": {
+                    "bps": 1000,
+                    "type": "percent"
+                  },
+                  "until": null
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateDiscount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscountCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a discount code"
       }
     },
     "/api/v1/forms/archive": {

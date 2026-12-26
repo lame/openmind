@@ -302,6 +302,8 @@ agents: proposes with EditOffer
   archive_product *
   set_price *
   end_price *
+  create_discount
+  change_discount *
   set_instructor
   create_appointment_option
   change_appointment_option *
@@ -318,6 +320,7 @@ people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadStudio
   list_forms
+  list_discounts
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: again, with all factors

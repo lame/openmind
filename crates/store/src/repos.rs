@@ -15,6 +15,7 @@ use openmind_ports::repos::change_sets::ChangeSetRepo;
 use openmind_ports::repos::connections::ConnectionRepo;
 use openmind_ports::repos::courses::CourseRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
+use openmind_ports::repos::discounts::DiscountRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
@@ -56,6 +57,7 @@ mod company;
 mod connections;
 mod courses;
 mod directory;
+mod discounts;
 mod effects;
 mod events;
 mod experiments;
@@ -152,6 +154,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn balance(&self) -> &dyn BalanceRepo {
+        self
+    }
+    fn discounts(&self) -> &dyn DiscountRepo {
         self
     }
     fn books(&self) -> &dyn BookRepo {

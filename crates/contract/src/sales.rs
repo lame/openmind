@@ -44,7 +44,7 @@ fn one() -> u32 {
 }
 
 /// Off the whole sale, before tax that is added.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SaleDiscount {
     /// In hundredths of a percent: 1000 is 10%.
@@ -54,6 +54,11 @@ pub enum SaleDiscount {
     },
     Amount {
         amount: Cents,
+    },
+    /// A code of the studio.
+    Code {
+        #[schemars(length(max = 40))]
+        code: String,
     },
 }
 
