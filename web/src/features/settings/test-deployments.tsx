@@ -1,14 +1,12 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import type { Schemas } from '../../api/client.ts';
+import type { Failure, Schemas } from '../../api/client.ts';
 import { momentText } from '../../domain/days.ts';
-import { typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
-import { TextField } from '../../parts/form.tsx';
-import { FormBody } from '../../ui/field.tsx';
+import { Form, TextField, wrongIn } from '../../parts/form.tsx';
 import { Button, Code, Item, List, Note, Row, Section } from '../../ui/page.tsx';
-import { type Info, inAddress } from './variable-place.ts';
+import { type Info, inAddress, isName } from './variable-place.ts';
 
 /** Every test deployment that is known, and a way to one that did not ask yet. */
 export function TestDeployments({
@@ -53,28 +51,24 @@ export function TestDeployments({
 function AnotherForm({ onDone, cancel }: { onDone: () => void; cancel: ReactNode }) {
   const texts = useMessages().variablesPage;
   const navigate = useNavigate();
+  const [failure, setFailure] = useState<Failure>();
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        const name = typed(new FormData(event.currentTarget)).text('name').toLowerCase();
-        if (name !== '') {
-          onDone();
-          void navigate({
-            to: '/settings/variables',
-            search: inAddress({ of: 'deployment', name }),
-          });
+    <Form
+      acting={{ busy: false, failure }}
+      submit={texts.goOn}
+      more={cancel}
+      onSend={(typed) => {
+        const name = typed.text('name').toLowerCase();
+        if (!isName(name)) {
+          setFailure(wrongIn([{ field: 'name', code: name === '' ? 'missing' : 'wrong_form' }]));
+          return;
         }
+        onDone();
+        void navigate({ to: '/settings/variables', search: inAddress({ of: 'deployment', name }) });
       }}
     >
-      <FormBody>
-        <TextField name="name" label={texts.deploymentName} hint={texts.deploymentNameHint} />
-      </FormBody>
-      <Row>
-        <Button>{texts.goOn}</Button>
-        {cancel}
-      </Row>
-    </form>
+      <TextField name="name" label={texts.deploymentName} hint={texts.deploymentNameHint} />
+    </Form>
   );
 }
 
@@ -111,6 +105,7 @@ export function TestKeySection({ madeAt }: { madeAt: string | null }) {
 }
 
 const PUT = 'npx wrangler preview base-config secret put TEST_KEY';
+const PUT_IN_ONE = 'npx wrangler preview secret put TEST_KEY --name pr-12';
 
 function KeyForm({
   isAgain,
@@ -134,6 +129,10 @@ function KeyForm({
         <p>{texts.putIt}</p>
         <p>
           <Code>{PUT}</Code>
+        </p>
+        <p>{texts.putInOne}</p>
+        <p>
+          <Code>{PUT_IN_ONE}</Code>
         </p>
         <Button onPress={onDone}>{messages.done}</Button>
       </>

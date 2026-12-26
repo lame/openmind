@@ -64,6 +64,9 @@ it('sets a value for one test deployment that did not ask yet', async () => {
     '/api/v1/variables/save': {},
   });
   await press('Set values for another one');
+  await type('Name', 'my branch');
+  await send();
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
   await type('Name', 'PR-14');
   await send();
   const address = await rowOf('EMAIL_FROM');
@@ -113,7 +116,7 @@ it('shows the key for tests once', async () => {
   await press('Make the key');
   await send();
   expect(await screen.findByText('the-new-key')).toBeTruthy();
-  expect(screen.getByText(/secret put TEST_KEY/)).toBeTruthy();
+  expect(screen.getByText(/base-config secret put TEST_KEY/)).toBeTruthy();
   await press('Done');
   expect(screen.queryByText('the-new-key')).toBeNull();
 });

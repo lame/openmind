@@ -20,7 +20,9 @@ it('keeps the place in the address, also of a test deployment called "test"', ()
   for (const place of [{ of: 'live' }, { of: 'test' }, one, { ...one, name: 'test' }] as const) {
     expect(placeIn(inAddress(place).for)).toEqual(place);
   }
-  expect(placeIn('somewhere')).toEqual({ of: 'live' });
+  for (const text of ['somewhere', 'test/', 'test/PR 12', 'test/-a', 'test/a.b']) {
+    expect(placeIn(text), text).toEqual({ of: 'live' });
+  }
 });
 
 it('never shows for tests what is live', () => {

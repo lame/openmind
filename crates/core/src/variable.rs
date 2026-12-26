@@ -129,15 +129,16 @@ impl Deployment {
         behind.unwrap_or(label).parse().ok().filter(|_| is_name)
     }
 
-    /// The same deployment, opened at another address. Each upload has one too, with an id in front
-    /// of the name, `a1b2c3-pr-12`, so then the shorter one is the name.
+    /// The same deployment, opened at another address. Its name never changes, but each upload has an
+    /// address too: `a1b2c3-pr-12.app.example.com`, or `a1b2c3-openmind-api.studio.workers.dev`,
+    /// which names it nowhere. So only a shorter name takes the place of a longer one.
     #[must_use]
     pub fn also_at(self, other: Self) -> Self {
-        let is_upload_of_this = other
+        let was_an_upload = self
             .0
-            .strip_suffix(&self.0)
+            .strip_suffix(&other.0)
             .is_some_and(|front| front.ends_with('-'));
-        if is_upload_of_this { self } else { other }
+        if was_an_upload { other } else { self }
     }
 }
 
@@ -335,8 +336,9 @@ mod tests {
             ("pr-12", "a1b2c3-pr-12", "pr-12"),
             ("a1b2c3-pr-12", "pr-12", "pr-12"),
             ("pr-12", "pr-12", "pr-12"),
-            ("pr-12", "xpr-12", "xpr-12"),
-            ("pr-12", "pr-13", "pr-13"),
+            // At workers.dev the address of an upload says only its id.
+            ("pr-12", "a1b2c3", "pr-12"),
+            ("xpr-12", "pr-12", "xpr-12"),
         ] {
             assert_eq!(named(known).also_at(named(other)), named(name), "{known}");
         }

@@ -6,13 +6,17 @@ type Value = Schemas['VariableValue'];
 
 const OF_TEST = 'test/';
 
+/** What the server takes for a name: one part of a web address. */
+export const isName = (name: string): boolean =>
+  name.length <= 63 && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(name);
+
 /** As it stands in the address of the screen: nothing for live, `test`, or `test/pr-12`. */
 export const placeIn = (text: string | undefined): Place => {
   if (text === 'test') {
     return { of: 'test' };
   }
   const name = text?.startsWith(OF_TEST) ? text.slice(OF_TEST.length) : '';
-  return name === '' ? { of: 'live' } : { of: 'deployment', name };
+  return isName(name) ? { of: 'deployment', name } : { of: 'live' };
 };
 
 export const inAddress = (place: Place): { for?: string } => {

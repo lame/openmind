@@ -45,7 +45,7 @@
     // For each token of a program, or of a person's phone.
     { "name": "PROGRAM_LIMIT", "namespace_id": "1003", "simple": { "limit": 300, "period": 60 } }
   ],
-  // Deployments for tests: npx wrangler preview. Each has a database of its own. They ask the live one
+  // Deployments for tests: npx wrangler preview --name pr-12 --var DEPLOYMENT:pr-12. Each has a database of its own. They ask the live one
   // for their variables, and never get one that is live. docs/design/22-variables.md has the steps.
   // For these too, ROOT_SECRET, another one, and SETUP_CODE: npx wrangler preview base-config secret put
   "previews": {

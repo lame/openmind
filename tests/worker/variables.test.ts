@@ -54,6 +54,12 @@ it('a test deployment gets the values for tests and its own, never one that is l
   expect(got).toContain('news@example.com');
   expect(got).not.toContain('live@example.com');
   expect(got).toMatch(/"name":"RESEND_KEY","is_secret":true,"given":null/);
+  // The screen asks for several things at once, also right after it slept. None may go without.
+  await server.getWorker(NAME).evictDurableObject('COMPANY_STORE', { name: 'company' });
+  const asked = Array.from({ length: 5 }, () => tester.get('/api/v1/variables'));
+  for (const answer of await Promise.all(asked)) {
+    expect(valuesOf(answer)).toContain('twelve@example.com');
+  }
   const refused = tester.post('/api/v1/variables/test-key/make', {});
   await expect(refused).rejects.toThrow('wrong_moment');
 

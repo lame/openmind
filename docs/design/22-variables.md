@@ -49,17 +49,17 @@ The list is closed: `Variable` in `core::variable`. A value that nothing reads w
 
 ## How a value reaches a deployment
 
-**Live** reads its own database when it wakes, and again after each change, so a change counts at once.
+**Live** reads its own database when it wakes, and again after each change, so a change counts at once. Emails that are going out at that moment, up to a few batches of a campaign, finish with the value before.
 
 **A test deployment** has a database of its own, so it asks the live one:
 
 1. It sends the key for tests and its name to `/api/v1/variables/for-test`, over a service binding. That is a call from one Worker to another inside Cloudflare, not over the internet.
 2. The live one compares the key with the hash it keeps, notes that this deployment asked, and answers with the values for tests.
-3. The test deployment keeps them in memory only, and asks again after five minutes. If there is no answer, it goes on with what it has and asks again a minute later.
+3. The test deployment keeps them in memory only, and asks again after five minutes. If there is no answer, it goes on with what it has and asks again a minute later. After it slept it has nothing, so until the first answer it sends nothing, and what waits goes out later. If its key is refused, it goes on with what Cloudflare gave it.
 
-Its name comes from its address. `pr-12-openmind-api.studio.workers.dev` and `pr-12.app.example.com` are both `pr-12`. Each upload has an address too, with an id in front, and counts as the same deployment. `DEPLOYMENT` can say the name where the address does not.
+`DEPLOYMENT` says its name. Without that, the name comes from the first address it is opened at: `pr-12-openmind-api.studio.workers.dev` and `pr-12.app.example.com` are both `pr-12`. That can go wrong, because each upload has an address too, and at `workers.dev` that one holds only an id: `a1b2c3-openmind-api.studio.workers.dev`. So give the name, as below.
 
-**The key for tests** opens the values for tests and nothing else. There is one for all test deployments. It is shown once, a new one stops the one before, and it can be taken back. Whoever can change the code of a test deployment can read what it gets, so put only accounts for tests there.
+**The key for tests** opens the values for tests and nothing else. There is one for all test deployments, and each says its own name. So whoever has the key, or can change the code of one test deployment, can read what is set for every one of them. Put only accounts for tests there. The key is shown once, a new one stops the one before, and it can be taken back.
 
 Cloudflare gives a changed setting only to Previews that are made afterwards. This way, those that run get it too.
 
@@ -76,7 +76,17 @@ npx wrangler preview base-config secret put SETUP_CODE
 npx wrangler preview base-config secret put TEST_KEY      # from the page, under "All tests"
 ```
 
-Then `npx wrangler preview --name pr-12` makes one. The part `previews` of `crates/api/wrangler.jsonc` says what each has: `TEST_OF`, which makes it a test deployment, and `LIVE`, the way to the live one. An installation whose Worker has another name writes that name in both.
+They also need an address, or a Preview has none. Either `"preview_urls": true` in `crates/api/wrangler.jsonc`, which also opens an address for each upload of the live one, or a domain for them in `routes`, with `"custom_domain": true`, `"previews_enabled": true` and `"enabled": false`. Then `npx wrangler deploy` once. Anyone can open these addresses, unless Cloudflare Access stands before them.
+
+This makes one, and tells it its name:
+
+```sh
+npx wrangler preview --name pr-12 --var DEPLOYMENT:pr-12
+```
+
+A new key reaches only Previews that are made afterwards. One that is there gets it with `npx wrangler preview secret put TEST_KEY --name pr-12`.
+
+The part `previews` of `crates/api/wrangler.jsonc` says what each has: `TEST_OF`, which makes it a test deployment, and `LIVE`, the way to the live one. An installation whose Worker has another name writes that name in both.
 
 ## Not tried yet
 

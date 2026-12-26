@@ -135,6 +135,9 @@ impl DurableObject for CompanyStore {
         let Ok(with) = self.in_use.now(store).await else {
             return self.wake_in(TRY_AGAIN).await;
         };
+        if self.in_use.has_to_wait() {
+            return self.wake_in(TRY_AGAIN).await;
+        }
         let ask = with.ask(&Caller::JOB, WorkerClock.now(), "");
         let tools = Tools {
             store,
@@ -301,7 +304,7 @@ impl CompanyStore {
         with: &Loaded,
         path: &str,
     ) -> Result<()> {
-        if path.starts_with(variables::FOLDER) {
+        if path.starts_with(variables::FOLDER) && path != variables::FOR_TEST {
             self.in_use.changed();
         }
         self.tell(store);

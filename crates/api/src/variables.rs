@@ -4,6 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use futures_util::lock::Mutex;
 use jiff::{SignedDuration, Timestamp};
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::sign_in::Caller;
@@ -14,6 +15,7 @@ use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::Clock;
 use openmind_ports::messages::MessageSender as _;
+use openmind_ports::service::FaultKind;
 use openmind_store::repos::SqlStore;
 use worker::{Env, Request, Storage};
 
@@ -55,8 +57,10 @@ pub struct InUse {
     loaded: RefCell<Option<Rc<Loaded>>>,
     /// The name it was opened at. Only a test deployment has one.
     name: RefCell<Option<Deployment>>,
-    /// What the live one said last. It is kept nowhere else.
-    got: RefCell<Values>,
+    /// What the live one said last. `None`: nothing yet. It is kept nowhere else.
+    got: RefCell<Option<Values>>,
+    /// Held while the live one is asked. Whoever comes then waits for the same answer.
+    asking: Mutex<()>,
     ask_from: Cell<Timestamp>,
 }
 
@@ -69,6 +73,7 @@ impl InUse {
             loaded: RefCell::default(),
             name: RefCell::default(),
             got: RefCell::default(),
+            asking: Mutex::new(()),
             ask_from: Cell::new(Timestamp::UNIX_EPOCH),
         }
     }
@@ -85,6 +90,13 @@ impl InUse {
         let loaded = Rc::new(self.load(store)?);
         self.loaded.replace(Some(Rc::clone(&loaded)));
         Ok(loaded)
+    }
+
+    /// A test deployment that never got an answer. What it sends now would fail for good, though a
+    /// minute later it may have what it needs.
+    pub fn has_to_wait(&self) -> bool {
+        let asks = self.for_tests.as_ref().is_some_and(|it| it.live.is_some());
+        asks && self.got.borrow().is_none()
     }
 
     /// Someone may have changed one, so they are read again.
@@ -129,22 +141,32 @@ impl InUse {
         let Some((live, key)) = &for_tests.live else {
             return;
         };
+        let _asking = self.asking.lock().await;
         let now = WorkerClock.now();
         if now < self.ask_from.get() {
             return;
         }
-        // Whoever comes while this waits does not ask too.
         self.ask_from.set(later(now, ASK_AGAIN));
         let name = match &for_tests.name {
             Some(name) => Some(name.clone()),
             None => self.kept_name().await,
         };
         // The client wrote down what went wrong.
-        if let Ok(values) = live.read(key, name.as_ref()).await {
-            self.ask_from.set(later(now, GOOD_FOR));
-            self.got.replace(values);
-            self.loaded.take();
+        match live.read(key, name.as_ref()).await {
+            Ok(values) => {
+                self.got.replace(Some(values));
+                // Its name can have become clear meanwhile. Then it asks again at once.
+                if for_tests.name.is_some() || *self.name.borrow() == name {
+                    self.ask_from.set(later(now, GOOD_FOR));
+                }
+            }
+            // The key is not the right one, and waiting does not mend that.
+            Err(fault) if fault.kind == FaultKind::SignIn => {
+                self.got.borrow_mut().get_or_insert_default();
+            }
+            Err(_) => return,
         }
+        self.loaded.take();
     }
 
     fn load(&self, store: &SqlStore<DurableDatabase>) -> Result<Loaded, ProblemCode> {
@@ -152,7 +174,7 @@ impl InUse {
         let given = settings::given(&self.env);
         let is_test = self.for_tests.is_some();
         let set = if is_test {
-            self.got.borrow().clone()
+            self.got.borrow().clone().unwrap_or_default()
         } else {
             live_values(store, &root).map_err(|fault| {
                 worker::console_error!("variables: {fault}");

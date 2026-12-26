@@ -9,7 +9,7 @@ export const variables = both(
       live: 'This is what your clients see. A change counts at once.',
       test: 'For every deployment you try things out in. None of them ever gets a value that is live.',
       deployment:
-        'For this test deployment alone. Where nothing is set here, that of all tests counts.',
+        'Counts in this test deployment only. Where nothing is set here, that of all tests counts.',
     },
     from: {
       here: 'Set here',
@@ -48,8 +48,8 @@ export const variables = both(
     changed: (person: string, at: string) => `Set by ${person}, ${at}`,
     removeWhy: {
       live: 'Then what was given at Cloudflare counts, if there is any.',
-      test: 'Then test deployments without a value of their own have none.',
-      deployment: 'Then the value for all tests counts here again.',
+      test: 'Then test deployments without a value of their own have none, unless Cloudflare gave them one.',
+      deployment: 'Then the value for all tests counts here again, if there is one.',
     },
     deployments: 'Test deployments',
     deploymentsWhy: 'Each one is listed here once it has asked for its values.',
@@ -70,23 +70,26 @@ export const variables = both(
     forgetWhy:
       'It leaves the list, with the values that are its own. If it still runs, it comes back when it asks again.',
     testKey: 'Key for test deployments',
-    testKeyWhy: 'With this key a test deployment gets the values for tests, and nothing else.',
+    testKeyWhy:
+      'With this key a test deployment gets the values for tests. Whoever has it can read all of those, but nothing that is live.',
     noKey: 'There is none yet, so test deployments get no values from here.',
     keyMade: (at: string) => `Made ${at}`,
     makeKey: 'Make the key',
     makeKeyWhy: 'You make it once, for all test deployments together.',
     newKey: 'Make a new one',
     newKeyWhy:
-      'The key before it stops working at once. Test deployments get no new values until you give them the new key.',
+      'The key before it stops working at once. Test deployments that run lose their values when they next wake, until you give them the new key.',
     takeKeyBack: 'Take it back',
     takeKeyBackWhy: 'From then on, no test deployment gets a value from here.',
     copyNow: 'Copy this key now. It is not shown again.',
     putIt: 'Then give it to Cloudflare. New test deployments start with it:',
+    putInOne: 'One that is there already needs it by its own name:',
     elsewhere: 'Not on this page',
     elsewhereWhy:
       'ROOT_SECRET, which encrypts all of this, and SETUP_CODE stay at Cloudflare. The keys of Stripe are under Payments.',
     thisIsTest: 'This is a test deployment',
-    thisIsTestWhy: 'It gets its values from the live one. Change them there.',
+    thisIsTestWhy:
+      'It gets its values from the live one. Change them there. If all are missing, look whether TEST_KEY at Cloudflare is the newest key.',
   },
   {
     why: 'Lo que esta instalación necesita de otros servicios, como direcciones y claves. Cada valor se guarda cifrado.',
@@ -96,7 +99,7 @@ export const variables = both(
       live: 'Esto es lo que ven tus clientes. Un cambio cuenta de inmediato.',
       test: 'Para cada despliegue en el que pruebas cosas. Ninguno recibe jamás un valor que está en vivo.',
       deployment:
-        'Solo para este despliegue de prueba. Donde no hay nada puesto aquí, cuenta el de todas las pruebas.',
+        'Cuenta solo en este despliegue de prueba. Donde no hay nada puesto aquí, cuenta el de todas las pruebas.',
     },
     from: {
       here: 'Puesto aquí',
@@ -139,8 +142,8 @@ export const variables = both(
     changed: (person, at) => `Lo puso ${person}, ${at}`,
     removeWhy: {
       live: 'Entonces cuenta lo que se dio en Cloudflare, si hay algo.',
-      test: 'Entonces los despliegues de prueba sin un valor propio no tienen ninguno.',
-      deployment: 'Entonces aquí vuelve a contar el valor de todas las pruebas.',
+      test: 'Entonces los despliegues de prueba sin un valor propio no tienen ninguno, salvo que Cloudflare les haya dado uno.',
+      deployment: 'Entonces aquí vuelve a contar el valor de todas las pruebas, si hay uno.',
     },
     deployments: 'Despliegues de prueba',
     deploymentsWhy: 'Cada uno aparece aquí cuando ha pedido sus valores.',
@@ -162,22 +165,24 @@ export const variables = both(
       'Sale de la lista, con los valores que son suyos. Si sigue activo, vuelve cuando los pida otra vez.',
     testKey: 'Clave para despliegues de prueba',
     testKeyWhy:
-      'Con esta clave un despliegue de prueba recibe los valores para pruebas, y nada más.',
+      'Con esta clave un despliegue de prueba recibe los valores para pruebas. Quien la tiene puede leer todos esos, pero nada que esté en vivo.',
     noKey: 'Todavía no hay ninguna, así que los despliegues de prueba no reciben valores de aquí.',
     keyMade: (at) => `Creada: ${at}`,
     makeKey: 'Crear la clave',
     makeKeyWhy: 'Se crea una vez, para todos los despliegues de prueba juntos.',
     newKey: 'Crear una nueva',
     newKeyWhy:
-      'La clave anterior deja de funcionar de inmediato. Los despliegues de prueba no reciben valores nuevos hasta que les des la nueva.',
+      'La clave anterior deja de funcionar de inmediato. Los despliegues de prueba activos pierden sus valores la próxima vez que despiertan, hasta que les des la nueva.',
     takeKeyBack: 'Anularla',
     takeKeyBackWhy: 'Desde entonces ningún despliegue de prueba recibe un valor de aquí.',
     copyNow: 'Copia esta clave ahora. No se muestra otra vez.',
     putIt: 'Después dásela a Cloudflare. Los nuevos despliegues de prueba empiezan con ella:',
+    putInOne: 'Uno que ya existe la necesita por su propio nombre:',
     elsewhere: 'Lo que no está en esta página',
     elsewhereWhy:
       'ROOT_SECRET, que cifra todo esto, y SETUP_CODE se quedan en Cloudflare. Las claves de Stripe están en Pagos.',
     thisIsTest: 'Este es un despliegue de prueba',
-    thisIsTestWhy: 'Recibe sus valores del que está en vivo. Cámbialos allí.',
+    thisIsTestWhy:
+      'Recibe sus valores del que está en vivo. Cámbialos allí. Si faltan todos, mira si TEST_KEY en Cloudflare es la clave más nueva.',
   },
 );

@@ -1,4 +1,5 @@
 import { useLocation } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
 import { momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
@@ -10,6 +11,13 @@ import { type Info, type InForce, inForce, type Place } from './variable-place.t
 export function OneVariable({ info, place }: { info: Info; place: Place }) {
   const texts = useMessages().variablesPage;
   const isAsked = useLocation().hash === info.name;
+  const title = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // A link to one of them, from where it is used.
+    if (isAsked) {
+      title.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [isAsked]);
   const now = inForce(info, place);
   return (
     <Entry
@@ -21,16 +29,7 @@ export function OneVariable({ info, place }: { info: Info; place: Place }) {
       }
     >
       <Row>
-        <strong
-          ref={(name) => {
-            // A link to one of them, from where it is used.
-            if (isAsked) {
-              name?.scrollIntoView({ block: 'center' });
-            }
-          }}
-        >
-          {info.name}
-        </strong>
+        <strong ref={title}>{info.name}</strong>
         <State now={now} />
         {info.is_secret && <Badge>{texts.secret}</Badge>}
       </Row>
