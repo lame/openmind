@@ -15,8 +15,9 @@ export default defineConfig({
           testTimeout: 30_000,
         },
       },
-      // Makes real commits in a copy of the repository, so it takes minutes. CI runs it.
-      { test: { name: 'hooks', include: ['tools/hooks/**/*.test.ts'], testTimeout: 300_000 } },
+      // Makes real commits in a copy of the repository, so it takes minutes. CI runs it, and some of
+      // its machines take twice as long as others.
+      { test: { name: 'hooks', include: ['tools/hooks/**/*.test.ts'], testTimeout: 600_000 } },
     ],
   },
 });
