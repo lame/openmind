@@ -7,9 +7,9 @@ None of these stops milestone 0. Each has a default that the plan uses until he 
 | Choice | Default in the plan | Needed by |
 |---|---|---|
 | License | **Decided by Ryan:** nobody else may host it as a service. Elastic License 2.0 does that, with no end date, and lets studios host it for themselves. The small packages for a studio's own website (`sdk`, `elements`, `edge`) are better under MIT, so any site can use them. Outside contributors would need to sign an agreement first. A lawyer should read it before the first outside studio | Done; MIT packages at M6 |
-| Who is the first pilot | Mat & Maternity | M4, for real sample exports |
+| Who is the first pilot | One real studio, with its owner's agreement | M4, for real sample exports |
 | Name, domain and store accounts for the shared app | "Openmind", if the name is free. Not checked | M5 |
-| The exact price of the managed version | Cost plus: at least $25 a month, use at cost plus 30%, no share of sales. One studio already covers all fixed costs | M5 for the pilot, M12 for all |
+| The exact price of the managed version | Decided outside this repository | M5 for the pilot, M12 for all |
 | Which networks after Instagram, Facebook and Google Business | TikTok, YouTube, Threads, then Pinterest and LinkedIn. X and Bluesky if a studio asks | M8 |
 | May an owner let an agent send or charge small amounts without asking each time | Yes, off by default, with daily limits the owner sets | M7 |
 | Sell video and online group classes inside the iPhone app | No. On the web only | M10 |
@@ -72,7 +72,8 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Apple and Google: one app for many studios, with a studio picker | Branded apps come sooner | M9 |
 | Sign in with Apple: the form it posts, the signed note in place of a secret, `nonce` and PKCE. Google's own list of addresses was read at the source, Apple's was not | Apple stays off; the emailed code and passkeys do the same | Before Apple is turned on |
 | Google and Meta: a sign-in broker for self-hosted instances | Self-hosters register their own app | M5, M8 |
-| TikTok, YouTube, Threads, Pinterest, LinkedIn, Google Business: access, audits, limits | The hub plans and reminds; a person posts | M8 |
+| TikTok, YouTube, Threads, Pinterest, LinkedIn, Google Business: access, audits | The hub plans and reminds; a person posts | M8 |
+| The limits in `core::social`: length of texts, seconds of video, number of pictures, posts in a day. They come from search summaries of 2026-12-26; where two pages differ, the smaller one is used | One table changes | Before each network's adapter |
 | Meta: scopes, daily limit of posts, reel rules, comments | Fewer post kinds | M8 |
 | Resend and Twilio: terms, prices, sender registration | Another provider behind the same port | M2, M8 |
 

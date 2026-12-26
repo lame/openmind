@@ -40,6 +40,8 @@ pub enum Purpose {
     Request,
     /// Counts the failed second steps of a person.
     SecondStep,
+    /// Which version of a test a visitor sees.
+    ExperimentDraw,
 }
 
 impl Purpose {
@@ -58,6 +60,7 @@ impl Purpose {
             Self::PasskeyChallenge => "passkey challenge",
             Self::RecoveryCode => "recovery code",
             Self::SecondStep => "second step",
+            Self::ExperimentDraw => "experiment draw",
         }
     }
 }
