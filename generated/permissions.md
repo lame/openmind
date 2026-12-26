@@ -187,6 +187,26 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `choose_version` | Reads | `Public` | ReadPublic | StudioSites |
 | `note_version_seen` | Draft | `Public` | only a person | StudioSites |
 | `note_goal_reached` | Draft | `Public` | only a person | StudioSites |
+| `list_flags` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_flag` | ReachesPeople | `CanSomewhere(MarketingApprove)` | EditSite | OwnPages |
+| `change_flag` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `set_flag` | ReachesPeople | `CanSomewhere(MarketingApprove)` | EditSite | OwnPages |
+| `set_flag_state` | ReachesPeople | `CanSomewhere(MarketingApprove)` | EditSite | OwnPages |
+| `get_flag_history` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `try_flags` | Reads | `CanSomewhere(MarketingEdit)` | ReadPeople | OwnPages |
+| `list_flag_segments` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `save_flag_segment` | ReachesPeople | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `list_in_segment` | ReachesPeople | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `get_segment_keys` | Reads | `CanSomewhere(MarketingEdit)` | ReadPeople | OwnPages |
+| `remove_flag_segment` | ReachesPeople | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `evaluate_flags` | Reads | `Public` | ReadPublic | StudioSites |
+| `list_flag_plans` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `plan_flag_change` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `approve_flag_plan` | ReachesPeople | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
+| `cancel_flag_plan` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `list_flag_triggers` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
+| `remove_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
 | `get_board` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `get_task` | Reads | `CanSomewhere(TasksEdit)` | ReadStudio | OwnPages |
 | `list_closed_tasks` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |

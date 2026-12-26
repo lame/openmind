@@ -271,6 +271,12 @@ impl Caller {
         session: None,
         page: None,
     };
+    /// Another service, at an address that turns a flag on or off.
+    pub const TRIGGER: Self = Self {
+        actor: Actor::Job(OwnWork::PullFlagTriggers),
+        session: None,
+        page: None,
+    };
     /// Our own timed work.
     pub const JOB: Self = Self {
         actor: Actor::Job(OwnWork::TimedJobs),

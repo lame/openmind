@@ -93,6 +93,8 @@ pub enum OwnWork {
     FollowPayments,
     /// Sends an approved email to a group of clients.
     SendCampaigns,
+    /// Turns a flag on or off, because another service called the address for it.
+    PullFlagTriggers,
 }
 
 impl OwnWork {
@@ -102,6 +104,7 @@ impl OwnWork {
             Self::TimedJobs => "timed_jobs",
             Self::FollowPayments => "follow_payments",
             Self::SendCampaigns => "send_campaigns",
+            Self::PullFlagTriggers => "pull_flag_triggers",
         }
     }
 }

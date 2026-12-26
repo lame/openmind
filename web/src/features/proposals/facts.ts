@@ -18,7 +18,7 @@ export interface Reader {
 export type Fact = readonly [label: string, value: string];
 
 /** Of use to the server, not to a person who decides. */
-const LEFT_OUT = new Set(['version', 'position', 'type']);
+const LEFT_OUT = new Set(['version', 'flag_version', 'position', 'type']);
 
 /** In the smallest unit of the currency. */
 const MONEY = new Set(['price', 'amount', 'sign_up_fee', 'choices', 'least', 'most']);
@@ -53,7 +53,7 @@ function plain(value: unknown, field: string, reader: Reader): string {
   }
   if (typeof value === 'number') {
     // Hundredths of a percent are nothing that anyone reads.
-    const plainly = field === 'bps' ? `${value / 100}%` : String(value);
+    const plainly = field === 'bps' || field === 'share_bps' ? `${value / 100}%` : String(value);
     return MONEY.has(field) ? moneyText(value, currency, language) : plainly;
   }
   if (typeof value === 'string') {
@@ -80,15 +80,24 @@ function written(value: string, field: string, { messages, language, names }: Re
 function word(
   value: string,
   field: string,
-  { boardPage, emailsPage, proposalsPage, schedulePage, settingsPage }: Messages,
+  { boardPage, emailsPage, flagsPage, proposalsPage, schedulePage, settingsPage }: Messages,
 ): string {
   const lists: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    ...flagsPage.proposed.words,
     of: emailsPage.ofs,
-    state: { ...boardPage.projectStates, ...boardPage.states },
+    state: {
+      ...flagsPage.proposed.words.state,
+      ...boardPage.projectStates,
+      ...boardPage.states,
+    },
     priority: boardPage.priorities,
     review: { needed: boardPage.needed, not_needed: boardPage.not_needed },
     days: schedulePage.weekdays,
-    kind: { ...settingsPage.kinds, ...proposalsPage.formKinds },
+    kind: {
+      ...settingsPage.kinds,
+      ...proposalsPage.formKinds,
+      ...flagsPage.proposed.words.kind,
+    },
     sign_again: proposalsPage.signAgain,
     delivery: settingsPage.deliveries,
     starts: proposalsPage.starts,
@@ -124,7 +133,8 @@ function read(field: string, value: unknown, reader: Reader, more = ''): Fact[] 
   const texts = reader.messages.proposalsPage;
   const label = `${textIn(texts.fields, field)}${more}`;
   if (isObject(value)) {
-    const made = madeText(value, reader);
+    // What a flag gives is for a page to read, so nothing of it is ours to put in words.
+    const made = field === 'value' ? JSON.stringify(value) : madeText(value, reader);
     return made === undefined ? inside(field, value, reader, more) : [[label, made]];
   }
   if (Array.isArray(value) && value.some((one) => isPart(one, reader))) {
@@ -211,6 +221,17 @@ function forHours(reader: Reader): Reader {
   return { ...reader, messages: { ...messages, proposalsPage: { ...page, fields } } };
 }
 
+/** Flags and segments have words of their own. */
+function forFlags(reader: Reader): Reader {
+  const { messages } = reader;
+  const { proposalsPage: page, flagsPage } = messages;
+  const fields = { ...page.fields, ...flagsPage.proposed.fields };
+  const kinds = { ...page.kinds, ...flagsPage.proposed.kinds };
+  const whenNothing = { ...page.whenNothing, ...flagsPage.proposed.whenNothing };
+  const proposalsPage = { ...page, fields, kinds, whenNothing };
+  return { ...reader, messages: { ...messages, proposalsPage } };
+}
+
 /** Tasks and projects, with the words of the board. */
 function forTasks(reader: Reader): Reader {
   const { messages } = reader;
@@ -260,6 +281,15 @@ const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
   create_discount: forDiscounts,
   change_discount: forDiscounts,
   set_bookable_hours: forHours,
+  create_flag: forFlags,
+  change_flag: forFlags,
+  set_flag_state: forFlags,
+  set_flag: forFlags,
+  plan_flag_change: forFlags,
+  cancel_flag_plan: forFlags,
+  save_flag_segment: forFlags,
+  remove_flag_segment: forFlags,
+  list_in_segment: forFlags,
   create_task: forTasks,
   change_task: forTasks,
   move_task: forTasks,
