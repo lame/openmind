@@ -60,10 +60,11 @@ All of them are under `/api/v1/sites/session/`, only from a listed origin. `who`
 | `end` | The token | Nothing. Ends the renewal too |
 
 ```json
-{ "type": "signed_in", "token": "…", "ends_at": "2027-01-05T15:30:00Z", "renews": true, "new_here": true }
+{ "type": "signed_in", "token": "…", "site_session_id": "sis_…", "ends_at": "2027-01-05T15:30:00Z", "renews": true, "new_here": true }
 { "type": "continue", "url": "https://book.example.com/sign-in/for-site" }
 ```
 
+- `site_session_id` stays the same when a token is renewed. In another tab someone else may have signed in, and the renewal is theirs. So the SDK sends a press again only if it is the same.
 - `new_here` means that we have no name yet: ask for it and send `/me/update`.
 - `continue` comes for a person with a second factor, only after the right code. The site sends the browser there with a PKCE challenge, a `state` it made up and the address to come back to. In its address: `site_id`, `return_to`, `state`, `code_challenge`, `code_challenge_method=S256`. The page asks for the second factor and for a press of a button, and comes back with `grant_code` and the `state`. The code works once, for two minutes, at the origin of `return_to`; a wrong `verifier` ends it. Whoever wants to use a password, a passkey or Google goes there directly.
 - **The token** is signed by us and names the session, the site, the origin and its end. So two tabs can each have one. The session's own row is read at every call, so ending it works at once.
@@ -95,7 +96,7 @@ This list is the border. Whatever is not on it answers `on_our_pages_only`.
 | Private sessions: options and free times | Family, own bookings, passes, orders, credit, memberships, requests, standing times: to read. Not which card is saved: a membership comes without it |
 | Snapshot, feeds, A/B tests, `sites/here`, enquiries | Booking: options, create, and cancel while that is free. A late cancel that costs a visit or a fee answers `on_our_pages_only` |
 | Videos: the list | Private sessions: book, move, ask, accept, withdraw. A visit at home, and one that needs a yes to charge a saved card later, answer `on_our_pages_only` |
-| `sites/session/start`, `finish`, `renew` | `checkout/start`, `check`, `leave`, `box`; `me/memberships/pay` |
+| `sites/session/start`, `finish`, `renew` | `checkout/start`, `check`, `leave`; `me/memberships/pay` |
 | | Reminders: read and set. Where they came from: `me/arrivals/note` |
 | | News by email: read and set (`me/consents`, `me/consents/set`) |
 
@@ -157,24 +158,27 @@ POST /api/v1/checkout/check
 
 **With a pass there is no order:** `GET /bookings/options` says "uses a pass", and `/bookings/create` books.
 
-**The steps as states,** in `booking-flow` *new*, for a site that wants them ready:
+**The steps as states,** `bookingFlow` in the SDK, for a site that wants them ready:
 
 ```ts
 export type Step =
   | { type: 'choose' }
-  | { type: 'who'; email?: string }                         // ask for the email
-  | { type: 'code'; challenge: ChallengeId; triesLeft: number }
+  | { type: 'who' }                                       // ask for the email
+  | { type: 'code'; email: string; challengeId: string; minutes: number }
   | { type: 'name' }
-  | { type: 'how'; passes: PassChoice[]; offers: Offer[] }  // a pass, or something to buy
-  | { type: 'pay'; order: OrderInfo; box: BoxTicket; keptUntil?: Instant }
-  | { type: 'asking'; order: OrderId }                      // paid, or the bank still works on it
-  | { type: 'done'; booking?: BookingId; order?: OrderId; formsToSign: number }
-  | { type: 'waiting'; booking: BookingId }                 // in line for a place
-  | { type: 'elsewhere'; url: HttpsUrl; why: 'second_factor' | 'card_consent' | 'home_visit' | 'form' | 'cancel_costs' }
-  | { type: 'stopped'; problem: Problem; next: Next };
+  | { type: 'how'; options: BookingOptions }              // a pass, a place in line, or something to buy
+  | { type: 'order' }                                     // things without a class. Nothing is bought before a press
+  | { type: 'pay'; order: OrderInfo; box: BoxTicket; keptUntil: string | null }
+  | { type: 'asking'; orderId: string }                   // the bank still works on it
+  | { type: 'done'; booking: string | null; order: string | null; formsToSign: number }
+  | { type: 'waiting'; booking: string; order: string | null }   // in line for a place
+  | { type: 'elsewhere'; url: string; why: 'second_factor' | 'our_pages_only' }
+  | { type: 'stopped'; why: Stopped };                    // not possible, order over, or the money goes back
+
+export interface FlowState { step: Step; isBusy: boolean; failure: Failure | null }
 ```
 
-It has no texts, no look and no timers of its own. A site draws each state as it likes, or ignores the package and calls the API.
+`failure` is of the last try, and the step stays: after a wrong code, one types another. A press whose answer was lost is sent again under the same key. After a reload, or when the sign-in ended meanwhile, it first asks what became of the order that was begun in this tab, so nobody pays twice. It has no texts, no look and no timers of its own. A site draws each state as it likes, or ignores the package and calls the API.
 
 ## The payment box
 
@@ -182,7 +186,7 @@ It has no texts, no look and no timers of its own. A site draws each state as it
 <iframe src="https://book.example.com/pay/box#…" allow="payment" title="Payment"></iframe>
 ```
 
-`mountPaymentBox(element, order, { look, language, on })` *new* makes that frame, keeps its height and passes its messages on. Without the SDK a site does the same with `postMessage`.
+`mountPaymentBox(element, box, { look, language, on })` makes that frame, keeps its height and passes its messages on. Without the SDK a site does the same with `postMessage`.
 
 ```ts
 /** From the box to the page. Sent only to the origin in the ticket. */
@@ -336,7 +340,7 @@ A page from an origin that is not listed can't read our answer, because the brow
 | | Who | What they write |
 |---|---|---|
 | **Link** | No code | A link to the hosted page |
-| **SDK** | Most sites | Their own look, on the states of `booking-flow` |
+| **SDK** | Most sites | Their own look, on the states of `bookingFlow` |
 | **HTTP** | Any language, any idea | Everything |
 
 They can be mixed on one page, and going deeper never means starting again. What a studio could want beyond that, such as a quiz that ends in a class, a landing page for one workshop, or booking inside a chat, needs nothing new from us, because every step is a call.
@@ -357,7 +361,7 @@ Each is one pull request with its tests, in this order. Nothing is reachable fro
 4. **Kept places in the checkout.** *Built, for classes.* `booking_id`, with the hold of section 2, and `site_data`. Our own booking page uses it too.
 5. **The payment box.** *Built, but for Turnstile and bills.* With its ticket, messages, policy and limits, and `continue_outside`. A payment is created at Stripe without a way for a browser to confirm it, and our server confirms it in a second request. Tried in Chromium with a made-up Stripe. Still to come: the parts above, and the hosted page's links with `back`.
 6. **The try-out studio:** the kind `try_out`, made-up cards and mail, the local command. The local one needs the signed release of M5.
-7. **SDK and `booking-flow`.** Our own app moves onto both, so they are used every day.
+7. **SDK, with the steps of booking.** *Built, but our own app does not use it yet.* `packages/sdk`, and as one file from each instance, `/sdk/v1.js`. A test takes someone new from the class to the booking with it, at a real server. Still to come: our own app moves onto it, so it is used every day; private sessions in the steps; npm.
 8. **The guide,** `studio.json`, `problems.json`, `Next`, and the examples as tests.
 9. **`check-site`.** Then webhooks out, the snapshot and the rebuild call.
 10. **The trial.** The feed element is taken out.

@@ -19,11 +19,11 @@ web/
 ```
 ```
 packages/
-  sdk/          The typed client, without a look. web/src/api is built on it
+  sdk/          For websites: typed calls, sign-in, payment box, steps of booking. Without a look
   edge/         A/B choice for sites with a server
 ```
 
-Booking is not built twice. Its steps and states are a small package without a screen (`packages/booking-flow`), used by the React app and by the SDK, so a studio's own site gets the same steps and draws them itself. A card is always filled in on a page of the instance: `/pay/`, or the payment box that a site shows in a frame (section 16).
+Booking is not built twice. Its steps and states are a part of the SDK without a screen (`packages/sdk/src/flow`), so a studio's own site gets them and draws them itself. The React app has its own until it moves onto them (section 19, step 7). A card is always filled in on a page of the instance: `/pay/`, or the payment box that a site shows in a frame (section 16).
 
 A card is filled in under `/pay/`, in a form that Stripe shows inside our page, so no card number comes near our code. Only those pages may load anything from Stripe (`web/public/_headers`). The payment box, `/pay/box`, is a small page of its own (`web/pay-box.html`, `web/src/box`), which the Worker sends with the list of the websites that may show it. The rules of a page count from when it is loaded, so every link to them loads the page anew. Before the form, the page says when the card is kept and what it will be used for (`keeps_card`). What became of the payment is always asked from the server, never believed from the page.
 

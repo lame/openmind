@@ -1,1 +1,9 @@
-{ "files": [], "references": [{ "path": "tools" }, { "path": "tests" }, { "path": "web" }] }
+{
+  "files": [],
+  "references": [
+    { "path": "tools" },
+    { "path": "tests" },
+    { "path": "packages/sdk" },
+    { "path": "web" }
+  ]
+}

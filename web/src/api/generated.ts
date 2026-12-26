@@ -13558,6 +13558,8 @@ export interface components {
             readonly new_here: boolean;
             /** @description Whether another one can be had after that, without asking the visitor. */
             readonly renews: boolean;
+            /** @description Stays the same when it is renewed. Another one is another sign-in, maybe of someone else. */
+            readonly site_session_id: string;
             /** @description To send as `Authorization: Bearer`. Keep it in `sessionStorage`, never in an address. */
             readonly token: string;
         };

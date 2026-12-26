@@ -5,7 +5,19 @@ export default defineConfig({
     projects: [
       { test: { name: 'unit', include: ['tools/**/*.test.ts'], exclude: ['tools/hooks/**'] } },
       // Longer than a screen is waited for: web/src/testing/screen.tsx.
-      { test: { name: 'web', include: ['web/src/**/*.test.{ts,tsx}'], testTimeout: 30_000 } },
+      {
+        // The example of the kit for websites loads it as a website does.
+        resolve: {
+          alias: {
+            'https://book.example.com/sdk/v1.js': `${import.meta.dirname}/packages/sdk/src/index.ts`,
+          },
+        },
+        test: {
+          name: 'web',
+          include: ['web/src/**/*.test.{ts,tsx}', 'packages/*/src/**/*.test.ts'],
+          testTimeout: 30_000,
+        },
+      },
       // Inside Cloudflare's runtime, on this machine.
       {
         test: {

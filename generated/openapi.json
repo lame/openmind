@@ -19742,6 +19742,11 @@
             "description": "Whether another one can be had after that, without asking the visitor.",
             "type": "boolean"
           },
+          "site_session_id": {
+            "description": "Stays the same when it is renewed. Another one is another sign-in, maybe of someone else.",
+            "pattern": "^sis_[0-9a-z]{26}$",
+            "type": "string"
+          },
           "token": {
             "description": "To send as `Authorization: Bearer`. Keep it in `sessionStorage`, never in an address.",
             "type": "string"
@@ -19749,6 +19754,7 @@
         },
         "required": [
           "token",
+          "site_session_id",
           "ends_at",
           "renews",
           "new_here"
@@ -22878,7 +22884,8 @@
             "description": "A problem"
           }
         },
-        "summary": "About this instance"
+        "summary": "About this instance",
+        "x-studio-sites": true
       }
     },
     "/api/v1/agents/allow": {
@@ -22947,7 +22954,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Let a program act for me"
+        "summary": "Let a program act for me",
+        "x-studio-sites": false
       }
     },
     "/api/v1/agents/asked": {
@@ -23060,7 +23068,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What a program asks for"
+        "summary": "What a program asks for",
+        "x-studio-sites": false
       }
     },
     "/api/v1/agents/grants": {
@@ -23089,7 +23098,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Programs that may act for someone"
+        "summary": "Programs that may act for someone",
+        "x-studio-sites": false
       }
     },
     "/api/v1/agents/grants/end": {
@@ -23144,7 +23154,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Stop a program"
+        "summary": "Stop a program",
+        "x-studio-sites": false
       }
     },
     "/api/v1/agents/grants/stop-all": {
@@ -23199,7 +23210,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Stop all programs"
+        "summary": "Stop all programs",
+        "x-studio-sites": false
       }
     },
     "/api/v1/agents/keys/create": {
@@ -23258,7 +23270,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make an API key"
+        "summary": "Make an API key",
+        "x-studio-sites": false
       }
     },
     "/api/v1/agents/programs": {
@@ -23287,7 +23300,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Programs written down here"
+        "summary": "Programs written down here",
+        "x-studio-sites": false
       }
     },
     "/api/v1/agents/programs/add": {
@@ -23345,7 +23359,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Write a program down"
+        "summary": "Write a program down",
+        "x-studio-sites": false
       }
     },
     "/api/v1/agents/programs/remove": {
@@ -23400,7 +23415,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a program"
+        "summary": "Remove a program",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/address": {
@@ -23449,7 +23465,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Where a private session is"
+        "summary": "Where a private session is",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/book": {
@@ -23510,7 +23527,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Book a private session"
+        "summary": "Book a private session",
+        "x-studio-sites": true
       }
     },
     "/api/v1/appointments/book-for-client": {
@@ -23572,7 +23590,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Book a private session for a client"
+        "summary": "Book a private session for a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/hours": {
@@ -23621,7 +23640,8 @@
             "description": "A problem"
           }
         },
-        "summary": "When someone can be booked"
+        "summary": "When someone can be booked",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/hours/set": {
@@ -23689,7 +23709,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Set when someone can be booked"
+        "summary": "Set when someone can be booked",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/move": {
@@ -23746,7 +23767,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Move my private session"
+        "summary": "Move my private session",
+        "x-studio-sites": true
       }
     },
     "/api/v1/appointments/move-for-client": {
@@ -23804,7 +23826,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Move the private session of a client"
+        "summary": "Move the private session of a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/options": {
@@ -23833,7 +23856,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Private sessions"
+        "summary": "Private sessions",
+        "x-studio-sites": true
       }
     },
     "/api/v1/appointments/options/archive": {
@@ -23888,7 +23912,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Stop offering a private session"
+        "summary": "Stop offering a private session",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/options/change": {
@@ -23972,7 +23997,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a private session"
+        "summary": "Change a private session",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/options/create": {
@@ -24054,7 +24080,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a private session"
+        "summary": "Add a private session",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/options/office": {
@@ -24083,7 +24110,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Private sessions for staff"
+        "summary": "Private sessions for staff",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/requests": {
@@ -24123,7 +24151,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Requests to answer"
+        "summary": "Requests to answer",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/requests/accept": {
@@ -24180,7 +24209,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Take the offered time"
+        "summary": "Take the offered time",
+        "x-studio-sites": true
       }
     },
     "/api/v1/appointments/requests/answer": {
@@ -24242,7 +24272,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Answer a request"
+        "summary": "Answer a request",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/requests/create": {
@@ -24305,7 +24336,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Ask for a private session"
+        "summary": "Ask for a private session",
+        "x-studio-sites": true
       }
     },
     "/api/v1/appointments/requests/withdraw": {
@@ -24360,7 +24392,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Take a request back"
+        "summary": "Take a request back",
+        "x-studio-sites": true
       }
     },
     "/api/v1/appointments/rules/set": {
@@ -24425,7 +24458,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Set how someone is booked"
+        "summary": "Set how someone is booked",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/standing": {
@@ -24465,7 +24499,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Standing times"
+        "summary": "Standing times",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/standing/end": {
@@ -24523,7 +24558,8 @@
             "description": "A problem"
           }
         },
-        "summary": "End a standing time"
+        "summary": "End a standing time",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/standing/start": {
@@ -24586,7 +24622,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Give a client a standing time"
+        "summary": "Give a client a standing time",
+        "x-studio-sites": false
       }
     },
     "/api/v1/appointments/times": {
@@ -24709,7 +24746,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Free times for a private session"
+        "summary": "Free times for a private session",
+        "x-studio-sites": true
       }
     },
     "/api/v1/auth/authenticator/confirm": {
@@ -24764,7 +24802,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Confirm my authenticator app"
+        "summary": "Confirm my authenticator app",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/authenticator/remove": {
@@ -24817,7 +24856,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove my authenticator app"
+        "summary": "Remove my authenticator app",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/authenticator/start": {
@@ -24870,7 +24910,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add an authenticator app"
+        "summary": "Add an authenticator app",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/email/finish": {
@@ -24927,7 +24968,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Sign in with a code"
+        "summary": "Sign in with a code",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/email/start": {
@@ -24983,7 +25025,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Ask for a sign-in code"
+        "summary": "Ask for a sign-in code",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/outside/finish": {
@@ -25041,7 +25084,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Sign in with another service"
+        "summary": "Sign in with another service",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/outside/start": {
@@ -25096,7 +25140,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Begin a sign-in with another service"
+        "summary": "Begin a sign-in with another service",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/passkey/finish": {
@@ -25158,7 +25203,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Sign in with a passkey"
+        "summary": "Sign in with a passkey",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/passkey/start": {
@@ -25211,7 +25257,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Begin a sign-in with a passkey"
+        "summary": "Begin a sign-in with a passkey",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/passkeys": {
@@ -25240,7 +25287,8 @@
             "description": "A problem"
           }
         },
-        "summary": "My passkeys"
+        "summary": "My passkeys",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/passkeys/finish": {
@@ -25299,7 +25347,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a passkey"
+        "summary": "Add a passkey",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/passkeys/remove": {
@@ -25354,7 +25403,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a passkey"
+        "summary": "Remove a passkey",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/passkeys/start": {
@@ -25407,7 +25457,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Begin to add a passkey"
+        "summary": "Begin to add a passkey",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/password/set": {
@@ -25462,7 +25513,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Set my password"
+        "summary": "Set my password",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/password/sign-in": {
@@ -25519,7 +25571,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Sign in with a password"
+        "summary": "Sign in with a password",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/recovery-codes/renew": {
@@ -25572,7 +25625,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make new recovery codes"
+        "summary": "Make new recovery codes",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/second-step/finish": {
@@ -25632,7 +25686,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Show the second factor"
+        "summary": "Show the second factor",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/second-step/start": {
@@ -25685,7 +25740,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Show my second factor again"
+        "summary": "Show my second factor again",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/sessions": {
@@ -25714,7 +25770,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Where I am signed in"
+        "summary": "Where I am signed in",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/sessions/end": {
@@ -25769,7 +25826,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Sign another device out"
+        "summary": "Sign another device out",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/sessions/end-on-site": {
@@ -25824,7 +25882,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Sign out on another website"
+        "summary": "Sign out on another website",
+        "x-studio-sites": false
       }
     },
     "/api/v1/auth/sign-out": {
@@ -25877,7 +25936,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Sign out"
+        "summary": "Sign out",
+        "x-studio-sites": false
       }
     },
     "/api/v1/board": {
@@ -25917,7 +25977,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The board of a studio"
+        "summary": "The board of a studio",
+        "x-studio-sites": false
       }
     },
     "/api/v1/board/set-up": {
@@ -25985,7 +26046,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Choose the lanes and kinds of task"
+        "summary": "Choose the lanes and kinds of task",
+        "x-studio-sites": false
       }
     },
     "/api/v1/bookings/cancel": {
@@ -26040,7 +26102,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Cancel my booking"
+        "summary": "Cancel my booking",
+        "x-studio-sites": true
       }
     },
     "/api/v1/bookings/create": {
@@ -26099,7 +26162,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Book a place"
+        "summary": "Book a place",
+        "x-studio-sites": true
       }
     },
     "/api/v1/bookings/options": {
@@ -26168,7 +26232,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Can I book this?"
+        "summary": "Can I book this?",
+        "x-studio-sites": true
       }
     },
     "/api/v1/card-accounts": {
@@ -26197,7 +26262,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Accounts that take cards"
+        "summary": "Accounts that take cards",
+        "x-studio-sites": false
       }
     },
     "/api/v1/card-accounts/connect": {
@@ -26254,7 +26320,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Connect an account that takes cards"
+        "summary": "Connect an account that takes cards",
+        "x-studio-sites": false
       }
     },
     "/api/v1/card-accounts/disconnect": {
@@ -26310,7 +26377,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Disconnect an account that takes cards"
+        "summary": "Disconnect an account that takes cards",
+        "x-studio-sites": false
       }
     },
     "/api/v1/change-sets": {
@@ -26339,7 +26407,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Proposed changes"
+        "summary": "Proposed changes",
+        "x-studio-sites": false
       }
     },
     "/api/v1/change-sets/apply": {
@@ -26395,7 +26464,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make the proposed changes"
+        "summary": "Make the proposed changes",
+        "x-studio-sites": false
       }
     },
     "/api/v1/change-sets/one": {
@@ -26435,7 +26505,8 @@
             "description": "A problem"
           }
         },
-        "summary": "One set of proposed changes"
+        "summary": "One set of proposed changes",
+        "x-studio-sites": false
       }
     },
     "/api/v1/change-sets/propose": {
@@ -26499,7 +26570,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Propose changes"
+        "summary": "Propose changes",
+        "x-studio-sites": false
       }
     },
     "/api/v1/change-sets/refuse": {
@@ -26554,7 +26626,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Drop the proposed changes"
+        "summary": "Drop the proposed changes",
+        "x-studio-sites": false
       }
     },
     "/api/v1/checkout/box/go-on": {
@@ -26607,7 +26680,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Go on after the bank's check"
+        "summary": "Go on after the bank's check",
+        "x-studio-sites": false
       }
     },
     "/api/v1/checkout/box/pay": {
@@ -26666,7 +26740,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Pay in the payment box"
+        "summary": "Pay in the payment box",
+        "x-studio-sites": false
       }
     },
     "/api/v1/checkout/box/saved-card/open": {
@@ -26721,7 +26796,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Show the saved cards for a code"
+        "summary": "Show the saved cards for a code",
+        "x-studio-sites": false
       }
     },
     "/api/v1/checkout/box/saved-card/start": {
@@ -26774,7 +26850,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Ask for the code of a saved card"
+        "summary": "Ask for the code of a saved card",
+        "x-studio-sites": false
       }
     },
     "/api/v1/checkout/box/show": {
@@ -26803,7 +26880,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What the payment box shows"
+        "summary": "What the payment box shows",
+        "x-studio-sites": false
       }
     },
     "/api/v1/checkout/card-form": {
@@ -26843,7 +26921,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The form to pay in"
+        "summary": "The form to pay in",
+        "x-studio-sites": false
       }
     },
     "/api/v1/checkout/check": {
@@ -26898,7 +26977,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Ask what became of a payment"
+        "summary": "Ask what became of a payment",
+        "x-studio-sites": true
       }
     },
     "/api/v1/checkout/leave": {
@@ -26953,7 +27033,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Give up buying"
+        "summary": "Give up buying",
+        "x-studio-sites": true
       }
     },
     "/api/v1/checkout/start": {
@@ -27020,7 +27101,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Start to buy"
+        "summary": "Start to buy",
+        "x-studio-sites": true
       }
     },
     "/api/v1/client-levels": {
@@ -27049,7 +27131,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The levels of clients"
+        "summary": "The levels of clients",
+        "x-studio-sites": false
       }
     },
     "/api/v1/client-levels/archive": {
@@ -27104,7 +27187,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a level"
+        "summary": "Remove a level",
+        "x-studio-sites": false
       }
     },
     "/api/v1/client-levels/create": {
@@ -27159,7 +27243,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a level for clients"
+        "summary": "Add a level for clients",
+        "x-studio-sites": false
       }
     },
     "/api/v1/client-levels/end": {
@@ -27214,7 +27299,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Take a level away"
+        "summary": "Take a level away",
+        "x-studio-sites": false
       }
     },
     "/api/v1/client-levels/give": {
@@ -27271,7 +27357,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Give a client a level"
+        "summary": "Give a client a level",
+        "x-studio-sites": false
       }
     },
     "/api/v1/client-levels/order": {
@@ -27326,7 +27413,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Put the levels in order"
+        "summary": "Put the levels in order",
+        "x-studio-sites": false
       }
     },
     "/api/v1/client-levels/rename": {
@@ -27382,7 +27470,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Rename a level"
+        "summary": "Rename a level",
+        "x-studio-sites": false
       }
     },
     "/api/v1/company": {
@@ -27411,7 +27500,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The company"
+        "summary": "The company",
+        "x-studio-sites": false
       }
     },
     "/api/v1/company/change": {
@@ -27471,7 +27561,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change the company"
+        "summary": "Change the company",
+        "x-studio-sites": false
       }
     },
     "/api/v1/company/go-live": {
@@ -27526,7 +27617,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Start to take bookings"
+        "summary": "Start to take bookings",
+        "x-studio-sites": false
       }
     },
     "/api/v1/courses": {
@@ -27566,7 +27658,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The courses"
+        "summary": "The courses",
+        "x-studio-sites": true
       }
     },
     "/api/v1/courses/cancel": {
@@ -27623,7 +27716,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Cancel a course"
+        "summary": "Cancel a course",
+        "x-studio-sites": false
       }
     },
     "/api/v1/courses/change": {
@@ -27683,7 +27777,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a course"
+        "summary": "Change a course",
+        "x-studio-sites": false
       }
     },
     "/api/v1/courses/create": {
@@ -27755,7 +27850,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Plan a course"
+        "summary": "Plan a course",
+        "x-studio-sites": false
       }
     },
     "/api/v1/courses/leave": {
@@ -27812,7 +27908,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Take someone out of a course"
+        "summary": "Take someone out of a course",
+        "x-studio-sites": false
       }
     },
     "/api/v1/courses/office": {
@@ -27852,7 +27949,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The courses for staff"
+        "summary": "The courses for staff",
+        "x-studio-sites": false
       }
     },
     "/api/v1/courses/open": {
@@ -27908,7 +28006,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Show a course"
+        "summary": "Show a course",
+        "x-studio-sites": false
       }
     },
     "/api/v1/courses/people": {
@@ -27957,7 +28056,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Who joined a course"
+        "summary": "Who joined a course",
+        "x-studio-sites": false
       }
     },
     "/api/v1/courses/sessions/create": {
@@ -28022,7 +28122,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a session to a course"
+        "summary": "Add a session to a course",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/bill/let-go": {
@@ -28077,7 +28178,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Let go of a bill"
+        "summary": "Let go of a bill",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/book": {
@@ -28138,7 +28240,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Book for a client"
+        "summary": "Book for a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/cancel": {
@@ -28195,7 +28298,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Cancel for a client"
+        "summary": "Cancel for a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/check-in": {
@@ -28251,7 +28355,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Check in"
+        "summary": "Check in",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/forgive": {
@@ -28307,7 +28412,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Let it pass"
+        "summary": "Let it pass",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/gift-card/use": {
@@ -28364,7 +28470,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Use a gift card for a client"
+        "summary": "Use a gift card for a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/no-show": {
@@ -28420,7 +28527,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Mark as missing"
+        "summary": "Mark as missing",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/owed": {
@@ -28460,7 +28568,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Open bills"
+        "summary": "Open bills",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/products": {
@@ -28500,7 +28609,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What the desk can sell"
+        "summary": "What the desk can sell",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/roster": {
@@ -28549,7 +28659,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Who comes"
+        "summary": "Who comes",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/sale": {
@@ -28589,7 +28700,8 @@
             "description": "A problem"
           }
         },
-        "summary": "One sale"
+        "summary": "One sale",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/sale/drop": {
@@ -28644,7 +28756,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Give up a sale"
+        "summary": "Give up a sale",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/sale/pay": {
@@ -28705,7 +28818,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Take the money for a sale"
+        "summary": "Take the money for a sale",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/sale/start": {
@@ -28771,7 +28885,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Start a sale"
+        "summary": "Start a sale",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/sales": {
@@ -28825,7 +28940,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The sales of a studio"
+        "summary": "The sales of a studio",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/undo-check-in": {
@@ -28881,7 +28997,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Undo a check-in"
+        "summary": "Undo a check-in",
+        "x-studio-sites": false
       }
     },
     "/api/v1/desk/use-pass": {
@@ -28938,7 +29055,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Pay with a pass"
+        "summary": "Pay with a pass",
+        "x-studio-sites": false
       }
     },
     "/api/v1/discounts": {
@@ -28967,7 +29085,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Discount codes"
+        "summary": "Discount codes",
+        "x-studio-sites": false
       }
     },
     "/api/v1/discounts/change": {
@@ -29034,7 +29153,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a discount code"
+        "summary": "Change a discount code",
+        "x-studio-sites": false
       }
     },
     "/api/v1/discounts/create": {
@@ -29100,7 +29220,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make a discount code"
+        "summary": "Make a discount code",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags": {
@@ -29129,7 +29250,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Feature flags"
+        "summary": "Feature flags",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/change": {
@@ -29203,7 +29325,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a feature flag"
+        "summary": "Change a feature flag",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/create": {
@@ -29267,7 +29390,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make a feature flag"
+        "summary": "Make a feature flag",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/evaluate": {
@@ -29346,7 +29470,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What the flags give a visitor"
+        "summary": "What the flags give a visitor",
+        "x-studio-sites": true
       }
     },
     "/api/v1/flags/history": {
@@ -29408,7 +29533,8 @@
             "description": "A problem"
           }
         },
-        "summary": "How a flag was set before"
+        "summary": "How a flag was set before",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/plans": {
@@ -29451,7 +29577,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Planned changes to flags"
+        "summary": "Planned changes to flags",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/plans/approve": {
@@ -29506,7 +29633,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Approve a planned change to a flag"
+        "summary": "Approve a planned change to a flag",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/plans/cancel": {
@@ -29561,7 +29689,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Cancel a planned change to a flag"
+        "summary": "Cancel a planned change to a flag",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/plans/create": {
@@ -29624,7 +29753,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Plan a change to a flag"
+        "summary": "Plan a change to a flag",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/segments": {
@@ -29653,7 +29783,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Segments of visitors"
+        "summary": "Segments of visitors",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/segments/name": {
@@ -29714,7 +29845,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Name visitors in a segment"
+        "summary": "Name visitors in a segment",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/segments/named": {
@@ -29766,7 +29898,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Who is named in a segment"
+        "summary": "Who is named in a segment",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/segments/remove": {
@@ -29822,7 +29955,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a segment of visitors"
+        "summary": "Remove a segment of visitors",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/segments/save": {
@@ -29900,7 +30034,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Save a segment of visitors"
+        "summary": "Save a segment of visitors",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/set": {
@@ -29964,7 +30099,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Set who gets what from a flag"
+        "summary": "Set who gets what from a flag",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/state": {
@@ -30022,7 +30158,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Archive a feature flag, or bring it back"
+        "summary": "Archive a feature flag, or bring it back",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/triggers": {
@@ -30051,7 +30188,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Addresses that turn flags on or off"
+        "summary": "Addresses that turn flags on or off",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/triggers/create": {
@@ -30108,7 +30246,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make an address that turns a flag on or off"
+        "summary": "Make an address that turns a flag on or off",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/triggers/remove": {
@@ -30163,7 +30302,8 @@
             "description": "A problem"
           }
         },
-        "summary": "End an address that turns a flag on or off"
+        "summary": "End an address that turns a flag on or off",
+        "x-studio-sites": false
       }
     },
     "/api/v1/flags/try": {
@@ -30224,7 +30364,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Try the flags for someone"
+        "summary": "Try the flags for someone",
+        "x-studio-sites": false
       }
     },
     "/api/v1/forms/archive": {
@@ -30279,7 +30420,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a form"
+        "summary": "Remove a form",
+        "x-studio-sites": false
       }
     },
     "/api/v1/forms/change": {
@@ -30358,7 +30500,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a form"
+        "summary": "Change a form",
+        "x-studio-sites": false
       }
     },
     "/api/v1/forms/create": {
@@ -30436,7 +30579,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a form"
+        "summary": "Add a form",
+        "x-studio-sites": false
       }
     },
     "/api/v1/forms/office": {
@@ -30465,7 +30609,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The forms for clients"
+        "summary": "The forms for clients",
+        "x-studio-sites": false
       }
     },
     "/api/v1/forms/publish": {
@@ -30544,7 +30689,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Publish a form"
+        "summary": "Publish a form",
+        "x-studio-sites": false
       }
     },
     "/api/v1/forms/services/set": {
@@ -30603,7 +30749,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Say when a form is asked"
+        "summary": "Say when a form is asked",
+        "x-studio-sites": false
       }
     },
     "/api/v1/gift-cards/code": {
@@ -30643,7 +30790,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The code of a gift card"
+        "summary": "The code of a gift card",
+        "x-studio-sites": false
       }
     },
     "/api/v1/gift-cards/use": {
@@ -30698,7 +30846,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Use a gift card"
+        "summary": "Use a gift card",
+        "x-studio-sites": false
       }
     },
     "/api/v1/instructors": {
@@ -30727,7 +30876,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Who teaches"
+        "summary": "Who teaches",
+        "x-studio-sites": true
       }
     },
     "/api/v1/instructors/set": {
@@ -30791,7 +30941,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Describe an instructor"
+        "summary": "Describe an instructor",
+        "x-studio-sites": false
       }
     },
     "/api/v1/instructors/staff": {
@@ -30831,7 +30982,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Who can teach here"
+        "summary": "Who can teach here",
+        "x-studio-sites": false
       }
     },
     "/api/v1/locations/archive": {
@@ -30887,7 +31039,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove an address"
+        "summary": "Remove an address",
+        "x-studio-sites": false
       }
     },
     "/api/v1/locations/change": {
@@ -30954,7 +31107,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change an address"
+        "summary": "Change an address",
+        "x-studio-sites": false
       }
     },
     "/api/v1/locations/create": {
@@ -31019,7 +31173,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add an address"
+        "summary": "Add an address",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing-emails/stop": {
@@ -31074,7 +31229,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Stop news by email"
+        "summary": "Stop news by email",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/calendar": {
@@ -31123,7 +31279,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The marketing calendar"
+        "summary": "The marketing calendar",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/campaigns": {
@@ -31152,7 +31309,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Emails to clients"
+        "summary": "Emails to clients",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/campaigns/audience": {
@@ -31192,7 +31350,8 @@
             "description": "A problem"
           }
         },
-        "summary": "How many people an email would reach"
+        "summary": "How many people an email would reach",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/campaigns/cancel": {
@@ -31248,7 +31407,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Cancel an email to clients"
+        "summary": "Cancel an email to clients",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/campaigns/change": {
@@ -31318,7 +31478,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change an email to clients"
+        "summary": "Change an email to clients",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/campaigns/create": {
@@ -31387,7 +31548,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Write an email to clients"
+        "summary": "Write an email to clients",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/campaigns/schedule": {
@@ -31444,7 +31606,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Approve an email to clients and send it"
+        "summary": "Approve an email to clients and send it",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/channels": {
@@ -31473,7 +31636,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Channels"
+        "summary": "Channels",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/channels/archive": {
@@ -31528,7 +31692,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a channel"
+        "summary": "Remove a channel",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/channels/change": {
@@ -31586,7 +31751,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a channel"
+        "summary": "Change a channel",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/channels/create": {
@@ -31644,7 +31810,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a channel"
+        "summary": "Add a channel",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/channels/set-posting-times": {
@@ -31710,7 +31877,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Set the weekly posting times"
+        "summary": "Set the weekly posting times",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/codes": {
@@ -31739,7 +31907,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Discount codes for marketing"
+        "summary": "Discount codes for marketing",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/codes/results": {
@@ -31768,7 +31937,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What discount codes brought in"
+        "summary": "What discount codes brought in",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/codes/set-plan": {
@@ -31824,7 +31994,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Put a discount code in a plan"
+        "summary": "Put a discount code in a plan",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/experiments": {
@@ -31853,7 +32024,8 @@
             "description": "A problem"
           }
         },
-        "summary": "A/B tests"
+        "summary": "A/B tests",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/experiments/cancel": {
@@ -31909,7 +32081,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Cancel an A/B test"
+        "summary": "Cancel an A/B test",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/experiments/change": {
@@ -31994,7 +32167,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change an A/B test"
+        "summary": "Change an A/B test",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/experiments/create": {
@@ -32077,7 +32251,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make an A/B test"
+        "summary": "Make an A/B test",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/experiments/decide": {
@@ -32134,7 +32309,8 @@
             "description": "A problem"
           }
         },
-        "summary": "End an A/B test with a winner"
+        "summary": "End an A/B test with a winner",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/experiments/foresee": {
@@ -32223,7 +32399,8 @@
             "description": "A problem"
           }
         },
-        "summary": "How long an A/B test will take"
+        "summary": "How long an A/B test will take",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/experiments/pause": {
@@ -32279,7 +32456,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Pause an A/B test"
+        "summary": "Pause an A/B test",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/experiments/start": {
@@ -32335,7 +32513,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Start an A/B test"
+        "summary": "Start an A/B test",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/feeds": {
@@ -32364,7 +32543,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Feeds for websites"
+        "summary": "Feeds for websites",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/feeds/change": {
@@ -32424,7 +32604,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a feed"
+        "summary": "Change a feed",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/feeds/create": {
@@ -32483,7 +32664,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make a feed for a website"
+        "summary": "Make a feed for a website",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/feeds/hide": {
@@ -32540,7 +32722,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Hide a post in a feed"
+        "summary": "Hide a post in a feed",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/feeds/posts": {
@@ -32580,7 +32763,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Posts that a feed can show"
+        "summary": "Posts that a feed can show",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/feeds/remove": {
@@ -32635,7 +32819,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a feed"
+        "summary": "Remove a feed",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/ideas": {
@@ -32664,7 +32849,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Ideas"
+        "summary": "Ideas",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/ideas/archive": {
@@ -32719,7 +32905,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Put an idea away"
+        "summary": "Put an idea away",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/ideas/change": {
@@ -32778,7 +32965,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change an idea"
+        "summary": "Change an idea",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/ideas/create": {
@@ -32835,7 +33023,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Note an idea"
+        "summary": "Note an idea",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/links": {
@@ -32864,7 +33053,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Short links"
+        "summary": "Short links",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/links/change": {
@@ -32920,7 +33110,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Lead a short link elsewhere"
+        "summary": "Lead a short link elsewhere",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/links/create": {
@@ -32979,7 +33170,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make a short link"
+        "summary": "Make a short link",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/media": {
@@ -33008,7 +33200,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Pictures and clips"
+        "summary": "Pictures and clips",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/media/change": {
@@ -33071,7 +33264,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Describe a picture or clip"
+        "summary": "Describe a picture or clip",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/media/clips/start": {
@@ -33127,7 +33321,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Start a clip"
+        "summary": "Start a clip",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/media/remove": {
@@ -33182,7 +33377,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a picture or clip"
+        "summary": "Remove a picture or clip",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/networks": {
@@ -33211,7 +33407,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What each network takes"
+        "summary": "What each network takes",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/plans": {
@@ -33240,7 +33437,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Marketing plans"
+        "summary": "Marketing plans",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/plans/archive": {
@@ -33295,7 +33493,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Put a marketing plan away"
+        "summary": "Put a marketing plan away",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/plans/change": {
@@ -33358,7 +33557,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a marketing plan"
+        "summary": "Change a marketing plan",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/plans/create": {
@@ -33419,7 +33619,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make a marketing plan"
+        "summary": "Make a marketing plan",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/plans/result": {
@@ -33459,7 +33660,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What a marketing plan brought in"
+        "summary": "What a marketing plan brought in",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/posts": {
@@ -33547,7 +33749,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Posts"
+        "summary": "Posts",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/posts/approve": {
@@ -33604,7 +33807,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Approve a post"
+        "summary": "Approve a post",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/posts/ask-approval": {
@@ -33663,7 +33867,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Ask for approval of a post"
+        "summary": "Ask for approval of a post",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/posts/cancel": {
@@ -33719,7 +33924,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Cancel a post"
+        "summary": "Cancel a post",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/posts/change": {
@@ -33783,7 +33989,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a post"
+        "summary": "Change a post",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/posts/create": {
@@ -33849,7 +34056,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Write a post"
+        "summary": "Write a post",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/posts/mark-posted": {
@@ -33906,7 +34114,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Say that a post is out"
+        "summary": "Say that a post is out",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/posts/move": {
@@ -33965,7 +34174,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Move a post"
+        "summary": "Move a post",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/posts/send-back": {
@@ -34022,7 +34232,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Send a post back"
+        "summary": "Send a post back",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/referrals": {
@@ -34051,7 +34262,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Clients who bring a friend"
+        "summary": "Clients who bring a friend",
+        "x-studio-sites": false
       }
     },
     "/api/v1/marketing/referrals/set-offer": {
@@ -34113,7 +34325,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Say what bringing a friend gives"
+        "summary": "Say what bringing a friend gives",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me": {
@@ -34142,7 +34355,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Who is signed in"
+        "summary": "Who is signed in",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/arrivals/note": {
@@ -34199,7 +34413,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Say which link I came from"
+        "summary": "Say which link I came from",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/bills": {
@@ -34228,7 +34443,8 @@
             "description": "A problem"
           }
         },
-        "summary": "My open bills"
+        "summary": "My open bills",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/bookings": {
@@ -34272,7 +34488,8 @@
             "description": "A problem"
           }
         },
-        "summary": "My bookings"
+        "summary": "My bookings",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/consents": {
@@ -34301,7 +34518,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What I agreed to"
+        "summary": "What I agreed to",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/consents/set": {
@@ -34356,7 +34574,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Choose whether I get news by email"
+        "summary": "Choose whether I get news by email",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/credit": {
@@ -34385,7 +34604,8 @@
             "description": "A problem"
           }
         },
-        "summary": "My credit"
+        "summary": "My credit",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/family": {
@@ -34414,7 +34634,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Those I look after"
+        "summary": "Those I look after",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/forms": {
@@ -34459,7 +34680,8 @@
             "description": "A problem"
           }
         },
-        "summary": "My forms"
+        "summary": "My forms",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/forms/one": {
@@ -34499,7 +34721,8 @@
             "description": "A problem"
           }
         },
-        "summary": "A form I signed"
+        "summary": "A form I signed",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/forms/sign": {
@@ -34558,7 +34781,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Fill in a form"
+        "summary": "Fill in a form",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/memberships": {
@@ -34602,7 +34826,8 @@
             "description": "A problem"
           }
         },
-        "summary": "My memberships"
+        "summary": "My memberships",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/memberships/end": {
@@ -34657,7 +34882,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Leave"
+        "summary": "Leave",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/memberships/freeze": {
@@ -34714,7 +34940,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Freeze my membership"
+        "summary": "Freeze my membership",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/memberships/keep": {
@@ -34769,7 +34996,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Stay after all"
+        "summary": "Stay after all",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/memberships/pay": {
@@ -34824,7 +35052,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Pay a bill"
+        "summary": "Pay a bill",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/memberships/unfreeze": {
@@ -34879,7 +35108,8 @@
             "description": "A problem"
           }
         },
-        "summary": "End the freeze of my membership"
+        "summary": "End the freeze of my membership",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/orders": {
@@ -34924,7 +35154,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What I bought"
+        "summary": "What I bought",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/passes": {
@@ -34968,7 +35199,8 @@
             "description": "A problem"
           }
         },
-        "summary": "My passes"
+        "summary": "My passes",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/places": {
@@ -35012,7 +35244,8 @@
             "description": "A problem"
           }
         },
-        "summary": "My places"
+        "summary": "My places",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/places/add": {
@@ -35069,7 +35302,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Keep a place of mine"
+        "summary": "Keep a place of mine",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/places/remove": {
@@ -35124,7 +35358,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a place of mine"
+        "summary": "Remove a place of mine",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/referrals": {
@@ -35153,7 +35388,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Friends I bring"
+        "summary": "Friends I bring",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/referrals/start": {
@@ -35206,7 +35442,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Get a code for friends"
+        "summary": "Get a code for friends",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/reminders": {
@@ -35251,7 +35488,8 @@
             "description": "A problem"
           }
         },
-        "summary": "When I am reminded"
+        "summary": "When I am reminded",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/reminders/set": {
@@ -35307,7 +35545,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Choose when I am reminded"
+        "summary": "Choose when I am reminded",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/requests": {
@@ -35351,7 +35590,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What I asked for"
+        "summary": "What I asked for",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/standing-times": {
@@ -35395,7 +35635,8 @@
             "description": "A problem"
           }
         },
-        "summary": "My standing times"
+        "summary": "My standing times",
+        "x-studio-sites": true
       }
     },
     "/api/v1/me/update": {
@@ -35451,7 +35692,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change my name"
+        "summary": "Change my name",
+        "x-studio-sites": true
       }
     },
     "/api/v1/memberships/end": {
@@ -35507,7 +35749,8 @@
             "description": "A problem"
           }
         },
-        "summary": "End a membership"
+        "summary": "End a membership",
+        "x-studio-sites": false
       }
     },
     "/api/v1/memberships/freeze": {
@@ -35564,7 +35807,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Freeze a membership"
+        "summary": "Freeze a membership",
+        "x-studio-sites": false
       }
     },
     "/api/v1/memberships/keep": {
@@ -35619,7 +35863,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Keep a membership after all"
+        "summary": "Keep a membership after all",
+        "x-studio-sites": false
       }
     },
     "/api/v1/memberships/resume-billing": {
@@ -35674,7 +35919,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Go on billing"
+        "summary": "Go on billing",
+        "x-studio-sites": false
       }
     },
     "/api/v1/memberships/unfreeze": {
@@ -35729,7 +35975,8 @@
             "description": "A problem"
           }
         },
-        "summary": "End the freeze of a membership"
+        "summary": "End the freeze of a membership",
+        "x-studio-sites": false
       }
     },
     "/api/v1/memberships/waive": {
@@ -35784,7 +36031,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Let go of what a member owes"
+        "summary": "Let go of what a member owes",
+        "x-studio-sites": false
       }
     },
     "/api/v1/money/cash": {
@@ -35824,7 +36072,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The cash drawer"
+        "summary": "The cash drawer",
+        "x-studio-sites": false
       }
     },
     "/api/v1/money/cash/count": {
@@ -35883,7 +36132,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Count the cash drawer"
+        "summary": "Count the cash drawer",
+        "x-studio-sites": false
       }
     },
     "/api/v1/money/close-month": {
@@ -35939,7 +36189,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Close a month"
+        "summary": "Close a month",
+        "x-studio-sites": false
       }
     },
     "/api/v1/money/credit": {
@@ -35997,7 +36248,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Give a client credit"
+        "summary": "Give a client credit",
+        "x-studio-sites": false
       }
     },
     "/api/v1/money/payouts": {
@@ -36042,7 +36294,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What Stripe paid out"
+        "summary": "What Stripe paid out",
+        "x-studio-sites": false
       }
     },
     "/api/v1/money/refund": {
@@ -36103,7 +36356,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Pay money back"
+        "summary": "Pay money back",
+        "x-studio-sites": false
       }
     },
     "/api/v1/money/statement": {
@@ -36166,7 +36420,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Income, costs, and what is owed"
+        "summary": "Income, costs, and what is owed",
+        "x-studio-sites": false
       }
     },
     "/api/v1/money/unused": {
@@ -36206,7 +36461,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Money that has to go back"
+        "summary": "Money that has to go back",
+        "x-studio-sites": false
       }
     },
     "/api/v1/money/unused/returned": {
@@ -36262,7 +36518,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Note that money went back"
+        "summary": "Note that money went back",
+        "x-studio-sites": false
       }
     },
     "/api/v1/passes/end": {
@@ -36317,7 +36574,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Take a pass away"
+        "summary": "Take a pass away",
+        "x-studio-sites": false
       }
     },
     "/api/v1/passes/end-day": {
@@ -36373,7 +36631,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change the last day of a pass"
+        "summary": "Change the last day of a pass",
+        "x-studio-sites": false
       }
     },
     "/api/v1/passes/freeze": {
@@ -36428,7 +36687,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Freeze a pass"
+        "summary": "Freeze a pass",
+        "x-studio-sites": false
       }
     },
     "/api/v1/passes/give": {
@@ -36484,7 +36744,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Give a pass"
+        "summary": "Give a pass",
+        "x-studio-sites": false
       }
     },
     "/api/v1/passes/unfreeze": {
@@ -36539,7 +36800,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Unfreeze a pass"
+        "summary": "Unfreeze a pass",
+        "x-studio-sites": false
       }
     },
     "/api/v1/passes/visits": {
@@ -36595,7 +36857,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add visits to a pass, or take some away"
+        "summary": "Add visits to a pass, or take some away",
+        "x-studio-sites": false
       }
     },
     "/api/v1/payment-methods": {
@@ -36624,7 +36887,8 @@
             "description": "A problem"
           }
         },
-        "summary": "My saved cards"
+        "summary": "My saved cards",
+        "x-studio-sites": false
       }
     },
     "/api/v1/payment-methods/check": {
@@ -36679,7 +36943,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Ask which cards were saved"
+        "summary": "Ask which cards were saved",
+        "x-studio-sites": false
       }
     },
     "/api/v1/payment-methods/form": {
@@ -36720,7 +36985,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The form to save a card in"
+        "summary": "The form to save a card in",
+        "x-studio-sites": false
       }
     },
     "/api/v1/payment-methods/remove": {
@@ -36775,7 +37041,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Forget a card"
+        "summary": "Forget a card",
+        "x-studio-sites": false
       }
     },
     "/api/v1/payment-methods/use": {
@@ -36830,7 +37097,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Pay memberships with this card"
+        "summary": "Pay memberships with this card",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people": {
@@ -36917,7 +37185,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Look people up"
+        "summary": "Look people up",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/archive": {
@@ -36972,7 +37241,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Archive a person"
+        "summary": "Archive a person",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/bookings": {
@@ -37012,7 +37282,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The bookings of a client"
+        "summary": "The bookings of a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/change": {
@@ -37075,7 +37346,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a person"
+        "summary": "Change a person",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/consents": {
@@ -37115,7 +37387,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What a client agreed to"
+        "summary": "What a client agreed to",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/consents/set": {
@@ -37171,7 +37444,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Write down what a client agreed to"
+        "summary": "Write down what a client agreed to",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/contacts/add": {
@@ -37230,7 +37504,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add an email or a phone number"
+        "summary": "Add an email or a phone number",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/contacts/make-main": {
@@ -37286,7 +37561,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Choose the main email or phone number"
+        "summary": "Choose the main email or phone number",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/contacts/remove": {
@@ -37342,7 +37618,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove an email or a phone number"
+        "summary": "Remove an email or a phone number",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/create": {
@@ -37405,7 +37682,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a person"
+        "summary": "Add a person",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/credit": {
@@ -37445,7 +37723,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The credit of a client"
+        "summary": "The credit of a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/forms": {
@@ -37494,7 +37773,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The forms of a client"
+        "summary": "The forms of a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/forms/on-paper": {
@@ -37552,7 +37832,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Note a form signed on paper"
+        "summary": "Note a form signed on paper",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/forms/one": {
@@ -37601,7 +37882,8 @@
             "description": "A problem"
           }
         },
-        "summary": "A form a client signed"
+        "summary": "A form a client signed",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/guardians/remove": {
@@ -37657,7 +37939,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Stop looking after another"
+        "summary": "Stop looking after another",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/guardians/set": {
@@ -37715,7 +37998,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Let someone look after another"
+        "summary": "Let someone look after another",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/memberships": {
@@ -37755,7 +38039,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The memberships of a client"
+        "summary": "The memberships of a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/one": {
@@ -37795,7 +38080,8 @@
             "description": "A problem"
           }
         },
-        "summary": "One person"
+        "summary": "One person",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/orders": {
@@ -37835,7 +38121,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What a client bought"
+        "summary": "What a client bought",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/passes": {
@@ -37875,7 +38162,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The passes of a client"
+        "summary": "The passes of a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/places": {
@@ -37924,7 +38212,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The places of a client"
+        "summary": "The places of a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/places/add": {
@@ -37983,7 +38272,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Keep a place of a client"
+        "summary": "Keep a place of a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/places/remove": {
@@ -38039,7 +38329,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a place of a client"
+        "summary": "Remove a place of a client",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/places/travel": {
@@ -38096,7 +38387,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Say how long the way to a client takes"
+        "summary": "Say how long the way to a client takes",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/restore": {
@@ -38151,7 +38443,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Bring a person back"
+        "summary": "Bring a person back",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/tags/add": {
@@ -38207,7 +38500,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Tag a person"
+        "summary": "Tag a person",
+        "x-studio-sites": false
       }
     },
     "/api/v1/people/tags/remove": {
@@ -38263,7 +38557,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Take a tag off a person"
+        "summary": "Take a tag off a person",
+        "x-studio-sites": false
       }
     },
     "/api/v1/places": {
@@ -38292,7 +38587,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Studios and rooms"
+        "summary": "Studios and rooms",
+        "x-studio-sites": false
       }
     },
     "/api/v1/prices/end": {
@@ -38347,7 +38643,8 @@
             "description": "A problem"
           }
         },
-        "summary": "End a price"
+        "summary": "End a price",
+        "x-studio-sites": false
       }
     },
     "/api/v1/prices/set": {
@@ -38409,7 +38706,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Set a price"
+        "summary": "Set a price",
+        "x-studio-sites": false
       }
     },
     "/api/v1/products": {
@@ -38454,7 +38752,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What can be bought today"
+        "summary": "What can be bought today",
+        "x-studio-sites": true
       }
     },
     "/api/v1/products/archive": {
@@ -38509,7 +38808,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Stop selling something for good"
+        "summary": "Stop selling something for good",
+        "x-studio-sites": false
       }
     },
     "/api/v1/products/change": {
@@ -38595,7 +38895,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change something that is sold"
+        "summary": "Change something that is sold",
+        "x-studio-sites": false
       }
     },
     "/api/v1/products/create": {
@@ -38681,7 +38982,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add something to sell"
+        "summary": "Add something to sell",
+        "x-studio-sites": false
       }
     },
     "/api/v1/products/office": {
@@ -38710,7 +39012,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Everything that is sold"
+        "summary": "Everything that is sold",
+        "x-studio-sites": false
       }
     },
     "/api/v1/projects/change": {
@@ -38773,7 +39076,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a project"
+        "summary": "Change a project",
+        "x-studio-sites": false
       }
     },
     "/api/v1/projects/create": {
@@ -38835,7 +39139,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Start a project"
+        "summary": "Start a project",
+        "x-studio-sites": false
       }
     },
     "/api/v1/public/experiments/choose": {
@@ -38888,7 +39193,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Which version to show"
+        "summary": "Which version to show",
+        "x-studio-sites": true
       }
     },
     "/api/v1/public/experiments/goal": {
@@ -38944,7 +39250,8 @@
             "description": "A problem"
           }
         },
-        "summary": "A visitor reached a goal"
+        "summary": "A visitor reached a goal",
+        "x-studio-sites": true
       }
     },
     "/api/v1/public/experiments/seen": {
@@ -39001,7 +39308,8 @@
             "description": "A problem"
           }
         },
-        "summary": "A tested part was seen"
+        "summary": "A tested part was seen",
+        "x-studio-sites": true
       }
     },
     "/api/v1/public/feeds/show": {
@@ -39041,7 +39349,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Posts for a website"
+        "summary": "Posts for a website",
+        "x-studio-sites": true
       }
     },
     "/api/v1/public/sites/here": {
@@ -39070,7 +39379,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What this page may do"
+        "summary": "What this page may do",
+        "x-studio-sites": true
       }
     },
     "/api/v1/roles": {
@@ -39099,7 +39409,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The roles there are"
+        "summary": "The roles there are",
+        "x-studio-sites": false
       }
     },
     "/api/v1/roles/archive": {
@@ -39154,7 +39465,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a role"
+        "summary": "Remove a role",
+        "x-studio-sites": false
       }
     },
     "/api/v1/roles/change": {
@@ -39215,7 +39527,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a role"
+        "summary": "Change a role",
+        "x-studio-sites": false
       }
     },
     "/api/v1/roles/create": {
@@ -39274,7 +39587,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make a role"
+        "summary": "Make a role",
+        "x-studio-sites": false
       }
     },
     "/api/v1/rooms/archive": {
@@ -39330,7 +39644,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a room"
+        "summary": "Remove a room",
+        "x-studio-sites": false
       }
     },
     "/api/v1/rooms/change": {
@@ -39389,7 +39704,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a room"
+        "summary": "Change a room",
+        "x-studio-sites": false
       }
     },
     "/api/v1/rooms/create": {
@@ -39447,7 +39763,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a room"
+        "summary": "Add a room",
+        "x-studio-sites": false
       }
     },
     "/api/v1/schedule": {
@@ -39531,7 +39848,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The schedule"
+        "summary": "The schedule",
+        "x-studio-sites": true
       }
     },
     "/api/v1/schedule/office": {
@@ -39587,7 +39905,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The schedule for staff"
+        "summary": "The schedule for staff",
+        "x-studio-sites": false
       }
     },
     "/api/v1/series": {
@@ -39627,7 +39946,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What repeats"
+        "summary": "What repeats",
+        "x-studio-sites": false
       }
     },
     "/api/v1/series/change": {
@@ -39701,7 +40021,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change what repeats"
+        "summary": "Change what repeats",
+        "x-studio-sites": false
       }
     },
     "/api/v1/series/create": {
@@ -39774,7 +40095,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Plan what repeats"
+        "summary": "Plan what repeats",
+        "x-studio-sites": false
       }
     },
     "/api/v1/series/end": {
@@ -39832,7 +40154,8 @@
             "description": "A problem"
           }
         },
-        "summary": "End what repeats"
+        "summary": "End what repeats",
+        "x-studio-sites": false
       }
     },
     "/api/v1/services": {
@@ -39861,7 +40184,8 @@
             "description": "A problem"
           }
         },
-        "summary": "What the company offers"
+        "summary": "What the company offers",
+        "x-studio-sites": true
       }
     },
     "/api/v1/services/archive": {
@@ -39916,7 +40240,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove from the offer"
+        "summary": "Remove from the offer",
+        "x-studio-sites": false
       }
     },
     "/api/v1/services/change": {
@@ -39982,7 +40307,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change what is offered"
+        "summary": "Change what is offered",
+        "x-studio-sites": false
       }
     },
     "/api/v1/services/create": {
@@ -40047,7 +40373,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add to the offer"
+        "summary": "Add to the offer",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sessions/cancel": {
@@ -40104,7 +40431,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Cancel one time"
+        "summary": "Cancel one time",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sessions/change": {
@@ -40170,7 +40498,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change one time"
+        "summary": "Change one time",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sessions/create": {
@@ -40236,7 +40565,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Plan one time"
+        "summary": "Plan one time",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sessions/open": {
@@ -40292,7 +40622,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Show a draft"
+        "summary": "Show a draft",
+        "x-studio-sites": false
       }
     },
     "/api/v1/set-up": {
@@ -40358,7 +40689,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Set up a new instance"
+        "summary": "Set up a new instance",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sign-in-providers": {
@@ -40387,7 +40719,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Services to sign in with"
+        "summary": "Services to sign in with",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sign-in-providers/remove": {
@@ -40442,7 +40775,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Turn off a service to sign in with"
+        "summary": "Turn off a service to sign in with",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sign-in-providers/set": {
@@ -40502,7 +40836,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Turn on a service to sign in with"
+        "summary": "Turn on a service to sign in with",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sites": {
@@ -40531,7 +40866,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The studio's websites"
+        "summary": "The studio's websites",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sites/change": {
@@ -40598,7 +40934,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a website"
+        "summary": "Change a website",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sites/create": {
@@ -40664,7 +41001,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a website"
+        "summary": "Add a website",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sites/keys/create": {
@@ -40721,7 +41059,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make a key for a website's server"
+        "summary": "Make a key for a website's server",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sites/keys/end": {
@@ -40776,7 +41115,8 @@
             "description": "A problem"
           }
         },
-        "summary": "End a key of a website's server"
+        "summary": "End a key of a website's server",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sites/remove": {
@@ -40831,7 +41171,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a website"
+        "summary": "Remove a website",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sites/session/allow": {
@@ -40892,7 +41233,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Sign in on a website"
+        "summary": "Sign in on a website",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sites/session/asked": {
@@ -40971,7 +41313,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Which website asks for a sign-in"
+        "summary": "Which website asks for a sign-in",
+        "x-studio-sites": false
       }
     },
     "/api/v1/sites/session/end": {
@@ -41024,7 +41367,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Sign out on a website"
+        "summary": "Sign out on a website",
+        "x-studio-sites": true
       }
     },
     "/api/v1/sites/session/finish": {
@@ -41081,7 +41425,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Sign in on a website"
+        "summary": "Sign in on a website",
+        "x-studio-sites": true
       }
     },
     "/api/v1/sites/session/renew": {
@@ -41134,7 +41479,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Stay signed in on a website"
+        "summary": "Stay signed in on a website",
+        "x-studio-sites": true
       }
     },
     "/api/v1/sites/session/start": {
@@ -41190,7 +41536,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Ask for a code on a website"
+        "summary": "Ask for a code on a website",
+        "x-studio-sites": true
       }
     },
     "/api/v1/sites/session/who": {
@@ -41219,7 +41566,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Who is signed in on a website"
+        "summary": "Who is signed in on a website",
+        "x-studio-sites": true
       }
     },
     "/api/v1/studios": {
@@ -41248,7 +41596,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The studios"
+        "summary": "The studios",
+        "x-studio-sites": true
       }
     },
     "/api/v1/studios/booking-rules": {
@@ -41288,7 +41637,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The rules for bookings"
+        "summary": "The rules for bookings",
+        "x-studio-sites": true
       }
     },
     "/api/v1/studios/booking-rules/set": {
@@ -41358,7 +41708,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change the rules for bookings"
+        "summary": "Change the rules for bookings",
+        "x-studio-sites": false
       }
     },
     "/api/v1/studios/change": {
@@ -41418,7 +41769,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a studio"
+        "summary": "Change a studio",
+        "x-studio-sites": false
       }
     },
     "/api/v1/studios/close": {
@@ -41473,7 +41825,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Close a studio"
+        "summary": "Close a studio",
+        "x-studio-sites": false
       }
     },
     "/api/v1/studios/create": {
@@ -41531,7 +41884,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a studio"
+        "summary": "Add a studio",
+        "x-studio-sites": false
       }
     },
     "/api/v1/studios/open": {
@@ -41586,7 +41940,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Open a studio"
+        "summary": "Open a studio",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tags": {
@@ -41615,7 +41970,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The tags for people"
+        "summary": "The tags for people",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tags/archive": {
@@ -41670,7 +42026,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a tag"
+        "summary": "Remove a tag",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tags/change": {
@@ -41727,7 +42084,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a tag"
+        "summary": "Change a tag",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tags/create": {
@@ -41783,7 +42141,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a tag"
+        "summary": "Add a tag",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tasks/change": {
@@ -41852,7 +42211,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Change a task"
+        "summary": "Change a task",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tasks/closed": {
@@ -41906,7 +42266,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Finished tasks"
+        "summary": "Finished tasks",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tasks/comment": {
@@ -41962,7 +42323,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Say something about a task"
+        "summary": "Say something about a task",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tasks/create": {
@@ -42031,7 +42393,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a task"
+        "summary": "Add a task",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tasks/move": {
@@ -42090,7 +42453,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Move a task"
+        "summary": "Move a task",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tasks/one": {
@@ -42130,7 +42494,8 @@
             "description": "A problem"
           }
         },
-        "summary": "One task"
+        "summary": "One task",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tax-rates": {
@@ -42159,7 +42524,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Tax rates"
+        "summary": "Tax rates",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tax-rates/add": {
@@ -42217,7 +42583,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Add a tax rate"
+        "summary": "Add a tax rate",
+        "x-studio-sites": false
       }
     },
     "/api/v1/tax-rates/end": {
@@ -42273,7 +42640,8 @@
             "description": "A problem"
           }
         },
-        "summary": "End a tax rate"
+        "summary": "End a tax rate",
+        "x-studio-sites": false
       }
     },
     "/api/v1/team": {
@@ -42302,7 +42670,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Who works here"
+        "summary": "Who works here",
+        "x-studio-sites": false
       }
     },
     "/api/v1/team/give-role": {
@@ -42362,7 +42731,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Give someone a role"
+        "summary": "Give someone a role",
+        "x-studio-sites": false
       }
     },
     "/api/v1/team/take-role": {
@@ -42417,7 +42787,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Take a role away"
+        "summary": "Take a role away",
+        "x-studio-sites": false
       }
     },
     "/api/v1/time-cards": {
@@ -42470,7 +42841,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The time cards of a studio"
+        "summary": "The time cards of a studio",
+        "x-studio-sites": false
       }
     },
     "/api/v1/time-cards/approve": {
@@ -42528,7 +42900,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Approve a week"
+        "summary": "Approve a week",
+        "x-studio-sites": false
       }
     },
     "/api/v1/time-cards/give-back": {
@@ -42587,7 +42960,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Give a week back"
+        "summary": "Give a week back",
+        "x-studio-sites": false
       }
     },
     "/api/v1/time-cards/limits": {
@@ -42647,7 +43021,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Say how much someone works"
+        "summary": "Say how much someone works",
+        "x-studio-sites": false
       }
     },
     "/api/v1/time-cards/lines/remove": {
@@ -42702,7 +43077,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Take time off a card"
+        "summary": "Take time off a card",
+        "x-studio-sites": false
       }
     },
     "/api/v1/time-cards/lines/save": {
@@ -42765,7 +43141,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Write time down"
+        "summary": "Write time down",
+        "x-studio-sites": false
       }
     },
     "/api/v1/time-cards/one": {
@@ -42832,7 +43209,8 @@
             "description": "A problem"
           }
         },
-        "summary": "A time card"
+        "summary": "A time card",
+        "x-studio-sites": false
       }
     },
     "/api/v1/time-cards/pay-hours": {
@@ -42881,7 +43259,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The hours of a pay period"
+        "summary": "The hours of a pay period",
+        "x-studio-sites": false
       }
     },
     "/api/v1/time-cards/pay-period": {
@@ -42940,7 +43319,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Say how often the studio pays"
+        "summary": "Say how often the studio pays",
+        "x-studio-sites": false
       }
     },
     "/api/v1/time-cards/send": {
@@ -42999,7 +43379,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Send a week"
+        "summary": "Send a week",
+        "x-studio-sites": false
       }
     },
     "/api/v1/upkeep/backups": {
@@ -43028,7 +43409,8 @@
             "description": "A problem"
           }
         },
-        "summary": "The backups"
+        "summary": "The backups",
+        "x-studio-sites": false
       }
     },
     "/api/v1/upkeep/backups/compare": {
@@ -43068,7 +43450,8 @@
             "description": "A problem"
           }
         },
-        "summary": "A backup beside today"
+        "summary": "A backup beside today",
+        "x-studio-sites": false
       }
     },
     "/api/v1/upkeep/backups/make": {
@@ -43121,7 +43504,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make a backup now"
+        "summary": "Make a backup now",
+        "x-studio-sites": false
       }
     },
     "/api/v1/upkeep/backups/try": {
@@ -43176,7 +43560,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Try a backup"
+        "summary": "Try a backup",
+        "x-studio-sites": false
       }
     },
     "/api/v1/variables": {
@@ -43205,7 +43590,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Variables and secrets"
+        "summary": "Variables and secrets",
+        "x-studio-sites": false
       }
     },
     "/api/v1/variables/deployments/forget": {
@@ -43260,7 +43646,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Forget a test deployment"
+        "summary": "Forget a test deployment",
+        "x-studio-sites": false
       }
     },
     "/api/v1/variables/for-test": {
@@ -43316,7 +43703,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Values for a test deployment"
+        "summary": "Values for a test deployment",
+        "x-studio-sites": false
       }
     },
     "/api/v1/variables/remove": {
@@ -43374,7 +43762,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Remove a variable"
+        "summary": "Remove a variable",
+        "x-studio-sites": false
       }
     },
     "/api/v1/variables/save": {
@@ -43433,7 +43822,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Set a variable"
+        "summary": "Set a variable",
+        "x-studio-sites": false
       }
     },
     "/api/v1/variables/test-key/make": {
@@ -43486,7 +43876,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Make the key for test deployments"
+        "summary": "Make the key for test deployments",
+        "x-studio-sites": false
       }
     },
     "/api/v1/variables/test-key/remove": {
@@ -43539,7 +43930,8 @@
             "description": "A problem"
           }
         },
-        "summary": "Take back the key for test deployments"
+        "summary": "Take back the key for test deployments",
+        "x-studio-sites": false
       }
     }
   }

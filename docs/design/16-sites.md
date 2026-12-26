@@ -24,7 +24,7 @@ This section says what a site is and what may happen on it. The requirements, th
 
 **No second RPC system.** A change is already a call to a named action with typed input, and `@openmind/sdk` makes it look like a function. Another protocol would add work and no ability.
 
-**The SDK has no look.** It holds the typed calls, the sign-in and its renewal, the idempotency keys, the steps of booking and buying as plain states (`booking-flow`), and `mountPaymentBox`. It comes from npm, and for sites without a build step as one file from the instance, `/sdk/v1.js`. `v1` only gets additions. Everything also works with `fetch` alone, except that the payment box is then an `<iframe>` the site writes itself.
+**The SDK has no look.** It holds the typed calls, the sign-in and its renewal, the idempotency keys, the steps of booking and buying as plain states (`bookingFlow`), and `mountPaymentBox`. It comes from npm, and for sites without a build step as one file from the instance, `/sdk/v1.js`. `v1` only gets additions. Everything also works with `fetch` alone, except that the payment box is then an `<iframe>` the site writes itself.
 
 ```ts
 import { connect } from '@openmind/sdk';
