@@ -116,10 +116,10 @@ Measured in CI on a slowed-down phone profile: first schedule view 1.8 s or less
 
 | | 50% | 95% | 99% | Longest |
 |---|---|---|---|---|
-| All reads | 3 | 9 | 344 | 4,086 |
-| All writes | 2 | 10 | 416 | 4,223 |
-| While the backup reads | 868 | 3,713 | 4,027 | 4,223 |
-| While a restore is tried | 8 | 101 | 416 | 736 |
-| All other time | 3 | 4 | 12 | 99 |
+| All reads | 3 | 14 | 681 | 4,460 |
+| All writes | 2 | 15 | 802 | 4,598 |
+| While the backup reads | 1,267 | 4,067 | 4,391 | 4,598 |
+| While a restore is tried | 11 | 178 | 494 | 809 |
+| All other time | 3 | 5 | 16 | 117 |
 
 The backup made meanwhile came out equal when it was restored. **This was the release build in Cloudflare's own runtime, but on one computer, not at Cloudflare.** There the way over the network comes on top, and the processor is another. So it is run again on the first real instance.

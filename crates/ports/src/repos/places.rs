@@ -2,7 +2,8 @@
 
 use jiff::Timestamp;
 use openmind_contract::places::Address;
-use openmind_core::id::{Id, Location, Room, Studio};
+use openmind_core::booking::policy::BookingPolicy;
+use openmind_core::id::{Id, Location, Merchant, Room, Studio};
 use openmind_core::locale::Locale;
 use openmind_core::slug::Slug;
 use openmind_core::studio::{StudioState, StudioStyle};
@@ -20,6 +21,15 @@ pub struct StudioRow {
     pub time_zone: Zone,
     pub locale: Locale,
     pub state: StudioState,
+    pub version: u32,
+}
+
+/// Who takes the money of a studio, and what it decided.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StudioRules {
+    pub merchant: Id<Merchant>,
+    pub booking: BookingPolicy,
+    /// That of the studio.
     pub version: u32,
 }
 
@@ -50,6 +60,15 @@ pub trait PlaceRepo {
     fn add_studio(&self, studio: &StudioRow, at: Timestamp) -> Result<(), DbFault>;
     /// Everything but the slug and the state.
     fn change_studio(&self, studio: &StudioRow) -> Result<Saved, DbFault>;
+    /// `None` for a studio that is not there.
+    fn rules(&self, studio: &Id<Studio>) -> Result<Option<StudioRules>, DbFault>;
+    /// Writes only if the version is still that of the rules, and adds one to it.
+    fn set_booking_policy(
+        &self,
+        studio: &Id<Studio>,
+        policy: &BookingPolicy,
+        version: u32,
+    ) -> Result<Saved, DbFault>;
     fn set_state(&self, studio: &Id<Studio>, state: StudioState) -> Result<(), DbFault>;
 
     fn locations(&self) -> Result<Vec<LocationRow>, DbFault>;

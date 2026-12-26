@@ -75,6 +75,8 @@ export const tuesday: Schemas['OfficeSession'] = {
     ends_at: '2027-01-05T15:30:00Z',
   },
   plan,
+  booked: 0,
+  waiting: 0,
   version: 1,
 };
 

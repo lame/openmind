@@ -254,7 +254,7 @@ fn what_is_asked_for_while_it_runs_is_done_again() {
             now,
             "2027-01-06T08:00:00Z".parse().unwrap(),
         )?;
-        next = jobs.next_due()?;
+        next = jobs.next(&[JobName::BackUp])?;
         Ok(Ending::Keep)
     });
     ran.unwrap();

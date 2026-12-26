@@ -25,6 +25,7 @@ use openmind_platform::files::BucketFiles;
 use openmind_platform::messages::CloudflareEmail;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
+use openmind_ports::repos::jobs::JobName;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
 use worker::{
@@ -133,7 +134,7 @@ impl DurableObject for CompanyStore {
         let (backups, effects) = join(backups, self.send(store, secrets, &is_over)).await;
         self.tell(store);
         // Someone may have asked for something meanwhile.
-        let jobs = jobs.and_then(|_| jobs::next_due(store, WorkerClock.now()));
+        let jobs = jobs.and_then(|_| jobs::next(store, &JobName::ALL, WorkerClock.now()));
         let mut soonest = Ok(Timestamp::MAX);
         for (part, went) in [("jobs", jobs), ("effects", effects), ("backups", backups)] {
             if let Err(fault) = &went {
@@ -271,9 +272,9 @@ impl CompanyStore {
         };
         if changes {
             self.tell(store);
-            let effects = effects::due(self.outside(store, secrets));
-            let jobs = jobs::next_due(store, now);
-            self.wake_at(effects.and_then(|effects| Ok(jobs?.min(effects))))
+            let next = effects::due(self.outside(store, secrets));
+            let own = jobs::next(store, &JobName::ALL, WorkerClock.now());
+            self.wake_at(next.and_then(|next| Ok(own?.min(next))))
                 .await?;
         }
         response

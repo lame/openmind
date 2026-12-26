@@ -146,12 +146,13 @@ The synchronous closure is the point: the compiler makes "no network call inside
 Repositories are traits in `ports`, so `app` never sees SQL. One shows the pattern:
 
 ```rust
-pub trait BookingRepo {
-    fn facts(&self, session: Id<Session>, person: Id<Person>, now: Timestamp) -> Result<Option<BookingFacts>, DbFault>;
-    fn insert(&self, booking: &NewBooking) -> Result<(), DbFault>;
+pub trait BookingRepo { // the main part
+    fn live(&self, session: &Id<Session>, person: &Id<Person>) -> Result<Option<BookingRow>, DbFault>;
+    fn filled(&self, session: &Id<Session>, but: &Id<Person>, now: Timestamp) -> Result<Filled, DbFault>;
+    fn add(&self, booking: &BookingRow) -> Result<(), DbFault>;
     /// Writes only if the version is still the one that was read.
-    fn set_state(&self, id: Id<Booking>, seen: Version, to: BookingState, now: Timestamp) -> Result<Saved, DbFault>;
-    fn next_in_line(&self, session: Id<Session>) -> Result<Option<Id<Booking>>, DbFault>;
+    fn change(&self, booking: &BookingRow) -> Result<Saved, DbFault>;
+    fn first_in_line(&self, session: &Id<Session>, mode: Attendance) -> Result<Option<BookingRow>, DbFault>;
 }
 pub enum Saved { Yes, SomeoneElseChangedIt }
 
@@ -333,7 +334,7 @@ A connection's write is dropped with the reason "switched off" until its switch 
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum JobName { ReleaseHolds, MoveWaitlists, MakeSessions, FinishSessions, MarkNoShows, BillMemberships, EarnRevenue, ExpirePasses,
+pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses,
                    DueMessages, RuleTags, Measures, CheckBooks, SettlePayments, CloseLiveRooms,
                    CheckConnections, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, WebhookFanOut,
                    Playbooks, Recipes, BackUp, TryBackup, Retention, Erase, ImportStep }

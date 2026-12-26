@@ -25,6 +25,18 @@ agents: with ReadStudio
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
+agents: with BookForPeople
+  check_in *
+  undo_check_in *
+  mark_no_show *
+
+people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
+sign-in: usual
+agents: with ReadPeople
+  get_roster *
+
+people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
+sign-in: usual
 agents: with ReadStudio
   list_staff
   get_office_schedule
@@ -58,11 +70,21 @@ agents: with ReadPeople
   list_people
   get_person
   list_tags
+  list_client_bookings
+  list_client_passes
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
 agents: with more than one scope
   propose_changes
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
+sign-in: usual
+agents: proposes with BookForPeople
+  book_for_client *
+  cancel_for_client *
+  forgive_booking *
+  use_pass *
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -131,6 +153,7 @@ sign-in: usual
 agents: proposes with EditOffer
   change_location *
   archive_location *
+  set_booking_rules
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
@@ -187,6 +210,7 @@ agents: never
   change_studio
   open_studio
   close_studio
+  go_live
   create_api_key
   add_program
   make_backup
@@ -257,6 +281,7 @@ agents: with ReadPublic
   choose_version
   list_instructors
   get_schedule
+  get_booking_rules
 
 people: anyone signed in
 sign-in: again
@@ -292,9 +317,22 @@ agents: never
 
 people: anyone signed in
 sign-in: usual
+agents: with BookForMe
+  book_session *
+  cancel_booking *
+
+people: anyone signed in
+sign-in: usual
 agents: with Draft
   list_change_sets
   get_change_set *
   apply_changes *
   refuse_changes *
+
+people: anyone signed in
+sign-in: usual
+agents: with MySchedule
+  get_booking_options *
+  list_my_bookings
+  list_my_passes
 

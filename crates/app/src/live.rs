@@ -96,7 +96,8 @@ fn sort(happened: &Happened, news: &mut News) {
         _ => {}
     }
     let topic = match happened.subject_kind.as_str() {
-        "session" | "series" => SCHEDULE,
+        "session" | "series" | "booking" => SCHEDULE,
+        "pass" => PEOPLE,
         "person" => {
             news.tell.insert(of_person(id));
             PEOPLE

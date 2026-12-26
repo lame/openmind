@@ -61,7 +61,7 @@ impl Classes {
         }
     }
 
-    fn on(&self, day: &str, plan: Plan) -> CreateSession {
+    pub fn on(&self, day: &str, plan: Plan) -> CreateSession {
         CreateSession {
             studio_id: id(1),
             service_id: self.service.clone(),
@@ -71,7 +71,7 @@ impl Classes {
         }
     }
 
-    fn planned(&self, day: &str, time: &str) -> Id<Session> {
+    pub fn planned(&self, day: &str, time: &str) -> Id<Session> {
         let made: SessionCreated = read(self.office.act(ANA, &self.on(day, self.plan(time))));
         made.session_id
     }
@@ -83,14 +83,14 @@ impl Classes {
         schedule.items
     }
 
-    fn public(&self, more: &str) -> Schedule {
+    pub fn public(&self, more: &str) -> Schedule {
         let studio = id::<StudioKind>(1);
         let asked = format!("studio_id={studio}&from=2027-01-04&to=2027-01-10{more}");
         read(self.office.ask::<GetSchedule>(4, pairs(&asked)))
     }
 }
 
-fn pairs(text: &str) -> Sent<'_> {
+pub fn pairs(text: &str) -> Sent<'_> {
     Sent {
         input: Input::Pairs(text),
         idempotency_key: None,
@@ -107,7 +107,7 @@ pub fn day_of(outcome: Outcome) -> (ProblemCode, String) {
     (problem.code, day)
 }
 
-fn change(session: Id<Session>, day: &str, plan: Plan, version: u32) -> ChangeSession {
+pub fn change(session: Id<Session>, day: &str, plan: Plan, version: u32) -> ChangeSession {
     ChangeSession {
         studio_id: id(1),
         session_id: session,
@@ -117,7 +117,7 @@ fn change(session: Id<Session>, day: &str, plan: Plan, version: u32) -> ChangeSe
     }
 }
 
-fn cancel(session: Id<Session>) -> CancelSession {
+pub fn cancel(session: Id<Session>) -> CancelSession {
     CancelSession {
         studio_id: id(1),
         session_id: session,

@@ -74,6 +74,8 @@ kinds! {
     Room = "roo",
     Service = "svc",
     Series = "ser",
+    Booking = "bkg",
+    PassUse = "use",
     ChangeSet = "chg",
     Backup = "bak",
 }

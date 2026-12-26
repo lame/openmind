@@ -1,11 +1,13 @@
 //! Timed work of our own.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use openmind_ports::database::{DbFault, Sql};
 use openmind_ports::repos::jobs::{JobName, JobRepo, JobRow};
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, first, maybe_time, number, word};
+use crate::columns::{at, chosen, first, number, time, word};
 
 impl<S: Sql> JobRepo for SqlRepos<'_, S> {
     fn due(&self, among: &[JobName], now: Timestamp) -> Result<Vec<JobRow>, DbFault> {
@@ -52,6 +54,42 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn wake(&self, job: JobName, by: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO jobs (job, next_at) VALUES (?1, ?2)
+             ON CONFLICT DO UPDATE SET next_at = min(next_at, ?2)",
+            &[word(&job)?, at(by)],
+        )?;
+        Ok(())
+    }
+
+    fn next(&self, among: &[JobName]) -> Result<Option<Timestamp>, DbFault> {
+        let found = self.0.rows("SELECT job, next_at FROM jobs", &[], |row| {
+            Ok((chosen(row, "job")?, time(row, "next_at")?))
+        })?;
+        let found: BTreeMap<JobName, Timestamp> = found.into_iter().collect();
+        let times: Option<Vec<_>> = among.iter().map(|job| found.get(job).copied()).collect();
+        Ok(times.and_then(|times| times.into_iter().min()))
+    }
+
+    fn cursor(&self, job: JobName) -> Result<Option<String>, DbFault> {
+        let found = self.0.rows(
+            "SELECT cursor_json FROM jobs WHERE job = ?",
+            &[word(&job)?],
+            |row| row.maybe_text("cursor_json"),
+        )?;
+        Ok(first(found).flatten())
+    }
+
+    fn set_cursor(&self, job: JobName, cursor: &str, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO jobs (job, next_at, cursor_json) VALUES (?1, ?2, ?3)
+             ON CONFLICT DO UPDATE SET cursor_json = ?3",
+            &[word(&job)?, at(now), cursor.into()],
+        )?;
+        Ok(())
+    }
+
     fn failed(&self, job: JobName, fault: &str, next: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO jobs (job, next_at, last_fault_json, faults_in_a_row)
@@ -82,12 +120,6 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
             &[word(&job)?, at(now)],
         )?;
         Ok(())
-    }
-
-    fn next_due(&self) -> Result<Option<Timestamp>, DbFault> {
-        let next = "SELECT min(next_at) AS next_at FROM jobs";
-        let found = self.0.rows(next, &[], |row| maybe_time(row, "next_at"))?;
-        Ok(first(found).flatten())
     }
 
     fn is_failing(&self, job: JobName) -> Result<bool, DbFault> {

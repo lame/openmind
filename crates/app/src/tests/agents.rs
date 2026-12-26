@@ -190,7 +190,12 @@ fn a_client_is_asked_only_for_what_is_of_use_to_a_client() {
         scope: None,
         ..asked(&office.program())
     };
-    assert_eq!(info(office.asks(BO, &all)).scopes, [ApiScope::ReadPublic]);
+    let own = [
+        ApiScope::ReadPublic,
+        ApiScope::MySchedule,
+        ApiScope::BookForMe,
+    ];
+    assert_eq!(info(office.asks(BO, &all)).scopes, own);
     assert!(info(office.asks(ANA, &all)).scopes.len() > 5);
 }
 

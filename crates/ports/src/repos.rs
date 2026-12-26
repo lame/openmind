@@ -5,11 +5,12 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
+use openmind_core::booking::BookingState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    ApiGrant, AuthSession, ChangeSet, Channel, ClientLevel, Company as CompanyKind, CustomRole,
-    Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Person, PersonLevel, Product,
-    RoleGrant, Series, Service, Session, SocialPost, Studio, Tag,
+    ApiGrant, AuthSession, Booking, ChangeSet, Channel, ClientLevel, Company as CompanyKind,
+    CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Pass, Person,
+    PersonLevel, Product, RoleGrant, Series, Service, Session, SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -27,6 +28,7 @@ use crate::effects::{EffectRepo, Notice};
 
 pub mod agents;
 pub mod backups;
+pub mod bookings;
 pub mod books;
 pub mod change_sets;
 pub mod directory;
@@ -37,6 +39,7 @@ pub mod levels;
 pub mod marketing;
 pub mod media;
 pub mod outside;
+pub mod passes;
 pub mod people;
 pub mod places;
 pub mod products;
@@ -48,6 +51,7 @@ pub mod team;
 
 use agents::AgentRepo;
 use backups::BackupRepo;
+use bookings::BookingRepo;
 use books::BookRepo;
 use change_sets::ChangeSetRepo;
 use directory::DirectoryRepo;
@@ -58,6 +62,7 @@ use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use outside::OutsideRepo;
+use passes::PassRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
 use products::ProductRepo;
@@ -91,6 +96,7 @@ pub trait Repos {
     fn agents(&self) -> &dyn AgentRepo;
     fn backups(&self) -> &dyn BackupRepo;
     fn change_sets(&self) -> &dyn ChangeSetRepo;
+    fn bookings(&self) -> &dyn BookingRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
     fn directory(&self) -> &dyn DirectoryRepo;
@@ -104,6 +110,7 @@ pub trait Repos {
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
     fn outside(&self) -> &dyn OutsideRepo;
+    fn passes(&self) -> &dyn PassRepo;
     fn people(&self) -> &dyn PeopleRepo;
     fn places(&self) -> &dyn PlaceRepo;
     fn posts(&self) -> &dyn PostRepo;
@@ -268,6 +275,37 @@ pub enum DomainEvent {
         tag: Id<Tag>,
     },
     ClientLevelsChanged,
+    WentLive {
+        merchant: Id<Merchant>,
+    },
+    /// Also when it is new.
+    BookingMoved {
+        booking: Id<Booking>,
+        session: Id<Session>,
+        to: BookingState,
+    },
+    PassUsed {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    PassUseReturned {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    /// The visit took place or is lost, so what was paid for it is earned.
+    PassUseFinal {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    /// It was final, and is given back after all.
+    PassUseUndone {
+        pass: Id<Pass>,
+        booking: Id<Booking>,
+    },
+    PassExtended {
+        pass: Id<Pass>,
+        until: Date,
+    },
     /// What it is, or what it costs.
     ProductChanged {
         product: Id<Product>,
@@ -335,65 +373,45 @@ pub enum DomainEvent {
     },
 }
 
+/// One line for each kind of thing: its name, the field with its id, and the events about it.
+macro_rules! subjects {
+    ($event:expr, {
+        $($kind:ident $id:ident: $($about:ident)|+;)+
+    }, company: $($company:ident)|+) => {
+        match $event {
+            $($(DomainEvent::$about { $id, .. })|+ => (stringify!($kind), $id.as_str()),)+
+            $(DomainEvent::$company { .. })|+ => ("company", "company"),
+        }
+    };
+}
+
 impl DomainEvent {
     /// The kind and id of what the event is about.
     pub fn subject(&self) -> (&'static str, &str) {
-        match self {
-            Self::CompanyFounded { .. }
-            | Self::CompanyChanged { .. }
-            | Self::ClientLevelsChanged
-            | Self::TagsChanged
-            | Self::ProgramsChanged
-            | Self::BackupsChanged
-            | Self::SignInProviderSet { .. }
-            | Self::SignInProviderRemoved { .. } => ("company", "company"),
-            Self::CustomRoleSaved { role } | Self::CustomRoleArchived { role } => {
-                ("custom_role", role.as_str())
-            }
-            Self::StudioChanged { studio }
-            | Self::StudioOpened { studio }
-            | Self::StudioClosed { studio } => ("studio", studio.as_str()),
-            Self::ProductChanged { product } => ("product", product.as_str()),
-            Self::BooksClosed { merchant, .. } | Self::TaxRatesChanged { merchant } => {
-                ("merchant", merchant.as_str())
-            }
-            Self::SessionPlanned { session }
-            | Self::SessionChanged { session }
-            | Self::SessionOpened { session }
-            | Self::SessionCancelled { session } => ("session", session.as_str()),
-            Self::SeriesStarted { series }
-            | Self::SeriesEnded { series }
-            | Self::SessionNotMade { series, .. } => ("series", series.as_str()),
-            Self::ChangesProposed { set }
-            | Self::ChangesApplied { set }
-            | Self::ChangesRefused { set } => ("change_set", set.as_str()),
-            Self::ServiceChanged { service } => ("service", service.as_str()),
-            Self::ChannelChanged { channel } => ("channel", channel.as_str()),
-            Self::MarketingPlanChanged { plan } => ("marketing_plan", plan.as_str()),
-            Self::ShortLinkChanged { code } => ("short_link", code),
-            Self::ExperimentChanged { experiment, .. } => ("experiment", experiment.as_str()),
-            Self::MediaChanged { media } => ("media", media.as_str()),
-            Self::IdeaChanged { idea } => ("idea", idea.as_str()),
-            Self::PostChanged { post, .. } => ("post", post.as_str()),
-            Self::PersonJoined { person }
-            | Self::AgentAllowed { person, .. }
-            | Self::AgentStopped { person, .. }
-            | Self::InstructorChanged { person }
-            | Self::PersonArchived { person }
-            | Self::PersonRestored { person }
-            | Self::ContactsChanged { person }
-            | Self::GuardiansChanged { person }
-            | Self::PersonTagged { person, .. }
-            | Self::PersonUntagged { person, .. }
-            | Self::RoleGiven { person, .. }
-            | Self::RoleTaken { person, .. }
-            | Self::ClientLevelGiven { person, .. }
-            | Self::ClientLevelEnded { person, .. }
-            | Self::PersonChanged { person }
-            | Self::SignedIn { person, .. }
-            | Self::SessionEnded { person, .. }
-            | Self::SignInWaysChanged { person, .. } => ("person", person.as_str()),
-        }
+        subjects!(self, {
+            custom_role role: CustomRoleSaved | CustomRoleArchived;
+            studio studio: StudioChanged | StudioOpened | StudioClosed;
+            product product: ProductChanged;
+            merchant merchant: BooksClosed | TaxRatesChanged | WentLive;
+            session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
+            booking booking: BookingMoved;
+            pass pass: PassUsed | PassUseReturned | PassUseFinal | PassUseUndone | PassExtended;
+            series series: SeriesStarted | SeriesEnded | SessionNotMade;
+            change_set set: ChangesProposed | ChangesApplied | ChangesRefused;
+            service service: ServiceChanged;
+            channel channel: ChannelChanged;
+            marketing_plan plan: MarketingPlanChanged;
+            short_link code: ShortLinkChanged;
+            experiment experiment: ExperimentChanged;
+            media media: MediaChanged;
+            idea idea: IdeaChanged;
+            post post: PostChanged;
+            person person: PersonJoined | PersonChanged | PersonArchived | PersonRestored
+                | PersonTagged | PersonUntagged | ContactsChanged | GuardiansChanged
+                | InstructorChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
+                | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;
+        }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged
+            | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved)
     }
 }
 

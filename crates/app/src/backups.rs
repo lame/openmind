@@ -149,7 +149,10 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
                 }
                 try_one(tools, ask).await
             }
-            JobName::MakeSessions | JobName::FinishSessions => continue,
+            JobName::MakeSessions
+            | JobName::FinishSessions
+            | JobName::MoveWaitlists
+            | JobName::SettleVisits => continue,
         };
         note(tools.store, ask, |repos| match &went {
             Ok(next) => repos.jobs().went_well(job.name, ask.now, *next),
@@ -157,7 +160,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
         })?;
     }
     let latest = after(ask.now, HOUR);
-    let next = look(tools.store, |repos| repos.jobs().next_due())?;
+    let next = look(tools.store, |repos| repos.jobs().next(&JobName::BACKUPS))?;
     Ok(next.map_or(latest, |next| next.min(latest)))
 }
 

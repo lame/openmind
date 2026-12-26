@@ -37,25 +37,25 @@ pub fn decide_booking(facts: &BookingFacts, ask: &BookingAsk, now: Timestamp)
     -> Result<BookingPlan, BookingRefusal>;
 
 pub struct BookingFacts {
-    pub session: SessionFacts,            // state, start, end, capacity by attendance mode
-    pub taken: SeatCount,                 // booked, attended, live holds and offers, by mode
-    pub person: PersonFacts,              // state, age on the day, has a clashing booking
-    pub policy: BookingPolicy,            // opens and closes how long before the start
-    pub passes: Vec<PassFacts>,           // usable-looking passes, with coverage and uses left
-    pub forms_missing: Vec<Id<Form>>,
-    pub current: Option<BookingState>,    // an existing booking for the same person and session
+    pub session: SessionFacts,            // state, start, end, places by attendance mode, what a pass must cover
+    pub taken: Places,                    // by others: booked, attended, live holds and offers
+    pub waiting: u32,
+    pub person: Standing,                 // forms and an age limit join with the forms
+    pub clash: Option<Id<Session>>,
+    pub policy: BookingPolicy,            // opens and closes how long before the start, waitlist, costs
+    pub passes: Vec<PassFacts>,           // with coverage and uses left
+    pub current: Option<BookingState>,    // a live booking of the same person for the session
 }
 pub enum BookingPlan {
-    Confirm { pay_with: PayWith, seat: SeatMode },
-    HoldForPayment { until: Timestamp, seat: SeatMode },
-    JoinWaitlist { order: u32 },
-    AlreadyBooked,
+    Confirm { pay: PayWith },
+    HoldForPayment { until: Timestamp },
+    JoinWaitlist,
+    Already(BookingState),
 }
-pub enum PayWith { Pass { id: Id<Entitlement>, uses: NonZeroU16, value: Cents }, Free, Desk }
+pub enum PayWith { Pass(PassUse), AtDesk }
 pub enum BookingRefusal {
-    NotOpenYet { opens_at: Timestamp }, Closed, SessionCancelled, Full { waitlist: Waitlist },
-    NeedsForms(NonEmpty<Id<Form>>), NoUsablePass(Vec<PassProblem>), Clash { with: Id<Session> },
-    AgeLimit, PersonNotActive, NotAllowedForThisPerson,
+    NotOpenYet { opens_at: Timestamp }, Closed, SessionCancelled, Full { can_wait: CanWait },
+    NotHeldThatWay, NoUsablePass(Vec<Unusable>), Clash { with: Id<Session> }, PersonNotActive,
 }
 ```
 
@@ -74,12 +74,14 @@ Each is an enum with one function, `next(state, event) -> Result<State, NotAllow
 | held | hold ran out, or payment given up | cancelled |
 | waitlisted | a seat opens, policy is "book them" | booked |
 | waitlisted | a seat opens, policy is "ask them" | offered |
+| waitlisted | their turn comes, but they can no longer book | cancelled |
 | offered | accepted | booked |
 | offered | offer ran out or was declined | cancelled |
 | booked | cancelled in time | cancelled |
 | booked | cancelled late | late_cancelled |
 | booked, no_show | checked in | attended |
-| booked | class ended, not checked in, policy marks it | no_show |
+| booked | a day after the class, not checked in, policy marks it | no_show |
+| late_cancelled, no_show | staff let it pass | cancelled, and the use is returned |
 | attended | check-in undone within 24 h | booked |
 | any live state | the studio cancels the class | cancelled, and the use is returned |
 
@@ -106,7 +108,7 @@ Needing a `&LiveMerchant`: booking by a client, holds, waitlist moves, no-shows 
 
 In `shadow`, staff can sign in, look around, correct set-up and practise in the preview. Sessions move to `finished` by time, but bookings stay `booked` until the next catch-up brings the real outcome from the old system. Clients see "opens on ...".
 
-`paused` is set by an owner, or by a restore: clients can read but not book or buy, and nothing is charged or sent until a person turns it on again. What became due in the pause is listed first, and the person chooses.
+`paused` is set by an owner, or by a restore: clients can read but not book or buy, and nothing is charged or sent until a person turns it on again. What became due in the pause is listed first, and the person chooses. The settling of visits has to wait in a pause too: the command that pauses must come with that.
 
 A franchise can go live one merchant at a time.
 
@@ -132,8 +134,12 @@ A franchise can go live one merchant at a time.
 
 - Seats taken = booked + attended + holds and offers that have not run out. An expired hold counts as free at once, before the clean-up job runs.
 - A hold lasts 10 minutes. It is made only when the person must pay.
-- When a seat opens, the first in line is booked or offered it, by studio policy. An offer lasts `offer_minutes`, cut short at the cancellation deadline. Inside the last `quiet_before_start` minutes, nobody is booked automatically, so no one is charged for a class they did not know they had.
-- A waitlisted person's pass is checked again at that moment. If it no longer works, they are skipped and told why.
+- When a seat opens, the first in line is booked or offered it, by studio policy. After the cancellation deadline they are always asked first, because they could not give it back for free. An offer lasts `offer_minutes`, but never past the moment booking closes or the last `quiet_minutes` begin. Then nobody is moved, and whoever comes first can book. When the class or the rules move, open offers are shortened to match.
+- Whoever joins the line says how they pay (a pass, or at the desk when staff add them), and that still counts when their turn comes.
+- A waitlisted person's pass, and whether they are free, is checked again when a place opens for them, never while it is still full. If it no longer works, they are skipped and told why.
+- Who cancels late and then books the same class again pays once: the first visit is given back.
+- When the studio cancels a class, whoever had cancelled late gets the visit back too.
+- A use is earned once (`earned_uses`), when the outcome is final or at a late cancel. Giving it back later undoes that. Sessions from before the studio went live are never earned here.
 - Late cancel and no-show: policy says keep the use, charge a fee, or neither. A fee is an ordinary order, so it appears in the books and can be refunded.
 - When the studio cancels a class, every use is returned, and a pass that would run out within 7 days is extended by the policy's days.
 
