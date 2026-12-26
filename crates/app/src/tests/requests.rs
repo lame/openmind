@@ -14,6 +14,7 @@ use super::private::{ELEVEN, FRIDAY, NINE, Private};
 use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
+use crate::live::{newest, news};
 
 /// Friday at three in the afternoon, when nobody can be booked.
 const THREE: &str = "2027-01-08T20:00:00Z";
@@ -234,6 +235,17 @@ fn only_those_it_concerns_see_and_answer_a_request() {
     let refused = private.answer(BO, &request, for_ana);
     assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
     assert!(private.answer(BO, &request, at(THREE)).is_ok());
+}
+
+#[test]
+fn both_sides_hear_that_a_request_moved() {
+    let private = Private::open();
+    let store = &private.desk.classes.office.studio.store;
+    let before = newest(store).unwrap();
+    private.request(EVE);
+    let heard = news(store, before).unwrap();
+    let eve = format!("person:{}", id::<Person>(EVE));
+    assert_eq!(heard.tell, [eve, "schedule".to_owned()].into());
 }
 
 #[test]
