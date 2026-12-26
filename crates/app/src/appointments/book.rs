@@ -7,7 +7,7 @@ use openmind_contract::bookings::BookingMade;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::appointment::{HeldAt, Way};
-use openmind_core::booking::{AskedBy, BookingAsk, IfFull, PayWish};
+use openmind_core::booking::{AskedBy, BookingAsk, BookingState, IfFull, PayWish};
 use openmind_core::id::{Id, Person, Room, Session};
 use openmind_core::pass::Wish;
 use openmind_core::schedule::{Changed, SessionState, Slot};
@@ -19,7 +19,10 @@ use super::option;
 use super::times::{Later, Search, check_shown, open_studio, pick, rooms_here, staff_here};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::booking::client::{made, wish};
-use crate::booking::{Guest, Place, book, works_the_desk};
+use crate::booking::paying::check_not_too_many;
+use crate::booking::waitlist::fill;
+use crate::booking::{Guest, Place, book, is_over, works_the_desk};
+use crate::due::due_now;
 use crate::family::on_behalf_of;
 use crate::homes::home;
 use crate::plan::{check_free, on_day, setting};
@@ -46,7 +49,7 @@ pub fn staging(held_at: HeldAt, instructor: Id<Person>, room: Option<Id<Room>>) 
     }
 }
 
-pub(super) fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> SessionRow {
+pub fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> SessionRow {
     let option = search.option;
     SessionRow {
         id,
@@ -69,6 +72,15 @@ pub(super) fn session(search: &Search<'_>, taken: Taken, id: Id<Session>) -> Ses
     }
 }
 
+/// Adds the session, for whoever is to come to it.
+pub fn plan(row: SessionRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Place, Stop> {
+    repos.schedule().add_session(&row)?;
+    let session = row.id.clone();
+    let event = DomainEvent::SessionPlanned { session };
+    repos.events().add(&event, ask.actor, ask.now)?;
+    Place::of(row, repos)
+}
+
 /// Plans the session, and books its place.
 pub(super) fn begin(
     row: SessionRow,
@@ -77,11 +89,7 @@ pub(super) fn begin(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<BookingRow, Stop> {
-    repos.schedule().add_session(&row)?;
-    let session = row.id.clone();
-    let event = DomainEvent::SessionPlanned { session };
-    repos.events().add(&event, ask.actor, ask.now)?;
-    let place = Place::of(row, repos)?;
+    let place = plan(row, repos, ask)?;
     place.check_ours()?;
     if by == AskedBy::Client && place.live.is_none() {
         return Err(ProblemCode::NotLive.into());
@@ -92,7 +100,12 @@ pub(super) fn begin(
         pay,
         if_full: IfFull::Refuse,
     };
-    book(&place, guest, &wish, repos, ask)
+    let row = book(&place, guest, &wish, repos, ask)?;
+    if row.state == BookingState::Held && due_now(&row, &place, repos, ask)?.is_none() {
+        // It would be kept, and there is nothing to pay it with.
+        return Err(ProblemCode::NoUsablePass.into());
+    }
+    Ok(row)
 }
 
 /// The same session, booked a moment ago. Whoever taps twice gets one.
@@ -118,7 +131,15 @@ fn booked_before(
                 == search.home.map(|home| &home.id)
             && (search.with.is_none() || search.with == visit.session.staging.instructor.as_ref())
     });
-    Ok(same.map(|visit| visit.booking))
+    let Some(visit) = same else {
+        return Ok(None);
+    };
+    if is_over(&visit.booking, ask.now) {
+        // Nobody paid in time. The time is free again, also for whoever let it go.
+        fill(&Place::of(visit.session, repos)?, repos, ask)?;
+        return Ok(None);
+    }
+    Ok(Some(visit.booking))
 }
 
 const MOST_COMING: u32 = 200;
@@ -129,7 +150,7 @@ impl Command for BookAppointment {
         name: "book_appointment",
         path: "/api/v1/appointments/book",
         title: "Book a private session",
-        description: "Books a free time for the person who asks, or for someone they look after, and takes the visit from a pass. A time that someone else took meanwhile is refused, with the closest ones that are free.",
+        description: "Books a free time for the person who asks, or for someone they look after, and takes the visit from a pass. A time that someone else took meanwhile is refused, with the closest ones that are free. Where it is paid at booking, whoever has no pass gets the state `held`: the time is kept for ten minutes. Then `start_checkout` with this `booking_id` and no lines pays what is due, and books it.",
         from: CalledFrom::StudioSites,
         scope: Some(ApiScope::BookForMe),
     };
@@ -189,7 +210,9 @@ impl Command for BookAppointment {
         };
         let how = (AskedBy::Client, wish(self.pass_id.as_ref()));
         let row = session(&search, taken, ask.new_id()?);
-        Ok(made(begin(row, &guest, how, repos, ask)?))
+        let row = begin(row, &guest, how, repos, ask)?;
+        check_not_too_many(&row, repos, ask)?;
+        Ok(made(row))
     }
 }
 

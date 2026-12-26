@@ -10,11 +10,12 @@ use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
-use openmind_ports::repos::orders::{BookingPart, OrderRow};
+use openmind_ports::repos::orders::{BookingPart, OrderRow, SoldThrough};
 
 use crate::action::{Ask, Stop};
 use crate::bills::{Due, let_go, make, price_of};
 use crate::booking::Place;
+use crate::due::is_for_a_booking;
 use crate::sales::refund::all_back;
 
 /// The deposit that pays for this booking, owed or paid. One that went back pays for nothing: the
@@ -51,7 +52,7 @@ pub fn was_asked(booking: &Id<Booking>, repos: &dyn Repos) -> Result<bool, DbFau
 }
 
 fn is_owed(order: &OrderRow) -> bool {
-    order.state == OrderState::AwaitingPayment
+    order.through == SoldThrough::Billing && order.state == OrderState::AwaitingPayment
 }
 
 fn has_money(order: &OrderRow) -> bool {
@@ -174,10 +175,33 @@ pub fn come_back(booking: &Id<Booking>, repos: &dyn Repos, ask: &Ask<'_>) -> Res
     no_rest(booking, repos, ask)?;
     let deposit = parts(booking, BookingPart::Deposit, repos)?.into_iter();
     let rest = parts(booking, BookingPart::Rest, repos)?;
-    for order in deposit.chain(rest).filter(has_money) {
+    let whole = of_no_more_use(booking, repos)?;
+    for order in deposit.chain(rest).chain(whole).filter(has_money) {
         all_back(&order, repos, ask)?;
     }
     Ok(())
+}
+
+/// Whoever paid all of a session on the web keeps the visit for another day, if they could book the
+/// same with it. If not, they paid for nothing, and the money goes back.
+fn of_no_more_use(booking: &Id<Booking>, repos: &dyn Repos) -> Result<Option<OrderRow>, Stop> {
+    let whole = parts(booking, BookingPart::Whole, repos)?.into_iter();
+    // The pass of a bill is kept, because staff can let go of it.
+    let mut whole = whole.filter(|order| order.through == SoldThrough::Web);
+    let (Some(order), Some(row)) = (whole.next(), repos.bookings().get(booking)?) else {
+        return Ok(None);
+    };
+    let session = Place::read(&row.session, repos)?.facts();
+    for line in repos.orders().lines(&order.id)? {
+        let pass = line.pass.as_ref().map(|pass| repos.passes().get(pass));
+        let pass = pass.transpose()?.flatten();
+        if !is_for_a_booking(&order, &line.line)
+            || pass.is_some_and(|pass| pass.facts.use_for(&session.cover, session.uses).is_ok())
+        {
+            return Ok(None);
+        }
+    }
+    Ok(Some(order))
 }
 
 /// For who owes or paid a deposit, the kind of session says what a late cancel or a missed session

@@ -6,7 +6,7 @@ import type { Messages } from '../../i18n/messages.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { useClock } from '../../parts/clock.ts';
 import { type Entry, Known } from '../../parts/known.tsx';
-import { PayForPlace } from '../../parts/offers.tsx';
+import { PayForPlace, PayWhatIsDue } from '../../parts/offers.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
@@ -129,6 +129,7 @@ function About({ visit }: { visit: Visit }) {
 function Coming({ visit, person }: { visit: Visit; person: string }) {
   const texts = useMessages().bookingPage;
   const { state, session_id, attendance } = visit;
+  const isPrivate = visit.appointment_option_id != null;
   return (
     <Item
       actions={
@@ -142,7 +143,10 @@ function Coming({ visit, person }: { visit: Visit; person: string }) {
                 {texts.takePlace}
               </ActButton>
             )}
-            {state === 'held' && (
+            {state === 'held' && isPrivate && (
+              <PayWhatIsDue studioId={visit.studio_id} bookingId={visit.booking_id} />
+            )}
+            {state === 'held' && !isPrivate && (
               <OpenForm label={texts.payNow} title={texts.payNow} isShow>
                 {(_, close) => (
                   <>

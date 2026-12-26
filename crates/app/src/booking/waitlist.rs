@@ -12,6 +12,7 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::jobs::JobName;
 
+use super::cancel::gone;
 use super::paying::no_more_to_pay;
 use super::{Place, facts, pay, step, wish_of};
 use crate::action::{Ask, Stop};
@@ -27,13 +28,25 @@ enum Next {
     Stop,
 }
 
+fn end_those_over(place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let session = &place.session.id;
+    let over = repos.bookings().run_out(Some(session), ask.now, ALL)?;
+    // A private session is there only for who booked it.
+    let is_gone = place.option.is_some() && !over.is_empty();
+    for row in over {
+        step(row, BookingEvent::RanOut, None, repos, ask)?;
+    }
+    if is_gone {
+        gone(place, repos, ask)?;
+    }
+    Ok(())
+}
+
 /// Ends the holds and offers that ran out, and gives what is free to those who wait. It is called
 /// in the same transaction as whatever freed a place, so no place is ever free and waited for.
 pub fn fill(place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let session = &place.session;
-    for row in repos.bookings().run_out(Some(&session.id), ask.now, ALL)? {
-        step(row, BookingEvent::RanOut, None, repos, ask)?;
-    }
+    end_those_over(place, repos, ask)?;
     let policy = &place.rules.booking;
     shorten_offers(place, repos, ask)?;
     let is_open = place.live.is_some()

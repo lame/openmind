@@ -10,7 +10,7 @@ use openmind_core::appointment::PaidWhen;
 use openmind_core::booking::policy::{BookingPolicy, WaitlistRule, WithoutPass};
 use openmind_core::booking::{
     Attendance, BookingAsk, BookingEvent, BookingFacts, BookingPlan, BookingRefusal, BookingState,
-    CanWait, Ended, PayWish, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
+    CanWait, Ended, HOLD, PayWish, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
 };
 use openmind_core::id::{Booking, Id, Person, Session, Studio};
 use openmind_core::merchant::{KeepsBooks, LiveMerchant, MerchantState};
@@ -18,6 +18,7 @@ use openmind_core::money::Cents;
 use openmind_core::pass::{PassFacts, UsesLeft, Wish};
 use openmind_core::product::SessionToCover;
 use openmind_core::schedule::SessionState;
+use openmind_core::sign_in::after;
 use openmind_core::studio::StudioState;
 use openmind_core::telling::BookingNews;
 use openmind_ports::database::DbFault;
@@ -76,7 +77,7 @@ fn policy_of(option: &OptionRow, studio: BookingPolicy) -> BookingPolicy {
         closes_minutes: 0,
         waitlist: WaitlistRule::Off,
         without_pass: match option.paid {
-            PaidWhen::AtBooking | PaidWhen::Deposit => WithoutPass::Refuse,
+            PaidWhen::AtBooking | PaidWhen::Deposit => WithoutPass::PayOnline,
             PaidWhen::After | PaidWhen::Invoice => WithoutPass::AtDesk,
         },
         ..studio
@@ -123,6 +124,18 @@ impl Place {
             books: KeepsBooks::check(merchant.id.clone(), merchant.zone.clone(), merchant.state),
             live: LiveMerchant::check(merchant.id, merchant.zone, merchant.state),
         })
+    }
+
+    /// A private session is over once the time to pay for it is, and that may be now.
+    fn check_still_there(&self, repos: &dyn Repos) -> Result<(), Stop> {
+        if self.option.is_none() {
+            return Ok(());
+        }
+        let session = repos.schedule().session(&self.session.id)?;
+        let is_open = session.is_some_and(|session| session.state == SessionState::Open);
+        is_open
+            .then_some(())
+            .ok_or_else(|| ProblemCode::NotOpen.into())
     }
 
     pub fn takes_cards(&self, repos: &dyn Repos) -> Result<bool, DbFault> {
@@ -410,6 +423,7 @@ pub fn book(
 ) -> Result<BookingRow, Stop> {
     // Those who wait come first, so a place that is free now is free for anyone.
     waitlist::fill(place, repos, ask)?;
+    place.check_still_there(repos)?;
     let current = current(place, guest.person, repos, ask.now)?;
     let facts = facts(place, guest.person, current.as_ref(), repos, ask.now)?;
     let wish = &BookingAsk {
@@ -495,6 +509,18 @@ fn begin(
     let news = matches!(start, Start::HasPlace).then_some(BookingNews::Booked);
     moved(&row, news, repos, ask)?;
     Ok(row)
+}
+
+/// Keeps the one place of a private session for someone whose money is here already.
+pub fn keep_for(
+    place: &Place,
+    guest: &Guest<'_>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<BookingRow, Stop> {
+    let until = after(ask.now, HOLD);
+    let how = (place.usual_mode(), Start::Pays { until });
+    begin(place, guest, how, repos, ask)
 }
 
 /// Someone who waited, got an offer or had a place kept, takes the place.

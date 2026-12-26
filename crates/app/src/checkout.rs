@@ -27,14 +27,18 @@ use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
 use openmind_core::payment::{PaymentEvent, PaymentFailure, PaymentState, PaymentStep};
 use openmind_ports::database::DbFault;
 use openmind_ports::payments::PaymentAccounts;
+use openmind_ports::repos::bookings::BookingRow;
+use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::card_payments::CardPaymentRow;
-use openmind_ports::repos::orders::{OrderRow, SoldLine, SoldThrough};
+use openmind_ports::repos::orders::{BookingPart, OrderRow, SoldLine, SoldThrough};
 use openmind_ports::repos::sites::OrderFrom;
 use openmind_ports::repos::{Repos, Store};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Said, Stop};
-use crate::booking::paying::{check_fits, place_of};
+use crate::booking::Place;
+use crate::booking::paying::{check_fits, kept_place, place_of};
 use crate::card_accounts::{account_of, open, takes_cards};
+use crate::due::{is_for_a_booking, order_for};
 use crate::family::on_behalf_of;
 use crate::form::too_many;
 use crate::sales::lists::info;
@@ -226,15 +230,19 @@ fn is_same(
     Ok(is_plain
         && before.buyer == wanted.buyer_id
         && payment.amount == before.total
-        && buys_the_same(&wanted.lines, &repos.orders().lines(&before.id)?))
+        && buys_the_same(&wanted.lines, before, &repos.orders().lines(&before.id)?))
 }
 
-fn buys_the_same(wanted: &[SaleLine], before: &[SoldLine]) -> bool {
+fn buys_the_same(wanted: &[SaleLine], before: &OrderRow, lines: &[SoldLine]) -> bool {
+    let is_what_is_due = lines.iter().any(|one| is_for_a_booking(before, &one.line));
+    if wanted.is_empty() || is_what_is_due {
+        return wanted.is_empty() && is_what_is_due;
+    }
     let mut wanted: Vec<_> = wanted
         .iter()
         .map(|line| (&line.product_id, line.for_person_id.as_ref(), line.quantity))
         .collect();
-    let goods = before.iter().map(|one| &one.line);
+    let goods = lines.iter().map(|one| &one.line);
     for line in goods.filter(|line| line.gives != Fulfilment::SignUpFee) {
         let is_it = |(product, person, left): &(_, _, u32)| {
             *product == &line.product && *person == line.for_person.as_ref() && *left > 0
@@ -273,13 +281,55 @@ pub fn leave(order: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), 
     Ok(())
 }
 
+/// The place it is for, once what they want pays for it. Without lines, we say what is due.
+fn kept(
+    asked: &StartCheckout,
+    wanted: &StartSale,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<(BookingRow, Place)>, Stop> {
+    let Some(booking) = &asked.booking_id else {
+        return Ok(None);
+    };
+    let place = kept_place(booking, repos, ask)?;
+    if !wanted.lines.is_empty() {
+        check_fits(&place, &wanted.lines, repos, ask)?;
+    } else if place.1.studio.id != asked.studio_id {
+        return Err(ProblemCode::DoesNotFit.into());
+    } else if asked.code.is_some() {
+        return Err(ProblemCode::DiscountNotForThis.into());
+    }
+    Ok(Some(place))
+}
+
+/// Adds the order, and ties it to the place.
+fn order_of(
+    asked: &StartCheckout,
+    wanted: &StartSale,
+    (place, seller): (Option<(BookingRow, Place)>, MerchantRow),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<OrderRow, Stop> {
+    let (order, part) = match &place {
+        Some((row, place)) if asked.lines.is_empty() => order_for(row, place, &seller, repos, ask)?,
+        Some(_) | None => {
+            let order = work_out(wanted, seller, SoldThrough::Web, repos, ask)?;
+            (order, BookingPart::Whole)
+        }
+    };
+    if let Some((row, _)) = &place {
+        repos.bookings().tie(&row.id, &order.id, part)?;
+    }
+    Ok(order)
+}
+
 impl Command for StartCheckout {
     type Done = Checkout;
     const FACTS: Facts = Facts {
         name: "start_checkout",
         path: "/api/v1/checkout/start",
         title: "Start to buy",
-        description: "Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
+        description: "Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. For a private session whose time is kept, send its `booking_id` and no lines: what is due, all of it or the deposit, is worked out here. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
         from: CalledFrom::StudioSites,
         scope: None,
     };
@@ -311,21 +361,18 @@ impl Command for StartCheckout {
         let takes_cards = takes_cards(&seller.id, repos)?;
         let from = began_on(self, ask)?;
         let wanted = wanted(self, repos, ask)?;
-        if let Some(booking) = &self.booking_id {
-            check_fits(booking, &wanted.lines, repos, ask)?;
-            if let Some(open) = still_open(self, booking, &wanted, repos, ask)? {
-                return shown(&open, repos, ask.now);
-            }
+        let place = kept(self, &wanted, repos, ask)?;
+        if let Some((row, _)) = &place
+            && let Some(open) = still_open(self, &row.id, &wanted, repos, ask)?
+        {
+            return shown(&open, repos, ask.now);
         }
         if repos.card_payments().begun_by(ask.person()?)? >= MOST_BEGUN {
             return Err(too_many(HOLDS));
         }
-        let mut order = work_out(&wanted, seller, SoldThrough::Web, repos, ask)?;
+        let mut order = order_of(self, &wanted, (place, seller), repos, ask)?;
         if let Some(from) = from {
             repos.sites().note_order(&order.id, &from)?;
-        }
-        if let Some(booking) = &self.booking_id {
-            repos.bookings().tie(booking, &order.id)?;
         }
         let lines = repos.orders().lines(&order.id)?;
         let (credit, rest) = split(self, &order, &lines, (repos, ask))?;

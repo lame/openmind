@@ -31,6 +31,7 @@ use super::option;
 use super::times::{Search, check_shown, open_studio, staff_here};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::booking::client::{made, wish};
+use crate::booking::paying;
 use crate::booking::{Guest, sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
 use crate::form::{Form, too_many};
@@ -548,7 +549,7 @@ impl Command for AcceptOffer {
         name: "accept_offer",
         path: "/api/v1/appointments/requests/accept",
         title: "Take the offered time",
-        description: "Books the time that the studio offered, and takes the visit from a pass.",
+        description: "Books the time that the studio offered, and takes the visit from a pass. Without one it is kept for ten minutes, as `book_appointment` says.",
         from: CalledFrom::StudioSites,
         scope: Some(ApiScope::BookForMe),
     };
@@ -600,6 +601,7 @@ impl Command for AcceptOffer {
             ..row
         };
         keep(row, repos, ask)?;
+        paying::check_not_too_many(&booking, repos, ask)?;
         Ok(made(booking))
     }
 }

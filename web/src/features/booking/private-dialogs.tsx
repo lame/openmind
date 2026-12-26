@@ -2,11 +2,13 @@ import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { dayText, momentOn, timeText } from '../../domain/days.ts';
+import { moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
-import type { Messages } from '../../i18n/messages.ts';
+import type { AppLanguage, Messages } from '../../i18n/messages.ts';
 import { ActForm } from '../../parts/act.tsx';
 import { LongTextField, TextField } from '../../parts/form.tsx';
+import { PayWhatIsDue } from '../../parts/offers.tsx';
 import { useInstructors } from '../../parts/instructors.ts';
 import { type Entry, Known } from '../../parts/known.tsx';
 import { Button, Dialog, Note, Row, Stack } from '../../ui/page.tsx';
@@ -67,11 +69,12 @@ export function AskDialog(about: About) {
   );
 }
 
-type Done = 'booked' | 'asked';
+type Done = 'booked' | 'asked' | { readonly toPay: string };
 
 /** What both have around them: who asks, and what came of it. */
 function Asked({
   option,
+  studio,
   person,
   entry,
   title,
@@ -94,7 +97,7 @@ function Asked({
           </Known>
         ) : (
           <>
-            <p role="status">{done === 'booked' ? texts.bookedNow : texts.asked}</p>
+            <CameOf done={done} studioId={studio.studio_id} />
             <p>
               <Link to="/bookings">{texts.toBookings}</Link>
             </p>
@@ -108,6 +111,21 @@ function Asked({
       </Stack>
     </Dialog>
   );
+}
+
+function CameOf({ done, studioId }: { done: Done; studioId: string }) {
+  const texts = useMessages().bookingPage;
+  if (typeof done === 'object') {
+    return (
+      <>
+        <p role="status">{texts.payToBook}</p>
+        <Row>
+          <PayWhatIsDue studioId={studioId} bookingId={done.toPay} />
+        </Row>
+      </>
+    );
+  }
+  return <p role="status">{done === 'booked' ? texts.bookedNow : texts.asked}</p>;
 }
 
 interface Acting extends About {
@@ -124,10 +142,14 @@ const wishOf = ({ option, studio, instructor, place, person }: Acting) => ({
 });
 
 /** What happens at once, and what when there is no pass. */
-function howPaid({ paid, pay_days }: Acting['option'], texts: Messages['bookingPage']): string {
+function howPaid(
+  { paid, pay_days, deposit, currency }: Acting['option'],
+  texts: Messages['bookingPage'],
+  language: AppLanguage,
+): string {
   switch (paid) {
-    // Clients cannot pay a deposit while they book yet, so they need a pass.
     case 'deposit':
+      return texts.passOrDeposit(moneyText(deposit?.amount ?? 0, currency, language));
     case 'at_booking':
       return texts.passOrPay;
     case 'after':
@@ -139,18 +161,19 @@ function howPaid({ paid, pay_days }: Acting['option'], texts: Messages['bookingP
 
 function Book({ startsAt, ...acting }: Acting & { startsAt: string }) {
   const texts = useMessages().bookingPage;
+  const language = useLanguage();
   const { option, onDone } = acting;
   return (
     <ActForm
       path="/api/v1/appointments/book"
       submit={texts.book}
       read={() => ({ ...wishOf(acting), starts_at: startsAt, pass_id: null })}
-      onDone={() => {
-        onDone('booked');
+      onDone={({ state, booking_id }) => {
+        onDone(state === 'held' ? { toPay: booking_id } : 'booked');
       }}
     >
       <p>
-        {howPaid(option, texts)} {option.uses > 1 && texts.usesVisits(option.uses)}
+        {howPaid(option, texts, language)} {option.uses > 1 && texts.usesVisits(option.uses)}
       </p>
       <Note>{texts.cancelLater}</Note>
     </ActForm>

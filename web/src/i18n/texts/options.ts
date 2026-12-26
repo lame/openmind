@@ -43,7 +43,7 @@ export const options = both(
     payDays: 'Days to pay an invoice',
     payDaysHint: 'From 1 to 90.',
     deposit: (currency: string) => `Deposit, in ${currency}`,
-    depositHint: 'Until clients can pay it while they book, only staff can book with a deposit.',
+    depositHint: 'Clients pay it by card while they book. The rest is due at the session.',
     kept: 'If they cancel late or do not come',
     keptWhen: { late_or_no_show: 'The studio keeps the deposit', never: 'The deposit goes back' },
     staff: 'Who gives it',
@@ -98,8 +98,7 @@ export const options = both(
     payDays: 'Días para pagar una factura',
     payDaysHint: 'De 1 a 90.',
     deposit: (currency) => `Depósito, en ${currency}`,
-    depositHint:
-      'Hasta que los clientes puedan pagarlo al reservar, solo el personal reserva con depósito.',
+    depositHint: 'Los clientes lo pagan con tarjeta al reservar. El resto se paga en la sesión.',
     kept: 'Si cancelan tarde o no vienen',
     keptWhen: {
       late_or_no_show: 'El estudio se queda el depósito',

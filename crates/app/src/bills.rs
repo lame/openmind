@@ -49,7 +49,7 @@ fn days_to_pay(option: &OptionRow) -> Option<u16> {
 }
 
 /// Some instructors have a price of their own.
-fn product_of<'a>(option: &'a OptionRow, place: &Place) -> &'a Id<Product> {
+pub fn product_of<'a>(option: &'a OptionRow, place: &Place) -> &'a Id<Product> {
     let instructor = place.session.staging.instructor.as_ref();
     let mut staff = option.staff.iter();
     let own = staff.find(|one| Some(&one.person_id) == instructor);
@@ -159,6 +159,8 @@ pub fn make(
         price: due.price,
         pay_by: Some(last_day(place, due.tell_at, due.days)),
     };
+    // Nobody pays for it in a form any more that was open before.
+    repos.bookings().untie(&row.id)?;
     let (order, line) = order_of(&owed, &seller, repos, ask)?;
     repos.orders().add(&order, std::slice::from_ref(&line))?;
     repos.orders().tie(&order.id, &row.id, due.part)?;
@@ -202,7 +204,7 @@ fn sale_of<'a>(order: &'a OrderRow, books: &'a KeepsBooks, ask: &Ask<'_>) -> Hap
 }
 
 /// Gives the pass of the bill, which the visit takes.
-fn use_up(
+pub fn use_up(
     (line, value): (&OrderLineRow, Cents),
     (row, option): (&BookingRow, &OptionRow),
     order: &OrderRow,

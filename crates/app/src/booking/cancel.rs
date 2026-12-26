@@ -73,7 +73,7 @@ pub fn cancel(
 
 /// Nobody comes to this private session any more, so its time is free again. It has no places left,
 /// which tells it from one that the studio cancelled.
-fn gone(place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+pub(super) fn gone(place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let session = &place.session;
     if !repos.bookings().live_in(&session.id)?.is_empty() {
         return Ok(());

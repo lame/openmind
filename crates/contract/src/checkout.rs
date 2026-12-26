@@ -18,7 +18,8 @@ use crate::sign_in::Token;
 #[serde(deny_unknown_fields)]
 pub struct StartCheckout {
     pub studio_id: Id<Studio>,
-    #[schemars(length(min = 1, max = 50))]
+    /// Empty only for a private session whose time is kept: `booking_id` then says what is due.
+    #[schemars(length(max = 50))]
     pub lines: Vec<SaleLine>,
     /// A discount code of the studio.
     #[serde(default)]

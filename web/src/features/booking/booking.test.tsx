@@ -207,6 +207,44 @@ it('lets someone pay later for a place that is still kept', async () => {
   });
 });
 
+it('keeps the time of a private session, and pays the deposit that the server knows', async () => {
+  const leave = vi.fn();
+  const deposit = { amount: 3_000, kept: 'never' };
+  const sent = open(
+    '/book?option=apo_1',
+    {
+      ...client,
+      '/api/v1/appointments/options': { items: [{ ...hour, paid: 'deposit', deposit }] },
+      '/api/v1/appointments/book': { booking_id: 'bok_1', state: 'held', kept_until: null },
+      [START]: { order: { order_id: 'ord_1' } },
+    },
+    { leave },
+  );
+  fireEvent.click(await screen.findByRole('button', { name: /^9:00\sAM/ }));
+  expect(await screen.findByText(/a deposit of \$30.00 now/)).toBeTruthy();
+  await press('Book');
+  expect(await screen.findByText(/booked once you have paid/)).toBeTruthy();
+  expect(screen.queryByText(/It is booked\./)).toBeNull();
+  await press('Pay for it');
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('/pay/ord_1');
+  });
+  expect(sent.at(-1)).toMatchObject({ path: START, input: { booking_id: 'bok_1', lines: [] } });
+});
+
+it('pays later for a private session that is still kept', async () => {
+  const kept = { ...visit, appointment_option_id: 'apo_1', state: 'held', kept_until: null };
+  const sent = open('/bookings', {
+    ...client,
+    '/api/v1/me/bookings': { coming: [kept], past: [] },
+    [START]: { order: { order_id: 'ord_1' } },
+  });
+  await press('Pay for it');
+  await waitFor(() => {
+    expect(sent).toMatchObject([{ path: START, input: { booking_id: 'bok_1', lines: [] } }]);
+  });
+});
+
 it('marks in the week what the reader has booked', async () => {
   open('/', { ...client, '/api/v1/me/bookings': { coming: [visit], past: [] } });
   expect(await screen.findByText('Booked')).toBeTruthy();

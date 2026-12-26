@@ -147,7 +147,10 @@ export const booking = both(
     priceDepends: 'What it costs depends on who gives it.',
     dearer: (price: string) => `With this instructor it costs ${price}.`,
     passOrPay:
-      'A visit is taken from a pass that covers it. If you have none, ask the studio first.',
+      'If a pass of yours covers it, a visit is used. Otherwise you pay now, and we keep the time for you for 10 minutes.',
+    passOrDeposit: (amount: string) =>
+      `If a pass of yours covers it, a visit is used. Otherwise you pay a deposit of ${amount} now, and we keep the time for you for 10 minutes.`,
+    payToBook: 'The time is kept for you for 10 minutes. It is booked once you have paid.',
     passOrAfter:
       'If a pass of yours covers it, a visit is used. Otherwise you get a bill the day after.',
     passOrInvoice: (days: number) =>
@@ -285,7 +288,10 @@ export const booking = both(
     priceDepends: 'El precio depende de quién la da.',
     dearer: (price) => `Con esta persona cuesta ${price}.`,
     passOrPay:
-      'Se usa una visita de un pase que lo cubra. Si no tienes ninguno, pregúntale antes al estudio.',
+      'Si uno de tus pases lo cubre, se usa una visita. Si no, pagas ahora, y te guardamos la hora durante 10 minutos.',
+    passOrDeposit: (amount) =>
+      `Si uno de tus pases lo cubre, se usa una visita. Si no, pagas ahora un depósito de ${amount}, y te guardamos la hora durante 10 minutos.`,
+    payToBook: 'Te guardamos la hora durante 10 minutos. Queda reservada cuando hayas pagado.',
     passOrAfter:
       'Si uno de tus pases lo cubre, se usa una visita. Si no, recibes la cuenta al día siguiente.',
     passOrInvoice: (days) =>

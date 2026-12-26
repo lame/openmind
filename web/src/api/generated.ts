@@ -231,7 +231,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Book a private session
-         * @description Books a free time for the person who asks, or for someone they look after, and takes the visit from a pass. A time that someone else took meanwhile is refused, with the closest ones that are free.
+         * @description Books a free time for the person who asks, or for someone they look after, and takes the visit from a pass. A time that someone else took meanwhile is refused, with the closest ones that are free. Where it is paid at booking, whoever has no pass gets the state `held`: the time is kept for ten minutes. Then `start_checkout` with this `booking_id` and no lines pays what is due, and books it.
          */
         readonly post: operations["book_appointment"];
         readonly delete?: never;
@@ -471,7 +471,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Take the offered time
-         * @description Books the time that the studio offered, and takes the visit from a pass.
+         * @description Books the time that the studio offered, and takes the visit from a pass. Without one it is kept for ten minutes, as `book_appointment` says.
          */
         readonly post: operations["accept_offer"];
         readonly delete?: never;
@@ -1411,7 +1411,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Start to buy
-         * @description Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.
+         * @description Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. For a private session whose time is kept, send its `booking_id` and no lines: what is due, all of it or the deposit, is worked out here. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.
          */
         readonly post: operations["start_checkout"];
         readonly delete?: never;
@@ -12176,6 +12176,7 @@ export interface components {
              * @default null
              */
             readonly code: string | null;
+            /** @description Empty only for a private session whose time is kept: `booking_id` then says what is due. */
             readonly lines: readonly components["schemas"]["SaleLine"][];
             /**
              * @description From a website only: up to 10 short texts of its own, such as a campaign. They come back

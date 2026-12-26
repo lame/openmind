@@ -17,6 +17,7 @@ use super::follow::send_back;
 use crate::action::{Ask, Stop};
 use crate::books::{Happened, sums, write};
 use crate::courses::joining::check_order;
+use crate::due::keep_again;
 use crate::memberships::charge;
 use crate::sales::{check_people, complete, moves, source, take_one};
 use crate::saved_cards::plan_to_read;
@@ -173,6 +174,14 @@ fn paid_with_credit(
     Ok((credit, credit <= left))
 }
 
+fn is_yes(asked: Result<(), Stop>) -> Result<bool, DbFault> {
+    match asked {
+        Ok(()) => Ok(true),
+        Err(Stop::Db(fault)) => Err(fault),
+        Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => Ok(false),
+    }
+}
+
 /// The money came. If what it was for can still be given, it is.
 fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let mut order = order_of(&row, repos)?;
@@ -180,12 +189,8 @@ fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(),
     let can_give =
         check_people(&order, &lines, repos).and_then(|()| check_order(&order, &lines, repos, ask));
     let (credit, has_credit) = paid_with_credit(&row, &order, repos)?;
-    let fits = match can_give {
-        Ok(()) => order.state == OrderState::AwaitingPayment && has_credit,
-        Err(Stop::Db(fault)) => return Err(fault.into()),
-        Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => false,
-    };
-    if !fits {
+    let fits = is_yes(can_give)? && order.state == OrderState::AwaitingPayment && has_credit;
+    if !fits || !is_yes(keep_again(&order, &lines, repos, ask))? {
         return send_back(row, repos, ask);
     }
     row.state = PaymentState::Succeeded;

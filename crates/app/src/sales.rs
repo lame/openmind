@@ -36,6 +36,7 @@ use crate::books::{Happened, sums, write};
 use crate::courses::joining::join;
 use crate::credit::moves_with;
 use crate::discounts;
+use crate::due::{book_it, is_for_a_booking};
 use crate::form::Form;
 use crate::gift_cards;
 use crate::memberships::period::{self, Joined};
@@ -405,6 +406,9 @@ pub fn complete(
         match line.gives {
             // A bill gave it when it was made.
             Fulfilment::Pass if order.through == SoldThrough::Billing => {}
+            Fulfilment::Pass if is_for_a_booking(order, line) => {
+                book_it((line, *value), order, repos, ask)?;
+            }
             Fulfilment::Pass => give(line, *value, order, repos, ask)?,
             Fulfilment::Membership => {
                 give_membership((line, *value), order, books, repos, ask)?;

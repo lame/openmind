@@ -50,14 +50,16 @@ pub fn offers(
     Shelf::open(seller, repos, ask.now)?.passes_for((&facts.cover, facts.uses), person, repos)
 }
 
-/// Before any money moves: the place is kept for the caller, and what they buy pays for it.
-pub fn check_fits(
+fn does_not() -> Stop {
+    ProblemCode::DoesNotFit.into()
+}
+
+/// A place that is kept now, for the caller or for someone they look after.
+pub fn kept_place(
     booking: &Id<Booking>,
-    lines: &[SaleLine],
     repos: &dyn Repos,
     ask: &Ask<'_>,
-) -> Result<(), Stop> {
-    let does_not = || Stop::from(ProblemCode::DoesNotFit);
+) -> Result<(BookingRow, Place), Stop> {
     let row = repos.bookings().get(booking)?.ok_or_else(does_not)?;
     match on_behalf_of(Some(&row.person), repos, ask) {
         Ok(_) => {}
@@ -68,7 +70,17 @@ pub fn check_fits(
         return Err(ProblemCode::WrongMoment.into());
     }
     let place = Place::read(&row.session, repos)?;
-    let offers = offers(&place, &row.person, repos, ask)?;
+    Ok((row, place))
+}
+
+/// Before any money moves: what they buy pays for the place that is kept.
+pub fn check_fits(
+    (row, place): &(BookingRow, Place),
+    lines: &[SaleLine],
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let offers = offers(place, &row.person, repos, ask)?;
     let fits = lines.iter().any(|line| {
         line.for_person_id.as_ref() == Some(&row.person) && offers.contains(&line.product_id)
     });
@@ -106,6 +118,10 @@ pub fn paid(
 /// there is one, or are the first to wait for it. If neither is possible, they have the pass.
 fn take_place(row: &BookingRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let place = Place::read(&row.session, repos)?;
+    if place.option.is_some() && !row.state.is_live() {
+        // Its time is free again, so they have the pass, and take another.
+        return Ok(());
+    }
     let guest = Guest {
         person: &row.person,
         source: row.source,
