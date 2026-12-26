@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { Schemas } from '../../api/client.ts';
 import { ana, open, press } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
@@ -165,4 +166,69 @@ it('shows the passes that can still be used', async () => {
   expect(passes.getByText('3 visits left · until March 1, 2027')).toBeTruthy();
   expect(passes.getByText('As many visits as you like · On hold')).toBeTruthy();
   expect(passes.queryByText('Old one')).toBeNull();
+});
+
+it('shows the bill of a private session, with a way to pay it', async () => {
+  const leave = vi.fn();
+  const bill: Schemas['OrderInfo'] = {
+    order_id: 'ord_7',
+    at_desk: false,
+    number: 7,
+    studio_id: 'stu_1',
+    time_zone: 'America/New_York',
+    state: 'awaiting_payment',
+    buyer_id: 'per_1',
+    buyer_name: 'Ana Ruiz',
+    currency: 'USD',
+    subtotal: 9_000,
+    discount: 0,
+    tax: 0,
+    tip: 0,
+    tip_refunded: 0,
+    total: 9_000,
+    created_at: '2027-01-09T14:00:00Z',
+    paid_at: null,
+    session_at: '2027-01-08T14:00:00Z',
+    pay_by: '2027-01-23',
+    lines: [
+      {
+        order_line_id: 'l1',
+        product_id: 'prd_1',
+        name: { en: 'One hour' },
+        gives: { type: 'pass' },
+        for_person_id: null,
+        quantity: 1,
+        unit: 9_000,
+        discount: 0,
+        tax: 0,
+        total: 9_000,
+        refunded: 0,
+      },
+    ],
+    payments: [],
+    refunds: [],
+  };
+  const answers = {
+    ...home,
+    '/api/v1/me/bills': { items: [{ order: bill, by_card: true }] },
+    '/api/v1/me/memberships/pay': {},
+  };
+  const sent = open('/account', answers, { leave });
+  const bills = await section('What you still have to pay');
+  expect(bills.getByText(/^One hour · \$90\.00/)).toBeTruthy();
+  expect(
+    bills.getByText(/^Your session on .*Jan.* 8.* · to be paid by January 23, 2027$/),
+  ).toBeTruthy();
+  await press('Pay it now');
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('/pay/ord_7');
+  });
+  expect(sent.at(-1)?.input).toEqual({ order_id: 'ord_7' });
+  cleanup();
+
+  // Where no cards are taken, there is nothing to press.
+  const atStudio = { ...answers, '/api/v1/me/bills': { items: [{ order: bill, by_card: false }] } };
+  open('/account', atStudio);
+  expect(await screen.findByText(/· you can pay it at the studio$/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Pay it now' })).toBeNull();
 });
