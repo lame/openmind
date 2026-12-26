@@ -41,6 +41,7 @@ fn experiment(row: &dyn Row) -> Result<ExperimentRow, DbFault> {
         goal: chosen(row, "goal")?,
         goal_days: number(row, "goal_days")?,
         state: chosen(row, "state")?,
+        moves: row.int("moves")? == 1,
         winner: maybe_parsed(row, "winner_id")?,
         started_at: maybe_time(row, "started_at")?,
         ended_at: maybe_time(row, "ended_at")?,
@@ -69,7 +70,8 @@ impl<S: Sql> SqlRepos<'_, S> {
     fn tests(&self, which: &Which<'_>) -> Result<Vec<ExperimentRow>, DbFault> {
         self.0.rows(
             "SELECT experiment_id, name, place_ref, goal, goal_days, state, winner_id, started_at,
-               ended_at, version
+               ended_at, version,
+               experiment_id IN (SELECT experiment_id FROM experiment_moving) AS moves
              FROM experiments
              WHERE place = 'site_slot' AND experiment_id = coalesce(?, experiment_id)
                AND place_ref = coalesce(?, place_ref)
@@ -92,6 +94,16 @@ impl<S: Sql> SqlRepos<'_, S> {
             version,
         )?;
         Ok(ExperimentRow { versions, ..row })
+    }
+
+    fn set_moves(&self, experiment: &ExperimentRow) -> Result<(), DbFault> {
+        let sql = if experiment.moves {
+            "INSERT OR IGNORE INTO experiment_moving (experiment_id) VALUES (?)"
+        } else {
+            "DELETE FROM experiment_moving WHERE experiment_id = ?"
+        };
+        self.0.run(sql, &[experiment.id.as_str().into()])?;
+        Ok(())
     }
 
     fn count(
@@ -163,6 +175,7 @@ impl<S: Sql> ExperimentRepo for SqlRepos<'_, S> {
                 i64::from(experiment.version).into(),
             ],
         )?;
+        self.set_moves(experiment)?;
         self.set_versions(&experiment.id, &experiment.versions)
     }
 
@@ -185,7 +198,11 @@ impl<S: Sql> ExperimentRepo for SqlRepos<'_, S> {
                 i64::from(experiment.version).into(),
             ],
         )?;
-        Ok(saved(changed))
+        let saved = saved(changed);
+        if saved == Saved::Yes {
+            self.set_moves(experiment)?;
+        }
+        Ok(saved)
     }
 
     fn set_versions(
@@ -212,6 +229,14 @@ impl<S: Sql> ExperimentRepo for SqlRepos<'_, S> {
                 ],
             )?;
         }
+        Ok(())
+    }
+
+    fn set_share(&self, version: &Id<ExperimentVersion>, share: Bps) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE experiment_versions SET share_bps = ? WHERE experiment_version_id = ?",
+            &[i64::from(share.get()).into(), version.as_str().into()],
+        )?;
         Ok(())
     }
 

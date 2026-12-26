@@ -30,6 +30,8 @@ pub struct ExperimentRow {
     pub goal: ExperimentGoal,
     pub goal_days: u8,
     pub state: ExperimentState,
+    /// Whether the shares move to the better version each day.
+    pub moves: bool,
     pub winner: Option<Id<ExperimentVersion>>,
     pub started_at: Option<Timestamp>,
     pub ended_at: Option<Timestamp>,
@@ -76,6 +78,9 @@ pub trait ExperimentRepo {
         experiment: &Id<Experiment>,
         versions: &[VersionRow],
     ) -> Result<(), DbFault>;
+
+    /// While it runs. No change of its own, so nobody who has the test open is told to look again.
+    fn set_share(&self, version: &Id<ExperimentVersion>, share: Bps) -> Result<(), DbFault>;
 
     fn unit(&self, unit: Unit<'_>) -> Result<Option<UnitRow>, DbFault>;
     fn note_seen(

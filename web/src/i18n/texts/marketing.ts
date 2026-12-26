@@ -248,6 +248,8 @@ export const marketing = both(
     copyLink: 'Copy the link',
     qrCode: 'QR code',
     qrCodeOf: (link: string) => `QR code for ${link}`,
+    saveCode: 'Download the picture',
+    codeNotSaved: 'This browser can not make the picture. Take a screenshot of the code instead.',
     leadElsewhere: 'Lead it elsewhere',
     leadsElsewhere: 'What is already posted or printed will lead there too.',
   },
@@ -442,6 +444,9 @@ export const marketing = both(
     copyLink: 'Copiar el enlace',
     qrCode: 'Código QR',
     qrCodeOf: (link) => `Código QR para ${link}`,
+    saveCode: 'Descargar la imagen',
+    codeNotSaved:
+      'Este navegador no puede hacer la imagen. Haz una captura de pantalla del código.',
     leadElsewhere: 'Llevarlo a otra página',
     leadsElsewhere: 'Lo que ya está publicado o impreso también llevará allí.',
   },

@@ -26,6 +26,7 @@ const running: Schemas['ExperimentInfo'] = {
   slot: 'home-heading',
   goal: 'clicked',
   goal_days: 7,
+  moves: false,
   state: 'running',
   versions: [
     version('ver_1', 'As it is', { is_present: true, seen: 1200, goals: 60 }),
@@ -83,6 +84,7 @@ it('makes a test of three versions with equal parts', async () => {
   await press('Make a test');
   await type('Name of the test', 'Heading');
   await type('Name of the part', 'home-heading');
+  fireEvent.click(screen.getByLabelText('Show the better version to more visitors, day by day'));
   await press('Add a version');
   const third = within(screen.getByRole('group', { name: 'Version 3' }));
   fireEvent.input(third.getByLabelText('Heading'), { target: { value: 'Breathe' } });
@@ -93,6 +95,7 @@ it('makes a test of three versions with equal parts', async () => {
       slot: 'home-heading',
       goal: 'clicked',
       goal_days: 7,
+      moves: true,
       versions: [
         { is_present: true, share_bps: 3400, content: { heading: '', link: null } },
         { is_present: false, share_bps: 3300 },
@@ -199,7 +202,7 @@ it.each([
 });
 
 it.each([
-  ['draft', ['Change', 'Stop it']],
+  ['draft', ['How long will it take?', 'Change', 'Stop it']],
   ['running', ['Pause it', 'Stop it']],
   ['paused', ['Stop it']],
 ] as const)('offers someone who only writes no more for a %s test', async (state, wanted) => {
@@ -207,6 +210,35 @@ it.each([
   show([{ ...running, state }], { '/api/v1/me': me });
   const all = await screen.findAllByRole('button', { name: /: Heading$/ });
   expect(all.map(({ textContent }) => textContent)).toEqual(wanted);
+});
+
+it('says how long a test will take, beginning with what an earlier one knows', async () => {
+  const outlook = { visitors_a_week: 70, rate_bps: 250, lift_bps: 2000, is_worth_it: false };
+  const asked = `${at('foresee')}?slot=home-heading&goal=clicked&least_share_bps=5000`;
+  show([{ ...running, state: 'draft', verdict: null }], {
+    [asked]: { ...outlook, days: null },
+    [`${asked}&visitors_a_week=1000&rate_bps=250`]: { ...outlook, days: 51, is_worth_it: true },
+  });
+  await press('How long will it take?: Heading');
+  expect(await screen.findByText(/^Fill in both numbers/)).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>(/^How many of 100/).value).toBe('2.5');
+  await type('Visitors to that part in a week', '1000');
+  await press('Work it out');
+  expect(await screen.findByText(/^About 8 weeks/)).toBeTruthy();
+});
+
+it('advises against a test that takes too long, and says when shares move', async () => {
+  const days = {
+    visitors_a_week: 70,
+    rate_bps: 250,
+    lift_bps: 2000,
+    days: 300,
+    is_worth_it: false,
+  };
+  show([{ ...running, state: 'draft', verdict: null, moves: true }], { [at('foresee')]: days });
+  expect(await screen.findByText(/^The shares move/)).toBeTruthy();
+  await press('How long will it take?: Heading');
+  expect(await screen.findByText(/^About 43 weeks.*not worth it/)).toBeTruthy();
 });
 
 it('shows how a test ended, and nothing more to do', async () => {

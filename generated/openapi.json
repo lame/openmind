@@ -2045,6 +2045,10 @@
             "minimum": 1,
             "type": "integer"
           },
+          "moves": {
+            "default": false,
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 80,
             "minLength": 1,
@@ -3932,6 +3936,11 @@
             "minimum": 1,
             "type": "integer"
           },
+          "moves": {
+            "default": false,
+            "description": "Whether more visitors see the better version, day by day. Each keeps at least 10%. Without\nit the shares stay, and the answer comes sooner.",
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 80,
             "minLength": 1,
@@ -4914,6 +4923,10 @@
             "minimum": 0,
             "type": "integer"
           },
+          "moves": {
+            "description": "Whether the shares move to the better version each day.",
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -4967,8 +4980,56 @@
           "goal",
           "goal_days",
           "state",
+          "moves",
           "versions",
           "version"
+        ],
+        "type": "object"
+      },
+      "ExperimentOutlook": {
+        "properties": {
+          "days": {
+            "description": "Missing when a number is, or when it would never show.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "is_worth_it": {
+            "description": "Whether it ends within three months. Longer than that it is not worth it.",
+            "type": "boolean"
+          },
+          "lift_bps": {
+            "description": "The smallest change of the rate that would be found, as a part of it.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rate_bps": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "visitors_a_week": {
+            "description": "What it was worked out with. Missing when nobody said it and no earlier test knows.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "lift_bps",
+          "is_worth_it"
         ],
         "type": "object"
       },
@@ -22113,6 +22174,7 @@
                 "experiment_id": "exp_00000000010000000000000000",
                 "goal": "clicked",
                 "goal_days": 14,
+                "moves": false,
                 "name": "Heading of the home page",
                 "slot": "home-heading",
                 "version": 1,
@@ -22196,6 +22258,7 @@
               "example": {
                 "goal": "clicked",
                 "goal_days": 7,
+                "moves": false,
                 "name": "Heading of the home page",
                 "slot": "home-heading",
                 "versions": [
@@ -22310,6 +22373,95 @@
           }
         },
         "summary": "End an A/B test with a winner"
+      }
+    },
+    "/api/v1/marketing/experiments/foresee": {
+      "get": {
+        "description": "Says how many days a test needs to find a change of a fifth, from the visitors a week and how many of them reach the goal. Advise against one that is not worth it.",
+        "operationId": "foresee_experiment",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "goal",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExperimentGoal"
+            }
+          },
+          {
+            "in": "query",
+            "name": "least_share_bps",
+            "required": true,
+            "schema": {
+              "description": "The part of the visitors who see the version that is shown least, in hundredths of a percent.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rate_bps",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "How many of the visitors reach the goal today, in hundredths of a percent.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "slot",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "visitors_a_week",
+            "required": false,
+            "schema": {
+              "default": null,
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentOutlook"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How long an A/B test will take"
       }
     },
     "/api/v1/marketing/experiments/pause": {

@@ -57,6 +57,10 @@ pub struct CreateExperiment {
     pub goal_days: u8,
     /// Two to four.
     pub versions: Vec<VersionDraft>,
+    /// Whether more visitors see the better version, day by day. Each keeps at least 10%. Without
+    /// it the shares stay, and the answer comes sooner.
+    #[serde(default)]
+    pub moves: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -75,6 +79,8 @@ pub struct ChangeExperiment {
     #[schemars(range(min = 1, max = 60))]
     pub goal_days: u8,
     pub versions: Vec<VersionDraft>,
+    #[serde(default)]
+    pub moves: bool,
     pub version: u32,
 }
 
@@ -121,6 +127,8 @@ pub struct ExperimentInfo {
     pub goal: ExperimentGoal,
     pub goal_days: u8,
     pub state: ExperimentState,
+    /// Whether the shares move to the better version each day.
+    pub moves: bool,
     pub versions: Vec<VersionInfo>,
     /// Missing before the first start.
     pub verdict: Option<ExperimentVerdict>,
@@ -144,6 +152,34 @@ pub struct VersionInfo {
     pub seen: u32,
     /// How many of them reached the goal in time.
     pub goals: u32,
+}
+
+/// How long a test will take. What is left out is taken from an earlier test of the same part.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ForeseeExperiment {
+    pub slot: String,
+    pub goal: ExperimentGoal,
+    /// The part of the visitors who see the version that is shown least, in hundredths of a percent.
+    pub least_share_bps: u16,
+    #[serde(default)]
+    pub visitors_a_week: Option<u32>,
+    /// How many of the visitors reach the goal today, in hundredths of a percent.
+    #[serde(default)]
+    pub rate_bps: Option<u16>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ExperimentOutlook {
+    /// What it was worked out with. Missing when nobody said it and no earlier test knows.
+    pub visitors_a_week: Option<u32>,
+    pub rate_bps: Option<u16>,
+    /// The smallest change of the rate that would be found, as a part of it.
+    pub lift_bps: u16,
+    /// Missing when a number is, or when it would never show.
+    pub days: Option<u32>,
+    /// Whether it ends within three months. Longer than that it is not worth it.
+    pub is_worth_it: bool,
 }
 
 /// What the counts say so far.

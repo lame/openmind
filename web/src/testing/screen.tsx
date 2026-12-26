@@ -59,6 +59,7 @@ const device: Platform = {
   chance: () => 0,
   copy: () => Promise.resolve(true),
   shrink: () => Promise.resolve(null),
+  saveCode: () => Promise.resolve(false),
   timeZone: 'America/New_York',
   now: () => new Date('2027-01-05T14:00:00Z'),
 };

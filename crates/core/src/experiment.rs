@@ -248,10 +248,38 @@ pub fn visitors_needed(rate: Bps, lift: Bps) -> Option<u64> {
         .map(|visitors| visitors.max(1))
 }
 
+/// What a studio knows before a test, to say how long it will take.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Outlook {
+    /// To the tested part of the site, whether they are in the test or not.
+    pub visitors_a_week: u32,
+    /// How many of them reach the goal today.
+    pub rate: Bps,
+    /// The part of the visitors who see the version that is shown least.
+    pub least_share: Bps,
+}
+
+/// How many days a test runs until the version that is shown least had visitors enough to show a
+/// change of `lift`. Never less than the rules ask for. `None` when it can never be shown.
+pub fn days_needed(outlook: Outlook, lift: Bps, rules: &ExperimentRules) -> Option<u32> {
+    let visitors = visitors_needed(outlook.rate, lift)?.max(rules.smallest_sample.into());
+    let a_week = u64::from(outlook.visitors_a_week);
+    let a_week = a_week.saturating_mul(outlook.least_share.get().into());
+    let days = visitors
+        .saturating_mul(7)
+        .saturating_mul(Bps::WHOLE.get().into());
+    let days = days
+        .saturating_add(a_week.checked_sub(1)?)
+        .checked_div(a_week)?;
+    let days = u32::try_from(days).unwrap_or(u32::MAX);
+    Some(days.max(rules.least_days.into()))
+}
+
 /// The shares for the next day when they move to the better version: each keeps the least share,
 /// and the rest goes by the chance of being the best. What rounding leaves goes to the front one.
-pub fn moved_shares(chances: &[Chance]) -> Vec<(Id<ExperimentVersion>, Bps)> {
-    let whole = u32::from(Bps::WHOLE.get());
+/// Together they stay as large as `whole`, so nobody comes into the test who was left out of it.
+pub fn moved_shares(chances: &[Chance], whole: Bps) -> Vec<(Id<ExperimentVersion>, Bps)> {
+    let whole = u32::from(whole.get());
     let floor = u32::from(LEAST_SHARE);
     let count = u32::try_from(chances.len()).unwrap_or(u32::MAX);
     let free = whole.saturating_sub(floor.saturating_mul(count));
@@ -423,6 +451,33 @@ mod tests {
     }
 
     #[test]
+    fn a_test_takes_longer_with_few_visitors_or_a_small_share() {
+        let days = |visitors_a_week, rate, least_share| {
+            let outlook = Outlook {
+                visitors_a_week,
+                rate: bps(rate),
+                least_share: bps(least_share),
+            };
+            days_needed(outlook, bps(2_000), &ExperimentRules::default())
+        };
+        // 3,600 for each of two versions, at 500 a week for each.
+        assert_eq!(days(1_000, 1_000, 5_000), Some(51));
+        assert_eq!(days(1_000, 1_000, 1_000), Some(252));
+        assert_eq!(
+            days(7_200, 1_000, 5_000),
+            Some(14),
+            "never less than two weeks"
+        );
+        assert_eq!(
+            days(70, 10_000, 5_000),
+            Some(20),
+            "never fewer than the least sample"
+        );
+        assert_eq!(days(0, 1_000, 5_000), None);
+        assert_eq!(days(1_000, 0, 5_000), None);
+    }
+
+    #[test]
     fn moved_shares_keep_the_least_and_add_up() {
         let chances = |best: &[u16]| -> Vec<Chance> {
             let numbered = (1_u8..).zip(best);
@@ -434,12 +489,15 @@ mod tests {
                 .collect()
         };
         let moved = |best: &[u16]| -> Vec<u16> {
-            let shares = moved_shares(&chances(best));
+            let shares = moved_shares(&chances(best), Bps::WHOLE);
             shares.into_iter().map(|(_, share)| share.get()).collect()
         };
         assert_eq!(moved(&[10_000, 0]), [9_000, 1_000]);
         assert_eq!(moved(&[5_000, 5_000]), [5_000, 5_000]);
         assert_eq!(moved(&[3_333, 3_333, 3_334]), [3_333, 3_333, 3_334]);
         assert_eq!(moved(&[9_999, 1]).iter().sum::<u16>(), 10_000);
+        let some = moved_shares(&chances(&[2_500, 7_500]), bps(3_000));
+        let some: Vec<_> = some.into_iter().map(|(_, share)| share.get()).collect();
+        assert_eq!(some, [1_250, 1_750], "most visitors stay out of this test");
     }
 }

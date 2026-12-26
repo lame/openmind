@@ -2480,6 +2480,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/marketing/experiments/foresee": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * How long an A/B test will take
+         * @description Says how many days a test needs to find a change of a fifth, from the visitors a week and how many of them reach the goal. Advise against one that is not worth it.
+         */
+        readonly get: operations["foresee_experiment"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/marketing/experiments/pause": {
         readonly parameters: {
             readonly query?: never;
@@ -6343,6 +6363,8 @@ export interface components {
             readonly goal: components["schemas"]["ExperimentGoal"];
             /** Format: uint8 */
             readonly goal_days: number;
+            /** @default false */
+            readonly moves: boolean;
             readonly name: string;
             readonly slot: string;
             /** Format: uint32 */
@@ -6926,6 +6948,12 @@ export interface components {
              * @description How long after seeing it the goal still counts.
              */
             readonly goal_days: number;
+            /**
+             * @description Whether more visitors see the better version, day by day. Each keeps at least 10%. Without
+             *     it the shares stay, and the answer comes sooner.
+             * @default false
+             */
+            readonly moves: boolean;
             readonly name: string;
             /** @description The name of the tested part of the site, such as `home-heading`. Small letters and dashes. */
             readonly slot: string;
@@ -7228,6 +7256,8 @@ export interface components {
             readonly goal: components["schemas"]["ExperimentGoal"];
             /** Format: uint8 */
             readonly goal_days: number;
+            /** @description Whether the shares move to the better version each day. */
+            readonly moves: boolean;
             readonly name: string;
             readonly slot: string;
             readonly started_at?: string | null;
@@ -7241,6 +7271,27 @@ export interface components {
             readonly version: number;
             readonly versions: readonly components["schemas"]["VersionInfo"][];
             readonly winner_id?: string | null;
+        };
+        readonly ExperimentOutlook: {
+            /**
+             * Format: uint32
+             * @description Missing when a number is, or when it would never show.
+             */
+            readonly days?: number | null;
+            /** @description Whether it ends within three months. Longer than that it is not worth it. */
+            readonly is_worth_it: boolean;
+            /**
+             * Format: uint16
+             * @description The smallest change of the rate that would be found, as a part of it.
+             */
+            readonly lift_bps: number;
+            /** Format: uint16 */
+            readonly rate_bps?: number | null;
+            /**
+             * Format: uint32
+             * @description What it was worked out with. Missing when nobody said it and no earlier test knows.
+             */
+            readonly visitors_a_week?: number | null;
         };
         readonly Experiments: {
             readonly items: readonly components["schemas"]["ExperimentInfo"][];
@@ -15204,6 +15255,7 @@ export interface operations {
                  *       "experiment_id": "exp_00000000010000000000000000",
                  *       "goal": "clicked",
                  *       "goal_days": 14,
+                 *       "moves": false,
                  *       "name": "Heading of the home page",
                  *       "slot": "home-heading",
                  *       "version": 1,
@@ -15273,6 +15325,7 @@ export interface operations {
                  * @example {
                  *       "goal": "clicked",
                  *       "goal_days": 7,
+                 *       "moves": false,
                  *       "name": "Heading of the home page",
                  *       "slot": "home-heading",
                  *       "versions": [
@@ -15355,6 +15408,41 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly foresee_experiment: {
+        readonly parameters: {
+            readonly query: {
+                readonly goal: components["schemas"]["ExperimentGoal"];
+                readonly least_share_bps: number;
+                readonly rate_bps?: number | null;
+                readonly slot: string;
+                readonly visitors_a_week?: number | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ExperimentOutlook"];
                 };
             };
             /** @description A problem */

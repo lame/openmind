@@ -3,9 +3,9 @@
 use futures_util::FutureExt as _;
 use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, ChosenVersion, CreateExperiment, DecideExperiment,
-    ExperimentCreated, ExperimentGoal, ExperimentInfo, ExperimentVerdict, Experiments,
-    NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment, VersionChoice,
-    VersionContent,
+    ExperimentCreated, ExperimentGoal, ExperimentInfo, ExperimentOutlook, ExperimentVerdict,
+    Experiments, ForeseeExperiment, NoteGoalReached, NoteVersionSeen, PauseExperiment,
+    StartExperiment, VersionChoice, VersionContent,
 };
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{Experiment, ExperimentVersion};
@@ -254,6 +254,119 @@ fn a_test_that_was_started_keeps_its_versions() {
     assert!(site.start().is_ok());
     let late = site.office.act(BO, &change(site.info().version));
     assert_eq!(code(late), Some(ProblemCode::WrongMoment));
+}
+
+/// How long it will take, by what is known of the part. `None` for what is left out.
+fn foreseen(site: &Site, visitors: Option<u32>, rate_bps: Option<u16>) -> ExperimentOutlook {
+    let query = ForeseeExperiment {
+        visitors_a_week: visitors,
+        rate_bps,
+        ..ForeseeExperiment::example()
+    };
+    let sent = Sent {
+        input: Input::Pairs(&serde_urlencoded::to_string(&query).unwrap()),
+        idempotency_key: None,
+    };
+    read(site.office.ask::<ForeseeExperiment>(BO, sent))
+}
+
+#[test]
+fn how_long_a_test_takes_needs_the_visitors_and_their_rate() {
+    let site = Site::running();
+    assert_eq!(foreseen(&site, None, None).days, None, "nothing is known");
+    assert!(!foreseen(&site, None, None).is_worth_it);
+    let said = foreseen(&site, Some(1_000), Some(1_000));
+    assert_eq!((said.days, said.is_worth_it), (Some(51), true));
+    let few = foreseen(&site, Some(200), Some(1_000));
+    assert_eq!((few.days, few.is_worth_it), (Some(252), false));
+}
+
+#[test]
+fn an_earlier_test_of_the_same_part_knows_its_visitors() {
+    let mut site = Site::running();
+    for number in 0..140 {
+        site.sees(CY, number);
+        site.clicks(number);
+    }
+    site.office.now = "2027-01-11T14:00:00Z".parse().unwrap();
+    assert_eq!(
+        foreseen(&site, None, None).visitors_a_week,
+        None,
+        "no week yet"
+    );
+    site.office.now = "2027-01-19T14:00:00Z".parse().unwrap();
+    let known = foreseen(&site, None, None);
+    assert_eq!(known.visitors_a_week, Some(70));
+    assert_eq!(known.rate_bps, Some(10_000));
+    assert_eq!(known.days, Some(20));
+    assert_eq!(foreseen(&site, Some(700), None).visitors_a_week, Some(700));
+}
+
+/// Two of forty click on what is there, and three on the new words.
+fn leaning(moves: bool) -> Site {
+    let mut site = Site::new();
+    let change = ChangeExperiment {
+        experiment_id: site.test.clone(),
+        moves,
+        ..ChangeExperiment::example()
+    };
+    assert!(site.office.act(BO, &change).is_ok());
+    assert!(site.start().is_ok());
+    let mut seen = [0_u32; 2];
+    for number in 0..260 {
+        let is_new = site.shown(number).name != "As it is";
+        site.sees(CY, number);
+        let own = seen.get_mut(usize::from(is_new)).unwrap();
+        *own = own.saturating_add(1);
+        if *own % 40 < if is_new { 3 } else { 2 } {
+            site.clicks(number);
+        }
+    }
+    site.office.now = "2027-01-20T14:00:00Z".parse().unwrap();
+    site
+}
+
+fn shares(site: &Site) -> Vec<u16> {
+    let versions = site.info().versions.into_iter();
+    versions.map(|version| version.share_bps).collect()
+}
+
+#[test]
+fn shares_move_to_the_better_version_only_where_someone_asked_for_it() {
+    for (moves, does_move) in [(false, false), (true, true)] {
+        let site = leaning(moves);
+        assert_eq!(site.info().moves, moves);
+        let before = site.info();
+        assert!(matches!(
+            before.verdict,
+            Some(ExperimentVerdict::Leaning { .. })
+        ));
+        site.office.run_jobs();
+        let [present, new] = shares(&site)[..] else {
+            panic!("two versions");
+        };
+        assert_eq!(new > 7_000, does_move, "{present} {new}");
+        assert_eq!(present + new, 10_000);
+        assert!(present >= 1_000);
+        let after = site.info();
+        assert_eq!(
+            after.version, before.version,
+            "an open form can still be sent"
+        );
+        assert_eq!(after.verdict, before.verdict);
+    }
+}
+
+#[test]
+fn shares_stay_in_a_pause_and_before_the_counts_say_anything() {
+    let mut site = leaning(true);
+    site.office.now = "2027-01-10T14:00:00Z".parse().unwrap();
+    site.office.run_jobs();
+    assert_eq!(shares(&site), [5_000, 5_000], "too early");
+    site.office.now = "2027-01-20T14:00:00Z".parse().unwrap();
+    assert!(site.pause().is_ok());
+    site.office.run_jobs();
+    assert_eq!(shares(&site), [5_000, 5_000]);
 }
 
 /// Ids made at one moment are in no order, so these run backwards.

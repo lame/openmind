@@ -77,13 +77,13 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - While someone writes, the letters, hashtags and mentions are counted for each network that was picked. `web/src/domain/letters.ts` counts as `core::social` does, and the server checks again.
 - **How it will look** opens under a post, while it is written and when it is read: for each place it goes to, the text up to "more", and the pictures in the shape that network gives them. It says when a picture is cut at the edges, when the post has more pictures than that kind takes, and when an address cannot be tapped. What each network shows is data beside its limits (`Look` in `core::social`), so agents read it too. Nothing is refused because of it.
 - **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows and whether the people in it agreed.
-- **A/B tests** makes a test of two to four versions, starts, pauses and ends it, and says in one sentence what the counts mean so far. Starting it, going on after a pause and picking the winner are there only for whoever may approve. How long a test will take with a studio's own numbers is still to come.
+- **A/B tests** makes a test of two to four versions, starts, pauses and ends it, and says in one sentence what the counts mean so far. Starting it, going on after a pause and picking the winner are there only for whoever may approve. Before the start, "How long will it take?" works that out from the visitors a week and how many of them do it today. An earlier test of the same part fills both in.
 - **Website feed** makes a feed, says which posts are on the website, hides single ones, and gives the code to paste.
 - **Channels** holds the pages and profiles, and their usual posting times.
 
 Removing a channel cancels its drafts and what did not go out. Its posting times count as a change of the channel, so two people can't overwrite each other's.
 
-Still to come: a picture of a QR code to download.
+A QR code can be downloaded as a PNG of about 2,000 pixels. The browser makes it.
 
 ## Pictures
 
@@ -144,8 +144,10 @@ pub enum Verdict {
 }
 /// For each version, to show a change of `lift` in the goal rate.
 pub fn visitors_needed(rate: Bps, lift: Bps) -> Option<u64>;
-/// For tests that move to the better version.
-pub fn moved_shares(chances: &[Chance]) -> Vec<(Id<ExperimentVersion>, Bps)>;
+/// How many days until the version that is shown least had visitors enough.
+pub fn days_needed(outlook: Outlook, lift: Bps, rules: &ExperimentRules) -> Option<u32>;
+/// For tests that move to the better version. Together the shares stay as large as `whole`.
+pub fn moved_shares(chances: &[Chance], whole: Bps) -> Vec<(Id<ExperimentVersion>, Bps)>;
 ```
 
 - **On a site:** the page asks `GET /api/v1/public/experiments/choose?slot=…&visitor=…`, which needs no second request to ask for permission first. Any site may read what `/api/v1/public/` answers. It is asked without the visitor's sign-in, so on a website of another address staff are counted like everyone else. It shows the words it gets, or its own words for the version of that name. Then it says `seen`, and later `goal`.
@@ -153,13 +155,13 @@ pub fn moved_shares(chances: &[Chance]) -> Vec<(Id<ExperimentVersion>, Bps)>;
 - **Fail safe:** a slow, broken, paused or unknown test shows the present version. On an outside site the limit is 400 ms.
 - **Counting:** once for each visitor at each step. `seen` is when it was really on screen. Goals count within `goal_days` after it. Staff who are signed in are never counted. Programs that run no script never say `seen`.
 - **Judging:** the chance that each version is the best, from its counts. Nothing is said before the smallest sample, and a test runs at least two full weeks, because studios have weekly rhythms. A winner needs a chance of 95%. There is no real difference when picking the version in front would cost less than 2% of the goal rate on average, or when three months have not found a winner. This is the only place in `core` that needs decimal numbers. It has its own module, with a written lint exception, and tests against known results.
-- **Sharing:** fixed. Moving nightly to the better version, each keeping at least 10%, has its rule and comes later, with a column for it.
+- **Sharing:** fixed, unless the test says that its shares move. Then the job `MoveShares` moves them once a day by the chance of being the best, once the counts say something, and each version keeps at least 10%. Whoever saw a version keeps it. More visitors get what works, but the version behind gathers its visitors slower, and a goal rate that changes with the season weighs on the versions differently. So fixed is what we propose.
 - **Ending:** the hub shows the result in one sentence and asks a person. From then on everyone sees the version that was picked, until another test runs there. On a hosted site, "Keep the winner" also puts it in place as a normal edit.
 - **Search engines** get versions as people do, with one canonical address.
 - **Who may:** whoever writes for the hub makes, pauses and cancels a test. Only who may approve starts one or picks the winner. After the start, its versions stay as they are.
 - **Privacy:** the unit is a keyed hash of a random first-party id. Units are deleted 30 days after the end; daily counts stay. Where consent to such an id is needed, the site says `consent: false`, and the visitor gets the present version uncounted.
 
-Small studios have few visitors. The set-up screen says how long a test will take with this studio's own numbers, and advises against a test that would need more than three months.
+Small studios have few visitors. The hub says how long a test will take with this studio's own numbers, to find a change of a fifth, and advises against one that needs more than three months. It asks for enough visitors to find a real change in four of five tests; `judge` may see a winner sooner when the change is bigger.
 
 ## Recipes
 

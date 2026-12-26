@@ -18,6 +18,8 @@ export interface Platform {
   readonly copy: (text: string) => Promise<boolean>;
   /** A small copy of a picture. `null` if this device can't make one. */
   readonly shrink: (picture: Blob) => Promise<Blob | null>;
+  /** Saves a QR code, given by its rows of dark dots, as a picture. Answers whether that worked. */
+  readonly saveCode: (rows: readonly (readonly boolean[])[], name: string) => Promise<boolean>;
   readonly timeZone: string;
   readonly now: () => Date;
 }
