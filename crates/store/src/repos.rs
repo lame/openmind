@@ -13,6 +13,7 @@ use openmind_ports::repos::campaigns::CampaignRepo;
 use openmind_ports::repos::card_payments::CardPaymentRepo;
 use openmind_ports::repos::card_refunds::CardRefundRepo;
 use openmind_ports::repos::change_sets::ChangeSetRepo;
+use openmind_ports::repos::codes::CodeRepo;
 use openmind_ports::repos::connections::ConnectionRepo;
 use openmind_ports::repos::consents::ConsentRepo;
 use openmind_ports::repos::courses::CourseRepo;
@@ -58,6 +59,7 @@ mod campaigns;
 mod card_payments;
 mod card_refunds;
 pub mod change_sets;
+pub mod codes;
 mod company;
 mod connections;
 mod consents;
@@ -168,6 +170,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn gift_cards(&self) -> &dyn GiftCardRepo {
+        self
+    }
+    fn codes(&self) -> &dyn CodeRepo {
         self
     }
     fn discounts(&self) -> &dyn DiscountRepo {

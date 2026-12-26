@@ -126,6 +126,7 @@ POST /api/v1/checkout/check
 ```
 
 - **The price is never sent by the site.** It sends what is wanted, and the answer says what it costs.
+- **A discount code** that a short link brought along stands in the address of the page as `discount`. The site keeps it until the visitor buys, and sends it as `code` in `start`, which says at once when it does not work.
 - *New* in `start`: `booking_id`, `site_data` and `box`, and that no payment begins yet. The rest is there.
 - `start` for a kept place that has an open order already answers that order, if it is the same one, and otherwise ends it first. While the old one's payment is still on its way, it answers `wrong_moment` until that is over. An order that ends lets go of its row in `booking_orders`.
 - **`booking_id` ties a kept place to the order** (`booking_orders`). Paid means booked, in the same transaction. The place is kept for 10 minutes, and one person can keep at most three at a time. Paying after that is handled as section 5 says: booked if there is room, otherwise the pass is there, the person is first in line and can take the money back.

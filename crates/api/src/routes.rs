@@ -183,11 +183,16 @@ pub async fn come_back(mut request: Request) -> Result<Response> {
 
 /// Leads on from a short link. One that is not there leads to the start of the app, because a person
 /// who scanned it can do nothing with a problem.
-pub fn follow(store: &dyn Store, code: &str, request: &Request) -> Result<Response> {
+pub fn follow(
+    store: &dyn Store,
+    code: &str,
+    now: jiff::Timestamp,
+    request: &Request,
+) -> Result<Response> {
     if request.method() != Method::Get {
         return Response::empty().map(|response| response.with_status(405));
     }
-    let address = match links::follow(store, code) {
+    let address = match links::follow(store, code, now) {
         Ok(address) => address.unwrap_or_else(|| "/".to_owned()),
         Err(fault) => {
             worker::console_error!("short link: {fault}");

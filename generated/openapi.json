@@ -3889,6 +3889,67 @@
           }
         ]
       },
+      "CodeResult": {
+        "description": "Of paid sales, in the studios where the caller does marketing.",
+        "properties": {
+          "currency": {
+            "description": "Three letters, such as `USD`. Both amounts are in it.",
+            "type": "string"
+          },
+          "discount_id": {
+            "pattern": "^dsc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "given": {
+            "description": "What the code took off.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "income": {
+            "description": "What came in and stayed, without tax and tips. What went back as credit stayed. What was paid\nfrom a gift card or with credit came in before, so it does not count again.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "new_clients": {
+            "description": "Of these, how many were the first thing that a client bought.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sales": {
+            "description": "Without those that were given back in full.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "discount_id",
+          "sales",
+          "new_clients",
+          "currency",
+          "income",
+          "given"
+        ],
+        "type": "object"
+      },
+      "CodeResults": {
+        "properties": {
+          "items": {
+            "description": "Of the codes that were used.",
+            "items": {
+              "$ref": "#/components/schemas/CodeResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "CodeSent": {
         "description": "The same for every address, whether somebody has it or not.",
         "properties": {
@@ -5158,6 +5219,15 @@
       "CreateShortLink": {
         "additionalProperties": false,
         "properties": {
+          "discount_id": {
+            "default": null,
+            "description": "A discount code to bring along, as `discount` in the address. The page of prices fills it in.",
+            "pattern": "^dsc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "medium": {
             "description": "What kind of place that is, such as `social`, `email` or `print`.",
             "type": "string"
@@ -7682,6 +7752,26 @@
         ],
         "type": "object"
       },
+      "Income": {
+        "description": "What sales brought in and what stayed, without tax and tips. What went back as credit stayed. What\nwas paid from a gift card or with credit came in before, so it does not count again.",
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "type": "object"
+      },
       "Instance": {
         "properties": {
           "api": {
@@ -8229,6 +8319,78 @@
           "time_zone",
           "plans",
           "posts"
+        ],
+        "type": "object"
+      },
+      "MarketingCodeInfo": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          },
+          "discount_id": {
+            "pattern": "^dsc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "merchant_name": {
+            "description": "Whose sales it is for. Two merchants can have a code of the same name.",
+            "type": "string"
+          },
+          "off": {
+            "$ref": "#/components/schemas/CodeOff"
+          },
+          "plan_id": {
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_zone": {
+            "description": "The days of the code are days there.",
+            "type": "string"
+          },
+          "until": {
+            "description": "The first moment it no longer works.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "works": {
+            "description": "Whether it can be used now.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "discount_id",
+          "code",
+          "off",
+          "merchant_name",
+          "currency",
+          "time_zone",
+          "from",
+          "works"
+        ],
+        "type": "object"
+      },
+      "MarketingCodes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MarketingCodeInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -11300,7 +11462,9 @@
         "enum": [
           "visits",
           "sign_ups",
-          "bookings"
+          "bookings",
+          "sales",
+          "new_clients"
         ],
         "type": "string"
       },
@@ -11316,10 +11480,18 @@
               "$ref": "#/components/schemas/SourceResult"
             },
             "type": "array"
+          },
+          "income": {
+            "description": "One for each currency.",
+            "items": {
+              "$ref": "#/components/schemas/Income"
+            },
+            "type": "array"
           }
         },
         "required": [
           "all",
+          "income",
           "by_source"
         ],
         "type": "object"
@@ -13641,6 +13813,18 @@
             "minimum": 0,
             "type": "integer"
           },
+          "new_clients": {
+            "description": "Of these sales, how many were the first thing that a client bought.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sales": {
+            "description": "In the studios where the caller does marketing: what they bought within 30 days after they came from it, and every sale with a discount code\nof the plan. A later period of a membership is no new sale.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "sign_ups": {
             "description": "New accounts of people who came from it.",
             "format": "uint32",
@@ -13657,7 +13841,9 @@
         "required": [
           "visits",
           "sign_ups",
-          "bookings"
+          "bookings",
+          "sales",
+          "new_clients"
         ],
         "type": "object"
       },
@@ -14987,6 +15173,29 @@
         ],
         "type": "object"
       },
+      "SetPlanOfCode": {
+        "additionalProperties": false,
+        "description": "Sales with the code count for its plan from then on, also those of before.",
+        "properties": {
+          "discount_id": {
+            "pattern": "^dsc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "plan_id": {
+            "default": null,
+            "description": "Nothing takes it out of its plan.",
+            "pattern": "^mpl_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "discount_id"
+        ],
+        "type": "object"
+      },
       "SetPostingTimes": {
         "additionalProperties": false,
         "description": "Replaces all weekly times of a channel. Posts that are planned keep theirs.",
@@ -15199,6 +15408,13 @@
           },
           "code": {
             "type": "string"
+          },
+          "discount_code": {
+            "description": "The discount code that it brings along.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "link": {
             "description": "What to copy.",
@@ -15441,17 +15657,26 @@
           "counts": {
             "$ref": "#/components/schemas/ResultCounts"
           },
+          "income": {
+            "description": "One for each currency.",
+            "items": {
+              "$ref": "#/components/schemas/Income"
+            },
+            "type": "array"
+          },
           "medium": {
             "type": "string"
           },
           "source": {
+            "description": "Where the links stand. `code`, also as `medium`, for a sale with a discount code of the plan to\nsomeone who did not come from one of its links.",
             "type": "string"
           }
         },
         "required": [
           "source",
           "medium",
-          "counts"
+          "counts",
+          "income"
         ],
         "type": "object"
       },
@@ -24441,6 +24666,120 @@
         "summary": "Set the weekly posting times"
       }
     },
+    "/api/v1/marketing/codes": {
+      "get": {
+        "description": "The discount codes of the studios where the caller does marketing, whether each works now, and the marketing plan it belongs to.",
+        "operationId": "list_marketing_codes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingCodes"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Discount codes for marketing"
+      }
+    },
+    "/api/v1/marketing/codes/results": {
+      "get": {
+        "description": "How many sales and new clients each discount code brought, and the money that came in, in the studios where the caller does marketing.",
+        "operationId": "code_results",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeResults"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What discount codes brought in"
+      }
+    },
+    "/api/v1/marketing/codes/set-plan": {
+      "post": {
+        "description": "Says which marketing plan a discount code belongs to. Sales with the code then count for that plan, also those of before. What the code does stays the same.",
+        "operationId": "set_plan_of_code",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "discount_id": "dsc_00000000010000000000000000",
+                "plan_id": "mpl_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetPlanOfCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Put a discount code in a plan"
+      }
+    },
     "/api/v1/marketing/experiments": {
       "get": {
         "description": "The tests, the newest first, with who saw which version, how many reached the goal, and what the counts say so far.",
@@ -25558,6 +25897,7 @@
           "content": {
             "application/json": {
               "example": {
+                "discount_id": null,
                 "medium": "social",
                 "plan_id": null,
                 "source": "instagram",
@@ -26037,7 +26377,7 @@
     },
     "/api/v1/marketing/plans/result": {
       "get": {
-        "description": "How often the links of a plan were opened, and how many new accounts and bookings came from people who followed them, by where the links stand.",
+        "description": "How often the links of a plan were opened, and how many new accounts, bookings, sales and new clients came from people who followed them, by where the links stand. Sales with a discount code of the plan count too, with the money that came in. Sales are those of the studios where the caller does marketing.",
         "operationId": "plan_result",
         "parameters": [
           {

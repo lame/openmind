@@ -26,6 +26,7 @@ use openmind_contract::change_sets::{
 use openmind_contract::checkout::{
     CheckCheckout, GetCardForm, LeaveCheckout, ListUnusedMoney, NoteMoneyReturned, StartCheckout,
 };
+use openmind_contract::codes::SetPlanOfCode;
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::consents::{
     GetPersonConsents, SetMyConsents, SetPersonConsents, StopMarketing,
@@ -135,6 +136,7 @@ use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
 use crate::marketing::campaigns::ListCampaigns;
 use crate::marketing::channels::{ListChannels, ListNetworks};
 use crate::marketing::choosing::ChooseVersion;
+use crate::marketing::codes::{GetCodeResults, ListMarketingCodes};
 use crate::marketing::experiments::ListExperiments;
 use crate::marketing::feeds::{ListFeedPosts, ListFeeds, ShowFeed};
 use crate::marketing::ideas::ListIdeas;
@@ -466,6 +468,9 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.command::<StartClip>();
     visitor.query::<GetPlanResult>();
     visitor.command::<NoteArrival>();
+    visitor.query::<ListMarketingCodes>();
+    visitor.query::<GetCodeResults>();
+    visitor.command::<SetPlanOfCode>();
     visitor.query::<ListShortLinks>();
     visitor.command::<CreateShortLink>();
     visitor.command::<ChangeShortLink>();

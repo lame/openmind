@@ -182,6 +182,7 @@ it("runs every action's example on the platform's database", async () => {
     'change_media failed: NotFound',
     'remove_media failed: NotFound',
     'plan_result failed: NotFound',
+    'set_plan_of_code failed: NotFound',
     'change_short_link failed: NotFound',
     'list_feed_posts failed: NotFound',
     'create_feed failed: NotFound',

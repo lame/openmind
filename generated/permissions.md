@@ -148,8 +148,11 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_media` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `remove_media` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `start_clip` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
-| `plan_result` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `plan_result` | Reads | `CanSomewhere(MarketingEdit)` | ReadMoney | OwnPages |
 | `note_arrival` | Draft | `SignedIn` | only a person | StudioSites |
+| `list_marketing_codes` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `code_results` | Reads | `CanSomewhere(MarketingEdit)` | ReadMoney | OwnPages |
+| `set_plan_of_code` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `list_short_links` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `create_short_link` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `change_short_link` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
