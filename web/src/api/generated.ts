@@ -3631,7 +3631,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Plan what repeats
-         * @description Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months.
+         * @description Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months, or if it would ever meet a client's standing time.
          */
         readonly post: operations["create_series"];
         readonly delete?: never;

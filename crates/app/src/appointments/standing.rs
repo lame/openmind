@@ -25,7 +25,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::book::{Taken, at_any_time, begin, session};
 use super::option;
-use super::times::Search;
+use super::times::{Search, StandingNeeds, room_for_standing, rooms_here};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::booking::{Guest, Place, sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
@@ -65,7 +65,9 @@ fn check_client(
     let clash = repos
         .bookings()
         .clash(&row.person, &session.slot, &session.id, ask.now)?;
-    if clash.is_some() {
+    let today = repos.company().time_zone()?.day(ask.now);
+    let others = StandingNeeds::of_client(&row.person, &row.id, today, repos)?;
+    if clash.is_some() || others.meet(&session.slot) {
         return Err(ProblemCode::BookedElsewhere.into());
     }
     Ok(())
@@ -480,9 +482,36 @@ impl Query for ListMyStandingTimes {
     }
 }
 
+/// The rooms of the option changed. Those whose usual room is no longer one of them get another, in
+/// their own studio.
+pub fn keep_to_rooms(option: &OptionRow, repos: &dyn Repos) -> Result<(), DbFault> {
+    let studios = repos.places().studios()?;
+    for row in repos.standing().standing_of_option(&option.id)? {
+        let stays = row
+            .room
+            .as_ref()
+            .is_some_and(|room| option.rooms.contains(room));
+        let studio = studios.iter().find(|studio| studio.id == row.studio);
+        let Some(studio) = studio.filter(|_| !stays) else {
+            continue;
+        };
+        let search = Search {
+            option,
+            studio,
+            with: None,
+            client: None,
+            own: None,
+        };
+        let rooms = rooms_here(&search, repos)?;
+        let room = room_for_standing(&row, (&rooms, &studio.time_zone), repos)?;
+        repos.standing().set_standing_room(&row.id, room.as_ref())?;
+    }
+    Ok(())
+}
+
 /// One that goes on still makes sessions of its option.
 pub fn check_none(option: &Id<AppointmentOption>, repos: &dyn Repos) -> Result<(), Stop> {
-    if repos.standing().has_standing(option)? {
+    if !repos.standing().standing_of_option(option)?.is_empty() {
         return Err(ProblemCode::InUse.into());
     }
     Ok(())

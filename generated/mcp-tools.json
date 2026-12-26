@@ -15375,7 +15375,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months.",
+    "description": "Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months, or if it would ever meet a client's standing time.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "Plans something for certain days of the week, from a day on.",

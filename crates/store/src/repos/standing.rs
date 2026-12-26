@@ -198,29 +198,31 @@ impl<S: Sql> StandingRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn keep_to_rooms(
+    fn standing_of_option(
         &self,
         option: &Id<AppointmentOption>,
+    ) -> Result<Vec<StandingRow>, DbFault> {
+        self.0.rows(
+            standing_times!(
+                "WHERE t.appointment_option_id = ? AND (t.until_on IS NULL OR
+                   (t.until_on > t.made_until_on AND t.until_on >= t.from_on))
+                 ORDER BY t.standing_id"
+            ),
+            &[option.as_str().into()],
+            standing,
+        )
+    }
+
+    fn set_standing_room(
+        &self,
+        id: &Id<StandingTime>,
         room: Option<&Id<Room>>,
     ) -> Result<(), DbFault> {
         self.0.run(
-            "UPDATE standing_appointments SET room_id = ?1
-             WHERE appointment_option_id = ?2 AND (room_id IS NULL OR room_id NOT IN
-               (SELECT room_id FROM appointment_rooms WHERE appointment_option_id = ?2))",
-            &[room.map(Id::as_str).into(), option.as_str().into()],
+            "UPDATE standing_appointments SET room_id = ? WHERE standing_id = ?",
+            &[room.map(Id::as_str).into(), id.as_str().into()],
         )?;
         Ok(())
-    }
-
-    fn has_standing(&self, option: &Id<AppointmentOption>) -> Result<bool, DbFault> {
-        let found = self.0.rows(
-            "SELECT 1 AS n FROM standing_appointments
-             WHERE appointment_option_id = ? AND (until_on IS NULL OR
-               (until_on > made_until_on AND until_on >= from_on)) LIMIT 1",
-            &[option.as_str().into()],
-            |row| row.int("n"),
-        )?;
-        Ok(!found.is_empty())
     }
 
     fn standing_sessions(

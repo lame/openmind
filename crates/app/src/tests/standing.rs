@@ -3,7 +3,9 @@
 use openmind_contract::appointments::{ArchiveAppointmentOption, MoveAppointment, OptionPlan};
 use openmind_contract::bookings::{BookForClient, MarkNoShow, Payment, Visit};
 use openmind_contract::people::ArchivePerson;
-use openmind_contract::schedule::{ChangeSession, CreateSeries, Plan, Repeats, SessionCreated};
+use openmind_contract::schedule::{
+    ChangeSeries, ChangeSession, CreateSeries, Plan, Repeats, SeriesCreated, SessionCreated,
+};
 use openmind_contract::standing::{
     EndStandingTime, ListMyStandingTimes, ListStandingTimes, StandingTimeInfo, StandingTimeStarted,
     StandingTimes, StartStandingTime,
@@ -591,4 +593,114 @@ fn an_instructor_sees_and_ends_only_their_own() {
     let office = &private.desk.classes.office;
     let seen: StandingTimes = read(office.ask::<ListStandingTimes>(BO, pairs(&asked)));
     assert_eq!(seen.items, []);
+}
+
+#[test]
+fn a_new_series_never_gets_a_standing_time_however_late_they_meet() {
+    let private = Private::open();
+    private.start(EVE);
+    // Its first class is after all that is made now.
+    let far = class_series(&private, "2027-05-14", "10:30");
+    let far = private.desk.act(ANA, &far);
+    assert_eq!(code(far), Some(ProblemCode::RoomTaken));
+    let other = Private::open();
+    let eighth = StartStandingTime {
+        every_weeks: 8,
+        ..other.fridays(EVE)
+    };
+    assert!(other.desk.act(CY, &eighth).is_ok());
+    // They meet in June for the first time.
+    let mut third = class_series(&other, "2027-01-29", "10:30");
+    third.repeats.every_weeks = 3;
+    let third = other.desk.act(ANA, &third);
+    assert_eq!(code(third), Some(ProblemCode::RoomTaken));
+}
+
+#[test]
+fn a_series_that_was_there_first_can_still_be_changed_but_not_into_more() {
+    let mut private = Private::open();
+    let series = class_series(&private, "2027-02-19", "10:30");
+    let made: SeriesCreated = read(private.desk.act(ANA, &series));
+    private.start(EVE);
+    // The job was not here yet today.
+    private.desk.at("2027-01-07T15:00:00Z");
+    let change = |time, capacity| ChangeSeries {
+        studio_id: id(1),
+        series_id: made.series_id.clone(),
+        from: "2027-02-19".to_owned(),
+        repeats: series.repeats.clone(),
+        plan: Plan {
+            capacity,
+            ..private.desk.classes.plan(time)
+        },
+        version: 1,
+    };
+    let moved = private.desk.act(ANA, &change("10:15", 8));
+    assert_eq!(code(moved), Some(ProblemCode::RoomTaken));
+    let smaller = private.desk.act(ANA, &change("10:30", 8));
+    assert!(smaller.is_ok(), "{smaller:?}");
+}
+
+#[test]
+fn new_rooms_are_given_out_one_by_one_and_in_the_same_studio() {
+    let private = Private::open();
+    let studio = &private.desk.classes.office.studio;
+    studio.script(
+        "INSERT INTO rooms SELECT 'roo_00000000080000000000000000', location_id, 'Small', capacity,
+           0, NULL, 1 FROM rooms LIMIT 1;
+         INSERT INTO rooms SELECT 'roo_00000000090000000000000000', location_id, 'Other', capacity,
+           0, NULL, 1 FROM rooms LIMIT 1;",
+    );
+    private.start(EVE);
+    let second = StartStandingTime {
+        time: "11:30".to_owned(),
+        ..private.fridays(FLO)
+    };
+    assert!(private.desk.act(CY, &second).is_ok());
+    // As if the other were with a colleague at the same hour.
+    studio.script("UPDATE standing_appointments SET local_time = '10:00';");
+    let moved = OptionPlan {
+        room_ids: vec![id(8), id(9)],
+        ..private.plan.clone()
+    };
+    assert!(private.change(moved).is_ok());
+    let rooms = "SELECT count(DISTINCT room_id) AS n FROM standing_appointments
+                 WHERE room_id IN ('roo_00000000080000000000000000',
+                   'roo_00000000090000000000000000')";
+    assert_eq!(studio.count(rooms), 2);
+}
+
+#[test]
+fn a_client_is_not_given_the_same_hour_twice() {
+    let private = Private::open();
+    let far = StartStandingTime {
+        from: "2027-02-19".to_owned(),
+        ..private.fridays(EVE)
+    };
+    assert!(private.desk.act(CY, &far).is_ok());
+    // As if it were with a colleague in another room.
+    private.desk.classes.office.studio.script(
+        "UPDATE standing_appointments SET room_id = NULL,
+           instructor_id = 'per_00000000010000000000000000';",
+    );
+    let again = private.desk.act(CY, &far);
+    assert_eq!(code(again), Some(ProblemCode::BookedElsewhere));
+    let earlier = private.start(EVE);
+    assert_eq!(earlier.not_free[0].to_string(), "2027-02-19");
+}
+
+#[test]
+fn a_studio_in_set_up_takes_visits_by_the_same_rule() {
+    let mut private = Private::open();
+    private.desk.give_pass(EVE, 5);
+    private.start(EVE);
+    private
+        .desk
+        .classes
+        .office
+        .studio
+        .script("UPDATE merchants SET state = 'setup', live_from_at = NULL;");
+    private.desk.at("2027-01-08T04:00:01Z");
+    private.work();
+    assert_eq!(private.desk.left(EVE), Some(4));
 }

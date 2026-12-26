@@ -62,14 +62,16 @@ pub trait StandingRepo {
     fn standing_with(&self, resource: Resource<'_>, day: Date)
     -> Result<Vec<StandingRow>, DbFault>;
     fn set_standing_made(&self, id: &Id<StandingTime>, day: Date) -> Result<(), DbFault>;
-    /// Those whose usual room the option no longer has get this one.
-    fn keep_to_rooms(
+    /// Those with this option that have days to make.
+    fn standing_of_option(
         &self,
         option: &Id<AppointmentOption>,
+    ) -> Result<Vec<StandingRow>, DbFault>;
+    fn set_standing_room(
+        &self,
+        id: &Id<StandingTime>,
         room: Option<&Id<Room>>,
     ) -> Result<(), DbFault>;
-    /// Whether one with this option has days that are not made yet.
-    fn has_standing(&self, option: &Id<AppointmentOption>) -> Result<bool, DbFault>;
     /// Its sessions that the rule gave a day from this one on.
     fn standing_sessions(
         &self,

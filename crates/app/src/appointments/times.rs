@@ -11,15 +11,15 @@ use openmind_core::appointment::{
     closest, free_times,
 };
 use openmind_core::busy::Interval;
-use openmind_core::id::{Id, Person, Room, Session, Studio};
-use openmind_core::schedule::{Rule, slot};
+use openmind_core::id::{Id, Person, Room, Session, StandingTime, Studio};
+use openmind_core::schedule::{Rule, Slot, slot};
 use openmind_core::studio::StudioState;
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::places::StudioRow;
-use openmind_ports::repos::schedule::{Resource, SeriesRow, SessionRow};
+use openmind_ports::repos::schedule::{Resource, SeriesRow, SessionRow, Staging};
 use openmind_ports::repos::standing::StandingRow;
 
 use super::option;
@@ -35,6 +35,9 @@ const MOST_AHEAD: i32 = 365;
 /// Around a day that was asked for, to tell what is close.
 const DAYS_NEAR: i32 = 7;
 const MOST_CLOSE: usize = 3;
+/// Within this, any two rules that will ever meet do so: turns of up to 8 weeks repeat together after
+/// 56 weeks at the latest, and either may begin some months later than the other.
+pub const DAYS_TO_MEET: i32 = 56 * 7 + 130;
 const EVERY_SERIES: u32 = 10_000;
 
 /// What free times are looked for.
@@ -138,30 +141,94 @@ impl Repeat {
     }
 }
 
-/// Whether a standing time will need the room or the person of a class. Those of the class itself are
-/// checked apart.
-pub fn standing_needs(
-    resource: Resource<'_>,
-    session: &SessionRow,
-    repos: &dyn Repos,
-) -> Result<bool, DbFault> {
-    let day = session.slot.day;
-    let rows = repos
-        .standing()
-        .standing_with(resource, day.saturating_add(2.days()))?;
-    if rows.is_empty() {
-        return Ok(false);
+/// What standing times will need on days that are not made yet.
+#[derive(Debug)]
+pub struct StandingNeeds(Vec<Repeat>);
+
+impl StandingNeeds {
+    fn read(rows: Vec<StandingRow>, repos: &dyn Repos) -> Result<Self, DbFault> {
+        if rows.is_empty() {
+            return Ok(Self(Vec::new()));
+        }
+        let studios = repos.places().studios()?;
+        let repeats = rows.into_iter().filter_map(|row| {
+            let studio = studios.iter().find(|studio| studio.id == row.studio)?;
+            Some(Repeat::of_standing(row, studio.time_zone.clone()))
+        });
+        Ok(Self(repeats.collect()))
     }
-    let needed = session.needed();
-    let studios = repos.places().studios()?;
-    Ok(rows.into_iter().any(|row| {
-        let studio = studios.iter().find(|studio| studio.id == row.studio);
-        studio.is_some_and(|studio| {
-            let repeat = Repeat::of_standing(row, studio.time_zone.clone());
-            let mut times = repeat.needed(DayRange { from: day, to: day });
-            times.any(|one| overlap(one, needed))
-        })
-    }))
+
+    /// Those with this room or this instructor, for days up to `last`.
+    pub fn of_staging(staging: &Staging, last: Date, repos: &dyn Repos) -> Result<Self, DbFault> {
+        let last = last.saturating_add(2.days());
+        let room = staging.room.as_ref().map(Resource::Room);
+        let person = staging.instructor.as_ref().map(Resource::Person);
+        let mut rows = Vec::new();
+        for resource in [room, person].into_iter().flatten() {
+            rows.extend(repos.standing().standing_with(resource, last)?);
+        }
+        Self::read(rows, repos)
+    }
+
+    /// When this client is with someone, but for one standing time of theirs.
+    pub fn of_client(
+        client: &Id<Person>,
+        but: &Id<StandingTime>,
+        today: Date,
+        repos: &dyn Repos,
+    ) -> Result<Self, DbFault> {
+        let rows = repos.standing().standing_of(client, today)?.into_iter();
+        let rows = rows.map(|(row, _)| row).filter(|row| row.id != *but);
+        let rows = rows.map(|row| StandingRow {
+            around: Around::default(),
+            ..row
+        });
+        Self::read(rows.collect(), repos)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Whether one of them has this room or this instructor when the session needs it.
+    pub fn need(&self, resource: Resource<'_>, session: &SessionRow) -> bool {
+        let users = self.0.iter().filter(|repeat| repeat.uses(resource));
+        met(users, session.slot.day, session.needed())
+    }
+
+    /// Whether the client is somewhere then.
+    pub fn meet(&self, slot: &Slot) -> bool {
+        met(self.0.iter(), slot.day, Around::default().taken(slot))
+    }
+}
+
+fn met<'a>(mut repeats: impl Iterator<Item = &'a Repeat>, day: Date, at: Interval) -> bool {
+    let days = DayRange { from: day, to: day };
+    repeats.any(|repeat| repeat.needed(days).any(|one| overlap(one, at)))
+}
+
+/// The first of these rooms that no other standing time needs at the same time, or else the first.
+pub fn room_for_standing(
+    row: &StandingRow,
+    (rooms, zone): (&[Id<Room>], &Zone),
+    repos: &dyn Repos,
+) -> Result<Option<Id<Room>>, DbFault> {
+    let last = row.made_until.saturating_add(DAYS_TO_MEET.days());
+    let own = Repeat::of_standing(row.clone(), zone.clone());
+    let days = row.rule.days_between(row.made_until, last);
+    for room in rooms {
+        let rows = repos.standing().standing_with(Resource::Room(room), last)?;
+        let others = rows.into_iter().filter(|other| other.id != row.id);
+        let others = StandingNeeds::read(others.collect(), repos)?;
+        let mut taken = days.iter().filter_map(|day| {
+            let slot = slot(zone, *day, row.rule.time, row.minutes).ok();
+            slot.map(|slot| (*day, own.around.taken(&slot)))
+        });
+        if !taken.any(|(day, at)| met(others.0.iter(), day, at)) {
+            return Ok(Some(room.clone()));
+        }
+    }
+    Ok(rooms.first().cloned())
 }
 
 fn overlap(one: Interval, other: Interval) -> bool {

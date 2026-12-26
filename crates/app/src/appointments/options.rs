@@ -23,7 +23,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::standing::check_none;
+use super::standing::{check_none, keep_to_rooms};
 use super::{offered, option};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
@@ -377,7 +377,7 @@ impl Command for ChangeAppointmentOption {
         let id = option(&self.appointment_option_id, repos)?.id;
         let row = read(id, &self.option, repos)?;
         repos.appointments().change_option(&row)?;
-        repos.standing().keep_to_rooms(&row.id, row.rooms.first())?;
+        keep_to_rooms(&row, repos)?;
         note(row.id, repos, ask)
     }
 }
