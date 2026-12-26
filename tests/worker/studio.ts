@@ -4,13 +4,24 @@ import { join } from 'node:path';
 import { SETUP_CODE } from './server.ts';
 
 /** Reads a field of an answer that must have it. */
-export function textAt(answer: unknown, ...path: readonly (string | number)[]): string {
-  const value = path.reduce<unknown>(
-    (at, step) => (at instanceof Object ? Reflect.get(at, step) : undefined),
+const at = (answer: unknown, path: readonly (string | number)[]): unknown =>
+  path.reduce<unknown>(
+    (part, step) => (part instanceof Object ? Reflect.get(part, step) : undefined),
     answer,
   );
+
+export function textAt(answer: unknown, ...path: readonly (string | number)[]): string {
+  const value = at(answer, path);
   if (typeof value !== 'string') {
     throw new Error(`no text at ${path.join('.')} of ${JSON.stringify(answer)}`);
+  }
+  return value;
+}
+
+export function numberAt(answer: unknown, ...path: readonly (string | number)[]): number {
+  const value = at(answer, path);
+  if (typeof value !== 'number') {
+    throw new Error(`no number at ${path.join('.')} of ${JSON.stringify(answer)}`);
   }
   return value;
 }

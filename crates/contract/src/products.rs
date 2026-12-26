@@ -16,6 +16,16 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Products {
     pub items: Vec<ProductInfo>,
+    /// Who can sell something new.
+    pub sellers: Vec<Seller>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Seller {
+    pub merchant_id: Id<Merchant>,
+    pub name: String,
+    /// Three letters, such as `USD`. All that they sell is in it.
+    pub currency: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

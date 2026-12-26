@@ -28,11 +28,12 @@ export function useWeek<T extends Named>(studios: readonly T[], place: Place) {
 
 /** Goes a week back or on. Without a day, to this week. */
 export function WeekSteps({
-  monday,
+  first,
   onGo,
   children,
 }: {
-  monday: string;
+  /** The first day that is shown. */
+  first: string;
   onGo: (day: string | undefined) => void;
   children: ReactNode;
 }) {
@@ -42,13 +43,13 @@ export function WeekSteps({
   };
   return (
     <>
-      <Button quiet onPress={go(later(monday, -7))}>
+      <Button quiet onPress={go(later(first, -7))}>
         {texts.earlier}
       </Button>
       <Button quiet onPress={go(undefined)}>
         {texts.today}
       </Button>
-      <Button quiet onPress={go(later(monday, 7))}>
+      <Button quiet onPress={go(later(first, 7))}>
         {texts.later}
       </Button>
       {children}
@@ -104,7 +105,7 @@ export function StudioWeek({
         {...(isOffice ? { empty: texts.nothingDay } : {})}
         controls={
           <WeekSteps
-            monday={monday}
+            first={monday}
             onGo={(day) => {
               onGo({ studio: studio.studio_id, day });
             }}

@@ -1,0 +1,304 @@
+import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import type { Schemas } from '../../api/client.ts';
+import { useRead } from '../../api/hooks.ts';
+import { clockText, dayText, momentOn, timeText } from '../../domain/days.ts';
+import { fullName } from '../../domain/names.ts';
+import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
+import { useOffer } from '../../parts/company.ts';
+import { SelectField, TextField } from '../../parts/form.tsx';
+import type { Studio } from '../../parts/own-studios.tsx';
+import { PersonPicker } from '../../parts/person-picker.tsx';
+import { Shown } from '../../parts/shown.tsx';
+import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
+import { usePlatform } from '../../platform/platform.ts';
+import { Tick } from '../../ui/field.tsx';
+import { Button, Item, List, Note, Row, Section, Stack } from '../../ui/page.tsx';
+
+type Session = Schemas['OfficeSession'];
+type Line = Schemas['RosterLine'];
+
+interface About {
+  readonly studio: Studio;
+  readonly session: Session;
+  /** They may do more than say who is there. */
+  readonly worksDesk: boolean;
+}
+
+/** Who comes to one session. */
+export function OneSession({ onBack, ...about }: About & { onBack: () => void }) {
+  const texts = useMessages().deskPage;
+  const language = useLanguage();
+  const { nameOf } = useOffer();
+  const { nameOf: nameOfOption } = useOfficeOptions();
+  const { studio, session, worksDesk } = about;
+  const { day, time } = session.when;
+  const { studio_id } = studio;
+  const { session_id } = session;
+  const isPrivate = session.appointment_option_id != null;
+  const isOpen = session.state === 'open';
+  return (
+    <Section title={nameOfOption(session.appointment_option_id) ?? nameOf(session.service_id)}>
+      <p>
+        {dayText(day, language)}, {timeText(time, language)}
+      </p>
+      <Row>
+        <Button quiet onPress={onBack}>
+          {texts.toDay}
+        </Button>
+        {worksDesk && isOpen && !isPrivate && <BookSomeone {...about} />}
+        {session.client_place_id != null && <Address {...about} />}
+      </Row>
+      <Shown reading={useRead('/api/v1/desk/roster', { studio_id, session_id })}>
+        {({ items, check_in_open }) =>
+          items.length === 0 ? (
+            <p>{texts.nobody}</p>
+          ) : (
+            <List>
+              {items.map((line) => (
+                <OnePerson
+                  key={line.booking_id}
+                  {...about}
+                  line={line}
+                  canCheckIn={check_in_open}
+                />
+              ))}
+            </List>
+          )
+        }
+      </Shown>
+    </Section>
+  );
+}
+
+interface Row1 extends About {
+  readonly line: Line;
+  readonly canCheckIn: boolean;
+}
+
+function OnePerson(row: Row1) {
+  const messages = useMessages();
+  const texts = messages.deskPage;
+  const language = useLanguage();
+  const { line, studio } = row;
+  const facts = [
+    texts.states[line.state],
+    line.first_visit && texts.firstVisit,
+    line.form_missing && texts.formMissing,
+    line.payment === 'open' &&
+      (line.paid_from == null
+        ? texts.toPay
+        : texts.paidFrom(clockText(studio.time_zone, line.paid_from, language))),
+    line.attendance === 'online' && messages.schedulePage.online,
+  ];
+  return (
+    <Item actions={<Deeds {...row} />}>
+      <strong>{fullName(line)}</strong>
+      <Note>{facts.filter(Boolean).join(' · ')}</Note>
+    </Item>
+  );
+}
+
+function Deeds(row: Row1) {
+  const texts = useMessages().deskPage;
+  const { studio, line, canCheckIn, worksDesk } = row;
+  const input = { studio_id: studio.studio_id, booking_id: line.booking_id };
+  const name = fullName(line);
+  const { state } = line;
+  return (
+    <>
+      {state === 'booked' && canCheckIn && (
+        <ActButton path="/api/v1/desk/check-in" input={input} said={`${texts.checkIn}: ${name}`}>
+          {texts.checkIn}
+        </ActButton>
+      )}
+      {state === 'attended' && (
+        <ActButton path="/api/v1/desk/undo-check-in" input={input} said={`${texts.undo}: ${name}`}>
+          {texts.undo}
+        </ActButton>
+      )}
+      {worksDesk && (
+        <OpenForm label={texts.more} said={`${texts.more}: ${name}`} title={name} isShow>
+          {(close, cancel) => (
+            <Stack>
+              <More {...row} onDone={close} />
+              <Row>{cancel}</Row>
+            </Stack>
+          )}
+        </OpenForm>
+      )}
+    </>
+  );
+}
+
+const IS_LOST = ['no_show', 'late_cancelled'] as const satisfies readonly Line['state'][];
+const IS_OPEN = ['booked', 'waitlisted', 'offered'] as const satisfies readonly Line['state'][];
+const isOne = (all: readonly Line['state'][], state: Line['state']) => all.includes(state);
+
+/** What is done less often. */
+function More({ studio, session, line, onDone }: Row1 & { onDone: () => void }) {
+  const texts = useMessages().deskPage;
+  const { studio_id } = studio;
+  const { booking_id, state, payment } = line;
+  const hasBegun = usePlatform().now() >= new Date(session.when.starts_at);
+  const input = { studio_id, booking_id };
+  return (
+    <>
+      <Link to="/clients/$person" params={{ person: line.person_id }}>
+        {texts.openPerson}
+      </Link>
+      {payment === 'open' && line.paid_from == null && (
+        <ActButton path="/api/v1/desk/use-pass" input={{ ...input, pass_id: null }} onDone={onDone}>
+          {texts.usePass}
+        </ActButton>
+      )}
+      {state === 'booked' && hasBegun && (
+        <ActButton path="/api/v1/desk/no-show" input={input} onDone={onDone}>
+          {texts.noShow}
+        </ActButton>
+      )}
+      {isOne(IS_LOST, state) && (
+        <ActButton path="/api/v1/desk/forgive" input={input} onDone={onDone}>
+          {texts.forgive}
+        </ActButton>
+      )}
+      {state === 'booked' && session.appointment_option_id != null && (
+        <Move studio={studio} session={session} booking={booking_id} onDone={onDone} />
+      )}
+      {isOne(IS_OPEN, state) && (
+        <ActForm
+          path="/api/v1/desk/cancel"
+          submit={texts.cancel}
+          read={(typed) => ({ ...input, forgive: typed.isOn('forgive') })}
+          onDone={onDone}
+        >
+          <Tick name="forgive" label={texts.forgiveToo} on={false} />
+        </ActForm>
+      )}
+    </>
+  );
+}
+
+function Move({
+  studio,
+  session,
+  booking,
+  onDone,
+}: Omit<About, 'worksDesk'> & { booking: string; onDone: () => void }) {
+  const texts = useMessages().deskPage;
+  const { staff } = useStaff(studio.studio_id);
+  const { day, time } = session.when;
+  return (
+    <ActForm
+      path="/api/v1/appointments/move-for-client"
+      submit={texts.move}
+      needs={() => ['day', 'time']}
+      read={(typed) => ({
+        studio_id: studio.studio_id,
+        booking_id: booking,
+        starts_at: momentOn(studio.time_zone, { day: typed.text('day'), time: typed.text('time') }),
+        instructor_id: typed.maybe('instructor_id'),
+      })}
+      onDone={onDone}
+    >
+      <TextField name="day" type="date" label={texts.day} value={day} />
+      <TextField name="time" type="time" label={texts.time} value={time} />
+      <SelectField
+        key={staff.length}
+        name="instructor_id"
+        label={texts.instructor}
+        value={session.plan.instructor_id ?? ''}
+        choices={staff.map((one) => [one.person_id, fullName(one)])}
+      />
+    </ActForm>
+  );
+}
+
+/** Where the session is held, asked for only when it is needed. */
+function Address({ studio, session }: About) {
+  const texts = useMessages().deskPage;
+  return (
+    <OpenForm label={texts.address} isShow>
+      {(_, cancel) => (
+        <Stack>
+          <WhereItIs studio={studio.studio_id} session={session.session_id} />
+          <Row>{cancel}</Row>
+        </Stack>
+      )}
+    </OpenForm>
+  );
+}
+
+function WhereItIs({ studio, session }: { studio: string; session: string }) {
+  const reading = useRead('/api/v1/appointments/address', {
+    studio_id: studio,
+    session_id: session,
+  });
+  return (
+    <Shown reading={reading}>
+      {({ label, address }) => (
+        <p>
+          <strong>{label}</strong> {address}
+        </p>
+      )}
+    </Shown>
+  );
+}
+
+const WHEN_FULL = ['refuse', 'wait', 'add_place'] as const;
+
+/** Finds someone, and books them. */
+function BookSomeone({ studio, session }: About) {
+  const texts = useMessages().deskPage;
+  const [person, setPerson] = useState<Schemas['PersonLine']>();
+  return (
+    <OpenForm label={texts.book}>
+      {(close, cancel) =>
+        person === undefined ? (
+          <Stack>
+            <PersonPicker label={texts.findPerson} onPick={setPerson} />
+            <Row>{cancel}</Row>
+          </Stack>
+        ) : (
+          <ActForm
+            path="/api/v1/desk/book"
+            submit={texts.book}
+            read={(typed) => ({
+              studio_id: studio.studio_id,
+              session_id: session.session_id,
+              person_id: person.person_id,
+              attendance: null,
+              pass_id: null,
+              pays_at_desk: typed.isOn('pays_at_desk'),
+              when_full: WHEN_FULL.find((one) => one === typed.text('when_full')) ?? 'refuse',
+            })}
+            onDone={() => {
+              setPerson(undefined);
+              close();
+            }}
+            more={
+              <Button
+                quiet
+                onPress={() => {
+                  setPerson(undefined);
+                }}
+              >
+                {texts.other}
+              </Button>
+            }
+          >
+            <strong>{fullName(person)}</strong>
+            <Tick name="pays_at_desk" label={texts.paysHere} on={false} />
+            <SelectField
+              name="when_full"
+              label={texts.whenFull}
+              value="refuse"
+              choices={WHEN_FULL.map((one) => [one, texts.full[one]])}
+            />
+          </ActForm>
+        )
+      }
+    </OpenForm>
+  );
+}

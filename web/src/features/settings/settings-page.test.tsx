@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { manager, office } from '../../testing/harbour-week.ts';
-import { ana, harbour, open, press, type } from '../../testing/screen.tsx';
+import { ana, harbour, open, press, pressLast, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -29,7 +29,7 @@ it('changes the company, and shows its colour', async () => {
   const sent = open('/settings/company', {
     ...office,
     '/api/instance': { ...harbour, brand: { color: '#884422' } },
-    '/api/v1/company': company,
+    '/api/v1/company': { ...company, merchants: [] },
     '/api/v1/company/change': {},
   });
   await type('Name', 'Harbour');
@@ -45,7 +45,7 @@ it('does not choose a colour that nobody chose', async () => {
   const company = { name: 'Harbour', default_language: 'en', brand: {}, version: 7 };
   const sent = open('/settings/company', {
     ...office,
-    '/api/v1/company': company,
+    '/api/v1/company': { ...company, merchants: [] },
     '/api/v1/company/change': {},
   });
   await type('Name', 'Harbour Yoga');
@@ -214,4 +214,27 @@ it('makes a role, takes one away and says what clients read', async () => {
       copy: { en: { name: 'Bo', summary: 'Teaches slowly.', description: '' } },
     },
   ]);
+});
+
+it('starts to take bookings, once it has said what that means', async () => {
+  const merchants = [{ merchant_id: 'mer_1', name: 'Harbour', state: 'setup' }];
+  const sent = open('/settings/company', {
+    ...office,
+    '/api/v1/company': {
+      name: 'Harbour',
+      default_language: 'en',
+      brand: {},
+      merchants,
+      version: 7,
+    },
+    '/api/v1/company/go-live': {},
+  });
+  expect(await screen.findByText('Clients cannot book yet')).toBeTruthy();
+  await press('Start to take bookings');
+  expect(await screen.findByText(/This cannot be undone/)).toBeTruthy();
+  expect(sent).toEqual([]);
+  await pressLast('Start to take bookings');
+  await waitFor(() => {
+    expect(sent).toMatchObject([{ input: { merchant_id: 'mer_1' } }]);
+  });
 });

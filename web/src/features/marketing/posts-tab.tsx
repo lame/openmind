@@ -83,7 +83,7 @@ function Posts({
         pending={pending}
         empty={texts.nothingDay}
         controls={
-          <WeekSteps monday={days[0] ?? ''} onGo={onGo}>
+          <WeekSteps first={days[0] ?? ''} onGo={onGo}>
             <OpenForm label={texts.write}>
               {(close, cancel) => <WriteForm cancel={cancel} onDone={close} />}
             </OpenForm>

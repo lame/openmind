@@ -220,6 +220,7 @@ it("runs every action's example on the platform's database", async () => {
     'change_appointment_option failed: NotFound',
     'archive_appointment_option failed: NotFound',
     'set_bookable_hours failed: NotFound',
+    'set_time_rules failed: ChangedMeanwhile',
     'request_appointment failed: NotFound',
     'accept_offer failed: NotFound',
     'withdraw_request failed: NotFound',

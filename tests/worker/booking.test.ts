@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { serve } from './server.ts';
-import { classFor, type Owner, openStudio, textAt } from './studio.ts';
+import { classFor, type Owner, openStudio, numberAt, textAt } from './studio.ts';
 
 const server = serve('crates/api/wrangler.jsonc');
 let owner: Owner;
@@ -64,9 +64,12 @@ async function privateHour(): Promise<Record<string, string>> {
     },
   });
   const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  const whose = new URLSearchParams({ studio_id, person_id });
+  const hours = await owner.get(`/api/v1/appointments/hours?${whose.toString()}`);
   await owner.post('/api/v1/appointments/hours/set', {
     studio_id,
     person_id,
+    version: numberAt(hours, 'hours_version'),
     hours: days.map((weekday) => ({
       on: { type: 'every', weekday },
       from: '09:00',

@@ -1,16 +1,23 @@
+import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
-import { useRead } from '../../api/hooks.ts';
-import { inLanguage } from '../../domain/copy.ts';
+import { useRead, useReadIf } from '../../api/hooks.ts';
 import { timeText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
-import { useOffer, useOwnLanguage } from '../../parts/company.ts';
+import type { Messages } from '../../i18n/messages.ts';
+import { useOffer } from '../../parts/company.ts';
+import { useInstructors } from '../../parts/instructors.ts';
+import type { Entry } from '../../parts/known.tsx';
+import { useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { type Place, StudioWeek, useWeek } from '../../parts/week-of-studio.tsx';
 import type { Card } from '../../ui/week.tsx';
+import { BookDialog } from '../../parts/book-dialog.tsx';
 
 type Studio = Schemas['StudioInfo'];
+type Session = Schemas['PublicSession'];
 interface Moving {
   readonly place: Place;
+  readonly entry: Entry;
   readonly onGo: (place: Place) => void;
 }
 
@@ -27,29 +34,52 @@ export function PublicWeek(moving: Moving) {
   );
 }
 
-function Weeks({ studios, place, onGo }: Moving & { studios: readonly Studio[] }) {
+function Weeks({ studios, place, entry, onGo }: Moving & { studios: readonly Studio[] }) {
   const { studio, days } = useWeek(studios, place);
   return studio === undefined ? null : (
-    <OneWeek studios={studios} studio={studio} days={days} onGo={onGo} />
+    <OneWeek studios={studios} studio={studio} days={days} entry={entry} onGo={onGo} />
   );
 }
 
-function useNames(): (session: Schemas['PublicSession']) => string[] {
-  const texts = useMessages().schedulePage;
-  const language = useLanguage();
-  const own = useOwnLanguage();
-  const { outcome } = useRead('/api/v1/instructors');
-  const instructors = outcome?.type === 'ok' ? outcome.value.items : [];
+/** With whom, where, and whether there is a place. */
+function useFacts(): (session: Session) => string[] {
+  const messages = useMessages();
+  const nameOf = useInstructors();
   return (session) => {
-    const instructor = instructors.find((one) => one.person_id === session.instructor_id);
-    const name = instructor && inLanguage(instructor.copy, language, own)?.name;
+    const { schedulePage, bookingPage } = messages;
     const facts = [
-      session.cancelled ? texts.cancelled : null,
-      name,
+      session.cancelled ? schedulePage.cancelled : null,
+      nameOf(session.instructor_id),
       session.room,
-      session.online ? texts.online : null,
+      session.online ? schedulePage.online : null,
+      session.course_run_id == null ? null : bookingPage.inCourse,
+      session.cancelled ? null : placesText(session, bookingPage),
     ];
     return facts.filter((fact) => fact != null);
+  };
+}
+
+/** From so few on, people hurry. */
+const FEW = 5;
+
+function placesText(session: Session, texts: Messages['bookingPage']): string | null {
+  const left = session.places_left + session.online_places_left;
+  if (left === 0) {
+    return texts.full;
+  }
+  return left <= FEW ? texts.placesLeft(left) : null;
+}
+
+/** What the reader has booked, by the class. */
+function useBooked(): (session: Session) => string | undefined {
+  const texts = useMessages().bookingPage;
+  const me = useMe();
+  const person_id = me?.person_id ?? null;
+  const { outcome } = useReadIf(person_id !== null, '/api/v1/me/bookings', { person_id });
+  const coming = outcome?.type === 'ok' ? outcome.value.coming : [];
+  return ({ session_id }) => {
+    const visit = coming.find((one) => one.session_id === session_id);
+    return visit && texts.states[visit.state];
   };
 }
 
@@ -57,37 +87,61 @@ function OneWeek({
   studios,
   studio,
   days,
+  entry,
   onGo,
 }: {
   studios: readonly Studio[];
   studio: Studio;
   days: readonly string[];
+  entry: Entry;
   onGo: (place: Place) => void;
 }) {
   const language = useLanguage();
   const { nameOf } = useOffer();
-  const facts = useNames();
+  const facts = useFacts();
+  const booked = useBooked();
+  const [opened, setOpened] = useState<string>();
   const reading = useRead('/api/v1/schedule', {
     studio_id: studio.studio_id,
     from: days[0] ?? '',
     to: days[6] ?? '',
   });
-  const card = (session: Schemas['PublicSession']): Card => ({
-    id: session.session_id,
-    day: session.when.day,
-    title: `${timeText(session.when.time, language)} ${nameOf(session.service_id)}`,
-    lines: facts(session),
-    isOff: session.cancelled,
-  });
   const { outcome } = reading;
+  const sessions = outcome?.type === 'ok' ? outcome.value.items : [];
+  const session = sessions.find(({ session_id }) => session_id === opened);
+  const card = (one: Session): Card => ({
+    id: one.session_id,
+    day: one.when.day,
+    title: `${timeText(one.when.time, language)} ${nameOf(one.service_id)}`,
+    lines: [...facts(one), booked(one)].filter((line) => line !== undefined),
+    isOff: one.cancelled,
+    ...(!one.cancelled && {
+      onOpen: () => {
+        setOpened(one.session_id);
+      },
+    }),
+  });
   return (
-    <StudioWeek
-      studios={studios}
-      studio={studio}
-      days={days}
-      cards={outcome?.type === 'ok' ? outcome.value.items.map(card) : []}
-      pending={outcome?.type === 'ok' ? null : <Shown reading={reading}>{() => null}</Shown>}
-      onGo={onGo}
-    />
+    <>
+      <StudioWeek
+        studios={studios}
+        studio={studio}
+        days={days}
+        cards={sessions.map(card)}
+        pending={outcome?.type === 'ok' ? null : <Shown reading={reading}>{() => null}</Shown>}
+        onGo={onGo}
+      />
+      {session !== undefined && (
+        <BookDialog
+          session={session}
+          timeZone={studio.time_zone}
+          facts={facts(session)}
+          entry={entry}
+          onClose={() => {
+            setOpened(undefined);
+          }}
+        />
+      )}
+    </>
   );
 }

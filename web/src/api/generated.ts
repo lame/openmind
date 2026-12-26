@@ -1509,7 +1509,7 @@ export interface paths {
         };
         /**
          * The company
-         * @description The company's name, default language and look, with the version that its next change needs.
+         * @description The company's name, default language and look, with the version that its next change needs, and whether clients can book yet.
          */
         readonly get: operations["get_company"];
         readonly put?: never;
@@ -3092,6 +3092,26 @@ export interface paths {
          * @description What the person who asks, or someone they look after, has booked or waits for, and their last visits.
          */
         readonly get: operations["list_my_bookings"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/family": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Those I look after
+         * @description The people whom the person who asks looks after, such as their children, and whether they may book and pay for each.
+         */
+        readonly get: operations["get_my_family"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -5896,7 +5916,17 @@ export interface components {
         };
         readonly BookableHours: {
             readonly hours: readonly components["schemas"]["OpenHours"][];
+            /**
+             * Format: uint32
+             * @description To send when the hours are set. It differs once any of them does.
+             */
+            readonly hours_version: number;
             readonly rules: components["schemas"]["TimeRules"];
+            /**
+             * Format: uint32
+             * @description To send when the rules are set.
+             */
+            readonly rules_version: number;
         };
         /** @description Books a free time. The session and its place are made together, or not at all. */
         readonly BookAppointment: {
@@ -5993,6 +6023,11 @@ export interface components {
             readonly passes: readonly components["schemas"]["PassChoice"][];
             readonly problem?: components["schemas"]["ProblemCode"] | null;
             readonly state?: components["schemas"]["BookingState"] | null;
+            /**
+             * @description Whoever waits is booked as soon as a place is free, which uses a visit. Otherwise, and in the
+             *     time in which a cancel is not free any more, they are asked first.
+             */
+            readonly waitlist_books: boolean;
         };
         readonly BookingRules: {
             readonly rules: components["schemas"]["RuleSet"];
@@ -6120,6 +6155,11 @@ export interface components {
         readonly ChangeAppointmentOption: {
             readonly appointment_option_id: string;
             readonly option: components["schemas"]["OptionPlan"];
+            /**
+             * Format: uint32
+             * @description As it was read. A change by someone else meanwhile is refused, not undone.
+             */
+            readonly version: number;
         };
         readonly ChangeChannel: {
             readonly channel_id: string;
@@ -6540,6 +6580,8 @@ export interface components {
         readonly CompanyInfo: {
             readonly brand: components["schemas"]["Brand"];
             readonly default_language: string;
+            /** @description Who takes the money: one, or one for each owner in a franchise. */
+            readonly merchants: readonly components["schemas"]["MerchantInfo"][];
             readonly name: string;
             /**
              * Format: uint32
@@ -7060,6 +7102,10 @@ export interface components {
         } | {
             /** @constant */
             readonly says: "no_real_difference";
+        };
+        readonly Family: {
+            /** @description Whether the caller may book and pay for them stands with each. */
+            readonly items: readonly components["schemas"]["Guardianship"][];
         };
         readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known" | "taken";
         readonly FieldProblem: {
@@ -7625,6 +7671,13 @@ export interface components {
             readonly merchant_id: string;
             readonly merchant_name: string;
         };
+        readonly MerchantInfo: {
+            readonly merchant_id: string;
+            readonly name: string;
+            /** @description Clients can book only with one that is `live`. */
+            readonly state: components["schemas"]["MerchantState"];
+        };
+        readonly MerchantState: ("setup" | "live" | "paused") | "shadow";
         /** @description When someone does not come. */
         readonly MissedRule: "keep_use" | "give_back" | "do_not_mark";
         readonly MissingForm: {
@@ -7803,6 +7856,11 @@ export interface components {
         readonly OfficeOption: {
             readonly appointment_option_id: string;
             readonly option: components["schemas"]["OptionPlan"];
+            /**
+             * Format: uint32
+             * @description To send with the next change. It differs once anything in it does.
+             */
+            readonly version: number;
         };
         readonly OfficeOptions: {
             readonly items: readonly components["schemas"]["OfficeOption"][];
@@ -8513,6 +8571,8 @@ export interface components {
         };
         readonly Products: {
             readonly items: readonly components["schemas"]["ProductInfo"][];
+            /** @description Who can sell something new. */
+            readonly sellers: readonly components["schemas"]["Seller"][];
         };
         /**
          * @description What the buyer gets. An agreement is copied when it is made, so a later change of the product
@@ -8967,6 +9027,8 @@ export interface components {
             /** @description They have yet to fill in a form, such as the waiver. Said of nobody once the session is over. */
             readonly form_missing: boolean;
             readonly given_name: string;
+            /** @description Set while a visit of a standing time is not due yet: from then on it is taken from a pass. */
+            readonly paid_from?: string | null;
             readonly payment: components["schemas"]["Payment"];
             readonly person_id: string;
             readonly state: components["schemas"]["BookingState"];
@@ -9098,6 +9160,12 @@ export interface components {
         };
         /** @enum {string} */
         readonly SecondWay: "passkey" | "authenticator" | "recovery_code";
+        readonly Seller: {
+            /** @description Three letters, such as `USD`. All that they sell is in it. */
+            readonly currency: string;
+            readonly merchant_id: string;
+            readonly name: string;
+        };
         readonly SendPostBack: {
             /** @description What should change. */
             readonly note: string;
@@ -9199,6 +9267,11 @@ export interface components {
             readonly hours: readonly components["schemas"]["OpenHours"][];
             readonly person_id: string;
             readonly studio_id: string;
+            /**
+             * Format: uint32
+             * @description The `hours_version` as it was read. A change by someone else meanwhile is refused, not undone.
+             */
+            readonly version: number;
         };
         /** @description Replaces all of them. */
         readonly SetBookingRules: {
@@ -9305,6 +9378,11 @@ export interface components {
             readonly person_id: string;
             readonly rules: components["schemas"]["TimeRules"];
             readonly studio_id: string;
+            /**
+             * Format: uint32
+             * @description The `rules_version` as it was read.
+             */
+            readonly version: number;
         };
         /** @description How long the way to a client takes, from now on. What is booked keeps the time it has. */
         readonly SetTravelTime: {
@@ -9829,15 +9907,19 @@ export interface components {
             readonly appointment_option_id?: string | null;
             readonly attendance: components["schemas"]["Attendance"];
             readonly booking_id: string;
+            /** @description It is a private session that the client can still take to another free time. */
+            readonly can_move: boolean;
             readonly cancel_until: string;
             /** @description Set when it is at the client's place. */
             readonly client_place_id?: string | null;
             /** @description Who it is with, if the company shows them. */
             readonly instructor_id?: string | null;
             readonly kept_until?: string | null;
+            /** @description Set while a visit of a standing time is not due yet: from then on it is taken from a pass. */
+            readonly paid_from?: string | null;
             readonly payment: components["schemas"]["Payment"];
             readonly service_id: string;
-            /** @description The studio cancelled it. */
+            /** @description The studio cancelled it. A private session that the client cancelled is not. */
             readonly session_cancelled: boolean;
             readonly session_id: string;
             /**
@@ -10463,7 +10545,8 @@ export interface operations {
                  *         }
                  *       ],
                  *       "person_id": "per_00000000010000000000000000",
-                 *       "studio_id": "stu_00000000010000000000000000"
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SetBookableHours"];
@@ -10687,7 +10770,8 @@ export interface operations {
                  *         ],
                  *         "uses": 1,
                  *         "way": "at_once"
-                 *       }
+                 *       },
+                 *       "version": 1
                  *     }
                  */
                 readonly "application/json": components["schemas"]["ChangeAppointmentOption"];
@@ -11044,7 +11128,8 @@ export interface operations {
                  *         "notice_minutes": 720,
                  *         "start_every_minutes": 30
                  *       },
-                 *       "studio_id": "stu_00000000010000000000000000"
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SetTimeRules"];
@@ -11202,6 +11287,7 @@ export interface operations {
                 readonly client_place_id?: string | null;
                 readonly from: string;
                 readonly instructor_id?: string | null;
+                readonly moving?: string | null;
                 readonly person_id?: string | null;
                 readonly studio_id: string;
                 readonly to: string;
@@ -16276,6 +16362,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Bookings"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_my_family: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Family"];
                 };
             };
             /** @description A problem */

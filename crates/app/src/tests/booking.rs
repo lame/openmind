@@ -5,7 +5,7 @@ use openmind_contract::bookings::{
     GetBookingOptions, GoLive, ListMyBookings, ListMyPasses, Outlook, PassInfo, Passes, Payment,
     SetBookingRules,
 };
-use openmind_contract::people::SetGuardian;
+use openmind_contract::people::{Family, GetMyFamily, SetGuardian};
 use openmind_contract::problem::Param;
 use openmind_core::booking::BookingState;
 use openmind_core::booking::policy::{BookingPolicy, WaitlistRule, WithoutPass};
@@ -312,6 +312,23 @@ fn a_late_cancel_costs_the_visit_and_after_the_start_it_is_too_late() {
     assert_eq!(desk.left(EVE), Some(4));
     let earned = "SELECT count(*) AS n FROM events WHERE kind = 'PassUseFinal'";
     assert_eq!(desk.classes.office.studio.count(earned), 1);
+}
+
+#[test]
+fn a_guardian_sees_those_they_look_after() {
+    let desk = Desk::open();
+    let set = SetGuardian {
+        guardian_id: id(EVE),
+        dependent_id: id(GUS),
+        can_book: true,
+        can_pay: false,
+    };
+    assert!(desk.act(ANA, &set).is_ok());
+    let family = |of: u8| -> Family { read(desk.classes.office.look::<GetMyFamily>(of)) };
+    let mine = family(EVE).items;
+    assert_eq!(mine.len(), 1);
+    assert_eq!((&mine[0].person_id, mine[0].can_book), (&id(GUS), true));
+    assert_eq!([family(GUS), family(FLO)].map(|of| of.items.len()), [0, 0]);
 }
 
 #[test]

@@ -206,3 +206,14 @@ pub struct RemoveGuardian {
     pub guardian_id: Id<Person>,
     pub dependent_id: Id<Person>,
 }
+
+/// Those whom the caller looks after, such as their children.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetMyFamily {}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Family {
+    /// Whether the caller may book and pay for them stands with each.
+    pub items: Vec<Guardianship>,
+}

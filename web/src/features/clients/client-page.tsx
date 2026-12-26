@@ -11,6 +11,7 @@ import { useTags } from '../../parts/tags.ts';
 import { Item, List, Note, Page, Row, Section } from '../../ui/page.tsx';
 import { DetailFields, readDetails } from './details.tsx';
 import { Family } from './family.tsx';
+import { BookingsOf, FormsOf, PassesOf } from './visits.tsx';
 
 type Person = Schemas['PersonRecord'];
 export interface About {
@@ -30,6 +31,9 @@ export function ClientPage({ personId }: { personId: string }) {
           <>
             <Details person={person} canEdit={canEdit} />
             <Contacts person={person} canEdit={canEdit} />
+            <BookingsOf person={personId} />
+            <PassesOf person={personId} />
+            <FormsOf person={personId} />
             <Family person={person} canEdit={canEdit} />
             <PersonTags person={person} canEdit={canEdit} />
             <Levels person={person} canEdit={canEdit} />

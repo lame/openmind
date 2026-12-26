@@ -16,6 +16,7 @@ openmind-ports.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 serde_urlencoded = "0.7"
 
 [dev-dependencies]
@@ -25,7 +26,6 @@ futures-util = { workspace = true, features = ["std"] }
 openmind-adapters.workspace = true
 openmind-store.workspace = true
 openmind-testkit.workspace = true
-sha2.workspace = true
 
 [lints]
 workspace = true

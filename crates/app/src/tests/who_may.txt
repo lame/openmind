@@ -472,6 +472,7 @@ people: anyone signed in
 sign-in: usual
 agents: with MySchedule
   get_booking_options *
+  get_my_family
   get_my_reminders
   list_my_bookings
   list_my_passes

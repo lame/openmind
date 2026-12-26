@@ -6,6 +6,7 @@ import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { useOffer } from '../../parts/company.ts';
 import { Form, SelectField, TextField } from '../../parts/form.tsx';
+import type { Studio } from '../../parts/own-studios.tsx';
 import { Tick } from '../../ui/field.tsx';
 import { Button, Dialog } from '../../ui/page.tsx';
 import {
@@ -14,9 +15,8 @@ import {
   RepeatFields,
   readPlan,
   readRepeats,
-  type Studio,
   usualPlan,
-} from './plan-fields.tsx';
+} from '../../parts/plan-fields.tsx';
 
 const OFTEN = { once: 0, weekly: 1, second: 2 } as const;
 type Often = keyof typeof OFTEN;

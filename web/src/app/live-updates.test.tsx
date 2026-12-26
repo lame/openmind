@@ -65,6 +65,7 @@ it('shows what a colleague saved, but not over what someone types', async () => 
     name,
     default_language: 'en',
     brand: {},
+    merchants: [],
     version,
   });
   const saved = [company('One', 1), company('Two', 2), company('Three', 3)];

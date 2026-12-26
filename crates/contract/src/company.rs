@@ -1,5 +1,7 @@
 //! The company's own settings.
 
+use openmind_core::id::{Id, Merchant};
+use openmind_core::merchant::MerchantState;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -11,8 +13,18 @@ pub struct CompanyInfo {
     pub name: String,
     pub default_language: String,
     pub brand: Brand,
+    /// Who takes the money: one, or one for each owner in a franchise.
+    pub merchants: Vec<MerchantInfo>,
     /// To send with the next change.
     pub version: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MerchantInfo {
+    pub merchant_id: Id<Merchant>,
+    pub name: String,
+    /// Clients can book only with one that is `live`.
+    pub state: MerchantState,
 }
 
 /// The company's name, language and look, all replaced at once.
