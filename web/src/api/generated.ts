@@ -471,7 +471,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Answer a request
-         * @description Offers a client the time for a private session, or says that there is none. The time is kept for a day, and the client's yes books it. A new answer replaces the last one. Instructors can offer their own times.
+         * @description Offers a client the time for a private session, or says that there is none. Only the desk can say no to a request that is for anyone. The time is kept for a day, and the client's yes books it. A new answer replaces the last one. Instructors can offer their own times.
          */
         readonly post: operations["answer_request"];
         readonly delete?: never;
@@ -3964,7 +3964,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description Takes the time that the studio offered. It is booked like any other. */
+        /**
+         * @description Takes the time that the studio offered. It is booked like any other. If the studio changed the
+         *     offer meanwhile it is refused, so nobody says yes to a time they did not see.
+         */
         readonly AcceptOffer: {
             /**
              * @description Without it, the best one.
@@ -3972,6 +3975,11 @@ export interface components {
              */
             readonly pass_id: string | null;
             readonly request_id: string;
+            /**
+             * Format: uint32
+             * @description Of the request, as it was read.
+             */
+            readonly version: number;
         };
         readonly AccessAsked: (components["schemas"]["AccessInfo"] & {
             /** @constant */
@@ -5620,6 +5628,8 @@ export interface components {
         };
         /** @description A time that the studio keeps for the client. */
         readonly OfferedTime: {
+            /** @description Who it would be with, if the company shows them. */
+            readonly instructor_id?: string | null;
             /** @description The studio's clock, which `when` is of. */
             readonly time_zone: string;
             readonly when: components["schemas"]["When"];
@@ -6437,7 +6447,7 @@ export interface components {
             readonly asked_at: string;
             /** @description Until when the one whose turn it is can answer. */
             readonly expires_at: string;
-            /** @description Whoever was asked for, and in an answer whoever it would be with, if the company shows them. */
+            /** @description Whom the client asked for. Nothing means anyone. */
             readonly instructor_id?: string | null;
             readonly message: string;
             /** @description What the studio wrote with its answer. */
@@ -6447,6 +6457,8 @@ export interface components {
             readonly state: components["schemas"]["RequestState"];
             readonly studio_id: string;
             readonly times: readonly string[];
+            /** Format: uint32 */
+            readonly version: number;
         };
         readonly Requests: {
             /** @description The newest first. */
@@ -8110,7 +8122,8 @@ export interface operations {
                 /**
                  * @example {
                  *       "pass_id": null,
-                 *       "request_id": "req_00000000010000000000000000"
+                 *       "request_id": "req_00000000010000000000000000",
+                 *       "version": 2
                  *     }
                  */
                 readonly "application/json": components["schemas"]["AcceptOffer"];

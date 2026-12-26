@@ -3,7 +3,7 @@
     "schemas": {
       "AcceptOffer": {
         "additionalProperties": false,
-        "description": "Takes the time that the studio offered. It is booked like any other.",
+        "description": "Takes the time that the studio offered. It is booked like any other. If the studio changed the\noffer meanwhile it is refused, so nobody says yes to a time they did not see.",
         "properties": {
           "pass_id": {
             "default": null,
@@ -17,10 +17,17 @@
           "request_id": {
             "pattern": "^req_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "version": {
+            "description": "Of the request, as it was read.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
-          "request_id"
+          "request_id",
+          "version"
         ],
         "type": "object"
       },
@@ -5615,6 +5622,14 @@
       "OfferedTime": {
         "description": "A time that the studio keeps for the client.",
         "properties": {
+          "instructor_id": {
+            "description": "Who it would be with, if the company shows them.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "time_zone": {
             "description": "The studio's clock, which `when` is of.",
             "type": "string"
@@ -8617,7 +8632,7 @@
             "type": "string"
           },
           "instructor_id": {
-            "description": "Whoever was asked for, and in an answer whoever it would be with, if the company shows them.",
+            "description": "Whom the client asked for. Nothing means anyone.",
             "pattern": "^per_[0-9a-z]{26}$",
             "type": [
               "string",
@@ -8657,6 +8672,11 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -8668,7 +8688,8 @@
           "state",
           "note",
           "asked_at",
-          "expires_at"
+          "expires_at",
+          "version"
         ],
         "type": "object"
       },
@@ -12413,7 +12434,8 @@
             "application/json": {
               "example": {
                 "pass_id": null,
-                "request_id": "req_00000000010000000000000000"
+                "request_id": "req_00000000010000000000000000",
+                "version": 2
               },
               "schema": {
                 "$ref": "#/components/schemas/AcceptOffer"
@@ -12449,7 +12471,7 @@
     },
     "/api/v1/appointments/requests/answer": {
       "post": {
-        "description": "Offers a client the time for a private session, or says that there is none. The time is kept for a day, and the client's yes books it. A new answer replaces the last one. Instructors can offer their own times.",
+        "description": "Offers a client the time for a private session, or says that there is none. Only the desk can say no to a request that is for anyone. The time is kept for a day, and the client's yes books it. A new answer replaces the last one. Instructors can offer their own times.",
         "operationId": "answer_request",
         "parameters": [
           {

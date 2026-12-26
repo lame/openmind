@@ -420,6 +420,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
             UsedBy::Room(id) => (
                 "SELECT 1 AS n FROM allocations
                    WHERE resource_kind = 'room' AND resource_id = ?1 AND ends_at > ?2
+                     AND (hold_expires_at IS NULL OR hold_expires_at > ?2)
                  UNION ALL SELECT 1 FROM series WHERE room_id = ?1
                    AND (until_on IS NULL OR until_on > max(made_until_on, from_on)) LIMIT 1",
                 id.as_str(),
@@ -427,6 +428,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
             UsedBy::Person(id) => (
                 "SELECT 1 AS n FROM allocations
                    WHERE resource_kind = 'person' AND resource_id = ?1 AND ends_at > ?2
+                     AND (hold_expires_at IS NULL OR hold_expires_at > ?2)
                  UNION ALL SELECT 1 FROM series WHERE instructor_id = ?1
                    AND (until_on IS NULL OR until_on > max(made_until_on, from_on)) LIMIT 1",
                 id.as_str(),

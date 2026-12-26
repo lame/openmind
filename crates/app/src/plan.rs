@@ -129,7 +129,7 @@ pub fn room_for(
     Ok(is_here.then_some(room.capacity))
 }
 
-fn on_day(code: ProblemCode, day: Date) -> Refusal {
+pub fn on_day(code: ProblemCode, day: Date) -> Refusal {
     let mut refusal: Refusal = code.into();
     let day = Param::Text(day.to_string());
     refusal.params.insert("day".to_owned(), day);

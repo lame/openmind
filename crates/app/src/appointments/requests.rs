@@ -16,10 +16,11 @@ use openmind_core::access::{ApiScope, Need};
 use openmind_core::appointment::Way;
 use openmind_core::appointment::request::{RequestState, offer_ends, request_ends};
 use openmind_core::booking::AskedBy;
-use openmind_core::id::{AppointmentOption, AppointmentRequest, Id, Person, Studio};
+use openmind_core::id::{AppointmentRequest, Id, Person};
 use openmind_core::schedule::Slot;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::BookingSource;
+use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::requests::{Offer, RequestRow};
 use openmind_ports::repos::schedule::{Resource, SessionRow};
@@ -32,7 +33,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop}
 use crate::booking::client::{made, wish};
 use crate::booking::{Guest, sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
-use crate::form::Form;
+use crate::form::{Form, too_many};
 use crate::instructors::shown_instructors;
 use crate::plan::{setting, when};
 use crate::run::require;
@@ -42,6 +43,8 @@ const LONGEST_MESSAGE: usize = 1000;
 /// As far ahead as anyone can be booked.
 const AHEAD: SignedDuration = SignedDuration::from_hours(365 * 24);
 const MOST_SHOWN: u32 = 50;
+const MOST_A_DAY: u32 = 20;
+const DAY: SignedDuration = SignedDuration::from_hours(24);
 /// After that nobody answers it any more.
 const STAYS_OPEN: SignedDuration = SignedDuration::from_hours(30 * 24);
 
@@ -50,10 +53,13 @@ fn found(id: &Id<AppointmentRequest>, repos: &dyn Repos) -> Result<RequestRow, S
     row.ok_or_else(|| ProblemCode::NotFound.into())
 }
 
-fn keep(row: &RequestRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    repos.requests().keep(row)?;
+/// Its version goes up, so an answer to what was before is noticed.
+fn keep(row: RequestRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let version = row.version.saturating_add(1);
+    let row = RequestRow { version, ..row };
+    repos.requests().keep(&row)?;
     let event = DomainEvent::RequestMoved {
-        request: row.id.clone(),
+        request: row.id,
         to: row.state,
     };
     Ok(repos.events().add(&event, ask.actor, ask.now)?)
@@ -68,18 +74,23 @@ struct Told {
 }
 
 impl Told {
-    fn info(&self, row: RequestRow, repos: &dyn Repos) -> Result<RequestInfo, Stop> {
+    fn info(&self, row: RequestRow) -> RequestInfo {
         let state = row.state.by(self.now, row.expires_at);
-        let offer = row.offer.filter(|_| state == RequestState::Offered);
-        let offer = match offer {
-            Some(offer) => self.offered(&offer, &row.option, &row.studio, repos)?,
-            None => None,
-        };
         let is_shown = |person: &Id<Person>| {
             let shown = self.shown.as_ref();
             shown.is_none_or(|shown| shown.contains(person))
         };
-        Ok(RequestInfo {
+        let offer = row.offer.filter(|_| state == RequestState::Offered);
+        let studio = self.studios.iter().find(|studio| studio.id == row.studio);
+        let offer = offer.zip(studio).map(|(offer, studio)| {
+            let slot = Slot::at(&studio.time_zone, offer.starts_at, offer.minutes);
+            OfferedTime {
+                when: when(&slot),
+                time_zone: studio.time_zone.name().to_owned(),
+                instructor_id: Some(offer.instructor).filter(is_shown),
+            }
+        });
+        RequestInfo {
             request_id: row.id,
             studio_id: row.studio,
             appointment_option_id: row.option,
@@ -91,41 +102,18 @@ impl Told {
             note: row.note,
             asked_at: row.created_at,
             expires_at: row.expires_at,
-        })
-    }
-
-    fn offered(
-        &self,
-        offer: &Offer,
-        option: &Id<AppointmentOption>,
-        studio: &Id<Studio>,
-        repos: &dyn Repos,
-    ) -> Result<Option<OfferedTime>, Stop> {
-        let option = repos.appointments().option(option)?;
-        let studio = self.studios.iter().find(|row| row.id == *studio);
-        Ok(option.zip(studio).map(|(option, studio)| {
-            let zone = &studio.time_zone;
-            OfferedTime {
-                when: when(&Slot::at(zone, offer.starts_at, option.minutes)),
-                time_zone: zone.name().to_owned(),
-            }
-        }))
+            version: row.version,
+        }
     }
 }
 
-/// The one for the same thing that is still open. There is never more than one.
-fn asked_before(
-    asked: &RequestAppointment,
-    person: &Id<Person>,
-    repos: &dyn Repos,
-) -> Result<Option<RequestRow>, Stop> {
-    let rows = repos.requests().requests_of(person, MOST_SHOWN)?;
-    let same = rows.into_iter().find(|row| {
-        row.option == asked.appointment_option_id
-            && row.studio == asked.studio_id
-            && matches!(row.state, RequestState::New | RequestState::Offered)
-    });
-    Ok(same)
+/// Someone who asks and takes back all day long has to stop at some point.
+fn check_not_too_many(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let since = ask.now.saturating_sub(DAY).unwrap_or(ask.now);
+    if repos.requests().asked_since(person, since)? >= MOST_A_DAY {
+        return Err(too_many(DAY));
+    }
+    Ok(())
 }
 
 /// The message, once all of it can be asked.
@@ -201,7 +189,11 @@ impl Command for RequestAppointment {
         let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
         check_offered(self, &person, repos, ask)?;
         let message = message(self, ask)?;
-        let before = asked_before(self, &person, repos)?;
+        let before =
+            repos
+                .requests()
+                .open_request(&person, &self.appointment_option_id, &self.studio_id)?;
+        check_not_too_many(&person, repos, ask)?;
         if let Some(row) = &before {
             match row.state.by(ask.now, row.expires_at) {
                 RequestState::Offered => return Err(ProblemCode::AlreadyThere.into()),
@@ -219,11 +211,13 @@ impl Command for RequestAppointment {
                 | RequestState::Expired => repos.requests().let_go(&row.id)?,
             }
         }
+        let (id, version) = match before {
+            Some(row) => (row.id, row.version),
+            None => (ask.new_id()?, 0),
+        };
         let row = RequestRow {
-            id: match before {
-                Some(row) => row.id,
-                None => ask.new_id()?,
-            },
+            id,
+            version,
             option: self.appointment_option_id.clone(),
             person,
             studio: self.studio_id.clone(),
@@ -237,8 +231,9 @@ impl Command for RequestAppointment {
             created_at: ask.now,
             expires_at: request_ends(ask.now, &self.times),
         };
-        keep(&row, repos, ask)?;
-        Ok(asked(&row))
+        let done = asked(&row);
+        keep(row, repos, ask)?;
+        Ok(done)
     }
 }
 
@@ -276,9 +271,9 @@ impl Query for ListMyRequests {
             now: ask.now,
         };
         let rows = repos.requests().requests_of(&person, MOST_SHOWN)?;
-        let items = rows.into_iter().map(|row| told.info(row, repos));
+        let items = rows.into_iter().map(|row| told.info(row));
         Ok(Requests {
-            items: items.collect::<Result<_, _>>()?,
+            items: items.collect(),
         })
     }
 }
@@ -338,7 +333,7 @@ impl Query for ListOpenRequests {
                     person_id: row.person.clone(),
                     given_name: name.given,
                     family_name: name.family,
-                    request: told.info(row, repos)?,
+                    request: told.info(row),
                 });
             }
         }
@@ -385,6 +380,10 @@ fn offer(
         // Only into their own calendar.
         require(ask.actor, &Need::Own(instructor.clone()))?;
     }
+    let is_here = repos.directory().get(&row.person)?;
+    if is_here.is_none_or(|person| person.presence != Presence::Active) {
+        return Err(ProblemCode::NotFound.into());
+    }
     let studio = setting(&row.studio, repos, ask)?.studio;
     let option = option(&row.option, repos)?;
     let planned = planned(
@@ -405,9 +404,13 @@ fn offer(
         repos.requests().hold(&row.id, resource, needed, until)?;
     }
     Ok(RequestRow {
-        instructor: Some(instructor.clone()),
         state: RequestState::Offered,
-        offer: Some(Offer { starts_at, room }),
+        offer: Some(Offer {
+            starts_at,
+            minutes: option.minutes,
+            instructor: instructor.clone(),
+            room,
+        }),
         expires_at: until,
         ..row
     })
@@ -419,7 +422,7 @@ impl Command for AnswerRequest {
         name: "answer_request",
         path: "/api/v1/appointments/requests/answer",
         title: "Answer a request",
-        description: "Offers a client the time for a private session, or says that there is none. The time is kept for a day, and the client's yes books it. A new answer replaces the last one. Instructors can offer their own times.",
+        description: "Offers a client the time for a private session, or says that there is none. Only the desk can say no to a request that is for anyone. The time is kept for a day, and the client's yes books it. A new answer replaces the last one. Instructors can offer their own times.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::BookForPeople),
     };
@@ -449,6 +452,11 @@ impl Command for AnswerRequest {
         if !row.state.can_be_answered() {
             return Err(ProblemCode::WrongMoment.into());
         }
+        let is_mine = row.instructor.as_ref() == ask.person().ok();
+        if self.answer == RequestAnswer::Decline && !is_mine {
+            // For anyone: another instructor may have a time.
+            require(ask.actor, &works_the_desk(&row.studio))?;
+        }
         let mut form = Form::default();
         let note = form.lines("note", &self.note, LONGEST_MESSAGE);
         form.finish()?;
@@ -465,8 +473,16 @@ impl Command for AnswerRequest {
                 ..row
             },
         };
-        keep(&row, repos, ask)?;
+        keep(row, repos, ask)?;
         Ok(Done {})
+    }
+}
+
+/// What staff would have to put right is nothing to a client: the time is not there any more.
+fn gone(stop: Stop) -> Stop {
+    match stop {
+        Stop::Refused(_) | Stop::RefusedAndNoted(_) => ProblemCode::TimeTaken.into(),
+        Stop::Db(fault) => Stop::Db(fault),
     }
 }
 
@@ -485,6 +501,7 @@ impl Command for AcceptOffer {
     fn example() -> Self {
         Self {
             request_id: Id::example(1),
+            version: 2,
             pass_id: None,
         }
     }
@@ -496,25 +513,30 @@ impl Command for AcceptOffer {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingMade, Stop> {
         let row = found(&self.request_id, repos)?;
         on_behalf_of(Some(&row.person), repos, ask)?;
-        let (offer, instructor) = match (&row.offer, &row.instructor) {
-            (Some(offer), Some(instructor))
-                if row.state.by(ask.now, row.expires_at) == RequestState::Offered =>
-            {
-                (offer, instructor)
-            }
-            _ => return Err(ProblemCode::WrongMoment.into()),
-        };
+        let state = row.state.by(ask.now, row.expires_at);
+        let offer = row
+            .offer
+            .as_ref()
+            .filter(|_| state == RequestState::Offered);
+        let offer = offer.ok_or(ProblemCode::WrongMoment)?;
+        if row.version != self.version {
+            return Err(ProblemCode::ChangedMeanwhile.into());
+        }
         // What was kept for the client is now what the session takes.
         repos.requests().let_go(&row.id)?;
         let studio = open_studio(&row.studio, repos, ask)?;
-        let option = option(&row.option, repos)?;
+        let option = OptionRow {
+            minutes: offer.minutes,
+            ..option(&row.option, repos).map_err(gone)?
+        };
         let session = planned(
             &row,
             (&option, &studio),
-            (offer.starts_at, instructor),
+            (offer.starts_at, &offer.instructor),
             repos,
             ask,
-        )?;
+        );
+        let session = session.map_err(gone)?;
         let session_id = session.id.clone();
         let guest = Guest {
             person: &row.person,
@@ -527,7 +549,7 @@ impl Command for AcceptOffer {
             session: Some(session_id),
             ..row
         };
-        keep(&row, repos, ask)?;
+        keep(row, repos, ask)?;
         Ok(made(booking))
     }
 }
@@ -569,7 +591,7 @@ impl Command for WithdrawRequest {
             offer: None,
             ..row
         };
-        keep(&row, repos, ask)?;
+        keep(row, repos, ask)?;
         Ok(Done {})
     }
 }

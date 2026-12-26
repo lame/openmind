@@ -53,6 +53,8 @@ pub struct OfferedTime {
     pub when: When,
     /// The studio's clock, which `when` is of.
     pub time_zone: String,
+    /// Who it would be with, if the company shows them.
+    pub instructor_id: Option<Id<Person>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -60,7 +62,7 @@ pub struct RequestInfo {
     pub request_id: Id<AppointmentRequest>,
     pub studio_id: Id<Studio>,
     pub appointment_option_id: Id<AppointmentOption>,
-    /// Whoever was asked for, and in an answer whoever it would be with, if the company shows them.
+    /// Whom the client asked for. Nothing means anyone.
     pub instructor_id: Option<Id<Person>>,
     #[schemars(with = "Vec<String>")]
     pub times: Vec<Timestamp>,
@@ -74,6 +76,7 @@ pub struct RequestInfo {
     /// Until when the one whose turn it is can answer.
     #[schemars(with = "String")]
     pub expires_at: Timestamp,
+    pub version: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -128,11 +131,14 @@ pub struct AnswerRequest {
     pub note: String,
 }
 
-/// Takes the time that the studio offered. It is booked like any other.
+/// Takes the time that the studio offered. It is booked like any other. If the studio changed the
+/// offer meanwhile it is refused, so nobody says yes to a time they did not see.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AcceptOffer {
     pub request_id: Id<AppointmentRequest>,
+    /// Of the request, as it was read.
+    pub version: u32,
     /// Without it, the best one.
     #[serde(default)]
     pub pass_id: Option<Id<Pass>>,

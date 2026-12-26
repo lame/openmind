@@ -1,12 +1,16 @@
 //! A client asks for a time, and the studio offers one that is kept for a day.
 
+use openmind_contract::appointments::{OptionPlan, OptionStaff};
 use openmind_contract::bookings::BookingMade;
+use openmind_contract::places::ArchiveRoom;
 use openmind_contract::requests::{
     AcceptOffer, AnswerRequest, AppointmentRequested, ListMyRequests, ListOpenRequests,
     OpenRequests, RequestAnswer, RequestAppointment, RequestInfo, Requests, WithdrawRequest,
 };
+use openmind_contract::schedule::{CreateSeries, Repeats};
 use openmind_core::appointment::request::RequestState;
 use openmind_core::id::{AppointmentRequest, Person, Studio as StudioKind};
+use openmind_core::schedule::Day;
 
 use super::booking::{EVE, FLO};
 use super::office::{ANA, BO, CY, wrong};
@@ -46,7 +50,14 @@ impl Private {
     }
 
     fn accept(&self, person: u8, request: &Id<AppointmentRequest>) -> Outcome {
+        let seen = self.mine(person).into_iter();
+        let seen = seen.map(|one| one.version).next();
+        self.accept_as(person, request, seen.unwrap_or(1))
+    }
+
+    fn accept_as(&self, person: u8, request: &Id<AppointmentRequest>, version: u32) -> Outcome {
         let accept = AcceptOffer {
+            version,
             request_id: request.clone(),
             pass_id: None,
         };
@@ -257,4 +268,127 @@ fn a_yes_without_a_pass_changes_nothing() {
     assert_eq!(code(refused), Some(ProblemCode::NoUsablePass));
     assert_eq!(private.mine(EVE)[0].state, RequestState::Offered);
     assert!(!private.times(FLO, FRIDAY).contains(&"09:00".to_owned()));
+}
+
+#[test]
+fn nobody_says_yes_to_a_time_they_did_not_see() {
+    let private = Private::open();
+    private.desk.give_pass(EVE, 1);
+    let request = private.request(EVE);
+    assert!(private.answer(CY, &request, at(NINE)).is_ok());
+    let seen = private.mine(EVE)[0].version;
+    assert!(private.answer(CY, &request, at(ELEVEN)).is_ok());
+    let refused = private.accept_as(EVE, &request, seen);
+    assert_eq!(code(refused), Some(ProblemCode::ChangedMeanwhile));
+    let made: BookingMade = read(private.accept(EVE, &request));
+    let coming = &private.desk.bookings(EVE).coming[0];
+    assert_eq!(coming.booking_id, made.booking_id);
+    assert_eq!(coming.when.time, "11:00");
+}
+
+#[test]
+fn staff_cannot_give_away_a_time_that_a_series_will_need() {
+    let private = Private::open();
+    let classes = &private.desk.classes;
+    let series = CreateSeries {
+        repeats: Repeats {
+            days: vec![Day::Wednesday],
+            every_weeks: 1,
+            until: None,
+        },
+        plan: classes.plan("10:00"),
+        from: "2027-01-06".to_owned(),
+        studio_id: id(1),
+        service_id: classes.service.clone(),
+    };
+    assert!(private.desk.act(ANA, &series).is_ok());
+    let request = private.request(EVE);
+    // A Wednesday in September, for which no session is made yet.
+    let refused = private.answer(CY, &request, at("2027-09-15T14:00:00Z"));
+    assert_eq!(code(refused), Some(ProblemCode::RoomTaken));
+    let refused = private
+        .desk
+        .act(CY, &private.for_client(EVE, "2027-09-15T14:00:00Z"));
+    assert_eq!(code(refused), Some(ProblemCode::RoomTaken));
+    let later = private.answer(CY, &request, at("2027-09-15T17:00:00Z"));
+    assert!(later.is_ok());
+}
+
+#[test]
+fn an_offer_that_ran_out_is_in_nobodys_way() {
+    let mut private = Private::open();
+    let request = private.request(EVE);
+    assert!(
+        private
+            .answer(CY, &request, at("2027-06-04T14:00:00Z"))
+            .is_ok()
+    );
+    let room = ArchiveRoom {
+        studio_id: id(1),
+        room_id: private.desk.classes.room.clone(),
+    };
+    let refused = private.desk.act(ANA, &room);
+    assert_eq!(code(refused), Some(ProblemCode::InUse));
+    private.desk.at("2027-01-09T10:00:00Z");
+    assert!(private.desk.act(ANA, &room).is_ok());
+}
+
+#[test]
+fn a_request_for_anyone_stays_so_and_only_the_desk_says_no() {
+    let private = Private::open();
+    let request = private.request(EVE);
+    assert!(private.answer(CY, &request, at(NINE)).is_ok());
+    let open = &private.unsettled(BO).items[0].request;
+    assert_eq!(open.instructor_id, None);
+    let offer = open.offer.as_ref().unwrap();
+    assert_eq!(offer.instructor_id, Some(id(BO)));
+    let no = private.answer(BO, &request, RequestAnswer::Decline);
+    assert_eq!(code(no), Some(ProblemCode::NotAllowed));
+}
+
+#[test]
+fn an_offer_keeps_its_length_and_one_that_cannot_be_kept_says_so() {
+    let private = Private::open();
+    private.desk.give_pass(EVE, 2);
+    let request = private.request(EVE);
+    assert!(private.answer(CY, &request, at(NINE)).is_ok());
+    let longer = OptionPlan {
+        minutes: 90,
+        ..private.plan.clone()
+    };
+    assert!(private.change(longer).is_ok());
+    let offer = private.mine(EVE).remove(0).offer.unwrap();
+    assert_eq!(offer.when.ends_at, "2027-01-08T15:00:00Z".parse().unwrap());
+    let by_ana = OptionPlan {
+        staff: vec![OptionStaff {
+            person_id: id(ANA),
+            own_product_id: None,
+        }],
+        ..private.plan.clone()
+    };
+    assert!(private.change(by_ana).is_ok());
+    let refused = private.accept(EVE, &request);
+    assert_eq!(code(refused), Some(ProblemCode::TimeTaken));
+}
+
+#[test]
+fn nothing_is_offered_to_someone_who_left() {
+    let private = Private::open();
+    let request = private.request(EVE);
+    let studio = &private.desk.classes.office.studio;
+    studio.script("UPDATE people SET state = 'archived' WHERE person_id LIKE '%05%'");
+    let refused = private.answer(CY, &request, at(NINE));
+    assert_eq!(code(refused), Some(ProblemCode::NotFound));
+}
+
+#[test]
+fn asking_and_taking_back_has_an_end() {
+    let private = Private::open();
+    for _ in 0..20 {
+        let request = private.request(EVE);
+        assert!(private.withdraw(EVE, &request).is_ok());
+    }
+    let asked = private.asks_for(&[THREE], "");
+    let refused = private.desk.act(EVE, &asked);
+    assert_eq!(code(refused), Some(ProblemCode::TooManyRequests));
 }
