@@ -11,7 +11,7 @@ export interface FileToSend {
 /** How often each step is tried. A phone loses its connection now and then. */
 const TRIES = 5;
 
-const pauseFor = (milliseconds: number): Promise<void> =>
+export const pauseFor = (milliseconds: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, milliseconds);
   });
@@ -92,7 +92,7 @@ async function sendParts(api: Api, { title, file }: FileToSend, way: Way): Promi
   );
 }
 
-async function often<T>(
+export async function often<T>(
   send: () => Promise<Outcome<T>>,
   pause: (milliseconds: number) => Promise<void>,
 ): Promise<Outcome<T>> {

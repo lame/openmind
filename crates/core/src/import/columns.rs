@@ -200,6 +200,7 @@ const MEMBERSHIPS: Listed = &[
     (Field::BilledEvery, Wanted::Optional),
     (Field::MembershipState, Wanted::Optional),
     (Field::VisitsLeft, Wanted::Optional),
+    (Field::VisitsTotal, Wanted::Optional),
     (Field::CommittedUntil, Wanted::Optional),
     (Field::EndsOn, Wanted::Optional),
     (Field::FrozenUntil, Wanted::Optional),

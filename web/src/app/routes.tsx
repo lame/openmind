@@ -533,6 +533,14 @@ const settingsParts = [
       'BackupSettings',
     ),
   }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/import',
+    component: lazyRouteComponent(
+      () => import('../features/import/import-settings.tsx'),
+      'ImportSettings',
+    ),
+  }),
 ] as const;
 
 const Board = lazyRouteComponent(() => import('../features/board/board-page.tsx'), 'BoardPage');

@@ -375,7 +375,7 @@ fn split_name(record: &mut Record) {
 
 /// What a row of this kind needs and does not have. A value that was there and could not be read is
 /// named once.
-fn add_missing(record: &Record, part: ImportPart, troubles: &mut Vec<Trouble>) {
+pub fn add_missing(record: &Record, part: ImportPart, troubles: &mut Vec<Trouble>) {
     let mut lacks = missing(part, |field| record.has(field));
     let is_timed = matches!(part, ImportPart::Sessions | ImportPart::Appointments)
         || (part == ImportPart::Bookings && !record.has(Field::SessionId));
@@ -394,10 +394,11 @@ pub fn is_over(part: ImportPart, record: &Record, today: Date) -> bool {
     let is_before = |field| record.day(field).is_some_and(|day| day < today);
     match part {
         ImportPart::Passes | ImportPart::GiftCards => is_before(Field::ExpiresOn),
-        ImportPart::Memberships => {
-            record.membership_state() == Some(OutsideMembership::Ended)
-                || record.day(Field::EndsOn).is_some_and(|day| day <= today)
-        }
+        // Some call it ended as soon as someone ends it, though it is paid until a later day.
+        ImportPart::Memberships => record.day(Field::EndsOn).map_or(
+            record.membership_state() == Some(OutsideMembership::Ended),
+            |day| day <= today,
+        ),
         ImportPart::Sessions | ImportPart::Bookings | ImportPart::Appointments => {
             is_before(Field::Day) || record.booking_state().is_some_and(is_settled)
         }

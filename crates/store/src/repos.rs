@@ -27,6 +27,7 @@ use openmind_ports::repos::feeds::FeedRepo;
 use openmind_ports::repos::forms::FormRepo;
 use openmind_ports::repos::gift_cards::GiftCardRepo;
 use openmind_ports::repos::homes::HomeRepo;
+use openmind_ports::repos::imports::ImportRepo;
 use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
@@ -80,6 +81,7 @@ mod feeds;
 mod forms;
 mod gift_cards;
 mod homes;
+mod imports;
 mod jobs;
 mod levels;
 mod links;
@@ -160,6 +162,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn homes(&self) -> &dyn HomeRepo {
+        self
+    }
+    fn imports(&self) -> &dyn ImportRepo {
         self
     }
     fn standing(&self) -> &dyn StandingRepo {

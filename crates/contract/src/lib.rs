@@ -22,6 +22,7 @@ pub mod feeds;
 pub mod forms;
 pub mod gift_cards;
 pub mod homes;
+pub mod imports;
 pub mod instance;
 pub mod instructors;
 pub mod levels;

@@ -179,6 +179,28 @@ pub fn day_order<'a>(texts: impl IntoIterator<Item = &'a str>) -> Option<DayOrde
     found
 }
 
+/// How the first rows of a file seem to be written. A person looks at it and may say otherwise.
+pub fn likely_writing(sample: &[Vec<String>]) -> Writing {
+    let cells = || sample.iter().flatten().map(String::as_str);
+    // `12,50` can only have a comma for decimals. `1,234` can be both.
+    let has_comma = cells().any(|cell| {
+        let has_digit = cell.contains(|letter: char| letter.is_ascii_digit());
+        has_digit
+            && !cell.contains(char::is_alphabetic)
+            && amount(cell, DecimalSign::Point).is_none()
+            && amount(cell, DecimalSign::Comma).is_some()
+    });
+    Writing {
+        days: day_order(cells()).unwrap_or(DayOrder::MonthFirst),
+        decimals: if has_comma {
+            DecimalSign::Comma
+        } else {
+            DecimalSign::Point
+        },
+        country_code: None,
+    }
+}
+
 /// An amount with its signs: `$1,234.50`, `(12.00)` or `12,50 €`.
 pub fn amount(text: &str, decimals: DecimalSign) -> Option<Cents> {
     let text = text.trim();
@@ -269,6 +291,23 @@ mod tests {
         let zone = "America/New_York".parse().unwrap();
         let moment = moment(text, order, &zone)?;
         Some((moment.day, moment.time.map(|time| time.to_string())))
+    }
+
+    #[test]
+    fn a_file_shows_how_it_is_written() {
+        let writing = |cells: &[&str]| {
+            let row = cells.iter().map(|cell| (*cell).to_owned()).collect();
+            let likely = likely_writing(&[row]);
+            (likely.days, likely.decimals)
+        };
+        let ours = (DayOrder::MonthFirst, DecimalSign::Point);
+        assert_eq!(writing(&["Ana", "1/2/2027", "1,234", "12.50"]), ours);
+        let theirs = (DayOrder::DayFirst, DecimalSign::Comma);
+        assert_eq!(
+            writing(&["Ana, Bo", "31/2/2027", "30/1/2027", "12,50"]),
+            theirs
+        );
+        assert_eq!(writing(&[]), ours);
     }
 
     #[test]

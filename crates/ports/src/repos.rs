@@ -15,9 +15,9 @@ use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
     Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Discount,
-    Experiment, Id, Idea, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person,
-    PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site, SiteSession,
-    SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
+    Experiment, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass,
+    Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
+    SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -59,6 +59,7 @@ pub mod feeds;
 pub mod forms;
 pub mod gift_cards;
 pub mod homes;
+pub mod imports;
 pub mod jobs;
 pub mod levels;
 pub mod marketing;
@@ -108,6 +109,7 @@ use feeds::FeedRepo;
 use forms::FormRepo;
 use gift_cards::GiftCardRepo;
 use homes::HomeRepo;
+use imports::ImportRepo;
 use jobs::JobRepo;
 use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
@@ -159,6 +161,7 @@ pub trait Repos {
     fn appointments(&self) -> &dyn AppointmentRepo;
     fn courses(&self) -> &dyn CourseRepo;
     fn homes(&self) -> &dyn HomeRepo;
+    fn imports(&self) -> &dyn ImportRepo;
     fn forms(&self) -> &dyn FormRepo;
     fn standing(&self) -> &dyn StandingRepo;
     fn requests(&self) -> &dyn RequestRepo;
@@ -413,6 +416,10 @@ pub enum DomainEvent {
     WentLive {
         merchant: Id<Merchant>,
     },
+    /// Something of it is done, or a person has to look at it.
+    ImportMoved {
+        import: Id<Import>,
+    },
     /// Also when it is new.
     BookingMoved {
         booking: Id<Booking>,
@@ -655,6 +662,7 @@ impl DomainEvent {
             product product: ProductChanged;
             discount discount: DiscountChanged;
             merchant merchant: BooksClosed | TaxRatesChanged | WentLive | CardAccountMoved;
+            import import: ImportMoved;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
             order order: OrderPaid | OrderSentBack | OrderRefunded | RefundFailed;

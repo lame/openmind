@@ -1,0 +1,104 @@
+import type { Schemas } from '../../api/client.ts';
+import { useMessages } from '../../i18n/context.ts';
+import { ActForm, OpenForm } from '../../parts/act.tsx';
+import { LongTextField, TextField } from '../../parts/form.tsx';
+import { Note, Row, Section } from '../../ui/page.tsx';
+
+type Import = Schemas['ImportInfo'];
+
+/** A step of the work that is explained before it is done. */
+function Step({
+  known,
+  work,
+  label,
+  why,
+}: {
+  known: Import;
+  work: Schemas['ImportWork'];
+  label: string;
+  why: string;
+}) {
+  return (
+    <OpenForm label={label}>
+      {(close, cancel) => (
+        <ActForm
+          path="/api/v1/imports/run"
+          submit={label}
+          read={() => ({ import_id: known.import_id, work, visits_taken_when_booked: null })}
+          onDone={close}
+          more={cancel}
+        >
+          <Note>{why}</Note>
+        </ActForm>
+      )}
+    </OpenForm>
+  );
+}
+
+/** What can be done with what was read. */
+export function GoOn({ known }: { known: Import }) {
+  const texts = useMessages().importPage;
+  if (known.busy != null) {
+    return null;
+  }
+  const isHere = known.state === 'applied';
+  return (
+    <Section title={texts.next}>
+      <Row>
+        {known.counts.length > 0 && (
+          <Step
+            known={known}
+            work="apply"
+            label={isHere ? texts.applyAgain : texts.apply}
+            why={texts.applyWhy}
+          />
+        )}
+        {isHere && <ChangeOver known={known} />}
+        <Step known={known} work="undo" label={texts.undo} why={texts.undoWhy} />
+      </Row>
+    </Section>
+  );
+}
+
+function ChangeOver({ known }: { known: Import }) {
+  const texts = useMessages().importPage;
+  return (
+    <OpenForm label={texts.cutOver}>
+      {(close, cancel) => (
+        <ActForm
+          path="/api/v1/imports/cut-over"
+          submit={texts.cutOver}
+          read={(typed) => ({
+            import_id: known.import_id,
+            autopay_off_on: typed.maybe('autopay_off_on'),
+            note: typed.maybe('note'),
+          })}
+          onDone={close}
+          more={cancel}
+        >
+          <Note>{texts.cutOverWhy}</Note>
+          <TextField
+            name="autopay_off_on"
+            type="date"
+            label={texts.autopayOff}
+            hint={texts.autopayOffHint}
+          />
+          <LongTextField name="note" label={texts.note} hint={texts.noteHint} />
+        </ActForm>
+      )}
+    </OpenForm>
+  );
+}
+
+/** After the move, the first bills wait for a person. */
+export function FirstBills({ known }: { known: Import }) {
+  const texts = useMessages().importPage;
+  return (
+    known.bills_wait && (
+      <Section title={texts.bills}>
+        <Note>{texts.billsWhy}</Note>
+        <Step known={known} work="start_billing" label={texts.startBilling} why={texts.billsWhy} />
+      </Section>
+    )
+  );
+}

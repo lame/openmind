@@ -327,5 +327,12 @@ it("runs every action's example on the platform's database", async () => {
     'remove_program failed: NotFound',
     'compare_backup failed: NotFound',
     'try_backup failed: NotFound',
+    'list_import_rows failed: NotFound',
+    'start_import failed: NotFound',
+    'start_import_file failed: NotFound',
+    'set_import_file failed: NotFound',
+    'decide_import_names failed: NotFound',
+    'run_import failed: NotFound',
+    'cut_over failed: NotFound',
   ]);
 });

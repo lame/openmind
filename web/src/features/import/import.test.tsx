@@ -1,0 +1,326 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import type { Schemas } from '../../api/client.ts';
+import { office } from '../../testing/harbour-week.ts';
+import { ana, open, press, pressLast, type } from '../../testing/screen.tsx';
+
+afterEach(cleanup);
+
+type Import = Schemas['ImportInfo'];
+
+const passes: Schemas['ImportFileInfo'] = {
+  file_id: 'fil_1',
+  name: 'passes.csv',
+  rows_read: 0,
+  complete: true,
+  read: false,
+  headers: ['Client ID', 'Pricing Option', 'Remaining'],
+  sample: [['100', 'Ten classes', '7']],
+  layout: null,
+  likely: {
+    part: 'passes',
+    columns: { person_id: 0, product: 1 },
+    writing: { days: 'day_first', decimals: 'point', country_code: null },
+  },
+  fits: { passes: { person_id: 0, product: 1 }, people: { person_id: 0 } },
+};
+
+const templates: Schemas['ImportTemplate'][] = [
+  {
+    part: 'people',
+    fields: [
+      { field: 'person_id', wanted: 'optional' },
+      { field: 'email', wanted: 'one_of' },
+      { field: 'phone', wanted: 'one_of' },
+    ],
+  },
+  {
+    part: 'passes',
+    fields: [
+      { field: 'person_id', wanted: 'needed' },
+      { field: 'product', wanted: 'needed' },
+      { field: 'visits_left', wanted: 'needed' },
+    ],
+  },
+];
+
+const fresh: Import = {
+  import_id: 'imp_1',
+  studio_id: 'stu_1',
+  source: 'mindbody',
+  state: 'open',
+  busy: null,
+  fault: null,
+  visits_taken_when_booked: true,
+  files: [],
+  names: [],
+  choices: [],
+  counts: [],
+  compared: [],
+  currency: 'USD',
+  bills_wait: false,
+};
+
+const names: Partial<Import> = {
+  names: [
+    { kind: 'service', plain: 'flow', name: 'Flow', decision: 'open', our_id: 'svc_1' },
+    { kind: 'staff', plain: 'bo l', name: 'Bo L.', decision: 'open', our_id: null },
+    { kind: 'pass', plain: 'ten', name: 'Ten', decision: 'ours', our_id: 'prd_1' },
+  ],
+  choices: [
+    { kind: 'service', our_id: 'svc_1', name: 'Slow Flow' },
+    { kind: 'staff', our_id: 'per_2', name: 'Bo Lee' },
+    { kind: 'pass', our_id: 'prd_1', name: 'Ten classes' },
+  ],
+};
+
+const applied: Partial<Import> = {
+  state: 'applied',
+  counts: [
+    { part: 'people', verdict: 'same', rows: 90, troubled: 0 },
+    { part: 'people', verdict: 'create', rows: 4, troubled: 0 },
+    { part: 'people', verdict: 'update', rows: 3, troubled: 0 },
+    { part: 'people', verdict: 'problem', rows: 2, troubled: 2 },
+  ],
+  compared: [
+    { measure: 'people', theirs: 99, ours: 90 },
+    { measure: 'credit', theirs: 12_550, ours: 12_550 },
+    { measure: 'gift_cards', theirs: 5000, ours: 4000 },
+  ],
+};
+
+const owner: Schemas['Me'] = {
+  ...ana,
+  permissions: [{ permission: 'company.edit', studio_id: null }],
+};
+
+const company = (state: Schemas['MerchantState']) => ({
+  name: 'Harbour',
+  default_language: 'en',
+  brand: {},
+  version: 1,
+  merchants: [{ merchant_id: 'mer_1', name: 'Harbour', state }],
+});
+
+const shows = (known: Partial<Import> | null, more = {}, platform = {}) =>
+  open(
+    '/settings/import',
+    {
+      ...office,
+      '/api/v1/me': owner,
+      '/api/v1/company': company('setup'),
+      '/api/v1/imports/one': { import: known && { ...fresh, ...known }, templates },
+      '/api/v1/imports/start': { import_id: 'imp_1' },
+      '/api/v1/imports/run': {},
+      '/api/v1/imports/names': {},
+      '/api/v1/imports/cut-over': {},
+      '/api/v1/imports/files/set': {},
+      ...more,
+    },
+    platform,
+  );
+
+const isSent = (sent: ReturnType<typeof open>, path: string, input: unknown) =>
+  waitFor(() => {
+    expect(sent.at(-1)).toMatchObject({ path: `/api/v1/imports/${path}`, input });
+  });
+
+const chosen = async (label: string): Promise<unknown> => {
+  const field = await screen.findByLabelText(label);
+  return field instanceof HTMLSelectElement ? field.value : null;
+};
+
+it('begins for a studio, and says where it comes from', async () => {
+  const sent = shows(null);
+  await type('Where you come from', 'arketa');
+  await press('Begin');
+  await isSent(sent, 'start', { studio_id: 'stu_1', source: 'arketa' });
+});
+
+it('begins nothing for a studio that takes bookings already', async () => {
+  shows(null, { '/api/v1/company': company('live') });
+  expect(await screen.findByText(/takes bookings already/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Begin' })).toBeNull();
+});
+
+it('asks what a file is about, with what it seems to be already chosen', async () => {
+  const sent = shows({ files: [passes] });
+  expect(await screen.findByText('Say what it is about.')).toBeTruthy();
+  await press('What is in it: passes.csv');
+  expect(await chosen('This file is about')).toBe('passes');
+  expect(await chosen('Name of the pass or membership')).toBe('1');
+  expect(screen.getAllByText('Remaining (7)')).toHaveLength(3);
+  await type('Visits left', '2');
+  await press('Save');
+  await isSent(sent, 'files/set', {
+    file_id: 'fil_1',
+    layout: {
+      part: 'passes',
+      columns: { person_id: 0, product: 1, visits_left: 2 },
+      writing: { days: 'day_first', decimals: 'point', country_code: null },
+    },
+  });
+});
+
+it('shows other columns when the file is about something else', async () => {
+  shows({ files: [passes] });
+  await press('What is in it: passes.csv');
+  await type('This file is about', 'people');
+  expect(await chosen('Client number')).toBe('0');
+  expect(await chosen('Email')).toBe('');
+  expect(screen.queryByLabelText('Visits left')).toBeNull();
+  expect(screen.getByLabelText('Country code of phone numbers')).toBeTruthy();
+});
+
+it('takes a file away', async () => {
+  const sent = shows({ files: [passes] });
+  await press('Remove: passes.csv');
+  await isSent(sent, 'files/set', { file_id: 'fil_1', layout: null });
+});
+
+it('says what is wrong with a file', async () => {
+  const half = { ...passes, complete: false };
+  const blank = { ...passes, file_id: 'fil_2', name: 'notes.csv', headers: [] };
+  shows({ files: [half, blank], fault: 'unreadable_file' });
+  expect(await screen.findByText(/Not all of this file arrived/)).toBeTruthy();
+  expect(screen.getByText('There is no table in this file.')).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toMatch(/could not be read to its end/);
+  expect(screen.queryByRole('button', { name: /What is in it/ })).toBeNull();
+});
+
+it('sends a file, but no spreadsheet', async () => {
+  const sent = shows(
+    {},
+    {
+      '/api/v1/imports/files/start': { file_id: 'fil_9', part_bytes: 100, parts: 0 },
+    },
+  );
+  await press('Add a file');
+  await press('Send');
+  expect(await screen.findByText('Choose a file first.')).toBeTruthy();
+  const choose = async (name: string) => {
+    const field = await screen.findByLabelText('File');
+    Object.defineProperty(field, 'files', { value: [new File(['a'], name)], configurable: true });
+    await press('Send');
+  };
+  await choose('clients.xlsx');
+  expect(await screen.findByText(/This is no CSV file/)).toBeTruthy();
+  expect(sent).toHaveLength(0);
+  await choose('clients.csv');
+  await isSent(sent, 'files/start', { import_id: 'imp_1', name: 'clients.csv', bytes: 1 });
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+  });
+});
+
+it('gives our own templates', async () => {
+  const saved: string[][] = [];
+  shows({}, {}, { saveText: (text: string, name: string) => saved.push([text, name]) });
+  await press('Our own templates');
+  await press('Passes');
+  expect(saved).toEqual([['\uFEFFperson_id,product,visits_left\r\n', 'passes.csv']]);
+});
+
+it('reads the files, and asks how the old system counts', async () => {
+  const sent = shows({ files: [{ ...passes, layout: passes.likely ?? null }] });
+  expect(await screen.findByText('Passes · ready to be read')).toBeTruthy();
+  await type('Is a visit taken off the pass when a class is booked?', 'no');
+  await press('Read the files');
+  await isSent(sent, 'run', {
+    import_id: 'imp_1',
+    work: 'read',
+    visits_taken_when_booked: false,
+  });
+});
+
+it('only shows what goes on while it works', async () => {
+  shows({
+    ...names,
+    busy: 'checking',
+    files: [{ ...passes, read: true, layout: passes.likely ?? null }],
+  });
+  expect(await screen.findByText(/Every row is being looked at/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add a file' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Save the names' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Take all of it back' })).toBeNull();
+});
+
+it('decides about names, and sends only what is new', async () => {
+  const sent = shows(names);
+  expect(await chosen('Flow')).toBe('svc_1');
+  expect(screen.getByText('Bring the classes over without it')).toBeTruthy();
+  await type('Bo L.', 'leave_out');
+  await press('Save the names');
+  await isSent(sent, 'names', {
+    import_id: 'imp_1',
+    names: [
+      { kind: 'service', plain: 'flow', decision: 'ours', our_id: 'svc_1' },
+      { kind: 'staff', plain: 'bo l', decision: 'leave_out', our_id: null },
+    ],
+  });
+});
+
+it('shows what comes over, and what both systems say', async () => {
+  shows(applied);
+  const people = await screen.findByRole('row', { name: /^Clients 7 90 0 0 2$/ });
+  expect(people).toBeTruthy();
+  expect(screen.getByRole('row', { name: 'Clients 99 90 -9' })).toBeTruthy();
+  expect(screen.getByRole('row', { name: 'Credit $125.50 $125.50 0' })).toBeTruthy();
+  expect(screen.getByRole('row', { name: 'Gift cards $50.00 $40.00 -$10.00' })).toBeTruthy();
+});
+
+it('shows the rows to look at, a page at a time', async () => {
+  const row = (id: string, said: Record<string, string>) => ({
+    outside_id: id,
+    verdict: 'problem',
+    said,
+    troubles: [{ kind: 'unreadable', field: 'born_on' }],
+  });
+  shows(applied, {
+    '/api/v1/imports/rows?import_id=imp_1&part=people': {
+      items: [row('1', { given_name: 'Eve', born_on: 'yesterday' })],
+      next: '1',
+    },
+    '/api/v1/imports/rows?import_id=imp_1&part=people&after=1': { items: [row('2', {})] },
+  });
+  await press('Look at: Clients');
+  expect(await screen.findByText('Eve')).toBeTruthy();
+  expect(screen.getByText('Birth date: cannot be read')).toBeTruthy();
+  await press('More');
+  expect(await screen.findByText('2')).toBeTruthy();
+});
+
+it('brings it over, and takes it back, after it said what that does', async () => {
+  const sent = shows({ counts: applied.counts ?? [] });
+  await press('Bring it over');
+  expect(await screen.findByText(/Nobody is charged or gets an email/)).toBeTruthy();
+  await pressLast('Bring it over');
+  await isSent(sent, 'run', { work: 'apply', visits_taken_when_booked: null });
+  await press('Take all of it back');
+  await pressLast('Take all of it back');
+  await isSent(sent, 'run', { work: 'undo' });
+});
+
+it('changes over with the day of the last charge and a note', async () => {
+  const sent = shows(applied);
+  await press('Change over');
+  await type('Since when the old system charges nobody', '2027-01-04');
+  fireEvent.change(screen.getByLabelText('Why what differs may stay so'), {
+    target: { value: 'Two left long ago' },
+  });
+  await pressLast('Change over');
+  await isSent(sent, 'cut-over', {
+    import_id: 'imp_1',
+    autopay_off_on: '2027-01-04',
+    note: 'Two left long ago',
+  });
+});
+
+it('lets the first bills go out after the move', async () => {
+  const sent = shows({ state: 'moved', bills_wait: true });
+  await press('Let the bills go out');
+  await pressLast('Let the bills go out');
+  await isSent(sent, 'run', { work: 'start_billing' });
+  expect(screen.queryByRole('button', { name: 'Take all of it back' })).toBeNull();
+});

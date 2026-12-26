@@ -61,7 +61,7 @@ impl OutsideBooking {
     ];
 }
 
-/// `Debug` prints no value: they are about people.
+/// What one row says. `Debug` prints no value: they are about people.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Record(BTreeMap<Field, String>);
@@ -139,6 +139,10 @@ impl Record {
         word_of(&OutsideBooking::WORDS, self.text(Field::BookingState)?)
     }
 
+    pub fn into_values(self) -> BTreeMap<Field, String> {
+        self.0
+    }
+
     /// Changes with anything that the row says.
     pub fn hash(&self) -> String {
         hash_of(self.0.iter().map(|(field, value)| (*field, value.as_str())))
@@ -148,13 +152,18 @@ impl Record {
     /// begins with `~`, and two rows can have the same.
     pub fn outside_id(&self, part: ImportPart) -> String {
         let (own, about) = identity(part);
-        if let Some(id) = own.and_then(|field| self.text(field)) {
+        if let Some(id) = self.text(own) {
             return id.to_owned();
         }
         let about = about
             .iter()
             .filter_map(|field| self.text(*field).map(|value| (*field, value)));
         format!("~{}", hash_of(about))
+    }
+
+    /// The field that says who or what a row is about.
+    pub fn name_field(part: ImportPart) -> Field {
+        identity(part).0
     }
 
     /// Another way in which rows of other files name this one: a client by the email, a class by
@@ -173,6 +182,34 @@ impl Record {
             | ImportPart::PastSales
             | ImportPart::SavedCards => None,
         }
+    }
+
+    /// The client it is about, as the other system knows them, or else by email.
+    pub fn who(&self, part: ImportPart) -> Option<&str> {
+        let is_about = !matches!(
+            part,
+            ImportPart::People | ImportPart::GiftCards | ImportPart::Sessions
+        );
+        let who = self.text(Field::PersonId).or(self.text(Field::Email));
+        who.filter(|_| is_about)
+    }
+
+    /// The order in which rows of one part are worked on. Of the people who share an address, the
+    /// one who came last is first, because the first one gets the sign-in.
+    pub fn sort(&self, part: ImportPart) -> String {
+        const AFTER_ALL: i32 = 99_999_999;
+        if part == ImportPart::People {
+            let day = self.day(Field::LastVisitOn).map_or(0, |day| {
+                let month = i32::from(day.year()).saturating_mul(100);
+                let month = month.saturating_add(i32::from(day.month()));
+                month
+                    .saturating_mul(100)
+                    .saturating_add(i32::from(day.day()))
+            });
+            return format!("{:08}", AFTER_ALL.saturating_sub(day));
+        }
+        let text = |field| self.text(field).unwrap_or_default();
+        format!("{} {}", text(Field::Day), text(Field::Time))
     }
 
     /// What a class is and when.
@@ -226,23 +263,23 @@ fn hash_of<'a>(values: impl Iterator<Item = (Field, &'a str)>) -> String {
 
 /// The field with a name of its own, and otherwise the fields that tell one row from another. What
 /// changes from one reading to the next, such as the visits left, is not among them.
-fn identity(part: ImportPart) -> (Option<Field>, &'static [Field]) {
+fn identity(part: ImportPart) -> (Field, &'static [Field]) {
     use Field as F;
     match part {
         ImportPart::People => (
-            Some(F::PersonId),
+            F::PersonId,
             &[F::Email, F::FullName, F::GivenName, F::FamilyName],
         ),
-        ImportPart::Credit | ImportPart::SavedCards => (Some(F::PersonId), &[F::Email]),
-        ImportPart::GiftCards => (Some(F::GiftCode), &[]),
+        ImportPart::Credit | ImportPart::SavedCards => (F::PersonId, &[F::Email]),
+        ImportPart::GiftCards => (F::GiftCode, &[]),
         ImportPart::Passes => (
-            Some(F::PassId),
+            F::PassId,
             &[F::PersonId, F::Email, F::Product, F::BoughtOn, F::StartsOn],
         ),
-        ImportPart::Memberships => (Some(F::MembershipId), &[F::PersonId, F::Email, F::Product]),
-        ImportPart::Sessions => (Some(F::SessionId), &[F::Service, F::Day, F::Time]),
+        ImportPart::Memberships => (F::MembershipId, &[F::PersonId, F::Email, F::Product]),
+        ImportPart::Sessions => (F::SessionId, &[F::Service, F::Day, F::Time]),
         ImportPart::Bookings => (
-            Some(F::BookingId),
+            F::BookingId,
             &[
                 F::PersonId,
                 F::Email,
@@ -253,11 +290,11 @@ fn identity(part: ImportPart) -> (Option<Field>, &'static [Field]) {
             ],
         ),
         ImportPart::Appointments | ImportPart::PastVisits => (
-            Some(F::BookingId),
+            F::BookingId,
             &[F::PersonId, F::Email, F::Service, F::Day, F::Time],
         ),
         ImportPart::PastSales => (
-            Some(F::SaleId),
+            F::SaleId,
             &[F::PersonId, F::Email, F::Description, F::Day, F::Total],
         ),
     }

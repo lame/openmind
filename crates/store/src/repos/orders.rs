@@ -317,6 +317,9 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
             "SELECT EXISTS (SELECT 1 FROM orders WHERE buyer_id = ?1 AND paid_at IS NOT NULL)
                OR EXISTS (SELECT 1 FROM entitlements WHERE person_id = ?1 AND source <> 'courtesy')
                OR EXISTS (SELECT 1 FROM bookings WHERE person_id = ?1 AND state = 'attended')
+               OR EXISTS (SELECT 1 FROM past_visits WHERE person_id = ?1
+                 AND outcome IN ('attended', 'unknown'))
+               OR EXISTS (SELECT 1 FROM past_sales WHERE person_id = ?1)
                AS known",
             &[person.as_str().into()],
             |row| Ok(row.int("known")? != 0),
