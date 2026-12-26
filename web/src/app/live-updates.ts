@@ -12,6 +12,7 @@ const TOO_SLOW: ReadonlySet<unknown> = new Set<ReadPath>([
   '/api/v1/marketing/campaigns/audience',
   '/api/v1/marketing/codes/results',
   '/api/v1/marketing/plans/result',
+  '/api/v1/marketing/referrals',
 ]);
 
 /** Reads what is on the screen again when someone changed it elsewhere. */

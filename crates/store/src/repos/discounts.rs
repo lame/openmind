@@ -27,7 +27,7 @@ macro_rules! discounts {
     };
 }
 
-fn off(row: &dyn Row) -> Result<Off, DbFault> {
+pub(super) fn off(row: &dyn Row) -> Result<Off, DbFault> {
     let column = "value";
     if row.text("kind")? == "amount" {
         return Ok(Off::Amount(crate::columns::cents(row, column)?));
@@ -60,7 +60,7 @@ fn discount(row: &dyn Row) -> Result<(DiscountRow, u32), DbFault> {
     Ok((found, number(row, "used")?))
 }
 
-fn off_values(off: Off) -> [SqlValue; 2] {
+pub(super) fn off_values(off: Off) -> [SqlValue; 2] {
     match off {
         Off::Percent(bps) => ["percent".into(), i64::from(bps.get()).into()],
         Off::Amount(amount) => ["amount".into(), amount.get().into()],

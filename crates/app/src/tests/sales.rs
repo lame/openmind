@@ -3,6 +3,7 @@
 mod codes;
 mod members;
 mod receipts;
+mod referrals;
 mod rules;
 
 use std::collections::BTreeSet;
