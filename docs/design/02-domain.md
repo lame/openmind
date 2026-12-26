@@ -87,6 +87,7 @@ Each is an enum with one function, `next(state, event) -> Result<State, NotAllow
 
 **Order**: open → awaiting_payment → paid → part_refunded → refunded; open or awaiting_payment → void.
 **Payment**: starting → needs_client → processing → succeeded or failed; starting → uncertain → any state the provider shows; starting, needs_client → cancelling → cancelled or failed, or succeeded or processing if the person paid first.
+**Pass**: active ⇄ paused; active ⇄ expired, by its last day; any of them → void.
 **Membership**: pending → active ⇄ frozen; active ⇄ past_due; active or frozen → ending → ended; ending → active when the member stays after all; pending or past_due → ended, since nothing is paid ahead.
 **Pay statement**: draft ⇄ held; draft → released → sent → paid; draft → dismissed.
 **Session**: draft → open → finished; draft or open → cancelled.
@@ -104,7 +105,9 @@ A merchant in `setup` or `shadow` is quiet: the old system still runs the studio
 pub struct LiveMerchant { id: Id<Merchant>, zone: Zone }
 ```
 
-Needing a `&LiveMerchant`: booking by a client, holds, waitlist moves, no-shows and late-cancel results, pass expiry, billing, every journal entry, every message to a client, every calendar or social write. Sign-in codes and messages to staff are the only mail before that. So a job cannot forget the check: it would not compile. The effect runner checks again when it runs, by `effects.merchant_id`.
+Needing a `&LiveMerchant`: booking by a client, holds, waitlist moves, no-shows and late-cancel results, billing, every message to a client, every calendar or social write. Sign-in codes and messages to staff are the only mail before that. So a job cannot forget the check: it would not compile. The effect runner checks again when it runs, by `effects.merchant_id`.
+
+Every journal entry needs a `&KeepsBooks`, which a merchant that is `live` or `paused` has. An entry moves no money, so a pause must not lose one: staff can let a visit pass during it, and another owner's studio still earns the visits of its passes.
 
 In `shadow`, staff can sign in, look around, correct set-up and practise in the preview. Sessions move to `finished` by time, but bookings stay `booked` until the next catch-up brings the real outcome from the old system. Clients see "opens on ...".
 
@@ -119,7 +122,7 @@ A franchise can go live one merchant at a time.
 | Session times, attendance, reports by studio | The studio's |
 | Billing day, month close, tax rates, pay periods, payouts | The merchant's |
 | Is a pass good for this session? | `session.local_on <= expires_on`: compares calendar days, so no clock is needed |
-| When does the job mark a pass as expired? | After the day has ended in every studio zone of the company |
+| When does the job mark a pass as expired? | Two days after its last day has ended in every studio zone of the company, since the desk can set right who came for a day after a class. People see it as over at once |
 
 ### Schedule
 
@@ -146,6 +149,18 @@ A franchise can go live one merchant at a time.
 ### Passes: which one is used
 
 Among passes that cover the service, the studio and the day, pick by: already paid for this session's course; then a membership's; then the one that runs out soonest; then the fewest uses left; then the oldest. The client can choose another one that is valid. The choice function is pure and has a property test: it never picks a pass that does not cover the session, and never leaves a negative number of uses.
+
+### Passes: what staff can change
+
+- **Give a visit or a pack for nothing.** Its visits are worth $0 in the books. A course place or a membership is sold, not given.
+- **Add or take away visits.** The price paid is spread over the new number.
+- **Change the last day,** to today or later. A pass that ran out can then be used again. A frozen pass must be unfrozen first.
+- **Freeze and unfreeze.** Nothing can be booked with a frozen pass, and it lasts longer by the days that were lost. Days before its first one were not. What was booked before stays.
+- **Take it away for good,** once no coming booking has a place with it. Nothing is paid back.
+
+A pass of a membership follows the membership, so none of this works on it. In a franchise, staff change only passes that were sold by the owner of a studio they work for.
+
+A visit becomes income when it is settled, a day after the class. When the pass was sold by another owner, that owner owes the visit's worth to the studio where it took place. A job looks four times a day for passes that ran out, while their seller is not paused. What is left on one, or on a pass without visits, is `breakage_income`. If the pass comes back to life, that entry is reversed.
 
 ### Products
 
@@ -184,6 +199,19 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - **A period that is over before it was billed is not charged by itself,** such as after a long pause. A person decides, so nobody finds three months on one card statement.
 - An imported membership is never billed for a period that starts before `not_before_on` (section 8).
 
+### Sales at the desk
+
+- **A sale is worked out first and paid then.** The prices, the discount and the tax hold for half an hour. An order nobody paid by then is given up, and it stops nothing.
+- **Cash, a check, or paid elsewhere,** such as with the studio's own card machine. Together the payments are the whole total, to the cent.
+- **Each pack is a line of its own,** also when someone buys three. So each pass can be paid back by itself.
+- The price is the one for the person who gets the pass. For someone without a name it is the one everybody pays.
+- **Someone new has a price for new clients once.** If they buy three, the other two cost what everyone pays. If they paid for something else after the sale was started, it has to be started again. So it does when the client was archived meanwhile.
+- A discount can take the whole price away. For a pass that takes the right to give passes, because it is a gift. The desk can give a smaller discount by itself, and the sale says who sold it.
+- Courses, memberships, gift cards and rentals are sold in their own way, because they need more than money.
+- **A refund is for one line or for the tip, and goes with one payment.** It needs a reason and a strong sign-in. If the pass ends with it, no coming booking may have a place with it. It says what happened already, so it can be noted while the merchant is paused.
+- **Who sold it bears the refund.** Another owner in the franchise keeps what they are owed for visits at their studio. When all the money goes back, the seller's income from classes is lower by those visits, which were given for nothing.
+- A visit that is booked and not over yet counts as used. A refund takes its share from income, and the visit is income again when it is settled.
+
 ### Money and the books
 
 Amounts are integers in the currency's minor unit. One order is in one currency, the merchant's.
@@ -208,10 +236,11 @@ Every money event writes a balanced entry through one function per event, in `co
 
 - **A sale and its payments are separate entries that meet in `receivable`.** So an order paid with a gift card and a card, a deposit, or an invoice paid weeks later all follow the same two rules. Goods that are handed over at once, such as a mat, are income with the sale.
 - **What a use is worth:** an equal share of what is left on the pass. So the last use takes the last cent, also when a refund lowered the value halfway. Visits of a membership are worth nothing by themselves, because its days are.
-- **A refund of a partly used pass:** when the client keeps the pass, it is a lower price for all of it, so the used and the unused part shrink in proportion. When the pass ends, the unused part is paid back first; what is left of it and not paid back is breakage.
+- **A refund of a partly used pass:** when the client keeps the pass, it is a lower price for all of it, so the used and the unused part shrink in proportion. When the pass ends, the unused part is paid back first; what is left of it stays on the pass that ended, and is breakage. A later refund takes from that first.
 - **Tax rates are in millionths,** because some are finer than a hundredth of a percent. Tax is worked out for each line and rounded half up. A gift card has no tax and no discount: what it buys is taxed.
 - **Splitting without losing a cent:** `allocate(total, weights)` gives each part its floor and hands the remainder out from the largest fraction down. Property test: the parts always sum to the total.
-- Breakage is recognised on expiry by default. Whether that is right for a company is an accountant's question, so it is a setting per merchant.
+- Breakage is recognised on expiry. Whether that is right for a company is an accountant's question, so it becomes a setting per merchant (not built yet). A membership has none, because its price is earned by the day.
+- When an amount is corrected, the right entry stands on the day of the wrong one, or on today when that month is closed.
 - A wrong entry is reversed, then posted again with the next `revision`.
 - A closed month (`book_closings`) takes no new entries. A late correction is dated today and points to the original.
 - A nightly job checks that each entry sums to zero, that `deferred_revenue` equals the value left on passes plus deposits and prepaid sessions not yet held, and that `provider_clearing` matches the provider for every balance line that carries our metadata (the account may have other sales, from the old website for example). A mismatch opens a task; it is never "fixed" automatically.

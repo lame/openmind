@@ -1,12 +1,17 @@
 //! What people have a right to: taking a visit from a pass, and giving it back.
 
+pub mod office;
+pub mod worth;
+
 use std::num::NonZeroU16;
 
+use jiff::civil::Date;
 use openmind_contract::bookings::{ListClientPasses, ListMyPasses, PassInfo, Passes};
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Booking, Id, Person};
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassUse, UsesLeft, Window, end_after_cancelled_class};
+use openmind_core::product::{ProductTerms, Validity};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::passes::{HeldUse, NamedPass, UseReason, UseRow};
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -14,9 +19,25 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::booking::Place;
 use crate::family::on_behalf_of;
+use worth::{bring_up_to_date, earliest_today, state_shown, visit_is_not_worth, visit_is_worth};
 
 fn note(event: &DomainEvent, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     repos.events().add(event, ask.actor, ask.now)
+}
+
+/// How many visits a pass has and how long it is good for. `None`: it is sold in another way than
+/// a visit or a pack.
+pub fn right_of(terms: &ProductTerms) -> Option<(u32, Validity)> {
+    match terms {
+        ProductTerms::DropIn { valid } => Some((1, *valid)),
+        ProductTerms::Pack { uses, valid } => Some((u32::from(uses.get()), *valid)),
+        ProductTerms::Membership(_)
+        | ProductTerms::Course { .. }
+        | ProductTerms::GiftCard(_)
+        | ProductTerms::Retail
+        | ProductTerms::Fee
+        | ProductTerms::Rental { .. } => None,
+    }
 }
 
 /// A booking uses a pass.
@@ -37,7 +58,9 @@ pub fn take(
     };
     repos.passes().add_use(&row, ask.now)?;
     let (pass, booking) = (row.pass, booking.clone());
-    note(&DomainEvent::PassUsed { pass, booking }, repos, ask)
+    note(&DomainEvent::PassUsed { pass, booking }, repos, ask)?;
+    // What was lost with a pass that is over is not lost if a visit of it is used after all.
+    bring_up_to_date(&used.pass, repos, ask)
 }
 
 /// Gives back what a booking still has of a pass, also when it was earned already. `None` if it has nothing.
@@ -64,6 +87,8 @@ pub fn give_back(
     repos.passes().add_use(&row, ask.now)?;
     let (pass, booking) = (row.pass, booking.clone());
     note(&DomainEvent::PassUseReturned { pass, booking }, repos, ask)?;
+    // The pass may be over by now, and then the visit is lost with it.
+    bring_up_to_date(&held.pass, repos, ask)?;
     Ok(Some(held))
 }
 
@@ -81,6 +106,7 @@ pub fn earned(
     if !place.is_in_our_books() || !repos.passes().note_earned(&held.id, ask.now)? {
         return Ok(());
     }
+    visit_is_worth(&held, place, repos, ask)?;
     let (pass, booking) = (held.pass, booking.clone());
     note(&DomainEvent::PassUseFinal { pass, booking }, repos, ask)
 }
@@ -95,6 +121,7 @@ fn not_earned(
     if !repos.passes().undo_earned(&held.id)? {
         return Ok(());
     }
+    visit_is_not_worth(held, repos, ask)?;
     let (pass, booking) = (held.pass.clone(), booking.clone());
     note(&DomainEvent::PassUseUndone { pass, booking }, repos, ask)
 }
@@ -110,25 +137,27 @@ pub fn extend(
     let Some(extra_days) = NonZeroU16::new(place.rules.booking.extra_days) else {
         return Ok(());
     };
+    let today = place.studio.time_zone.day(ask.now);
     let from = match window {
         Window::Fixed { from, .. } => Some(from),
-        Window::FromFirstUse { used, .. } => used.map(|used| used.first),
+        // Its first visit may still be to come, and an earlier one can be booked.
+        Window::FromFirstUse { used, .. } => used.map(|used| used.first.min(today)),
     };
-    let today = place.studio.time_zone.day(ask.now);
     let until = end_after_cancelled_class(window.until(), today, extra_days);
     let Some((from, until)) = from.zip(until) else {
         return Ok(());
     };
     let pass = given_back.pass.clone();
     repos.passes().set_days(&pass, from, until)?;
+    bring_up_to_date(&pass, repos, ask)?;
     note(&DomainEvent::PassExtended { pass, until }, repos, ask)
 }
 
-pub fn told(pass: NamedPass) -> PassInfo {
+pub fn told(pass: NamedPass, today: Date) -> PassInfo {
     PassInfo {
+        state: state_shown(&pass.facts, today),
         pass_id: pass.facts.id,
         name: pass.name,
-        state: pass.facts.state,
         left: match pass.facts.left {
             UsesLeft::Unlimited => None,
             UsesLeft::Count(left) => Some(left),
@@ -138,10 +167,11 @@ pub fn told(pass: NamedPass) -> PassInfo {
     }
 }
 
-fn all_of(person: &Id<Person>, repos: &dyn Repos) -> Result<Passes, Stop> {
+fn all_of(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Passes, Stop> {
+    let today = earliest_today(repos, ask.now)?;
     let passes = repos.passes().of(person)?;
     Ok(Passes {
-        items: passes.into_iter().map(told).collect(),
+        items: passes.into_iter().map(|pass| told(pass, today)).collect(),
     })
 }
 
@@ -165,7 +195,11 @@ impl Query for ListMyPasses {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Passes, Stop> {
-        all_of(&on_behalf_of(self.person_id.as_ref(), repos, ask)?, repos)
+        all_of(
+            &on_behalf_of(self.person_id.as_ref(), repos, ask)?,
+            repos,
+            ask,
+        )
     }
 }
 
@@ -190,7 +224,7 @@ impl Query for ListClientPasses {
         Need::CanSomewhere(Permission::PeopleView)
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Passes, Stop> {
-        all_of(&self.person_id, repos)
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Passes, Stop> {
+        all_of(&self.person_id, repos, ask)
     }
 }

@@ -190,23 +190,23 @@ const fn amount(cents: i64) -> Cents {
     }
 }
 
-fn parts(line: &RefundableLine, amount: i64, after: AfterRefund) -> [i64; 4] {
+fn parts(line: &RefundableLine, amount: i64, after: AfterRefund) -> [i64; 3] {
     let parts = refund_line(line, cents(amount), after).unwrap();
-    [parts.tax, parts.unearned, parts.earned, parts.forfeited].map(Cents::get)
+    [parts.tax, parts.unearned, parts.earned].map(Cents::get)
 }
 
 #[test]
 fn a_partly_used_pack_is_refunded() {
     let ends = |amount| parts(&PACK, amount, AfterRefund::Ends);
     // Exactly the visits that are left, with their tax.
-    assert_eq!(ends(9_240), [840, 8_400, 0, 0]);
+    assert_eq!(ends(9_240), [840, 8_400, 0]);
     // All of it: the visits that took place are given for nothing.
-    assert_eq!(ends(13_200), [1_200, 8_400, 3_600, 0]);
-    // Less than what is left. The studio keeps the rest.
-    assert_eq!(ends(5_500), [500, 5_000, 0, 3_400]);
+    assert_eq!(ends(13_200), [1_200, 8_400, 3_600]);
+    // Less than what is left. The rest stays on the pass that ended.
+    assert_eq!(ends(5_500), [500, 5_000, 0]);
     // A lower price for the whole pack, which the client keeps.
     let keeps = parts(&PACK, 6_600, AfterRefund::Keeps);
-    assert_eq!(keeps, [600, 4_200, 1_800, 0]);
+    assert_eq!(keeps, [600, 4_200, 1_800]);
 }
 
 #[test]

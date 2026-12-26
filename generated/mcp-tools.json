@@ -16160,6 +16160,11 @@
                   "type": "string"
                 },
                 {
+                  "const": "pass_frozen",
+                  "description": "The pass must be unfrozen first.",
+                  "type": "string"
+                },
+                {
                   "const": "booked_elsewhere",
                   "description": "The person has something else at that time.",
                   "type": "string"
@@ -17918,6 +17923,1061 @@
       "type": "object"
     },
     "title": "The passes of a client"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Gives someone a visit or a pack for nothing, also one that is not on sale. It starts today, or with its first use if the product says so.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Gives a visit or a pack for nothing. It is worth nothing in the books, so no income comes of it.",
+      "properties": {
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "product_id": {
+          "pattern": "^prd_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person_id",
+        "product_id"
+      ],
+      "title": "GivePass",
+      "type": "object"
+    },
+    "name": "give_pass",
+    "outputSchema": {
+      "properties": {
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id"
+      ],
+      "title": "PassGiven",
+      "type": "object"
+    },
+    "title": "Give a pass"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Changes how many visits are left. What was paid for the pass is then spread over the new number. Nothing is paid back.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Adds visits to a pass, or takes some away.",
+      "properties": {
+        "more": {
+          "description": "How many more. Below zero takes away.",
+          "format": "int16",
+          "maximum": 1000,
+          "minimum": -1000,
+          "type": "integer"
+        },
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id",
+        "more"
+      ],
+      "title": "ChangeVisits",
+      "type": "object"
+    },
+    "name": "change_pass_visits",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Add visits to a pass, or take some away"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today. A frozen pass must be unfrozen first.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Another last day. A pass that has not started yet then starts today.",
+      "properties": {
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id",
+        "until"
+      ],
+      "title": "SetPassEnd",
+      "type": "object"
+    },
+    "name": "set_pass_end",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change the last day of a pass"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days it was frozen. What is booked already stays.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Nobody can use it for now. What is booked already stays.",
+      "properties": {
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id"
+      ],
+      "title": "FreezePass",
+      "type": "object"
+    },
+    "name": "freeze_pass",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Freeze a pass"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Lets someone use a frozen pass again. Its last day moves by the days it was frozen.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "It can be used again, and lasts longer by the days it was frozen.",
+      "properties": {
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id"
+      ],
+      "title": "UnfreezePass",
+      "type": "object"
+    },
+    "name": "unfreeze_pass",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Unfreeze a pass"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Ends a pass for good, without paying anything back. It is refused while a coming booking uses the pass: cancel that first.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Takes a pass away for good, without paying anything back.",
+      "properties": {
+        "pass_id": {
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass_id"
+      ],
+      "title": "EndPass",
+      "type": "object"
+    },
+    "name": "end_pass",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Take a pass away"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "What a studio sold, the newest first, 50 at a time. Give the lowest number of a page as `below` to see the next one.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "The sales of a studio, the newest first.",
+      "properties": {
+        "below": {
+          "default": null,
+          "description": "Only those with a lower number, for the next page.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id"
+      ],
+      "title": "ListSales",
+      "type": "object"
+    },
+    "name": "list_sales",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "buyer_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "buyer_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "currency": {
+                "description": "Three letters, such as `USD`.",
+                "type": "string"
+              },
+              "discount": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "lines": {
+                "items": {
+                  "properties": {
+                    "discount": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "for_person_id": {
+                      "pattern": "^per_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "By language.",
+                      "type": "object"
+                    },
+                    "order_line_id": {
+                      "pattern": "^oln_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "pass_id": {
+                      "description": "The pass it gave.",
+                      "pattern": "^pas_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "product_id": {
+                      "pattern": "^prd_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "refunded": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "tax": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "description": "With tax.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "unit": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "order_line_id",
+                    "product_id",
+                    "name",
+                    "quantity",
+                    "unit",
+                    "discount",
+                    "tax",
+                    "total",
+                    "refunded"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "number": {
+                "description": "The one to say aloud.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "order_id": {
+                "pattern": "^ord_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "paid_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payments": {
+                "items": {
+                  "properties": {
+                    "amount": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "payment_id": {
+                      "pattern": "^pay_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "refunded": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "with": {
+                      "description": "How money comes in.",
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "card",
+                            "cash",
+                            "check",
+                            "gift_card",
+                            "credit"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "bank",
+                          "description": "A bank payment through the provider.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "external",
+                          "description": "Paid outside of Openmind, such as by a transfer to the studio.",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "payment_id",
+                    "with",
+                    "amount",
+                    "refunded"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "state": {
+                "enum": [
+                  "open",
+                  "awaiting_payment",
+                  "paid",
+                  "part_refunded",
+                  "refunded",
+                  "void"
+                ],
+                "type": "string"
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "subtotal": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "tax": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "tip": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "tip_refunded": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "total": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "order_id",
+              "number",
+              "studio_id",
+              "state",
+              "currency",
+              "subtotal",
+              "discount",
+              "tax",
+              "tip",
+              "tip_refunded",
+              "total",
+              "created_at",
+              "lines",
+              "payments"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Orders",
+      "type": "object"
+    },
+    "title": "The sales of a studio"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "What was sold, how it was paid and what went back.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "One order.",
+      "properties": {
+        "order_id": {
+          "pattern": "^ord_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id"
+      ],
+      "title": "GetOrder",
+      "type": "object"
+    },
+    "name": "get_order",
+    "outputSchema": {
+      "properties": {
+        "buyer_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "buyer_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "currency": {
+          "description": "Three letters, such as `USD`.",
+          "type": "string"
+        },
+        "discount": {
+          "description": "Whole cents: 1999 is 19.99",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "lines": {
+          "items": {
+            "properties": {
+              "discount": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "for_person_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "By language.",
+                "type": "object"
+              },
+              "order_line_id": {
+                "pattern": "^oln_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "pass_id": {
+                "description": "The pass it gave.",
+                "pattern": "^pas_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "product_id": {
+                "pattern": "^prd_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "quantity": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "refunded": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "tax": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "total": {
+                "description": "With tax.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "unit": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "order_line_id",
+              "product_id",
+              "name",
+              "quantity",
+              "unit",
+              "discount",
+              "tax",
+              "total",
+              "refunded"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "number": {
+          "description": "The one to say aloud.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "order_id": {
+          "pattern": "^ord_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "paid_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "payments": {
+          "items": {
+            "properties": {
+              "amount": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "payment_id": {
+                "pattern": "^pay_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "refunded": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "with": {
+                "description": "How money comes in.",
+                "oneOf": [
+                  {
+                    "enum": [
+                      "card",
+                      "cash",
+                      "check",
+                      "gift_card",
+                      "credit"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "bank",
+                    "description": "A bank payment through the provider.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "external",
+                    "description": "Paid outside of Openmind, such as by a transfer to the studio.",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "payment_id",
+              "with",
+              "amount",
+              "refunded"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "awaiting_payment",
+            "paid",
+            "part_refunded",
+            "refunded",
+            "void"
+          ],
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "subtotal": {
+          "description": "Whole cents: 1999 is 19.99",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "tax": {
+          "description": "Whole cents: 1999 is 19.99",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "tip": {
+          "description": "Whole cents: 1999 is 19.99",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "tip_refunded": {
+          "description": "Whole cents: 1999 is 19.99",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "total": {
+          "description": "Whole cents: 1999 is 19.99",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "order_id",
+        "number",
+        "studio_id",
+        "state",
+        "currency",
+        "subtotal",
+        "discount",
+        "tax",
+        "tip",
+        "tip_refunded",
+        "total",
+        "created_at",
+        "lines",
+        "payments"
+      ],
+      "title": "OrderInfo",
+      "type": "object"
+    },
+    "title": "One sale"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The last 50 orders that a person paid for, or got something from.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "What a client bought or got.",
+      "properties": {
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person_id"
+      ],
+      "title": "ListClientOrders",
+      "type": "object"
+    },
+    "name": "list_client_orders",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "buyer_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "buyer_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "currency": {
+                "description": "Three letters, such as `USD`.",
+                "type": "string"
+              },
+              "discount": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "lines": {
+                "items": {
+                  "properties": {
+                    "discount": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "for_person_id": {
+                      "pattern": "^per_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "By language.",
+                      "type": "object"
+                    },
+                    "order_line_id": {
+                      "pattern": "^oln_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "pass_id": {
+                      "description": "The pass it gave.",
+                      "pattern": "^pas_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "product_id": {
+                      "pattern": "^prd_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "refunded": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "tax": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "description": "With tax.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "unit": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "order_line_id",
+                    "product_id",
+                    "name",
+                    "quantity",
+                    "unit",
+                    "discount",
+                    "tax",
+                    "total",
+                    "refunded"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "number": {
+                "description": "The one to say aloud.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "order_id": {
+                "pattern": "^ord_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "paid_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payments": {
+                "items": {
+                  "properties": {
+                    "amount": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "payment_id": {
+                      "pattern": "^pay_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "refunded": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "with": {
+                      "description": "How money comes in.",
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "card",
+                            "cash",
+                            "check",
+                            "gift_card",
+                            "credit"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "bank",
+                          "description": "A bank payment through the provider.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "external",
+                          "description": "Paid outside of Openmind, such as by a transfer to the studio.",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "payment_id",
+                    "with",
+                    "amount",
+                    "refunded"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "state": {
+                "enum": [
+                  "open",
+                  "awaiting_payment",
+                  "paid",
+                  "part_refunded",
+                  "refunded",
+                  "void"
+                ],
+                "type": "string"
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "subtotal": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "tax": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "tip": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "tip_refunded": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "total": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "order_id",
+              "number",
+              "studio_id",
+              "state",
+              "currency",
+              "subtotal",
+              "discount",
+              "tax",
+              "tip",
+              "tip_refunded",
+              "total",
+              "created_at",
+              "lines",
+              "payments"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Orders",
+      "type": "object"
+    },
+    "title": "What a client bought"
   },
   {
     "annotations": {
@@ -20211,6 +21271,11 @@
                         "type": "string"
                       },
                       {
+                        "const": "pass_frozen",
+                        "description": "The pass must be unfrozen first.",
+                        "type": "string"
+                      },
+                      {
                         "const": "booked_elsewhere",
                         "description": "The person has something else at that time.",
                         "type": "string"
@@ -20705,6 +21770,11 @@
                       {
                         "const": "no_usable_pass",
                         "description": "The person has no pass for this.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "pass_frozen",
+                        "description": "The pass must be unfrozen first.",
                         "type": "string"
                       },
                       {

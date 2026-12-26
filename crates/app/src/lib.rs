@@ -30,6 +30,7 @@ pub mod prices;
 pub mod products;
 mod proposal;
 pub mod run;
+pub mod sales;
 pub mod schedule;
 pub mod series;
 pub mod services;

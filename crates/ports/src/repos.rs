@@ -10,8 +10,8 @@ use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AuthSession, Booking, ChangeSet, Channel, ClientLevel,
     Company as CompanyKind, CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant,
-    Pass, Person, PersonLevel, Product, RoleGrant, Series, Service, Session, SocialPost, Studio,
-    Tag,
+    Order, Pass, Person, PersonLevel, Product, Refund, RoleGrant, Series, Service, Session,
+    SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -40,6 +40,7 @@ pub mod jobs;
 pub mod levels;
 pub mod marketing;
 pub mod media;
+pub mod orders;
 pub mod outside;
 pub mod passes;
 pub mod people;
@@ -64,6 +65,7 @@ use jobs::JobRepo;
 use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
+use orders::OrderRepo;
 use outside::OutsideRepo;
 use passes::PassRepo;
 use people::PeopleRepo;
@@ -113,6 +115,7 @@ pub trait Repos {
     fn links(&self) -> &dyn LinkRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
+    fn orders(&self) -> &dyn OrderRepo;
     fn outside(&self) -> &dyn OutsideRepo;
     fn passes(&self) -> &dyn PassRepo;
     fn people(&self) -> &dyn PeopleRepo;
@@ -306,9 +309,22 @@ pub enum DomainEvent {
         pass: Id<Pass>,
         booking: Id<Booking>,
     },
+    /// Something that staff did, or time.
+    PassChanged {
+        pass: Id<Pass>,
+        what: PassChange,
+    },
     PassExtended {
         pass: Id<Pass>,
         until: Date,
+    },
+    OrderPaid {
+        order: Id<Order>,
+    },
+    /// Some or all of the money went back.
+    OrderRefunded {
+        order: Id<Order>,
+        refund: Id<Refund>,
     },
     AppointmentOptionChanged {
         option: Id<AppointmentOption>,
@@ -384,6 +400,21 @@ pub enum DomainEvent {
     },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PassChange {
+    Given,
+    Visits,
+    Frozen,
+    Unfrozen,
+    /// Taken away by staff.
+    Ended,
+    /// Its last day is over.
+    RanOut,
+    /// Its last day moved after it had run out.
+    BackAgain,
+}
+
 /// One line for each kind of thing: its name, the field with its id, and the events about it.
 macro_rules! subjects {
     ($event:expr, {
@@ -407,7 +438,9 @@ impl DomainEvent {
             merchant merchant: BooksClosed | TaxRatesChanged | WentLive;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
-            pass pass: PassUsed | PassUseReturned | PassUseFinal | PassUseUndone | PassExtended;
+            order order: OrderPaid | OrderRefunded;
+            pass pass: PassUsed | PassUseReturned | PassUseFinal | PassUseUndone | PassExtended
+                | PassChanged;
             series series: SeriesStarted | SeriesEnded | SessionNotMade;
             change_set set: ChangesProposed | ChangesApplied | ChangesRefused;
             service service: ServiceChanged;

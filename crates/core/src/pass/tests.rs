@@ -296,3 +296,58 @@ fn a_chosen_pass_always_fits_and_never_goes_below_zero() {
         }
     });
 }
+
+#[test]
+fn a_new_pass_has_days_only_if_it_starts_when_it_is_bought() {
+    let lasts = Lasts::Days(NonZeroU16::new(30).unwrap());
+    let today = date(2027, 1, 5);
+    let days = |starts| first_days(Validity { starts, lasts }, today);
+    assert_eq!(
+        days(StartsOn::Purchase),
+        (Some(today), Some(date(2027, 2, 4)))
+    );
+    assert_eq!(days(StartsOn::FirstUse), (None, None));
+}
+
+#[test]
+fn a_freeze_moves_the_end_by_the_days_that_were_lost() {
+    let (first, until) = (date(2027, 1, 3), date(2027, 1, 31));
+    let fixed = |from, until| Window::Fixed { from, until };
+    let after = |window, today| days_after_freeze(window, date(2027, 1, 5), today);
+    let pass = fixed(first, Some(until));
+    assert_eq!(after(pass, date(2027, 1, 5)), None, "the same day");
+    let moved = Some((first, date(2027, 2, 10)));
+    assert_eq!(after(pass, date(2027, 1, 15)), moved);
+    assert_eq!(after(fixed(first, None), date(2027, 1, 15)), None);
+    // It only began on the tenth, so five days were lost.
+    let later = date(2027, 1, 10);
+    let moved = Some((later, date(2027, 2, 5)));
+    assert_eq!(after(fixed(later, Some(until)), date(2027, 1, 15)), moved);
+    assert_eq!(after(fixed(later, Some(until)), date(2027, 1, 8)), None);
+}
+
+#[test]
+fn a_pass_stays_open_for_two_days_after_its_last_one() {
+    let from = date(2027, 1, 1);
+    let until = Some(date(2027, 1, 31));
+    let window = Window::Fixed { from, until };
+    assert!(is_over(window, date(2027, 2, 1)));
+    assert!(!can_close(window, date(2027, 2, 2)));
+    assert!(can_close(window, date(2027, 2, 3)));
+}
+
+#[test]
+fn visits_are_never_taken_below_none() {
+    for (left, more, fits) in [
+        (UsesLeft::Count(3), -3, true),
+        (UsesLeft::Count(3), -4, false),
+        (UsesLeft::Count(3), 0, false),
+        (UsesLeft::Count(0), 1, true),
+        (UsesLeft::Count(0), 1_000, true),
+        (UsesLeft::Count(0), 1_001, false),
+        (UsesLeft::Count(5_000), -1_001, false),
+        (UsesLeft::Unlimited, 1, false),
+    ] {
+        assert_eq!(can_change_visits(left, more), fits, "{left:?} {more}");
+    }
+}
