@@ -1311,7 +1311,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Remove a channel
-         * @description Removes a channel that has no posts waiting, and cancels its drafts. What was posted there stays in the history.
+         * @description Removes a channel that has no posts waiting, and cancels its drafts and what did not go out. What was posted there stays in the history.
          */
         readonly post: operations["archive_channel"];
         readonly delete?: never;

@@ -9,8 +9,9 @@ import { ChoicesField, Failed, SelectField, TextField } from '../../parts/form.t
 import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import type { Choice } from '../../ui/field.tsx';
-import { Button, Item, List, Note, Section } from '../../ui/page.tsx';
+import { Button, Note, Section } from '../../ui/page.tsx';
 import { type Channel, channelName } from './facts.ts';
+import { type RowForm, Rows } from './rows.tsx';
 
 type Time = Schemas['PostingTime'];
 const DAYS = [
@@ -28,19 +29,28 @@ const NAMES = Object.keys(NETWORKS).filter(isNetwork);
 
 export function ChannelsTab() {
   const texts = useMessages().marketingPage;
+  const forms = useForms();
+  const me = useMe();
+  const canEdit = ({ studio_id }: Channel) => canFor(me, 'marketing.edit', studio_id);
   return (
     <Section title={texts.channels}>
       <Note>{texts.byHand}</Note>
       <Shown reading={useRead('/api/v1/marketing/channels')}>
         {({ items }) => (
-          <>
-            {items.length === 0 && <p>{texts.noChannelsYet}</p>}
-            <List>
-              {items.map((channel) => (
-                <OneChannel key={channel.channel_id} channel={channel} />
-              ))}
-            </List>
-          </>
+          <Rows
+            rows={items}
+            idOf={({ channel_id }) => channel_id}
+            nameOf={channelName}
+            empty={texts.noChannelsYet}
+            forms={(channel) => (canEdit(channel) ? forms : [])}
+          >
+            {(channel) => (
+              <>
+                <strong>{channelName(channel)}</strong>
+                <Times channel={channel} canEdit={canEdit(channel)} />
+              </>
+            )}
+          </Rows>
         )}
       </Shown>
       <AddChannel />
@@ -111,39 +121,36 @@ function NameFields({ channel }: { channel?: Channel }) {
   );
 }
 
-function OneChannel({ channel }: { channel: Channel }) {
+function useForms(): readonly RowForm<Channel>[] {
   const texts = useMessages().marketingPage;
-  const canEdit = canFor(useMe(), 'marketing.edit', channel.studio_id);
-  const { channel_id } = channel;
-  const actions: ReactNode = canEdit && (
-    <>
-      <OpenForm label={texts.change} title={channelName(channel)}>
-        {(close, cancel) => <ChangeChannel channel={channel} close={close} cancel={cancel} />}
-      </OpenForm>
-      <OpenForm label={texts.addTimes}>
-        {(close, cancel) => <AddTimes channel={channel} close={close} cancel={cancel} />}
-      </OpenForm>
-      <OpenForm label={texts.removeChannel} title={channelName(channel)}>
-        {(close, cancel) => (
-          <ActForm
-            path="/api/v1/marketing/channels/archive"
-            submit={texts.removeChannel}
-            read={() => ({ channel_id })}
-            onDone={close}
-            more={cancel}
-          >
-            <p>{texts.removesChannel}</p>
-          </ActForm>
-        )}
-      </OpenForm>
-    </>
-  );
-  return (
-    <Item actions={actions}>
-      <strong>{channelName(channel)}</strong>
-      <Times channel={channel} canEdit={canEdit} />
-    </Item>
-  );
+  return [
+    {
+      label: texts.change,
+      show: (channel, close, cancel) => (
+        <ChangeChannel channel={channel} close={close} cancel={cancel} />
+      ),
+    },
+    {
+      label: texts.addTimes,
+      show: (channel, close, cancel) => (
+        <AddTimes channel={channel} close={close} cancel={cancel} />
+      ),
+    },
+    {
+      label: texts.removeChannel,
+      show: ({ channel_id }, close, cancel) => (
+        <ActForm
+          path="/api/v1/marketing/channels/archive"
+          submit={texts.removeChannel}
+          read={() => ({ channel_id })}
+          onDone={close}
+          more={cancel}
+        >
+          <p>{texts.removesChannel}</p>
+        </ActForm>
+      ),
+    },
+  ];
 }
 
 interface FormFacts {
@@ -152,9 +159,7 @@ interface FormFacts {
   readonly cancel: ReactNode;
 }
 
-function ChangeChannel({ channel: given, close, cancel }: FormFacts) {
-  // What a colleague saves meanwhile must not pass for something this person saw.
-  const [channel] = useState(given);
+function ChangeChannel({ channel, close, cancel }: FormFacts) {
   return (
     <ActForm
       path="/api/v1/marketing/channels/change"
@@ -231,9 +236,7 @@ function Times({ channel, canEdit }: { channel: Channel; canEdit: boolean }) {
   );
 }
 
-function AddTimes({ channel: given, close, cancel }: FormFacts) {
-  // As in `ChangeChannel`.
-  const [channel] = useState(given);
+function AddTimes({ channel, close, cancel }: FormFacts) {
   const messages = useMessages();
   const texts = messages.marketingPage;
   const { channel_id, posting_times: times, version } = channel;

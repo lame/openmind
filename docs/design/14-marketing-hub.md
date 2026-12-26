@@ -77,7 +77,7 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows and whether the people in it agreed.
 - **Channels** holds the pages and profiles, and their usual posting times.
 
-Removing a channel cancels its drafts. Its posting times count as a change of the channel, so two people can't overwrite each other's.
+Removing a channel cancels its drafts and what did not go out. Its posting times count as a change of the channel, so two people can't overwrite each other's.
 
 Still to come: a preview of each network, and the result of a plan beside its goal.
 

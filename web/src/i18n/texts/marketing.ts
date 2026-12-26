@@ -86,7 +86,9 @@ export const marketing = both(
     postsMade: (count: number) =>
       count === 1 ? '1 post made from it' : `${count} posts made from it`,
     removesIdea: 'It leaves this list. Posts made from it stay.',
-    removesChannel: 'It leaves this list, and its drafts are cancelled. What was posted stays.',
+    removesChannel:
+      'It leaves this list. Its drafts, and posts that did not go out, are cancelled. What was posted stays.',
+    doesNotFit: (networks: string) => `This does not fit yet: ${networks}`,
     counted: {
       text: (now: string, most: string) => `${now} of ${most} characters`,
       title: (now: string, most: string) => `${now} of ${most} characters in the title`,
@@ -222,7 +224,7 @@ export const marketing = both(
     goal: 'Meta',
     noGoal: 'Sin meta',
     measures: { visits: 'Visitas al sitio', sign_ups: 'Registros', bookings: 'Reservas' },
-    howMany: 'Cuántas',
+    howMany: 'Cantidad',
     removesPlan: 'Desaparece de esta lista. Sus publicaciones quedan como están.',
     belongsTo: 'Plan',
     noPlan: 'Sin plan',
@@ -234,7 +236,9 @@ export const marketing = both(
     postsMade: (count) =>
       count === 1 ? '1 publicación hecha con ella' : `${count} publicaciones hechas con ella`,
     removesIdea: 'Desaparece de esta lista. Las publicaciones hechas con ella se quedan.',
-    removesChannel: 'Desaparece de esta lista y sus borradores se cancelan. Lo publicado se queda.',
+    removesChannel:
+      'Desaparece de esta lista. Se cancelan sus borradores y lo que no salió. Lo publicado se queda.',
+    doesNotFit: (networks) => `Esto todavía no cabe: ${networks}`,
     counted: {
       text: (now, most) => `${now} de ${most} caracteres`,
       title: (now, most) => `${now} de ${most} caracteres en el título`,

@@ -11,15 +11,27 @@ import type { Channel } from './facts.ts';
 
 type Network = Schemas['NetworkInfo'];
 type Limit = Schemas['TextLimit'];
+type Texts = Messages['marketingPage'];
 
 interface Counted {
-  readonly what: keyof Messages['marketingPage']['counted'];
+  readonly what: keyof Texts['counted'];
   readonly now: number;
   readonly most: number;
 }
+/** Something that does not fit, however long it is. */
+type Misfit = 'kind_not_possible' | 'text_not_possible' | 'title_not_possible';
 
-const inLetters = (what: Counted['what'], text: string, limit: Limit | null): Counted[] =>
-  limit === null ? [] : [{ what, now: lengthOf(text, limit.counting), most: limit.most }];
+const inLetters = (
+  what: Counted['what'],
+  text: string,
+  limit: Limit | null,
+  misfit: Misfit,
+): (Counted | Misfit)[] => {
+  if (limit === null) {
+    return text === '' ? [] : [misfit];
+  }
+  return [{ what, now: lengthOf(text, limit.counting), most: limit.most }];
+};
 
 const inTags = (what: Counted['what'], now: number, most: number | null): Counted[] =>
   most === null || now === 0 ? [] : [{ what, now, most }];
@@ -31,24 +43,27 @@ function titleLimit(rule: Schemas['TitleRule']): Limit | null {
   return 'optional' in rule ? rule.optional : rule.needed;
 }
 
-/** What is typed, beside what the network allows. `null` where it does not take such a post. */
-export function countsFor({ rules }: Network, said: Typed): readonly Counted[] | null {
+/** What is typed, beside what the network allows, and what it does not take at all. */
+export function countsFor({ rules }: Network, said: Typed): readonly (Counted | Misfit)[] {
   const rule = rules.kinds.find(({ kind }) => kind === said.text('kind'));
   if (rule === undefined) {
-    return null;
+    return ['kind_not_possible'];
   }
   const text = said.text('body.text');
   const title = said.text('body.title');
   return [
-    ...inLetters('text', text, rule.text ?? null),
-    ...(title === '' ? [] : inLetters('title', title, titleLimit(rule.title))),
+    ...inLetters('text', text, rule.text ?? null, 'text_not_possible'),
+    ...(title === ''
+      ? []
+      : inLetters('title', title, titleLimit(rule.title), 'title_not_possible')),
     ...inTags('hashtags', tagsIn(text, '#'), rules.most_hashtags ?? null),
     ...inTags('mentions', tagsIn(text, '@'), rules.most_mentions ?? null),
   ];
 }
 
 /** Counts along while someone types in the form around it. */
-export function Counts({ channels }: { channels: readonly Channel[] }) {
+export function Counts({ channels, isNew }: { channels: readonly Channel[]; isNew: boolean }) {
+  const texts = useMessages().marketingPage;
   const place = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState<Typed>();
   const { outcome } = useRead('/api/v1/marketing/networks');
@@ -63,35 +78,39 @@ export function Counts({ channels }: { channels: readonly Channel[] }) {
   }, []);
   const networks = outcome?.type === 'ok' ? outcome.value.items : [];
   const ids = said?.all('channel_ids') ?? [];
-  // A post that is there already has one channel, and no boxes to tick.
-  const picked = channels.filter(
-    ({ channel_id }) => channels.length === 1 || ids.includes(channel_id),
-  );
+  const picked = isNew ? channels.filter(({ channel_id }) => ids.includes(channel_id)) : channels;
+  const counted =
+    said === undefined
+      ? []
+      : networks
+          .filter(({ network }) => picked.some((channel) => channel.network === network))
+          .map((one) => ({ name: NETWORKS[one.network], counts: countsFor(one, said) }));
+  const wrong = counted.filter(({ counts }) => counts.some(isWrong)).map(({ name }) => name);
   return (
     <div ref={place}>
-      {said !== undefined &&
-        networks
-          .filter(({ network }) => picked.some((channel) => channel.network === network))
-          .map((network) => <CountsOf key={network.network} network={network} said={said} />)}
+      {counted.map((one) => (
+        <CountsOf key={one.name} {...one} />
+      ))}
+      {/* Read aloud, and only when it changes. The numbers would be with every letter. */}
+      <div role="status">
+        {wrong.length > 0 && <Count isOver>{texts.doesNotFit(wrong.join(', '))}</Count>}
+      </div>
     </div>
   );
 }
 
-function CountsOf({ network, said }: { network: Network; said: Typed }) {
+const isWrong = (one: Counted | Misfit): boolean => typeof one === 'string' || one.now > one.most;
+
+function CountsOf({ name, counts }: { name: string; counts: readonly (Counted | Misfit)[] }) {
   const texts = useMessages().marketingPage;
   const numbers = new Intl.NumberFormat(useLanguage());
-  const name = NETWORKS[network.network];
-  const counts = countsFor(network, said);
-  if (counts === null) {
-    return (
-      <Count isOver>
-        {name}: {texts.problems.kind_not_possible}
-      </Count>
-    );
-  }
-  return counts.map(({ what, now, most }) => (
-    <Count key={what} isOver={now > most}>
-      {name}: {texts.counted[what](numbers.format(now), numbers.format(most))}
+  const inWords = (one: Counted | Misfit): string =>
+    typeof one === 'string'
+      ? texts.problems[one]
+      : texts.counted[one.what](numbers.format(one.now), numbers.format(one.most));
+  return counts.map((one) => (
+    <Count key={typeof one === 'string' ? one : one.what} isOver={isWrong(one)}>
+      {name}: {inWords(one)}
     </Count>
   ));
 }

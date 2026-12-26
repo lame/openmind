@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { hub, idea } from '../../testing/harbour-posts.ts';
-import { open, press, type } from '../../testing/screen.tsx';
+import { hub, idea, plan } from '../../testing/harbour-posts.ts';
+import { alertText, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -56,5 +56,56 @@ it('keeps the plan of an idea when that plan was removed', async () => {
   await press('Save');
   await waitFor(() => {
     expect(sent.at(-1)?.input).toMatchObject({ plan_id: 'pla_1' });
+  });
+});
+
+it('keeps a post that is being written when a colleague removes its idea', async () => {
+  open('/marketing/ideas', {
+    ...hub([]),
+    '/api/v1/marketing/ideas': [{ items: [idea] }, { items: [] }],
+    '/api/v1/marketing/posts/create': refused('not_found'),
+  });
+  await press('Write a post: New props');
+  await type('Text', 'A long text');
+  await press('Save as a draft');
+  expect(await screen.findByText('There are no ideas yet.')).toBeTruthy();
+  expect(screen.getByDisplayValue('A long text')).toBeTruthy();
+  expect(await alertText()).toBe('It is not there any more.');
+});
+
+it('begins a post without the plan of its idea when that was removed', async () => {
+  const create = '/api/v1/marketing/posts/create';
+  const plans = { items: [{ ...plan, plan_id: 'pla_2', name: 'Spring' }] };
+  const sent = open('/marketing/ideas', {
+    ...hub([]),
+    '/api/v1/marketing/plans': plans,
+    [create]: {},
+  });
+  await press('Write a post: New props');
+  await screen.findByRole('option', { name: 'Spring' });
+  await press('Save as a draft');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ idea_id: 'ide_1', plan_id: null });
+  });
+});
+
+it('does not change the picked plan by itself when it is removed', async () => {
+  const create = '/api/v1/marketing/posts/create';
+  const spring = { ...plan, plan_id: 'pla_2', name: 'Spring' };
+  const sent = open('/marketing/ideas', {
+    ...hub([]),
+    '/api/v1/marketing/plans': [{ items: [plan, spring] }, { items: [plan] }],
+    [create]: refused('not_found'),
+  });
+  await press('Write a post: New props');
+  await type('Plan', 'pla_2');
+  await press('Save as a draft');
+  expect(await screen.findByRole('option', { name: 'A plan that was removed' })).toBeTruthy();
+  await press('Save as a draft');
+  await waitFor(() => {
+    expect(sent.map(({ input }) => input)).toMatchObject([
+      { plan_id: 'pla_2' },
+      { plan_id: 'pla_2' },
+    ]);
   });
 });

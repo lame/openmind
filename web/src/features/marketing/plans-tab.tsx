@@ -8,7 +8,8 @@ import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Item, List, Note, Section } from '../../ui/page.tsx';
+import { Note, Section } from '../../ui/page.tsx';
+import { type RowForm, Rows } from './rows.tsx';
 
 type Plan = Schemas['MarketingPlanInfo'];
 const MEASURES = [
@@ -19,19 +20,21 @@ const MEASURES = [
 
 export function PlansTab() {
   const texts = useMessages().marketingPage;
+  const forms = useForms();
   return (
     <Section title={texts.plans}>
       <Note>{texts.plansMean}</Note>
       <Shown reading={useRead('/api/v1/marketing/plans')}>
         {({ items }) => (
-          <>
-            {items.length === 0 && <p>{texts.noPlans}</p>}
-            <List>
-              {items.map((plan) => (
-                <OnePlan key={plan.plan_id} plan={plan} />
-              ))}
-            </List>
-          </>
+          <Rows
+            rows={items}
+            idOf={({ plan_id }) => plan_id}
+            nameOf={({ name }) => name}
+            empty={texts.noPlans}
+            forms={() => forms}
+          >
+            {(plan) => <PlanFacts plan={plan} />}
+          </Rows>
         )}
       </Shown>
       <OpenForm label={texts.addPlan}>
@@ -50,59 +53,48 @@ export function PlansTab() {
   );
 }
 
-function OnePlan({ plan }: { plan: Plan }) {
+function useForms(): readonly RowForm<Plan>[] {
   const messages = useMessages();
   const texts = messages.marketingPage;
+  return [
+    {
+      label: texts.change,
+      show: (plan, close, cancel) => <ChangePlan plan={plan} close={close} cancel={cancel} />,
+    },
+    {
+      label: messages.remove,
+      show: ({ plan_id }, close, cancel) => (
+        <ActForm
+          path="/api/v1/marketing/plans/archive"
+          submit={messages.remove}
+          read={() => ({ plan_id })}
+          onDone={close}
+          more={cancel}
+        >
+          <p>{texts.removesPlan}</p>
+        </ActForm>
+      ),
+    },
+  ];
+}
+
+function PlanFacts({ plan: { name, first_day, last_day, goal } }: { plan: Plan }) {
+  const texts = useMessages().marketingPage;
   const language = useLanguage();
-  const { plan_id, name, goal } = plan;
-  const change = texts.change;
   return (
-    <Item
-      actions={
-        <>
-          <OpenForm label={change} said={`${change}: ${name}`} title={name}>
-            {(close, cancel) => <ChangePlan plan={plan} close={close} cancel={cancel} />}
-          </OpenForm>
-          <OpenForm label={messages.remove} said={`${messages.remove}: ${name}`} title={name}>
-            {(close, cancel) => (
-              <ActForm
-                path="/api/v1/marketing/plans/archive"
-                submit={messages.remove}
-                read={() => ({ plan_id })}
-                onDone={close}
-                more={cancel}
-              >
-                <p>{texts.removesPlan}</p>
-              </ActForm>
-            )}
-          </OpenForm>
-        </>
-      }
-    >
+    <>
       <strong>{name}</strong>
-      <Note>
-        {texts.fromTo(dateText(plan.first_day, language), dateText(plan.last_day, language))}
-      </Note>
+      <Note>{texts.fromTo(dateText(first_day, language), dateText(last_day, language))}</Note>
       {goal != null && (
         <Note>
           {texts.goal}: {goal.target.toLocaleString(language)} · {texts.measures[goal.measure]}
         </Note>
       )}
-    </Item>
+    </>
   );
 }
 
-function ChangePlan({
-  plan: given,
-  close,
-  cancel,
-}: {
-  plan: Plan;
-  close: () => void;
-  cancel: ReactNode;
-}) {
-  // What a colleague saves meanwhile must not pass for something this person saw.
-  const [plan] = useState(given);
+function ChangePlan({ plan, close, cancel }: { plan: Plan; close: () => void; cancel: ReactNode }) {
   const { plan_id, version } = plan;
   return (
     <ActForm

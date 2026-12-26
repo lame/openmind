@@ -53,9 +53,17 @@ function OneChange({ number, change, reader }: { number: number; change: Change;
       {sessions < 0 && <p>{texts.takesSessions(-sessions)}</p>}
       {changed > 0 && <p>{texts.changesSessions(changed)}</p>}
       {leftOut > 0 && <p>{texts.leavesOut(leftOut)}</p>}
+      <CancelsPosts change={change} />
       {problem != null && <Alert>{explain({ type: 'problem', problem }, reader.language)}</Alert>}
     </Section>
   );
+}
+
+/** What goes with a channel, which the change itself does not name. */
+function CancelsPosts({ change: { action, happens } }: { change: Change }) {
+  const texts = useMessages().proposalsPage;
+  const count = happens['PostChanged'] ?? 0;
+  return action === 'archive_channel' && count > 0 ? <p>{texts.cancelsPosts(count)}</p> : null;
 }
 
 function Decide({ info, again }: { info: Info; again: () => void }) {

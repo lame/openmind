@@ -94,13 +94,19 @@ impl<S: Sql> PostRepo for SqlRepos<'_, S> {
         Ok(!found.is_empty())
     }
 
-    fn cancel_leftovers(&self, channel: &Id<Channel>) -> Result<(), DbFault> {
+    fn cancel_leftovers(&self, channel: &Id<Channel>) -> Result<Vec<Id<SocialPost>>, DbFault> {
+        let posts = self.0.rows(
+            "SELECT social_post_id FROM social_posts
+             WHERE channel_id = ? AND state IN ('draft', 'failed') ORDER BY social_post_id",
+            &[channel.as_str().into()],
+            |row| parsed(row, "social_post_id"),
+        )?;
         self.0.run(
             "UPDATE social_posts SET state = 'cancelled', version = version + 1
              WHERE channel_id = ? AND state IN ('draft', 'failed')",
             &[channel.as_str().into()],
         )?;
-        Ok(())
+        Ok(posts)
     }
 
     fn add(&self, post: &PostRow, now: Timestamp) -> Result<(), DbFault> {

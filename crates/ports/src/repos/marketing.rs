@@ -129,8 +129,8 @@ pub trait PostRepo {
     ) -> Result<Vec<Timestamp>, DbFault>;
     /// Whether posts of a channel still wait for something.
     fn is_channel_in_use(&self, channel: &Id<Channel>) -> Result<bool, DbFault>;
-    /// Cancels what was never planned for a channel, or did not go out there.
-    fn cancel_leftovers(&self, channel: &Id<Channel>) -> Result<(), DbFault>;
+    /// Cancels what was never planned for a channel, or did not go out there. Answers which.
+    fn cancel_leftovers(&self, channel: &Id<Channel>) -> Result<Vec<Id<SocialPost>>, DbFault>;
     fn add(&self, post: &PostRow, at: Timestamp) -> Result<(), DbFault>;
     /// Everything but the channel, the idea and the author. Writes only if the version is still
     /// that of the row, and adds one to it.

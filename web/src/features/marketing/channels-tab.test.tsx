@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { hub, instagram } from '../../testing/harbour-posts.ts';
 import { ana, harbour, LOST, open, press, type } from '../../testing/screen.tsx';
@@ -27,7 +27,7 @@ it('adds a channel for one studio', async () => {
 
 it('adds posting times to those that are there, and takes one away', async () => {
   const sent = open('/marketing/channels', { ...hub([]), [at('set-posting-times')]: {} });
-  await press('Add posting times');
+  await press('Add posting times: Instagram · harbouryoga');
   fireEvent.click(await screen.findByLabelText('Monday'));
   fireEvent.click(await screen.findByLabelText('Friday'));
   await type('Time', '09:30');
@@ -57,16 +57,12 @@ it('changes and removes a channel', async () => {
     [at('change')]: {},
     [at('archive')]: {},
   });
-  await press('Change');
+  await press('Change: Instagram · harbouryoga');
   await type('Name', 'harbour');
   await press('Save');
+  await press('Remove the channel: Instagram · harbouryoga');
+  expect(await screen.findByText(/Its drafts, and posts/)).toBeTruthy();
   await press('Remove the channel');
-  expect(await screen.findByText(/its drafts are cancelled/)).toBeTruthy();
-  fireEvent.submit(
-    await screen
-      .findByRole('dialog')
-      .then((dialog) => within(dialog).getByRole('button', { name: 'Remove the channel' })),
-  );
   await waitFor(() => {
     expect(sent.map(({ input }) => input)).toEqual([
       { channel_id: 'cha_1', name: 'harbour', link: null, version: 3 },
@@ -90,7 +86,7 @@ it('offers a marketer of one studio only that studio', async () => {
 
 it('takes posting times for every day where none is picked', async () => {
   const sent = open('/marketing/channels', { ...hub([]), [at('set-posting-times')]: {} });
-  await press('Add posting times');
+  await press('Add posting times: Instagram · harbouryoga');
   await type('Time', '18:00');
   await press('Save');
   await waitFor(() => {

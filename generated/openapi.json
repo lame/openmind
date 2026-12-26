@@ -13277,7 +13277,7 @@
     },
     "/api/v1/marketing/channels/archive": {
       "post": {
-        "description": "Removes a channel that has no posts waiting, and cancels its drafts. What was posted there stays in the history.",
+        "description": "Removes a channel that has no posts waiting, and cancels its drafts and what did not go out. What was posted there stays in the history.",
         "operationId": "archive_channel",
         "parameters": [
           {

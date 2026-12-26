@@ -9,6 +9,7 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Channel, Id};
+use openmind_core::posting::PostState;
 use openmind_core::social::Network;
 use openmind_ports::repos::marketing::{ChannelRow, Kept};
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -277,7 +278,7 @@ impl Command for ArchiveChannel {
         name: "archive_channel",
         path: "/api/v1/marketing/channels/archive",
         title: "Remove a channel",
-        description: "Removes a channel that has no posts waiting, and cancels its drafts. What was posted there stays in the history.",
+        description: "Removes a channel that has no posts waiting, and cancels its drafts and what did not go out. What was posted there stays in the history.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };
@@ -298,7 +299,11 @@ impl Command for ArchiveChannel {
         if repos.posts().is_channel_in_use(&row.id)? {
             return Err(ProblemCode::InUse.into());
         }
-        repos.posts().cancel_leftovers(&row.id)?;
+        for post in repos.posts().cancel_leftovers(&row.id)? {
+            let state = PostState::Cancelled;
+            let event = DomainEvent::PostChanged { post, state };
+            repos.events().add(&event, ask.actor, ask.now)?;
+        }
         repos.marketing().archive_channel(&row.id, ask.now)?;
         note(row.id, repos, ask)
     }

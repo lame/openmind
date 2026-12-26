@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { lengthOf, tagsIn } from './letters.ts';
 
-// The same examples as in the tests of `core::social`.
+// The numbers of these are the ones in the tests of `core::social`.
 it('counts a text as each network does', () => {
   const pair = '👩‍👧';
   expect(lengthOf(pair, 'characters')).toBe(3);

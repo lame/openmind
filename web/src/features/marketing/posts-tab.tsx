@@ -3,6 +3,7 @@ import type { Schemas } from '../../api/client.ts';
 import { type Reading, useAllPosts, useRead } from '../../api/hooks.ts';
 import { dayIn, dayText, onClock, timeText, weekOf } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { OpenForm } from '../../parts/act.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { WeekSteps } from '../../parts/week-of-studio.tsx';
 import { usePlatform } from '../../platform/platform.ts';
@@ -10,7 +11,7 @@ import { Button, Item, List, Note, Section } from '../../ui/page.tsx';
 import { type Card, Week } from '../../ui/week.tsx';
 import { channelName, type Post, useChannels, useMoment } from './facts.ts';
 import { PostDialog } from './post-dialog.tsx';
-import { WritePost } from './write-form.tsx';
+import { WriteForm } from './write-form.tsx';
 
 type Calendar = Schemas['MarketingCalendar'];
 interface WeekFacts {
@@ -88,7 +89,9 @@ function Posts({
         empty={texts.nothingDay}
         controls={
           <WeekSteps monday={days[0] ?? ''} onGo={onGo}>
-            <WritePost label={texts.write} />
+            <OpenForm label={texts.write}>
+              {(close, cancel) => <WriteForm cancel={cancel} onDone={close} />}
+            </OpenForm>
           </WeekSteps>
         }
       />
