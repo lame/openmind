@@ -128,7 +128,15 @@ impl<S: Sql> MarketingRepo for SqlRepos<'_, S> {
         &self,
         channel: &Id<Channel>,
         times: &[(Weekday, Time)],
-    ) -> Result<(), DbFault> {
+        version: u32,
+    ) -> Result<Saved, DbFault> {
+        let changed = self.0.run(
+            "UPDATE channels SET version = version + 1 WHERE channel_id = ? AND version = ?",
+            &[channel.as_str().into(), i64::from(version).into()],
+        )?;
+        if changed == 0 {
+            return Ok(Saved::SomeoneElseChangedIt);
+        }
         self.0.run(
             "DELETE FROM posting_times WHERE channel_id = ?",
             &[channel.as_str().into()],
@@ -144,7 +152,7 @@ impl<S: Sql> MarketingRepo for SqlRepos<'_, S> {
                 ],
             )?;
         }
-        Ok(())
+        Ok(Saved::Yes)
     }
 
     fn plans(&self) -> Result<Vec<PlanRow>, DbFault> {

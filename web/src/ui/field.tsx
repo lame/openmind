@@ -198,3 +198,8 @@ export function Tick({ name, label, on }: { name: string; label: string; on: boo
 export function FormBody({ children }: { children: ReactNode }) {
   return <div className={style['form']}>{children}</div>;
 }
+
+/** How much was typed. Not read aloud with every letter. */
+export function Count({ isOver, children }: { isOver: boolean; children: ReactNode }) {
+  return <p className={style[isOver ? 'wrong' : 'hint']}>{children}</p>;
+}
