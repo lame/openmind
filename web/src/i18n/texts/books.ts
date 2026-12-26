@@ -48,6 +48,18 @@ export const books = both(
     closeWhy:
       'Nothing can be written in this month and those before it any more. What is corrected later counts on the day it is corrected. This cannot be undone.',
     closed: 'This month is closed.',
+    checked: (time: string) => `Counted a second time on ${time}. All is well.`,
+    off: 'The books do not add up',
+    offWhy: (time: string) =>
+      `On ${time} we counted the books a second time, and it did not match. That is a mistake of Openmind and not yours. Nothing was changed. Please tell whoever runs Openmind for you.`,
+    offParts: {
+      entries: 'Entries whose two sides differ',
+      receivable: 'Sold and not paid yet',
+      deferred_revenue: 'Paid and not used yet',
+      gift_card_liability: 'Left on gift cards',
+      client_credit: 'Credit of clients',
+    },
+    tooLittle: (price: string) => `${price} too little`,
     stripe: 'At Stripe',
     noCards: 'No account at Stripe is connected here.',
     waiting: (price: string, time: string) => `${price} was there on ${time}.`,
@@ -134,6 +146,18 @@ export const books = both(
     closeWhy:
       'Ya no se podrá escribir nada en este mes ni en los anteriores. Lo que se corrija después cuenta el día en que se corrige. No se puede deshacer.',
     closed: 'Este mes está cerrado.',
+    checked: (time) => `Contado por segunda vez el ${time}. Todo está bien.`,
+    off: 'Las cuentas no cuadran',
+    offWhy: (time) =>
+      `El ${time} contamos las cuentas por segunda vez y no coincidió. Es un error de Openmind y no tuyo. No se cambió nada. Avisa, por favor, a quien se ocupa de Openmind para ti.`,
+    offParts: {
+      entries: 'Asientos cuyos dos lados son distintos',
+      receivable: 'Vendido y todavía sin pagar',
+      deferred_revenue: 'Pagado y todavía sin usar',
+      gift_card_liability: 'Lo que queda en tarjetas de regalo',
+      client_credit: 'Crédito de clientes',
+    },
+    tooLittle: (price) => `${price} de menos`,
     stripe: 'En Stripe',
     noCards: 'Aquí no hay ninguna cuenta de Stripe conectada.',
     waiting: (price, time) => `Había ${price} el ${time}.`,

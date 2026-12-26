@@ -21,6 +21,7 @@ use crate::action::{Ask, Stop};
 use crate::card_accounts::{account_of, open};
 use crate::effects::Outside;
 use crate::sales::refund::undo;
+use crate::telling::receipts;
 
 /// Why it goes back, for the row.
 const UNUSED: &str = "There was nothing to give for it any more";
@@ -294,13 +295,28 @@ fn keep(id: &Id<Refund>, heard: &Heard, repos: &dyn Repos, ask: &Ask<'_>) -> Res
         return Ok(());
     };
     let is_back = next == RefundState::Failed && row.state != next;
+    let is_new = next == RefundState::Succeeded && row.state != next;
     row.state = next;
     repos.card_refunds().change(&row)?;
     match (is_back, row.is_unused) {
         (true, true) => Ok(try_later(&row, repos, ask)?),
         (true, false) => undo(&row, repos, ask),
+        (false, false) if is_new => tell(&row, repos, ask),
         (false, _) => Ok(()),
     }
+}
+
+/// The client hears of it once the provider sent it.
+fn tell(row: &CardRefundRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let payment = repos.card_payments().get(&row.payment)?;
+    let order = match payment {
+        Some(payment) => repos.orders().get(&payment.order)?,
+        None => None,
+    };
+    if let Some(order) = order {
+        receipts::plan(&order, Some(&row.id), repos, ask)?;
+    }
+    Ok(())
 }
 
 /// Asks about a refund, or sends it. `None`: there is nothing to ask. With a number it plans the

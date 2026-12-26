@@ -2,17 +2,17 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::books::{Account, BalancedEntry, EntryKind, Line};
+use openmind_core::books::{Account, BalancedEntry, Check, CheckedPart, EntryKind, Line};
 use openmind_core::id::{Id, JournalEntry, Merchant, Person, Studio};
 use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::books::{
-    BookRepo, CashCountRow, EntryRow, LastEntry, MerchantRow, Source, Standing,
+    BookRepo, CashCountRow, Checked, EntryRow, LastEntry, MerchantRow, Source, Standing,
 };
 
 use super::SqlRepos;
 use crate::columns::{
-    at, cents, chosen, first, maybe_parsed, maybe_time, number, parsed, time, word,
+    as_json, at, cents, chosen, first, json, maybe_parsed, maybe_time, number, parsed, time, word,
 };
 
 fn day(day: Date) -> SqlValue {
@@ -41,7 +41,74 @@ impl<S: Sql> SqlRepos<'_, S> {
             column: "amount_cents",
         })
     }
+
+    /// What the books say about a part of them.
+    fn written(&self, part: CheckedPart, merchant: &Id<Merchant>) -> Result<Cents, DbFault> {
+        let account = match part {
+            CheckedPart::Entries => return self.unequal(merchant),
+            CheckedPart::Receivable => Account::Receivable,
+            CheckedPart::DeferredRevenue => Account::DeferredRevenue,
+            CheckedPart::GiftCardLiability => Account::GiftCardLiability,
+            CheckedPart::ClientCredit => Account::ClientCredit,
+        };
+        self.one_sum(
+            "SELECT coalesce(sum(amount_cents), 0) AS n
+             FROM journal_entries JOIN journal_lines USING (entry_id)
+             WHERE merchant_id = ? AND account = ?",
+            &[merchant.as_str().into(), account.word().into()],
+        )
+    }
+
+    /// By how much the sides of entries differ.
+    fn unequal(&self, merchant: &Id<Merchant>) -> Result<Cents, DbFault> {
+        self.one_sum(
+            "SELECT coalesce(sum(abs(off)), 0) AS n FROM
+               (SELECT sum(amount_cents) AS off
+                FROM journal_entries JOIN journal_lines USING (entry_id)
+                WHERE merchant_id = ? GROUP BY entry_id)",
+            &[merchant.as_str().into()],
+        )
+    }
+
+    fn one_sum(&self, sql: &'static str, about: &[SqlValue]) -> Result<Cents, DbFault> {
+        let found = self.0.rows(sql, about, |row| cents(row, "n"))?;
+        first(found).ok_or(DbFault::Corrupt { column: "n" })
+    }
 }
+
+/// What each part of the books should say. A pass that is over has nothing left but the visits that
+/// are not final yet. The price of a membership is with its periods.
+const COUNTED: [(CheckedPart, &str); 5] = [
+    (CheckedPart::Entries, "SELECT 0 AS n WHERE ?1 IS NOT NULL"),
+    (
+        CheckedPart::Receivable,
+        "SELECT coalesce(sum(total_cents), 0) AS n FROM orders
+         WHERE merchant_id = ?1 AND state = 'awaiting_payment' AND channel = 'billing'",
+    ),
+    (
+        CheckedPart::DeferredRevenue,
+        "WITH used AS (
+           SELECT entitlement_id, sum(uses) AS uses, sum(value_cents) AS value_cents,
+             sum(iif(earned_uses.use_id IS NULL, value_cents, 0)) AS waiting_cents
+           FROM entitlement_uses LEFT JOIN earned_uses USING (use_id) GROUP BY entitlement_id)
+         SELECT (SELECT coalesce(sum(earned_cents - amount_cents), 0)
+             FROM billing_periods JOIN memberships USING (membership_id) WHERE merchant_id = ?1)
+           - (SELECT coalesce(sum(coalesce(used.waiting_cents, 0)
+               + iif(state IN ('expired', 'void') OR coalesce(used.uses, 0) >= uses_granted, 0,
+                   e.value_cents - coalesce(used.value_cents, 0))), 0)
+             FROM entitlements e LEFT JOIN used USING (entitlement_id)
+             WHERE merchant_id = ?1 AND source <> 'membership') AS n",
+    ),
+    (
+        CheckedPart::GiftCardLiability,
+        "SELECT -coalesce(sum(amount_cents), 0) AS n FROM gift_cards
+         WHERE merchant_id = ?1 AND state = 'active'",
+    ),
+    (
+        CheckedPart::ClientCredit,
+        "SELECT -coalesce(sum(amount_cents), 0) AS n FROM credit_moves WHERE merchant_id = ?1",
+    ),
+];
 
 /// An entry without its lines.
 type Head = (EntryRow, Standing);
@@ -82,6 +149,43 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
                 })
             },
         )
+    }
+
+    fn compare(&self, merchant: &Id<Merchant>) -> Result<Vec<Check>, DbFault> {
+        let checks = COUNTED.iter().map(|(part, sql)| {
+            Ok(Check {
+                part: *part,
+                books: self.written(*part, merchant)?,
+                counted: self.one_sum(sql, &[merchant.as_str().into()])?,
+            })
+        });
+        checks.collect()
+    }
+
+    fn keep_check(&self, merchant: &Id<Merchant>, checked: &Checked) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT OR REPLACE INTO book_checks (merchant_id, at, off_json) VALUES (?, ?, ?)",
+            &[
+                merchant.as_str().into(),
+                at(checked.at),
+                as_json(&checked.off)?,
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn last_check(&self, merchant: &Id<Merchant>) -> Result<Option<Checked>, DbFault> {
+        let found = self.0.rows(
+            "SELECT at, off_json FROM book_checks WHERE merchant_id = ?",
+            &[merchant.as_str().into()],
+            |row| {
+                Ok(Checked {
+                    at: time(row, "at")?,
+                    off: json(row, "off_json")?,
+                })
+            },
+        )?;
+        Ok(first(found))
     }
 
     fn cash_in(&self, studio: &Id<Studio>) -> Result<Cents, DbFault> {
