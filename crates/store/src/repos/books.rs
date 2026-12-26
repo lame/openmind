@@ -4,12 +4,11 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::{Account, BalancedEntry, EntryKind, Line};
 use openmind_core::id::{Id, JournalEntry, Merchant, Person};
-use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::books::{BookRepo, EntryRow, LastEntry, MerchantRow, Source, Standing};
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, first, maybe_parsed, number, parsed, word};
+use crate::columns::{at, cents, chosen, first, maybe_parsed, number, parsed, word};
 
 fn day(day: Date) -> SqlValue {
     day.to_string().as_str().into()
@@ -20,9 +19,7 @@ fn line(row: &dyn Row) -> Result<Line, DbFault> {
     let account = Account::read(&row.text("account")?, other);
     Ok(Line {
         account: account.ok_or(DbFault::Corrupt { column: "account" })?,
-        amount: Cents::new(row.int("amount_cents")?).map_err(|_| DbFault::Corrupt {
-            column: "amount_cents",
-        })?,
+        amount: cents(row, "amount_cents")?,
     })
 }
 

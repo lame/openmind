@@ -32,6 +32,9 @@ use openmind_contract::places::{
     CreateLocation, CreateRoom, CreateStudio, OpenStudio,
 };
 use openmind_contract::problem::Problem;
+use openmind_contract::products::{
+    AddTaxRate, ArchiveProduct, ChangeProduct, CreateProduct, EndPrice, EndTaxRate, SetPrice,
+};
 use openmind_contract::schedule::{
     CancelSession, ChangeSeries, ChangeSession, CreateSeries, CreateSession, EndSeries,
     GetOfficeSchedule, GetSchedule, ListSeries, OpenSession,
@@ -63,6 +66,8 @@ use crate::marketing::media::ListMedia;
 use crate::marketing::plans::ListMarketingPlans;
 use crate::me::{GetMe, ListSessions};
 use crate::places::{ListPlaces, ListStudios};
+use crate::prices::ListTaxRates;
+use crate::products::{ListForSale, ListProducts};
 use crate::run;
 use crate::services::ListServices;
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
@@ -155,6 +160,16 @@ fn offer(visitor: &mut impl Visit) {
 }
 
 fn money(visitor: &mut impl Visit) {
+    visitor.query::<ListForSale>();
+    visitor.query::<ListProducts>();
+    visitor.command::<CreateProduct>();
+    visitor.command::<ChangeProduct>();
+    visitor.command::<ArchiveProduct>();
+    visitor.command::<SetPrice>();
+    visitor.command::<EndPrice>();
+    visitor.query::<ListTaxRates>();
+    visitor.command::<AddTaxRate>();
+    visitor.command::<EndTaxRate>();
     visitor.query::<GetMoneyStatement>();
     visitor.command::<CloseMonth>();
 }

@@ -1483,6 +1483,2750 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
+    "description": "What clients can buy now, with today's price for everyone and for someone new. Prices are before tax, or with it, as the merchant shows them.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListForSale",
+      "type": "object"
+    },
+    "name": "list_for_sale",
+    "outputSchema": {
+      "description": "What can be bought today, as a website shows it.",
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "copy": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "summary": {
+                      "default": "",
+                      "description": "One or two sentences for a list.",
+                      "maxLength": 300,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              "coverage": {
+                "items": {
+                  "additionalProperties": false,
+                  "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+                  "properties": {
+                    "appointment_option_id": {
+                      "default": null,
+                      "description": "Only this option of a private service, such as 60 minutes alone.",
+                      "pattern": "^opt_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "includes_video": {
+                      "default": false,
+                      "description": "Also the videos of these services.",
+                      "type": "boolean"
+                    },
+                    "service_id": {
+                      "default": null,
+                      "pattern": "^svc_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "service_tag_id": {
+                      "default": null,
+                      "description": "Services with this tag.",
+                      "pattern": "^tag_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "studio_id": {
+                      "default": null,
+                      "pattern": "^stu_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "currency": {
+                "description": "Three letters, such as `USD`.",
+                "type": "string"
+              },
+              "merchant_id": {
+                "pattern": "^mer_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "new_client_price": {
+                "description": "What someone new pays, where that is less.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "price": {
+                "description": "What everyone pays now. Nothing for a gift card, whose buyer chooses the amount.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "product_id": {
+                "pattern": "^prd_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "terms": {
+                "description": "What the buyer gets. An agreement is copied when it is made, so a later change of the product\nchanges nothing for those who bought it.",
+                "oneOf": [
+                  {
+                    "description": "One visit.",
+                    "properties": {
+                      "kind": {
+                        "const": "drop_in",
+                        "type": "string"
+                      },
+                      "valid": {
+                        "properties": {
+                          "lasts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "forever"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "days": {
+                                    "format": "uint16",
+                                    "maximum": 65535,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "days"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "months": {
+                                    "format": "uint8",
+                                    "maximum": 255,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "months"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "starts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "purchase"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "const": "first_use",
+                                "description": "The day of the first session it is used for.",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "starts",
+                          "lasts"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "valid"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "A number of visits.",
+                    "properties": {
+                      "kind": {
+                        "const": "pack",
+                        "type": "string"
+                      },
+                      "uses": {
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "valid": {
+                        "properties": {
+                          "lasts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "forever"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "days": {
+                                    "format": "uint16",
+                                    "maximum": 65535,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "days"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "months": {
+                                    "format": "uint8",
+                                    "maximum": 255,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "months"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "starts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "purchase"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "const": "first_use",
+                                "description": "The day of the first session it is used for.",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "starts",
+                          "lasts"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "uses",
+                      "valid"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "commitment": {
+                        "description": "Months the member agrees to stay.",
+                        "format": "uint8",
+                        "maximum": 255,
+                        "minimum": 1,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "every": {
+                        "oneOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "weeks": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "weeks"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "months": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "months"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "years": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "years"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "freeze": {
+                        "oneOf": [
+                          {
+                            "enum": [
+                              "never"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "description": "At most this many days in any 365.",
+                            "properties": {
+                              "days_in_a_year": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "days_in_a_year"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "kind": {
+                        "const": "membership",
+                        "type": "string"
+                      },
+                      "rollover": {
+                        "description": "Unused visits that move on to the next period, at most.",
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "sign_up_fee": {
+                        "description": "Whole cents: 1999 is 19.99",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "uses": {
+                        "oneOf": [
+                          {
+                            "enum": [
+                              "unlimited"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "count": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "count"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "every",
+                      "uses",
+                      "freeze",
+                      "sign_up_fee"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "Every session of one run of a course.",
+                    "properties": {
+                      "kind": {
+                        "const": "course",
+                        "type": "string"
+                      },
+                      "run": {
+                        "pattern": "^crn_[0-9a-z]{26}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "run"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "choices": {
+                        "description": "Amounts to choose from.",
+                        "items": {
+                          "description": "Whole cents: 1999 is 19.99",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "custom": {
+                        "description": "Any amount between these two.",
+                        "properties": {
+                          "least": {
+                            "description": "Whole cents: 1999 is 19.99",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "most": {
+                            "description": "Whole cents: 1999 is 19.99",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "least",
+                          "most"
+                        ],
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "kind": {
+                        "const": "gift_card",
+                        "type": "string"
+                      },
+                      "lasts": {
+                        "oneOf": [
+                          {
+                            "enum": [
+                              "forever"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "days": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "days"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "months": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "months"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "choices",
+                      "lasts"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "retail",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "fee",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "A room, by the time it is taken for.",
+                    "properties": {
+                      "kind": {
+                        "const": "rental",
+                        "type": "string"
+                      },
+                      "minutes": {
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "minutes"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_id",
+              "merchant_id",
+              "currency",
+              "terms",
+              "copy",
+              "coverage"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "ForSale",
+      "type": "object"
+    },
+    "title": "What can be bought today"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Visits, packs, memberships, courses, gift cards and things, with what they cover and with their prices now and later. Also those that are not on sale.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListProducts",
+      "type": "object"
+    },
+    "name": "list_products",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "client_level_id": {
+                "pattern": "^lev_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "copy": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "summary": {
+                      "default": "",
+                      "description": "One or two sentences for a list.",
+                      "maxLength": 300,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "description": "By language. The company's own language is always there.",
+                "type": "object"
+              },
+              "coverage": {
+                "items": {
+                  "additionalProperties": false,
+                  "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+                  "properties": {
+                    "appointment_option_id": {
+                      "default": null,
+                      "description": "Only this option of a private service, such as 60 minutes alone.",
+                      "pattern": "^opt_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "includes_video": {
+                      "default": false,
+                      "description": "Also the videos of these services.",
+                      "type": "boolean"
+                    },
+                    "service_id": {
+                      "default": null,
+                      "pattern": "^svc_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "service_tag_id": {
+                      "default": null,
+                      "description": "Services with this tag.",
+                      "pattern": "^tag_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "studio_id": {
+                      "default": null,
+                      "pattern": "^stu_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "digital": {
+                "description": "What of it is not in the room. The app stores have rules of their own for that.",
+                "enum": [
+                  "none",
+                  "one_to_one",
+                  "group",
+                  "recorded",
+                  "mixed"
+                ],
+                "type": "string"
+              },
+              "merchant_id": {
+                "pattern": "^mer_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "on_sale": {
+                "type": "boolean"
+              },
+              "prices": {
+                "description": "Those that hold now, and those that come.",
+                "items": {
+                  "properties": {
+                    "amount": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "audience": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "everyone",
+                            "new_clients"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "description": "People who have this tag.",
+                          "properties": {
+                            "tagged": {
+                              "pattern": "^tag_[0-9a-z]{26}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "tagged"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "price_id": {
+                      "pattern": "^prc_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "until": {
+                      "description": "The first moment it no longer holds.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "price_id",
+                    "amount",
+                    "from",
+                    "audience"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "product_id": {
+                "pattern": "^prd_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "tax_rate_id": {
+                "pattern": "^tax_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "terms": {
+                "description": "What the buyer gets. An agreement is copied when it is made, so a later change of the product\nchanges nothing for those who bought it.",
+                "oneOf": [
+                  {
+                    "description": "One visit.",
+                    "properties": {
+                      "kind": {
+                        "const": "drop_in",
+                        "type": "string"
+                      },
+                      "valid": {
+                        "properties": {
+                          "lasts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "forever"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "days": {
+                                    "format": "uint16",
+                                    "maximum": 65535,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "days"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "months": {
+                                    "format": "uint8",
+                                    "maximum": 255,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "months"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "starts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "purchase"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "const": "first_use",
+                                "description": "The day of the first session it is used for.",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "starts",
+                          "lasts"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "valid"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "A number of visits.",
+                    "properties": {
+                      "kind": {
+                        "const": "pack",
+                        "type": "string"
+                      },
+                      "uses": {
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "valid": {
+                        "properties": {
+                          "lasts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "forever"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "days": {
+                                    "format": "uint16",
+                                    "maximum": 65535,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "days"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "months": {
+                                    "format": "uint8",
+                                    "maximum": 255,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "months"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "starts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "purchase"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "const": "first_use",
+                                "description": "The day of the first session it is used for.",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "starts",
+                          "lasts"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "uses",
+                      "valid"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "commitment": {
+                        "description": "Months the member agrees to stay.",
+                        "format": "uint8",
+                        "maximum": 255,
+                        "minimum": 1,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "every": {
+                        "oneOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "weeks": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "weeks"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "months": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "months"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "years": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "years"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "freeze": {
+                        "oneOf": [
+                          {
+                            "enum": [
+                              "never"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "description": "At most this many days in any 365.",
+                            "properties": {
+                              "days_in_a_year": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "days_in_a_year"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "kind": {
+                        "const": "membership",
+                        "type": "string"
+                      },
+                      "rollover": {
+                        "description": "Unused visits that move on to the next period, at most.",
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "sign_up_fee": {
+                        "description": "Whole cents: 1999 is 19.99",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "uses": {
+                        "oneOf": [
+                          {
+                            "enum": [
+                              "unlimited"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "count": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "count"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "every",
+                      "uses",
+                      "freeze",
+                      "sign_up_fee"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "Every session of one run of a course.",
+                    "properties": {
+                      "kind": {
+                        "const": "course",
+                        "type": "string"
+                      },
+                      "run": {
+                        "pattern": "^crn_[0-9a-z]{26}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "run"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "choices": {
+                        "description": "Amounts to choose from.",
+                        "items": {
+                          "description": "Whole cents: 1999 is 19.99",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "custom": {
+                        "description": "Any amount between these two.",
+                        "properties": {
+                          "least": {
+                            "description": "Whole cents: 1999 is 19.99",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "most": {
+                            "description": "Whole cents: 1999 is 19.99",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "least",
+                          "most"
+                        ],
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "kind": {
+                        "const": "gift_card",
+                        "type": "string"
+                      },
+                      "lasts": {
+                        "oneOf": [
+                          {
+                            "enum": [
+                              "forever"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "days": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "days"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "months": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "months"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "choices",
+                      "lasts"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "retail",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "fee",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "A room, by the time it is taken for.",
+                    "properties": {
+                      "kind": {
+                        "const": "rental",
+                        "type": "string"
+                      },
+                      "minutes": {
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "minutes"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "version": {
+                "description": "To send with the next change.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "product_id",
+              "merchant_id",
+              "terms",
+              "copy",
+              "digital",
+              "on_sale",
+              "coverage",
+              "prices",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Products",
+      "type": "object"
+    },
+    "title": "Everything that is sold"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Adds a visit, a pack, a membership, a course, a gift card, a thing, a fee or a room by the hour, with its price for everyone. Other prices can be added after.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "client_level_id": {
+          "default": null,
+          "description": "Only for a membership: the level it gives.",
+          "pattern": "^lev_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "copy": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "summary": {
+                "default": "",
+                "description": "One or two sentences for a list.",
+                "maxLength": 300,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "description": "By language. It must have the company's own.",
+          "type": "object"
+        },
+        "coverage": {
+          "default": [],
+          "description": "Only for visits, packs and memberships, which need at least one line.",
+          "items": {
+            "additionalProperties": false,
+            "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+            "properties": {
+              "appointment_option_id": {
+                "default": null,
+                "description": "Only this option of a private service, such as 60 minutes alone.",
+                "pattern": "^opt_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "includes_video": {
+                "default": false,
+                "description": "Also the videos of these services.",
+                "type": "boolean"
+              },
+              "service_id": {
+                "default": null,
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "service_tag_id": {
+                "default": null,
+                "description": "Services with this tag.",
+                "pattern": "^tag_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "studio_id": {
+                "default": null,
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "digital": {
+          "default": "none",
+          "description": "What of it is not in the room. The app stores have rules of their own for that.",
+          "enum": [
+            "none",
+            "one_to_one",
+            "group",
+            "recorded",
+            "mixed"
+          ],
+          "type": "string"
+        },
+        "merchant_id": {
+          "default": null,
+          "description": "Who sells it. It may be left out when the company has only one merchant.",
+          "pattern": "^mer_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "on_sale": {
+          "description": "Whether clients can buy it at once.",
+          "type": "boolean"
+        },
+        "price": {
+          "default": null,
+          "description": "What everyone pays from now on. A gift card has none.",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tax_rate_id": {
+          "default": null,
+          "description": "Nothing means that no tax is due.",
+          "pattern": "^tax_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "terms": {
+          "description": "What the buyer gets. An agreement is copied when it is made, so a later change of the product\nchanges nothing for those who bought it.",
+          "oneOf": [
+            {
+              "description": "One visit.",
+              "properties": {
+                "kind": {
+                  "const": "drop_in",
+                  "type": "string"
+                },
+                "valid": {
+                  "properties": {
+                    "lasts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "forever"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "days": {
+                              "format": "uint16",
+                              "maximum": 65535,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "days"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "months": {
+                              "format": "uint8",
+                              "maximum": 255,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "months"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "starts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "purchase"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "first_use",
+                          "description": "The day of the first session it is used for.",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "starts",
+                    "lasts"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kind",
+                "valid"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "A number of visits.",
+              "properties": {
+                "kind": {
+                  "const": "pack",
+                  "type": "string"
+                },
+                "uses": {
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "valid": {
+                  "properties": {
+                    "lasts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "forever"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "days": {
+                              "format": "uint16",
+                              "maximum": 65535,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "days"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "months": {
+                              "format": "uint8",
+                              "maximum": 255,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "months"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "starts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "purchase"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "first_use",
+                          "description": "The day of the first session it is used for.",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "starts",
+                    "lasts"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kind",
+                "uses",
+                "valid"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "commitment": {
+                  "description": "Months the member agrees to stay.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 1,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "every": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "weeks": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "weeks"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "months": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "months"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "years": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "years"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "freeze": {
+                  "oneOf": [
+                    {
+                      "enum": [
+                        "never"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "At most this many days in any 365.",
+                      "properties": {
+                        "days_in_a_year": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "days_in_a_year"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "kind": {
+                  "const": "membership",
+                  "type": "string"
+                },
+                "rollover": {
+                  "description": "Unused visits that move on to the next period, at most.",
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "sign_up_fee": {
+                  "description": "Whole cents: 1999 is 19.99",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "uses": {
+                  "oneOf": [
+                    {
+                      "enum": [
+                        "unlimited"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "count": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "count"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "every",
+                "uses",
+                "freeze",
+                "sign_up_fee"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Every session of one run of a course.",
+              "properties": {
+                "kind": {
+                  "const": "course",
+                  "type": "string"
+                },
+                "run": {
+                  "pattern": "^crn_[0-9a-z]{26}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "run"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "choices": {
+                  "description": "Amounts to choose from.",
+                  "items": {
+                    "description": "Whole cents: 1999 is 19.99",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "custom": {
+                  "description": "Any amount between these two.",
+                  "properties": {
+                    "least": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "most": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "least",
+                    "most"
+                  ],
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "const": "gift_card",
+                  "type": "string"
+                },
+                "lasts": {
+                  "oneOf": [
+                    {
+                      "enum": [
+                        "forever"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "days": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "days"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "months": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "months"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "choices",
+                "lasts"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "retail",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "fee",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "A room, by the time it is taken for.",
+              "properties": {
+                "kind": {
+                  "const": "rental",
+                  "type": "string"
+                },
+                "minutes": {
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "minutes"
+              ],
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "required": [
+        "terms",
+        "copy",
+        "on_sale"
+      ],
+      "title": "CreateProduct",
+      "type": "object"
+    },
+    "name": "create_product",
+    "outputSchema": {
+      "properties": {
+        "product_id": {
+          "pattern": "^prd_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id"
+      ],
+      "title": "ProductCreated",
+      "type": "object"
+    },
+    "title": "Add something to sell"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Replaces what a product is, says and covers, and whether it is on sale. Its kind stays. Once someone has it, its terms stay too and it can only cover more: make a new product for other terms.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Replaces what a product is. The kind stays. Once someone has it, the terms stay too, and what\nit covers can only grow.",
+      "properties": {
+        "client_level_id": {
+          "default": null,
+          "pattern": "^lev_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "copy": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "summary": {
+                "default": "",
+                "description": "One or two sentences for a list.",
+                "maxLength": 300,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "coverage": {
+          "default": [],
+          "items": {
+            "additionalProperties": false,
+            "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+            "properties": {
+              "appointment_option_id": {
+                "default": null,
+                "description": "Only this option of a private service, such as 60 minutes alone.",
+                "pattern": "^opt_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "includes_video": {
+                "default": false,
+                "description": "Also the videos of these services.",
+                "type": "boolean"
+              },
+              "service_id": {
+                "default": null,
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "service_tag_id": {
+                "default": null,
+                "description": "Services with this tag.",
+                "pattern": "^tag_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "studio_id": {
+                "default": null,
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "digital": {
+          "default": "none",
+          "description": "What of it is not in the room. The app stores have rules of their own for that.",
+          "enum": [
+            "none",
+            "one_to_one",
+            "group",
+            "recorded",
+            "mixed"
+          ],
+          "type": "string"
+        },
+        "on_sale": {
+          "type": "boolean"
+        },
+        "product_id": {
+          "pattern": "^prd_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "tax_rate_id": {
+          "default": null,
+          "pattern": "^tax_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "terms": {
+          "description": "What the buyer gets. An agreement is copied when it is made, so a later change of the product\nchanges nothing for those who bought it.",
+          "oneOf": [
+            {
+              "description": "One visit.",
+              "properties": {
+                "kind": {
+                  "const": "drop_in",
+                  "type": "string"
+                },
+                "valid": {
+                  "properties": {
+                    "lasts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "forever"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "days": {
+                              "format": "uint16",
+                              "maximum": 65535,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "days"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "months": {
+                              "format": "uint8",
+                              "maximum": 255,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "months"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "starts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "purchase"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "first_use",
+                          "description": "The day of the first session it is used for.",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "starts",
+                    "lasts"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kind",
+                "valid"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "A number of visits.",
+              "properties": {
+                "kind": {
+                  "const": "pack",
+                  "type": "string"
+                },
+                "uses": {
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "valid": {
+                  "properties": {
+                    "lasts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "forever"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "days": {
+                              "format": "uint16",
+                              "maximum": 65535,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "days"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "months": {
+                              "format": "uint8",
+                              "maximum": 255,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "months"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "starts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "purchase"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "first_use",
+                          "description": "The day of the first session it is used for.",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "starts",
+                    "lasts"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kind",
+                "uses",
+                "valid"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "commitment": {
+                  "description": "Months the member agrees to stay.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 1,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "every": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "weeks": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "weeks"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "months": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "months"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "years": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "years"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "freeze": {
+                  "oneOf": [
+                    {
+                      "enum": [
+                        "never"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "At most this many days in any 365.",
+                      "properties": {
+                        "days_in_a_year": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "days_in_a_year"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "kind": {
+                  "const": "membership",
+                  "type": "string"
+                },
+                "rollover": {
+                  "description": "Unused visits that move on to the next period, at most.",
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "sign_up_fee": {
+                  "description": "Whole cents: 1999 is 19.99",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "uses": {
+                  "oneOf": [
+                    {
+                      "enum": [
+                        "unlimited"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "count": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "count"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "every",
+                "uses",
+                "freeze",
+                "sign_up_fee"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Every session of one run of a course.",
+              "properties": {
+                "kind": {
+                  "const": "course",
+                  "type": "string"
+                },
+                "run": {
+                  "pattern": "^crn_[0-9a-z]{26}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "run"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "choices": {
+                  "description": "Amounts to choose from.",
+                  "items": {
+                    "description": "Whole cents: 1999 is 19.99",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "custom": {
+                  "description": "Any amount between these two.",
+                  "properties": {
+                    "least": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "most": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "least",
+                    "most"
+                  ],
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "const": "gift_card",
+                  "type": "string"
+                },
+                "lasts": {
+                  "oneOf": [
+                    {
+                      "enum": [
+                        "forever"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "days": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "days"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "months": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "months"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "choices",
+                "lasts"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "retail",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "fee",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "A room, by the time it is taken for.",
+              "properties": {
+                "kind": {
+                  "const": "rental",
+                  "type": "string"
+                },
+                "minutes": {
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "minutes"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "product_id",
+        "terms",
+        "copy",
+        "on_sale",
+        "version"
+      ],
+      "title": "ChangeProduct",
+      "type": "object"
+    },
+    "name": "change_product",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change something that is sold"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Removes a product from what is sold. Whoever has it keeps it, and a membership goes on.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "It can no longer be bought. Whoever has it keeps it.",
+      "properties": {
+        "product_id": {
+          "pattern": "^prd_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id"
+      ],
+      "title": "ArchiveProduct",
+      "type": "object"
+    },
+    "name": "archive_product",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Stop selling something for good"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Adds a price for everyone, for new clients or for people with a tag, from now or from a later moment, and until an end if it has one. A buyer gets the lowest price that is for them. A price without an end takes the place of the one before it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Adds a price. A buyer always gets the lowest one that is for them. A price without an end takes\nthe place of the one before it for the same people.",
+      "properties": {
+        "amount": {
+          "description": "Whole cents: 1999 is 19.99",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "audience": {
+          "oneOf": [
+            {
+              "enum": [
+                "everyone",
+                "new_clients"
+              ],
+              "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "description": "People who have this tag.",
+              "properties": {
+                "tagged": {
+                  "pattern": "^tag_[0-9a-z]{26}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tagged"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "from": {
+          "default": null,
+          "description": "Nothing means now.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "default": "",
+          "description": "Such as \"Opening week\".",
+          "maxLength": 80,
+          "type": "string"
+        },
+        "product_id": {
+          "pattern": "^prd_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "until": {
+          "default": null,
+          "description": "The first moment it no longer holds.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "product_id",
+        "amount",
+        "audience"
+      ],
+      "title": "SetPrice",
+      "type": "object"
+    },
+    "name": "set_price",
+    "outputSchema": {
+      "properties": {
+        "price_id": {
+          "pattern": "^prc_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "price_id"
+      ],
+      "title": "PriceSet",
+      "type": "object"
+    },
+    "title": "Set a price"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Ends a price now, or takes back one that has not begun. Without any price for them, people cannot buy the product.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Ends a price now, or never lets it begin.",
+      "properties": {
+        "price_id": {
+          "pattern": "^prc_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "price_id"
+      ],
+      "title": "EndPrice",
+      "type": "object"
+    },
+    "name": "end_price",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "End a price"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The tax rates that products can name, also those that are over.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListTaxRates",
+      "type": "object"
+    },
+    "name": "list_tax_rates",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "merchant_id": {
+                "pattern": "^mer_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "rate_millionths": {
+                "description": "In millionths: 8.875% is 88750.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tax_rate_id": {
+                "pattern": "^tax_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The last day it holds.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "tax_rate_id",
+              "merchant_id",
+              "name",
+              "rate_millionths",
+              "from"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "TaxRates",
+      "type": "object"
+    },
+    "title": "Tax rates"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
     "description": "What a merchant earned and spent over some days, and what it has and owes at the end of them. A pass counts as income when it is used, not when it is sold.",
     "inputSchema": {
       "additionalProperties": false,

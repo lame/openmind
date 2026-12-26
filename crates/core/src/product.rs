@@ -39,6 +39,71 @@ pub enum ProductTerms {
     },
 }
 
+/// The kinds, as they are stored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ProductKind {
+    DropIn,
+    Pack,
+    Membership,
+    Course,
+    GiftCard,
+    Retail,
+    Fee,
+    Rental,
+}
+
+impl ProductKind {
+    /// Whether it lets someone into sessions, so it must say into which.
+    pub fn has_coverage(self) -> bool {
+        match self {
+            Self::DropIn | Self::Pack | Self::Membership => true,
+            Self::Course | Self::GiftCard | Self::Retail | Self::Fee | Self::Rental => false,
+        }
+    }
+}
+
+impl ProductTerms {
+    pub fn kind(&self) -> ProductKind {
+        match self {
+            Self::DropIn { .. } => ProductKind::DropIn,
+            Self::Pack { .. } => ProductKind::Pack,
+            Self::Membership(_) => ProductKind::Membership,
+            Self::Course { .. } => ProductKind::Course,
+            Self::GiftCard(_) => ProductKind::GiftCard,
+            Self::Retail => ProductKind::Retail,
+            Self::Fee => ProductKind::Fee,
+            Self::Rental { .. } => ProductKind::Rental,
+        }
+    }
+
+    /// Whether every amount in it makes sense.
+    pub fn is_sound(&self) -> bool {
+        match self {
+            Self::Membership(terms) => terms.sign_up_fee >= Cents::ZERO,
+            Self::GiftCard(terms) => terms.is_sound(),
+            Self::DropIn { .. }
+            | Self::Pack { .. }
+            | Self::Course { .. }
+            | Self::Retail
+            | Self::Fee
+            | Self::Rental { .. } => true,
+        }
+    }
+}
+
+/// What of it is not in the room. The app stores have rules of their own for that.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Digital {
+    #[default]
+    None,
+    OneToOne,
+    Group,
+    Recorded,
+    Mixed,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Validity {
     pub starts: StartsOn,
@@ -125,6 +190,15 @@ pub struct CustomAmount {
 }
 
 impl GiftCardTerms {
+    /// Whether anything can be chosen, and nothing without a price.
+    fn is_sound(&self) -> bool {
+        let some = !self.choices.is_empty() || self.custom.is_some();
+        let within =
+            |custom: CustomAmount| custom.least > Cents::ZERO && custom.least <= custom.most;
+        some && self.choices.iter().all(|choice| *choice > Cents::ZERO)
+            && self.custom.is_none_or(within)
+    }
+
     pub fn offers(&self, amount: Cents) -> bool {
         let within = |custom: CustomAmount| (custom.least..=custom.most).contains(&amount);
         amount > Cents::ZERO && (self.choices.contains(&amount) || self.custom.is_some_and(within))
@@ -165,8 +239,8 @@ impl Coverage {
     }
 }
 
-/// An amount for some days and some people. It ends by date and is never edited, so an old order
-/// still explains itself.
+/// An amount for some days and some people. It is never edited, so an old order still explains
+/// itself. One without an end holds until the next such price for the same people begins.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Price {
     pub amount: Cents,
@@ -176,10 +250,12 @@ pub struct Price {
     pub audience: Audience,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum Audience {
     Everyone,
     NewClients,
+    /// People who have this tag.
     Tagged(Id<Tag>),
 }
 
@@ -208,11 +284,31 @@ impl Price {
     }
 }
 
+/// Whether the price at this place of the list is gone for good: its end has passed, or another
+/// one took its place. The list has all prices of one product, in the order they were set.
+pub fn is_over(prices: &[Price], place: usize, now: Timestamp) -> bool {
+    let Some(price) = prices.get(place) else {
+        return true;
+    };
+    let took_its_place = |(other_place, other): (usize, &Price)| {
+        other.until.is_none()
+            && other.audience == price.audience
+            && other.from <= now
+            && (other.from, other_place) > (price.from, place)
+    };
+    price.until.map_or_else(
+        || prices.iter().enumerate().any(took_its_place),
+        |until| until <= now,
+    )
+}
+
 /// The lowest price this buyer can have now. `None`: it is not for sale to them.
 pub fn price_now<'a>(prices: &'a [Price], buyer: &Buyer, now: Timestamp) -> Option<&'a Price> {
-    prices
-        .iter()
-        .filter(|price| price.is_for(buyer, now))
+    let holds = |(place, price): &(usize, &Price)| {
+        price.is_for(buyer, now) && !is_over(prices, *place, now)
+    };
+    let mine = prices.iter().enumerate().filter(holds);
+    mine.map(|(_, price)| price)
         .min_by_key(|price| price.amount)
 }
 

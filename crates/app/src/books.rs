@@ -100,7 +100,7 @@ fn open_day(
 }
 
 /// The merchant that was named, or the only one there is.
-fn merchant(repos: &dyn Repos, named: Option<&Id<Merchant>>) -> Result<MerchantRow, Stop> {
+pub fn merchant(repos: &dyn Repos, named: Option<&Id<Merchant>>) -> Result<MerchantRow, Stop> {
     let mut all = repos.books().merchants()?;
     match named {
         Some(id) => all.retain(|row| row.id == *id),
