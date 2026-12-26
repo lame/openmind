@@ -5,6 +5,9 @@ const MAX_BYTES = 500_000;
 /** Lock files are made by tools and hold no data of ours. */
 const GENERATED = new Set(['Cargo.lock', 'package-lock.json']);
 
+/** Grows with every action. The generate check proves that nothing else is in it. */
+const MADE_HERE = 'generated/';
+
 const EMAIL = /[\w.+-]+@([a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,})\b/gi;
 const PHONE =
   /(?<![\w.-])(?:\+?1[-. ]?)?\(?([2-9]\d{2})\)?[-. ]?([2-9]\d{2})[-. ]?(\d{4})(?![\w-])/g;
@@ -33,7 +36,10 @@ export function privateData(files: readonly SourceFile[]): string[] {
   return files
     .filter((file) => !GENERATED.has(file.path))
     .flatMap((file) => {
-      const large = file.bytes > MAX_BYTES ? [`${file.path}: larger than ${MAX_BYTES} bytes`] : [];
+      const large =
+        file.bytes > MAX_BYTES && !file.path.startsWith(MADE_HERE)
+          ? [`${file.path}: larger than ${MAX_BYTES} bytes`]
+          : [];
       const found = file.text
         .split('\n')
         .flatMap((line, index) =>

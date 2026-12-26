@@ -119,6 +119,41 @@
         ],
         "type": "object"
       },
+      "AddTaxRate": {
+        "additionalProperties": false,
+        "description": "A name that is there already gets a new version from that day on. Products that name the old one\nfollow by themselves.",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "merchant_id": {
+            "default": null,
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Such as \"City sales tax\".",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rate_millionths": {
+            "format": "uint32",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "rate_millionths",
+          "from"
+        ],
+        "type": "object"
+      },
       "Address": {
         "additionalProperties": false,
         "properties": {
@@ -394,6 +429,20 @@
         ],
         "type": "object"
       },
+      "ArchiveProduct": {
+        "additionalProperties": false,
+        "description": "It can no longer be bought. Whoever has it keeps it.",
+        "properties": {
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id"
+        ],
+        "type": "object"
+      },
       "ArchiveRole": {
         "additionalProperties": false,
         "properties": {
@@ -492,6 +541,52 @@
         ],
         "type": "string"
       },
+      "Audience": {
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "const": "everyone",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "new_clients",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "People who have this tag.",
+            "properties": {
+              "tag_id": {
+                "pattern": "^tag_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "tagged",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "tag_id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "AuthenticatorStarted": {
         "description": "For the app. It is shown once.",
         "properties": {
@@ -509,6 +604,67 @@
           "address"
         ],
         "type": "object"
+      },
+      "BillingInterval": {
+        "oneOf": [
+          {
+            "properties": {
+              "count": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "weeks",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "count": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "months",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "count": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "years",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "BookForClient": {
         "additionalProperties": false,
@@ -1273,6 +1429,69 @@
         ],
         "type": "object"
       },
+      "ChangeProduct": {
+        "additionalProperties": false,
+        "description": "Replaces what a product is. The kind stays. Once someone has it, the terms and the level it\ngives stay too, and what it covers can only grow.",
+        "properties": {
+          "client_level_id": {
+            "default": null,
+            "pattern": "^lev_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProductCopy"
+            },
+            "type": "object"
+          },
+          "coverage": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CoverageLine"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "digital": {
+            "$ref": "#/components/schemas/Digital",
+            "default": "none"
+          },
+          "on_sale": {
+            "type": "boolean"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tax_rate_id": {
+            "default": null,
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ProductTerms"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_id",
+          "terms",
+          "copy",
+          "on_sale",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeRole": {
         "additionalProperties": false,
         "description": "Replaces the name and the permissions. It counts at once for everyone who holds the role.",
@@ -1477,6 +1696,13 @@
               "$ref": "#/components/schemas/ChangePreview"
             },
             "type": "array"
+          },
+          "currency": {
+            "description": "What the amounts are in, such as `USD`. It is missing when the company uses several.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "expires_at": {
             "type": "string"
@@ -2140,6 +2366,52 @@
           }
         ]
       },
+      "CoverageLine": {
+        "additionalProperties": false,
+        "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+        "properties": {
+          "appointment_option_id": {
+            "default": null,
+            "description": "Only this option of a private service, such as 60 minutes alone.",
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "includes_video": {
+            "default": false,
+            "description": "Also the videos of these services.",
+            "type": "boolean"
+          },
+          "service_id": {
+            "default": null,
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_tag_id": {
+            "default": null,
+            "description": "Services with this tag.",
+            "pattern": "^tag_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio_id": {
+            "default": null,
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "CreateApiKey": {
         "additionalProperties": false,
         "properties": {
@@ -2412,6 +2684,81 @@
         ],
         "type": "object"
       },
+      "CreateProduct": {
+        "additionalProperties": false,
+        "properties": {
+          "client_level_id": {
+            "default": null,
+            "description": "Only for a membership: the level it gives.",
+            "pattern": "^lev_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProductCopy"
+            },
+            "description": "By language. It must have the company's own.",
+            "type": "object"
+          },
+          "coverage": {
+            "default": [],
+            "description": "Only for visits, packs and memberships, which need at least one line.",
+            "items": {
+              "$ref": "#/components/schemas/CoverageLine"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "digital": {
+            "$ref": "#/components/schemas/Digital",
+            "default": "none"
+          },
+          "merchant_id": {
+            "default": null,
+            "description": "Who sells it. It may be left out when the company has only one merchant.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on_sale": {
+            "description": "Whether clients can buy it at once. Never for a fee.",
+            "type": "boolean"
+          },
+          "price": {
+            "default": null,
+            "description": "What everyone pays from now on. A gift card has none.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tax_rate_id": {
+            "default": null,
+            "description": "Nothing means that no tax is due.",
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ProductTerms"
+          }
+        },
+        "required": [
+          "terms",
+          "copy",
+          "on_sale"
+        ],
+        "type": "object"
+      },
       "CreateRole": {
         "additionalProperties": false,
         "description": "Makes a role that the company puts together itself, such as \"Weekend desk\".",
@@ -2646,6 +2993,28 @@
         ],
         "type": "object"
       },
+      "CustomAmount": {
+        "additionalProperties": false,
+        "properties": {
+          "least": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "most": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "least",
+          "most"
+        ],
+        "type": "object"
+      },
       "CustomRoleInfo": {
         "properties": {
           "custom_role_id": {
@@ -2731,6 +3100,17 @@
           }
         ]
       },
+      "Digital": {
+        "description": "What of it is not in the room. The app stores have rules of their own for that.",
+        "enum": [
+          "none",
+          "one_to_one",
+          "group",
+          "recorded",
+          "mixed"
+        ],
+        "type": "string"
+      },
       "Done": {
         "description": "Nothing more to say.",
         "type": "object"
@@ -2758,6 +3138,20 @@
         },
         "required": [
           "api_grant_id"
+        ],
+        "type": "object"
+      },
+      "EndPrice": {
+        "additionalProperties": false,
+        "description": "Ends a price now, or never lets it begin.",
+        "properties": {
+          "price_id": {
+            "pattern": "^prc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price_id"
         ],
         "type": "object"
       },
@@ -2802,6 +3196,24 @@
         },
         "required": [
           "session_id"
+        ],
+        "type": "object"
+      },
+      "EndTaxRate": {
+        "additionalProperties": false,
+        "description": "Its last day, today or later. Products that name it are sold without tax afterwards, until they\nname another. The day before it begins takes back one that has not begun.",
+        "properties": {
+          "tax_rate_id": {
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tax_rate_id",
+          "until"
         ],
         "type": "object"
       },
@@ -3173,6 +3585,21 @@
         ],
         "type": "object"
       },
+      "ForSale": {
+        "description": "What can be bought today, as a website shows it.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ForgiveBooking": {
         "additionalProperties": false,
         "description": "Lets a late cancel or a no-show pass, and gives the visit back.",
@@ -3191,6 +3618,42 @@
           "booking_id"
         ],
         "type": "object"
+      },
+      "FreezePolicy": {
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "const": "never",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "At most this many days in any 365.",
+            "properties": {
+              "count": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "days_in_a_year",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "GetAccessAsked": {
         "additionalProperties": false,
@@ -3748,6 +4211,60 @@
           "media"
         ],
         "type": "object"
+      },
+      "Lasts": {
+        "oneOf": [
+          {
+            "properties": {
+              "count": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "days",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "count": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "months",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "forever",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "LateRule": {
         "description": "After a late cancel.",
@@ -4459,6 +4976,76 @@
         "required": [
           "experiment_id",
           "visitor"
+        ],
+        "type": "object"
+      },
+      "Offer": {
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProductCopy"
+            },
+            "type": "object"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageLine"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "new_client_price": {
+            "description": "What someone new pays, where that is less.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price": {
+            "description": "What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing\nfor what only new clients can buy.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tax_mode": {
+            "$ref": "#/components/schemas/TaxMode",
+            "description": "Whether tax is added to these prices, or is in them already."
+          },
+          "tax_rate_millionths": {
+            "description": "The tax of today, in millionths: 8.875% is 88750. Zero when none is due.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ProductTerms"
+          }
+        },
+        "required": [
+          "product_id",
+          "merchant_id",
+          "currency",
+          "terms",
+          "copy",
+          "coverage",
+          "tax_mode",
+          "tax_rate_millionths"
         ],
         "type": "object"
       },
@@ -6047,6 +6634,58 @@
         ],
         "type": "object"
       },
+      "PriceInfo": {
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/Audience"
+          },
+          "from": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_id": {
+            "pattern": "^prc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "description": "The first moment it no longer holds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "price_id",
+          "amount",
+          "from",
+          "audience"
+        ],
+        "type": "object"
+      },
+      "PriceSet": {
+        "properties": {
+          "price_id": {
+            "pattern": "^prc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price_id"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -6249,6 +6888,336 @@
             "type": "string"
           }
         ]
+      },
+      "ProductCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "description": "One or two sentences for a list.",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ProductCreated": {
+        "properties": {
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id"
+        ],
+        "type": "object"
+      },
+      "ProductInfo": {
+        "properties": {
+          "client_level_id": {
+            "pattern": "^lev_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProductCopy"
+            },
+            "description": "By language. The company's own language is always there.",
+            "type": "object"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageLine"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "description": "Three letters, such as `USD`. Every amount of this product is in it.",
+            "type": "string"
+          },
+          "digital": {
+            "$ref": "#/components/schemas/Digital"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "on_sale": {
+            "type": "boolean"
+          },
+          "prices": {
+            "description": "Those that hold now, and those that come.",
+            "items": {
+              "$ref": "#/components/schemas/PriceInfo"
+            },
+            "type": "array"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tax_rate_id": {
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ProductTerms"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_id",
+          "merchant_id",
+          "currency",
+          "terms",
+          "copy",
+          "digital",
+          "on_sale",
+          "coverage",
+          "prices",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ProductTerms": {
+        "description": "What the buyer gets. An agreement is copied when it is made, so a later change of the product\nchanges nothing for those who bought it.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "One visit.",
+            "properties": {
+              "type": {
+                "const": "drop_in",
+                "type": "string"
+              },
+              "valid": {
+                "$ref": "#/components/schemas/Validity"
+              }
+            },
+            "required": [
+              "type",
+              "valid"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A number of visits.",
+            "properties": {
+              "type": {
+                "const": "pack",
+                "type": "string"
+              },
+              "uses": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "valid": {
+                "$ref": "#/components/schemas/Validity"
+              }
+            },
+            "required": [
+              "type",
+              "uses",
+              "valid"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "commitment": {
+                "description": "Months the member agrees to stay.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 1,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "every": {
+                "$ref": "#/components/schemas/BillingInterval"
+              },
+              "freeze": {
+                "$ref": "#/components/schemas/FreezePolicy"
+              },
+              "rollover": {
+                "description": "Unused visits that move on to the next period, at most.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "sign_up_fee": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "type": {
+                "const": "membership",
+                "type": "string"
+              },
+              "uses": {
+                "$ref": "#/components/schemas/UsesPerPeriod"
+              }
+            },
+            "required": [
+              "type",
+              "every",
+              "uses",
+              "freeze",
+              "sign_up_fee"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Every session of one run of a course.",
+            "properties": {
+              "run": {
+                "pattern": "^crn_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "course",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "run"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "choices": {
+                "description": "Amounts to choose from.",
+                "items": {
+                  "description": "Whole cents: 1999 is 19.99",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              "custom": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CustomAmount"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Any amount between these two."
+              },
+              "lasts": {
+                "$ref": "#/components/schemas/Lasts"
+              },
+              "type": {
+                "const": "gift_card",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "choices",
+              "lasts"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "retail",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "fee",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A room, by the time it is taken for.",
+            "properties": {
+              "minutes": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "rental",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "minutes"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Products": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProductInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "ProgramInfo": {
         "properties": {
@@ -7565,6 +8534,53 @@
         ],
         "type": "object"
       },
+      "SetPrice": {
+        "additionalProperties": false,
+        "description": "Adds a price. A buyer always gets the lowest one that is for them. A price without an end takes\nthe place of the one before it for the same people. One with an end stands beside it, so it can\nonly make something cheaper for a while.",
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/Audience"
+          },
+          "from": {
+            "default": null,
+            "description": "Nothing means now.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "default": "",
+            "description": "Such as \"Opening week\".",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "default": null,
+            "description": "The first moment it no longer holds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "product_id",
+          "amount",
+          "audience"
+        ],
+        "type": "object"
+      },
       "SetSignInProvider": {
         "additionalProperties": false,
         "description": "Turns a service on, or changes our name and secret there.",
@@ -7923,6 +8939,21 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "StartsOn": {
+        "oneOf": [
+          {
+            "enum": [
+              "purchase"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "first_use",
+            "description": "The day of the first session it is used for.",
+            "type": "string"
+          }
+        ]
+      },
       "StatementLine": {
         "properties": {
           "account": {
@@ -8183,6 +9214,92 @@
         ],
         "type": "object"
       },
+      "TaxMode": {
+        "description": "How prices are shown. It is one choice for each merchant.",
+        "oneOf": [
+          {
+            "enum": [
+              "none"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "exclusive",
+            "description": "Tax is added to the price.",
+            "type": "string"
+          },
+          {
+            "const": "inclusive",
+            "description": "Tax is in the price.",
+            "type": "string"
+          }
+        ]
+      },
+      "TaxRateAdded": {
+        "properties": {
+          "tax_rate_id": {
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tax_rate_id"
+        ],
+        "type": "object"
+      },
+      "TaxRateInfo": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rate_millionths": {
+            "description": "In millionths: 8.875% is 88750.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tax_rate_id": {
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "description": "The last day it holds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "tax_rate_id",
+          "merchant_id",
+          "name",
+          "rate_millionths",
+          "from"
+        ],
+        "type": "object"
+      },
+      "TaxRates": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaxRateInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Team": {
         "properties": {
           "items": {
@@ -8356,6 +9473,57 @@
         "required": [
           "studio_id",
           "booking_id"
+        ],
+        "type": "object"
+      },
+      "UsesPerPeriod": {
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "const": "unlimited",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "count": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "count",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Validity": {
+        "additionalProperties": false,
+        "properties": {
+          "lasts": {
+            "$ref": "#/components/schemas/Lasts"
+          },
+          "starts": {
+            "$ref": "#/components/schemas/StartsOn"
+          }
+        },
+        "required": [
+          "starts",
+          "lasts"
         ],
         "type": "object"
       },
@@ -15260,6 +16428,408 @@
         "summary": "Studios and rooms"
       }
     },
+    "/api/v1/prices/end": {
+      "post": {
+        "description": "Ends a price now, or takes back one that has not begun. Without any price for them, people cannot buy the product.",
+        "operationId": "end_price",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "price_id": "prc_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndPrice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End a price"
+      }
+    },
+    "/api/v1/prices/set": {
+      "post": {
+        "description": "Adds a price for everyone, for new clients or for people with a tag, from now or from a later moment, and until an end if it has one. A buyer gets the lowest price that is for them. A price without an end takes the place of the one before it. One with an end stands beside it, so it can only make something cheaper for a while.",
+        "operationId": "set_price",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 0,
+                "audience": {
+                  "type": "new_clients"
+                },
+                "from": null,
+                "label": "First week",
+                "product_id": "prd_00000000010000000000000000",
+                "until": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetPrice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceSet"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set a price"
+      }
+    },
+    "/api/v1/products": {
+      "get": {
+        "description": "What clients can buy now, with today's price for everyone and for someone new. `tax_mode` says whether tax comes on top: `exclusive` adds it to the price, `inclusive` has it in the price.",
+        "operationId": "list_for_sale",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForSale"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What can be bought today"
+      }
+    },
+    "/api/v1/products/archive": {
+      "post": {
+        "description": "Removes a product from what is sold. Whoever has it keeps it, and a membership goes on. A private service that is paid for with it needs another product first.",
+        "operationId": "archive_product",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "product_id": "prd_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveProduct"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stop selling something for good"
+      }
+    },
+    "/api/v1/products/change": {
+      "post": {
+        "description": "Replaces what a product is, says and covers, and whether it is on sale. Its kind stays. Once someone has it, its terms and its level stay too and it can only cover more: make a new product for other terms.",
+        "operationId": "change_product",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "client_level_id": null,
+                "copy": {
+                  "en": {
+                    "name": "10 classes",
+                    "summary": "Good for half a year from your first class."
+                  }
+                },
+                "coverage": [
+                  {
+                    "appointment_option_id": null,
+                    "includes_video": false,
+                    "service_id": null,
+                    "service_tag_id": null,
+                    "studio_id": null
+                  }
+                ],
+                "digital": "none",
+                "on_sale": true,
+                "product_id": "prd_00000000010000000000000000",
+                "tax_rate_id": null,
+                "terms": {
+                  "type": "pack",
+                  "uses": 10,
+                  "valid": {
+                    "lasts": {
+                      "count": 180,
+                      "type": "days"
+                    },
+                    "starts": "first_use"
+                  }
+                },
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeProduct"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change something that is sold"
+      }
+    },
+    "/api/v1/products/create": {
+      "post": {
+        "description": "Adds a visit, a pack, a membership, a course, a gift card, a thing, a fee or a room by the hour, with its price for everyone. A fee is never on the public list, so it cannot be on sale. Other prices can be added after.",
+        "operationId": "create_product",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "client_level_id": null,
+                "copy": {
+                  "en": {
+                    "name": "10 classes",
+                    "summary": "Good for half a year from your first class."
+                  }
+                },
+                "coverage": [
+                  {
+                    "appointment_option_id": null,
+                    "includes_video": false,
+                    "service_id": null,
+                    "service_tag_id": null,
+                    "studio_id": null
+                  }
+                ],
+                "digital": "none",
+                "merchant_id": null,
+                "on_sale": false,
+                "price": 15000,
+                "tax_rate_id": null,
+                "terms": {
+                  "type": "pack",
+                  "uses": 10,
+                  "valid": {
+                    "lasts": {
+                      "count": 180,
+                      "type": "days"
+                    },
+                    "starts": "first_use"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateProduct"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add something to sell"
+      }
+    },
+    "/api/v1/products/office": {
+      "get": {
+        "description": "Visits, packs, memberships, courses, gift cards and things, with what they cover and with their prices now and later. Also those that are not on sale.",
+        "operationId": "list_products",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Products"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Everything that is sold"
+      }
+    },
     "/api/v1/public/experiments/choose": {
       "get": {
         "description": "The version of a part of the site that this visitor sees, always the same one. Nothing is chosen where no test was made; the page then shows what it has.",
@@ -17418,6 +18988,149 @@
           }
         },
         "summary": "Add a tag"
+      }
+    },
+    "/api/v1/tax-rates": {
+      "get": {
+        "description": "The tax rates that products can name, also those that are over.",
+        "operationId": "list_tax_rates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRates"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Tax rates"
+      }
+    },
+    "/api/v1/tax-rates/add": {
+      "post": {
+        "description": "Adds a tax rate that products can name. With a name that is there already it plans a change: products that name the old rate follow on that day. Ask whoever keeps the books which rate is due: this is not tax advice.",
+        "operationId": "add_tax_rate",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "from": "2027-01-01",
+                "merchant_id": null,
+                "name": "City sales tax",
+                "rate_millionths": 88750
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddTaxRate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRateAdded"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a tax rate"
+      }
+    },
+    "/api/v1/tax-rates/end": {
+      "post": {
+        "description": "Sets the last day of a tax rate, today or later. The day before it begins takes back one that has not begun. Give the products that name it another rate, or they are sold without tax from the next day on. For a change of the rate, add a new one with the same name instead.",
+        "operationId": "end_tax_rate",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "tax_rate_id": "tax_00000000010000000000000000",
+                "until": "2027-12-31"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndTaxRate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End a tax rate"
       }
     },
     "/api/v1/team": {

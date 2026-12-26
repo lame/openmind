@@ -2460,6 +2460,146 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/prices/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End a price
+         * @description Ends a price now, or takes back one that has not begun. Without any price for them, people cannot buy the product.
+         */
+        readonly post: operations["end_price"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/prices/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Set a price
+         * @description Adds a price for everyone, for new clients or for people with a tag, from now or from a later moment, and until an end if it has one. A buyer gets the lowest price that is for them. A price without an end takes the place of the one before it. One with an end stands beside it, so it can only make something cheaper for a while.
+         */
+        readonly post: operations["set_price"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/products": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What can be bought today
+         * @description What clients can buy now, with today's price for everyone and for someone new. `tax_mode` says whether tax comes on top: `exclusive` adds it to the price, `inclusive` has it in the price.
+         */
+        readonly get: operations["list_for_sale"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/products/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Stop selling something for good
+         * @description Removes a product from what is sold. Whoever has it keeps it, and a membership goes on. A private service that is paid for with it needs another product first.
+         */
+        readonly post: operations["archive_product"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/products/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change something that is sold
+         * @description Replaces what a product is, says and covers, and whether it is on sale. Its kind stays. Once someone has it, its terms and its level stay too and it can only cover more: make a new product for other terms.
+         */
+        readonly post: operations["change_product"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/products/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add something to sell
+         * @description Adds a visit, a pack, a membership, a course, a gift card, a thing, a fee or a room by the hour, with its price for everyone. A fee is never on the public list, so it cannot be on sale. Other prices can be added after.
+         */
+        readonly post: operations["create_product"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/products/office": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Everything that is sold
+         * @description Visits, packs, memberships, courses, gift cards and things, with what they cover and with their prices now and later. Also those that are not on sale.
+         */
+        readonly get: operations["list_products"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/public/experiments/choose": {
         readonly parameters: {
             readonly query?: never;
@@ -3240,6 +3380,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/tax-rates": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Tax rates
+         * @description The tax rates that products can name, also those that are over.
+         */
+        readonly get: operations["list_tax_rates"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/tax-rates/add": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a tax rate
+         * @description Adds a tax rate that products can name. With a name that is there already it plans a change: products that name the old rate follow on that day. Ask whoever keeps the books which rate is due: this is not tax advice.
+         */
+        readonly post: operations["add_tax_rate"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/tax-rates/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End a tax rate
+         * @description Sets the last day of a tax rate, today or later. The day before it begins takes back one that has not begun. Give the products that name it another rate, or they are sold without tax from the next day on. For a change of the rate, add a new one with the same name instead.
+         */
+        readonly post: operations["end_tax_rate"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/team": {
         readonly parameters: {
             readonly query?: never;
@@ -3346,6 +3546,19 @@ export interface components {
              */
             readonly region: string;
         };
+        /**
+         * @description A name that is there already gets a new version from that day on. Products that name the old one
+         *     follow by themselves.
+         */
+        readonly AddTaxRate: {
+            readonly from: string;
+            /** @default null */
+            readonly merchant_id: string | null;
+            /** @description Such as "City sales tax". */
+            readonly name: string;
+            /** Format: uint32 */
+            readonly rate_millionths: number;
+        };
         readonly AgentAllowed: {
             /** @description Where to send the person now. It holds a code that works once. */
             readonly address: string;
@@ -3415,6 +3628,10 @@ export interface components {
         readonly ArchivePerson: {
             readonly person_id: string;
         };
+        /** @description It can no longer be bought. Whoever has it keeps it. */
+        readonly ArchiveProduct: {
+            readonly product_id: string;
+        };
         readonly ArchiveRole: {
             readonly custom_role_id: string;
         };
@@ -3445,12 +3662,39 @@ export interface components {
          * @enum {string}
          */
         readonly Attendance: "in_person" | "online";
+        readonly Audience: {
+            /** @constant */
+            readonly type: "everyone";
+        } | {
+            /** @constant */
+            readonly type: "new_clients";
+        } | {
+            readonly tag_id: string;
+            /** @constant */
+            readonly type: "tagged";
+        };
         /** @description For the app. It is shown once. */
         readonly AuthenticatorStarted: {
             /** @description To show as a QR code. */
             readonly address: string;
             /** @description To type into the app by hand. */
             readonly secret: string;
+        };
+        readonly BillingInterval: {
+            /** Format: uint8 */
+            readonly count: number;
+            /** @constant */
+            readonly type: "weeks";
+        } | {
+            /** Format: uint8 */
+            readonly count: number;
+            /** @constant */
+            readonly type: "months";
+        } | {
+            /** Format: uint8 */
+            readonly count: number;
+            /** @constant */
+            readonly type: "years";
         };
         /** @description Books a place for a client. */
         readonly BookForClient: {
@@ -3682,6 +3926,28 @@ export interface components {
              */
             readonly sessions: number;
         };
+        /**
+         * @description Replaces what a product is. The kind stays. Once someone has it, the terms and the level it
+         *     gives stay too, and what it covers can only grow.
+         */
+        readonly ChangeProduct: {
+            /** @default null */
+            readonly client_level_id: string | null;
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["ProductCopy"];
+            };
+            /** @default [] */
+            readonly coverage: readonly components["schemas"]["CoverageLine"][];
+            /** @default none */
+            readonly digital: components["schemas"]["Digital"];
+            readonly on_sale: boolean;
+            readonly product_id: string;
+            /** @default null */
+            readonly tax_rate_id: string | null;
+            readonly terms: components["schemas"]["ProductTerms"];
+            /** Format: uint32 */
+            readonly version: number;
+        };
         /** @description Replaces the name and the permissions. It counts at once for everyone who holds the role. */
         readonly ChangeRole: {
             readonly custom_role_id: string;
@@ -3749,6 +4015,8 @@ export interface components {
             readonly change_set_id: string;
             /** @description What each change would do now, or did. */
             readonly changes: readonly components["schemas"]["ChangePreview"][];
+            /** @description What the amounts are in, such as `USD`. It is missing when the company uses several. */
+            readonly currency?: string | null;
             readonly expires_at: string;
             /**
              * @description The names of the things that the changes are about, by id. What a change makes has a key
@@ -3940,6 +4208,28 @@ export interface components {
         };
         /** @description How a network counts the length of a text. */
         readonly Counting: ("characters" | "bytes") | "utf16" | "emoji_as_bytes";
+        /** @description Sessions it can be used for. What is left out means any, and all that is named must fit. */
+        readonly CoverageLine: {
+            /**
+             * @description Only this option of a private service, such as 60 minutes alone.
+             * @default null
+             */
+            readonly appointment_option_id: string | null;
+            /**
+             * @description Also the videos of these services.
+             * @default false
+             */
+            readonly includes_video: boolean;
+            /** @default null */
+            readonly service_id: string | null;
+            /**
+             * @description Services with this tag.
+             * @default null
+             */
+            readonly service_tag_id: string | null;
+            /** @default null */
+            readonly studio_id: string | null;
+        };
         readonly CreateApiKey: {
             /** Format: uint16 */
             readonly days: number;
@@ -4016,6 +4306,42 @@ export interface components {
             /** @default null */
             readonly plan_id: string | null;
         };
+        readonly CreateProduct: {
+            /**
+             * @description Only for a membership: the level it gives.
+             * @default null
+             */
+            readonly client_level_id: string | null;
+            /** @description By language. It must have the company's own. */
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["ProductCopy"];
+            };
+            /**
+             * @description Only for visits, packs and memberships, which need at least one line.
+             * @default []
+             */
+            readonly coverage: readonly components["schemas"]["CoverageLine"][];
+            /** @default none */
+            readonly digital: components["schemas"]["Digital"];
+            /**
+             * @description Who sells it. It may be left out when the company has only one merchant.
+             * @default null
+             */
+            readonly merchant_id: string | null;
+            /** @description Whether clients can buy it at once. Never for a fee. */
+            readonly on_sale: boolean;
+            /**
+             * @description What everyone pays from now on. A gift card has none.
+             * @default null
+             */
+            readonly price: number | null;
+            /**
+             * @description Nothing means that no tax is due.
+             * @default null
+             */
+            readonly tax_rate_id: string | null;
+            readonly terms: components["schemas"]["ProductTerms"];
+        };
         /** @description Makes a role that the company puts together itself, such as "Weekend desk". */
         readonly CreateRole: {
             readonly name: string;
@@ -4090,6 +4416,12 @@ export interface components {
             readonly color: string;
             readonly name: string;
         };
+        readonly CustomAmount: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly least: number;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly most: number;
+        };
         readonly CustomRoleInfo: {
             readonly custom_role_id: string;
             readonly name: string;
@@ -4111,6 +4443,11 @@ export interface components {
         };
         /** @description Where people take part. */
         readonly Delivery: ("in_person" | "online_one_to_one" | "online_group") | "hybrid";
+        /**
+         * @description What of it is not in the room. The app stores have rules of their own for that.
+         * @enum {string}
+         */
+        readonly Digital: "none" | "one_to_one" | "group" | "recorded" | "mixed";
         /** @description Nothing more to say. */
         readonly Done: Record<string, never>;
         readonly EndClientLevel: {
@@ -4118,6 +4455,10 @@ export interface components {
         };
         readonly EndGrant: {
             readonly api_grant_id: string;
+        };
+        /** @description Ends a price now, or never lets it begin. */
+        readonly EndPrice: {
+            readonly price_id: string;
         };
         /** @description Takes what comes after a day out of the schedule. */
         readonly EndSeries: {
@@ -4131,6 +4472,14 @@ export interface components {
         /** @description Signs another browser or phone out. */
         readonly EndSession: {
             readonly session_id: string;
+        };
+        /**
+         * @description Its last day, today or later. Products that name it are sold without tax afterwards, until they
+         *     name another. The day before it begins takes back one that has not begun.
+         */
+        readonly EndTaxRate: {
+            readonly tax_rate_id: string;
+            readonly until: string;
         };
         readonly ExperimentCreated: {
             readonly experiment_id: string;
@@ -4226,6 +4575,19 @@ export interface components {
         readonly ForgiveBooking: {
             readonly booking_id: string;
             readonly studio_id: string;
+        };
+        /** @description What can be bought today, as a website shows it. */
+        readonly ForSale: {
+            readonly items: readonly components["schemas"]["Offer"][];
+        };
+        readonly FreezePolicy: {
+            /** @constant */
+            readonly type: "never";
+        } | {
+            /** Format: uint16 */
+            readonly count: number;
+            /** @constant */
+            readonly type: "days_in_a_year";
         };
         /** @description What a program sent the person here with, as it stands in the address (OAuth 2.1). */
         readonly GetAccessAsked: {
@@ -4381,6 +4743,20 @@ export interface components {
             /** @description `None`: the network shows no text beside it. */
             readonly text?: components["schemas"]["TextLimit"] | null;
             readonly title: components["schemas"]["TitleRule"];
+        };
+        readonly Lasts: {
+            /** Format: uint16 */
+            readonly count: number;
+            /** @constant */
+            readonly type: "days";
+        } | {
+            /** Format: uint8 */
+            readonly count: number;
+            /** @constant */
+            readonly type: "months";
+        } | {
+            /** @constant */
+            readonly type: "forever";
         };
         /** @description After a late cancel. */
         readonly LateRule: "give_back" | "keep_use";
@@ -4579,6 +4955,31 @@ export interface components {
             readonly experiment_id: string;
             /** @description A random id that the site made for this browser, of 16 to 64 letters, digits and dashes. */
             readonly visitor: string;
+        };
+        readonly Offer: {
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["ProductCopy"];
+            };
+            readonly coverage: readonly components["schemas"]["CoverageLine"][];
+            /** @description Three letters, such as `USD`. */
+            readonly currency: string;
+            readonly merchant_id: string;
+            /** @description What someone new pays, where that is less. */
+            readonly new_client_price?: number | null;
+            /**
+             * @description What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing
+             *     for what only new clients can buy.
+             */
+            readonly price?: number | null;
+            readonly product_id: string;
+            /** @description Whether tax is added to these prices, or is in them already. */
+            readonly tax_mode: components["schemas"]["TaxMode"];
+            /**
+             * Format: uint32
+             * @description The tax of today, in millionths: 8.875% is 88750. Zero when none is due.
+             */
+            readonly tax_rate_millionths: number;
+            readonly terms: components["schemas"]["ProductTerms"];
         };
         readonly OfficeSchedule: {
             readonly items: readonly components["schemas"]["OfficeSession"][];
@@ -5002,6 +5403,19 @@ export interface components {
             /** @constant */
             readonly type: "at";
         };
+        readonly PriceInfo: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            readonly audience: components["schemas"]["Audience"];
+            readonly from: string;
+            readonly label?: string | null;
+            readonly price_id: string;
+            /** @description The first moment it no longer holds. */
+            readonly until?: string | null;
+        };
+        readonly PriceSet: {
+            readonly price_id: string;
+        };
         readonly Problem: {
             readonly code: components["schemas"]["ProblemCode"];
             /** @description For a form: which fields are wrong, and why. */
@@ -5020,6 +5434,99 @@ export interface components {
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
         readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "booked_elsewhere" | "not_live" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProductCopy: {
+            readonly name: string;
+            /**
+             * @description One or two sentences for a list.
+             * @default
+             */
+            readonly summary: string;
+        };
+        readonly ProductCreated: {
+            readonly product_id: string;
+        };
+        readonly ProductInfo: {
+            readonly client_level_id?: string | null;
+            /** @description By language. The company's own language is always there. */
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["ProductCopy"];
+            };
+            readonly coverage: readonly components["schemas"]["CoverageLine"][];
+            /** @description Three letters, such as `USD`. Every amount of this product is in it. */
+            readonly currency: string;
+            readonly digital: components["schemas"]["Digital"];
+            readonly merchant_id: string;
+            readonly on_sale: boolean;
+            /** @description Those that hold now, and those that come. */
+            readonly prices: readonly components["schemas"]["PriceInfo"][];
+            readonly product_id: string;
+            readonly tax_rate_id?: string | null;
+            readonly terms: components["schemas"]["ProductTerms"];
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        readonly Products: {
+            readonly items: readonly components["schemas"]["ProductInfo"][];
+        };
+        /**
+         * @description What the buyer gets. An agreement is copied when it is made, so a later change of the product
+         *     changes nothing for those who bought it.
+         */
+        readonly ProductTerms: {
+            /** @constant */
+            readonly type: "drop_in";
+            readonly valid: components["schemas"]["Validity"];
+        } | {
+            /** @constant */
+            readonly type: "pack";
+            /** Format: uint16 */
+            readonly uses: number;
+            readonly valid: components["schemas"]["Validity"];
+        } | {
+            /**
+             * Format: uint8
+             * @description Months the member agrees to stay.
+             */
+            readonly commitment?: number | null;
+            readonly every: components["schemas"]["BillingInterval"];
+            readonly freeze: components["schemas"]["FreezePolicy"];
+            /**
+             * Format: uint16
+             * @description Unused visits that move on to the next period, at most.
+             */
+            readonly rollover?: number | null;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly sign_up_fee: number;
+            /** @constant */
+            readonly type: "membership";
+            readonly uses: components["schemas"]["UsesPerPeriod"];
+        } | {
+            readonly run: string;
+            /** @constant */
+            readonly type: "course";
+        } | {
+            /** @description Amounts to choose from. */
+            readonly choices: readonly number[];
+            /** @description Any amount between these two. */
+            readonly custom?: components["schemas"]["CustomAmount"] | null;
+            readonly lasts: components["schemas"]["Lasts"];
+            /** @constant */
+            readonly type: "gift_card";
+        } | {
+            /** @constant */
+            readonly type: "retail";
+        } | {
+            /** @constant */
+            readonly type: "fee";
+        } | {
+            /** Format: uint16 */
+            readonly minutes: number;
+            /** @constant */
+            readonly type: "rental";
+        };
         readonly ProgramInfo: {
             /** @description What the program sends as `client_id`. */
             readonly client_id: string;
@@ -5410,6 +5917,32 @@ export interface components {
             readonly channel_id: string;
             readonly posting_times: readonly components["schemas"]["PostingTime"][];
         };
+        /**
+         * @description Adds a price. A buyer always gets the lowest one that is for them. A price without an end takes
+         *     the place of the one before it for the same people. One with an end stands beside it, so it can
+         *     only make something cheaper for a while.
+         */
+        readonly SetPrice: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            readonly audience: components["schemas"]["Audience"];
+            /**
+             * @description Nothing means now.
+             * @default null
+             */
+            readonly from: string | null;
+            /**
+             * @description Such as "Opening week".
+             * @default
+             */
+            readonly label: string;
+            readonly product_id: string;
+            /**
+             * @description The first moment it no longer holds.
+             * @default null
+             */
+            readonly until: string | null;
+        };
         /** @description Turns a service on, or changes our name and secret there. */
         readonly SetSignInProvider: {
             readonly client_id: string;
@@ -5511,6 +6044,7 @@ export interface components {
         };
         readonly StartPasskey: Record<string, never>;
         readonly StartPasskeySignIn: Record<string, never>;
+        readonly StartsOn: "purchase" | "first_use";
         readonly StatementLine: {
             /** @description Such as `revenue_classes` or `deferred_revenue`. */
             readonly account: string;
@@ -5577,6 +6111,27 @@ export interface components {
         readonly TakeRole: {
             readonly role_grant_id: string;
         };
+        /** @description How prices are shown. It is one choice for each merchant. */
+        readonly TaxMode: "none" | "exclusive" | "inclusive";
+        readonly TaxRateAdded: {
+            readonly tax_rate_id: string;
+        };
+        readonly TaxRateInfo: {
+            readonly from: string;
+            readonly merchant_id: string;
+            readonly name: string;
+            /**
+             * Format: uint32
+             * @description In millionths: 8.875% is 88750.
+             */
+            readonly rate_millionths: number;
+            readonly tax_rate_id: string;
+            /** @description The last day it holds. */
+            readonly until?: string | null;
+        };
+        readonly TaxRates: {
+            readonly items: readonly components["schemas"]["TaxRateInfo"][];
+        };
         readonly Team: {
             readonly items: readonly components["schemas"]["TeamMember"][];
         };
@@ -5619,6 +6174,19 @@ export interface components {
              */
             readonly pass_id: string | null;
             readonly studio_id: string;
+        };
+        readonly UsesPerPeriod: {
+            /** @constant */
+            readonly type: "unlimited";
+        } | {
+            /** Format: uint16 */
+            readonly count: number;
+            /** @constant */
+            readonly type: "count";
+        };
+        readonly Validity: {
+            readonly lasts: components["schemas"]["Lasts"];
+            readonly starts: components["schemas"]["StartsOn"];
         };
         readonly VersionChance: {
             /**
@@ -10686,6 +11254,338 @@ export interface operations {
             };
         };
     };
+    readonly end_price: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "price_id": "prc_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndPrice"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_price: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "amount": 0,
+                 *       "audience": {
+                 *         "type": "new_clients"
+                 *       },
+                 *       "from": null,
+                 *       "label": "First week",
+                 *       "product_id": "prd_00000000010000000000000000",
+                 *       "until": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetPrice"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PriceSet"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_for_sale: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ForSale"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_product: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "product_id": "prd_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveProduct"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_product: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_level_id": null,
+                 *       "copy": {
+                 *         "en": {
+                 *           "name": "10 classes",
+                 *           "summary": "Good for half a year from your first class."
+                 *         }
+                 *       },
+                 *       "coverage": [
+                 *         {
+                 *           "appointment_option_id": null,
+                 *           "includes_video": false,
+                 *           "service_id": null,
+                 *           "service_tag_id": null,
+                 *           "studio_id": null
+                 *         }
+                 *       ],
+                 *       "digital": "none",
+                 *       "on_sale": true,
+                 *       "product_id": "prd_00000000010000000000000000",
+                 *       "tax_rate_id": null,
+                 *       "terms": {
+                 *         "type": "pack",
+                 *         "uses": 10,
+                 *         "valid": {
+                 *           "lasts": {
+                 *             "count": 180,
+                 *             "type": "days"
+                 *           },
+                 *           "starts": "first_use"
+                 *         }
+                 *       },
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeProduct"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_product: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_level_id": null,
+                 *       "copy": {
+                 *         "en": {
+                 *           "name": "10 classes",
+                 *           "summary": "Good for half a year from your first class."
+                 *         }
+                 *       },
+                 *       "coverage": [
+                 *         {
+                 *           "appointment_option_id": null,
+                 *           "includes_video": false,
+                 *           "service_id": null,
+                 *           "service_tag_id": null,
+                 *           "studio_id": null
+                 *         }
+                 *       ],
+                 *       "digital": "none",
+                 *       "merchant_id": null,
+                 *       "on_sale": false,
+                 *       "price": 15000,
+                 *       "tax_rate_id": null,
+                 *       "terms": {
+                 *         "type": "pack",
+                 *         "uses": 10,
+                 *         "valid": {
+                 *           "lasts": {
+                 *             "count": 180,
+                 *             "type": "days"
+                 *           },
+                 *           "starts": "first_use"
+                 *         }
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateProduct"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ProductCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_products: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Products"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly choose_version: {
         readonly parameters: {
             readonly query: {
@@ -12316,6 +13216,121 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["TagCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_tax_rates: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TaxRates"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly add_tax_rate: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "from": "2027-01-01",
+                 *       "merchant_id": null,
+                 *       "name": "City sales tax",
+                 *       "rate_millionths": 88750
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AddTaxRate"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TaxRateAdded"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_tax_rate: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "tax_rate_id": "tax_00000000010000000000000000",
+                 *       "until": "2027-12-31"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndTaxRate"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

@@ -37,7 +37,7 @@ impl Desk {
              INSERT INTO products
              VALUES ('prd_00000000010000000000000000', 'mer_00000000010000000000000000', 'pack',
                '{"en":{"name":"Ten classes"}}',
-               '{"kind":"pack","uses":10,"valid":{"starts":"purchase","lasts":{"days":60}}}',
+               '{"type":"pack","uses":10,"valid":{"starts":"purchase","lasts":{"type":"days","count":60}}}',
                'none', NULL, NULL, 1, 1, NULL);
              INSERT INTO product_coverage (product_id, line)
              VALUES ('prd_00000000010000000000000000', 1);"#,

@@ -166,6 +166,12 @@ pub enum UsesPerPeriod { Unlimited, Count(NonZeroU16) }
 pub enum BillingInterval { Weeks(NonZeroU8), Months(NonZeroU8), Years(NonZeroU8) }
 ```
 
+A price has a first moment, perhaps a last one, and says whom it is for: everyone, new clients, or people with a tag. It is never edited. One without an end holds until the next such price for the same people begins. One with an end stands beside it, for an opening week. A buyer pays the lowest that is for them. Ending a price closes those before it at the moment each was replaced, so any day of the past still has its answer.
+
+A tax rate works the same way: a new version under the same name takes over on its first day, and the products that name the old one follow. So the rate of next year can be entered in December. A rate ends today at the earliest, because what was sold today was taxed with it.
+
+Once someone has a product, its terms and the client level it gives stay, and it can only cover more. Clients see it only while its merchant is live, it is on sale, and it still lets them into something.
+
 ### Membership billing
 
 We run the billing calendar ourselves and use the payment provider only to charge. That keeps imported billing dates, freezes and franchise rules exact, and lets another provider be added.

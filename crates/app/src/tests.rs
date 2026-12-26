@@ -36,12 +36,15 @@ mod outside;
 mod passkeys;
 mod people;
 mod places;
+mod products;
 mod roles;
 mod schedule;
 mod second_factor;
 mod series;
 mod services;
 mod sign_in;
+mod sold;
+mod tax_rates;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
@@ -369,6 +372,11 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_room", ProblemCode::NotFound),
     ("change_room", ProblemCode::NotFound),
     ("archive_room", ProblemCode::NotFound),
+    ("change_product", ProblemCode::NotFound),
+    ("archive_product", ProblemCode::NotFound),
+    ("set_price", ProblemCode::NotFound),
+    ("end_price", ProblemCode::NotFound),
+    ("end_tax_rate", ProblemCode::NotFound),
     ("change_service", ProblemCode::NotFound),
     ("archive_service", ProblemCode::NotFound),
     // Its month is not over yet in 1970.

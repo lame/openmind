@@ -10,7 +10,7 @@ use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AuthSession, Booking, ChangeSet, Channel, ClientLevel, Company as CompanyKind,
     CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Pass, Person,
-    PersonLevel, RoleGrant, Series, Service, Session, SocialPost, Studio, Tag,
+    PersonLevel, Product, RoleGrant, Series, Service, Session, SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -41,6 +41,7 @@ pub mod outside;
 pub mod passes;
 pub mod people;
 pub mod places;
+pub mod products;
 pub mod schedule;
 pub mod services;
 pub mod sign_in;
@@ -62,6 +63,7 @@ use outside::OutsideRepo;
 use passes::PassRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
+use products::ProductRepo;
 use schedule::ScheduleRepo;
 use services::ServiceRepo;
 use sign_in::SignInRepo;
@@ -111,6 +113,7 @@ pub trait Repos {
     fn posts(&self) -> &dyn PostRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
     fn schedule(&self) -> &dyn ScheduleRepo;
+    fn products(&self) -> &dyn ProductRepo;
     fn services(&self) -> &dyn ServiceRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
     fn tags(&self) -> &dyn TagRepo;
@@ -300,6 +303,13 @@ pub enum DomainEvent {
         pass: Id<Pass>,
         until: Date,
     },
+    /// What it is, or what it costs.
+    ProductChanged {
+        product: Id<Product>,
+    },
+    TaxRatesChanged {
+        merchant: Id<Merchant>,
+    },
     BooksClosed {
         merchant: Id<Merchant>,
         through: Date,
@@ -359,69 +369,45 @@ pub enum DomainEvent {
     },
 }
 
+/// One line for each kind of thing: its name, the field with its id, and the events about it.
+macro_rules! subjects {
+    ($event:expr, {
+        $($kind:ident $id:ident: $($about:ident)|+;)+
+    }, company: $($company:ident)|+) => {
+        match $event {
+            $($(DomainEvent::$about { $id, .. })|+ => (stringify!($kind), $id.as_str()),)+
+            $(DomainEvent::$company { .. })|+ => ("company", "company"),
+        }
+    };
+}
+
 impl DomainEvent {
     /// The kind and id of what the event is about.
     pub fn subject(&self) -> (&'static str, &str) {
-        match self {
-            Self::CompanyFounded { .. }
-            | Self::CompanyChanged { .. }
-            | Self::ClientLevelsChanged
-            | Self::TagsChanged
-            | Self::ProgramsChanged
-            | Self::SignInProviderSet { .. }
-            | Self::SignInProviderRemoved { .. } => ("company", "company"),
-            Self::CustomRoleSaved { role } | Self::CustomRoleArchived { role } => {
-                ("custom_role", role.as_str())
-            }
-            Self::StudioChanged { studio }
-            | Self::StudioOpened { studio }
-            | Self::StudioClosed { studio } => ("studio", studio.as_str()),
-            Self::BooksClosed { merchant, .. } | Self::WentLive { merchant } => {
-                ("merchant", merchant.as_str())
-            }
-            Self::SessionPlanned { session }
-            | Self::SessionChanged { session }
-            | Self::SessionOpened { session }
-            | Self::SessionCancelled { session } => ("session", session.as_str()),
-            Self::BookingMoved { booking, .. } => ("booking", booking.as_str()),
-            Self::PassUsed { pass, .. }
-            | Self::PassUseReturned { pass, .. }
-            | Self::PassUseFinal { pass, .. }
-            | Self::PassUseUndone { pass, .. }
-            | Self::PassExtended { pass, .. } => ("pass", pass.as_str()),
-            Self::SeriesStarted { series }
-            | Self::SeriesEnded { series }
-            | Self::SessionNotMade { series, .. } => ("series", series.as_str()),
-            Self::ChangesProposed { set }
-            | Self::ChangesApplied { set }
-            | Self::ChangesRefused { set } => ("change_set", set.as_str()),
-            Self::ServiceChanged { service } => ("service", service.as_str()),
-            Self::ChannelChanged { channel } => ("channel", channel.as_str()),
-            Self::MarketingPlanChanged { plan } => ("marketing_plan", plan.as_str()),
-            Self::ShortLinkChanged { code } => ("short_link", code),
-            Self::ExperimentChanged { experiment, .. } => ("experiment", experiment.as_str()),
-            Self::MediaChanged { media } => ("media", media.as_str()),
-            Self::IdeaChanged { idea } => ("idea", idea.as_str()),
-            Self::PostChanged { post, .. } => ("post", post.as_str()),
-            Self::PersonJoined { person }
-            | Self::AgentAllowed { person, .. }
-            | Self::AgentStopped { person, .. }
-            | Self::InstructorChanged { person }
-            | Self::PersonArchived { person }
-            | Self::PersonRestored { person }
-            | Self::ContactsChanged { person }
-            | Self::GuardiansChanged { person }
-            | Self::PersonTagged { person, .. }
-            | Self::PersonUntagged { person, .. }
-            | Self::RoleGiven { person, .. }
-            | Self::RoleTaken { person, .. }
-            | Self::ClientLevelGiven { person, .. }
-            | Self::ClientLevelEnded { person, .. }
-            | Self::PersonChanged { person }
-            | Self::SignedIn { person, .. }
-            | Self::SessionEnded { person, .. }
-            | Self::SignInWaysChanged { person, .. } => ("person", person.as_str()),
-        }
+        subjects!(self, {
+            custom_role role: CustomRoleSaved | CustomRoleArchived;
+            studio studio: StudioChanged | StudioOpened | StudioClosed;
+            product product: ProductChanged;
+            merchant merchant: BooksClosed | TaxRatesChanged | WentLive;
+            session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
+            booking booking: BookingMoved;
+            pass pass: PassUsed | PassUseReturned | PassUseFinal | PassUseUndone | PassExtended;
+            series series: SeriesStarted | SeriesEnded | SessionNotMade;
+            change_set set: ChangesProposed | ChangesApplied | ChangesRefused;
+            service service: ServiceChanged;
+            channel channel: ChannelChanged;
+            marketing_plan plan: MarketingPlanChanged;
+            short_link code: ShortLinkChanged;
+            experiment experiment: ExperimentChanged;
+            media media: MediaChanged;
+            idea idea: IdeaChanged;
+            post post: PostChanged;
+            person person: PersonJoined | PersonChanged | PersonArchived | PersonRestored
+                | PersonTagged | PersonUntagged | ContactsChanged | GuardiansChanged
+                | InstructorChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
+                | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;
+        }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged
+            | ProgramsChanged | SignInProviderSet | SignInProviderRemoved)
     }
 }
 

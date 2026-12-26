@@ -4,12 +4,11 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::{Account, BalancedEntry, EntryKind, Line};
 use openmind_core::id::{Id, JournalEntry, Merchant, Person};
-use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::books::{BookRepo, EntryRow, LastEntry, MerchantRow, Source, Standing};
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, first, maybe_parsed, maybe_time, number, parsed, word};
+use crate::columns::{at, cents, chosen, first, maybe_parsed, maybe_time, number, parsed, word};
 
 fn day(day: Date) -> SqlValue {
     day.to_string().as_str().into()
@@ -20,9 +19,7 @@ fn line(row: &dyn Row) -> Result<Line, DbFault> {
     let account = Account::read(&row.text("account")?, other);
     Ok(Line {
         account: account.ok_or(DbFault::Corrupt { column: "account" })?,
-        amount: Cents::new(row.int("amount_cents")?).map_err(|_| DbFault::Corrupt {
-            column: "amount_cents",
-        })?,
+        amount: cents(row, "amount_cents")?,
     })
 }
 
@@ -65,7 +62,7 @@ fn head(row: &dyn Row, source: &Source, entry: BalancedEntry) -> Result<Head, Db
 impl<S: Sql> BookRepo for SqlRepos<'_, S> {
     fn merchants(&self) -> Result<Vec<MerchantRow>, DbFault> {
         self.0.rows(
-            "SELECT merchant_id, name, currency, time_zone, state, live_from_at FROM merchants
+            "SELECT merchant_id, name, currency, time_zone, tax_mode, state, live_from_at FROM merchants
              ORDER BY created_at, merchant_id",
             &[],
             |row| {
@@ -74,6 +71,7 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
                     name: row.text("name")?,
                     currency: parsed(row, "currency")?,
                     zone: parsed(row, "time_zone")?,
+                    tax_mode: chosen(row, "tax_mode")?,
                     state: chosen(row, "state")?,
                     live_from: maybe_time(row, "live_from_at")?,
                 })

@@ -37,6 +37,8 @@ describe('check-private', () => {
 
   it('refuses a large file', () => {
     expect(check('', 'video.mp4', 500_001)).toEqual(['video.mp4: larger than 500000 bytes']);
+    expect(check('', 'generated/openapi.json', 500_001)).toEqual([]);
+    expect(check(realEmail, 'generated/openapi.json', 1)).toHaveLength(1);
   });
 
   it('leaves lock files alone', () => {

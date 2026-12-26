@@ -6,6 +6,7 @@ use openmind_core::books::{BalancedEntry, EntryKind, Line, SourceKind};
 use openmind_core::id::{Id, JournalEntry, Merchant, Person, Studio};
 use openmind_core::merchant::MerchantState;
 use openmind_core::money::Currency;
+use openmind_core::order::TaxMode;
 use openmind_core::zone::Zone;
 
 use crate::database::DbFault;
@@ -16,6 +17,7 @@ pub struct MerchantRow {
     pub name: String,
     pub currency: Currency,
     pub zone: Zone,
+    pub tax_mode: TaxMode,
     pub state: MerchantState,
     /// Since when it runs on Openmind.
     pub live_from: Option<Timestamp>,

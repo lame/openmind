@@ -87,6 +87,8 @@ pub struct ChangeSetInfo {
     /// The names of the things that the changes are about, by id. What a change makes has a key
     /// such as `1.service_id`.
     pub names: BTreeMap<String, String>,
+    /// What the amounts are in, such as `USD`. It is missing when the company uses several.
+    pub currency: Option<String>,
     /// To send when applying. It is missing when the changes cannot be made as they stand.
     pub preview_hash: Option<String>,
 }
