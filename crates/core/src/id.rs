@@ -80,6 +80,8 @@ kinds! {
     PassUse = "use",
     ChangeSet = "chg",
     Backup = "bak",
+    Membership = "mbr",
+    PaymentMethod = "pmt",
 }
 
 /// Letters and digits without i, l, o and u, in the order of their ASCII codes. So ids sort by the

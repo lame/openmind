@@ -61,6 +61,8 @@ pub trait ProductRepo {
     fn all(&self) -> Result<Vec<ProductRow>, DbFault>;
     /// Also of one that is archived, for what was sold before.
     fn terms(&self, product: &Id<Product>) -> Result<Option<ProductTerms>, DbFault>;
+    /// By language, also of one that is archived.
+    fn name(&self, product: &Id<Product>) -> Result<BTreeMap<String, String>, DbFault>;
     fn add(&self, product: &ProductRow) -> Result<(), DbFault>;
     /// Everything but the merchant and the kind. Writes only if the version is still that of the
     /// row, and adds one to it.

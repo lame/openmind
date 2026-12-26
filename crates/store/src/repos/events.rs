@@ -49,6 +49,8 @@ impl<S: Sql> EventRepo for SqlRepos<'_, S> {
                CASE kind WHEN 'SessionEnded' THEN event_json ->> '$.session' END AS session,
                CASE subject_kind
                  WHEN 'booking' THEN (SELECT person_id FROM bookings WHERE booking_id = subject_id)
+                 WHEN 'membership' THEN (SELECT person_id FROM memberships
+                   WHERE membership_id = subject_id)
                  WHEN 'pass' THEN (SELECT person_id FROM entitlements
                    WHERE entitlement_id = subject_id)
                END AS owner

@@ -8,14 +8,16 @@ const SECOND: &str = "INSERT INTO studios VALUES
     'America/New_York', 'en', '{}', 'open', 0, 1);";
 
 /// A class that is not over.
-const CLASS: &str = "INSERT INTO sessions (session_id, studio_id, service_id, starts_at, ends_at,
+pub const CLASS: &str =
+    "INSERT INTO sessions (session_id, studio_id, service_id, starts_at, ends_at,
      local_on, local_time, capacity, state, place, version)
    VALUES ('ses_00000000010000000000000000', 'stu_00000000010000000000000000',
      'svc_00000000010000000000000000', 1900000000000, 1900003600000, '2030-03-17', '13:46', 10,
      'open', 'studio', 1);";
 
 /// Bo booked it.
-const BOOKING: &str = "INSERT INTO bookings (booking_id, session_id, person_id, attendance_mode,
+pub const BOOKING: &str =
+    "INSERT INTO bookings (booking_id, session_id, person_id, attendance_mode,
      state, source, created_at, version)
    VALUES ('bkg_00000000010000000000000000', 'ses_00000000010000000000000000',
      'per_00000000020000000000000000', 'in_person', 'booked', 'staff', 0, 1);";

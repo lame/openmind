@@ -163,8 +163,8 @@ fn guardianship(row: GuardianRow, of: &Id<Person>) -> Guardianship {
 
 fn levels(person: &Id<Person>, repos: &dyn Repos) -> Result<Vec<HeldClientLevel>, DbFault> {
     let held = repos.levels().held_by(person)?.into_iter();
-    let held = held.map(|held| HeldClientLevel {
-        person_level_id: held.id,
+    let held = held.map(|(id, held)| HeldClientLevel {
+        person_level_id: id,
         client_level_id: held.level,
         name: held.name,
         last_day: held.last_day,

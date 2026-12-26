@@ -15,6 +15,7 @@ pub mod links;
 pub mod marketing;
 pub mod me;
 pub mod media;
+pub mod memberships;
 pub mod outside;
 pub mod passes;
 pub mod people;

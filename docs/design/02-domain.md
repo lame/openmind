@@ -199,6 +199,20 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - **A period that is over before it was billed is not charged by itself,** such as after a long pause. A person decides, so nobody finds three months on one card statement.
 - An imported membership is never billed for a period that starts before `not_before_on` (section 8).
 
+**Joining.** Someone joins with a sale at the desk that pays the first period. A fee for signing up is a line of its own, with the same tax. A person has a product once at a time. A price for new clients is for the first period. Each later one costs what everyone, or someone with their tag, paid on the day they joined.
+
+**What a period gives.** One pass for its days, worth $0 by itself. The pass of the next period is made ahead, so a member can book a class after the billing day. Visits that move on are added when the period before is over.
+
+**A bill** is an order that waits for its money, with the tax of the billing day. The desk takes the money as for any sale. After 7 days without it the membership is `past_due`: its passes stop, it gives no level, and nothing more is billed. Once paid, it goes on. If the person was leaving anyway, it ends and the bill is let go. Staff can also let go of a bill. Then the sale, its tax and what was earned of it are taken back.
+
+**A freeze** begins on a day that is paid for, today or later, and the first day back is known. A member can freeze for as many days in a year as the terms allow, and staff for longer. There is one at a time, and none while something is owed. It can be called off or cut short. One that ends on the day it began never was.
+
+**Leaving.** A member who leaves stays until the paid days are over, or until the day they agreed to. Staff can end it at the end of the paid days, or today. The passes made ahead end with it, so a booking that needs one is settled first. Until the last day the member can change their mind.
+
+**Income** is written by the day, in one entry for each studio and run of the job. Nothing is earned in a freeze. When a period is paid back and the member stays, it becomes cheaper from its first day. When the membership ends with the refund, the money comes from the days that are left first, and what is then left is income.
+
+**Who does it:** the member, their guardian or who pays, for freezing, leaving and staying. Staff with `passes.adjust` for all of it. Never an agent.
+
 ### Sales at the desk
 
 - **A sale is worked out first and paid then.** The prices, the discount and the tax hold for half an hour. An order nobody paid by then is given up, and it stops nothing.
@@ -207,7 +221,7 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - The price is the one for the person who gets the pass. For someone without a name it is the one everybody pays.
 - **Someone new has a price for new clients once.** If they buy three, the other two cost what everyone pays. If they paid for something else after the sale was started, it has to be started again. So it does when the client was archived meanwhile.
 - A discount can take the whole price away. For a pass that takes the right to give passes, because it is a gift. The desk can give a smaller discount by itself, and the sale says who sold it.
-- Courses, memberships, gift cards and rentals are sold in their own way, because they need more than money.
+- Courses, gift cards and rentals are sold in their own way, because they need more than money. How someone joins a membership is above.
 - **A refund is for one line or for the tip, and goes with one payment.** It needs a reason and a strong sign-in. If the pass ends with it, no coming booking may have a place with it. It says what happened already, so it can be noted while the merchant is paused.
 - **Who sold it bears the refund.** Another owner in the franchise keeps what they are owed for visits at their studio. When all the money goes back, the seller's income from classes is lower by those visits, which were given for nothing.
 - A visit that is booked and not over yet counts as used. A refund takes its share from income, and the visit is income again when it is settled.

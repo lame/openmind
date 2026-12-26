@@ -1,8 +1,10 @@
 //! What is sold, for how much, and with what tax.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_contract::products::CoverageLine;
+use openmind_contract::products::{CoverageLine, ProductCopy};
 use openmind_core::id::{Id, Price as PriceKind, Product, TaxRate as TaxRateKind};
 use openmind_core::order::TaxRate;
 use openmind_core::product::{Audience, Price, ProductTerms};
@@ -190,6 +192,16 @@ impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
             self.cover(product)?;
         }
         Ok(saved(changed))
+    }
+
+    fn name(&self, product: &Id<Product>) -> Result<BTreeMap<String, String>, DbFault> {
+        let found = self.0.rows(
+            "SELECT copy_json FROM products WHERE product_id = ?",
+            &[product.as_str().into()],
+            |row| json::<BTreeMap<String, ProductCopy>>(row, "copy_json"),
+        )?;
+        let copy = first(found).unwrap_or_default().into_iter();
+        Ok(copy.map(|(language, copy)| (language, copy.name)).collect())
     }
 
     fn archive(&self, product: &Id<Product>, now: Timestamp) -> Result<(), DbFault> {

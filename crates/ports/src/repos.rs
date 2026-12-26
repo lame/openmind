@@ -9,9 +9,9 @@ use openmind_core::booking::BookingState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AuthSession, Booking, ChangeSet, Channel, ClientLevel,
-    Company as CompanyKind, CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant,
-    Order, Pass, Person, PersonLevel, Product, Refund, RoleGrant, Series, Service, Session,
-    SocialPost, Studio, Tag,
+    Company as CompanyKind, CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Membership,
+    Merchant, Order, Pass, Person, PersonLevel, Product, Refund, RoleGrant, Series, Service,
+    Session, SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -40,6 +40,7 @@ pub mod jobs;
 pub mod levels;
 pub mod marketing;
 pub mod media;
+pub mod memberships;
 pub mod orders;
 pub mod outside;
 pub mod passes;
@@ -65,6 +66,7 @@ use jobs::JobRepo;
 use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
+use memberships::MembershipRepo;
 use orders::OrderRepo;
 use outside::OutsideRepo;
 use passes::PassRepo;
@@ -115,6 +117,7 @@ pub trait Repos {
     fn links(&self) -> &dyn LinkRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
+    fn memberships(&self) -> &dyn MembershipRepo;
     fn orders(&self) -> &dyn OrderRepo;
     fn outside(&self) -> &dyn OutsideRepo;
     fn passes(&self) -> &dyn PassRepo;
@@ -321,6 +324,10 @@ pub enum DomainEvent {
     OrderPaid {
         order: Id<Order>,
     },
+    MembershipChanged {
+        membership: Id<Membership>,
+        what: MembershipChange,
+    },
     /// Some or all of the money went back.
     OrderRefunded {
         order: Id<Order>,
@@ -415,6 +422,29 @@ pub enum PassChange {
     BackAgain,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MembershipChange {
+    Joined,
+    /// A new period began, and it is owed or free.
+    Billed,
+    Paid,
+    /// Nobody paid in time, so its passes stand still.
+    PastDue,
+    /// Nobody has to pay for a period any more.
+    Waived,
+    /// Billing waits for a person to look at it.
+    Held,
+    FreezePlanned,
+    Frozen,
+    Unfrozen,
+    /// It has a last day now.
+    Leaving,
+    /// The member stays after all.
+    Stays,
+    Ended,
+}
+
 /// One line for each kind of thing: its name, the field with its id, and the events about it.
 macro_rules! subjects {
     ($event:expr, {
@@ -439,6 +469,7 @@ impl DomainEvent {
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
             order order: OrderPaid | OrderRefunded;
+            membership membership: MembershipChanged;
             pass pass: PassUsed | PassUseReturned | PassUseFinal | PassUseUndone | PassExtended
                 | PassChanged;
             series series: SeriesStarted | SeriesEnded | SessionNotMade;

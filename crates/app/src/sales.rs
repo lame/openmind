@@ -31,11 +31,12 @@ use openmind_ports::repos::{DomainEvent, Repos, Saved};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::books::{Happened, sums, write};
 use crate::form::Form;
+use crate::memberships::period::{self, Joined};
 use crate::passes::right_of;
 use crate::passes::worth::earliest_today;
 use crate::run::require;
 use lists::info;
-use shelf::{Picked, Shelf, is_here, pick_all};
+use shelf::{Picked, Shelf, is_here, pick_all, price_later};
 
 /// How long the prices hold while someone looks for their purse.
 const HOLDS: SignedDuration = SignedDuration::from_mins(30);
@@ -52,7 +53,7 @@ fn till_of(studio: &Id<Studio>, repos: &dyn Repos) -> Result<(MerchantRow, LiveM
     seller(&rules.merchant, repos)
 }
 
-fn seller(id: &Id<Merchant>, repos: &dyn Repos) -> Result<(MerchantRow, LiveMerchant), Stop> {
+pub fn seller(id: &Id<Merchant>, repos: &dyn Repos) -> Result<(MerchantRow, LiveMerchant), Stop> {
     let mut merchants = repos.books().merchants()?.into_iter();
     let row = merchants.find(|one| one.id == *id);
     let row = row.ok_or(ProblemCode::NotFound)?;
@@ -75,7 +76,7 @@ fn discount_of(wanted: &StartSale) -> Result<Option<Discount>, Stop> {
     }
 }
 
-/// A whole discount on a pass gives it away, and that takes the right to give passes.
+/// A whole discount on a pass or a membership gives it away, and that takes the right to give passes.
 fn check_gift(
     wanted: &StartSale,
     picked: &[Picked],
@@ -83,7 +84,7 @@ fn check_gift(
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     let is_gift = picked.iter().zip(priced).any(|(picked, priced)| {
-        picked.gives == Fulfilment::Pass
+        matches!(picked.gives, Fulfilment::Pass | Fulfilment::Membership)
             && picked.ask.unit > Cents::ZERO
             && priced.total == Cents::ZERO
     });
@@ -98,7 +99,7 @@ fn line_row(picked: Picked, priced: &PricedLine, ask: &Ask<'_>) -> Result<OrderL
     Ok(OrderLineRow {
         id: ask.new_id()?,
         product: picked.product.id,
-        price: Some(picked.price),
+        price: picked.price,
         for_person: picked.for_person,
         quantity: picked.ask.quantity.get(),
         unit: picked.ask.unit,
@@ -192,7 +193,7 @@ fn own(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Sto
     Ok(order)
 }
 
-fn moves(order: &mut OrderRow, event: OrderEvent, repos: &dyn Repos) -> Result<(), Stop> {
+pub fn moves(order: &mut OrderRow, event: OrderEvent, repos: &dyn Repos) -> Result<(), Stop> {
     let next = order.state.next(event);
     order.state = next.map_err(|_| ProblemCode::NotOpen)?;
     match repos.orders().change(order)? {
@@ -201,7 +202,7 @@ fn moves(order: &mut OrderRow, event: OrderEvent, repos: &dyn Repos) -> Result<(
     }
 }
 
-fn source(kind: SourceKind, id: &str) -> Source {
+pub fn source(kind: SourceKind, id: &str) -> Source {
     let id = id.to_owned();
     Source { kind, id }
 }
@@ -214,6 +215,10 @@ fn goods(lines: &[SoldLine], repos: &dyn Repos) -> Result<Vec<(SoldAs, Cents)>, 
         let terms = products.terms(&line.product)?;
         let sold = terms.and_then(|terms| sold_at_desk(terms.kind()));
         let (sold, _) = sold.ok_or(DbFault::Corrupt { column: "kind" })?;
+        let sold = match line.gives {
+            Fulfilment::SignUpFee => SoldAs::Fee,
+            Fulfilment::Pass | Fulfilment::Membership | Fulfilment::Nothing => sold,
+        };
         let amount = line.total.minus(line.tax);
         goods.push((sold, amount.map_err(|_| DbFault::TooLarge)?));
     }
@@ -251,6 +256,22 @@ fn give(
     Ok(())
 }
 
+/// Begins the membership, or notes that a later period of it is paid.
+fn give_membership(
+    (line, value): (&OrderLineRow, Cents),
+    order: &OrderRow,
+    books: &KeepsBooks,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    if let Some(billed) = repos.memberships().period_of(&order.id)? {
+        return period::paid(billed, repos, ask);
+    }
+    let price = price_later(line, repos, ask.now)?;
+    let joined = Joined { line, value, price };
+    period::join(&joined, order, books, repos, ask)
+}
+
 /// Whether they are the whole total, and no more.
 fn check_whole(paid: &PaySale, order: &OrderRow) -> Result<(), Stop> {
     let sum = Cents::sum(paid.payments.iter().map(|one| one.amount));
@@ -264,7 +285,20 @@ fn check_whole(paid: &PaySale, order: &OrderRow) -> Result<(), Stop> {
 /// Between the start and the payment someone can leave, or stop being new. Then the sale starts
 /// again, with the prices that are right now.
 fn check_people(order: &OrderRow, lines: &[SoldLine], repos: &dyn Repos) -> Result<(), Stop> {
+    // A bill stays what it is, whatever became of the client.
+    if order.state == OrderState::AwaitingPayment {
+        return Ok(());
+    }
     let changed = || Stop::from(ProblemCode::ChangedMeanwhile);
+    for SoldLine { line, .. } in lines {
+        let person = line.for_person.as_ref();
+        let person = person.filter(|_| line.gives == Fulfilment::Membership);
+        if let Some(person) = person
+            && repos.memberships().has(person, &line.product)?
+        {
+            return Err(changed());
+        }
+    }
     let people = lines.iter().filter_map(|one| one.line.for_person.as_ref());
     for person in people.chain(&order.buyer) {
         if !is_here(person, repos)? {
@@ -345,8 +379,12 @@ impl Command for PaySale {
         let books = KeepsBooks::from(&live);
         let goods = goods(&lines, repos)?;
         for (SoldLine { line, .. }, (_, value)) in lines.iter().zip(&goods) {
-            if line.gives == Fulfilment::Pass {
-                give(line, *value, &order, repos, ask)?;
+            match line.gives {
+                Fulfilment::Pass => give(line, *value, &order, repos, ask)?,
+                Fulfilment::Membership => {
+                    give_membership((line, *value), &order, &books, repos, ask)?;
+                }
+                Fulfilment::SignUpFee | Fulfilment::Nothing => {}
             }
         }
         repos.orders().note_given(&order.id, ask.now)?;
@@ -395,6 +433,10 @@ impl Command for DropSale {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut order = own(&self.order_id, repos, ask)?;
+        // A bill of a membership is let go with `waive_period`, by who may give passes.
+        if order.state == OrderState::AwaitingPayment {
+            return Err(ProblemCode::NotAllowed.into());
+        }
         if order.state != OrderState::Void {
             moves(&mut order, OrderEvent::GivenUp, repos)?;
         }

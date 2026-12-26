@@ -17,6 +17,7 @@ use crate::action::{Ask, Stop};
 use crate::booking::Place;
 use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
+use crate::memberships::job::{bill_all, earn_all};
 use crate::passes::worth;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
@@ -27,6 +28,8 @@ const SESSIONS_AT_ONCE: u32 = 200;
 const HOLDS_AT_ONCE: u32 = 50;
 const LINES_AT_ONCE: u32 = 200;
 const SETTLED_AT_ONCE: u32 = 20;
+const BILLED_AT_ONCE: u32 = 20;
+const EARNED_AT_ONCE: u32 = 200;
 const PASSES_AT_ONCE: u32 = 200;
 /// Between two parts of a longer job.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
@@ -62,6 +65,10 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 again(settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?, ask)
             }
             JobName::EndPasses => end_passes(repos, ask)?,
+            JobName::BillMemberships => {
+                again(bill_all(BILLED_AT_ONCE, repos, ask).map_err(fault)?, ask)
+            }
+            JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
             // Not among those asked for: they wait for others, which no transaction may.
             JobName::BackUp | JobName::TryBackup => after(ask.now, HOUR),
         };
