@@ -24,6 +24,7 @@ pub(crate) mod moving;
 pub mod outlook;
 pub mod plans;
 pub mod posts;
+pub mod referrals;
 pub(crate) mod reminders;
 pub mod results;
 pub mod sending;

@@ -332,10 +332,15 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
 
     fn welcomed(&self, order: &Id<Order>) -> Result<Vec<Id<Person>>, DbFault> {
         self.0.rows(
-            "SELECT DISTINCT for_person_id FROM order_lines JOIN prices USING (price_id)
-             WHERE order_id = ? AND audience = 'new_clients' AND for_person_id IS NOT NULL",
+            "SELECT for_person_id AS person_id FROM order_lines JOIN prices USING (price_id)
+             WHERE order_id = ?1 AND audience = 'new_clients' AND for_person_id IS NOT NULL
+             UNION
+             SELECT for_person_id FROM order_lines JOIN referrals USING (order_id)
+             WHERE order_id = ?1 AND for_person_id IS NOT NULL
+             UNION
+             SELECT friend_id FROM referrals WHERE order_id = ?1",
             &[order.as_str().into()],
-            |row| parsed(row, "for_person_id"),
+            |row| parsed(row, "person_id"),
         )
     }
 

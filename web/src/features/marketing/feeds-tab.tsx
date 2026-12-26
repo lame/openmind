@@ -10,7 +10,7 @@ import { usePlatform } from '../../platform/platform.ts';
 import { Opens } from '../../ui/look.tsx';
 import { Thumb, Words } from '../../ui/media.tsx';
 import { Button, Item, List, Note, Section } from '../../ui/page.tsx';
-import { CopyButton } from './copy-button.tsx';
+import { CopyButton } from '../../parts/copy-button.tsx';
 import { type Channel, channelName, useChannels } from './facts.ts';
 import { type RowForm, Rows } from './rows.tsx';
 

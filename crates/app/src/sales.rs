@@ -37,6 +37,7 @@ use crate::credit::moves_with;
 use crate::discounts;
 use crate::form::Form;
 use crate::gift_cards;
+use crate::marketing::referrals::{self, Friend};
 use crate::memberships::period::{self, Joined};
 use crate::passes::right_of;
 use crate::passes::worth::earliest_today;
@@ -73,10 +74,55 @@ pub fn seller(id: &Id<Merchant>, repos: &dyn Repos) -> Result<(MerchantRow, Live
     Ok((row, live.ok_or(ProblemCode::NotLive)?))
 }
 
-/// What a sale gets off, and the code that says so.
+/// What a sale gets off, and what says so.
 struct TakenOff {
     discount: Discount,
-    code: Option<Id<DiscountKind>>,
+    by: By,
+}
+
+enum By {
+    Hand,
+    Code(Id<DiscountKind>),
+    /// The code of the client who brought the buyer.
+    Friend(Friend),
+}
+
+fn off_with_code(
+    code: &str,
+    wanted: &StartSale,
+    merchant: &Id<Merchant>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<TakenOff, Stop> {
+    let buyer = wanted.buyer_id.as_ref();
+    let others = wanted.lines.iter();
+    let others: Vec<_> = others
+        .filter_map(|one| one.for_person_id.as_ref())
+        .collect();
+    if let Some(friend) = referrals::find(code, merchant, buyer, &others, repos)? {
+        return Ok(TakenOff {
+            discount: friend.off,
+            by: By::Friend(friend),
+        });
+    }
+    let row = discounts::find(code, merchant, buyer, repos, ask)?;
+    Ok(TakenOff {
+        discount: row.off,
+        by: By::Code(row.id),
+    })
+}
+
+/// Keeps what made the order cheaper.
+fn keep(by: By, order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    match by {
+        By::Hand => Ok(()),
+        By::Code(_) if order.discount == Cents::ZERO => Ok(()),
+        By::Code(code) => {
+            let (buyer, amount) = (order.buyer.as_ref(), order.discount);
+            Ok(repos.discounts().add_use(&code, &order.id, buyer, amount)?)
+        }
+        By::Friend(friend) => referrals::note(friend, order, repos, ask),
+    }
 }
 
 fn discount_of(
@@ -88,7 +134,7 @@ fn discount_of(
     let wrong = || Refusal::wrong("discount");
     let by_hand = |discount| TakenOff {
         discount,
-        code: None,
+        by: By::Hand,
     };
     match &wanted.discount {
         None => Ok(None),
@@ -100,11 +146,7 @@ fn discount_of(
             Ok(Some(by_hand(Discount::Amount(*amount))))
         }
         Some(SaleDiscount::Code { code }) => {
-            let row = discounts::find(code, merchant, wanted.buyer_id.as_ref(), repos, ask)?;
-            Ok(Some(TakenOff {
-                discount: row.off,
-                code: Some(row.id),
-            }))
+            Ok(Some(off_with_code(code, wanted, merchant, repos, ask)?))
         }
         Some(SaleDiscount::Percent { .. } | SaleDiscount::Amount { .. }) => Err(wrong().into()),
     }
@@ -179,8 +221,8 @@ pub fn work_out(
         OrderRefusal::Empty | OrderRefusal::Amount(_) => Refusal::wrong("lines"),
         OrderRefusal::BelowZero => Refusal::wrong("tip"),
     })?;
-    let code = off.and_then(|off| off.code);
-    if code.is_none() {
+    let by = off.map_or(By::Hand, |off| off.by);
+    if matches!(by, By::Hand) {
         check_gift(wanted, &picked, &priced.lines, ask)?;
     }
     let order = OrderRow {
@@ -209,10 +251,7 @@ pub fn work_out(
         .map(|(picked, priced)| line_row(picked, priced, ask))
         .collect::<Result<Vec<_>, _>>()?;
     repos.orders().add(&order, &lines)?;
-    if let Some(code) = code.filter(|_| order.discount > Cents::ZERO) {
-        let (buyer, amount) = (order.buyer.as_ref(), order.discount);
-        repos.discounts().add_use(&code, &order.id, buyer, amount)?;
-    }
+    keep(by, &order, repos, ask)?;
     Ok(order)
 }
 

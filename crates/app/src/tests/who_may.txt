@@ -263,6 +263,7 @@ sign-in: usual
 agents: with ReadMoney
   plan_result *
   code_results
+  referral_results
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -414,6 +415,7 @@ agents: proposes with EditOffer
   end_price *
   create_discount
   change_discount *
+  set_referral_offer
   set_instructor
   create_appointment_option
   change_appointment_option *
@@ -593,6 +595,8 @@ agents: never
   set_my_reminders
   list_my_orders
   list_my_credit
+  my_referrals
+  start_referring
   list_my_bills
   list_my_memberships
   start_checkout
