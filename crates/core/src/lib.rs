@@ -3,6 +3,7 @@
 //! Nothing here reads a clock, a network or a database: the caller passes the time in.
 
 pub mod access;
+pub mod books;
 pub mod busy;
 pub mod contact;
 pub mod id;
@@ -10,8 +11,10 @@ pub mod keys;
 pub mod locale;
 pub mod money;
 pub mod outside;
+pub mod pass;
 pub mod passkey;
 pub mod password;
+pub mod product;
 pub mod secret;
 pub mod sign_in;
 pub mod signed;

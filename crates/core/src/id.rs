@@ -48,6 +48,12 @@ kinds! {
     Company = "com",
     ContactPoint = "cnt",
     RoleGrant = "rol",
+    Service = "svc",
+    Tag = "tag",
+    CourseRun = "crn",
+    AppointmentOption = "opt",
+    Pass = "pas",
+    JournalEntry = "jrn",
 }
 
 /// Letters and digits without i, l, o and u, in the order of their ASCII codes. So ids sort by the
