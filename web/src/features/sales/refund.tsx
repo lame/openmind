@@ -4,6 +4,7 @@ import { momentText } from '../../domain/days.ts';
 import { amountOf, amountText, moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import type { Messages } from '../../i18n/messages.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
 import { Select } from '../../ui/field.tsx';
@@ -21,23 +22,36 @@ interface Part {
   readonly left: number;
   /** Whether the buyer has something of it that can end. */
   readonly canEnd: boolean;
+  /** Whether some of it alone cannot go back. */
+  readonly isWhole: boolean;
 }
 
 const CAN_END: readonly Gives[] = ['pass', 'membership', 'course'];
 
 const leftOf = ({ amount, refunded }: Payment): number => amount - refunded;
 
+const isPayable = ({ gift_card }: Order['lines'][number]): boolean =>
+  gift_card == null || gift_card.state === 'active' || gift_card.state === 'void';
+
 /** Each part of a sale that can still be paid back, whole or in part. */
 function useParts(order: Order): Part[] {
   const texts = useMessages().payPage;
   const nameOf = useLineName();
-  const lines = order.lines.map((line) => ({
+  // A gift card that someone used, or that ran out, is not paid back.
+  const lines = order.lines.filter(isPayable).map((line) => ({
     line: line.order_line_id,
     name: nameOf(line),
     left: line.total - line.refunded,
     canEnd: CAN_END.includes(line.gives.type),
+    isWhole: line.gift_card != null,
   }));
-  const tip = { line: null, name: texts.tip, left: order.tip - order.tip_refunded, canEnd: false };
+  const tip = {
+    line: null,
+    name: texts.tip,
+    left: order.tip - order.tip_refunded,
+    canEnd: false,
+    isWhole: false,
+  };
   return [...lines, tip].filter(({ left }) => left > 0);
 }
 
@@ -49,7 +63,7 @@ export function Refunds({ order, mayRefund }: { order: Order; mayRefund: boolean
   return (
     <>
       {order.refunds.length > 0 && <PaidBack order={order} />}
-      {mayRefund && first !== undefined && (
+      {mayRefund && first !== undefined && parts.length > 0 && (
         <Section title={texts.payBack}>
           <Row>
             {parts.map((part) => (
@@ -86,10 +100,22 @@ function PaidBack({ order }: { order: Order }) {
   );
 }
 
+const WAYS_BACK = ['original', 'cash', 'credit'] as const;
+type Way = (typeof WAYS_BACK)[number];
+const wayOf = (text: string): Way => WAYS_BACK.find((way) => way === text) ?? 'original';
+
+/** What staff have to do. Whoever hands over money that became credit as well has paid twice. */
+function hintOf(goesAs: Payment['with'], texts: Messages['salesPage']): string {
+  if (goesAs === 'card') {
+    return texts.cardTakesDays;
+  }
+  return goesAs === 'credit' ? texts.becomesCredit : texts.byHand;
+}
+
 const readRefund = (typed: Typed, currency: string) => ({
   amount: amountOf(typed.text('amount'), currency) ?? 0,
   payment_id: typed.text('payment_id'),
-  back_to: typed.text('back_to') === 'cash' ? ('cash' as const) : ('original' as const),
+  back_to: wayOf(typed.text('back_to')),
   after: typed.text('after') === 'ends' ? ('ends' as const) : ('keeps' as const),
   reason: typed.text('reason'),
 });
@@ -105,13 +131,21 @@ function PayBack({
   payments: readonly Payment[];
   first: Payment;
 }) {
-  const texts = useMessages().salesPage;
+  const messages = useMessages();
+  const texts = messages.salesPage;
   const language = useLanguage();
   const { order_id, currency } = order;
   const [picked, setPicked] = useState(first);
+  const [way, setWay] = useState<Way>('original');
+  const goesAs = way === 'original' ? picked.with : way;
   // No more than this thing cost, and no more than came with that payment.
   const most = Math.min(part.left, leftOf(picked));
   const money = (amount: number) => moneyText(amount, currency, language);
+  const { creditPage } = messages;
+  const whole =
+    part.left > most
+      ? `${creditPage.whole} ${creditPage.wholeMore(money(part.left - most))}`
+      : creditPage.whole;
   return (
     <OpenForm label={texts.backOf(part.name)}>
       {(close, cancel) => (
@@ -121,7 +155,8 @@ function PayBack({
           needs={() => ['amount', 'reason', ...(part.canEnd ? ['after'] : [])]}
           misfits={(typed) => {
             const amount = amountOf(typed.text('amount'), currency) ?? 0;
-            return amount === 0 || amount > most ? ['amount'] : [];
+            const fits = part.isWhole ? amount === most : amount > 0 && amount <= most;
+            return fits ? [] : ['amount'];
           }}
           read={(typed) => ({
             order_id,
@@ -148,18 +183,20 @@ function PayBack({
             key={picked.payment_id}
             name="amount"
             label={texts.amount(currency)}
-            hint={texts.most(money(most))}
+            hint={part.isWhole ? whole : texts.most(money(most))}
             value={amountText(most, currency)}
           />
           <SelectField
             name="back_to"
             label={texts.backTo}
-            hint={picked.with === 'card' ? texts.cardTakesDays : texts.byHand}
-            value="original"
-            choices={[
-              ['original', texts.ways.original],
-              ['cash', texts.ways.cash],
-            ]}
+            hint={hintOf(goesAs, texts)}
+            value={way}
+            onPick={(one) => {
+              setWay(wayOf(one));
+            }}
+            choices={WAYS_BACK.filter((way) => way !== 'credit' || order.buyer_id != null).map(
+              (way) => [way, texts.ways[way]],
+            )}
           />
           {part.canEnd && (
             <ChoicesField

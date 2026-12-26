@@ -137,19 +137,23 @@ function FillIn({
   secret: string;
   onSent: (isTaken: boolean) => void;
 }) {
-  const texts = useMessages().payPage;
+  const messages = useMessages();
+  const texts = messages.payPage;
   const language = useLanguage();
   const { order_id, total, currency } = form.order;
+  const money = (amount: number) => moneyText(amount, currency, language);
+  const byCredit = total - form.by_card;
   return (
     <>
       {form.declined && <Alert>{texts.declined}</Alert>}
       {form.keeps_card && <p>{texts.keepsCard}</p>}
+      {byCredit > 0 && <p>{messages.creditPage.paysPart(money(byCredit))}</p>}
       <StripeForm
         publicKey={publicKey}
         clientSecret={secret}
         goal="pay"
         back={`/pay/${order_id}`}
-        submit={texts.pay(moneyText(total, currency, language))}
+        submit={texts.pay(money(form.by_card))}
         onSent={onSent}
         more={
           <ActButton path="/api/v1/checkout/leave" input={{ order_id }}>

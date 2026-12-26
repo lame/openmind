@@ -77,7 +77,8 @@ it('shows what a client has to someone who may not change it', async () => {
   expect(await screen.findByText(/Ten visits · 4 visits left/)).toBeTruthy();
   const link = await screen.findByRole('link', { name: 'Sell them something' });
   expect(link.getAttribute('href')).toBe('/sell?person=per_5');
-  expect(buttons()).toEqual([]);
+  // Whoever is at the desk may take a gift card.
+  expect(buttons()).toEqual(['Use a gift card']);
 });
 
 it('changes the visits and the last day of a pass, and takes it away', async () => {
@@ -122,6 +123,7 @@ it('leaves the pass of a membership to the membership', async () => {
     'Let it go on',
     'Take away Ten visits',
     'Give a pass',
+    'Use a gift card',
   ]);
 });
 
@@ -240,4 +242,28 @@ it('sells and gives nothing to someone who is archived', async () => {
   expect(await screen.findByRole('button', { name: 'Take away Ten visits' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Give a pass' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Sell them something' })).toBeNull();
+});
+
+it('gives and takes credit, and turns a gift card into it', async () => {
+  const boss = { ...desk, permissions: [...desk.permissions, { permission: 'money.refund' }] };
+  const done = { '/api/v1/money/credit': {}, '/api/v1/desk/gift-card/use': {} };
+  const drawer = { currency: 'USD', expected: 0, items: [] };
+  const sent = open(AT, { ...answers, ...done, '/api/v1/me': boss, '/api/v1/money/cash': drawer });
+  await press('Give or take credit');
+  await type('How much, in USD', '0');
+  await type('Why, for staff only', 'A cold day');
+  await press('Save');
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  await type('How much, in USD', '-5.50');
+  await press('Save');
+  await isClosed();
+  await press('Use a gift card');
+  await type('Code of the gift card', 'ABCD');
+  await pressLast('Use a gift card');
+  await isClosed();
+  const at = { studio_id: 'stu_1', person_id: 'per_5' };
+  expect(sent.map(({ input }) => input)).toEqual([
+    { ...at, amount: -550, note: 'A cold day' },
+    { ...at, code: 'ABCD' },
+  ]);
 });

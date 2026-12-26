@@ -191,7 +191,7 @@ pub enum ProductTerms {
     Membership { every: BillingInterval, uses: UsesPerPeriod, commitment: Option<Months>,
                  freeze: FreezePolicy, sign_up_fee: Cents, rollover: Option<NonZeroU16> },
     Course     { run: Id<CourseRun> },
-    GiftCard   { choices: NonEmpty<Cents>, custom: Option<RangeInclusive<Cents>>, valid: Option<Days> },
+    GiftCard   { choices: NonEmpty<Cents>, custom: Option<RangeInclusive<Cents>>, lasts: Lasts },
     Retail     { stock_tracked: Stock },
     Fee        { reason: FeeReason },
     Rental     { per: NonZeroMinutes },
@@ -252,12 +252,24 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - **A discount code can be used by clients who pay by card and by staff at the desk.** It takes off a part or an amount, and may have a first and a last moment, a limit for all sales and one for each client. It has at least one letter, so the desk never takes one for an amount. Capitals do not matter.
 - **Whoever made the code decided what it gives away.** So staff need no right to give passes for it, even when it takes the whole price. It can be used for anything that is sold. A sale that is given up does not count as a use, but one that is paid back does. Of a membership only the first payment is cheaper.
 - **When a code leaves nothing to pay, a client alone gets one thing with it, and no membership.** Otherwise one use could empty the shop, or begin a membership without a card for its next period. The desk can still do both.
-- Gift cards and rentals are sold in their own way, because they need more than money. How someone joins a course or a membership is told elsewhere on this page.
+- Rentals are sold in their own way, because they need more than money. How someone joins a course or a membership is told elsewhere on this page.
 - **A refund is for one line or for the tip, and goes with one payment.** It needs a reason and a strong sign-in. If the pass ends with it, no coming booking may have a place with it. What a client is owed goes back in a pause as well.
 - **Money that came by card goes back through Stripe, and counts as gone from that moment.** So nobody can pay it back twice while it is on its way. Money that came in another way, or that staff hand back in cash, is only noted.
 - **When a refund does not arrive, its money is the studio's again.** The books say so from that day, and the pass or the membership is worth what it was. One that ended stays ended: then the money is income, and the next refund takes from it.
 - **Who sold it bears the refund.** Another owner in the franchise keeps what they are owed for visits at their studio. When all the money goes back, the seller's income from classes is lower by those visits, which were given for nothing.
 - A visit that is booked and not over yet counts as used. A refund takes its share from income, and the visit is income again when it is settled.
+
+### Credit and gift cards
+
+- **Credit is money that a merchant owes a client, for them to spend there.** It comes from a refund, from a gift card, or from staff who give some. Each change is a row, and their sum never goes below zero. Another owner in the franchise does not take it, because the money is not with them.
+- **Credit pays for anything at the desk,** also for a part of it. On the web, the client says so before they buy, and it pays for anything but a membership, which needs a card for its next periods anyway.
+- A card is never asked for only a few cents next to credit, because Stripe takes no such payment. Credit pays a little less then.
+- **On the web, credit that is not enough is taken when the card has paid the rest.** So nobody loses credit to a payment that never comes. If the credit was spent meanwhile, the card money goes back.
+- Staff who may pay money back may give credit and take it back, with a reason and a strong sign-in. What is given for nothing is a cost.
+- **A gift card is worth what it costs, and becomes credit once, as a whole.** Its buyer chooses the amount from those on offer. So there is one balance to look after for each client, and no cents left on cards.
+- **Its code has 16 letters and digits, and whoever has it can use it.** The buyer can see the code again, and so can the desk if it was sold there. Of one bought on the web, staff never see it. It is stored sealed, with a hash to find it. Trying codes has the same limit as signing in.
+- **A gift card that nobody used can be paid back, as a whole.** From that moment its code does nothing. If two payments paid it, each gives back its part. If the money does not arrive, the card is good again.
+- After its last day, by the clock of the merchant, it cannot be used or paid back. What was paid for it is then breakage. Some places have laws about how long a gift card must last, so how long is the merchant's choice.
 
 ### Money and the books
 
@@ -280,12 +292,15 @@ Every money event writes a balanced entry through one function per event, in `co
 | Cash counted, and some is missing | other_expense | cash_on_hand |
 | Cash taken to the bank | bank | cash_on_hand |
 | Gift card sold | receivable | gift_card_liability |
-| Paid with a gift card | gift_card_liability | receivable |
+| Gift card turned into credit | gift_card_liability | client_credit |
+| Gift card that ran out | gift_card_liability | breakage_income |
+| Paid with credit | client_credit | receivable |
+| Credit given for nothing | other_expense | client_credit |
 | Membership month | receivable | deferred_revenue, then revenue_memberships for each day passed |
 | Refund | tax_payable in proportion; deferred_revenue and revenue by the rule below | provider_clearing, or how it is paid back |
 | Instructor statement released | instructor_cost | instructor_payable |
 
-- **A sale and its payments are separate entries that meet in `receivable`.** So an order paid with a gift card and a card, a deposit, or an invoice paid weeks later all follow the same two rules. Goods that are handed over at once, such as a mat, are income with the sale.
+- **A sale and its payments are separate entries that meet in `receivable`.** So an order paid with credit and a card, a deposit, or an invoice paid weeks later all follow the same two rules. Goods that are handed over at once, such as a mat, are income with the sale.
 - **What a use is worth:** an equal share of what is left on the pass. So the last use takes the last cent, also when a refund lowered the value halfway. Visits of a membership are worth nothing by themselves, because its days are.
 - **A refund of a partly used pass:** when the client keeps the pass, it is a lower price for all of it, so the used and the unused part shrink in proportion. When the pass ends, the unused part is paid back first; what is left of it stays on the pass that ended, and is breakage. A later refund takes from that first.
 - **Tax rates are in millionths,** because some are finer than a hundredth of a percent. Tax is worked out for each line and rounded half up. A gift card has no tax and no discount: what it buys is taxed.

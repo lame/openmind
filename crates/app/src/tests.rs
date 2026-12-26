@@ -32,11 +32,13 @@ mod cash;
 mod change_sets;
 mod clips;
 mod courses;
+mod credit;
 mod desk;
 mod discounts;
 mod experiments;
 mod feeds;
 mod forms;
+mod gift_cards;
 mod homes;
 mod levels;
 mod links;
@@ -535,6 +537,10 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_order", ProblemCode::NotFound),
     ("plan_result", ProblemCode::NotFound),
     ("refund_order", ProblemCode::NotFound),
+    ("change_credit", ProblemCode::NotFound),
+    ("get_gift_card_code", ProblemCode::NotFound),
+    ("use_gift_card", ProblemCode::UnknownGiftCard),
+    ("use_gift_card_for_client", ProblemCode::UnknownGiftCard),
     ("note_money_returned", ProblemCode::NotFound),
     ("freeze_membership", ProblemCode::NotFound),
     ("freeze_my_membership", ProblemCode::NotFound),

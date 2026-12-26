@@ -55,6 +55,8 @@ kinds! {
     Price = "prc",
     TaxRate = "tax",
     Discount = "dsc",
+    CreditMove = "crd",
+    GiftCard = "gft",
     Order = "ord",
     OrderLine = "oln",
     Payment = "pay",

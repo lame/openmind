@@ -1149,6 +1149,11 @@
             "const": "original",
             "description": "The way it came.",
             "type": "string"
+          },
+          {
+            "const": "credit",
+            "description": "The buyer can spend it at the same merchant later.",
+            "type": "string"
           }
         ]
       },
@@ -2192,6 +2197,12 @@
       "CardForm": {
         "description": "What a page needs to show the card form of Stripe.",
         "properties": {
+          "by_card": {
+            "description": "What is paid by card. Credit pays the rest of the order, once this is paid.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "client_secret": {
             "description": "Opens the form. Missing while the payment is still being made, so ask again a moment later,\nand once there is nothing left to do.",
             "type": [
@@ -2239,6 +2250,7 @@
         },
         "required": [
           "order",
+          "by_card",
           "is_bill",
           "state",
           "declined",
@@ -2532,6 +2544,40 @@
           "join_until",
           "single_visits",
           "version"
+        ],
+        "type": "object"
+      },
+      "ChangeCredit": {
+        "additionalProperties": false,
+        "description": "Gives a client credit for nothing, or takes some back.",
+        "properties": {
+          "amount": {
+            "description": "Below zero to take some back.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "note": {
+            "description": "Why, for staff.",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "description": "It can be spent at every studio of the same merchant.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "amount",
+          "note"
         ],
         "type": "object"
       },
@@ -3669,7 +3715,7 @@
                 "type": "null"
               }
             ],
-            "description": "Nothing for an order that costs nothing, which is paid at once."
+            "description": "Nothing for an order without a rest to pay by card. It is paid at once."
           }
         },
         "required": [
@@ -5362,6 +5408,119 @@
         ],
         "type": "object"
       },
+      "CreditInfo": {
+        "properties": {
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          },
+          "left": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "merchant_name": {
+            "type": "string"
+          },
+          "moves": {
+            "description": "The last 50, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/CreditMoveInfo"
+            },
+            "type": "array"
+          },
+          "studio_ids": {
+            "description": "The studios where it can be spent.",
+            "items": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "time_zone": {
+            "description": "The clock of the merchant, such as `America/New_York`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "merchant_name",
+          "studio_ids",
+          "currency",
+          "time_zone",
+          "left",
+          "moves"
+        ],
+        "type": "object"
+      },
+      "CreditMoveInfo": {
+        "properties": {
+          "amount": {
+            "description": "Below zero when it was spent or taken back.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "at": {
+            "type": "string"
+          },
+          "note": {
+            "description": "What staff wrote, for staff only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CreditReason"
+          }
+        },
+        "required": [
+          "amount",
+          "reason",
+          "at"
+        ],
+        "type": "object"
+      },
+      "CreditReason": {
+        "description": "Why the credit of a client changed.",
+        "oneOf": [
+          {
+            "enum": [
+              "spent",
+              "refund",
+              "gift_card",
+              "import"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "given",
+            "description": "Staff gave it for nothing, or took it back.",
+            "type": "string"
+          }
+        ]
+      },
+      "Credits": {
+        "description": "One for each merchant where they ever had some. Credit of one cannot be spent at another.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CreditInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "CustomAmount": {
         "additionalProperties": false,
         "properties": {
@@ -5489,7 +5648,7 @@
         "type": "object"
       },
       "DeskTender": {
-        "description": "Money that does not come through Openmind.",
+        "description": "Money that is there at once, and that no provider brings.",
         "oneOf": [
           {
             "enum": [
@@ -5501,6 +5660,11 @@
           {
             "const": "external",
             "description": "Paid elsewhere, such as with a card machine of the studio or by a transfer.",
+            "type": "string"
+          },
+          {
+            "const": "credit",
+            "description": "What the buyer has to spend at this merchant.",
             "type": "string"
           }
         ]
@@ -7105,6 +7269,19 @@
             "type": "object"
           },
           {
+            "description": "A code that someone turns into credit.",
+            "properties": {
+              "type": {
+                "const": "gift_card",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
             "description": "It is handed over, or it is a fee. Nothing is left to give.",
             "properties": {
               "type": {
@@ -7169,6 +7346,91 @@
         "required": [
           "client_id",
           "redirect_uri"
+        ],
+        "type": "object"
+      },
+      "GiftCardCode": {
+        "properties": {
+          "code": {
+            "description": "Such as `ABCD-EFGH-IJKL-MNOP`. Whoever has it can use the card.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "GiftCardInfo": {
+        "description": "One that was bought. Its code is asked for by itself, because it is as good as money.",
+        "properties": {
+          "gift_card_id": {
+            "pattern": "^gft_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "last_day": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/GiftCardState"
+          }
+        },
+        "required": [
+          "gift_card_id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "GiftCardState": {
+        "oneOf": [
+          {
+            "enum": [
+              "active"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "used",
+            "description": "It became the credit of someone.",
+            "type": "string"
+          },
+          {
+            "const": "void",
+            "description": "It was paid back.",
+            "type": "string"
+          },
+          {
+            "const": "expired",
+            "description": "Nobody used it in time.",
+            "type": "string"
+          }
+        ]
+      },
+      "GiftCardUsed": {
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          },
+          "merchant_id": {
+            "description": "Where the credit can be spent.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "amount",
+          "currency"
         ],
         "type": "object"
       },
@@ -9924,6 +10186,10 @@
       },
       "OrderInfo": {
         "properties": {
+          "at_desk": {
+            "description": "Sold by staff, and not bought on the web or billed by itself.",
+            "type": "boolean"
+          },
           "buyer_id": {
             "pattern": "^per_[0-9a-z]{26}$",
             "type": [
@@ -10026,6 +10292,7 @@
           }
         },
         "required": [
+          "at_desk",
           "order_id",
           "number",
           "studio_id",
@@ -10059,6 +10326,17 @@
               "string",
               "null"
             ]
+          },
+          "gift_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GiftCardInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The gift card it gave."
           },
           "gives": {
             "$ref": "#/components/schemas/Fulfilment",
@@ -12301,6 +12579,16 @@
             "type": "string"
           },
           {
+            "const": "unknown_gift_card",
+            "description": "There is no such gift card.",
+            "type": "string"
+          },
+          {
+            "const": "gift_card_over",
+            "description": "The gift card was used or paid back, or nobody used it in time.",
+            "type": "string"
+          },
+          {
             "const": "needs_review",
             "description": "A colleague who may has to look at it first.",
             "type": "string"
@@ -14276,6 +14564,16 @@
       "SaleLine": {
         "additionalProperties": false,
         "properties": {
+          "amount": {
+            "default": null,
+            "description": "Of a gift card, whose buyer chooses it. Anything else has its price.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "for_person_id": {
             "default": null,
             "description": "Who gets the pass. The buyer, if nobody is named.",
@@ -15847,6 +16145,11 @@
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "use_credit": {
+            "default": false,
+            "description": "Pay with the caller's credit first, as far as it goes. Not for a membership, which needs a\ncard.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -17100,6 +17403,43 @@
         "required": [
           "given_name",
           "family_name"
+        ],
+        "type": "object"
+      },
+      "UseGiftCard": {
+        "additionalProperties": false,
+        "description": "Turns a gift card into the caller's credit, once and as a whole.",
+        "properties": {
+          "code": {
+            "description": "Dashes, spaces and small letters do not matter.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "UseGiftCardForClient": {
+        "additionalProperties": false,
+        "description": "Turns a gift card into the credit of a client at the desk.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "code"
         ],
         "type": "object"
       },
@@ -21398,7 +21738,7 @@
     },
     "/api/v1/checkout/start": {
       "post": {
-        "description": "Works out what the caller pays for visits, packs, memberships, courses and things, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
+        "description": "Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
         "operationId": "start_checkout",
         "parameters": [
           {
@@ -21420,12 +21760,14 @@
                 "code": null,
                 "lines": [
                   {
+                    "amount": null,
                     "for_person_id": null,
                     "product_id": "prd_00000000010000000000000000",
                     "quantity": 1
                   }
                 ],
-                "studio_id": "stu_00000000010000000000000000"
+                "studio_id": "stu_00000000010000000000000000",
+                "use_credit": false
               },
               "schema": {
                 "$ref": "#/components/schemas/StartCheckout"
@@ -22691,6 +23033,63 @@
         "summary": "Let it pass"
       }
     },
+    "/api/v1/desk/gift-card/use": {
+      "post": {
+        "description": "Turns a gift card into credit of a client who brought it to the desk. It happens once, with the whole amount.",
+        "operationId": "use_gift_card_for_client",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "ABCD-EFGH-IJKL-MNOP",
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UseGiftCardForClient"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiftCardUsed"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Use a gift card for a client"
+      }
+    },
     "/api/v1/desk/no-show": {
       "post": {
         "description": "Notes that someone did not come. The studio's rules say whether the visit is used up. A day after the end it happens by itself to whoever was not checked in.",
@@ -22973,7 +23372,7 @@
     },
     "/api/v1/desk/sale/pay": {
       "post": {
-        "description": "Notes how a sale was paid: in cash, by check or elsewhere, such as with the studio's card machine. The amounts must add up to the total. Then the client has what they bought.",
+        "description": "Notes how a sale was paid: in cash, by check, with the buyer's credit, or elsewhere, such as with the studio's card machine. The amounts must add up to the total. Then the client has what they bought.",
         "operationId": "pay_sale",
         "parameters": [
           {
@@ -23034,7 +23433,7 @@
     },
     "/api/v1/desk/sale/start": {
       "post": {
-        "description": "Works out what someone pays for visits, packs, memberships, courses, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
+        "description": "Works out what someone pays for visits, packs, memberships, courses, things, fees and gift cards, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
         "operationId": "start_sale",
         "parameters": [
           {
@@ -23057,6 +23456,7 @@
                 "discount": null,
                 "lines": [
                   {
+                    "amount": null,
                     "for_person_id": null,
                     "product_id": "prd_00000000010000000000000000",
                     "quantity": 1
@@ -23803,6 +24203,101 @@
           }
         },
         "summary": "Say when a form is asked"
+      }
+    },
+    "/api/v1/gift-cards/code": {
+      "get": {
+        "description": "The code of a gift card, for whoever bought it, and for the desk if it was sold there. Whoever has the code can use the card.",
+        "operationId": "get_gift_card_code",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "gift_card_id",
+            "required": true,
+            "schema": {
+              "pattern": "^gft_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiftCardCode"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The code of a gift card"
+      }
+    },
+    "/api/v1/gift-cards/use": {
+      "post": {
+        "description": "Turns a gift card into credit of the person who asks. It happens once, with the whole amount. The credit pays for what the same merchant sells. On the web, it does not pay for memberships.",
+        "operationId": "use_gift_card",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "ABCD-EFGH-IJKL-MNOP"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UseGiftCard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiftCardUsed"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Use a gift card"
       }
     },
     "/api/v1/instructors": {
@@ -27225,6 +27720,35 @@
         "summary": "Choose whether I get news by email"
       }
     },
+    "/api/v1/me/credit": {
+      "get": {
+        "description": "What the person who asks has to spend, at each merchant, and how it came and went.",
+        "operationId": "list_my_credit",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Credits"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My credit"
+      }
+    },
     "/api/v1/me/family": {
       "get": {
         "description": "The people whom the person who asks looks after, such as their children, and whether they may book and pay for each.",
@@ -28697,6 +29221,64 @@
         "summary": "Close a month"
       }
     },
+    "/api/v1/money/credit": {
+      "post": {
+        "description": "Gives a client credit for nothing, such as for a bad day, or takes some back. They can spend it at the studios of the same merchant. In the books it is a cost. To pay back something that was bought, use a refund.",
+        "operationId": "change_credit",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 0,
+                "note": "The heating did not work",
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCredit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Give a client credit"
+      }
+    },
     "/api/v1/money/payouts": {
       "get": {
         "description": "What the Stripe account of a merchant sent to its bank, what is still in it, and what a person has to look at there: disputes, refunds that were made at Stripe itself, and what we do not know.",
@@ -28744,7 +29326,7 @@
     },
     "/api/v1/money/refund": {
       "post": {
-        "description": "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.",
+        "description": "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.",
         "operationId": "refund_order",
         "parameters": [
           {
@@ -30103,6 +30685,46 @@
           }
         },
         "summary": "Add a person"
+      }
+    },
+    "/api/v1/people/credit": {
+      "get": {
+        "description": "What a client has to spend, at each merchant, and how it came and went.",
+        "operationId": "list_client_credit",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Credits"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The credit of a client"
       }
     },
     "/api/v1/people/forms": {

@@ -7,6 +7,11 @@ agents: never
   refund_order *
   note_money_returned *
 
+people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: nobody
+sign-in: again, with all factors
+agents: never
+  change_credit
+
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
@@ -31,6 +36,7 @@ sign-in: usual
 agents: with ReadMoney
   get_order *
   list_client_orders
+  list_client_credit
 
 people: Owner Admin Manager FrontDesk Bookkeeper; of the studio: Owner Admin Manager FrontDesk Bookkeeper; of another: nobody
 sign-in: usual
@@ -169,6 +175,7 @@ agents: never
   list_at_desk
   count_cash
   start_sale
+  use_gift_card_for_client
   add_client_place
   remove_client_place *
   note_paper_form *
@@ -491,6 +498,7 @@ agents: never
   note_arrival
   set_my_reminders
   list_my_orders
+  list_my_credit
   list_my_memberships
   start_checkout
   get_card_form *
@@ -502,6 +510,8 @@ agents: never
   use_my_card *
   remove_my_card *
   pay_my_bill *
+  get_gift_card_code *
+  use_gift_card
   freeze_my_membership *
   unfreeze_my_membership *
   end_my_membership *

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { dateText } from '../../domain/days.ts';
+import { amountsOf } from '../../domain/gift.ts';
 import { amountOf, amountText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -58,8 +59,38 @@ function readMembership(typed: Typed, currency: string): Of<'membership'> {
   };
 }
 
-/** What can be made here. Gift cards and rooms by the hour have no screen to buy them yet. */
-export const KINDS = ['pack', 'drop_in', 'membership', 'course', 'retail', 'fee'] as const;
+function readGift(typed: Typed, currency: string): Of<'gift_card'> {
+  const [least, most] = [typed.text('least'), typed.text('most')];
+  return {
+    type: 'gift_card',
+    choices: amountsOf(typed.text('choices'), currency) ?? [],
+    custom:
+      least === '' && most === ''
+        ? null
+        : { least: amountOf(least, currency) ?? 0, most: amountOf(most, currency) ?? 0 },
+    lasts: readLasts(typed),
+  };
+}
+
+/** What is wrong with the amounts of a gift card. */
+function giftMisfits(typed: Typed, currency: string): string[] {
+  const { choices, custom } = readGift(typed, currency);
+  const isUnread = amountsOf(typed.text('choices'), currency) === null;
+  const isNone = choices.length === 0 && custom == null;
+  const fits = custom == null || (custom.least > 0 && custom.least <= custom.most);
+  return [...(isUnread || isNone ? ['choices'] : []), ...(fits ? [] : ['least', 'most'])];
+}
+
+/** What can be made here. Rooms by the hour have no screen to buy them yet. */
+export const KINDS = [
+  'pack',
+  'drop_in',
+  'membership',
+  'course',
+  'gift_card',
+  'retail',
+  'fee',
+] as const;
 export type Made = (typeof KINDS)[number];
 
 const READ: Readonly<Record<Made, (typed: Typed, currency: string) => Terms>> = {
@@ -67,6 +98,7 @@ const READ: Readonly<Record<Made, (typed: Typed, currency: string) => Terms>> = 
   pack: (typed) => ({ type: 'pack', uses: typed.number('uses'), valid: readValid(typed) }),
   membership: readMembership,
   course: (typed) => ({ type: 'course', run: typed.text('run') }),
+  gift_card: readGift,
   retail: () => ({ type: 'retail' }),
   fee: () => ({ type: 'fee' }),
 };
@@ -99,13 +131,18 @@ const fits = (text: string, most: number): boolean =>
   text === '' || (/^\d{1,5}$/.test(text) && Number(text) >= 1 && Number(text) <= most);
 
 /** The filled fields that hold no number from one on, or no amount. */
-export function termsMisfits(typed: Typed, currency: string): string[] {
+export function termsMisfits(typed: Typed, kind: Kind, currency: string): string[] {
   const inMonths = typed.text('lasts.unit') === 'months';
   const counts = Object.entries({ ...MOST, ...(inMonths && { lasts: 255 }) })
     .filter(([name, most]) => !fits(typed.text(name), most))
     .map(([name]) => name);
   const fee = typed.text('sign_up_fee');
-  return fee === '' || amountOf(fee, currency) !== null ? counts : [...counts, 'sign_up_fee'];
+  const isFee = fee === '' || amountOf(fee, currency) !== null;
+  return [
+    ...counts,
+    ...(isFee ? [] : ['sign_up_fee']),
+    ...(kind === 'gift_card' ? giftMisfits(typed, currency) : []),
+  ];
 }
 
 export function TermsFields({
@@ -126,9 +163,10 @@ export function TermsFields({
       return <MembershipFields now={now} currency={currency} />;
     case 'course':
       return now === undefined ? <CourseField /> : null;
+    case 'gift_card':
+      return <GiftFields now={now} currency={currency} />;
     case 'retail':
     case 'fee':
-    case 'gift_card':
     case 'rental':
       return null;
   }
@@ -151,9 +189,52 @@ function PackFields({ now }: { now: Terms | undefined }) {
 
 const USUAL = { starts: 'first_use', lasts: { type: 'months', count: 6 } } as const;
 
+function GiftFields({ now, currency }: { now: Terms | undefined; currency: string }) {
+  const texts = useMessages().creditPage;
+  const { choices, custom, lasts } =
+    now?.type === 'gift_card'
+      ? now
+      : { choices: [], custom: null, lasts: { type: 'forever' } as const };
+  const typed = (amount: number | undefined) =>
+    amount === undefined ? '' : amountText(amount, currency);
+  return (
+    <>
+      <TextField
+        name="choices"
+        label={texts.fixed(currency)}
+        hint={texts.fixedHint}
+        value={choices.map(typed).join(' ')}
+      />
+      <TextField
+        name="least"
+        label={texts.least(currency)}
+        hint={texts.rangeHint}
+        value={typed(custom?.least)}
+      />
+      <TextField name="most" label={texts.most(currency)} value={typed(custom?.most)} />
+      <LastsFields lasts={lasts} />
+    </>
+  );
+}
+
 function ValidFields({ now }: { now: Terms | undefined }) {
   const texts = useMessages().productsPage;
   const { lasts, starts } = now !== undefined && 'valid' in now ? now.valid : USUAL;
+  return (
+    <>
+      <LastsFields lasts={lasts} />
+      <SelectField
+        name="starts"
+        label={texts.starts}
+        value={starts}
+        choices={STARTS.map((one) => [one, texts.startsOn[one]])}
+      />
+    </>
+  );
+}
+
+function LastsFields({ lasts }: { lasts: Lasts }) {
+  const texts = useMessages().productsPage;
   return (
     <>
       <TextField
@@ -168,12 +249,6 @@ function ValidFields({ now }: { now: Terms | undefined }) {
         label={texts.lastsIn}
         value={lasts.type === 'forever' ? 'months' : lasts.type}
         choices={UNITS.map((one) => [one, texts.units[one]])}
-      />
-      <SelectField
-        name="starts"
-        label={texts.starts}
-        value={starts}
-        choices={STARTS.map((one) => [one, texts.startsOn[one]])}
       />
     </>
   );

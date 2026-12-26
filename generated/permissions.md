@@ -228,9 +228,11 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `unfreeze_pass` | ReachesPeople | `CanSomewhere(PassesAdjust)` | EditPeople | OwnPages |
 | `end_pass` | Money | `CanSomewhere(PassesAdjust)` | EditPeople | OwnPages |
 | `list_my_orders` | Reads | `SignedIn` | only a person | StudioSites |
+| `list_my_credit` | Reads | `SignedIn` | only a person | StudioSites |
 | `list_sales` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
 | `get_order` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_client_orders` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
+| `list_client_credit` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_owed` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
 | `list_client_memberships` | Reads | `CanSomewhere(PeopleView)` | ReadMoney | OwnPages |
 | `list_my_memberships` | Reads | `SignedIn` | only a person | StudioSites |
@@ -248,6 +250,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `pay_my_bill` | Money | `SignedIn` | only a person | OwnPages |
 | `drop_sale` | Draft | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `refund_order` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
+| `change_credit` | Money | `Strong(Can(MoneyRefund, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `get_gift_card_code` | Reads | `SignedIn` | only a person | OwnPages |
+| `use_gift_card` | Money | `SignedIn` | only a person | OwnPages |
+| `use_gift_card_for_client` | Money | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `list_unused_money` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
 | `note_money_returned` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
 | `freeze_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |

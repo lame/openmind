@@ -21,6 +21,7 @@ use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
 use crate::checkout::balance::read_all;
 use crate::forms::signing::ANSWERS_KEPT;
+use crate::gift_cards;
 use crate::marketing::{moving, results};
 use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
@@ -175,7 +176,8 @@ fn move_waitlists(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault
     }))
 }
 
-/// Nothing can be booked with a pass after its last day anyway, so this only keeps the books right.
+/// Nobody can use a pass or a gift card after its last day anyway, so this only keeps the books
+/// right.
 fn end_passes(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     let job = JobName::EndPasses;
     let column = "cursor_json";
@@ -185,7 +187,12 @@ fn end_passes(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     let reached = worth::end_passes(after_this.as_ref(), PASSES_AT_ONCE, repos, ask)?;
     let cursor = serde_json::to_string(&reached).map_err(|_| DbFault::TooLarge)?;
     repos.jobs().set_cursor(job, &cursor, ask.now)?;
-    let pause = if reached.is_some() { PAUSE } else { QUARTER };
+    let more_cards = gift_cards::end_old(repos, ask)?;
+    let pause = if reached.is_some() || more_cards {
+        PAUSE
+    } else {
+        QUARTER
+    };
     Ok(after(ask.now, pause))
 }
 

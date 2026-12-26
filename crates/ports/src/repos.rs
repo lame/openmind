@@ -48,12 +48,14 @@ pub mod change_sets;
 pub mod connections;
 pub mod consents;
 pub mod courses;
+pub mod credit;
 pub mod directory;
 pub mod discounts;
 pub mod experiments;
 pub mod factors;
 pub mod feeds;
 pub mod forms;
+pub mod gift_cards;
 pub mod homes;
 pub mod jobs;
 pub mod levels;
@@ -91,12 +93,14 @@ use change_sets::ChangeSetRepo;
 use connections::ConnectionRepo;
 use consents::ConsentRepo;
 use courses::CourseRepo;
+use credit::CreditRepo;
 use directory::DirectoryRepo;
 use discounts::DiscountRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use feeds::FeedRepo;
 use forms::FormRepo;
+use gift_cards::GiftCardRepo;
 use homes::HomeRepo;
 use jobs::JobRepo;
 use levels::LevelRepo;
@@ -154,6 +158,8 @@ pub trait Repos {
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
+    fn credit(&self) -> &dyn CreditRepo;
+    fn gift_cards(&self) -> &dyn GiftCardRepo;
     fn campaigns(&self) -> &dyn CampaignRepo;
     fn discounts(&self) -> &dyn DiscountRepo;
     fn card_payments(&self) -> &dyn CardPaymentRepo;
@@ -459,6 +465,10 @@ pub enum DomainEvent {
     ProductChanged {
         product: Id<Product>,
     },
+    /// What a client has to spend.
+    CreditChanged {
+        person: Id<Person>,
+    },
     /// A code, or when it works.
     DiscountChanged {
         discount: Id<Discount>,
@@ -623,7 +633,7 @@ impl DomainEvent {
             task task: TaskChanged;
             post post: PostChanged;
             campaign campaign: CampaignChanged;
-            person person: PersonJoined | PersonChanged | PersonArchived | PersonRestored
+            person person: PersonJoined | PersonChanged | CreditChanged | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;

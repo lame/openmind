@@ -21,6 +21,10 @@ pub struct StartCheckout {
     #[serde(default)]
     #[schemars(length(max = 40))]
     pub code: Option<String>,
+    /// Pay with the caller's credit first, as far as it goes. Not for a membership, which needs a
+    /// card.
+    #[serde(default)]
+    pub use_credit: bool,
 }
 
 /// Asks what became of the payment. A page sends it when the card form says that it is done.
@@ -46,7 +50,7 @@ pub struct GetCardForm {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Checkout {
     pub order: OrderInfo,
-    /// Nothing for an order that costs nothing, which is paid at once.
+    /// Nothing for an order without a rest to pay by card. It is paid at once.
     pub payment: Option<CardPayment>,
 }
 
@@ -97,6 +101,8 @@ pub struct NoteMoneyReturned {
 pub struct CardForm {
     /// What is paid for, so that the page can say how much before the card is filled in.
     pub order: OrderInfo,
+    /// What is paid by card. Credit pays the rest of the order, once this is paid.
+    pub by_card: Cents,
     /// A bill of a membership. It is still owed when this payment comes to nothing.
     pub is_bill: bool,
     /// An order that is paid has succeeded, also if it cost nothing.

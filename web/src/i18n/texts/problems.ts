@@ -56,6 +56,8 @@ export const problems = both<Texts>(
       'This code was used as often as it can be. A purchase that you began and did not finish counts for half an hour.',
     discount_not_for_this:
       'With this code there is nothing to pay, so it works for one thing at a time and for no membership. Ask the studio.',
+    unknown_gift_card: 'There is no gift card with this code here. Check how it is written.',
+    gift_card_over: 'This gift card was used or paid back, or has run out.',
     no_cards: 'This studio does not take cards here at the moment.',
     pass_frozen: 'This pass is frozen. Unfreeze it first.',
     no_marketing_email:
@@ -116,6 +118,9 @@ export const problems = both<Texts>(
       'Este código ya se usó todas las veces que se puede. Una compra que empezaste y no terminaste cuenta por media hora.',
     discount_not_for_this:
       'Con este código no hay nada que pagar, así que sirve para una sola cosa a la vez y para ninguna membresía. Pregunta en el estudio.',
+    unknown_gift_card:
+      'Aquí no hay ninguna tarjeta de regalo con este código. Revisa cómo está escrito.',
+    gift_card_over: 'Esta tarjeta de regalo ya se usó, se devolvió o venció.',
     no_cards: 'Este estudio no acepta tarjetas aquí por ahora.',
     pass_frozen: 'Este pase está congelado. Descongélalo primero.',
     no_marketing_email:

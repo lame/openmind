@@ -11,6 +11,8 @@ use openmind_core::payment::RefundState;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::gift_cards::GiftCardInfo;
+
 /// Works out what someone has to pay, and holds that for half an hour.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -37,6 +39,9 @@ pub struct SaleLine {
     /// Who gets the pass. The buyer, if nobody is named.
     #[serde(default)]
     pub for_person_id: Option<Id<Person>>,
+    /// Of a gift card, whose buyer chooses it. Anything else has its price.
+    #[serde(default)]
+    pub amount: Option<Cents>,
 }
 
 fn one() -> u32 {
@@ -78,7 +83,7 @@ pub struct DeskPayment {
     pub amount: Cents,
 }
 
-/// Money that does not come through Openmind.
+/// Money that is there at once, and that no provider brings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DeskTender {
@@ -86,6 +91,8 @@ pub enum DeskTender {
     Check,
     /// Paid elsewhere, such as with a card machine of the studio or by a transfer.
     External,
+    /// What the buyer has to spend at this merchant.
+    Credit,
 }
 
 impl From<DeskTender> for Tender {
@@ -94,6 +101,7 @@ impl From<DeskTender> for Tender {
             DeskTender::Cash => Self::Cash,
             DeskTender::Check => Self::Check,
             DeskTender::External => Self::External,
+            DeskTender::Credit => Self::Credit,
         }
     }
 }
@@ -170,6 +178,8 @@ pub struct Orders {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct OrderInfo {
+    /// Sold by staff, and not bought on the web or billed by itself.
+    pub at_desk: bool,
     pub order_id: Id<Order>,
     /// The one to say aloud.
     pub number: i64,
@@ -214,6 +224,8 @@ pub struct OrderLineInfo {
     pub refunded: Cents,
     /// The pass it gave.
     pub pass_id: Option<Id<Pass>>,
+    /// The gift card it gave.
+    pub gift_card: Option<GiftCardInfo>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

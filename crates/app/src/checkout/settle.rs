@@ -3,6 +3,7 @@
 use openmind_contract::problem::ProblemCode;
 use openmind_core::books::{SourceKind, Tender, payment};
 use openmind_core::merchant::KeepsBooks;
+use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
 use openmind_core::payment::{PaymentEvent, PaymentFailure, PaymentState, PaymentStep, Shown};
 use openmind_ports::database::DbFault;
@@ -17,7 +18,7 @@ use crate::action::{Ask, Stop};
 use crate::books::{Happened, sums, write};
 use crate::courses::joining::check_order;
 use crate::memberships::charge;
-use crate::sales::{check_people, complete, moves, source};
+use crate::sales::{check_people, complete, moves, source, take_one};
 use crate::saved_cards::plan_to_read;
 
 /// Whether an answer of the provider is about this payment.
@@ -156,14 +157,31 @@ fn order_of(row: &CardPaymentRow, repos: &dyn Repos) -> Result<OrderRow, Stop> {
     Ok(order.ok_or(ProblemCode::NotFound)?)
 }
 
+/// What credit has to pay besides the card, and whether there still is as much. The buyer may have
+/// spent it on something else meanwhile.
+fn paid_with_credit(
+    row: &CardPaymentRow,
+    order: &OrderRow,
+    repos: &dyn Repos,
+) -> Result<(Cents, bool), DbFault> {
+    let credit = order.total.minus(row.amount);
+    let credit = credit.map_err(|_| DbFault::TooLarge)?;
+    let left = match &order.buyer {
+        Some(buyer) => repos.credit().left(buyer, &order.merchant)?,
+        None => Cents::ZERO,
+    };
+    Ok((credit, credit <= left))
+}
+
 /// The money came. If what it was for can still be given, it is.
 fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let mut order = order_of(&row, repos)?;
     let lines = repos.orders().lines(&order.id)?;
     let can_give =
         check_people(&order, &lines, repos).and_then(|()| check_order(&order, &lines, repos, ask));
+    let (credit, has_credit) = paid_with_credit(&row, &order, repos)?;
     let fits = match can_give {
-        Ok(()) => order.state == OrderState::AwaitingPayment,
+        Ok(()) => order.state == OrderState::AwaitingPayment && has_credit,
         Err(Stop::Db(fault)) => return Err(fault.into()),
         Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => false,
     };
@@ -188,6 +206,9 @@ fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(),
         source: source(SourceKind::Payment, row.id.as_str()),
     };
     write(repos, ask, &what, sums(payment(Tender::Card, row.amount))?)?;
+    if credit > Cents::ZERO {
+        take_one((Tender::Credit, credit), &order, &books, repos, ask)?;
+    }
     if let Some(payer) = kept_for(&row, &order, &lines) {
         plan_to_read(&payer, ask.now, repos, ask)?;
     }

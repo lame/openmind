@@ -140,6 +140,10 @@ pub enum ProblemCode {
     DiscountUsed,
     /// Without anyone at the desk, the code does not work for what was picked.
     DiscountNotForThis,
+    /// There is no such gift card.
+    UnknownGiftCard,
+    /// The gift card was used or paid back, or nobody used it in time.
+    GiftCardOver,
     /// A colleague who may has to look at it first.
     NeedsReview,
     /// The set-up was done before, so it is closed for good.
@@ -192,8 +196,10 @@ impl ProblemCode {
             | Self::DiscountOver
             | Self::DiscountUsed
             | Self::DiscountNotForThis
+            | Self::GiftCardOver
             | Self::AlreadyThere => 409,
             Self::WrongFields
+            | Self::UnknownGiftCard
             | Self::PostNotReady
             | Self::DailyLimit
             | Self::ClockChange

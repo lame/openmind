@@ -1391,7 +1391,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Start to buy
-         * @description Works out what the caller pays for visits, packs, memberships, courses and things, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.
+         * @description Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.
          */
         readonly post: operations["start_checkout"];
         readonly delete?: never;
@@ -1860,6 +1860,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/desk/gift-card/use": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Use a gift card for a client
+         * @description Turns a gift card into credit of a client who brought it to the desk. It happens once, with the whole amount.
+         */
+        readonly post: operations["use_gift_card_for_client"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/desk/no-show": {
         readonly parameters: {
             readonly query?: never;
@@ -1991,7 +2011,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Take the money for a sale
-         * @description Notes how a sale was paid: in cash, by check or elsewhere, such as with the studio's card machine. The amounts must add up to the total. Then the client has what they bought.
+         * @description Notes how a sale was paid: in cash, by check, with the buyer's credit, or elsewhere, such as with the studio's card machine. The amounts must add up to the total. Then the client has what they bought.
          */
         readonly post: operations["pay_sale"];
         readonly delete?: never;
@@ -2011,7 +2031,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Start a sale
-         * @description Works out what someone pays for visits, packs, memberships, courses, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.
+         * @description Works out what someone pays for visits, packs, memberships, courses, things, fees and gift cards, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.
          */
         readonly post: operations["start_sale"];
         readonly delete?: never;
@@ -2254,6 +2274,46 @@ export interface paths {
          * @description Asks clients for a form before every visit, before visits of some services, or not at all.
          */
         readonly post: operations["set_form_services"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/gift-cards/code": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The code of a gift card
+         * @description The code of a gift card, for whoever bought it, and for the desk if it was sold there. Whoever has the code can use the card.
+         */
+        readonly get: operations["get_gift_card_code"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/gift-cards/use": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Use a gift card
+         * @description Turns a gift card into credit of the person who asks. It happens once, with the whole amount. The credit pays for what the same merchant sells. On the web, it does not pay for memberships.
+         */
+        readonly post: operations["use_gift_card"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -3540,6 +3600,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/credit": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My credit
+         * @description What the person who asks has to spend, at each merchant, and how it came and went.
+         */
+        readonly get: operations["list_my_credit"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/family": {
         readonly parameters: {
             readonly query?: never;
@@ -4120,6 +4200,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/money/credit": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Give a client credit
+         * @description Gives a client credit for nothing, such as for a bad day, or takes some back. They can spend it at the studios of the same merchant. In the books it is a cost. To pay back something that was bought, use a refund.
+         */
+        readonly post: operations["change_credit"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/money/payouts": {
         readonly parameters: {
             readonly query?: never;
@@ -4151,7 +4251,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay money back
-         * @description Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.
+         * @description Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.
          */
         readonly post: operations["refund_order"];
         readonly delete?: never;
@@ -4634,6 +4734,26 @@ export interface paths {
          * @description Adds someone, with an email and a phone number if they gave one. Look them up first, because they may be here already.
          */
         readonly post: operations["create_person"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/credit": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The credit of a client
+         * @description What a client has to spend, at each merchant, and how it came and went.
+         */
+        readonly get: operations["list_client_credit"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6640,7 +6760,7 @@ export interface components {
             readonly secret: string;
         };
         /** @description How money goes back to the client. */
-        readonly BackTo: "cash" | "original";
+        readonly BackTo: "cash" | "original" | "credit";
         /** @description What a restore would bring back. */
         readonly BackupComparison: {
             readonly tables: readonly components["schemas"]["TableThenAndNow"][];
@@ -6980,6 +7100,8 @@ export interface components {
         };
         /** @description What a page needs to show the card form of Stripe. */
         readonly CardForm: {
+            /** @description What is paid by card. Credit pays the rest of the order, once this is paid. */
+            readonly by_card: number;
             /**
              * @description Opens the form. Missing while the payment is still being made, so ask again a moment later,
              *     and once there is nothing left to do.
@@ -7095,6 +7217,16 @@ export interface components {
              * @description The one that was read.
              */
             readonly version: number;
+        };
+        /** @description Gives a client credit for nothing, or takes some back. */
+        readonly ChangeCredit: {
+            /** @description Below zero to take some back. */
+            readonly amount: number;
+            /** @description Why, for staff. */
+            readonly note: string;
+            readonly person_id: string;
+            /** @description It can be spent at every studio of the same merchant. */
+            readonly studio_id: string;
         };
         /**
          * @description Sales that were started keep what they had. To end a code, set `until` to now, or to its `from` if
@@ -7426,7 +7558,7 @@ export interface components {
         };
         readonly Checkout: {
             readonly order: components["schemas"]["OrderInfo"];
-            /** @description Nothing for an order that costs nothing, which is paid at once. */
+            /** @description Nothing for an order without a rest to pay by card. It is paid at once. */
             readonly payment?: components["schemas"]["CardPayment"] | null;
         };
         readonly ChosenVersion: {
@@ -7987,6 +8119,34 @@ export interface components {
             readonly state: components["schemas"]["TaskState"];
             readonly studio_id: string;
         };
+        readonly CreditInfo: {
+            /** @description Three letters, such as `USD`. */
+            readonly currency: string;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly left: number;
+            readonly merchant_id: string;
+            readonly merchant_name: string;
+            /** @description The last 50, the newest first. */
+            readonly moves: readonly components["schemas"]["CreditMoveInfo"][];
+            /** @description The studios where it can be spent. */
+            readonly studio_ids: readonly string[];
+            /** @description The clock of the merchant, such as `America/New_York`. */
+            readonly time_zone: string;
+        };
+        readonly CreditMoveInfo: {
+            /** @description Below zero when it was spent or taken back. */
+            readonly amount: number;
+            readonly at: string;
+            /** @description What staff wrote, for staff only. */
+            readonly note?: string | null;
+            readonly reason: components["schemas"]["CreditReason"];
+        };
+        /** @description Why the credit of a client changed. */
+        readonly CreditReason: ("spent" | "refund" | "gift_card" | "import") | "given";
+        /** @description One for each merchant where they ever had some. Credit of one cannot be spent at another. */
+        readonly Credits: {
+            readonly items: readonly components["schemas"]["CreditInfo"][];
+        };
         readonly CustomAmount: {
             /** @description Whole cents: 1999 is 19.99 */
             readonly least: number;
@@ -8019,8 +8179,8 @@ export interface components {
             readonly amount: number;
             readonly with: components["schemas"]["DeskTender"];
         };
-        /** @description Money that does not come through Openmind. */
-        readonly DeskTender: ("cash" | "check") | "external";
+        /** @description Money that is there at once, and that no provider brings. */
+        readonly DeskTender: ("cash" | "check") | "external" | "credit";
         /**
          * @description What of it is not in the room. The app stores have rules of their own for that.
          * @enum {string}
@@ -8482,6 +8642,9 @@ export interface components {
             readonly type: "course";
         } | {
             /** @constant */
+            readonly type: "gift_card";
+        } | {
+            /** @constant */
             readonly type: "nothing";
         };
         /** @description What a program sent the person here with, as it stands in the address (OAuth 2.1). */
@@ -8494,6 +8657,25 @@ export interface components {
             readonly response_type?: string | null;
             readonly scope?: string | null;
             readonly state?: string | null;
+        };
+        readonly GiftCardCode: {
+            /** @description Such as `ABCD-EFGH-IJKL-MNOP`. Whoever has it can use the card. */
+            readonly code: string;
+        };
+        /** @description One that was bought. Its code is asked for by itself, because it is as good as money. */
+        readonly GiftCardInfo: {
+            readonly gift_card_id: string;
+            readonly last_day?: string | null;
+            readonly state: components["schemas"]["GiftCardState"];
+        };
+        readonly GiftCardState: "active" | "used" | "void" | "expired";
+        readonly GiftCardUsed: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            /** @description Three letters, such as `USD`. */
+            readonly currency: string;
+            /** @description Where the credit can be spent. */
+            readonly merchant_id: string;
         };
         /** @description Gives a client a level by hand. It takes the place of the same level given before. */
         readonly GiveClientLevel: {
@@ -9301,6 +9483,8 @@ export interface components {
             readonly client_level_ids: readonly string[];
         };
         readonly OrderInfo: {
+            /** @description Sold by staff, and not bought on the web or billed by itself. */
+            readonly at_desk: boolean;
             readonly buyer_id?: string | null;
             readonly buyer_name?: string | null;
             readonly created_at: string;
@@ -9337,6 +9521,8 @@ export interface components {
             /** @description Whole cents: 1999 is 19.99 */
             readonly discount: number;
             readonly for_person_id?: string | null;
+            /** @description The gift card it gave. */
+            readonly gift_card?: components["schemas"]["GiftCardInfo"] | null;
             /** @description Tells a membership from signing up for it, which have the same name. */
             readonly gives: components["schemas"]["Fulfilment"];
             /** @description By language. */
@@ -9863,7 +10049,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -10474,6 +10660,11 @@ export interface components {
         };
         readonly SaleLine: {
             /**
+             * @description Of a gift card, whose buyer chooses it. Anything else has its price.
+             * @default null
+             */
+            readonly amount: number | null;
+            /**
              * @description Who gets the pass. The buyer, if nobody is named.
              * @default null
              */
@@ -10959,6 +11150,12 @@ export interface components {
             readonly code: string | null;
             readonly lines: readonly components["schemas"]["SaleLine"][];
             readonly studio_id: string;
+            /**
+             * @description Pay with the caller's credit first, as far as it goes. Not for a membership, which needs a
+             *     card.
+             * @default false
+             */
+            readonly use_credit: boolean;
         };
         readonly StartClip: {
             /**
@@ -11308,6 +11505,17 @@ export interface components {
             /** @description May be empty. */
             readonly family_name: string;
             readonly given_name: string;
+        };
+        /** @description Turns a gift card into the caller's credit, once and as a whole. */
+        readonly UseGiftCard: {
+            /** @description Dashes, spaces and small letters do not matter. */
+            readonly code: string;
+        };
+        /** @description Turns a gift card into the credit of a client at the desk. */
+        readonly UseGiftCardForClient: {
+            readonly code: string;
+            readonly person_id: string;
+            readonly studio_id: string;
         };
         /** @description From now on memberships are charged to this card. */
         readonly UseMyCard: {
@@ -14292,12 +14500,14 @@ export interface operations {
                  *       "code": null,
                  *       "lines": [
                  *         {
+                 *           "amount": null,
                  *           "for_person_id": null,
                  *           "product_id": "prd_00000000010000000000000000",
                  *           "quantity": 1
                  *         }
                  *       ],
-                 *       "studio_id": "stu_00000000010000000000000000"
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "use_credit": false
                  *     }
                  */
                 readonly "application/json": components["schemas"]["StartCheckout"];
@@ -15269,6 +15479,49 @@ export interface operations {
             };
         };
     };
+    readonly use_gift_card_for_client: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "code": "ABCD-EFGH-IJKL-MNOP",
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["UseGiftCardForClient"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["GiftCardUsed"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly mark_no_show: {
         readonly parameters: {
             readonly query?: never;
@@ -15542,6 +15795,7 @@ export interface operations {
                  *       "discount": null,
                  *       "lines": [
                  *         {
+                 *           "amount": null,
                  *           "for_person_id": null,
                  *           "product_id": "prd_00000000010000000000000000",
                  *           "quantity": 1
@@ -16122,6 +16376,78 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_gift_card_code: {
+        readonly parameters: {
+            readonly query: {
+                readonly gift_card_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["GiftCardCode"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly use_gift_card: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "code": "ABCD-EFGH-IJKL-MNOP"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["UseGiftCard"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["GiftCardUsed"];
                 };
             };
             /** @description A problem */
@@ -18765,6 +19091,35 @@ export interface operations {
             };
         };
     };
+    readonly list_my_credit: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Credits"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly get_my_family: {
         readonly parameters: {
             readonly query?: never;
@@ -19860,6 +20215,50 @@ export interface operations {
             };
         };
     };
+    readonly change_credit: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "amount": 0,
+                 *       "note": "The heating did not work",
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeCredit"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_payouts: {
         readonly parameters: {
             readonly query?: {
@@ -20869,6 +21268,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["PersonCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_client_credit: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Credits"];
                 };
             };
             /** @description A problem */

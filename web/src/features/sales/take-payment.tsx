@@ -1,16 +1,30 @@
 import type { ReactNode } from 'react';
 import type { Schemas } from '../../api/client.ts';
+import { useReadIf } from '../../api/hooks.ts';
 import { amountOf, moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
+import { creditAt } from '../../parts/credit.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { Note, Row, Section } from '../../ui/page.tsx';
 
 type Order = Schemas['OrderInfo'];
 
 const PAY = '/api/v1/desk/sale/pay';
-const WAYS = ['cash', 'check', 'external'] as const;
+const WAYS = ['cash', 'check', 'external', 'credit'] as const;
+type Way = (typeof WAYS)[number];
+
+/** What the buyer has to spend here. */
+function useCreditOf({ buyer_id, studio_id }: Order): number {
+  const person_id = buyer_id ?? '';
+  const { outcome } = useReadIf(person_id !== '', '/api/v1/people/credit', { person_id });
+  return outcome?.type === 'ok' ? (creditAt(outcome.value.items, studio_id)?.left ?? 0) : 0;
+}
+
+/** Credit is only a way to pay for who has enough of it. */
+const waysWith = (credit: number, least: number): readonly Way[] =>
+  WAYS.filter((way) => way !== 'credit' || credit >= least);
 
 /** Notes how a sale was paid. Nothing is charged here. */
 export function TakePayment({
@@ -25,6 +39,7 @@ export function TakePayment({
   const texts = useMessages().salesPage;
   const language = useLanguage();
   const { order_id, total, currency } = order;
+  const credit = useCreditOf(order);
   if (total === 0) {
     return (
       <Row>
@@ -50,11 +65,11 @@ export function TakePayment({
           name="with"
           label={texts.with}
           value="cash"
-          choices={WAYS.map((way) => [way, texts.waysOf[way]])}
+          choices={waysWith(credit, total).map((way) => [way, texts.waysOf[way]])}
         />
       </ActForm>
       <Row>
-        <InSeveralWays order={order} onPaid={onPaid} />
+        <InSeveralWays order={order} credit={credit} onPaid={onPaid} />
         {more}
       </Row>
     </Section>
@@ -69,9 +84,19 @@ const paidIn = (typed: Typed, currency: string) =>
     amount: amountOf(typed.text(way), currency),
   }));
 
-function InSeveralWays({ order, onPaid }: { order: Order; onPaid: (order: Order) => void }) {
-  const texts = useMessages().salesPage;
+function InSeveralWays({
+  order,
+  credit,
+  onPaid,
+}: {
+  order: Order;
+  credit: number;
+  onPaid: (order: Order) => void;
+}) {
+  const messages = useMessages();
+  const texts = messages.salesPage;
   const language = useLanguage();
+  const ways = waysWith(credit, 1);
   const { order_id, total, currency } = order;
   return (
     <OpenForm label={texts.several}>
@@ -79,13 +104,13 @@ function InSeveralWays({ order, onPaid }: { order: Order; onPaid: (order: Order)
         <ActForm
           path={PAY}
           submit={texts.took(moneyText(total, currency, language))}
-          needs={(typed) => (paidIn(typed, currency).length === 0 ? WAYS : [])}
+          needs={(typed) => (paidIn(typed, currency).length === 0 ? ways : [])}
           misfits={(typed) =>
             paidIn(typed, currency)
               .filter(({ amount }) => amount === null || amount === 0)
               .map((one) => one.with)
           }
-          marks={{ 'payments.amount': WAYS }}
+          marks={{ 'payments.amount': ways }}
           read={(typed) => ({
             order_id,
             payments: paidIn(typed, currency).map((one) => ({ ...one, amount: one.amount ?? 0 })),
@@ -94,8 +119,17 @@ function InSeveralWays({ order, onPaid }: { order: Order; onPaid: (order: Order)
           more={cancel}
         >
           <Note>{texts.together(moneyText(total, currency, language))}</Note>
-          {WAYS.map((way) => (
-            <TextField key={way} name={way} label={texts.waysOf[way]} />
+          {ways.map((way) => (
+            <TextField
+              key={way}
+              name={way}
+              label={texts.waysOf[way]}
+              hint={
+                way === 'credit'
+                  ? messages.creditPage.has(moneyText(credit, currency, language))
+                  : undefined
+              }
+            />
           ))}
         </ActForm>
       )}

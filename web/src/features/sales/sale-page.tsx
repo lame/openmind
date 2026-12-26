@@ -28,12 +28,12 @@ export function SalePage({ orderId }: { orderId: string }) {
 
 function Sale({ order }: { order: Order }) {
   const me = useMe();
-  const { studio_id, state } = order;
+  const { studio_id, state, at_desk } = order;
   const isOpen = state === 'open' || state === 'awaiting_payment';
   return (
     <>
       <About order={order} seesClients={can(me, 'people.view')} />
-      <OrderLines order={order} />
+      <OrderLines order={order} showsCodes={at_desk && can(me, 'sales.create', studio_id)} />
       {isOpen && can(me, 'sales.create', studio_id) && <ToPay order={order} />}
       {order.payments.length > 0 && <Payments order={order} />}
       <Refunds order={order} mayRefund={can(me, 'money.refund', studio_id)} />
