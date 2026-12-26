@@ -62,7 +62,7 @@ fn head(row: &dyn Row, source: &Source, entry: BalancedEntry) -> Result<Head, Db
 impl<S: Sql> BookRepo for SqlRepos<'_, S> {
     fn merchants(&self) -> Result<Vec<MerchantRow>, DbFault> {
         self.0.rows(
-            "SELECT merchant_id, name, currency, time_zone, state FROM merchants
+            "SELECT merchant_id, name, currency, time_zone, tax_mode, state FROM merchants
              ORDER BY created_at, merchant_id",
             &[],
             |row| {
@@ -71,6 +71,7 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
                     name: row.text("name")?,
                     currency: parsed(row, "currency")?,
                     zone: parsed(row, "time_zone")?,
+                    tax_mode: chosen(row, "tax_mode")?,
                     state: chosen(row, "state")?,
                 })
             },

@@ -6,6 +6,7 @@ use openmind_contract::products::CoverageLine;
 use openmind_core::id::{Id, Price as PriceKind, Product, TaxRate as TaxRateKind};
 use openmind_core::order::TaxRate;
 use openmind_core::product::{Audience, Price};
+use openmind_core::tax::RateDays;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::products::{Named, PriceRow, ProductRepo, ProductRow, TaxRateRow};
@@ -70,9 +71,11 @@ fn tax_rate(row: &dyn Row) -> Result<TaxRateRow, DbFault> {
         id: parsed(row, "tax_rate_id")?,
         merchant: parsed(row, "merchant_id")?,
         name: row.text("name")?,
-        rate: TaxRate::new(number(row, "rate_millionths")?).map_err(|_| corrupt)?,
-        from: parsed(row, "from_on")?,
-        until: maybe_parsed(row, "until_on")?,
+        days: RateDays {
+            rate: TaxRate::new(number(row, "rate_millionths")?).map_err(|_| corrupt)?,
+            from: parsed(row, "from_on")?,
+            until: maybe_parsed(row, "until_on")?,
+        },
     })
 }
 
@@ -196,15 +199,26 @@ impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn is_asked_for(&self, product: &Id<Product>) -> Result<bool, DbFault> {
+        self.finds(
+            "SELECT EXISTS (SELECT 1 FROM appointment_options
+               WHERE product_id = ? AND archived_at IS NULL) AS found",
+            &[product.as_str().into()],
+        )
+    }
+
     fn is_there(&self, named: Named<'_>) -> Result<bool, DbFault> {
         match named {
             Named::Coverage(line) => self.finds(
                 "SELECT (?1 IS NULL OR EXISTS
                     (SELECT 1 FROM services WHERE service_id = ?1 AND archived_at IS NULL))
                   AND (?2 IS NULL OR EXISTS
-                    (SELECT 1 FROM tags WHERE tag_id = ?2 AND archived_at IS NULL))
+                    (SELECT 1 FROM tags
+                     WHERE tag_id = ?2 AND kind = 'content' AND archived_at IS NULL))
                   AND (?3 IS NULL OR EXISTS
-                    (SELECT 1 FROM appointment_options WHERE appointment_option_id = ?3))
+                    (SELECT 1 FROM appointment_options
+                     WHERE appointment_option_id = ?3 AND archived_at IS NULL
+                       AND (?1 IS NULL OR service_id = ?1)))
                   AND (?4 IS NULL OR EXISTS (SELECT 1 FROM studios WHERE studio_id = ?4))
                   AS found",
                 &[
@@ -215,8 +229,14 @@ impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
                 ],
             ),
             Named::CourseRun(run) => self.finds(
-                "SELECT EXISTS (SELECT 1 FROM course_runs WHERE course_run_id = ?) AS found",
+                "SELECT EXISTS (SELECT 1 FROM course_runs
+                   WHERE course_run_id = ? AND state IN ('draft', 'open')) AS found",
                 &[run.as_str().into()],
+            ),
+            Named::RunToJoin(run, now) => self.finds(
+                "SELECT EXISTS (SELECT 1 FROM course_runs
+                   WHERE course_run_id = ? AND state = 'open' AND join_until_at > ?) AS found",
+                &[run.as_str().into(), at(now)],
             ),
         }
     }
@@ -281,8 +301,8 @@ impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
                 row.id.as_str().into(),
                 row.merchant.as_str().into(),
                 row.name.as_str().into(),
-                i64::from(row.rate.get()).into(),
-                row.from.to_string().as_str().into(),
+                i64::from(row.days.rate.get()).into(),
+                row.days.from.to_string().as_str().into(),
             ],
         )?;
         Ok(())

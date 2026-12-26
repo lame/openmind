@@ -7,8 +7,8 @@ use jiff::civil::Date;
 use openmind_contract::products::{CoverageLine, ProductCopy};
 use openmind_core::id::TaxRate as TaxRateKind;
 use openmind_core::id::{ClientLevel, CourseRun, Id, Merchant, Price as PriceKind, Product};
-use openmind_core::order::TaxRate;
 use openmind_core::product::{Digital, Price, ProductTerms};
+use openmind_core::tax::RateDays;
 
 use super::Saved;
 use crate::database::DbFault;
@@ -42,18 +42,18 @@ pub struct PriceRow {
 pub struct TaxRateRow {
     pub id: Id<TaxRateKind>,
     pub merchant: Id<Merchant>,
+    /// The same for every version of it.
     pub name: String,
-    pub rate: TaxRate,
-    pub from: Date,
-    /// The last day it holds.
-    pub until: Option<Date>,
+    pub days: RateDays,
 }
 
-/// What a product names, and which must be there.
+/// What a product names, and which must be there and in use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Named<'a> {
     Coverage(&'a CoverageLine),
     CourseRun(&'a Id<CourseRun>),
+    /// One that people can still join at this moment.
+    RunToJoin(&'a Id<CourseRun>, Timestamp),
 }
 
 pub trait ProductRepo {
@@ -66,6 +66,8 @@ pub trait ProductRepo {
     fn archive(&self, product: &Id<Product>, at: Timestamp) -> Result<(), DbFault>;
     /// Whether anyone has it.
     fn is_sold(&self, product: &Id<Product>) -> Result<bool, DbFault>;
+    /// Whether a private service is still paid for with it.
+    fn is_asked_for(&self, product: &Id<Product>) -> Result<bool, DbFault>;
     fn is_there(&self, named: Named<'_>) -> Result<bool, DbFault>;
 
     /// Those whose end has not passed, in the order they begin. Some may have been replaced.

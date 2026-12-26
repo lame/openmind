@@ -766,6 +766,7 @@ CREATE TABLE entitlements (
   created_at INTEGER NOT NULL
 ) STRICT;
 CREATE UNIQUE INDEX entitlement_once ON entitlements (source, source_id) WHERE source_id IS NOT NULL;
+CREATE INDEX entitlements_product ON entitlements (product_id);
 CREATE INDEX entitlements_person ON entitlements (person_id, state);
 CREATE INDEX entitlements_expiry ON entitlements (expires_on) WHERE state = 'active';
 
@@ -823,6 +824,7 @@ CREATE TABLE order_lines (
   fulfil_json TEXT NOT NULL,                -- Fulfilment: what paying gives (a booking, a course place, a gift)
   fulfilled_at INTEGER
 ) STRICT;
+CREATE INDEX order_lines_product ON order_lines (product_id);
 CREATE INDEX order_lines_order ON order_lines (order_id);
 
 -- Every order that belongs to a booking: the deposit, the rest, a late fee.

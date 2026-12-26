@@ -8,6 +8,7 @@ use openmind_core::id::{
     AppointmentOption, ClientLevel, Id, Merchant, Price, Product, Service, Studio, Tag, TaxRate,
 };
 use openmind_core::money::Cents;
+use openmind_core::order::TaxMode;
 use openmind_core::product::{Audience, Coverage, Digital, ProductTerms};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -21,6 +22,8 @@ pub struct Products {
 pub struct ProductInfo {
     pub product_id: Id<Product>,
     pub merchant_id: Id<Merchant>,
+    /// Three letters, such as `USD`. Every amount of this product is in it.
+    pub currency: String,
     pub terms: ProductTerms,
     /// By language. The company's own language is always there.
     pub copy: BTreeMap<String, ProductCopy>,
@@ -87,6 +90,12 @@ impl CoverageLine {
             studio: self.studio_id.clone(),
         }
     }
+
+    /// Whether the other line allows at least the same.
+    pub fn is_within(&self, wider: &Self) -> bool {
+        self.sessions().is_within(&wider.sessions())
+            && (!self.includes_video || wider.includes_video)
+    }
 }
 
 /// What can be bought today, as a website shows it.
@@ -104,10 +113,15 @@ pub struct Offer {
     pub terms: ProductTerms,
     pub copy: BTreeMap<String, ProductCopy>,
     pub coverage: Vec<CoverageLine>,
-    /// What everyone pays now. Nothing for a gift card, whose buyer chooses the amount.
+    /// What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing
+    /// for what only new clients can buy.
     pub price: Option<Cents>,
     /// What someone new pays, where that is less.
     pub new_client_price: Option<Cents>,
+    /// Whether tax is added to these prices, or is in them already.
+    pub tax_mode: TaxMode,
+    /// The tax of today, in millionths: 8.875% is 88750. Zero when none is due.
+    pub tax_rate_millionths: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -134,7 +148,7 @@ pub struct CreateProduct {
     /// What everyone pays from now on. A gift card has none.
     #[serde(default)]
     pub price: Option<Cents>,
-    /// Whether clients can buy it at once.
+    /// Whether clients can buy it at once. Never for a fee.
     pub on_sale: bool,
 }
 
@@ -143,8 +157,8 @@ pub struct ProductCreated {
     pub product_id: Id<Product>,
 }
 
-/// Replaces what a product is. The kind stays. Once someone has it, the terms stay too, and what
-/// it covers can only grow.
+/// Replaces what a product is. The kind stays. Once someone has it, the terms and the level it
+/// gives stay too, and what it covers can only grow.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChangeProduct {
@@ -172,7 +186,8 @@ pub struct ArchiveProduct {
 }
 
 /// Adds a price. A buyer always gets the lowest one that is for them. A price without an end takes
-/// the place of the one before it for the same people.
+/// the place of the one before it for the same people. One with an end stands beside it, so it can
+/// only make something cheaper for a while.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetPrice {
@@ -224,6 +239,8 @@ pub struct TaxRateInfo {
     pub until: Option<Date>,
 }
 
+/// A name that is there already gets a new version from that day on. Products that name the old one
+/// follow by themselves.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AddTaxRate {
@@ -243,7 +260,8 @@ pub struct TaxRateAdded {
     pub tax_rate_id: Id<TaxRate>,
 }
 
-/// Its last day. Products that name it are sold without tax afterwards, until they name another.
+/// Its last day, today or later. Products that name it are sold without tax afterwards, until they
+/// name another. The day before it begins takes back one that has not begun.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EndTaxRate {

@@ -9,10 +9,11 @@ use openmind_contract::products::{
     AddTaxRate, EndPrice, EndTaxRate, PriceSet, SetPrice, TaxRateAdded, TaxRateInfo, TaxRates,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::id::{Id, Merchant, Price as PriceKind};
+use openmind_core::id::{Id, Merchant, TaxRate as TaxRateKind};
 use openmind_core::money::Cents;
 use openmind_core::order::TaxRate;
-use openmind_core::product::{Audience, Price, ProductKind};
+use openmind_core::product::{Audience, Price, ProductKind, end_price, is_over};
+use openmind_core::tax::{self, RateDays};
 use openmind_ports::repos::products::{PriceRow, TaxRateRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
@@ -54,11 +55,11 @@ impl Command for SetPrice {
         name: "set_price",
         path: "/api/v1/prices/set",
         title: "Set a price",
-        description: "Adds a price for everyone, for new clients or for people with a tag, from now or from a later moment, and until an end if it has one. A buyer gets the lowest price that is for them. A price without an end takes the place of the one before it.",
+        description: "Adds a price for everyone, for new clients or for people with a tag, from now or from a later moment, and until an end if it has one. A buyer gets the lowest price that is for them. A price without an end takes the place of the one before it. One with an end stands beside it, so it can only make something cheaper for a while.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditOffer),
     };
-    const RISK: Risk = Risk::ReachesPeople;
+    const RISK: Risk = Risk::Money;
 
     fn example() -> Self {
         Self {
@@ -92,25 +93,6 @@ impl Command for SetPrice {
     }
 }
 
-/// Those that a price took the place of. They must not come back when it ends.
-fn replaced_by(
-    new: &PriceRow,
-    repos: &dyn Repos,
-    now: Timestamp,
-) -> Result<Vec<Id<PriceKind>>, Stop> {
-    if new.price.until.is_some() || new.price.from > now {
-        return Ok(Vec::new());
-    }
-    let mut rows = repos.products().prices(now)?;
-    rows.retain(|old| {
-        old.product == new.product
-            && old.price.until.is_none()
-            && old.price.audience == new.price.audience
-            && old.price.from <= new.price.from
-    });
-    Ok(rows.into_iter().map(|row| row.id).collect())
-}
-
 impl Command for EndPrice {
     type Done = Done;
     const FACTS: Facts = Facts {
@@ -121,7 +103,7 @@ impl Command for EndPrice {
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditOffer),
     };
-    const RISK: Risk = Risk::ReachesPeople;
+    const RISK: Risk = Risk::Money;
 
     fn example() -> Self {
         Self {
@@ -134,20 +116,35 @@ impl Command for EndPrice {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        let mut rows = repos.products().prices(ask.now)?.into_iter();
-        let row = rows.find(|row| row.id == self.price_id);
-        let row = row.ok_or(ProblemCode::NotFound)?;
-        for old in replaced_by(&row, repos, ask.now)? {
-            repos.products().end_price(&old, ask.now)?;
+        let all = repos.products().prices(ask.now)?;
+        let row = all.iter().find(|row| row.id == self.price_id);
+        let product = row.ok_or(ProblemCode::NotFound)?.product.clone();
+        let own: Vec<_> = all.iter().filter(|row| row.product == product).collect();
+        let prices: Vec<_> = own.iter().map(|row| row.price.clone()).collect();
+        let place = own.iter().position(|row| row.id == self.price_id);
+        // One that another took the place of is gone already, and that other one goes on.
+        let place = place.filter(|place| !is_over(&prices, *place, ask.now));
+        let ends = end_price(&prices, place.ok_or(ProblemCode::NotFound)?, ask.now);
+        for (place, until) in ends {
+            if let Some(row) = own.get(place) {
+                repos.products().end_price(&row.id, until)?;
+            }
         }
-        let until = row.price.from.max(ask.now);
-        repos.products().end_price(&row.id, until)?;
-        note(row.product, repos, ask)
+        note(product, repos, ask)
     }
 }
 
 fn sets_tax() -> Need {
     Need::Can(Permission::MoneyEdit, Scope::Company)
+}
+
+/// Every version of the rate that this is one of.
+pub fn versions(all: &[TaxRateRow], id: &Id<TaxRateKind>) -> Vec<RateDays> {
+    let named = all.iter().find(|row| row.id == *id);
+    let same = |row: &&TaxRateRow| {
+        named.is_some_and(|one| one.merchant == row.merchant && one.name == row.name)
+    };
+    all.iter().filter(same).map(|row| row.days).collect()
 }
 
 fn note_tax(merchant: Id<Merchant>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
@@ -175,7 +172,7 @@ impl Query for ListTaxRates {
     }
 
     fn needs(&self) -> Need {
-        runs_offer()
+        Need::AnyOf(vec![runs_offer(), sets_tax()])
     }
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<TaxRates, Stop> {
@@ -184,9 +181,9 @@ impl Query for ListTaxRates {
             tax_rate_id: row.id,
             merchant_id: row.merchant,
             name: row.name,
-            rate_millionths: row.rate.get(),
-            from: row.from,
-            until: row.until,
+            rate_millionths: row.days.rate.get(),
+            from: row.days.from,
+            until: row.days.until,
         });
         Ok(TaxRates {
             items: items.collect(),
@@ -200,7 +197,7 @@ impl Command for AddTaxRate {
         name: "add_tax_rate",
         path: "/api/v1/tax-rates/add",
         title: "Add a tax rate",
-        description: "Adds a tax rate that products can name. Ask whoever keeps the books which rate is due: this is not tax advice.",
+        description: "Adds a tax rate that products can name. With a name that is there already it plans a change: products that name the old rate follow on that day. Ask whoever keeps the books which rate is due: this is not tax advice.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -220,19 +217,26 @@ impl Command for AddTaxRate {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TaxRateAdded, Stop> {
-        let merchant = merchant(repos, self.merchant_id.as_ref())?.id;
+        let seller = merchant(repos, self.merchant_id.as_ref())?;
         let mut form = Form::default();
         let name = form.text("name", &self.name, LONGEST_NAME);
         let wrong = [("rate_millionths", FieldCode::WrongForm)];
         let rate = TaxRate::new(self.rate_millionths).map_err(|_| Refusal::fields(&wrong))?;
+        let all = repos.products().tax_rates()?.into_iter();
+        let same = all.filter(|row| row.merchant == seller.id && row.name == name);
+        let same: Vec<_> = same.map(|row| row.days).collect();
+        let today = seller.zone.day(ask.now);
+        form.check("from", tax::can_begin(&same, self.from, today));
         form.finish()?;
         let row = TaxRateRow {
             id: ask.new_id()?,
-            merchant,
+            merchant: seller.id,
             name,
-            rate,
-            from: self.from,
-            until: None,
+            days: RateDays {
+                rate,
+                from: self.from,
+                until: None,
+            },
         };
         repos.products().add_tax_rate(&row)?;
         note_tax(row.merchant, repos, ask)?;
@@ -248,7 +252,7 @@ impl Command for EndTaxRate {
         name: "end_tax_rate",
         path: "/api/v1/tax-rates/end",
         title: "End a tax rate",
-        description: "Sets the last day of a tax rate. Give the products that name it another rate, or they are sold without tax from the next day on.",
+        description: "Sets the last day of a tax rate, today or later. The day before it begins takes back one that has not begun. Give the products that name it another rate, or they are sold without tax from the next day on. For a change of the rate, add a new one with the same name instead.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -271,13 +275,8 @@ impl Command for EndTaxRate {
         let row = row.ok_or(ProblemCode::NotFound)?;
         let seller = merchant(repos, Some(&row.merchant))?;
         let mut form = Form::default();
-        form.check("until", row.from <= self.until);
-        // What was sold already was taxed with it.
         let today = seller.zone.day(ask.now);
-        form.check(
-            "until",
-            today.yesterday().is_ok_and(|day| day <= self.until),
-        );
+        form.check("until", tax::can_end(&row.days, self.until, today));
         form.finish()?;
         repos.products().end_tax_rate(&row.id, self.until)?;
         note_tax(row.merchant, repos, ask)?;

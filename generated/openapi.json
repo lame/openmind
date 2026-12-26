@@ -20,6 +20,7 @@
       },
       "AddTaxRate": {
         "additionalProperties": false,
+        "description": "A name that is there already gets a new version from that day on. Products that name the old one\nfollow by themselves.",
         "properties": {
           "from": {
             "type": "string"
@@ -336,23 +337,44 @@
       "Audience": {
         "oneOf": [
           {
-            "enum": [
-              "everyone",
-              "new_clients"
-            ],
-            "type": "string"
-          },
-          {
-            "additionalProperties": false,
-            "description": "People who have this tag.",
             "properties": {
-              "tagged": {
-                "pattern": "^tag_[0-9a-z]{26}$",
+              "type": {
+                "const": "everyone",
                 "type": "string"
               }
             },
             "required": [
-              "tagged"
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "new_clients",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "People who have this tag.",
+            "properties": {
+              "tag_id": {
+                "pattern": "^tag_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "tagged",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "tag_id"
             ],
             "type": "object"
           }
@@ -379,47 +401,59 @@
       "BillingInterval": {
         "oneOf": [
           {
-            "additionalProperties": false,
             "properties": {
-              "weeks": {
+              "count": {
                 "format": "uint8",
                 "maximum": 255,
                 "minimum": 1,
                 "type": "integer"
+              },
+              "type": {
+                "const": "weeks",
+                "type": "string"
               }
             },
             "required": [
-              "weeks"
+              "type",
+              "count"
             ],
             "type": "object"
           },
           {
-            "additionalProperties": false,
             "properties": {
-              "months": {
+              "count": {
                 "format": "uint8",
                 "maximum": 255,
                 "minimum": 1,
                 "type": "integer"
+              },
+              "type": {
+                "const": "months",
+                "type": "string"
               }
             },
             "required": [
-              "months"
+              "type",
+              "count"
             ],
             "type": "object"
           },
           {
-            "additionalProperties": false,
             "properties": {
-              "years": {
+              "count": {
                 "format": "uint8",
                 "maximum": 255,
                 "minimum": 1,
                 "type": "integer"
+              },
+              "type": {
+                "const": "years",
+                "type": "string"
               }
             },
             "required": [
-              "years"
+              "type",
+              "count"
             ],
             "type": "object"
           }
@@ -828,7 +862,7 @@
       },
       "ChangeProduct": {
         "additionalProperties": false,
-        "description": "Replaces what a product is. The kind stays. Once someone has it, the terms stay too, and what\nit covers can only grow.",
+        "description": "Replaces what a product is. The kind stays. Once someone has it, the terms and the level it\ngives stay too, and what it covers can only grow.",
         "properties": {
           "client_level_id": {
             "default": null,
@@ -1870,7 +1904,7 @@
             ]
           },
           "on_sale": {
-            "description": "Whether clients can buy it at once.",
+            "description": "Whether clients can buy it at once. Never for a fee.",
             "type": "boolean"
           },
           "price": {
@@ -2138,6 +2172,7 @@
         "type": "object"
       },
       "CustomAmount": {
+        "additionalProperties": false,
         "properties": {
           "least": {
             "description": "Whole cents: 1999 is 19.99",
@@ -2331,7 +2366,7 @@
       },
       "EndTaxRate": {
         "additionalProperties": false,
-        "description": "Its last day. Products that name it are sold without tax afterwards, until they name another.",
+        "description": "Its last day, today or later. Products that name it are sold without tax afterwards, until they\nname another. The day before it begins takes back one that has not begun.",
         "properties": {
           "tax_rate_id": {
             "pattern": "^tax_[0-9a-z]{26}$",
@@ -2733,62 +2768,38 @@
       "FreezePolicy": {
         "oneOf": [
           {
-            "enum": [
-              "never"
+            "properties": {
+              "type": {
+                "const": "never",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
             ],
-            "type": "string"
+            "type": "object"
           },
           {
-            "additionalProperties": false,
             "description": "At most this many days in any 365.",
             "properties": {
-              "days_in_a_year": {
+              "count": {
                 "format": "uint16",
                 "maximum": 65535,
                 "minimum": 1,
                 "type": "integer"
+              },
+              "type": {
+                "const": "days_in_a_year",
+                "type": "string"
               }
             },
             "required": [
-              "days_in_a_year"
+              "type",
+              "count"
             ],
             "type": "object"
           }
         ]
-      },
-      "GiftCardTerms": {
-        "properties": {
-          "choices": {
-            "description": "Amounts to choose from.",
-            "items": {
-              "description": "Whole cents: 1999 is 19.99",
-              "maximum": 9007199254740991,
-              "minimum": -9007199254740991,
-              "type": "integer"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "custom": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CustomAmount"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Any amount between these two."
-          },
-          "lasts": {
-            "$ref": "#/components/schemas/Lasts"
-          }
-        },
-        "required": [
-          "choices",
-          "lasts"
-        ],
-        "type": "object"
       },
       "GiveClientLevel": {
         "additionalProperties": false,
@@ -3202,38 +3213,52 @@
       "Lasts": {
         "oneOf": [
           {
-            "enum": [
-              "forever"
-            ],
-            "type": "string"
-          },
-          {
-            "additionalProperties": false,
             "properties": {
-              "days": {
+              "count": {
                 "format": "uint16",
                 "maximum": 65535,
                 "minimum": 1,
                 "type": "integer"
+              },
+              "type": {
+                "const": "days",
+                "type": "string"
               }
             },
             "required": [
-              "days"
+              "type",
+              "count"
             ],
             "type": "object"
           },
           {
-            "additionalProperties": false,
             "properties": {
-              "months": {
+              "count": {
                 "format": "uint8",
                 "maximum": 255,
                 "minimum": 1,
                 "type": "integer"
+              },
+              "type": {
+                "const": "months",
+                "type": "string"
               }
             },
             "required": [
-              "months"
+              "type",
+              "count"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "forever",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
             ],
             "type": "object"
           }
@@ -3657,52 +3682,6 @@
         ],
         "type": "object"
       },
-      "MembershipTerms": {
-        "properties": {
-          "commitment": {
-            "description": "Months the member agrees to stay.",
-            "format": "uint8",
-            "maximum": 255,
-            "minimum": 1,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "every": {
-            "$ref": "#/components/schemas/BillingInterval"
-          },
-          "freeze": {
-            "$ref": "#/components/schemas/FreezePolicy"
-          },
-          "rollover": {
-            "description": "Unused visits that move on to the next period, at most.",
-            "format": "uint16",
-            "maximum": 65535,
-            "minimum": 1,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "sign_up_fee": {
-            "description": "Whole cents: 1999 is 19.99",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": "integer"
-          },
-          "uses": {
-            "$ref": "#/components/schemas/UsesPerPeriod"
-          }
-        },
-        "required": [
-          "every",
-          "uses",
-          "freeze",
-          "sign_up_fee"
-        ],
-        "type": "object"
-      },
       "MoneyStatement": {
         "properties": {
           "closed_through": {
@@ -3975,7 +3954,7 @@
             ]
           },
           "price": {
-            "description": "What everyone pays now. Nothing for a gift card, whose buyer chooses the amount.",
+            "description": "What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing\nfor what only new clients can buy.",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -3987,6 +3966,16 @@
             "pattern": "^prd_[0-9a-z]{26}$",
             "type": "string"
           },
+          "tax_mode": {
+            "$ref": "#/components/schemas/TaxMode",
+            "description": "Whether tax is added to these prices, or is in them already."
+          },
+          "tax_rate_millionths": {
+            "description": "The tax of today, in millionths: 8.875% is 88750. Zero when none is due.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "terms": {
             "$ref": "#/components/schemas/ProductTerms"
           }
@@ -3997,7 +3986,9 @@
           "currency",
           "terms",
           "copy",
-          "coverage"
+          "coverage",
+          "tax_mode",
+          "tax_rate_millionths"
         ],
         "type": "object"
       },
@@ -5615,6 +5606,10 @@
             },
             "type": "array"
           },
+          "currency": {
+            "description": "Three letters, such as `USD`. Every amount of this product is in it.",
+            "type": "string"
+          },
           "digital": {
             "$ref": "#/components/schemas/Digital"
           },
@@ -5656,6 +5651,7 @@
         "required": [
           "product_id",
           "merchant_id",
+          "currency",
           "terms",
           "copy",
           "digital",
@@ -5670,9 +5666,10 @@
         "description": "What the buyer gets. An agreement is copied when it is made, so a later change of the product\nchanges nothing for those who bought it.",
         "oneOf": [
           {
+            "additionalProperties": false,
             "description": "One visit.",
             "properties": {
-              "kind": {
+              "type": {
                 "const": "drop_in",
                 "type": "string"
               },
@@ -5681,15 +5678,16 @@
               }
             },
             "required": [
-              "kind",
+              "type",
               "valid"
             ],
             "type": "object"
           },
           {
+            "additionalProperties": false,
             "description": "A number of visits.",
             "properties": {
-              "kind": {
+              "type": {
                 "const": "pack",
                 "type": "string"
               },
@@ -5704,96 +5702,166 @@
               }
             },
             "required": [
-              "kind",
+              "type",
               "uses",
               "valid"
             ],
             "type": "object"
           },
           {
-            "$ref": "#/components/schemas/MembershipTerms",
+            "additionalProperties": false,
             "properties": {
-              "kind": {
+              "commitment": {
+                "description": "Months the member agrees to stay.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 1,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "every": {
+                "$ref": "#/components/schemas/BillingInterval"
+              },
+              "freeze": {
+                "$ref": "#/components/schemas/FreezePolicy"
+              },
+              "rollover": {
+                "description": "Unused visits that move on to the next period, at most.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "sign_up_fee": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "type": {
                 "const": "membership",
                 "type": "string"
+              },
+              "uses": {
+                "$ref": "#/components/schemas/UsesPerPeriod"
               }
             },
             "required": [
-              "kind"
+              "type",
+              "every",
+              "uses",
+              "freeze",
+              "sign_up_fee"
             ],
             "type": "object"
           },
           {
+            "additionalProperties": false,
             "description": "Every session of one run of a course.",
             "properties": {
-              "kind": {
-                "const": "course",
-                "type": "string"
-              },
               "run": {
                 "pattern": "^crn_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "course",
                 "type": "string"
               }
             },
             "required": [
-              "kind",
+              "type",
               "run"
             ],
             "type": "object"
           },
           {
-            "$ref": "#/components/schemas/GiftCardTerms",
+            "additionalProperties": false,
             "properties": {
-              "kind": {
+              "choices": {
+                "description": "Amounts to choose from.",
+                "items": {
+                  "description": "Whole cents: 1999 is 19.99",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              "custom": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CustomAmount"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Any amount between these two."
+              },
+              "lasts": {
+                "$ref": "#/components/schemas/Lasts"
+              },
+              "type": {
                 "const": "gift_card",
                 "type": "string"
               }
             },
             "required": [
-              "kind"
+              "type",
+              "choices",
+              "lasts"
             ],
             "type": "object"
           },
           {
+            "additionalProperties": false,
             "properties": {
-              "kind": {
+              "type": {
                 "const": "retail",
                 "type": "string"
               }
             },
             "required": [
-              "kind"
+              "type"
             ],
             "type": "object"
           },
           {
+            "additionalProperties": false,
             "properties": {
-              "kind": {
+              "type": {
                 "const": "fee",
                 "type": "string"
               }
             },
             "required": [
-              "kind"
+              "type"
             ],
             "type": "object"
           },
           {
+            "additionalProperties": false,
             "description": "A room, by the time it is taken for.",
             "properties": {
-              "kind": {
-                "const": "rental",
-                "type": "string"
-              },
               "minutes": {
                 "format": "uint16",
                 "maximum": 65535,
                 "minimum": 1,
                 "type": "integer"
+              },
+              "type": {
+                "const": "rental",
+                "type": "string"
               }
             },
             "required": [
-              "kind",
+              "type",
               "minutes"
             ],
             "type": "object"
@@ -6801,7 +6869,7 @@
       },
       "SetPrice": {
         "additionalProperties": false,
-        "description": "Adds a price. A buyer always gets the lowest one that is for them. A price without an end takes\nthe place of the one before it for the same people.",
+        "description": "Adds a price. A buyer always gets the lowest one that is for them. A price without an end takes\nthe place of the one before it for the same people. One with an end stands beside it, so it can\nonly make something cheaper for a while.",
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
@@ -7453,6 +7521,27 @@
         ],
         "type": "object"
       },
+      "TaxMode": {
+        "description": "How prices are shown. It is one choice for each merchant.",
+        "oneOf": [
+          {
+            "enum": [
+              "none"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "exclusive",
+            "description": "Tax is added to the price.",
+            "type": "string"
+          },
+          {
+            "const": "inclusive",
+            "description": "Tax is in the price.",
+            "type": "string"
+          }
+        ]
+      },
       "TaxRateAdded": {
         "properties": {
           "tax_rate_id": {
@@ -7651,22 +7740,32 @@
       "UsesPerPeriod": {
         "oneOf": [
           {
-            "enum": [
-              "unlimited"
+            "properties": {
+              "type": {
+                "const": "unlimited",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
             ],
-            "type": "string"
+            "type": "object"
           },
           {
-            "additionalProperties": false,
             "properties": {
               "count": {
                 "format": "uint16",
                 "maximum": 65535,
                 "minimum": 1,
                 "type": "integer"
+              },
+              "type": {
+                "const": "count",
+                "type": "string"
               }
             },
             "required": [
+              "type",
               "count"
             ],
             "type": "object"
@@ -7674,6 +7773,7 @@
         ]
       },
       "Validity": {
+        "additionalProperties": false,
         "properties": {
           "lasts": {
             "$ref": "#/components/schemas/Lasts"
@@ -9426,35 +9526,6 @@
           }
         },
         "summary": "Change the company"
-      }
-    },
-    "/api/v1/for-sale": {
-      "get": {
-        "description": "What clients can buy now, with today's price for everyone and for someone new. Prices are before tax, or with it, as the merchant shows them.",
-        "operationId": "list_for_sale",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForSale"
-                }
-              }
-            },
-            "description": "Done"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "A problem"
-          }
-        },
-        "summary": "What can be bought today"
       }
     },
     "/api/v1/instructors": {
@@ -12905,7 +12976,7 @@
     },
     "/api/v1/prices/set": {
       "post": {
-        "description": "Adds a price for everyone, for new clients or for people with a tag, from now or from a later moment, and until an end if it has one. A buyer gets the lowest price that is for them. A price without an end takes the place of the one before it.",
+        "description": "Adds a price for everyone, for new clients or for people with a tag, from now or from a later moment, and until an end if it has one. A buyer gets the lowest price that is for them. A price without an end takes the place of the one before it. One with an end stands beside it, so it can only make something cheaper for a while.",
         "operationId": "set_price",
         "parameters": [
           {
@@ -12925,7 +12996,9 @@
             "application/json": {
               "example": {
                 "amount": 0,
-                "audience": "new_clients",
+                "audience": {
+                  "type": "new_clients"
+                },
                 "from": null,
                 "label": "First week",
                 "product_id": "prd_00000000010000000000000000",
@@ -12965,14 +13038,14 @@
     },
     "/api/v1/products": {
       "get": {
-        "description": "Visits, packs, memberships, courses, gift cards and things, with what they cover and with their prices now and later. Also those that are not on sale.",
-        "operationId": "list_products",
+        "description": "What clients can buy now, with today's price for everyone and for someone new. `tax_mode` says whether tax comes on top: `exclusive` adds it to the price, `inclusive` has it in the price.",
+        "operationId": "list_for_sale",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Products"
+                  "$ref": "#/components/schemas/ForSale"
                 }
               }
             },
@@ -12989,12 +13062,12 @@
             "description": "A problem"
           }
         },
-        "summary": "Everything that is sold"
+        "summary": "What can be bought today"
       }
     },
     "/api/v1/products/archive": {
       "post": {
-        "description": "Removes a product from what is sold. Whoever has it keeps it, and a membership goes on.",
+        "description": "Removes a product from what is sold. Whoever has it keeps it, and a membership goes on. A private service that is paid for with it needs another product first.",
         "operationId": "archive_product",
         "parameters": [
           {
@@ -13049,7 +13122,7 @@
     },
     "/api/v1/products/change": {
       "post": {
-        "description": "Replaces what a product is, says and covers, and whether it is on sale. Its kind stays. Once someone has it, its terms stay too and it can only cover more: make a new product for other terms.",
+        "description": "Replaces what a product is, says and covers, and whether it is on sale. Its kind stays. Once someone has it, its terms and its level stay too and it can only cover more: make a new product for other terms.",
         "operationId": "change_product",
         "parameters": [
           {
@@ -13089,11 +13162,12 @@
                 "product_id": "prd_00000000010000000000000000",
                 "tax_rate_id": null,
                 "terms": {
-                  "kind": "pack",
+                  "type": "pack",
                   "uses": 10,
                   "valid": {
                     "lasts": {
-                      "days": 180
+                      "count": 180,
+                      "type": "days"
                     },
                     "starts": "first_use"
                   }
@@ -13134,7 +13208,7 @@
     },
     "/api/v1/products/create": {
       "post": {
-        "description": "Adds a visit, a pack, a membership, a course, a gift card, a thing, a fee or a room by the hour, with its price for everyone. Other prices can be added after.",
+        "description": "Adds a visit, a pack, a membership, a course, a gift card, a thing, a fee or a room by the hour, with its price for everyone. A fee is never on the public list, so it cannot be on sale. Other prices can be added after.",
         "operationId": "create_product",
         "parameters": [
           {
@@ -13175,11 +13249,12 @@
                 "price": 15000,
                 "tax_rate_id": null,
                 "terms": {
-                  "kind": "pack",
+                  "type": "pack",
                   "uses": 10,
                   "valid": {
                     "lasts": {
-                      "days": 180
+                      "count": 180,
+                      "type": "days"
                     },
                     "starts": "first_use"
                   }
@@ -13215,6 +13290,35 @@
           }
         },
         "summary": "Add something to sell"
+      }
+    },
+    "/api/v1/products/office": {
+      "get": {
+        "description": "Visits, packs, memberships, courses, gift cards and things, with what they cover and with their prices now and later. Also those that are not on sale.",
+        "operationId": "list_products",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Products"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Everything that is sold"
       }
     },
     "/api/v1/public/experiments/choose": {
@@ -15299,7 +15403,7 @@
     },
     "/api/v1/tax-rates/add": {
       "post": {
-        "description": "Adds a tax rate that products can name. Ask whoever keeps the books which rate is due: this is not tax advice.",
+        "description": "Adds a tax rate that products can name. With a name that is there already it plans a change: products that name the old rate follow on that day. Ask whoever keeps the books which rate is due: this is not tax advice.",
         "operationId": "add_tax_rate",
         "parameters": [
           {
@@ -15357,7 +15461,7 @@
     },
     "/api/v1/tax-rates/end": {
       "post": {
-        "description": "Sets the last day of a tax rate. Give the products that name it another rate, or they are sold without tax from the next day on.",
+        "description": "Sets the last day of a tax rate, today or later. The day before it begins takes back one that has not begun. Give the products that name it another rate, or they are sold without tax from the next day on. For a change of the rate, add a new one with the same name instead.",
         "operationId": "end_tax_rate",
         "parameters": [
           {

@@ -37,7 +37,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 
 **Agreements are copied.** An order line keeps the price it used. A membership keeps the terms agreed that day. Changing a product never changes what someone already bought.
 
-**JSON columns** hold whole typed values that are read and written together, each with a version number inside: `{"v": 1, ...}`. The Rust type has an upgrade function from every older version. Nothing filters or sorts by what is inside one. If a report needs a value, it becomes a column.
+**JSON columns** hold whole typed values that are read and written together, each with a version number inside: `{"v": 2, ...}`. A value without a number has the first shape. The Rust type has an upgrade function from every older version. Nothing filters or sorts by what is inside one. If a report needs a value, it becomes a column.
 
 **Checks the database makes.** Enums, "exactly one of these two", one live booking per person and session, one period per membership, one journal entry per source. The rules check first and give a good reason. The database is the second lock.
 

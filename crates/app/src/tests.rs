@@ -39,6 +39,8 @@ mod second_factor;
 mod series;
 mod services;
 mod sign_in;
+mod sold;
+mod tax_rates;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
