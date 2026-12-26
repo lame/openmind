@@ -68,6 +68,7 @@ An origin check only stops browsers. Any program can write any origin. So it nev
 
 - See the name, classes, passes and orders of a visitor who is signed in there. The name of a class can say something about a person's health. A studio that does not want this links to the hosted page instead.
 - Book and cancel for them while the page is open. They get the usual email about each. A cancel that would cost a visit or a fee is possible only on the hosted page. A booking it makes can use up a visit if nobody notices in time; staff can give that back.
+- Spend the visitor's credit at this studio on something for that visitor, but not on a gift card. It lands in their own account, they get the usual email, and the studio can give it back.
 - Show another price than the real one around the box. The box shows the true one.
 - **Put a false card form in place of ours.** No frame, ours or Stripe's, can prevent that. Only the site can, with few scripts and a Content-Security-Policy. This is also true of every other shop that takes cards in its page.
 - **Beg for the code of a saved card** in a false box, for an order of its own making. The email says in its first line what the code pays for and how much, and gift cards can't be paid that way. Who reads neither pays for something that lands in their own account, and the studio can refund it. The script also sees brand, last four digits and end of the saved cards then.

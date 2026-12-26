@@ -13,6 +13,7 @@ pub fn open(response: Response) -> Result<Response> {
     let headers = Headers::from_iter(response.headers());
     headers.set("Access-Control-Allow-Origin", "*")?;
     headers.set("Cross-Origin-Resource-Policy", "cross-origin")?;
+    headers.append("Vary", "Origin")?;
     Ok(response.with_headers(headers))
 }
 

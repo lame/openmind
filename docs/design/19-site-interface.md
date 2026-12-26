@@ -71,7 +71,7 @@ All of them are under `/api/v1/sites/session/`, only from a listed origin. `who`
 - **The email names the website** where the code was asked for: "Type it only at www.example.com." A code asked for on one site opens nothing on another, nor on our own pages.
 - **Each renewal replaces the secret.** The one before works for one more minute, for a second tab: that gives a token and leaves the cookie alone. If an older one comes, the whole session ends. An answer lost on the way can end it too. Then the person signs in again, which is meant so.
 - Every call checks that the origin is still listed. Taking it off the list ends its sessions.
-- A new password, a first second factor and "sign out everywhere" end site sessions too. The account page lists them by site.
+- A new password and a first second factor end site sessions too, and a code from the hosted page that was not used yet. Whoever signs in on the same browser ends what the one before left there. *New:* "sign out everywhere". The account page lists them by site.
 - No session is given in the address of a page, ever.
 
 **CORS, exactly**
@@ -98,7 +98,7 @@ This list is the border. Whatever is not on it answers `on_our_pages_only`.
 | `sites/session/start`, `finish`, `renew` | `checkout/start`, `check`, `leave`, `box`; `me/memberships/pay` |
 | | Reminders: read and set. Where they came from: `me/arrivals/note` |
 
-**In the code** each action has the mark `StudioSites` or `OwnPages`. A test compares the paths of the first kind with `crates/app/src/tests/on_a_site.txt`, so nobody moves the border unseen. Saying yes or no to news and offers (`/me/consents`) is `OwnPages`, because a bad script could say yes. `/checkout/card-form` too, and it never answers for an order that began on a site.
+**In the code** each action has the mark `StudioSites` or `OwnPages`. A test compares the paths of the first kind with `crates/app/src/tests/on_a_site.txt`, so nobody moves the border unseen. Saying yes or no to news and offers (`/me/consents`) is `OwnPages`, because a bad script could say yes. `/checkout/card-form` too, and with the payment box it will never answer for an order that began on a site. Until then our page `/pay/…` takes the card for such an order.
 
 ## Buying: the same steps for everything
 
@@ -346,7 +346,7 @@ Each is one pull request with its tests, in this order. Nothing is reachable fro
 
 1. **Marks.** *Built.* Correct the `CalledFrom` marks. The list "What a site may call" is checked in, and a test compares it with the registry.
 2. **Sites.** *Built, without its screen.* Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
-3. **Site sessions.** *Built, without the server key.* The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for every call from another page in the one place where permissions are checked. The bad script of R7 tries every action there is. Besides the marks, `/bookings/cancel`, `/appointments/…` and requests refuse what costs something or is at a client's home, and `/me/memberships` leaves the saved card out. Still open: an instance with two addresses takes the one it is called at for its own.
+3. **Site sessions.** *Built, without the server key.* The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for every call from another page in the one place where permissions are checked. The bad script of R7 tries every action there is, which proves the marks; tests of their own cover what a marked action leaves out. Besides the marks, `/bookings/cancel`, `/appointments/…` and requests refuse what costs something or is at a client's home, and `/me/memberships` leaves the saved card out. Still open: an instance with two addresses takes the one it is called at for its own.
 4. **Kept places in the checkout.** `booking_id`, with the hold of section 2, and `site_data`.
 5. **The payment box,** with its ticket, saved cards by code, messages, policy and limits; `continue_outside`; the bad script tries to have a visitor pay into another account; the hosted page's links with `back`.
 6. **The try-out studio:** the kind `try_out`, made-up cards and mail, the local command. The local one needs the signed release of M5.

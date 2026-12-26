@@ -244,6 +244,11 @@ impl<S: Sql> SiteSessionRepo for SqlRepos<'_, S> {
             "UPDATE site_sessions SET revoked_at = ? WHERE person_id = ? AND revoked_at IS NULL",
             &[at(now), person.as_str().into()],
         )?;
+        self.0.run(
+            "UPDATE site_challenges SET used_at = ?
+             WHERE person_id = ? AND kind = 'grant' AND used_at IS NULL",
+            &[at(now), person.as_str().into()],
+        )?;
         Ok(())
     }
 

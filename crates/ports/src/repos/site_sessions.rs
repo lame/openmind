@@ -102,6 +102,7 @@ pub trait SiteSessionRepo {
         when: (Timestamp, Timestamp),
     ) -> Result<(), DbFault>;
     fn end_site_session(&self, id: &Id<SiteSession>, at: Timestamp) -> Result<(), DbFault>;
+    /// Also those that are about to begin, by a code from our own page.
     fn end_site_sessions_of(&self, person: &Id<Person>, at: Timestamp) -> Result<(), DbFault>;
     /// Ends those on this website that began at another address than these.
     fn end_elsewhere(

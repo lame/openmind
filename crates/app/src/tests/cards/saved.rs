@@ -129,6 +129,9 @@ fn a_membership_is_charged_each_month_to_the_card_it_began_with() {
         ("visa", "4242")
     );
     assert_eq!(shop.member().card.as_ref(), cards.first());
+    // Any script of a website could read it there.
+    let on_site: Memberships = read(shop.till.office.ask_on_site::<ListMyMemberships>(BO));
+    assert_eq!((on_site.items.len(), &on_site.items[0].card), (1, &None));
     shop.on("2027-02-04");
     assert_eq!(shop.till.stripe.paid(), 1);
     for (day, paid) in [("2027-02-05", 2), ("2027-03-05", 3)] {

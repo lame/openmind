@@ -300,7 +300,7 @@ impl CompanyStore {
         }
         let who = match who_asks(store, &request, (now, &origin), secrets)? {
             Ok(who) => who,
-            Err(code) => return routes::problem(code),
+            Err(code) => return public::refused(&request, routes::problem(code)?),
         };
         let ask = self.ask(&who, now, &origin, secrets);
         let readers = public::readers_of(&request)?;

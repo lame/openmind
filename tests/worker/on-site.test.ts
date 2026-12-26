@@ -135,3 +135,33 @@ it('shows every page what everyone may see, and tells it whether it is listed', 
   expect(await start.json()).toMatchObject({ code: 'origin_not_listed' });
   expect(reads(start)).toEqual([null, null]);
 });
+
+it('keeps the sign-in in a cookie where the website is under the same name as we are', async () => {
+  // Past the part of the test server that gives every call its own address.
+  const worker = server.getWorker();
+  const at = async (path: string, input: object, more: Record<string, string> = {}) => {
+    presses += 1;
+    const key = `a-press-under-one-name-${String(presses)}`;
+    return worker.fetch(`https://book.example.com${path}`, {
+      method: 'POST',
+      headers: { Origin: WEBSITE, 'Idempotency-Key': key, ...more },
+      body: JSON.stringify(input),
+    });
+  };
+  const typed = { type: 'code', ...(await askForCode('cleo@example.com')) };
+  const finished = await at(`${session}/finish`, typed);
+  expect(await finished.json()).toMatchObject({ type: 'signed_in', renews: true });
+  const set = finished.headers.get('Set-Cookie') ?? '';
+  expect(set).toMatch(
+    /^__Host-openmind-site-sit_\w{26}=[\w.-]+; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=\d+$/,
+  );
+  const kept = { cookie: `other=1; ${set.split(';')[0] ?? ''}` };
+  const renewed = await at(`${session}/renew`, {}, kept);
+  expect([renewed.status, ...reads(renewed)]).toEqual([200, WEBSITE, 'true']);
+  expect(renewed.headers.get('Set-Cookie')).not.toBe(set);
+  const alone = await at('/api/v1/me/update', { given_name: 'Eve', family_name: '' }, kept);
+  expect(alone.status, 'it opens nothing by itself').toBe(401);
+  const out = await at(`${session}/end`, {}, kept);
+  expect(out.headers.get('Set-Cookie')).toMatch(/^__Host-openmind-site-sit_\w{26}=; .*Max-Age=0$/);
+  expect((await at(`${session}/renew`, {}, kept)).status).toBe(401);
+});

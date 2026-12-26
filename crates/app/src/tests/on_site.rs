@@ -320,6 +320,22 @@ fn signing_out_ends_the_token_and_the_cookie() {
     assert_eq!(code(tab.renew()), Some(ProblemCode::NeedsSignIn));
 }
 
+#[test]
+fn the_next_to_sign_in_ends_what_the_one_before_left() {
+    let desk = open();
+    let mut tab = Tab::at(&desk, NEAR);
+    tab.sign_in("bea@example.com");
+    let mut before = Tab::at(&desk, NEAR);
+    before.token.clone_from(&tab.token);
+    before.cookies.clone_from(&tab.cookies);
+    // Her token is over by then, and the cookie is all that is left.
+    tab.token = None;
+    tab.sign_in("cleo@example.com");
+    assert!(tab.is_in() && !before.is_in());
+    assert_eq!(code(before.renew()), Some(ProblemCode::NeedsSignIn));
+    assert!(tab.renew().is_ok());
+}
+
 const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 
 fn asked(return_to: &str) -> GetSiteSignInAsked {
@@ -406,6 +422,11 @@ fn the_code_in_an_address_helps_nobody_who_reads_it() {
     desk.pass(2);
     let late = tab.act(&show(&allowed, VERIFIER));
     assert_eq!(code(late), Some(ProblemCode::CodeOver));
+    // A first second step ends what is on its way too.
+    let allowed = allow(&desk, &own, &page);
+    desk.add_app(&own);
+    let ended = tab.act(&show(&allowed, VERIFIER));
+    assert_eq!(code(ended), Some(ProblemCode::CodeOver));
 }
 
 fn answer_to(desk: &Desk, ask: &Ask<'_>, sent: Sent<'_>) -> SiteSignInAsked {
@@ -489,6 +510,20 @@ fn send<C: Command>(desk: &Desk, ask: &Ask<'_>, command: &C) -> Outcome {
         idempotency_key: Some(KEY),
     };
     execute::<C>(&desk.studio.store, ask, sent)
+}
+
+#[test]
+fn nobody_pays_where_the_studio_has_not_turned_that_on() {
+    let desk = open();
+    let mut tab = Tab::at(&desk, NEAR);
+    tab.sign_in("bea@example.com");
+    let bill = openmind_contract::saved_cards::PayMyBill {
+        order_id: Id::example(1),
+    };
+    let start = openmind_contract::checkout::StartCheckout::example();
+    for outcome in [tab.act(&start), tab.act(&bill)] {
+        assert_eq!(code(outcome), Some(ProblemCode::TurnedOffHere));
+    }
 }
 
 #[test]

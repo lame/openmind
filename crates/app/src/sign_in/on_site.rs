@@ -353,6 +353,8 @@ impl Command for FinishSiteSignIn {
                 verifier,
             } => by_grant((grant_code, verifier), &place, repos, ask)?,
         };
+        // Whoever was here before may have been someone else.
+        leave(repos, ask)?;
         begin(person, place, repos, ask).map(SiteSignIn::SignedIn)
     }
 
@@ -387,6 +389,20 @@ fn end(row: (&Id<Person>, &Id<SiteSession>), repos: &dyn Repos, ask: &Ask<'_>) -
         session: session.clone(),
     };
     Ok(repos.events().add(&event, ask.actor, ask.now)?)
+}
+
+/// Ends what this browser holds on the website, by the token and by the cookie.
+fn leave(repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    if let Actor::OnSite {
+        person, session, ..
+    } = ask.actor
+    {
+        end((person, session), repos, ask)?;
+    }
+    if let Some((row, _)) = by_cookie(repos, ask)? {
+        end((&row.person, &row.id), repos, ask)?;
+    }
+    Ok(())
 }
 
 impl Command for RenewSiteSession {
@@ -458,15 +474,7 @@ impl Command for EndSiteSession {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SiteSessionOver, Stop> {
         let place = place(ask)?;
-        if let Actor::OnSite {
-            person, session, ..
-        } = ask.actor
-        {
-            end((person, session), repos, ask)?;
-        }
-        if let Some((row, _)) = by_cookie(repos, ask)? {
-            end((&row.person, &row.id), repos, ask)?;
-        }
+        leave(repos, ask)?;
         Ok(SiteSessionOver {
             site: Some(place.site),
         })

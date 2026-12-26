@@ -95,6 +95,17 @@ impl Office {
         execute::<C>(&self.studio.store, &ask, sent)
     }
 
+    /// Reads as someone who is signed in on a website of the studio.
+    pub fn ask_on_site<Q: Query>(&self, person: u8) -> Outcome {
+        let (actor, page) = on_website(person);
+        let ask = Ask {
+            now: self.now,
+            page: Some(&page),
+            ..self.studio.ask(&actor)
+        };
+        answer::<Q>(&self.studio.store, &ask, NOTHING)
+    }
+
     /// Our own timed work, as it is due now.
     pub fn run_jobs(&self) {
         let actor = Actor::Job(OwnWork::TimedJobs);

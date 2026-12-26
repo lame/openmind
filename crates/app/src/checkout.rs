@@ -137,7 +137,7 @@ fn split(
     wanted: &StartCheckout,
     order: &OrderRow,
     lines: &[SoldLine],
-    repos: &dyn Repos,
+    (repos, ask): (&dyn Repos, &Ask<'_>),
 ) -> Result<(Cents, Cents), Stop> {
     if wanted.code.is_some() && order.total == Cents::ZERO {
         check_free(lines)?;
@@ -145,9 +145,13 @@ fn split(
     let Some(buyer) = order.buyer.as_ref().filter(|_| wanted.use_credit) else {
         return Ok((Cents::ZERO, order.total));
     };
-    let mut gives = lines.iter().map(|one| one.line.gives);
-    if gives.any(|gives| gives == Fulfilment::Membership) {
+    let buys = |what| lines.iter().any(|one| one.line.gives == what);
+    if buys(Fulfilment::Membership) {
         return Err(Refusal::wrong("use_credit").into());
+    }
+    // A bad script there could have it sent to itself.
+    if ask.is_from_elsewhere() && buys(Fulfilment::GiftCard) {
+        return Err(ask.on_our_pages("/prices"));
     }
     let left = repos.credit().left(buyer, &order.merchant)?;
     Ok(split_total(order.total, left).map_err(|_| DbFault::TooLarge)?)
@@ -194,7 +198,7 @@ impl Command for StartCheckout {
         let wanted = wanted(self, repos, ask)?;
         let mut order = work_out(&wanted, seller, SoldThrough::Web, repos, ask)?;
         let lines = repos.orders().lines(&order.id)?;
-        let (credit, rest) = split(self, &order, &lines, repos)?;
+        let (credit, rest) = split(self, &order, &lines, (repos, ask))?;
         if rest == Cents::ZERO {
             check_people(&order, &lines, repos)?;
             let books = KeepsBooks::from(&live);
