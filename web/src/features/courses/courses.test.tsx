@@ -4,7 +4,7 @@ import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { client } from '../../testing/harbour-visits.ts';
 import { manager, office } from '../../testing/harbour-week.ts';
-import { open, press, pressLast, type } from '../../testing/screen.tsx';
+import { open, press, pressLast, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -85,7 +85,9 @@ it('shows, changes and cancels a course, and takes someone out', async () => {
   const eve = { person_id: 'per_5', given_name: 'Eve', family_name: 'Hill', left: false };
   const sent = open('/courses', {
     ...answers,
-    '/api/v1/courses/people': { items: [eve] },
+    '/api/v1/courses/people': {
+      items: [eve, { ...eve, person_id: 'per_6', given_name: 'Flo', left: true }],
+    },
     '/api/v1/courses/open': {},
     '/api/v1/courses/change': {},
     '/api/v1/courses/leave': {},
@@ -104,16 +106,34 @@ it('shows, changes and cancels a course, and takes someone out', async () => {
   await type('Day', '2027-02-02');
   await press('Add a session');
   expect(await screen.findByText(/1 person has a place in it. 1 person who joined/)).toBeTruthy();
+  expect(await screen.findByText('Flo Hill')).toBeTruthy();
   await press('Close');
   await press('Cancel the course: Beginners');
   await press('Cancel the course');
   expect(sent.map(({ input }) => input)).toMatchObject([
     { course_run_id: 'crs_1' },
-    { places: 9, join_until: '2027-01-12T23:00:00.000Z', version: 3 },
+    { places: 9, join_until: '2027-01-12T23:00:00Z', version: 3 },
     { person_id: 'per_5' },
-    { day: '2027-02-02', plan: { time: '18:00' } },
+    { day: '2027-02-02', plan: { time: '18:00', capacity: 8 } },
     { reason: '' },
   ]);
+});
+
+it('can still make up for the last session of a course that is over', async () => {
+  const over = { ...run, state: 'finished', places: 12 };
+  const sent = open('/courses', {
+    ...answers,
+    '/api/v1/courses/office': { items: [over] },
+    '/api/v1/courses/sessions/create': refused('wrong_fields', [
+      { field: 'plan.capacity', code: 'wrong_form' },
+    ]),
+  });
+  await press('Add a session: Beginners');
+  await press('Add a session');
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  // Everyone who joined needs a place.
+  expect(sent).toMatchObject([{ input: { plan: { capacity: 12 } } }]);
+  expect(screen.queryByRole('button', { name: 'Change: Beginners', hidden: true })).toBeNull();
 });
 
 it('tells everyone which courses can be joined, and until when', async () => {

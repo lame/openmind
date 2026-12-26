@@ -31,6 +31,22 @@ export function readCopies<Copy>(
   );
 }
 
+/**
+ * The titles that are missing although something else was typed in their language. Without a title
+ * the language is left out, so nobody would hear that the rest is lost.
+ */
+export function untitled(
+  typed: Typed,
+  { path, languages, title }: { path: string; languages: readonly string[]; title: string },
+  others: (fields: string, tag: string) => readonly string[],
+): string[] {
+  return languages.flatMap((tag, at) => {
+    const fields = fieldsOf(path, tag, at);
+    const isSaid = others(fields, tag).some((name) => typed.text(name) !== '');
+    return isSaid && typed.text(`${fields}.${title}`) === '' ? [`${fields}.${title}`] : [];
+  });
+}
+
 /** The same fields once for each language. */
 export function InLanguages({
   path,

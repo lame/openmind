@@ -30,6 +30,7 @@ use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
 use crate::instructors::shown_instructors;
 use crate::products::{price_for_everyone, product, runs_offer};
 use crate::services::{LONGEST_MINUTES, SHORTEST_MINUTES};
+use crate::version::{check_unchanged, version_of};
 
 const MOST_PEOPLE: u16 = 50;
 const MOST_ROOMS: usize = 50;
@@ -126,26 +127,33 @@ impl Query for ListAppointmentOptions {
 #[serde(deny_unknown_fields)]
 pub struct ListOfficeOptions {}
 
-fn office(row: OptionRow) -> OfficeOption {
-    OfficeOption {
-        appointment_option_id: row.id,
-        option: OptionPlan {
-            service_id: row.service,
-            product_id: row.product,
-            copy: row.copy,
-            minutes: row.minutes,
-            people_max: row.people_max,
-            held_at: row.held_at,
-            before_minutes: row.around.before,
-            after_minutes: row.around.after,
-            way: row.way,
-            paid: row.paid,
-            uses: row.uses,
-            position: row.position,
-            room_ids: row.rooms,
-            staff: row.staff,
-        },
+fn plan(row: OptionRow) -> OptionPlan {
+    OptionPlan {
+        service_id: row.service,
+        product_id: row.product,
+        copy: row.copy,
+        minutes: row.minutes,
+        people_max: row.people_max,
+        held_at: row.held_at,
+        before_minutes: row.around.before,
+        after_minutes: row.around.after,
+        way: row.way,
+        paid: row.paid,
+        uses: row.uses,
+        position: row.position,
+        room_ids: row.rooms,
+        staff: row.staff,
     }
+}
+
+fn office(row: OptionRow) -> Result<OfficeOption, Stop> {
+    let id = row.id.clone();
+    let option = plan(row);
+    Ok(OfficeOption {
+        appointment_option_id: id,
+        version: version_of(&option)?,
+        option,
+    })
 }
 
 impl Query for ListOfficeOptions {
@@ -169,9 +177,8 @@ impl Query for ListOfficeOptions {
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<OfficeOptions, Stop> {
         let rows = repos.appointments().options()?.into_iter();
-        Ok(OfficeOptions {
-            items: rows.map(office).collect(),
-        })
+        let items: Result<_, Stop> = rows.map(office).collect();
+        Ok(OfficeOptions { items: items? })
     }
 }
 
@@ -368,6 +375,7 @@ impl Command for ChangeAppointmentOption {
         Self {
             appointment_option_id: Id::example(1),
             option: example_plan(),
+            version: 1,
         }
     }
 
@@ -377,9 +385,11 @@ impl Command for ChangeAppointmentOption {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let old = option(&self.appointment_option_id, repos)?;
-        let row = read(old.id, &self.option, repos)?;
+        let was_away = old.held_at == HeldAt::Client;
+        let row = read(old.id.clone(), &self.option, repos)?;
+        check_unchanged(&plan(old), self.version)?;
         // A standing time has either a home or a studio.
-        if (old.held_at == HeldAt::Client) != (row.held_at == HeldAt::Client) {
+        if was_away != (row.held_at == HeldAt::Client) {
             check_none(&row.id, repos)?;
         }
         repos.appointments().change_option(&row)?;

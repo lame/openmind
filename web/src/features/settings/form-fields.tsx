@@ -5,7 +5,7 @@ import { useMessages } from '../../i18n/context.ts';
 import { LongTextField, SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
 import { Tick } from '../../ui/field.tsx';
 import { Alert, Button, Row, Stack } from '../../ui/page.tsx';
-import { InLanguages, readCopies } from './copy-fields.tsx';
+import { InLanguages, readCopies, untitled } from './copy-fields.tsx';
 
 type Body = Schemas['FormBody'];
 type Question = Schemas['Question'];
@@ -68,6 +68,16 @@ export function readBody(typed: Typed, languages: readonly string[]): Body {
     };
   });
   return { copy, questions };
+}
+
+/** Titles that are missing in a language in which something was written. */
+export function missingTitles(typed: Typed, languages: readonly string[]): string[] {
+  const keys = typed.all('question');
+  return untitled(typed, { path: COPY, languages, title: 'title' }, (fields, tag) => [
+    `${fields}.text`,
+    // The first language has names without its tag, and its title is needed anyway.
+    ...keys.flatMap((key) => [at(key, `ask.${tag}.text`), at(key, `options.${tag}.text`)]),
+  ]);
 }
 
 /** One that no question has or had here. */

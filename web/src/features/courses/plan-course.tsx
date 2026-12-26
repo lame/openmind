@@ -10,7 +10,7 @@ import { DAYS, PlanFields, readPlan, usualPlan } from '../../parts/plan-fields.t
 import { usePlatform } from '../../platform/platform.ts';
 import { Tick } from '../../ui/field.tsx';
 import { Alert, Button, Row, Stack } from '../../ui/page.tsx';
-import { JoinUntilFields, readUntil } from './change-course.tsx';
+import { JoinUntilFields, PLAN_MARKS, readUntil } from './change-course.tsx';
 
 const MOST_DAYS = 60;
 
@@ -135,6 +135,7 @@ function HowHeld({
       path="/api/v1/courses/create"
       submit={texts.plan}
       wholes={['places']}
+      marks={PLAN_MARKS}
       needs={(typed) => [
         'days',
         'plan.time',

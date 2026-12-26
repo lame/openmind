@@ -19,7 +19,9 @@ const wrongIn = (fields: Wrong): Failure => ({
   },
 });
 
-const isWhole = (text: string): boolean => /^\d{1,9}$/.test(text);
+/** The server cannot read a larger one everywhere, and nothing here needs one. */
+const MOST = 65_535;
+const isWhole = (text: string): boolean => /^\d{1,9}$/.test(text) && Number(text) <= MOST;
 
 const wrongOnes = (typed: Typed, needs: readonly string[], misfits: readonly string[]): Wrong => {
   const missing = needs.filter((field) => typed.text(field) === '');

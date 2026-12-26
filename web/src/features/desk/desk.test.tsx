@@ -38,6 +38,7 @@ const line = (person: string, state: Schemas['RosterLine']['state']): Schemas['R
   form_missing: false,
 });
 const hour: Schemas['OfficeOption'] = {
+  version: 1,
   appointment_option_id: 'apo_1',
   option: {
     service_id: 'svc_1',
@@ -402,6 +403,8 @@ it('sets the hours in which someone can be booked, and keeps the others', async 
     '/api/v1/me': { ...ana, person_id: 'per_2', permissions: [{ permission: 'schedule.view' }] },
     '/api/v1/appointments/hours': {
       hours: [monday, over],
+      hours_version: 7,
+      rules_version: 8,
       rules: {
         notice_minutes: 720,
         days_ahead: 60,
@@ -429,9 +432,16 @@ it('sets the hours in which someone can be booked, and keeps the others', async 
   await press('Save');
   fireEvent.click(await screen.findByRole('button', { name: /^Remove: Every Monday/ }));
   expect(sent.map(({ input }) => input)).toMatchObject([
-    { hours: [monday, { on: { weekday: 'friday' }, from: '09:00', until: '17:00', open: true }] },
+    {
+      version: 7,
+      hours: [monday, { on: { weekday: 'friday' }, from: '09:00', until: '17:00', open: true }],
+    },
     { hours: [monday, { on: { type: 'only', day: '2027-01-11' }, open: false }] },
-    { person_id: 'per_2', rules: { days_ahead: 30, notice_minutes: 720, most_a_day: null } },
-    { hours: [over] },
+    {
+      version: 8,
+      person_id: 'per_2',
+      rules: { days_ahead: 30, notice_minutes: 720, most_a_day: null },
+    },
+    { version: 7, hours: [over] },
   ]);
 });

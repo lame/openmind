@@ -38,7 +38,9 @@ export function RulesSettings() {
     <Shown reading={useRead('/api/v1/places')}>
       {({ items }) =>
         items
-          .filter(({ studio }) => can(me, 'offer.edit', studio.studio_id))
+          .filter(
+            ({ state, studio }) => state !== 'closed' && can(me, 'offer.edit', studio.studio_id),
+          )
           .map(({ studio }) => <RulesOf key={studio.studio_id} studio={studio} />)
       }
     </Shown>
@@ -69,6 +71,7 @@ function RulesOf({ studio: { studio_id, name } }: { studio: Schemas['StudioInfo'
                     onDone={close}
                     more={cancel}
                   >
+                    <Note>{texts.countNow}</Note>
                     <WhenFields rules={rules} />
                     <WaitFields rules={rules} />
                   </ActForm>

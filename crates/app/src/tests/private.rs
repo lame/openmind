@@ -3,8 +3,9 @@
 use openmind_contract::appointments::{
     AppointmentOptionCreated, AppointmentOptions, ArchiveAppointmentOption, BookAppointment,
     BookAppointmentForClient, BookableHours, ChangeAppointmentOption, CreateAppointmentOption,
-    FreeTimes, GetBookableHours, ListFreeTimes, MoveAppointment, MoveAppointmentForClient, OnDays,
-    OpenHours, OptionPlan, OptionStaff, SetBookableHours, SetTimeRules,
+    FreeTimes, GetBookableHours, ListFreeTimes, MoveAppointment, MoveAppointmentForClient,
+    OfficeOption, OfficeOptions, OnDays, OpenHours, OptionPlan, OptionStaff, SetBookableHours,
+    SetTimeRules,
 };
 use openmind_contract::bookings::{
     BookForClient, BookingMade, GetBookingOptions, Payment, WhenFull,
@@ -24,7 +25,7 @@ use super::office::{ANA, BO, CY, wrong};
 use super::schedule::{cancel, pairs};
 use super::second_factor::read;
 use super::*;
-use crate::appointments::options::ListAppointmentOptions;
+use crate::appointments::options::{ListAppointmentOptions, ListOfficeOptions};
 
 /// Bo gives an hour in the big room, with a quarter to clear away, on every day from nine to one.
 pub struct Private {
@@ -94,11 +95,19 @@ impl Private {
         private
     }
 
+    pub fn told(&self, person: u8) -> BookableHours {
+        let (studio, person) = (id::<StudioKind>(1), id::<Person>(person));
+        let asked = format!("studio_id={studio}&person_id={person}");
+        let office = &self.desk.classes.office;
+        read(office.ask::<GetBookableHours>(ANA, pairs(&asked)))
+    }
+
     pub fn hours(&self, person: u8, hours: Vec<OpenHours>) {
         let set = SetBookableHours {
             studio_id: id(1),
             person_id: id(person),
             hours,
+            version: self.told(person).hours_version,
         };
         assert!(self.desk.act(ANA, &set).is_ok());
     }
@@ -109,14 +118,24 @@ impl Private {
             studio_id: id(1),
             person_id: id(BO),
             rules,
+            version: self.told(BO).rules_version,
         };
         assert!(self.desk.act(BO, &set).is_ok());
+    }
+
+    pub fn office_option(&self) -> OfficeOption {
+        let office = &self.desk.classes.office;
+        let told: OfficeOptions = read(office.ask::<ListOfficeOptions>(ANA, pairs("")));
+        let mut items = told.items.into_iter();
+        let found = items.find(|one| one.appointment_option_id == self.option);
+        found.expect("the option is there")
     }
 
     pub fn change(&self, option: OptionPlan) -> Outcome {
         let change = ChangeAppointmentOption {
             appointment_option_id: self.option.clone(),
             option,
+            version: self.office_option().version,
         };
         self.desk.act(ANA, &change)
     }
@@ -532,6 +551,7 @@ fn hours_are_ones_own_or_the_planners_and_only_for_who_works_there() {
         studio_id: id(1),
         person_id: id(person),
         hours: hours.to_vec(),
+        version: private.told(BO).hours_version,
     };
     assert!(private.desk.act(BO, &set(BO, &hours)).is_ok());
     assert_eq!(private.times(EVE, FRIDAY), Vec::<String>::new());
@@ -703,4 +723,45 @@ fn the_same_time_with_someone_else_is_not_the_same_booking() {
     private.hours(CY, vec![all_day]);
     let refused = private.desk.act(EVE, &with(CY));
     assert_eq!(code(refused), Some(ProblemCode::BookedElsewhere));
+}
+
+#[test]
+fn nobody_undoes_a_change_that_they_have_not_seen() {
+    let private = Private::open();
+    let seen = private.office_option();
+    let mut dearer = seen.option.clone();
+    dearer.minutes = 75;
+    assert!(private.change(dearer).is_ok());
+    let old = ChangeAppointmentOption {
+        appointment_option_id: seen.appointment_option_id,
+        option: seen.option,
+        version: seen.version,
+    };
+    let refused = private.desk.act(ANA, &old);
+    assert_eq!(code(refused), Some(ProblemCode::ChangedMeanwhile));
+    assert_eq!(private.office_option().option.minutes, 75);
+
+    let seen = private.told(BO);
+    private.hours(BO, every_day("10:00", "12:00"));
+    let hours = SetBookableHours {
+        studio_id: id(1),
+        person_id: id(BO),
+        hours: seen.hours,
+        version: seen.hours_version,
+    };
+    let refused = private.desk.act(ANA, &hours);
+    assert_eq!(code(refused), Some(ProblemCode::ChangedMeanwhile));
+
+    let mut other = seen.rules;
+    other.days_ahead = 10;
+    private.rules(other);
+    let rules = SetTimeRules {
+        studio_id: id(1),
+        person_id: id(BO),
+        rules: seen.rules,
+        version: seen.rules_version,
+    };
+    let refused = private.desk.act(ANA, &rules);
+    assert_eq!(code(refused), Some(ProblemCode::ChangedMeanwhile));
+    assert_eq!(private.told(BO).rules.days_ahead, 10);
 }

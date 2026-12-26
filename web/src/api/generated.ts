@@ -5796,7 +5796,17 @@ export interface components {
         };
         readonly BookableHours: {
             readonly hours: readonly components["schemas"]["OpenHours"][];
+            /**
+             * Format: uint32
+             * @description To send when the hours are set. It differs once any of them does.
+             */
+            readonly hours_version: number;
             readonly rules: components["schemas"]["TimeRules"];
+            /**
+             * Format: uint32
+             * @description To send when the rules are set.
+             */
+            readonly rules_version: number;
         };
         /** @description Books a free time. The session and its place are made together, or not at all. */
         readonly BookAppointment: {
@@ -6025,6 +6035,11 @@ export interface components {
         readonly ChangeAppointmentOption: {
             readonly appointment_option_id: string;
             readonly option: components["schemas"]["OptionPlan"];
+            /**
+             * Format: uint32
+             * @description As it was read. A change by someone else meanwhile is refused, not undone.
+             */
+            readonly version: number;
         };
         readonly ChangeChannel: {
             readonly channel_id: string;
@@ -7706,6 +7721,11 @@ export interface components {
         readonly OfficeOption: {
             readonly appointment_option_id: string;
             readonly option: components["schemas"]["OptionPlan"];
+            /**
+             * Format: uint32
+             * @description To send with the next change. It differs once anything in it does.
+             */
+            readonly version: number;
         };
         readonly OfficeOptions: {
             readonly items: readonly components["schemas"]["OfficeOption"][];
@@ -9078,6 +9098,11 @@ export interface components {
             readonly hours: readonly components["schemas"]["OpenHours"][];
             readonly person_id: string;
             readonly studio_id: string;
+            /**
+             * Format: uint32
+             * @description The `hours_version` as it was read. A change by someone else meanwhile is refused, not undone.
+             */
+            readonly version: number;
         };
         /** @description Replaces all of them. */
         readonly SetBookingRules: {
@@ -9184,6 +9209,11 @@ export interface components {
             readonly person_id: string;
             readonly rules: components["schemas"]["TimeRules"];
             readonly studio_id: string;
+            /**
+             * Format: uint32
+             * @description The `rules_version` as it was read.
+             */
+            readonly version: number;
         };
         /** @description How long the way to a client takes, from now on. What is booked keeps the time it has. */
         readonly SetTravelTime: {
@@ -10342,7 +10372,8 @@ export interface operations {
                  *         }
                  *       ],
                  *       "person_id": "per_00000000010000000000000000",
-                 *       "studio_id": "stu_00000000010000000000000000"
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SetBookableHours"];
@@ -10566,7 +10597,8 @@ export interface operations {
                  *         ],
                  *         "uses": 1,
                  *         "way": "at_once"
-                 *       }
+                 *       },
+                 *       "version": 1
                  *     }
                  */
                 readonly "application/json": components["schemas"]["ChangeAppointmentOption"];
@@ -10923,7 +10955,8 @@ export interface operations {
                  *         "notice_minutes": 720,
                  *         "start_every_minutes": 30
                  *       },
-                 *       "studio_id": "stu_00000000010000000000000000"
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SetTimeRules"];

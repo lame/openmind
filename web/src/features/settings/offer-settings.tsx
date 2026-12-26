@@ -8,7 +8,7 @@ import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
-import { InLanguages, readCopies, useCopyLanguages } from './copy-fields.tsx';
+import { InLanguages, readCopies, untitled, useCopyLanguages } from './copy-fields.tsx';
 
 const KINDS = ['class', 'course', 'workshop', 'appointment', 'rental'] as const;
 const DELIVERIES = ['in_person', 'hybrid', 'online_group', 'online_one_to_one'] as const;
@@ -20,6 +20,12 @@ const readCopy = (typed: Typed, languages: readonly string[]) =>
     summary: text('summary'),
     description: text('description'),
   }));
+
+const unnamed = (typed: Typed, languages: readonly string[]): string[] =>
+  untitled(typed, { path: COPY, languages, title: 'name' }, (fields) => [
+    `${fields}.summary`,
+    `${fields}.description`,
+  ]);
 
 const readFacts = (typed: Typed) => ({
   minutes: typed.number('minutes'),
@@ -118,6 +124,7 @@ function OneService({ service, canEdit }: { service: Service; canEdit: boolean }
           <ActForm
             path="/api/v1/services/change"
             version={version}
+            needs={(typed) => unnamed(typed, languages)}
             read={(typed, opened) => ({
               service_id,
               version: opened,
@@ -161,6 +168,7 @@ function NewService() {
       {(close, cancel) => (
         <ActForm
           path="/api/v1/services/create"
+          needs={(typed) => unnamed(typed, languages)}
           read={(typed) => ({
             kind: KINDS.find((kind) => kind === typed.text('kind')) ?? 'class',
             copy: readCopy(typed, languages),

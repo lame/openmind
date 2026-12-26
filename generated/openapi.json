@@ -1452,13 +1452,27 @@
             },
             "type": "array"
           },
+          "hours_version": {
+            "description": "To send when the hours are set. It differs once any of them does.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "rules": {
             "$ref": "#/components/schemas/TimeRules"
+          },
+          "rules_version": {
+            "description": "To send when the rules are set.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "hours",
-          "rules"
+          "hours_version",
+          "rules",
+          "rules_version"
         ],
         "type": "object"
       },
@@ -1896,11 +1910,18 @@
           },
           "option": {
             "$ref": "#/components/schemas/OptionPlan"
+          },
+          "version": {
+            "description": "As it was read. A change by someone else meanwhile is refused, not undone.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "appointment_option_id",
-          "option"
+          "option",
+          "version"
         ],
         "type": "object"
       },
@@ -7643,11 +7664,18 @@
           },
           "option": {
             "$ref": "#/components/schemas/OptionPlan"
+          },
+          "version": {
+            "description": "To send with the next change. It differs once anything in it does.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "appointment_option_id",
-          "option"
+          "option",
+          "version"
         ],
         "type": "object"
       },
@@ -12615,12 +12643,19 @@
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "version": {
+            "description": "The `hours_version` as it was read. A change by someone else meanwhile is refused, not undone.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "studio_id",
           "person_id",
-          "hours"
+          "hours",
+          "version"
         ],
         "type": "object"
       },
@@ -12900,12 +12935,19 @@
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "version": {
+            "description": "The `rules_version` as it was read.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "studio_id",
           "person_id",
-          "rules"
+          "rules",
+          "version"
         ],
         "type": "object"
       },
@@ -15700,7 +15742,8 @@
                   }
                 ],
                 "person_id": "per_00000000010000000000000000",
-                "studio_id": "stu_00000000010000000000000000"
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
               },
               "schema": {
                 "$ref": "#/components/schemas/SetBookableHours"
@@ -15980,7 +16023,8 @@
                   ],
                   "uses": 1,
                   "way": "at_once"
-                }
+                },
+                "version": 1
               },
               "schema": {
                 "$ref": "#/components/schemas/ChangeAppointmentOption"
@@ -16430,7 +16474,8 @@
                   "notice_minutes": 720,
                   "start_every_minutes": 30
                 },
-                "studio_id": "stu_00000000010000000000000000"
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
               },
               "schema": {
                 "$ref": "#/components/schemas/SetTimeRules"

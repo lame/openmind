@@ -15,7 +15,7 @@ import { readSpan, SpanField } from '../../parts/span-field.tsx';
 import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Select } from '../../ui/field.tsx';
-import { Item, List, Row, Section } from '../../ui/page.tsx';
+import { Item, List, Note, Row, Section } from '../../ui/page.tsx';
 
 type Line = Schemas['OpenHours'];
 type Rules = Schemas['TimeRules'];
@@ -65,12 +65,12 @@ function HoursOf({ studio, person }: { studio: Studio; person: string }) {
   });
   return (
     <Shown reading={reading}>
-      {({ hours, rules }) => (
+      {({ hours, rules, hours_version, rules_version }) => (
         <>
-          <Lines whose={whose} hours={hours} today={today} />
+          <Lines whose={whose} hours={hours} version={hours_version} today={today} />
           <Row>
-            <AddHours whose={whose} hours={hours} today={today} />
-            <HowBooked whose={whose} rules={rules} />
+            <AddHours whose={whose} hours={hours} version={hours_version} today={today} />
+            <HowBooked whose={whose} rules={rules} version={rules_version} />
           </Row>
         </>
       )}
@@ -81,7 +81,14 @@ function HoursOf({ studio, person }: { studio: Studio; person: string }) {
 const orderOf = ({ on, from }: Line): string =>
   on.type === 'every' ? `${DAYS.indexOf(on.weekday)} ${from}` : `9 ${on.day} ${from}`;
 
-function Lines({ whose, hours, today }: { whose: Whose; hours: readonly Line[]; today: string }) {
+interface About {
+  readonly whose: Whose;
+  readonly hours: readonly Line[];
+  readonly version: number;
+  readonly today: string;
+}
+
+function Lines({ whose, hours, version, today }: About) {
   const messages = useMessages();
   const texts = messages.rulesPage;
   const language = useLanguage();
@@ -108,6 +115,7 @@ function Lines({ whose, hours, today }: { whose: Whose; hours: readonly Line[]; 
                 studio_id: whose.studio,
                 person_id: whose.person,
                 hours: hours.filter((one) => one !== line),
+                version,
               }}
               said={`${messages.remove}: ${said(line)}`}
             >
@@ -136,15 +144,7 @@ const readLines = (typed: Typed, isWeekly: boolean): Line[] => {
     : [{ on: { type: 'only', day: typed.text('day') }, ...span }];
 };
 
-function AddHours({
-  whose,
-  hours,
-  today,
-}: {
-  whose: Whose;
-  hours: readonly Line[];
-  today: string;
-}) {
+function AddHours({ whose, hours, version, today }: About) {
   const messages = useMessages();
   const texts = messages.rulesPage;
   const [isWeekly, setIsWeekly] = useState(true);
@@ -153,11 +153,13 @@ function AddHours({
       {(close, cancel) => (
         <ActForm
           path="/api/v1/appointments/hours/set"
+          version={version}
           needs={() => [isWeekly ? 'weekdays' : 'day', 'hours.from', 'hours.until']}
           marks={{ hours: ['day'], 'hours.on': ['day'] }}
-          read={(typed) => ({
+          read={(typed, opened) => ({
             studio_id: whose.studio,
             person_id: whose.person,
+            version: opened,
             // What is over is let go of.
             hours: [
               ...hours.filter(({ on }) => on.type === 'every' || on.day >= today),
@@ -221,7 +223,7 @@ const readRules = (typed: Typed): Rules => ({
   new_clients: NEW.find((one) => one === typed.text('rules.new_clients')) ?? 'at_once',
 });
 
-function HowBooked({ whose, rules }: { whose: Whose; rules: Rules }) {
+function HowBooked({ whose, rules, version }: { whose: Whose; rules: Rules; version: number }) {
   const messages = useMessages();
   const texts = messages.rulesPage;
   return (
@@ -229,15 +231,18 @@ function HowBooked({ whose, rules }: { whose: Whose; rules: Rules }) {
       {(close, cancel) => (
         <ActForm
           path="/api/v1/appointments/rules/set"
+          version={version}
           wholes={['rules.notice_minutes', 'rules.days_ahead', 'rules.gap_minutes']}
-          read={(typed) => ({
+          read={(typed, opened) => ({
             studio_id: whose.studio,
             person_id: whose.person,
+            version: opened,
             rules: readRules(typed),
           })}
           onDone={close}
           more={cancel}
         >
+          <Note>{texts.inEvery}</Note>
           <SpanField
             name="rules.notice_minutes"
             label={texts.notice}

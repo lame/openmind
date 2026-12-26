@@ -453,7 +453,7 @@ it('says in Spanish, and with the clock it is of, what is not paid yet', async (
     { language: 'es', timeZone: 'Europe/Madrid' },
   );
   expect(await screen.findByText(/^jueves, 7 de enero, .*\(America\/New York\)$/)).toBeTruthy();
-  expect(screen.getByText(/^Se usa una visita de un pase el jueves/)).toBeTruthy();
+  expect(screen.getByText(/^El jueves.* se usa una visita de un pase/)).toBeTruthy();
   expect(screen.queryByText(/Falta pagarlo/)).toBeNull();
 });
 

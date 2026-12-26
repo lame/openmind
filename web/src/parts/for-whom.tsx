@@ -18,11 +18,11 @@ export function ForAnyone({
   me: Me | null;
   children: (person: string | null) => ReactNode;
 }) {
-  const [picked, setPicked] = useState<string>();
-  const { outcome } = useReadIf(me !== null, '/api/v1/me/family');
-  const family = outcome?.type === 'ok' ? outcome.value.items : [];
-  const others = family.filter(({ can_book }) => can_book);
+  const [chosen, setPicked] = useState<string>();
+  const others = useOthers(me !== null);
   const own = me?.person_id ?? null;
+  // Someone else may have signed in meanwhile, who does not look after the one that was chosen.
+  const picked = others.find(({ person_id }) => person_id === chosen)?.person_id;
   return (
     <>
       {me !== null && others.length > 0 && (
@@ -31,6 +31,12 @@ export function ForAnyone({
       {children(own === null ? null : (picked ?? own))}
     </>
   );
+}
+
+function useOthers(isKnown: boolean) {
+  const { outcome } = useReadIf(isKnown, '/api/v1/me/family');
+  const family = outcome?.type === 'ok' ? outcome.value.items : [];
+  return family.filter(({ can_book }) => can_book);
 }
 
 function Whom({

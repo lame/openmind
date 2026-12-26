@@ -70,6 +70,7 @@ function OneRun({ studio, run }: { studio: Studio; run: Run }) {
   const { studio_id, time_zone } = studio;
   const held = run.sessions.filter(({ state }) => state !== 'cancelled');
   const [first, last] = [held[0], held.at(-1)];
+  const canPlan = can(me, 'schedule.edit', studio_id);
   const isOn = run.state === 'draft' || run.state === 'open';
   const facts = [
     texts.states[run.state],
@@ -84,7 +85,9 @@ function OneRun({ studio, run }: { studio: Studio; run: Run }) {
       actions={
         <>
           {can(me, 'bookings.edit', studio_id) && <People studio={studio} run={run} />}
-          {isOn && can(me, 'schedule.edit', studio_id) && <Deeds studio={studio} run={run} />}
+          {canPlan && isOn && <Deeds studio={studio} run={run} />}
+          {/* The last one may have to be made up for once the course is over. */}
+          {canPlan && run.state !== 'cancelled' && <AddSession studio={studio} run={run} />}
         </>
       }
     >
@@ -111,7 +114,6 @@ function Deeds({ studio, run }: { studio: Studio; run: Run }) {
         </ActButton>
       )}
       <ChangeRun studio={studio} run={run} />
-      <AddSession studio={studio} run={run} />
       <CancelRun studio={studio} run={run} />
     </>
   );

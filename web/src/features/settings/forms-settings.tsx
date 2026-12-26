@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { inLanguage } from '../../domain/copy.ts';
@@ -11,10 +11,11 @@ import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Prose, Row, Section } from '../../ui/page.tsx';
 import { useCopyLanguages } from './copy-fields.tsx';
-import { BodyFields, readBody } from './form-fields.tsx';
+import { BodyFields, missingTitles, readBody } from './form-fields.tsx';
 
 type Info = Schemas['FormInfo'];
 type Edition = Schemas['FormEdition'];
+type Question = Schemas['Question'];
 
 /** Waivers and questions that clients answer before a visit. */
 export function FormsSettings() {
@@ -128,6 +129,7 @@ function NewForm() {
         <ActForm
           path="/api/v1/forms/create"
           marks={MARKS}
+          needs={(typed) => missingTitles(typed, languages)}
           read={(typed) => ({
             kind: typed.text('kind') === 'intake' ? 'intake' : 'waiver',
             ...readFacts(typed, languages),
@@ -163,6 +165,7 @@ function Change({ form }: { form: Info }) {
           path="/api/v1/forms/change"
           version={form.version}
           marks={MARKS}
+          needs={(typed) => missingTitles(typed, languages)}
           read={(typed, opened) => ({
             form_id: form.form_id,
             version: opened,
@@ -181,9 +184,6 @@ function Change({ form }: { form: Info }) {
 /** Shows once more what clients will read, in the version that is published. */
 function Publish({ form, draft }: { form: Info; draft: Edition }) {
   const texts = useMessages().formsPage;
-  const language = useLanguage();
-  const own = useOwnLanguage();
-  const copy = inLanguage(draft.content.copy, language, own);
   return (
     <OpenForm label={texts.publish} said={`${texts.publish}: ${form.name}`} title={form.name}>
       {(close, cancel) => (
@@ -202,13 +202,7 @@ function Publish({ form, draft }: { form: Info; draft: Edition }) {
           more={cancel}
         >
           <Note>{texts.publishWhy}</Note>
-          <strong>{copy?.title}</strong>
-          <Prose>{copy?.text ?? ''}</Prose>
-          <ul>
-            {draft.content.questions.map((question) => (
-              <li key={question.key}>{inLanguage(question.ask, language, own)}</li>
-            ))}
-          </ul>
+          <Contents content={draft.content} />
           {form.published != null && (
             <SelectField
               name="sign_again"
@@ -226,51 +220,103 @@ function Publish({ form, draft }: { form: Info; draft: Edition }) {
   );
 }
 
+/** All that is published, in every language that it has. */
+function Contents({ content }: { content: Edition['content'] }) {
+  const texts = useMessages().formsPage;
+  const names = new Intl.DisplayNames([useLanguage()], { type: 'language' });
+  const own = useOwnLanguage();
+  const tags = Object.keys(content.copy).toSorted(
+    (one, other) => Number(other === own) - Number(one === own),
+  );
+  return tags.map((tag) => (
+    <section key={tag} lang={tag}>
+      <Note>{names.of(tag) ?? tag}</Note>
+      <strong>{content.copy[tag]?.title}</strong>
+      <Prose>{content.copy[tag]?.text ?? ''}</Prose>
+      <ul>
+        {content.questions.map((question) => (
+          <li key={question.key}>
+            {inLanguage(question.ask, tag, own)}
+            <Note>{marksOf(question, tag, own, texts)}</Note>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ));
+}
+
+function marksOf(
+  { kind, required, sensitive }: Question,
+  tag: string,
+  own: string,
+  texts: ReturnType<typeof useMessages>['formsPage'],
+): string {
+  const answers =
+    kind.type === 'one_of'
+      ? kind.options.map((one) => inLanguage(one, tag, own)).join(' / ')
+      : texts.answers[kind.type];
+  return [answers, required && texts.required, sensitive && texts.sensitive]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 function AskFor({ form }: { form: Info }) {
   const texts = useMessages().formsPage;
-  const { services, nameOf } = useOffer();
-  const { asked_for } = form;
-  const [isAll, setIsAll] = useState(asked_for.type === 'everything');
   return (
     <OpenForm label={texts.askFor} said={`${texts.askFor}: ${form.name}`} title={form.name}>
-      {(close, cancel) => (
-        <ActForm
-          path="/api/v1/forms/services/set"
-          version={form.version}
-          read={(typed, opened) => ({
-            form_id: form.form_id,
-            asked_for: isAll
-              ? { type: 'everything' }
-              : { type: 'services', service_ids: typed.all('asked_for.service_ids') },
-            version: opened,
-          })}
-          onDone={close}
-          more={cancel}
-        >
-          <SelectField
-            name="asked_for"
-            label={texts.askedFor}
-            value={isAll ? 'everything' : 'services'}
-            choices={[
-              ['everything', texts.asked.everything],
-              ['services', texts.asked.services],
-            ]}
-            onPick={(picked) => {
-              setIsAll(picked === 'everything');
-            }}
-          />
-          {!isAll && (
-            <ChoicesField
-              name="asked_for.service_ids"
-              kind="any"
-              label={texts.services}
-              chosen={asked_for.type === 'services' ? asked_for.service_ids : []}
-              choices={services.map(({ service_id }) => [service_id, nameOf(service_id)])}
-            />
-          )}
-        </ActForm>
-      )}
+      {(close, cancel) => <AskForm form={form} onDone={close} cancel={cancel} />}
     </OpenForm>
+  );
+}
+
+function AskForm({
+  form: { form_id, version, asked_for },
+  onDone,
+  cancel,
+}: {
+  form: Info;
+  onDone: () => void;
+  cancel: ReactNode;
+}) {
+  const texts = useMessages().formsPage;
+  const { services, nameOf } = useOffer();
+  const [isAll, setIsAll] = useState(asked_for.type === 'everything');
+  return (
+    <ActForm
+      path="/api/v1/forms/services/set"
+      version={version}
+      read={(typed, opened) => ({
+        form_id,
+        asked_for: isAll
+          ? { type: 'everything' }
+          : { type: 'services', service_ids: typed.all('asked_for.service_ids') },
+        version: opened,
+      })}
+      onDone={onDone}
+      more={cancel}
+    >
+      <SelectField
+        name="asked_for"
+        label={texts.askedFor}
+        value={isAll ? 'everything' : 'services'}
+        choices={[
+          ['everything', texts.asked.everything],
+          ['services', texts.asked.services],
+        ]}
+        onPick={(picked) => {
+          setIsAll(picked === 'everything');
+        }}
+      />
+      {!isAll && (
+        <ChoicesField
+          name="asked_for.service_ids"
+          kind="any"
+          label={texts.services}
+          chosen={asked_for.type === 'services' ? asked_for.service_ids : []}
+          choices={services.map(({ service_id }) => [service_id, nameOf(service_id)])}
+        />
+      )}
+    </ActForm>
   );
 }
 

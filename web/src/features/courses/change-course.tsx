@@ -1,6 +1,9 @@
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
+import { useReadIf } from '../../api/hooks.ts';
 import { momentOn, onClock } from '../../domain/days.ts';
+import { fullName } from '../../domain/names.ts';
+import { can, useMe } from '../../parts/me.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
@@ -9,7 +12,7 @@ import { LongTextField, TextField } from '../../parts/form.tsx';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { PlanFields, readPlan, usualPlan } from '../../parts/plan-fields.tsx';
 import { Tick } from '../../ui/field.tsx';
-import { Row, Stack } from '../../ui/page.tsx';
+import { Item, List, Row, Stack } from '../../ui/page.tsx';
 
 interface About {
   readonly studio: Studio;
@@ -34,8 +37,17 @@ export function JoinUntilFields({ zone, until }: { zone: string; until: string |
   );
 }
 
-export const readUntil = (typed: Typed, zone: string): string =>
-  momentOn(zone, { day: typed.text('join_until'), time: typed.text('until_time') });
+/** What was not touched stays the same moment, also in the hour that a clock change repeats. */
+export function readUntil(typed: Typed, zone: string, before?: string): string {
+  const said = { day: typed.text('join_until'), time: typed.text('until_time') };
+  const was = before === undefined ? undefined : onClock(zone, before);
+  return before !== undefined && was?.day === said.day && was.time === said.time
+    ? before
+    : momentOn(zone, said);
+}
+
+/** Which of the two is asked for depends on where the course is held. */
+export const PLAN_MARKS = { 'plan.capacity': ['plan.capacity', 'plan.online_capacity'] };
 
 export function ChangeRun({ studio, run }: About) {
   const messages = useMessages();
@@ -55,7 +67,7 @@ export function ChangeRun({ studio, run }: About) {
             studio_id: studio.studio_id,
             course_run_id: run.course_run_id,
             places: typed.number('places'),
-            join_until: readUntil(typed, studio.time_zone),
+            join_until: readUntil(typed, studio.time_zone, run.join_until),
             single_visits: typed.isOn('single_visits'),
             version: opened,
           })}
@@ -95,6 +107,7 @@ function SessionForm({ studio, run, cancel }: About & { cancel: ReactNode }) {
         <p role="status">
           {texts.added(added.booked)} {left > 0 && texts.notAdded(left)}
         </p>
+        {left > 0 && <LeftOut studio={studio} run={run} people={added.not_booked} />}
         <Row>{cancel}</Row>
       </Stack>
     );
@@ -104,11 +117,14 @@ function SessionForm({ studio, run, cancel }: About & { cancel: ReactNode }) {
   }
   const last = run.sessions.at(-1);
   const usual = usualPlan(service);
+  // Everyone who joined needs a place in it.
+  const enough = (places: number): number => (places === 0 ? 0 : Math.max(places, run.places));
   return (
     <ActForm
       path="/api/v1/courses/sessions/create"
       submit={texts.addSession}
       needs={() => ['day', 'plan.time']}
+      marks={PLAN_MARKS}
       read={(typed) => ({
         studio_id: studio.studio_id,
         course_run_id: run.course_run_id,
@@ -122,9 +138,34 @@ function SessionForm({ studio, run, cancel }: About & { cancel: ReactNode }) {
       <PlanFields
         studio={studio}
         service={service}
-        plan={{ ...usual, time: last?.when.time ?? usual.time }}
+        plan={{
+          ...usual,
+          capacity: enough(usual.capacity),
+          online_capacity: enough(usual.online_capacity),
+          time: last?.when.time ?? usual.time,
+        }}
       />
     </ActForm>
+  );
+}
+
+/** Those the desk has to talk to, for a reader who may see who joined. */
+function LeftOut({ studio, run, people }: About & { people: readonly string[] }) {
+  const canSee = can(useMe(), 'bookings.edit', studio.studio_id);
+  const { outcome } = useReadIf(canSee, '/api/v1/courses/people', {
+    studio_id: studio.studio_id,
+    course_run_id: run.course_run_id,
+  });
+  const joined = outcome?.type === 'ok' ? outcome.value.items : [];
+  const names = new Map(joined.map((one) => [one.person_id, fullName(one)]));
+  return (
+    <List>
+      {people
+        .filter((person) => names.has(person))
+        .map((person) => (
+          <Item key={person}>{names.get(person)}</Item>
+        ))}
+    </List>
   );
 }
 

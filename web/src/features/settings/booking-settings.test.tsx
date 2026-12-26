@@ -47,11 +47,20 @@ const visit: Schemas['ProductInfo'] = {
   version: 1,
 };
 const seller: Schemas['Seller'] = { merchant_id: 'mer_1', name: 'Harbour', currency: 'USD' };
+const tax: Schemas['TaxRateInfo'] = {
+  tax_rate_id: 'tax_1',
+  merchant_id: 'mer_1',
+  name: 'City',
+  rate_millionths: 88_750,
+  from: '2026-01-01',
+  until: null,
+};
 const answers = {
   ...office,
   '/api/v1/services': { items: [massage] },
   '/api/v1/products/office': { items: [visit], sellers: [seller] },
   '/api/v1/appointments/options/office': { items: [] },
+  '/api/v1/tax-rates': { items: [] },
 };
 const pick = async (label: string | RegExp, value: string) => {
   fireEvent.change(await screen.findByLabelText(label), { target: { value } });
@@ -62,6 +71,7 @@ it('adds a price, and says what is no amount', async () => {
   const sent = open('/settings/private', {
     ...answers,
     '/api/v1/products/office': { items: [], sellers: [seller] },
+    '/api/v1/tax-rates': { items: [tax] },
     [CREATE]: {},
   });
   expect(await screen.findByText('First add a price.')).toBeTruthy();
@@ -72,11 +82,17 @@ it('adds a price, and says what is no amount', async () => {
   expect(await screen.findByText('This does not fit here.')).toBeTruthy();
   expect(sent).toEqual([]);
   await type('Price, in USD', '90.5');
+  await pick('Tax on it', 'tax_1');
   await press('Save');
   expect(sent).toMatchObject([
     {
       path: CREATE,
-      input: { price: 9_050, on_sale: false, coverage: [{ service_id: 'svc_2' }] },
+      input: {
+        price: 9_050,
+        tax_rate_id: 'tax_1',
+        on_sale: false,
+        coverage: [{ service_id: 'svc_2' }],
+      },
     },
   ]);
 });
@@ -110,6 +126,78 @@ it('adds a kind of private session, with whom and where', async () => {
           room_ids: ['rom_1'],
           staff: [{ person_id: 'per_2', own_product_id: null }],
         },
+      },
+    },
+  ]);
+});
+
+it('offers only prices that pay for it, everyone once, and keeps what a colleague did', async () => {
+  const [now] = visit.prices;
+  const later = { ...now, price_id: 'prc_2', amount: 7_000, from: '2027-06-01T00:00:00Z' };
+  const [line] = visit.coverage;
+  const own = {
+    ...visit,
+    product_id: 'prd_2',
+    copy: { en: { name: 'With Bo', summary: '' } },
+    prices: [now, later],
+  };
+  const lesson = {
+    ...visit,
+    product_id: 'prd_3',
+    copy: { en: { name: 'One class', summary: '' } },
+    coverage: [{ ...line, service_id: 'svc_1' }],
+  };
+  const [bay] = office['/api/v1/places'].items;
+  const second = {
+    ...bay,
+    studio: { ...bay?.studio, studio_id: 'stu_2', name: 'Hill' },
+    rooms: [],
+  };
+  const option: Schemas['OfficeOption'] = {
+    appointment_option_id: 'apo_1',
+    version: 9,
+    option: {
+      service_id: 'svc_2',
+      product_id: 'prd_1',
+      copy: { en: { name: '45 minutes', summary: '' } },
+      minutes: 45,
+      people_max: 1,
+      held_at: 'studio',
+      before_minutes: 0,
+      after_minutes: 0,
+      way: 'at_once',
+      paid: 'at_booking',
+      uses: 1,
+      position: 3,
+      room_ids: [],
+      staff: [{ person_id: 'per_2', own_product_id: null }],
+    },
+  };
+  const sent = open('/settings/private', {
+    ...answers,
+    '/api/v1/places': { items: [bay, second] },
+    '/api/v1/products/office': { items: [lesson, visit, own], sellers: [seller] },
+    '/api/v1/appointments/options/office': { items: [option] },
+    '/api/v1/appointments/options/change': {},
+  });
+  await press('Change: Massage, 45 minutes');
+  const price = await screen.findByLabelText('What it costs');
+  expect([...price.children].map((one) => one.textContent)).toEqual([
+    'One massage · $90.00',
+    'With Bo · $90.00',
+  ]);
+  expect(await screen.findAllByLabelText('Bo Lee')).toHaveLength(1);
+  await pick('What it costs with Bo Lee', 'prd_2');
+  await type('Visits it takes from a pass', '0');
+  await press('Save');
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  await type('Visits it takes from a pass', '2');
+  await press('Save');
+  expect(sent).toMatchObject([
+    {
+      input: {
+        version: 9,
+        option: { uses: 2, position: 3, staff: [{ person_id: 'per_2', own_product_id: 'prd_2' }] },
       },
     },
   ]);
@@ -223,6 +311,21 @@ it('writes a form with questions', async () => {
     },
     valid_days: null,
   });
+});
+
+it('does not lose a text whose title is missing', async () => {
+  const sent = open(
+    '/settings/forms',
+    { ...answers, '/api/v1/forms/office': { items: [] }, '/api/v1/forms/create': {} },
+    { language: 'es' },
+  );
+  await press('Agregar un formulario');
+  await type('Cómo lo llamas', 'Relevo');
+  await type('Título · inglés', 'Waiver');
+  await type('Texto · español', 'Participo bajo mi responsabilidad.');
+  await press('Guardar');
+  expect(await screen.findByText('Falta esto.')).toBeTruthy();
+  expect(sent).toEqual([]);
 });
 
 it('publishes exactly what it showed, and asks it before what was chosen', async () => {

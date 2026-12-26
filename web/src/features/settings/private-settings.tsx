@@ -12,8 +12,9 @@ import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
 import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { type OfficeOption, useOfficeOptions, useStaff } from '../../parts/staff.ts';
+import { usePlatform } from '../../platform/platform.ts';
 import { Item, List, Note, Row, Section } from '../../ui/page.tsx';
-import { InLanguages, readCopies, useCopyLanguages } from './copy-fields.tsx';
+import { InLanguages, readCopies, untitled, useCopyLanguages } from './copy-fields.tsx';
 
 type Plan = Schemas['OptionPlan'];
 type Product = Schemas['ProductInfo'];
@@ -64,24 +65,40 @@ interface Offered {
 function usePriceText(): (product: Product) => string {
   const language = useLanguage();
   const own = useOwnLanguage();
+  const { now } = usePlatform();
+  const at = now();
   return ({ copy, prices, currency }) => {
-    const now = prices.find(({ audience }) => audience.type === 'everyone');
+    // Those that are over are not in the list. Of the others, the lowest is what everyone pays.
+    const amounts = prices
+      .filter(({ audience, from }) => audience.type === 'everyone' && new Date(from) <= at)
+      .map(({ amount }) => amount);
     const name = inLanguage(copy, language, own)?.name ?? '…';
-    return now === undefined ? name : `${name} · ${moneyText(now.amount, currency, language)}`;
+    return amounts.length === 0
+      ? name
+      : `${name} · ${moneyText(Math.min(...amounts), currency, language)}`;
   };
 }
+
+/** Whether a visit that is sold with it can be this session. Which tags a service has is not told. */
+const covers =
+  (service: string, option?: string) =>
+  ({ coverage }: Product): boolean =>
+    coverage.some(
+      (line) =>
+        line.service_id === service ||
+        line.service_tag_id != null ||
+        (option !== undefined && line.appointment_option_id === option),
+    );
 
 /** What a private session costs. Everything else that is sold has a page of its own. */
 function Prices({ products, services, sellers }: Offered & { sellers: readonly Seller[] }) {
   const texts = useMessages().optionsPage;
   const priceText = usePriceText();
-  const isOwn = ({ coverage }: Product): boolean =>
-    coverage.some((line) => services.some(({ service_id }) => service_id === line.service_id));
   return (
     <Section title={texts.prices}>
       <Note>{texts.pricesWhy}</Note>
       <List>
-        {products.filter(isOwn).map((product) => (
+        {products.filter(isFor(services)).map((product) => (
           <Item key={product.product_id}>{priceText(product)}</Item>
         ))}
       </List>
@@ -89,6 +106,11 @@ function Prices({ products, services, sellers }: Offered & { sellers: readonly S
     </Section>
   );
 }
+
+const isFor =
+  (services: readonly Service[]) =>
+  ({ coverage }: Product): boolean =>
+    coverage.some((line) => services.some(({ service_id }) => service_id === line.service_id));
 
 function AddPrice({
   services,
@@ -120,7 +142,7 @@ function AddPrice({
             copy: { [own]: { name: typed.text('name'), summary: '' } },
             digital: 'none',
             client_level_id: null,
-            tax_rate_id: null,
+            tax_rate_id: typed.maybe('tax_rate_id'),
             coverage: [
               {
                 service_id: typed.text('service_id'),
@@ -152,9 +174,36 @@ function AddPrice({
           )}
           <TextField name="name" label={texts.priceName} hint={texts.priceNameHint} />
           <TextField name="price" label={texts.amount(currency)} inputMode="text" />
+          <TaxField key={seller.merchant_id} seller={seller.merchant_id} />
+          <Note>{texts.lasts}</Note>
         </ActForm>
       )}
     </OpenForm>
+  );
+}
+
+function TaxField({ seller }: { seller: string }) {
+  const texts = useMessages().optionsPage;
+  const language = useLanguage();
+  const today = usePlatform().now().toISOString().slice(0, 10);
+  const { outcome } = useRead('/api/v1/tax-rates');
+  const rates = outcome?.type === 'ok' ? outcome.value.items : [];
+  const own = rates.filter(
+    ({ merchant_id, until }) => merchant_id === seller && (until == null || until >= today),
+  );
+  const share = new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 4 });
+  return (
+    <SelectField
+      name="tax_rate_id"
+      label={texts.tax}
+      choices={[
+        ['', texts.noTax],
+        ...own.map(
+          ({ tax_rate_id, name, rate_millionths }) =>
+            [tax_rate_id, `${name} · ${share.format(rate_millionths / 1_000_000)}`] as const,
+        ),
+      ]}
+    />
   );
 }
 
@@ -163,7 +212,9 @@ function Options(offered: Offered) {
   const { options, reading } = useOfficeOptions();
   const { products, services } = offered;
   const missing =
-    services.length === 0 ? texts.needsService : products.length === 0 && texts.needsPrice;
+    services.length === 0
+      ? texts.needsService
+      : !services.some(({ service_id }) => products.some(covers(service_id))) && texts.needsPrice;
   return (
     <Section title={texts.title}>
       <Shown reading={reading}>
@@ -231,9 +282,9 @@ function OneOption({ one, ...offered }: Offered & { one: OfficeOption }) {
   );
 }
 
-const usual = ({ services, products }: Offered): Plan => ({
+const usual = ({ services }: Offered): Plan => ({
   service_id: services[0]?.service_id ?? '',
-  product_id: products[0]?.product_id ?? '',
+  product_id: '',
   copy: {},
   minutes: services[0]?.minutes ?? 60,
   people_max: 1,
@@ -249,12 +300,13 @@ const usual = ({ services, products }: Offered): Plan => ({
 });
 
 const COPY = 'option.copy';
+const COPIES = { path: COPY, title: 'name' };
 const ownPrice = (person: string): string => `own_price.${person}`;
 
 const readPlan = (typed: Typed, languages: readonly string[], before: Plan): Plan => ({
   service_id: typed.text('option.service_id'),
   product_id: typed.text('option.product_id'),
-  copy: readCopies(typed, { path: COPY, languages, title: 'name' }, (text) => ({
+  copy: readCopies(typed, { ...COPIES, languages }, (text) => ({
     name: text('name'),
     summary: text('summary'),
   })),
@@ -291,11 +343,21 @@ function OptionForm({
   const plan = now?.option ?? usual(offered);
   const languages = useCopyLanguages(plan.copy);
   const read = (typed: Typed) => ({ option: readPlan(typed, languages, plan) });
-  const fields = <OptionFields {...offered} plan={plan} languages={languages} />;
+  const needs = (typed: Typed): string[] => [
+    'option.product_id',
+    ...untitled(typed, { ...COPIES, languages }, (fields) => [`${fields}.summary`]),
+  ];
+  // It takes at least one visit.
+  const misfits = (typed: Typed): string[] =>
+    typed.number('option.uses') === 0 ? ['option.uses'] : [];
+  const checks = { needs, misfits, wholes: WHOLES };
+  const fields = (
+    <OptionFields {...offered} plan={plan} languages={languages} id={now?.appointment_option_id} />
+  );
   return now === undefined ? (
     <ActForm
+      {...checks}
       path="/api/v1/appointments/options/create"
-      wholes={WHOLES}
       read={read}
       onDone={onDone}
       more={cancel}
@@ -304,9 +366,11 @@ function OptionForm({
     </ActForm>
   ) : (
     <ActForm
+      {...checks}
       path="/api/v1/appointments/options/change"
-      wholes={WHOLES}
-      read={(typed) => ({
+      version={now.version}
+      read={(typed, opened) => ({
+        version: opened,
         appointment_option_id: now.appointment_option_id,
         ...read(typed),
       })}
@@ -323,11 +387,18 @@ function OptionFields({
   languages,
   products,
   services,
-}: Offered & { plan: Plan; languages: readonly string[] }) {
+  id,
+}: Offered & { plan: Plan; languages: readonly string[]; id: string | undefined }) {
   const messages = useMessages();
   const texts = messages.optionsPage;
   const { nameOf } = useOffer();
-  const priceText = usePriceText();
+  const [service, setService] = useState(plan.service_id);
+  // One that was chosen before can stay for the same service, even if it no longer fits.
+  const fitting = products.filter(covers(service, id));
+  const kept = products.filter(
+    ({ product_id }) => service === plan.service_id && isIn(plan, product_id),
+  );
+  const offered = [...new Set([...fitting, ...kept])];
   return (
     <>
       <SelectField
@@ -335,6 +406,7 @@ function OptionFields({
         label={texts.service}
         value={plan.service_id}
         choices={services.map(({ service_id }) => [service_id, nameOf(service_id)])}
+        onPick={setService}
       />
       <InLanguages path={COPY} languages={languages}>
         {({ tag, fields, label }) => (
@@ -365,12 +437,7 @@ function OptionFields({
         label={texts.peopleMax}
         value={plan.people_max}
       />
-      <SelectField
-        name="option.product_id"
-        label={texts.price}
-        value={plan.product_id}
-        choices={products.map((one) => [one.product_id, priceText(one)])}
-      />
+      <PriceField key={service} chosen={plan.product_id} products={offered} />
       <SelectField
         name="option.held_at"
         label={texts.where}
@@ -390,7 +457,7 @@ function OptionFields({
         choices={PAID.map((one) => [one, texts.paidWhen[one]])}
       />
       <Shown reading={useRead('/api/v1/places')}>
-        {({ items }) => <WithWhom plan={plan} places={items} products={products} />}
+        {({ items }) => <WithWhom plan={plan} places={items} products={offered} />}
       </Shown>
       <TextField name="option.uses" type="number" label={texts.uses} value={plan.uses} />
       <TextField
@@ -410,7 +477,30 @@ function OptionFields({
   );
 }
 
-/** Who gives it and in which rooms, studio by studio. */
+const isIn = (plan: Plan, product: string): boolean =>
+  plan.product_id === product ||
+  plan.staff.some(({ own_product_id }) => own_product_id === product);
+
+/** The only one that fits is chosen already. Of several, someone has to choose. */
+function PriceField({ chosen, products }: { chosen: string; products: readonly Product[] }) {
+  const texts = useMessages().optionsPage;
+  const priceText = usePriceText();
+  const only = products.length === 1 ? products[0]?.product_id : undefined;
+  const now = products.some(({ product_id }) => product_id === chosen) ? chosen : (only ?? '');
+  return (
+    <SelectField
+      name="option.product_id"
+      label={texts.price}
+      value={now}
+      choices={[
+        ...(now === '' ? [['', texts.choose] as const] : []),
+        ...products.map((one) => [one.product_id, priceText(one)] as const),
+      ]}
+    />
+  );
+}
+
+/** Who gives it, and in which rooms, studio by studio. */
 function WithWhom({
   plan,
   places,
@@ -422,44 +512,81 @@ function WithWhom({
 }) {
   const texts = useMessages().optionsPage;
   const open = places.filter(({ state }) => state !== 'closed');
-  const named = (label: string, studio: string): string =>
-    open.length > 1 ? `${label} · ${studio}` : label;
-  return open.map(({ studio, rooms }) => (
-    <div key={studio.studio_id}>
-      <StaffOf
-        plan={plan}
-        studio={studio.studio_id}
-        label={named(texts.staff, studio.name)}
-        products={products}
-      />
-      {rooms.length > 0 && (
-        <ChoicesField
-          kind="any"
-          name="option.room_ids"
-          label={named(texts.rooms, studio.name)}
-          hint={texts.roomsHint}
-          chosen={plan.room_ids}
-          choices={rooms.map(({ room_id, name }) => [room_id, name])}
-        />
+  return (
+    <>
+      <StaffOfAll studios={open.map(({ studio }) => studio.studio_id)}>
+        {(staff) => <WhoGives plan={plan} staff={staff} products={products} />}
+      </StaffOfAll>
+      {open.map(
+        ({ studio, rooms }) =>
+          rooms.length > 0 && (
+            <ChoicesField
+              key={studio.studio_id}
+              kind="any"
+              name="option.room_ids"
+              label={open.length > 1 ? `${texts.rooms} · ${studio.name}` : texts.rooms}
+              hint={texts.roomsHint}
+              chosen={plan.room_ids}
+              choices={rooms.map(({ room_id, name }) => [room_id, name])}
+            />
+          ),
       )}
-    </div>
-  ));
+    </>
+  );
 }
 
-function StaffOf({
-  plan,
+type Staff = ReturnType<typeof useStaff>['staff'];
+
+/** Everyone who works in any of these, once. Each studio has a list of its own to read. */
+function StaffOfAll({
+  studios: [studio, ...others],
+  found = [],
+  children,
+}: {
+  studios: readonly string[];
+  found?: Staff;
+  children: (staff: Staff) => ReactNode;
+}) {
+  return studio === undefined ? (
+    children(found)
+  ) : (
+    <StaffToo studio={studio} others={others} found={found}>
+      {children}
+    </StaffToo>
+  );
+}
+
+function StaffToo({
   studio,
-  label,
+  others,
+  found,
+  children,
+}: {
+  studio: string;
+  others: readonly string[];
+  found: Staff;
+  children: (staff: Staff) => ReactNode;
+}) {
+  const { staff } = useStaff(studio);
+  const more = staff.filter((one) => !found.some(({ person_id }) => person_id === one.person_id));
+  return (
+    <StaffOfAll studios={others} found={[...found, ...more]}>
+      {children}
+    </StaffOfAll>
+  );
+}
+
+function WhoGives({
+  plan,
+  staff,
   products,
 }: {
   plan: Plan;
-  studio: string;
-  label: string;
+  staff: Staff;
   products: readonly Product[];
 }) {
   const texts = useMessages().optionsPage;
   const priceText = usePriceText();
-  const { staff } = useStaff(studio);
   const before = (person: string) => plan.staff.find(({ person_id }) => person_id === person);
   return (
     <>
@@ -468,7 +595,7 @@ function StaffOf({
         key={staff.length}
         kind="any"
         name="option.staff"
-        label={label}
+        label={texts.staff}
         chosen={plan.staff.map(({ person_id }) => person_id)}
         choices={staff.map((one) => [one.person_id, fullName(one)])}
       />
